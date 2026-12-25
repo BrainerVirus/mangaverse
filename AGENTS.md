@@ -83,7 +83,7 @@ Tests: `node --test lint/ui-conventions.test.mjs` (a red and a green fixture per
 - Do not bundle third-party source extensions in the core app by default unless explicitly approved.
 - Keep provider distribution separate from the app shell; require explicit user confirmation before installing provider code.
 - Validate extension manifests before install, and show source URL, version, permissions, capabilities, languages and content flags.
-- Support user-provided registries, manual URL installs, and checksums or signatures where feasible.
+- Sources come from the signed MangaVerse catalogue, shown in the store (owner decision). Nothing in the UI links to user-provided registries, manual publisher keys, or manual URL installs; developer mode installs a local recipe file on desktop only.
 - Allow disabling broken or dangerous providers; provider code must not import app internals.
 - Provider errors must be normalized and isolated from the rest of the app.
 

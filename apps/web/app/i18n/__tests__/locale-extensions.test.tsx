@@ -336,7 +336,7 @@ describe('extensions package label seam catalogs', () => {
       </LocaleScope>,
     );
     expect(screen.getByRole('region', { name: 'Detalles del proveedor' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Volver a extensiones' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Volver a la tienda' })).toBeInTheDocument();
     expect(screen.getAllByText('Degradado').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Desactivar proveedor' })).toBeInTheDocument();
     expect(screen.getByText('Resumen')).toBeInTheDocument();

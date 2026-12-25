@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => ({
   confirmExtensionImport:
     vi.fn<(preparation: unknown, deps: unknown) => Promise<AppResult<ExtensionListImportResult>>>(),
   navigate: vi.fn<(options: unknown) => void>(),
-  search: {} as { install?: boolean; provider?: string },
+  search: {} as { install?: boolean; provider?: string; reinstall?: string },
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -194,7 +194,8 @@ describe('/extensions route provider list invalidation', () => {
       value: vi.fn<() => void>(),
       configurable: true,
     });
-    mocks.search = {};
+    // This page is behind the old links only.
+    mocks.search = { reinstall: 'none' };
     mocks.fetchExtensionsPage.mockResolvedValue(page);
     mocks.setProviderEnabled.mockResolvedValue({ ok: true, value: undefined });
     mocks.importExtensionRegistry.mockResolvedValue({

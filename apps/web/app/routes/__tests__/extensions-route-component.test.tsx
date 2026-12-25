@@ -170,6 +170,9 @@ vi.mock('../../lib/app-feedback.js', () => ({
 
 import { Route } from '../extensions.lazy.js';
 
+/** An address that still opens the page the store replaced, with no dialog on it. */
+const OLD_PAGE = { reinstall: 'none' };
+
 const ExtensionsRoute = (Route.options as { component: () => JSX.Element }).component;
 const DB = { id: 'fake-db' } as never;
 
@@ -213,7 +216,7 @@ beforeEach(() => {
   mocks.db = DB;
   mocks.dbStatus = 'ready';
   mocks.desktop = false;
-  mocks.search = {};
+  mocks.search = OLD_PAGE;
   mocks.childMatches = [];
   mocks.captured = {
     page: null,
@@ -350,7 +353,7 @@ describe('ExtensionsRoute install intent and dialog', () => {
     expect(mocks.createExtensionInstallSession).toHaveBeenCalledTimes(1);
 
     // Leaving the intent re-arms it for the next visit.
-    mocks.search = {};
+    mocks.search = OLD_PAGE;
     rerenderRoute();
     mocks.search = { install: true };
     rerenderRoute();
@@ -962,7 +965,7 @@ describe('ExtensionsRoute manual publisher key', () => {
     expect(mocks.navigate).toHaveBeenCalledWith({ search: {} });
     expect(mocks.trustManualPublisherKey).not.toHaveBeenCalled();
     await waitFor(() => expect(keyDialogProps().preview).toBeNull());
-    mocks.search = {};
+    mocks.search = OLD_PAGE;
     rerenderRoute();
     await waitFor(() => expect(keyDialogProps().open).toBe(false));
   });

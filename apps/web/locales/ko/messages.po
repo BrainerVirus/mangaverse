@@ -2755,11 +2755,6 @@ msgid "discover.backToDiscover"
 msgstr "탐색으로 돌아가기"
 
 #. js-lingui-explicit-id
-#: app/lib/store-gate.ts
-msgid "discover.browseProviders"
-msgstr "제공자 둘러보기"
-
-#. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.copied"
@@ -4632,8 +4627,8 @@ msgstr "영향을 받는 제목"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
-msgid "extensions.detail.backToExtensions"
-msgstr "확장 프로그램으로 돌아가기"
+msgid "extensions.detail.backToStore"
+msgstr "스토어로 돌아가기"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5030,7 +5025,6 @@ msgstr "이 제공자를 설치할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
-#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "레시피를 설치할 수 없습니다."
 
@@ -5051,7 +5045,6 @@ msgstr "내보낸 제공자를 검토할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
-#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "레시피를 검토할 수 없습니다."
 
@@ -6405,7 +6398,6 @@ msgstr "속도 제한은 0 이상의 숫자여야 합니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
-#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "취소"
 
@@ -7632,7 +7624,6 @@ msgstr "이 보기는 처음 {0}개 작품으로 제한됩니다."
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
-#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "불러오는 중…"
 
@@ -12601,11 +12592,6 @@ msgid "settings.nav.diagnosticsHint"
 msgstr "상태 확인 및 문제 해결"
 
 #. js-lingui-explicit-id
-#: app/lib/store-gate.ts
-msgid "settings.nav.extensions"
-msgstr "확장 프로그램"
-
-#. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.extensionsHint"
 msgstr "설치된 소스 및 제공자 설정"
@@ -12783,11 +12769,6 @@ msgstr "투명도"
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.used"
 msgstr " · 사용: {used}"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.addCommunitySource"
-msgstr "커뮤니티 소스 추가…"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: progress.current
@@ -13158,16 +13139,6 @@ msgstr "준비됨"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesDesktopBody"
-msgstr "커뮤니티 소스는 데스크톱 앱에서 사용할 수 있습니다. MangaDex는 어디서나 작동하며, 소스는 나중에 확장에서 관리할 수 있습니다."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesDesktopTitle"
-msgstr "더 많은 소스는 데스크톱 앱에서"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesEmptyTitle"
 msgstr "아직 활성화된 소스가 없습니다"
 
@@ -13190,11 +13161,6 @@ msgstr "아직 활성화된 항목 없음"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesTitle"
 msgstr "소스"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourceTrustNote"
-msgstr "소스는 타사 코드를 실행합니다. 신뢰하는 소스만 추가하세요. 나중에 확장에서 관리할 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -13533,7 +13499,6 @@ msgstr "{title}의 다른 소스 선택"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
-#: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.manageProviders"
 msgstr "제공자 관리"
 
@@ -14632,7 +14597,7 @@ msgstr "오프라인 상태입니다"
 
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
-#: app/lib/store-gate.ts
+#: app/lib/sources-place.ts
 msgid "store.open"
 msgstr "스토어 열기"
 
@@ -14964,7 +14929,7 @@ msgstr "{installed, plural, one {#곳 설치됨} other {#곳 설치됨}}"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
-#: app/lib/store-gate.ts
+#: app/lib/sources-place.ts
 msgid "store.title"
 msgstr "스토어"
 

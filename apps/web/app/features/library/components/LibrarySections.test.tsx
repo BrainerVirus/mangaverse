@@ -467,7 +467,7 @@ describe('UpdateDigest source health actions', () => {
       'No other source is installed and on. Add one, then choose another source.',
     );
     expect(button).toHaveAttribute('aria-describedby', hint.id);
-    fireEvent.click(screen.getByRole('button', { name: 'Manage providers' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open the store' }));
     expect(onManageProviders).toHaveBeenCalledTimes(1);
     expect(onChooseAnotherSource).not.toHaveBeenCalled();
   });

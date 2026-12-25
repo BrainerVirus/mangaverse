@@ -138,8 +138,8 @@ describe('Ink Spine navigation', () => {
     const library = screen.getByRole('link', { name: 'Library' });
     expect(library).toHaveAccessibleName('Library');
     expect(document.querySelector('[data-nav-release-badge]')).toBeNull();
-    const extensions = screen.getByRole('link', { name: 'Extensions' });
-    expect(extensions).toHaveAccessibleName('Extensions');
+    const extensions = screen.getByRole('link', { name: 'Store' });
+    expect(extensions).toHaveAccessibleName('Store');
     expect(extensions.querySelector('[data-nav-attention]')).toBeNull();
     expect(screen.queryByRole('img', { name: /attention/i })).toBeNull();
   });
@@ -307,7 +307,7 @@ describe('Ink Spine navigation', () => {
       'Discover',
       'Library',
       'Search',
-      'Extensions',
+      'Store',
       'Settings',
       'Theme:',
     ]);
@@ -333,7 +333,7 @@ describe('Ink Spine navigation', () => {
     expect(name.className).toContain('text-ellipsis');
     // The row shows the name alone; its accessible name keeps the mode.
     expect(within(themeRow).queryByText('Light')).toBeNull();
-    expect(within(dialog).getByRole('link', { name: 'Extensions' })).toBeVisible();
+    expect(within(dialog).getByRole('link', { name: 'Settings' })).toBeVisible();
     expect(within(dialog).queryByRole('link', { name: 'Onboarding' })).toBeNull();
     expect(within(dialog).getByRole('link', { name: 'Diagnostics' })).toBeVisible();
   });
@@ -499,5 +499,5 @@ describe('Ink Spine navigation', () => {
 });
 
 function extensionsLink() {
-  return screen.getByRole('link', { name: 'Extensions' });
+  return screen.getByRole('link', { name: 'Store' });
 }

@@ -33,7 +33,6 @@ import { getDefaultAppSettings, resolveContentSelection } from '@app/shared';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import { searchQueryKeys } from '@/features/search';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
-import { isStoreOn } from '../lib/store-gate.js';
 import { StorePage } from '../features/store/index.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { actionFailureMessage } from '../lib/app-feedback.js';
@@ -713,12 +712,16 @@ function useProviderEnabledToggle(
 }
 
 function ExtensionsRoute() {
-  return <LocaleScope>{isStoreOn() ? <StoreRoute /> : <LocalizedExtensionsRoute />}</LocaleScope>;
+  return (
+    <LocaleScope>
+      <StoreRoute />
+    </LocaleScope>
+  );
 }
 
 /**
- * The store, on nightly only for now. The settings of an installed source keep their page, and
- * a link that opens one of today's install dialogs still gets it until the store replaces them.
+ * The store. The settings of an installed source keep their page. Nothing in the app leads to the
+ * old install dialogs any more; an address that names one still opens it until they are removed.
  */
 function StoreRoute() {
   const { hasProviderDetail } = useProviderDetailRoute();

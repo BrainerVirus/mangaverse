@@ -278,7 +278,7 @@ test('Given two titles and one failing provider, When updates are checked, Then 
   await expect(page.getByRole('dialog', { name: 'Filters' }).getByText(/^Checked/)).toHaveCount(0);
 });
 
-test('Given a failing provider and an alternate source, When the failure is viewed in Extensions and Updates, Then Choose another source opens migration preselected', async ({
+test('Given a failing provider and an alternate source, When the failure is viewed in the provider settings and Updates, Then Choose another source opens migration preselected', async ({
   page,
   localQuickOnboarding,
   mockMangaDex,
@@ -319,7 +319,7 @@ test('Given a failing provider and an alternate source, When the failure is view
   await expect(page).toHaveURL(/\/library\/updates/);
   await expect(failures.getByText(SECOND_TITLE)).toBeVisible({ timeout: 20_000 });
 
-  // Extensions provider detail lists the affected title with the same action.
+  // The provider detail lists the affected title with the same action.
   await page.goto('/extensions/mangadex');
   const detail = page.getByRole('region', { name: 'Provider details' });
   await expect(detail.getByRole('heading', { name: 'Affected titles' })).toBeVisible({

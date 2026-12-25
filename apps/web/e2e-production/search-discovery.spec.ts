@@ -5,13 +5,20 @@ import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
-/** Opens Extensions through the desktop sidebar or the mobile More sheet, without a reload. */
-async function openExtensions(page: Page): Promise<void> {
-  if ((await page.getByRole('link', { name: 'Extensions' }).count()) === 0) {
+/** Opens MangaDex's provider settings via the store, without a reload. */
+async function openMangaDexSettings(page: Page): Promise<void> {
+  if ((await page.getByRole('link', { name: 'Store' }).count()) === 0) {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
   }
-  await page.getByRole('link', { name: 'Extensions' }).click();
-  await expect(page.getByRole('heading', { name: 'Extensions' })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('link', { name: 'Store' }).click();
+  await expect(page.getByRole('heading', { name: 'Store' })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('link', { name: /^MangaDex/ }).click();
+  const details = page.getByTestId('source-details');
+  await expect(details).toBeVisible({ timeout: 20_000 });
+  await details.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
+    timeout: 20_000,
+  });
 }
 
 /** Returns to Search through the sidebar or the mobile bottom bar, without a reload. */
@@ -235,9 +242,8 @@ for (const viewport of VIEWPORTS) {
     expect(copied).toBe('Cause: server error · Code: provider-unavailable · Status: 503');
 
     // The failure marks the provider unreachable on its own surfaces too, not only here.
-    await openExtensions(page);
-    const providerNav = page.getByRole('navigation', { name: 'Installed providers' });
-    await expect(providerNav.getByText(/Unreachable:/)).toBeVisible({ timeout: 20_000 });
+    await openMangaDexSettings(page);
+    await expect(page.getByText('Unreachable', { exact: true })).toBeVisible({ timeout: 20_000 });
     await openSearch(page);
     // The route's URL is the empty search after navigating away; ask again so the
     // provider query is in its failed state with Retry on screen.
@@ -261,10 +267,8 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByText('Provider search unavailable')).toHaveCount(0);
 
     // A later successful call clears the badge live, on the same session's other surface.
-    await openExtensions(page);
-    await expect(
-      page.getByRole('navigation', { name: 'Installed providers' }).getByText(/Unreachable:/),
-    ).toHaveCount(0);
+    await openMangaDexSettings(page);
+    await expect(page.getByText('Unreachable', { exact: true })).toHaveCount(0);
   });
 }
 

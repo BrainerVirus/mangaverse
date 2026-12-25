@@ -1,7 +1,7 @@
 import type { I18n, MessageDescriptor } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { sourcesPlaceAction } from '@/lib/store-gate.js';
+import { sourcesPlaceAction } from '@/lib/sources-place.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   AmbientBackdrop,
@@ -2237,7 +2237,7 @@ function SearchResults({
         {...(onBrowseProviders !== undefined
           ? {
               action: {
-                label: i18n._(sourcesPlaceAction()),
+                label: i18n._(sourcesPlaceAction),
                 onClick: onBrowseProviders,
               },
             }

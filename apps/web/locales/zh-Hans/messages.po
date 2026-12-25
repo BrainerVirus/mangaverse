@@ -2755,11 +2755,6 @@ msgid "discover.backToDiscover"
 msgstr "返回发现"
 
 #. js-lingui-explicit-id
-#: app/lib/store-gate.ts
-msgid "discover.browseProviders"
-msgstr "浏览提供方"
-
-#. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.copied"
@@ -4632,8 +4627,8 @@ msgstr "受影响的标题"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
-msgid "extensions.detail.backToExtensions"
-msgstr "返回扩展"
+msgid "extensions.detail.backToStore"
+msgstr "返回商店"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5030,7 +5025,6 @@ msgstr "无法安装此提供方。"
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
-#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "无法安装配方。"
 
@@ -5051,7 +5045,6 @@ msgstr "无法检查导出的提供方。"
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
-#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "无法检查配方。"
 
@@ -6405,7 +6398,6 @@ msgstr "速率限制必须是非负数。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
-#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "取消"
 
@@ -7632,7 +7624,6 @@ msgstr "此视图仅限前 {0} 部作品。"
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
-#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "加载中…"
 
@@ -12601,11 +12592,6 @@ msgid "settings.nav.diagnosticsHint"
 msgstr "健康检查和故障排查"
 
 #. js-lingui-explicit-id
-#: app/lib/store-gate.ts
-msgid "settings.nav.extensions"
-msgstr "扩展"
-
-#. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.extensionsHint"
 msgstr "已安装来源和提供方设置"
@@ -12783,11 +12769,6 @@ msgstr "透明度"
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.used"
 msgstr " · 已用：{used}"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.addCommunitySource"
-msgstr "添加社区来源…"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: progress.current
@@ -13158,16 +13139,6 @@ msgstr "就绪"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesDesktopBody"
-msgstr "社区来源在桌面应用中可用。MangaDex 在任何平台上都可使用；之后可在扩展中管理来源。"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesDesktopTitle"
-msgstr "更多来源在桌面应用中"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesEmptyTitle"
 msgstr "尚未启用任何来源"
 
@@ -13190,11 +13161,6 @@ msgstr "尚未启用"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesTitle"
 msgstr "来源"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourceTrustNote"
-msgstr "来源会运行第三方代码。只添加你信任的来源。之后可在扩展中管理。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -13533,7 +13499,6 @@ msgstr "为 {title} 选择其他来源"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
-#: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.manageProviders"
 msgstr "管理提供商"
 
@@ -14632,7 +14597,7 @@ msgstr "你已离线"
 
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
-#: app/lib/store-gate.ts
+#: app/lib/sources-place.ts
 msgid "store.open"
 msgstr "打开商店"
 
@@ -14964,7 +14929,7 @@ msgstr "{installed, plural, one {# 家已安装} other {# 家已安装}}"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
-#: app/lib/store-gate.ts
+#: app/lib/sources-place.ts
 msgid "store.title"
 msgstr "商店"
 

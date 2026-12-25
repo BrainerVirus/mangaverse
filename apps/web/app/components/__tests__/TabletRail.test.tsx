@@ -118,7 +118,7 @@ describe('TabletRail', () => {
       'Discover',
       'Library',
       'Search',
-      'Extensions',
+      'Store',
       'Settings',
     ]);
     expect(within(nav).getByRole('link', { name: 'Library' })).toHaveAttribute(
@@ -150,7 +150,7 @@ describe('TabletRail', () => {
     const dialog = screen.getByRole('dialog', { name: 'Navigation' });
     expect(expand).toHaveAttribute('aria-expanded', 'true');
 
-    fireEvent.click(within(dialog).getByRole('link', { name: 'Extensions' }));
+    fireEvent.click(within(dialog).getByRole('link', { name: 'Store' }));
     // The sheet closes first; the route waits for its exit.
     expect(useLayoutStore.getState().navSheetOpen).toBe(false);
     expect(navigate).not.toHaveBeenCalled();

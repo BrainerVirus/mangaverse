@@ -2755,11 +2755,6 @@ msgid "discover.backToDiscover"
 msgstr "Zurück zum Entdecken"
 
 #. js-lingui-explicit-id
-#: app/lib/store-gate.ts
-msgid "discover.browseProviders"
-msgstr "Durchsuchen Sie Anbieter"
-
-#. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.copied"
@@ -4632,8 +4627,8 @@ msgstr "Betroffene Titel"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
-msgid "extensions.detail.backToExtensions"
-msgstr "Zurück zu den Erweiterungen"
+msgid "extensions.detail.backToStore"
+msgstr "Zurück zum Store"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5030,7 +5025,6 @@ msgstr "Dieser Anbieter konnte nicht installiert werden."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
-#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "Das Rezept konnte nicht installiert werden."
 
@@ -5051,7 +5045,6 @@ msgstr "Die exportierten Anbieter konnten nicht überprüft werden."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
-#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "Das Rezept konnte nicht überprüft werden."
 
@@ -6405,7 +6398,6 @@ msgstr "Das Ratenlimit muss eine nicht negative Zahl sein."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
-#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "Abbrechen"
 
@@ -7632,7 +7624,6 @@ msgstr "Diese Ansicht ist auf die ersten {0} Titel beschränkt."
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
-#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "Laden…"
 
@@ -12601,11 +12592,6 @@ msgid "settings.nav.diagnosticsHint"
 msgstr "Gesundheitschecks und Fehlerbehebung"
 
 #. js-lingui-explicit-id
-#: app/lib/store-gate.ts
-msgid "settings.nav.extensions"
-msgstr "Erweiterungen"
-
-#. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.extensionsHint"
 msgstr "Installierte Quellen und Anbietereinstellungen"
@@ -12783,11 +12769,6 @@ msgstr "Transparenz"
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.used"
 msgstr " · Verwendet: {used}"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.addCommunitySource"
-msgstr "Community-Quelle hinzufügen…"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: progress.current
@@ -13158,16 +13139,6 @@ msgstr "Bereit"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesDesktopBody"
-msgstr "Community-Quellen sind in der Desktop-App verfügbar. MangaDex funktioniert überall; Quellen lassen sich später unter Erweiterungen verwalten."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesDesktopTitle"
-msgstr "Weitere Quellen in der Desktop-App"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesEmptyTitle"
 msgstr "Noch keine Quellen aktiviert"
 
@@ -13190,11 +13161,6 @@ msgstr "Noch keine aktiviert"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesTitle"
 msgstr "Quellen"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourceTrustNote"
-msgstr "Quellen führen Code von Drittanbietern aus. Füge nur solche hinzu, denen du vertraust. Du kannst sie später unter Erweiterungen verwalten."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -13533,7 +13499,6 @@ msgstr "Andere Quelle für {title} wählen"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
-#: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.manageProviders"
 msgstr "Anbieter verwalten"
 
@@ -14632,7 +14597,7 @@ msgstr "Du bist offline"
 
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
-#: app/lib/store-gate.ts
+#: app/lib/sources-place.ts
 msgid "store.open"
 msgstr "Store öffnen"
 
@@ -14964,7 +14929,7 @@ msgstr "{installed, plural, one {# von dir} other {# von dir}}"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
-#: app/lib/store-gate.ts
+#: app/lib/sources-place.ts
 msgid "store.title"
 msgstr "Store"
 

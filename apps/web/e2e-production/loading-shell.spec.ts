@@ -83,7 +83,7 @@ test('Given the local database is slow, When /library loads, Then only the neutr
   await expect(page.locator('[data-library-card]')).toHaveCount(0);
   await expect(page.locator('[data-library-loading]')).toHaveCount(0);
   await expect(page.getByText('0 titles')).toHaveCount(0);
-  await expect(page.getByText('Browse providers')).toHaveCount(0);
+  await expect(page.getByText('Open the store')).toHaveCount(0);
   await shot(page, 'library.gate-pending');
   const pendingShifts = sumShifts(await readShifts(page));
 
@@ -423,8 +423,8 @@ const DETAIL_HEADING = 'Kuro no Shoukanshi';
 const TOUR: readonly Hop[] = [
   { to: '/discover', heading: 'Discover', go: tab('Discover') },
   { to: '/search', heading: 'Search', go: tab('Search') },
-  { to: '/settings', heading: 'Settings', go: tab('Settings') },
-  { to: '/extensions', heading: 'Extensions', go: more('Extensions') },
+  { to: '/settings', heading: 'Settings', go: more('Settings') },
+  { to: '/extensions', heading: 'Store', go: tab('Store') },
   { to: '/backup', heading: 'Backup & Restore', go: more('Backup') },
   { to: '/advanced', heading: 'Advanced', go: more('Advanced') },
   { to: '/advanced/diagnostics', heading: 'Diagnostics', go: more('Diagnostics') },

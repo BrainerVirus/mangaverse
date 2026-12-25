@@ -190,7 +190,7 @@ describe('CommandPalette', () => {
     const sections = within(palette)
       .getAllByRole('group')
       .map((group) => group.firstElementChild?.textContent);
-    expect(sections).toEqual(['Navigation', 'Resume', 'Settings', 'Advanced', 'Extensions', 'App']);
+    expect(sections).toEqual(['Navigation', 'Resume', 'Settings', 'Advanced', 'Store', 'App']);
     expect(highlighted(palette)).toContain('Go to Discover');
   });
 
@@ -336,7 +336,7 @@ describe('CommandPalette', () => {
       'Navigation',
       'Settings',
       'Advanced',
-      'Extensions',
+      'Store',
       'App',
     ]);
     const recent = groups[0]!;

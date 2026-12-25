@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
-import { test } from './helpers.js';
+import { goToSettings, test } from './helpers.js';
 
 test.describe.configure({ timeout: 120_000 });
 test.use({
@@ -103,7 +103,7 @@ const settingsRows = [
   ['Theme', '/theme', 'Theme'],
   ['Updates', '/settings/updates', 'Updates'],
   ['Smart shelves', '/settings/shelves', 'Smart shelves'],
-  ['Extensions', '/extensions', 'Extensions'],
+  ['Store', '/extensions', 'Store'],
   ['Backup & restore', '/backup', 'Backup & Restore'],
   ['Storage', '/storage', 'Storage'],
   ['Advanced', '/advanced', 'Advanced'],
@@ -165,7 +165,7 @@ async function auditRows(
 }
 
 async function openSettings(page: Page) {
-  await page.getByRole('link', { name: 'Settings', exact: true }).tap();
+  await goToSettings(page);
   await expect(
     page.getByRole('heading', { name: 'Settings', level: 1, exact: true }),
   ).toBeVisible();

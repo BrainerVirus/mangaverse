@@ -35,22 +35,6 @@ const mocks = vi.hoisted(() => ({
   fetchProviderUiInfo: vi.fn<() => Promise<unknown>>(),
   flushLocalDb: vi.fn<() => Promise<void>>(),
   invalidateProviderContentQueries: vi.fn<(...args: any[]) => any>(),
-  hasDesktopBridge: vi.fn<() => boolean>(),
-  recipe: {
-    review: null as unknown,
-    ready: true,
-    isLoading: false,
-    error: null as string | null,
-    trustedKey: null as unknown,
-    prepareText: vi.fn<() => void>(),
-    prepareUrl: vi.fn<() => void>(),
-    prepareFile: vi.fn<() => void>(),
-    trustKey: vi.fn<() => void>(),
-    confirm: vi.fn<() => void>(),
-    reset: vi.fn<() => void>(),
-  },
-  recipeClose: null as (() => void) | null,
-  dialogProps: null as Record<string, unknown> | null,
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -102,28 +86,6 @@ vi.mock('@app/extensions', async (importOriginal) => {
   return { ...actual, fetchProviderUiInfo: mocks.fetchProviderUiInfo };
 });
 
-vi.mock('@/features/extensions', async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>();
-  return {
-    ...actual,
-    LocalizedRecipeInstallDialog: (props: Record<string, unknown>) => {
-      mocks.dialogProps = props;
-      return <div data-testid="recipe-dialog" data-open={String(props.open)} />;
-    },
-  };
-});
-
-vi.mock('../../lib/use-recipe-install.js', () => ({
-  useRecipeInstall: (_db: unknown, _client: unknown, close: () => void) => {
-    mocks.recipeClose = close;
-    return mocks.recipe;
-  },
-}));
-
-vi.mock('../../features/diagnostics/create-app-platform-adapter.js', () => ({
-  hasDesktopBridge: mocks.hasDesktopBridge,
-}));
-
 vi.mock('../../providers/local-db-provider.js', () => ({
   useLocalDb: () => mocks.db,
   useLocalDbStatus: () => mocks.dbStatus,
@@ -173,9 +135,6 @@ beforeEach(() => {
   mocks.readerSettings = { settings: { readingMode: 'rtl' } };
   mocks.installedSources = [{ id: 'mangadex', name: 'MangaDex', languages: ['en'], enabled: true }];
   mocks.captured = null;
-  mocks.recipeClose = null;
-  mocks.dialogProps = null;
-  mocks.hasDesktopBridge.mockReturnValue(false);
   mocks.fetchOnboardingState.mockImplementation(async () => mocks.onboardingState);
   mocks.fetchAppSettings.mockImplementation(async () => mocks.appSettings);
   mocks.fetchReaderSettings.mockImplementation(async () => mocks.readerSettings);
@@ -202,7 +161,6 @@ describe('/onboarding route', () => {
       isLoading: false,
       isError: false,
       isSaving: false,
-      isDesktop: false,
     });
     expect(mocks.captured?.state).toMatchObject({
       status: 'in_progress',
@@ -345,40 +303,6 @@ describe('/onboarding route', () => {
     expect(screen.getByTestId('navigate')).toHaveAttribute('data-replace', 'true');
     expect(mocks.saveOnboardingState).not.toHaveBeenCalled();
     expect(screen.queryByTestId('onboarding-page')).toBeNull();
-  });
-
-  it('opens the recipe dialog over the wizard on desktop and cancel keeps the step', async () => {
-    mocks.hasDesktopBridge.mockReturnValue(true);
-    mocks.onboardingState = {
-      status: 'in_progress',
-      currentStep: 'sources',
-      completedSteps: ['welcome', 'appearance', 'reading', 'languages'],
-      startedAt: '2026-05-23T00:00:00.000Z',
-    };
-    renderRoute();
-    await waitFor(() => expect(mocks.captured?.state).toBeDefined());
-    expect(mocks.captured?.isDesktop).toBe(true);
-    expect(mocks.dialogProps?.open).toBe(false);
-
-    await act(async () => {
-      (mocks.captured!.onAddSource as () => void)();
-    });
-    expect(mocks.dialogProps?.open).toBe(true);
-    expect(mocks.captured?.state).toMatchObject({ currentStep: 'sources' });
-
-    await act(async () => {
-      (mocks.dialogProps!.onCancel as () => void)();
-    });
-    expect(mocks.recipe.reset).toHaveBeenCalled();
-    expect(mocks.dialogProps?.open).toBe(false);
-    expect(mocks.captured?.state).toMatchObject({ currentStep: 'sources' });
-    expect(mocks.saveOnboardingState).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('navigate')).toBeNull();
-
-    await act(async () => {
-      (mocks.dialogProps!.onConfirm as () => void)();
-    });
-    expect(mocks.recipe.confirm).toHaveBeenCalled();
   });
 
   it('rolls back onboarding persistence failures and invalidates', async () => {

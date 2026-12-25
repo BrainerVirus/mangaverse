@@ -621,8 +621,8 @@ const D = {
     message: 'Provider details',
   }),
   detailBackToExtensions: msg({
-    id: 'extensions.detail.backToExtensions',
-    message: 'Back to extensions',
+    id: 'extensions.detail.backToStore',
+    message: 'Back to the store',
   }),
   detailUnreachableBadge: msg({ id: 'extensions.detail.unreachableBadge', message: 'Unreachable' }),
   detailUnreachableAria: msg({
