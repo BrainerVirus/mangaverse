@@ -349,6 +349,9 @@ function badFrames(
   const at = frames.findIndex((frame) => frame.path === to);
   if (at === -1) return [`never reached ${to}`];
   const settled = frames.at(-1)!;
+  const settledCanvasAt = frames.findIndex(
+    (frame, index) => index >= at && frame.canvas === settled.canvas,
+  );
   const problems: string[] = [];
   // The first frame under `to` that paints the expected destination. The reader paints no
   // heading (its page number is the proof), so its leg has no such marker.
@@ -384,7 +387,12 @@ function badFrames(
     if (frame.opacity < (still ? 1 : ENTER_FROM_OPACITY)) why.push(`opacity ${frame.opacity}`);
     // Reduced motion: the page is drawn at its final place at once, never mid-slide.
     if (still && frame.transform !== 'none') why.push(`transform ${frame.transform}`);
-    const handOver = recolours && frame.canvas === frames[at]!.canvas;
+    const handOver =
+      recolours &&
+      index >= at &&
+      index < settledCanvasAt &&
+      (paintedAt === -1 || index < paintedAt) &&
+      frame.canvas === frames[at]!.canvas;
     if (frame.canvas !== settled.canvas && !handOver) why.push(`canvas ${frame.canvas}`);
     if (why.length > 0) {
       const state = `heading=${frame.heading} text=${frame.text} pending=${frame.pending} dom=${frame.dom}`;
@@ -393,6 +401,30 @@ function badFrames(
   }
   return problems;
 }
+
+test('A reader hand-over ends at the first destination canvas or heading', () => {
+  const frame = (canvas: string, heading: string | null = null): Frame => ({
+    canvas,
+    heading,
+    t: 0,
+    path: '/detail',
+    outlet: true,
+    opacity: 1,
+    visibility: 'visible',
+    transform: 'none',
+    text: 1,
+    media: 0,
+    pending: false,
+    dom: '',
+  });
+  const reader = frame('black');
+  const detail = frame('paper', 'Detail');
+  const problems = (...frames: Frame[]) =>
+    badFrames(frames, '/detail', 'Detail', null, false, true);
+  expect(problems(reader, detail)).toEqual([]);
+  expect(problems(reader, frame('paper'), reader, detail)).toHaveLength(1);
+  expect(problems(reader, frame('black', 'Detail'), detail)).toHaveLength(1);
+});
 
 /** A phone: Pixel 7 without its browser pin, which a describe-level `use` may not set. */
 const PIXEL_7 = devices['Pixel 7'];

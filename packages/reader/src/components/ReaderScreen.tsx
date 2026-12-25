@@ -35,6 +35,7 @@ import {
   DEFAULT_READER_OVERLAYS_LABELS,
   type ReaderOverlaysLabels,
 } from './ReaderOverlays.js';
+import { ReaderPageColor } from './ReaderPageColor.js';
 import {
   ReaderPendingStage,
   ReaderStageHeader,
@@ -1192,6 +1193,7 @@ function ReaderHydrationErrorStage({
 }) {
   return (
     <div className="flex h-full w-full flex-col bg-black" data-testid="reader-hydration-error">
+      <ReaderPageColor color="#000000" />
       <ReaderStageHeader
         title={title}
         seriesTitle={seriesTitle}

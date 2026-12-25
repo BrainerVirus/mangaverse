@@ -1085,7 +1085,7 @@ looping animation or ScrollTrigger to the reading surface.
 - The tap hint draws the zones from the same `calculateTapZones` result that hit testing reads,
   never from a second drawing. It takes no pointers, so the first tap both acts and dismisses it; it
   otherwise leaves after 4 seconds, and waits while a dialog is open. It shows once per reading
-  mode, direction and layout, and again on request from settings. Each word (Previous, Next,
+  mode, direction and layout. Each word (Previous, Next,
   Controls) appears once, on the lowest zone; the strip shows one caption instead. Every tap layout
   keeps a zone that opens the controls.
 - Limit motion to cheap chrome show/hide, explicit feedback, settings and safe paged transitions.

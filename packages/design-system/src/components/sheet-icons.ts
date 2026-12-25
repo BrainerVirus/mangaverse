@@ -17,10 +17,6 @@ export const SparkIcon = sheetIcon(
 export const CubeIcon = sheetIcon('cube', 'M12 3 4 7v10l8 4 8-4V7z', 'm4 7 8 4 8-4M12 11v10');
 export const CloudIcon = sheetIcon('cloud', 'M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z');
 export const FunnelIcon = sheetIcon('funnel', 'M3 5h18l-7 8v6l-4 2v-8z');
-export const TapIcon = sheetIcon(
-  'tap',
-  'M9 11V5a2 2 0 1 1 4 0v6M13 10a2 2 0 0 1 4 0v2M17 11a2 2 0 0 1 4 0v3a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3.5L5 13a2 2 0 0 1 3.4-2L9 12',
-);
 /** The reader's settings gear: a toothed wheel. A ring with rays reads as a sun (#892). */
 export const GearIcon = sheetIcon(
   'gear',
