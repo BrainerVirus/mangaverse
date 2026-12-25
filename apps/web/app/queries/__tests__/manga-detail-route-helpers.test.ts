@@ -94,7 +94,7 @@ function detailFor(
     defaultProviderMappingId: mappings[0]!.id,
     merged: false,
   };
-  return { manga, chapters, libraryEntry, continueChapterId: undefined };
+  return { manga, chapters, libraryEntry };
 }
 
 async function seedHarness() {

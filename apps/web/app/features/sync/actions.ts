@@ -16,6 +16,7 @@ import {
   signOutSyncProcedure,
   type DbSyncRunOutcome,
   type SourceCatalogAnswer,
+  type SignInProof,
   type SourceCatalogRequest,
   type SyncPendingSignIn,
   type SyncRequestCodeResult,
@@ -48,6 +49,8 @@ export type StartSignInResult = SyncStartSignInResult;
 
 /** Neutral answer to "send me a code": a provisioned and an unknown email look alike. */
 export type RequestCodeResult = SyncRequestCodeResult;
+
+export type { SignInProof };
 
 export type SignInChoice = SyncSignInChoice;
 
@@ -93,11 +96,11 @@ export async function requestSignInCode(
   );
 }
 
-/** Verifies the emailed code, then describes what signing in would do. */
+/** Verifies the emailed code or the invite link, then describes what signing in would do. */
 export async function startSignIn(
   db: unknown,
   config: SyncConfig,
-  input: { readonly email: string; readonly code: string },
+  input: SignInProof,
 ): Promise<StartSignInResult> {
   return beginSyncSignIn(
     db as Parameters<typeof beginSyncSignIn>[0],

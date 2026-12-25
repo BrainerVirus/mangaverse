@@ -1166,9 +1166,10 @@ function buildMangaDetailView(
     mappings[0];
   const activeMappingId = activeMapping?.id;
   const activeChapters = chaptersForMapping(chapters, activeMappingId);
+  const languages = chapterWindow?.languageOrder;
   const rows = chapterRows(activeChapters, {
     savedChapters: chaptersForMapping(allChapters, activeMappingId),
-    languages: chapterWindow?.languageOrder,
+    languages,
     readStates: data.readStates,
     downloads,
   });
@@ -1194,7 +1195,7 @@ function buildMangaDetailView(
           readChapterIdsInAnyRelease(allChapters, data.readStates),
         )
       : (lastReadChapter ??
-        (lastReadId === undefined ? firstChapterRow(rows)?.chapter : undefined));
+        (lastReadId === undefined ? firstChapterRow(rows, languages)?.chapter : undefined));
   const customCoverUrl = manga.userOverrides?.coverImageUrl;
   const coverUrl = getMangaCoverUrl(manga);
 

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { getRouteApi, useMatches, useNavigate, useRouterState } from '@tanstack/react-router';
+import { useMatches, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useGSAP } from '@gsap/react';
 import { Toaster, useStateReducer } from '@app/design-system';
 import { registerGsapPlugins } from '@app/design-system/motion';
@@ -29,7 +29,6 @@ import {
   createAppPlatformAdapter,
   hasDesktopBridge,
 } from '../features/diagnostics/create-app-platform-adapter.js';
-import { InviteExpiredPage } from './StatusPages.js';
 import { LandingPage } from '../features/landing/LandingPage.js';
 import type { HotkeyPlatform } from '../lib/hotkeys/index.js';
 import { ShellHotkeysProvider } from '../providers/shell-hotkeys-provider.js';
@@ -46,6 +45,11 @@ const LazyCommandPalette = lazy(() =>
 const LazyProviderFailureDetailsSheet = lazy(() =>
   import('./ProviderFailureDetailsSheet.js').then((module) => ({
     default: module.ProviderFailureDetailsSheet,
+  })),
+);
+const LazyInvitePage = lazy(() =>
+  import('../features/invite-link/InvitePage.js').then((module) => ({
+    default: module.InvitePage,
   })),
 );
 const LazyShellShortcutsDialog = lazy(() =>
@@ -217,13 +221,15 @@ function ShellLayout({
   );
 }
 
-const indexRoute = getRouteApi('/');
-
-/** The public web entry: the landing, or the expired-invite status page. */
-function WebEntry() {
-  const invite = indexRoute.useSearch({ select: (search) => search.invite });
-  return invite === 'expired' ? <InviteExpiredPage /> : <LandingPage />;
-}
+/** The public web pages, drawn without the app shell. */
+const WEB_ENTRIES: Readonly<Record<string, ReactNode>> = {
+  '/': <LandingPage />,
+  '/invite': (
+    <Suspense fallback={null}>
+      <LazyInvitePage />
+    </Suspense>
+  ),
+};
 
 function ShellRoutes({
   children,
@@ -232,13 +238,13 @@ function ShellRoutes({
   readonly children: ReactNode;
   readonly initialOnboardingCookie: OnboardingCookie | null;
 }) {
-  const isIndex = useMatches({ select: (matches) => matches.at(-1)?.routeId === '/' });
+  const entry = useMatches({ select: (matches) => WEB_ENTRIES[matches.at(-1)?.routeId ?? ''] });
   const { runtime } = usePlatform();
-  const showWebEntry = isIndex && runtime !== 'electron' && !hasDesktopBridge();
+  const isWeb = runtime !== 'electron' && !hasDesktopBridge();
 
   return (
     <OnboardingGate
-      landing={showWebEntry ? <WebEntry /> : undefined}
+      landing={isWeb ? entry : undefined}
       initialCookie={initialOnboardingCookie}
       fallback={
         <ShellLayout onboarding>

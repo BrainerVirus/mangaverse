@@ -9,10 +9,47 @@ import {
   listChapterReadStatesForManga,
   listChaptersForManga,
 } from '@/data/manga-detail-repository';
-import { contentSelectionLanguages, type Chapter, type ChapterId, type MangaId } from '@app/shared';
+import { getAppSettings } from '@/data/settings-repository';
+import { activeLocale } from '@/i18n/runtime';
+import { loadProviderSettings } from '@app/extensions';
+import {
+  contentSelectionLanguages,
+  getDefaultAppSettings,
+  normalizeChapterLanguage,
+  releaseLanguageOrder,
+  resolveContentSelection,
+  type Chapter,
+  type MangaId,
+  type MangaIdentity,
+  type ProviderMappingId,
+} from '@app/shared';
 import { chaptersForMapping, nextUnreadChapter } from './chapter-list.js';
 import { chapterRowCounter } from './chapter-rows.js';
 import type { MangaDetailData } from './types.js';
+
+/** The chapter languages chosen for a title, its source or the app; undefined when all show. */
+async function fetchChosenLanguages(
+  db: LocalDataHandle,
+  manga: MangaIdentity,
+  mappingId: ProviderMappingId | undefined,
+): Promise<readonly string[] | undefined> {
+  const source = manga.providerMappings.find((mapping) => mapping.id === mappingId)?.providerId;
+  // They only order the releases: a failed read must not keep the title from opening.
+  const [app, override] = await Promise.all([
+    getAppSettings(db).catch(() => getDefaultAppSettings()),
+    source === undefined
+      ? undefined
+      : loadProviderSettings(db, String(source)).then(
+          (settings) => settings.contentSelection,
+          () => undefined,
+        ),
+  ]);
+  return resolveContentSelection({
+    app: app.contentLanguages,
+    override,
+    title: manga.chapterSelection,
+  }).languages;
+}
 
 export async function fetchMangaDetail(
   db: LocalDataHandle,
@@ -40,16 +77,21 @@ export async function fetchMangaDetail(
           unreadCount: await getLibraryEntryUnreadCount(db, storedEntry),
         };
 
-  const continueChapterId: ChapterId | undefined =
-    libraryEntry?.lastReadChapterId ?? chapters[0]?.id;
+  const chosenLanguages = await fetchChosenLanguages(
+    db,
+    manga,
+    libraryEntry?.activeProviderMappingId ??
+      manga.preferredChapterSourceId ??
+      manga.defaultProviderMappingId,
+  );
 
   return {
     manga,
     chapters,
     libraryEntry,
-    continueChapterId,
     categories,
     readStates,
+    chosenLanguages,
   };
 }
 
@@ -62,14 +104,16 @@ async function fetchReadingState(db: LocalDataHandle, mangaId: MangaId) {
     listChapterReadStatesForManga(db, mangaId),
   ]);
   if (manga === undefined) return undefined;
+  const mappingId =
+    entry?.activeProviderMappingId ??
+    manga.preferredChapterSourceId ??
+    manga.defaultProviderMappingId;
   return {
+    manga,
     entry,
     chapters,
     readStates,
-    mappingId:
-      entry?.activeProviderMappingId ??
-      manga.preferredChapterSourceId ??
-      manga.defaultProviderMappingId,
+    mappingId,
     languages:
       manga.chapterSelection === undefined
         ? undefined
@@ -89,8 +133,16 @@ export async function fetchNextUnreadChapter(
   const state = await fetchReadingState(db, mangaId);
   if (state === undefined) return undefined;
   const { entry, chapters, readStates, mappingId, languages } = state;
+  const lastRead = chapters.find((chapter) => chapter.id === entry?.lastReadChapterId);
+  const chosen = await fetchChosenLanguages(db, state.manga, mappingId);
+  const order = releaseLanguageOrder(chosen, activeLocale());
   return nextUnreadChapter(chapters, readStates, {
     languages,
+    // As Next does in the reader: with every language showing, go on in the one being read.
+    languageOrder:
+      chosen === undefined && lastRead !== undefined
+        ? [normalizeChapterLanguage(lastRead.language), ...order]
+        : order,
     mappingId,
     lastReadChapterId: entry?.lastReadChapterId,
   });
@@ -107,11 +159,18 @@ export async function fetchStartChapter(
   const state = await fetchReadingState(db, mangaId);
   if (state === undefined) return undefined;
   const { entry, chapters, mappingId, languages } = state;
-  return (
-    chapters.find((chapter) => chapter.id === entry?.lastReadChapterId) ??
-    // With nothing read, the next unread chapter is the first one.
-    nextUnreadChapter(chapters, undefined, { languages, mappingId, lastReadChapterId: undefined })
-  );
+  const lastRead = chapters.find((chapter) => chapter.id === entry?.lastReadChapterId);
+  if (lastRead !== undefined) return lastRead;
+  // With nothing read, the next unread chapter is the first one.
+  return nextUnreadChapter(chapters, undefined, {
+    languages,
+    languageOrder: releaseLanguageOrder(
+      await fetchChosenLanguages(db, state.manga, mappingId),
+      activeLocale(),
+    ),
+    mappingId,
+    lastReadChapterId: undefined,
+  });
 }
 
 /** How many chapters are saved for a title, counted as its own page lists them. */

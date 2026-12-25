@@ -10,7 +10,7 @@
       // `scripts/sync/*.mjs` are invoked by `run-tests.mjs` through child processes, which
       // knip cannot see; they are the sync test entry points. `scripts/perf/*.mjs` are
       // manual benchmark runners (the worker module is loaded by URL from the harness).
-      // `scripts/email/*` render the Supabase OTP email: the build script is run by hand and
+      // `scripts/email/*` render the sign-in and invite emails: the build script is run by hand and
       // by package.json's `test`, and the TSX is imported only through esbuild.
       "entry": [
         "doctor.config.ts",
@@ -20,10 +20,10 @@
         // Deployed by path with the Supabase CLI, never imported.
         "supabase/functions/*/index.ts",
         "scripts/perf/*.mjs",
-        "scripts/email/build-otp-template.mjs",
+        "scripts/email/build-email-templates.mjs",
         // Copied into recipe repositories by build.mjs and run there, never imported.
         "scripts/recipe-health/source-health.mjs",
-        "scripts/email/OtpEmail.tsx",
+        "scripts/email/*Email.tsx",
         // Bundled by path from scripts/brand/build-tour.mjs through esbuild.
         "scripts/brand/tour.{js,css}"
       ],

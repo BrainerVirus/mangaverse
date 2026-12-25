@@ -50,6 +50,7 @@ export {
   type ClearedAccountData,
   type KnownAccount,
   type SignedInAuth,
+  type SignInProof,
   type SupabaseAuthConfig,
   type SyncAuthSession,
   type SyncLocalCounts,

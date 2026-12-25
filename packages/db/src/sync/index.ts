@@ -42,6 +42,7 @@ export {
   type AuthResult,
   type AuthSuccess,
   type SignedInAuth,
+  type SignInProof,
   type SupabaseAuthConfig,
   type SyncAuthSession,
 } from './auth.js';

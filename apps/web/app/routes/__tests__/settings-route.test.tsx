@@ -239,6 +239,20 @@ describe('/settings route', () => {
     );
   });
 
+  it.each([
+    ['system on a dark device', { dark: false, appearance: 'system' }, true, 'Dark'],
+    ['system on a light device', { dark: true, appearance: 'system' }, false, 'Light'],
+    ['a chosen mode', { dark: false, appearance: 'dark' }, false, 'Dark'],
+  ])('names the mode on screen for %s (#881)', async (_, mode, systemDark, expected) => {
+    vi.stubGlobal('matchMedia', () => ({ matches: systemDark }));
+    mocks.themeSettings = { themeId: 'default', ...mode };
+    renderRoute();
+    await waitFor(() => expect(mocks.captured).not.toBeNull());
+    const items = sections().flatMap((section) => section.items);
+    expect(items.find((item) => item.to === '/theme')?.value).toBe(`Minimal · ${expected}`);
+    vi.unstubAllGlobals();
+  });
+
   it('subscribes to locale and language changes and cleans up', async () => {
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');

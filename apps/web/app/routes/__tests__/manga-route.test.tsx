@@ -275,7 +275,6 @@ function makeData(overrides: Record<string, unknown> = {}) {
       unreadCount: 1,
       activeProviderMappingId: MAPPING_A,
     },
-    continueChapterId: undefined,
     ...overrides,
   };
 }
@@ -532,6 +531,23 @@ describe('/manga/$id route', () => {
         noMatch: { available: ['en'] },
         filteredByLanguage: true,
       }),
+    );
+  });
+
+  it('Given All languages, Then chapters prefer the app language, and a chosen list keeps its order (#880)', async () => {
+    renderRoute();
+    await waitFor(() =>
+      expect(mocks.captured?.chapterWindow).toMatchObject({
+        languageOrder: ['en'],
+        filteredByLanguage: false,
+      }),
+    );
+    cleanup();
+    mocks.providerInfo = [{ ...PROVIDER_INFO[0], languages: ['en', 'es', 'ja'] }];
+    mocks.appSettings = { settings: { contentLanguages: { kind: 'only', tags: ['ja', 'es'] } } };
+    renderRoute();
+    await waitFor(() =>
+      expect(mocks.captured?.chapterWindow).toMatchObject({ languageOrder: ['ja', 'es'] }),
     );
   });
 
