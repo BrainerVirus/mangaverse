@@ -112,7 +112,7 @@
     },
     {
       "shard": 8,
-      "estimatedSeconds": 552.46,
+      "estimatedSeconds": 762.46,
       "files": [
         "e2e-production/app-cache-draft.spec.ts",
         "e2e-production/challenge-discover.spec.ts",
@@ -126,7 +126,8 @@
         "e2e-production/reader-split-plates.spec.ts",
         "e2e-production/reading-recap.spec.ts",
         "e2e-production/scroll-fade.spec.ts",
-        "e2e-production/select-popup.spec.ts"
+        "e2e-production/select-popup.spec.ts",
+        "e2e-production/wide-layout.spec.ts"
       ]
     },
     {

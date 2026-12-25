@@ -1750,11 +1750,6 @@ msgstr "Ungelesen"
 msgid "detail.factsLabel"
 msgstr "Manga-Fakten"
 
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.favorited"
-msgstr "Favorit"
-
 #. Button over a shortened description that shows all of it.
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1813,11 +1808,6 @@ msgstr "Anbietereinstellungen"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.readerSettings"
 msgstr "Reader-Einstellungen"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.menu.share"
-msgstr "Teilen"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2684,6 +2674,21 @@ msgstr "Action"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.adventure"
+msgstr "Abenteuer"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.comedy"
+msgstr "Komödie"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.drama"
+msgstr "Drama"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.fantasy"
 msgstr "Fantasy"
 
@@ -2694,8 +2699,23 @@ msgstr "Horror"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.mystery"
+msgstr "Mystery"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.psychological"
+msgstr "Psychologisch"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.romance"
 msgstr "Romantik"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sciFi"
+msgstr "Science-Fiction"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -15865,7 +15885,7 @@ msgstr "Dunkles Aussehen"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.description"
-msgstr "Wählen Sie die Samen aus und stimmen Sie Akzent, Oberfläche und Kontrastgefühl ab. Die hellen und dunklen Vorschauen oben werden sofort aktualisiert und Sie können jederzeit speichern."
+msgstr "Wählen Sie die Samen aus und stimmen Sie Akzent, Oberfläche und Kontrastgefühl ab. Die hellen und dunklen Vorschauen werden sofort aktualisiert und Sie können jederzeit speichern."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
@@ -15936,7 +15956,7 @@ msgstr "Von dieser Voreinstellung angepinnt"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.seeds.description"
-msgstr "Jeder zweite Spielstein wird von diesen zehn Farben abgeleitet. Die Vorschau oben wird beim Ziehen aktualisiert."
+msgstr "Jeder zweite Spielstein wird von diesen zehn Farben abgeleitet. Die Vorschau wird beim Ziehen aktualisiert."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx

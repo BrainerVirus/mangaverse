@@ -45,12 +45,11 @@ test('Given a provider manga, When it is added, favorited and removed, Then ever
   await expect(overflowAction(page, 'Remove from library')).toBeVisible();
   await page.keyboard.press('Escape');
 
-  const favorite = page.getByRole('button', { name: 'Favorite', exact: true });
-  await favorite.click();
-  await expect(page.getByRole('button', { name: 'Favorited', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await openDetailMenu(page);
+  await overflowAction(page, 'Favorite').click();
+  await openDetailMenu(page);
+  await expect(overflowAction(page, 'Remove favorite')).toBeVisible();
+  await page.keyboard.press('Escape');
   await waitForPingQuiet(page);
 
   await page.goto(ONE_TITLE_GRID);
@@ -74,11 +73,8 @@ test('Given a provider manga, When it is added, favorited and removed, Then ever
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
   await openDetailMenu(page);
   await expect(overflowAction(page, 'Remove from library')).toBeVisible({ timeout: 30_000 });
+  await expect(overflowAction(page, 'Remove favorite')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Favorited', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
 
   await openDetailMenu(page);
   await overflowAction(page, 'Remove from library').click();

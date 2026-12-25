@@ -9,12 +9,18 @@ const BREAKPOINTS = {
   sm: 640,
 } as const;
 
+/** The list's rows in CSS; `getColumnCount` gives the virtualizer the same columns. */
+export const LIST_GRID_CLASSES =
+  'grid grid-cols-1 gap-3 @min-[1200px]:grid-cols-2 @min-[2000px]:grid-cols-3';
+
 export function getColumnCount(
   layout: LibraryLayoutMode,
   width: number,
   tabletOrDesktop = true,
 ): number {
   if (layout === 'list') {
+    if (width >= 2000) return 3;
+    if (width >= 1200) return 2;
     return 1;
   }
 

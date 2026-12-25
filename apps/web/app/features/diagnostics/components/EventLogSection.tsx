@@ -89,10 +89,7 @@ export function EventLogSection(props: EventLogSectionProps) {
 function LocalizedEventLogSection({ events, onClear, onExport }: EventLogSectionProps) {
   const { t, i18n } = useLingui();
   return (
-    <section
-      aria-label={t({ id: 'diagnostics.events.title', message: 'Event log' })}
-      className="mt-6"
-    >
+    <section aria-label={t({ id: 'diagnostics.events.title', message: 'Event log' })}>
       <SettingsSection
         title={t({ id: 'diagnostics.events.title', message: 'Event log' })}
         description={t({

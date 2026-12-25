@@ -8,6 +8,7 @@ import {
   signInOnLanding,
   test,
 } from './helpers.js';
+import { widthUse } from './wide-layout.js';
 import { canonicalText, createPublisherKey, signedBundle } from './signed-recipe.js';
 
 test.describe.configure({ timeout: 180_000 });
@@ -444,6 +445,28 @@ test('Given no saved list, a refusal is a calm page that can try again', async (
   fixture.state.answer = 'current';
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('link', { name: /^Kumo Scans/ })).toBeVisible({ timeout: 20_000 });
+});
+
+test('Given a wide window, the store fills it as a street and as a list', async ({
+  page,
+  noServiceWorker,
+}) => {
+  await openFixtureStore(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  for (const view of ['street', 'list'] as const) {
+    await page.goto(view === 'list' ? '/extensions?view=list' : '/extensions');
+    await isOpen(page);
+    const use = await widthUse(page);
+    expect.soft(use.spill, view).toBeLessThanOrEqual(0);
+    expect.soft(use.blankRight, view).toBeLessThanOrEqual(56);
+    // The cards themselves, not only the search field above them.
+    const cards = await page
+      .getByTestId('store-page')
+      .locator('[data-source]')
+      .evaluateAll((all) => Math.max(...all.map((card) => card.getBoundingClientRect().right)));
+    expect.soft(1920 - cards, `${view} cards`).toBeLessThanOrEqual(56);
+    await shot(page, `${view}-1920`);
+  }
 });
 
 test('Given an open review, a new list never changes what the reader confirms', async ({

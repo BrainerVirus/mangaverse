@@ -763,7 +763,9 @@ test('Given a title with reading progress and an offline download, When migrated
     .getByRole('listitem')
     .getByRole('button', { name: 'Download chapter 2', exact: true })
     .click();
-  await expect(page.getByText('1 of 2 chapters offline')).toBeVisible({ timeout: 60_000 });
+  await expect(
+    page.locator('[data-detail-header]').getByLabel('1 of 2 chapters offline'),
+  ).toBeVisible({ timeout: 60_000 });
   await waitForPingQuiet(page);
   await page.getByRole('button', { name: /Chapter 2 · The Second/ }).click({ force: true });
   await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 30_000 });

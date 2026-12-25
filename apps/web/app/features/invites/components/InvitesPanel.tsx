@@ -16,6 +16,8 @@ import {
   EmptyNote,
   Input,
   Label,
+  PageColumn,
+  PageColumns,
   PageHeader,
   Skeleton,
   StateFrame,
@@ -378,22 +380,28 @@ function LocalizedInvitesPanel({ transport }: InvitesPanelProps) {
   return (
     <section aria-label={title} className="flex flex-col gap-6">
       {header}
-      <InviteCreateCard
-        busy={busy}
-        anyBusy={anyBusy}
-        notice={state.notice}
-        onSubmit={submitInvite}
-      />
-      <InvitedAccountsCard
-        invitees={invitees}
-        selfId={selfId}
-        i18n={i18n}
-        busy={busy}
-        onResend={resend}
-        onEnable={enable}
-        onDisable={(row) => openDialog('disable', row)}
-        onRemove={(row) => openDialog('remove', row)}
-      />
+      <PageColumns gap="loose">
+        <PageColumn>
+          <InviteCreateCard
+            busy={busy}
+            anyBusy={anyBusy}
+            notice={state.notice}
+            onSubmit={submitInvite}
+          />
+        </PageColumn>
+        <PageColumn>
+          <InvitedAccountsCard
+            invitees={invitees}
+            selfId={selfId}
+            i18n={i18n}
+            busy={busy}
+            onResend={resend}
+            onEnable={enable}
+            onDisable={(row) => openDialog('disable', row)}
+            onRemove={(row) => openDialog('remove', row)}
+          />
+        </PageColumn>
+      </PageColumns>
       {state.dialog !== null ? (
         <RevokeDialog
           action={state.dialog.action}

@@ -146,18 +146,17 @@ export type { RefractionLayerProps } from './components/refraction-layer.js';
 export { GlassPanel } from './components/glass-panel.js';
 export type { GlassPanelProps } from './components/glass-panel.js';
 export { AmbientBackdrop } from './components/ambient-backdrop.js';
-export { CoverGlow } from './components/cover-glow.js';
 export { CoverPlaceholder } from './components/cover-placeholder.js';
 export { ThemePet } from './components/theme-pet.js';
 export type { ThemePetMood, ThemePetProps, ThemePetScene } from './components/theme-pet.js';
 export { THEME_PET_IDS, THEME_PET_BY_THEME, resolveThemePet } from '@app/shared';
 export type { ThemePetId } from '@app/shared';
 export type { CoverPlaceholderProps } from './components/cover-placeholder.js';
-export type { CoverGlowProps } from './components/cover-glow.js';
 export { resolveGlassProfile } from './lib/glass-profile.js';
 export type { GlassProfileInput } from './lib/glass-profile.js';
 
 export { PageContainer } from './components/page-container.js';
+export { PageColumn, PageColumns } from './components/page-columns.js';
 export { PageHeader, PageHeaderAccessoryProvider } from './components/page-header.js';
 
 export { EmptyState } from './components/empty-state.js';
@@ -194,6 +193,7 @@ export { SegmentedControl } from './components/segmented-control.js';
 export { ThemePreview } from './components/theme-preview.js';
 
 export type { PageContainerProps } from './components/page-container.js';
+export type { PageColumnsProps } from './components/page-columns.js';
 export type { PageHeaderProps } from './components/page-header.js';
 export type { EmptyStateProps, EmptyStateType } from './components/empty-state.js';
 export type { DividedListProps, DividedRowProps } from './components/divided-list.js';

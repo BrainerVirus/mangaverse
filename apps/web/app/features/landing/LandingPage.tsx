@@ -58,7 +58,7 @@ function Highlights() {
   return (
     <ul
       aria-label={t({ id: 'landing.highlights', message: `MangaVerse highlights` })}
-      className="mt-2 hidden flex-col gap-3 desktop:flex"
+      className="mt-2 hidden w-full gap-x-8 gap-y-3 desktop:grid min-[1536px]:mt-6 min-[1536px]:grid-cols-3"
     >
       {items.map(({ key, icon: Icon, title, body }) => (
         <li key={key} className="flex items-start gap-3">
@@ -144,7 +144,7 @@ function LocalizedLandingPage() {
         className="texture-hero pointer-events-none absolute inset-x-0 top-0 h-75 mask-b-from-30%"
       />
       <div ref={stackRef} className="relative flex flex-1 flex-col">
-        <header className="relative flex items-center px-4 py-4 tablet:px-8 tablet:py-5">
+        <header className="relative flex items-center page-frame py-4 tablet:py-5">
           <span className="inline-flex items-center gap-2.5">
             <BrandLogo />
             <span data-wordmark className="text-lg leading-none text-foreground">
@@ -152,7 +152,7 @@ function LocalizedLandingPage() {
             </span>
           </span>
         </header>
-        <div className="relative mx-auto flex w-full max-w-130 flex-col gap-7 px-4 pb-12 tablet:max-w-130 tablet:pt-10 desktop:max-w-290 desktop:flex-row desktop:items-start desktop:gap-18 desktop:px-8 desktop:py-18">
+        <div className="relative mx-auto flex w-full max-w-130 flex-col pb-12 tablet:pt-10 landing-frame desktop:max-w-none desktop:flex-row desktop:items-start desktop:py-18">
           <section className="flex min-w-0 flex-col items-center gap-3.5 text-center desktop:flex-1 desktop:items-start desktop:text-left">
             {syncConfigured ? (
               <Badge as="span" variant="soft">
@@ -160,7 +160,7 @@ function LocalizedLandingPage() {
               </Badge>
             ) : null}
             {/* oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes. */}
-            <h1 className="type-display-xl flex min-h-27 items-center text-balance text-foreground tablet:min-h-33 desktop:min-h-0">
+            <h1 className="landing-headline type-display-xl flex min-h-27 items-center text-balance text-foreground tablet:min-h-33 desktop:min-h-0">
               {t({
                 id: 'landing.headline',
                 message: `Your manga shelf, everywhere you read.`,
@@ -177,72 +177,58 @@ function LocalizedLandingPage() {
             <Highlights />
           </section>
 
-          <Card data-landing-panel="" className="w-full desktop:w-110 desktop:shrink-0">
-            <div className="flex flex-col gap-4 p-5 tablet:p-6">
-              {syncConfigured && showGate ? (
-                <>
-                  <Suspense fallback={<SignInSkeleton />}>
-                    <SignInGate
-                      db={db}
-                      dbReady={dbStatus === 'ready'}
-                      dbFailed={dbStatus === 'error'}
-                      onRetryDb={retryDb}
-                      autoFocusEmail={!gateRequired && signingIn}
-                    />
-                  </Suspense>
-                  {!gateRequired ? (
-                    <div className="flex flex-col gap-3">
-                      <div className="flex items-center gap-3 type-meta text-muted-foreground">
-                        <span aria-hidden="true" className="h-px flex-1 bg-border" />
-                        <span>{t({ id: 'landing.or', message: `or` })}</span>
-                        <span aria-hidden="true" className="h-px flex-1 bg-border" />
+          <div className="landing-panel desktop:shrink-0">
+            <Card data-landing-panel="" className="w-full">
+              <div className="flex flex-col gap-4 p-5 tablet:p-6">
+                {syncConfigured && showGate ? (
+                  <>
+                    <Suspense fallback={<SignInSkeleton />}>
+                      <SignInGate
+                        db={db}
+                        dbReady={dbStatus === 'ready'}
+                        dbFailed={dbStatus === 'error'}
+                        onRetryDb={retryDb}
+                        autoFocusEmail={!gateRequired && signingIn}
+                      />
+                    </Suspense>
+                    {!gateRequired ? (
+                      <div className="flex flex-col gap-3">
+                        <div className="flex items-center gap-3 type-meta text-muted-foreground">
+                          <span aria-hidden="true" className="h-px flex-1 bg-border" />
+                          <span>{t({ id: 'landing.or', message: `or` })}</span>
+                          <span aria-hidden="true" className="h-px flex-1 bg-border" />
+                        </div>
+                        <Link
+                          to="/library"
+                          className={cn(
+                            buttonVariants.ghost,
+                            buttonSizes.lg,
+                            'h-auto min-h-11 w-full whitespace-normal px-4 py-2 text-center',
+                          )}
+                        >
+                          {t({
+                            id: 'landing.continueLocal',
+                            message: `Continue without an account`,
+                          })}
+                        </Link>
+                        <Link
+                          to="/"
+                          search={{ signIn: undefined, redirect }}
+                          className="self-center rounded-control type-meta text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        >
+                          {t({ id: 'landing.back', message: `Back to welcome` })}
+                        </Link>
                       </div>
-                      <Link
-                        to="/library"
-                        className={cn(
-                          buttonVariants.ghost,
-                          buttonSizes.lg,
-                          'h-auto min-h-11 w-full whitespace-normal px-4 py-2 text-center',
-                        )}
-                      >
-                        {t({
-                          id: 'landing.continueLocal',
-                          message: `Continue without an account`,
-                        })}
-                      </Link>
-                      <Link
-                        to="/"
-                        search={{ signIn: undefined, redirect }}
-                        className="self-center rounded-control type-meta text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                      >
-                        {t({ id: 'landing.back', message: `Back to welcome` })}
-                      </Link>
-                    </div>
-                  ) : null}
-                </>
-              ) : !syncConfigured ? (
-                <>
-                  <PanelHeader
-                    description={t({
-                      id: 'sync.notConfigured',
-                      message: `Sync isn’t configured in this build. MangaVerse works fully offline and without an account.`,
-                    })}
-                  />
-                  <Link
-                    to="/library"
-                    className={cn(
-                      buttonVariants.default,
-                      buttonSizes.lg,
-                      'h-auto min-h-11 w-full whitespace-normal px-4 py-2 text-center',
-                    )}
-                  >
-                    {t({ id: 'landing.startLocal', message: `Start reading locally` })}
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <PanelHeader description={inviteIntro} />
-                  <div className="flex flex-col gap-3">
+                    ) : null}
+                  </>
+                ) : !syncConfigured ? (
+                  <>
+                    <PanelHeader
+                      description={t({
+                        id: 'sync.notConfigured',
+                        message: `Sync isn’t configured in this build. MangaVerse works fully offline and without an account.`,
+                      })}
+                    />
                     <Link
                       to="/library"
                       className={cn(
@@ -253,22 +239,38 @@ function LocalizedLandingPage() {
                     >
                       {t({ id: 'landing.startLocal', message: `Start reading locally` })}
                     </Link>
-                    <Link
-                      to="/"
-                      search={{ signIn: true, redirect }}
-                      className={cn(
-                        buttonVariants.outline,
-                        buttonSizes.lg,
-                        'h-auto min-h-11 w-full whitespace-normal px-4 py-2 text-center',
-                      )}
-                    >
-                      {t({ id: 'landing.signInInvited', message: `Sign in if invited` })}
-                    </Link>
-                  </div>
-                </>
-              )}
-            </div>
-          </Card>
+                  </>
+                ) : (
+                  <>
+                    <PanelHeader description={inviteIntro} />
+                    <div className="flex flex-col gap-3">
+                      <Link
+                        to="/library"
+                        className={cn(
+                          buttonVariants.default,
+                          buttonSizes.lg,
+                          'h-auto min-h-11 w-full whitespace-normal px-4 py-2 text-center',
+                        )}
+                      >
+                        {t({ id: 'landing.startLocal', message: `Start reading locally` })}
+                      </Link>
+                      <Link
+                        to="/"
+                        search={{ signIn: true, redirect }}
+                        className={cn(
+                          buttonVariants.outline,
+                          buttonSizes.lg,
+                          'h-auto min-h-11 w-full whitespace-normal px-4 py-2 text-center',
+                        )}
+                      >
+                        {t({ id: 'landing.signInInvited', message: `Sign in if invited` })}
+                      </Link>
+                    </div>
+                  </>
+                )}
+              </div>
+            </Card>
+          </div>
         </div>
       </div>
     </main>

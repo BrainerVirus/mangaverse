@@ -3,15 +3,7 @@ import { msg, plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { useId } from 'react';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import {
-  Badge,
-  Button,
-  DividedList,
-  ListRow,
-  Rail,
-  RailItem,
-  SectionHeader,
-} from '@app/design-system';
+import { Badge, Button, cn, ListRow, Rail, RailItem, SectionHeader } from '@app/design-system';
 import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
 import { ResultCard } from '@/features/search/components/ResultCard.js';
 import type { ChapterId, LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
@@ -70,7 +62,7 @@ function LocalizedReadingShelf({
           message: 'Continue reading',
         });
   return (
-    <section aria-label={heading} className="flex w-full max-w-4xl flex-col gap-3">
+    <section aria-label={heading} className="flex w-full min-w-0 flex-col gap-3">
       {resumed === undefined ? null : <h2 className="type-heading">{heading}</h2>}
       <ContinueCard
         item={item}
@@ -81,6 +73,9 @@ function LocalizedReadingShelf({
     </section>
   );
 }
+
+/** New chapters shows this many titles until the page has room for two columns of them. */
+const NARROW_ROWS = 3;
 
 export interface NewChaptersShelfProps {
   readonly items: readonly LibraryOverviewItem[];
@@ -106,11 +101,20 @@ function LocalizedNewChaptersShelf({ items, onOpenManga, onCardAction }: NewChap
   if (items.length === 0) return null;
   const heading = t({ id: 'library.updates.newChaptersList', message: 'New chapters' });
   return (
-    <section aria-label={heading} className="flex w-full max-w-4xl flex-col gap-3">
+    <section aria-label={heading} className="flex w-full min-w-0 flex-col gap-3">
       <h2 className="type-heading">{heading}</h2>
-      <DividedList>
-        {items.map(({ item, latestChapter, unreadCount: count }) => (
-          <li key={item.entry.id} className="group relative">
+      <ul className="grid grid-cols-1 gap-x-10 @min-[1400px]:grid-cols-2">
+        {items.map(({ item, latestChapter, unreadCount: count }, index) => (
+          <li
+            key={item.entry.id}
+            className={cn(
+              'group relative border-border',
+              index === Math.min(items.length, NARROW_ROWS) - 1
+                ? 'border-b-0 @min-[1400px]:border-b'
+                : 'border-b',
+              index >= NARROW_ROWS && 'hidden @min-[1400px]:block',
+            )}
+          >
             <TitlePress
               manga={item.manga}
               entry={item.entry}
@@ -118,11 +122,11 @@ function LocalizedNewChaptersShelf({ items, onOpenManga, onCardAction }: NewChap
               onAction={onCardAction}
               className="flex w-full items-center gap-3 rounded-control px-1 py-2 transition-colors hover:bg-muted"
             >
-              <span className="aspect-2/3 w-11 shrink-0 overflow-hidden rounded-control edge bg-muted shadow-sm">
+              <span className="aspect-2/3 row-cover shrink-0 overflow-hidden rounded-control edge bg-muted shadow-sm">
                 <CachedMangaCardCover manga={item.manga} className="size-full object-cover" />
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate type-label">{item.manga.canonicalTitle}</span>
+                <span className="truncate type-news font-medium">{item.manga.canonicalTitle}</span>
                 {latestChapter === undefined ? null : (
                   <span className="truncate type-meta text-muted-foreground">
                     {t({
@@ -141,7 +145,7 @@ function LocalizedNewChaptersShelf({ items, onOpenManga, onCardAction }: NewChap
             </TitlePress>
           </li>
         ))}
-      </DividedList>
+      </ul>
     </section>
   );
 }
