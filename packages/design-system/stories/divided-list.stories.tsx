@@ -6,7 +6,12 @@ import { keysOf } from './keys-of.js';
 import { present } from './present.js';
 
 type Layout = NonNullable<ComponentProps<typeof DividedRow>['layout']>;
-const LAYOUTS: Record<Layout, true> = { inline: true, stacked: true, form: true };
+const LAYOUTS: Record<Layout, true> = {
+  inline: true,
+  stacked: true,
+  pair: true,
+  form: true,
+};
 const layouts = keysOf(LAYOUTS);
 
 /** The one surface a divided list sits on: a card whose own padding the rows sit flush with. */
