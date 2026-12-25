@@ -131,7 +131,7 @@ for (const [width, genreColumns, wallColumns, newsColumns, places] of [
   [834, 3, 8, 1, 5],
   [1440, 6, 8, 2, 5],
   [1920, 8, 10, 3, 7],
-  [2560, 12, 14, 3, 9],
+  [2560, 8, 14, 3, 9],
 ] as const) {
   const wide = newsColumns > 1;
   test(`Given ${width}px, Then news, chart, genres and wall each keep their own size and spacing`, async ({

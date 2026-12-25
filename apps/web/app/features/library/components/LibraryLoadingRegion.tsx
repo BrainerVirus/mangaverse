@@ -7,9 +7,9 @@ import type { LibraryLayoutMode } from '@app/shared';
 /** Two full rows at the widest column count; a narrower page hides the rest. */
 const WALL_CELLS = Array.from({ length: 28 }, (_, index) => index);
 
-/** Continue reading beside New chapters from 960px of page; alone, either takes the whole line. */
+/** Continue reading beside New chapters from 920px of page; alone, either takes the whole line. */
 export const LIBRARY_TOP =
-  'flex flex-col gap-6 @min-[960px]:grid @min-[960px]:grid-cols-12 @min-[960px]:gap-x-10 @min-[960px]:*:col-span-7 @min-[960px]:*:first:col-span-5 @min-[960px]:*:only:col-span-full';
+  'flex flex-col gap-6 @min-[920px]:grid @min-[920px]:grid-cols-12 @min-[920px]:gap-x-10 @min-[920px]:*:col-span-7 @min-[920px]:*:first:col-span-5 @min-[920px]:*:only:col-span-full';
 
 /**
  * The first shelf's heading line and its card, in their own boxes and without a name: which shelf comes first
@@ -23,7 +23,7 @@ function FirstShelfSkeleton() {
         <Skeleton className="h-4 w-40" />
       </div>
       <Card>
-        <div className="flex items-center gap-3.5 p-3.5 @min-[960px]:gap-5">
+        <div className="flex items-center gap-3.5 p-3.5 @min-[920px]:gap-5">
           <div className="continue-cover shrink-0">
             <Skeleton className="aspect-2/3 w-full" />
           </div>
@@ -41,7 +41,7 @@ function FirstShelfSkeleton() {
 /** The rows beside the first shelf. A narrow page has them under it, where it claims no second shelf. */
 function NextShelfSkeleton() {
   return (
-    <div className="hidden min-w-0 flex-col gap-3 @min-[960px]:flex">
+    <div className="hidden min-w-0 flex-col gap-3 @min-[920px]:flex">
       <div aria-hidden className="flex items-center type-heading">
         {'\u00a0'}
         <Skeleton className="h-4 w-32" />

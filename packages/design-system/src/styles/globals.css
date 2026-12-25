@@ -1802,7 +1802,7 @@
 @utility continue-cover {
   width: 5.75rem;
 
-  @container (width >= 960px) {
+  @container (width >= 920px) {
     width: clamp(6.875rem, 5cqw + 51px, 9.375rem);
   }
 }

@@ -372,7 +372,7 @@ test('Given the longest genre names, Then no tile breaks one in the middle of a 
     await page.goto('/discover');
     const tiles = page.getByTestId('discover-genres').getByRole('button');
     await expect(tiles.first()).toBeVisible({ timeout: 30_000 });
-    for (const width of [390, 834, 1280, 1440, 1700, 1920, 2360, 2560, 2760, 3200]) {
+    for (const width of [390, 834, 1100, 1265, 1280, 1440, 1700, 1920, 2360, 2560, 2760, 3200]) {
       await page.setViewportSize(viewport(width));
       const broken = await tiles.evaluateAll((buttons) =>
         buttons.flatMap((button) => {
@@ -410,7 +410,8 @@ test('Given a library that is still loading, When it arrives, Then its titles st
     };
     new MutationObserver(note).observe(document, { childList: true, subtree: true });
   });
-  for (const width of [1280, 1440, 1920, 2560, 3840]) {
+  // 1265: a 1280 window whose scrollbar takes room.
+  for (const width of [1265, 1280, 1440, 1920, 2560, 3840]) {
     await page.setViewportSize(viewport(width));
     await page.goto('/library');
     const titles = page.getByRole('region', { name: 'Library titles' });

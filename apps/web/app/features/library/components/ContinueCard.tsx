@@ -65,7 +65,7 @@ function LocalizedContinueCard({
 
   return (
     <Card className="grow justify-center">
-      <div className="group relative flex items-center gap-3.5 p-3.5 @min-[960px]:gap-5">
+      <div className="group relative flex items-center gap-3.5 p-3.5 @min-[920px]:gap-5">
         <div className="relative aspect-2/3 continue-cover shrink-0 overflow-hidden rounded-control edge bg-muted shadow-sm">
           <CachedMangaCardCover manga={manga} className="size-full object-cover" />
           {starting || progressValue === undefined ? null : (

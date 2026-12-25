@@ -425,7 +425,7 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   and opens the progress while a check runs, and carries a dot when the last one had problems. A toast
   says how a check ended. The filter sheet says when titles were last checked, leads to any problems
   and, on a phone, has a button for the check, so the gesture is never the only way. Then, in order:
-  one card to continue, New chapters rows, and All saved. New chapters shows three rows; from 960px of
+  one card to continue, New chapters rows, and All saved. New chapters shows three rows; from 920px of
   page it stands beside the card (7 parts to 5) and from 1400px it shows six in two columns. Alone,
   either shelf takes the whole width. An empty shelf does not render
   and the title in progress is never repeated in New chapters. With nothing in progress the card
@@ -736,13 +736,13 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   - Wider screens show more, by the room the page has. The loading frame and the loaded section hold
     the same places, and CSS hides the ones there is no room for:
 
-    | Page width  | News              | Chart               | Genres                 | Wall       |
-    | ----------- | ----------------- | ------------------- | ---------------------- | ---------- |
-    | phone       | 3 rows            | 5, scrolls sideways | 6 in 2 columns         | 8, 4 a row |
-    | tablet      | 3 rows            | 5, scrolls sideways | 6 in 3 columns         | 8 in a row |
-    | from 960px  | 6 rows, 2 columns | 5 across the page   | 6 in a row             | 8 in a row |
-    | from 1400px | 9 rows, 3 columns | 7                   | 8                      | 10         |
-    | from 2000px | 9 rows, 3 columns | 9                   | 8, then 12 from 2400px | 14         |
+    | Page width  | News              | Chart               | Genres                   | Wall       |
+    | ----------- | ----------------- | ------------------- | ------------------------ | ---------- |
+    | phone       | 3 rows            | 5, scrolls sideways | 6 in 2 columns           | 8, 4 a row |
+    | tablet      | 3 rows            | 5, scrolls sideways | 6 in 3 columns           | 8 in a row |
+    | from 920px  | 6 rows, 2 columns | 5 across the page   | 3 columns, 6 from 1040px | 8 in a row |
+    | from 1400px | 9 rows, 3 columns | 7                   | 8                        | 10         |
+    | from 2000px | 9 rows, 3 columns | 9                   | 8, then 12 from 2400px   | 14         |
 
   - A bare cover wears `cover-frame` (the theme's edge, shadow and a tighter corner) in the news and
     the chart, and none on the wall. It has no caption and no heart: its name is there for screen

@@ -8,7 +8,7 @@ import { discoverShape, GENRES_ID, sectionSpace } from './discover-shapes.js';
 import { ResultCard } from './ResultCard.js';
 
 /**
- * How many titles a shape shows: on a phone or tablet, from 960px of page, from 1400px and from
+ * How many titles a shape shows: on a phone or tablet, from 920px of page, from 1400px and from
  * 2000px. All are in the page and the narrower ones are hidden by CSS, so a resize never waits.
  */
 type Counts = readonly [base: number, wide: number, wider: number, widest: number];
@@ -20,18 +20,18 @@ const GENRE_COUNTS: Counts = [6, 6, 8, 12];
 /** Hides a place until the page is wide enough for it. */
 function placeClass(index: number, [base, wide, wider]: Counts): string {
   if (index < base) return '';
-  if (index < wide) return 'hidden @min-[960px]:block';
+  if (index < wide) return 'hidden @min-[920px]:block';
   if (index < wider) return 'hidden @min-[1400px]:block';
   return 'hidden @min-[2000px]:block';
 }
 
-const NEWS_LIST = 'grid grid-cols-1 gap-x-10 @min-[960px]:grid-cols-2 @min-[1400px]:grid-cols-3';
+const NEWS_LIST = 'grid grid-cols-1 gap-x-10 @min-[920px]:grid-cols-2 @min-[1400px]:grid-cols-3';
 /** A row's line is under it; the last row of a single column has none. */
 function newsRow(index: number, line = 'border-border'): string {
   const last = index === NEWS_COUNTS[0] - 1;
   return cn(
     line,
-    last ? 'border-b-0 @min-[960px]:border-b' : 'border-b',
+    last ? 'border-b-0 @min-[920px]:border-b' : 'border-b',
     placeClass(index, NEWS_COUNTS),
   );
 }
@@ -40,12 +40,12 @@ function newsRow(index: number, line = 'border-border'): string {
  * one to its content. A wide page shows its places in one row that fills it.
  */
 const CHART_ROW =
-  '-mx-4 -my-0.5 flex snap-x snap-proximity scroll-px-4 gap-1.5 overflow-x-auto overscroll-x-contain px-4 py-1 scrollbar-none tablet:-mx-6 desktop:-mx-12 desktop:scroll-px-12 desktop:px-12 @min-[960px]:mx-0 @min-[960px]:grid @min-[960px]:grid-cols-5 @min-[960px]:gap-3 @min-[960px]:overflow-x-visible @min-[960px]:px-0 @min-[1400px]:grid-cols-7 @min-[2000px]:grid-cols-9';
+  '-mx-4 -my-0.5 flex snap-x snap-proximity scroll-px-4 gap-1.5 overflow-x-auto overscroll-x-contain px-4 py-1 scrollbar-none tablet:-mx-6 desktop:-mx-12 desktop:scroll-px-12 desktop:px-12 @min-[920px]:mx-0 @min-[920px]:grid @min-[920px]:grid-cols-5 @min-[920px]:gap-3 @min-[920px]:overflow-x-visible @min-[920px]:px-0 @min-[1400px]:grid-cols-7 @min-[2000px]:grid-cols-9';
 const WALL_GRID =
   'grid grid-cols-4 gap-1 tablet:grid-cols-8 @min-[1400px]:grid-cols-10 @min-[2000px]:grid-cols-14';
 const GENRE_GRID =
-  'grid grid-cols-2 gap-2 tablet:grid-cols-3 desktop:grid-cols-6 @min-[1400px]:grid-cols-8 @min-[2400px]:grid-cols-12';
-/** The longest genre names need 180px of tile, so all twelve wait for a page that has it. */
+  'grid grid-cols-2 gap-2 tablet:grid-cols-3 @min-[1040px]:grid-cols-6 @min-[1400px]:grid-cols-8 @min-[2400px]:grid-cols-12';
+/** The longest genre names need 180px of tile, so all twelve wait for a page that has it; six in a row need 1040px. */
 function genreClass(index: number): string {
   return index < GENRE_COUNTS[2] ? placeClass(index, GENRE_COUNTS) : 'hidden @min-[2400px]:block';
 }
@@ -138,11 +138,11 @@ function Ranked({ rank, children }: { readonly rank: number; readonly children: 
       <span
         aria-hidden="true"
         data-chart-rank=""
-        className="chart-rank pointer-events-none -mr-4 min-w-15.5 text-end @min-[960px]:-mr-6 @min-[960px]:flex @min-[960px]:w-24 @min-[960px]:shrink-0 @min-[960px]:justify-end"
+        className="chart-rank pointer-events-none -mr-4 min-w-15.5 text-end @min-[920px]:-mr-6 @min-[920px]:flex @min-[920px]:w-24 @min-[920px]:shrink-0 @min-[920px]:justify-end"
       >
         {rank}
       </span>
-      <div className="relative h-42 w-28 @min-[960px]:aspect-2/3 @min-[960px]:h-auto @min-[960px]:w-auto @min-[960px]:min-w-0 @min-[960px]:flex-1">
+      <div className="relative h-42 w-28 @min-[920px]:aspect-2/3 @min-[920px]:h-auto @min-[920px]:w-auto @min-[920px]:min-w-0 @min-[920px]:flex-1">
         {children}
       </div>
     </div>
