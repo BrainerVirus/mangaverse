@@ -34,6 +34,8 @@ import {
   SelectTrigger,
   SelectValue,
   SettingsSection,
+  PageColumn,
+  PageColumns,
   PageContainer,
   PageHeader,
   useStateReducer,
@@ -1211,7 +1213,7 @@ function MigrationLoadingView() {
   const { t } = useLingui();
   const header = useMigrationHeader();
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={2}>
       <section
         aria-label={t({ id: 'migration.title', message: 'Migration' })}
         className="flex flex-col gap-6"
@@ -1710,39 +1712,45 @@ function LoadedMigrationPage(props: MigrationPageProps) {
     canPreview,
   };
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={2}>
       <section aria-label={pageLabel} className="flex flex-col gap-6">
         <PageHeader {...header} />
-        {props.handoffError !== undefined ? (
-          <HandoffErrorNotice
-            error={props.handoffError}
-            idCount={props.handoffIdCount}
-            onClearHandoff={props.onClearHandoff}
-          />
-        ) : (
-          <>
-            <MigrationStepper step={props.step} />
-            <StepFocusRegion key={props.step} label={stepLabels[props.step]}>
-              <StepFocusContent
-                page={page}
-                model={model}
-                onRequestApply={() => setConfirmOpen(true)}
-                onRequestUndo={requestUndo}
+        {props.handoffError === undefined ? <MigrationStepper step={props.step} /> : null}
+        <PageColumns gap="loose">
+          <PageColumn>
+            {props.handoffError !== undefined ? (
+              <HandoffErrorNotice
+                error={props.handoffError}
+                idCount={props.handoffIdCount}
+                onClearHandoff={props.onClearHandoff}
               />
-            </StepFocusRegion>
-            {showSetupStepUndoStrip({ step: props.step, undo: props.undo }) &&
-            props.undo !== null ? (
-              <MigrationUndoOutcome undo={props.undo} onDismiss={props.onDismissUndo} />
-            ) : null}
-          </>
-        )}
-        <HistorySection
-          history={props.history}
-          titleFor={(mangaId) => titlesById[mangaId] ?? mangaId}
-          undoneBatchIds={undoneBatchIds}
-          undoPendingBatchId={undoPendingBatchId}
-          onUndoRequest={requestUndo}
-        />
+            ) : (
+              <>
+                <StepFocusRegion key={props.step} label={stepLabels[props.step]}>
+                  <StepFocusContent
+                    page={page}
+                    model={model}
+                    onRequestApply={() => setConfirmOpen(true)}
+                    onRequestUndo={requestUndo}
+                  />
+                </StepFocusRegion>
+                {showSetupStepUndoStrip({ step: props.step, undo: props.undo }) &&
+                props.undo !== null ? (
+                  <MigrationUndoOutcome undo={props.undo} onDismiss={props.onDismissUndo} />
+                ) : null}
+              </>
+            )}
+          </PageColumn>
+          <PageColumn>
+            <HistorySection
+              history={props.history}
+              titleFor={(mangaId) => titlesById[mangaId] ?? mangaId}
+              undoneBatchIds={undoneBatchIds}
+              undoPendingBatchId={undoPendingBatchId}
+              onUndoRequest={requestUndo}
+            />
+          </PageColumn>
+        </PageColumns>
         <MigrationDialogs
           confirmOpen={confirmOpen}
           onConfirmOpenChange={setConfirmOpen}

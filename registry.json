@@ -591,19 +591,19 @@
       }
     },
     {
-      "name": "cover-glow",
-      "title": "Cover Glow",
-      "description": "The detail page's decorative, blurred enlargement of the cover behind the header.",
+      "name": "page-columns",
+      "title": "Page Columns",
+      "description": "A page's cards in one to three columns by the room the page has.",
       "type": "registry:component",
       "files": [
         {
-          "path": "packages/design-system/src/components/cover-glow.tsx",
+          "path": "packages/design-system/src/components/page-columns.tsx",
           "type": "registry:component"
         }
       ],
       "meta": {
-        "version": "fb330417",
-        "source": "https://github.com/BrainerVirus/mangaverse/blob/fb330417/packages/design-system/src/components/cover-glow.tsx",
+        "version": "343ab17d",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/343ab17d/packages/design-system/src/components/page-columns.tsx",
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
@@ -681,9 +681,7 @@
           "type": "registry:component"
         }
       ],
-      "dependencies": [
-        "lucide-react"
-      ],
+      "dependencies": ["lucide-react"],
       "meta": {
         "version": "a3ad1060",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/a3ad1060/packages/design-system/src/components/sheet-icons.ts",
@@ -1281,7 +1279,7 @@
     {
       "name": "kbd",
       "title": "Kbd",
-      "description": "Key or shortcut hint, platform-aware (\u2318 on Apple, Ctrl elsewhere).",
+      "description": "Key or shortcut hint, platform-aware (⌘ on Apple, Ctrl elsewhere).",
       "type": "registry:ui",
       "files": [
         {
@@ -1344,9 +1342,7 @@
         }
       ],
       "registryDependencies": ["menu", "sheet", "separator", "divided-list"],
-      "dependencies": [
-        "lucide-react"
-      ],
+      "dependencies": ["lucide-react"],
       "meta": {
         "version": "01590ba6",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/01590ba6/packages/design-system/src/components/action-menu.tsx",

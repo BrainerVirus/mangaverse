@@ -16,7 +16,8 @@ import type { LibraryItem } from './types.js';
 
 /** The first shelf is one title with one action: the last one read. */
 export const CONTINUE_READING_LIMIT = 1;
-export const RECENTLY_UPDATED_LIMIT = 3;
+/** The most New chapters shows, on the widest page; the shelf hides the rest on a narrower one. */
+export const RECENTLY_UPDATED_LIMIT = 6;
 /** Read past the shelf, because a candidate can turn out to have nothing newer than was read. */
 const FRESH_CANDIDATES = 12;
 

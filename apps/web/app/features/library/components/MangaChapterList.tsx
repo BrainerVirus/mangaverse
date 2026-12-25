@@ -139,11 +139,12 @@ interface ChapterWindow {
   readonly scrollMargin: number;
   readonly measureRow: (node: Element | null) => void;
   readonly isVirtualized: boolean;
+  readonly columns: number;
 }
 
 /**
- * The rows to mount: every chapter in the plain path, the virtualizer's window
- * otherwise. Kept out of the component so its render branches stay shallow.
+ * The rows to mount: every chapter in the plain path, the virtualizer's window of
+ * lines otherwise, each line its chapters from left to right. Kept out of the component so its render branches stay shallow.
  */
 function buildChapterRows(
   chapters: readonly Chapter[],
@@ -160,25 +161,27 @@ function buildChapterRows(
     }));
   }
 
-  return window.rows.flatMap((row) => {
-    const chapter = chapters[row.index];
-    if (chapter === undefined) return [];
-    return [
-      {
-        key: row.key,
-        chapter,
-        position: row.index,
-        dataIndex: row.index,
-        measure: window.measureRow,
-        style: {
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: '100%',
-          transform: `translateY(${row.start - window.scrollMargin}px)`,
-        },
-      } satisfies ChapterListRow,
-    ];
+  const { columns } = window;
+  return window.rows.flatMap((line) => {
+    const first = line.index * columns;
+    return chapters.slice(first, first + columns).map(
+      (chapter, column) =>
+        ({
+          key: chapter.id,
+          chapter,
+          position: first + column,
+          dataIndex: line.index,
+          // A line's chapters are all one height, so its first one stands for it.
+          measure: column === 0 ? window.measureRow : undefined,
+          style: {
+            position: 'absolute',
+            top: 0,
+            left: `${(column * 100) / columns}%`,
+            width: `${100 / columns}%`,
+            transform: `translateY(${line.start - window.scrollMargin}px)`,
+          },
+        }) satisfies ChapterListRow,
+    );
   });
 }
 
@@ -986,6 +989,7 @@ function ChapterLanguageNotice({ notice }: { readonly notice: LanguageNotice }) 
 interface ChapterRowsProps {
   readonly rows: readonly ChapterListRow[];
   readonly totalCount: number;
+  readonly columns: number;
   readonly mappingChapters: readonly Chapter[];
   /** The chapter row behind each listed chapter. */
   readonly rowOf: ReadonlyMap<ChapterId, ChapterRow>;
@@ -1012,22 +1016,52 @@ function rowFocusables(row: HTMLElement): readonly HTMLElement[] {
 }
 
 /**
- * Roving focus across a windowed list: Tab continues into the next row even
+ * Where an arrow key goes from `position`: up and down by a line, left and right by a chapter when
+ * they stand side by side. Undefined leaves the key to the browser.
+ */
+function arrowTarget(
+  key: string,
+  position: number,
+  totalCount: number,
+  columns: number,
+): number | undefined {
+  const last = totalCount - 1;
+  switch (key) {
+    case 'ArrowDown':
+      return Math.floor(position / columns) < Math.floor(last / columns)
+        ? Math.min(position + columns, last)
+        : position;
+    case 'ArrowUp':
+      return position < columns ? position : position - columns;
+    case 'ArrowRight':
+      return columns > 1 ? Math.min(position + 1, last) : undefined;
+    case 'ArrowLeft':
+      return columns > 1 ? Math.max(position - 1, 0) : undefined;
+    case 'Home':
+      return 0;
+    case 'End':
+      return last;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Roving focus across a windowed list: Tab continues into the next chapter even
  * when that row is not mounted yet, and the arrow keys move between rows.
  */
 function chapterRowKeyDown(
   event: KeyboardEvent<HTMLLIElement>,
   position: number,
   totalCount: number,
+  columns: number,
   onFocusRow: (index: number, edge: 'first' | 'last') => void,
 ): void {
   const { key } = event;
-  if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Home' || key === 'End') {
+  const target = arrowTarget(key, position, totalCount, columns);
+  if (target !== undefined) {
     event.preventDefault();
-    if (key === 'ArrowDown') onFocusRow(position + 1, 'first');
-    else if (key === 'ArrowUp') onFocusRow(position - 1, 'last');
-    else if (key === 'Home') onFocusRow(0, 'first');
-    else onFocusRow(totalCount - 1, 'first');
+    onFocusRow(target, key === 'ArrowUp' ? 'last' : 'first');
     return;
   }
   if (key !== 'Tab') return;
@@ -1043,10 +1077,18 @@ function chapterRowKeyDown(
   }
 }
 
+/** The plain list's columns; a windowed list places its rows itself. */
+const PLAIN_COLUMNS: Readonly<Record<number, string>> = {
+  2: 'grid grid-cols-2',
+  3: 'grid grid-cols-3',
+  4: 'grid grid-cols-4',
+};
+
 /** The list box: plain flow rows, or absolutely positioned rows in a window. */
 function ChapterRows({
   rows,
   totalCount,
+  columns,
   mappingChapters,
   rowOf,
   containerRef,
@@ -1068,10 +1110,10 @@ function ChapterRows({
       aria-label={t({ id: 'chapters.title', message: 'Chapters' })}
       data-virtualized={isVirtualized ? '' : undefined}
       className={cn(
-        '@container overflow-hidden rounded-box border-(length:--edge-width) border-edge bg-card shadow-sm',
+        'overflow-hidden rounded-box border-(length:--edge-width) border-edge bg-card shadow-sm',
         // Windowed rows are absolutely positioned inside the list; the list
         // keeps the full scroll height from the virtualizer's total size.
-        isVirtualized ? 'relative' : 'divide-y divide-border',
+        isVirtualized ? 'relative' : PLAIN_COLUMNS[columns],
       )}
       {...(isVirtualized ? { style: { height: totalSize } } : {})}
     >
@@ -1086,10 +1128,12 @@ function ChapterRows({
           style={style}
           aria-setsize={totalCount}
           aria-posinset={position + 1}
-          onKeyDown={(event) => chapterRowKeyDown(event, position, totalCount, onFocusRow)}
+          onKeyDown={(event) => chapterRowKeyDown(event, position, totalCount, columns, onFocusRow)}
           className={cn(
             'group/row relative flex min-h-11 items-center gap-1 pe-2 transition-colors hover:bg-muted/50 sm:pe-4',
-            isVirtualized && 'border-t border-border',
+            'border-border',
+            position >= columns && 'border-t',
+            position % columns > 0 && 'border-s',
           )}
         >
           <ChapterRowContent
@@ -1286,6 +1330,8 @@ function LocalizedMangaChapterList({
     i18n,
   });
   const {
+    regionRef,
+    columns,
     containerRef,
     isVirtualized,
     scrollMargin,
@@ -1307,6 +1353,7 @@ function LocalizedMangaChapterList({
     scrollMargin,
     measureRow,
     isVirtualized,
+    columns,
   });
 
   function run(action: () => Promise<void> | void): void {
@@ -1446,6 +1493,7 @@ function LocalizedMangaChapterList({
 
   return (
     <section
+      ref={regionRef}
       aria-label={t({ id: 'chapters.title', message: 'Chapters' })}
       className="flex flex-col gap-4"
     >
@@ -1475,6 +1523,7 @@ function LocalizedMangaChapterList({
           loadError={loadError}
           onRetryLoad={onRetryLoad}
           rows={listRows}
+          columns={columns}
           mappingChapters={mappingChapters}
           rowOf={rowOf}
           containerRef={containerRef}

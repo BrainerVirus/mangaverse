@@ -59,6 +59,7 @@ import {
 import { notify, useStateReducer } from '@app/design-system';
 import { LibraryEntriesProvider } from '@/features/card-actions/library-entries-context.js';
 import { CARD_ACTION } from '@/features/card-actions/card-menu.js';
+import { largeCoverUrl } from '@/lib/large-cover-url.js';
 import { useMangaCardActions } from '@/features/card-actions/use-manga-card-actions.js';
 import { libraryCardIndexQueryOptions } from '../queries/library-query-options.js';
 import {
@@ -764,6 +765,7 @@ function useMangaDetailRouteElement() {
         isDownloadPending={downloadEngine === null}
         onDownloadCommand={runDownloadCommand}
         isCoverActionPending={coverMutation.isPending}
+        largeCoverUrl={largeCoverUrl}
         onSetCoverImageUrl={(url) => coverMutation.mutateAsync(url)}
         onOpenMigration={(providerId) =>
           void navigate({

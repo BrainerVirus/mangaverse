@@ -1750,11 +1750,6 @@ msgstr "Non lu"
 msgid "detail.factsLabel"
 msgstr "Faits sur les mangas"
 
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.favorited"
-msgstr "Favoris"
-
 #. Button over a shortened description that shows all of it.
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1813,11 +1808,6 @@ msgstr "Paramètres du fournisseur"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.readerSettings"
 msgstr "Paramètres du lecteur"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.menu.share"
-msgstr "Partager"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2804,6 +2794,21 @@ msgstr "Action"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.adventure"
+msgstr "Aventure"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.comedy"
+msgstr "Comédie"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.drama"
+msgstr "Drame"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.fantasy"
 msgstr "Fantastique"
 
@@ -2814,8 +2819,23 @@ msgstr "Horreur"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.mystery"
+msgstr "Mystère"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.psychological"
+msgstr "Psychologique"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.romance"
 msgstr "Romance"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sciFi"
+msgstr "Science-fiction"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -16020,7 +16040,7 @@ msgstr "Aspect sombre"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.description"
-msgstr "Cueillez les graines et ajustez l’accent, la surface et le contraste. Les aperçus clairs et sombres ci-dessus sont mis à jour immédiatement et vous pouvez les enregistrer à tout moment."
+msgstr "Cueillez les graines et ajustez l’accent, la surface et le contraste. Les aperçus clairs et sombres sont mis à jour immédiatement et vous pouvez les enregistrer à tout moment."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
@@ -16091,7 +16111,7 @@ msgstr "Épinglé par ce préréglage"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.seeds.description"
-msgstr "Tous les autres jetons sont dérivés de ces dix couleurs. L’aperçu ci-dessus se met à jour au fur et à mesure que vous faites glisser."
+msgstr "Tous les autres jetons sont dérivés de ces dix couleurs. L’aperçu se met à jour au fur et à mesure que vous faites glisser."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx

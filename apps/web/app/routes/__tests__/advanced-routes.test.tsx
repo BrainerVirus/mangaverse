@@ -97,7 +97,7 @@ vi.mock('@/features/diagnostics/index.js', async (importOriginal) => {
     fetchDiagnosticsReport: mocks.fetchDiagnosticsReport,
     DiagnosticsPage: (props: Record<string, unknown>) => {
       mocks.captured.diagnostics = props;
-      return <div data-testid="diagnostics-page" />;
+      return <div data-testid="diagnostics-page">{props['children'] as never}</div>;
     },
     EventLogSection: (props: Record<string, unknown>) => {
       mocks.captured.events = props;

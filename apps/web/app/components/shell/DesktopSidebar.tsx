@@ -204,7 +204,7 @@ function LocalizedDesktopSidebar() {
         <div
           data-sidebar-destinations=""
           className={cn(
-            'flex min-h-0 flex-1 flex-col self-stretch overflow-y-auto',
+            'flex min-h-0 flex-1 scroll-py-1 flex-col self-stretch overflow-y-auto',
             expanded ? '-mx-3.5 gap-0.5 px-3.5 pb-1' : '-mx-2 -mt-1 gap-1 px-2 py-1',
           )}
         >

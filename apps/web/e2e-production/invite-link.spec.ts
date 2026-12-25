@@ -18,6 +18,8 @@ const VIEWPORTS = [
   { width: 390, height: 844 },
   { width: 834, height: 1112 },
   { width: 1440, height: 900 },
+  { width: 2560, height: 1440 },
+  { width: 3840, height: 2160 },
 ] as const;
 
 interface FakeInvite {
@@ -181,6 +183,6 @@ test('Given a device with a library, Then coming in asks first, and in Spanish',
   await expect(dialog).toBeVisible({ timeout: 30_000 });
   await dialog.getByRole('button', { name: 'Cancelar' }).click();
   await expect(title(page, 'Este enlace ya no sirve')).toBeVisible();
-  await expectSoundLayout(page, 'dead-es-1440');
+  await expectSoundLayout(page, 'dead-es-3840');
   expect(invite.state).toBe('gone');
 });

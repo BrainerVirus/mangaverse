@@ -21,6 +21,7 @@ import {
   getColumnCount,
   getLibraryRowCount,
   getRowGap,
+  LIST_GRID_CLASSES,
 } from '../library-layout-metrics.js';
 import { useContainerWidth } from '../hooks/use-container-width.js';
 import { useScrollMargin } from '../hooks/use-scroll-margin.js';
@@ -342,7 +343,7 @@ function LocalizedVirtualLibraryGrid({
             layout === 'grid'
               ? WALL_GRID_CLASSES
               : layout === 'list'
-                ? 'flex flex-col gap-3'
+                ? LIST_GRID_CLASSES
                 : 'grid grid-cols-1 gap-2 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-3'
           }
         >

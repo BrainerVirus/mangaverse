@@ -20,7 +20,7 @@ import { writeThemePaintSnapshot } from './paint-snapshot.js';
 import { resolveThemeAppearance, resolveThemePet } from './resolve-theme.js';
 import { applyTabIcon } from './tab-icon.js';
 import { applyThemeColorMeta } from './theme-color.js';
-import { resolveThemeCoverGlow, resolveThemeDisplayFont } from './presets.js';
+import { resolveThemeDisplayFont } from './presets.js';
 import { THEME_CSS_VARIABLES, type ThemeCssVariables } from './tokens.js';
 
 /** Resolves a custom theme definition when the caller loaded one, else the built-in. */
@@ -71,7 +71,7 @@ function paintThemeOnRoot(
   // gradient string travels through a theme definition.
   root.dataset.texture = resolveThemeTexture(resolved);
 
-  // Redesign foundation: per-theme display typography, theme pet and cover-glow flag.
+  // Redesign foundation: per-theme display typography and theme pet.
   const displayFont = resolveThemeDisplayFont(settings.themeId);
   root.dataset.displayFont = displayFont.id;
   root.dataset.displayGlow = displayFont.glow ? 'on' : 'off';
@@ -80,7 +80,6 @@ function paintThemeOnRoot(
   // wears the chosen illustration style and animation concept too.
   root.dataset.statusStyle = resolveStatusStyle(settings.statusStyle);
   root.dataset.statusAnimation = resolveStatusAnimation(settings.statusAnimation);
-  root.dataset.themeCoverGlow = resolveThemeCoverGlow(settings.themeId) ? 'on' : 'off';
 
   for (const key of THEME_CSS_VARIABLES) {
     root.style.setProperty(key, cssVariables[key]);
@@ -151,5 +150,4 @@ export function clearAppliedTheme(root: HTMLElement): void {
   delete root.dataset.pet;
   delete root.dataset.statusStyle;
   delete root.dataset.statusAnimation;
-  delete root.dataset.themeCoverGlow;
 }

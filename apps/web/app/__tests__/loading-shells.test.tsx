@@ -227,9 +227,9 @@ describe('browse pages while their rows load', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
     expect(container.querySelector('[data-discover-loading]')).not.toBeNull();
     expect(container.querySelectorAll('[data-poster-hero-skeleton]')).toHaveLength(1);
-    // Three rails, news (3), chart (5), wall (8).
+    // Three rails, then the widest window's news (9), chart (9) and wall (14); CSS hides the rest.
     expect(container.querySelectorAll('[data-discover-loading] .aspect-2\\/3')).toHaveLength(
-      3 * DISCOVER_PREVIEW_SIZE + 3 + 5 + 8,
+      3 * DISCOVER_PREVIEW_SIZE + 9 + 9 + 14,
     );
     expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(3);
     expect(
@@ -328,7 +328,7 @@ describe('browse pages while their rows load', () => {
 });
 
 describe('manga detail while the title loads', () => {
-  it('keeps Back and the header’s boxes: a 2:3 cover, the summary lines and the chapter list', () => {
+  it('keeps Back and the header’s boxes: the art, the summary lines and the chapter list', () => {
     const onBack = vi.fn<() => void>();
     const { container } = render(
       <MangaDetailPage
@@ -343,12 +343,8 @@ describe('manga detail while the title loads', () => {
 
     expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
     const header = container.querySelector('[data-detail-header]');
-    expect(header?.querySelector('.aspect-2\\/3')).not.toBeNull();
-    // The skeleton is the loaded hero's own grid: the art rows on a phone, a cover column beside
-    // the title from there up, reflowing with the container as the page does.
-    expect(header?.className).toContain('max-tablet:detail-art-rows');
-    expect(header?.className).toContain('grid-cols-[7rem_minmax(0,1fr)]');
-    expect(header?.className).toContain('@4xl:grid-cols-[18.75rem_minmax(0,1fr)]');
+    // The skeleton is the loaded hero's own grid, with the art's height set by the screen.
+    expect(header?.className).toContain('detail-art-rows');
     expect(header?.querySelector('[data-detail-cover]')).not.toBeNull();
     expect(header?.querySelector('[data-detail-actions]')).not.toBeNull();
     // Back sits above the hero, outside the title block, as it does once the title loads.

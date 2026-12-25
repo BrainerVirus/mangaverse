@@ -21,12 +21,17 @@ interface GridGeometry {
 function expectedColumns(width: number, viewportWidth: number): number {
   const phone = viewportWidth < 600;
   const gap = phone ? 8 : 16;
-  return Math.max(1, Math.min(8, Math.floor((width + gap) / ((phone ? 140 : 168) + gap))));
+  return Math.max(
+    1,
+    Math.min(phone ? 8 : 12, Math.floor((width + gap) / ((phone ? 140 : 168) + gap))),
+  );
 }
 
 /** The library's denser wall, mirrored from `getWallGridColumnCount`. */
 function wallColumns(width: number, viewportWidth: number): number {
-  return viewportWidth < 600 ? 3 : Math.max(1, Math.min(8, Math.floor((width + 12) / 132)));
+  if (viewportWidth < 600) return 3;
+  const most = width >= 2000 ? 14 : width >= 1400 ? 10 : 8;
+  return Math.max(1, Math.min(most, Math.floor((width + 12) / 132)));
 }
 
 async function liveGridGeometry(page: Page, selector: string): Promise<GridGeometry> {
@@ -67,6 +72,8 @@ const VIEWPORTS = [
   { width: 834, height: 1112 },
   { width: 1024, height: 768 },
   { width: 1280, height: 800 },
+  { width: 1920, height: 1080 },
+  { width: 2560, height: 1440 },
 ] as const;
 
 /** A rail at every width; other sections have their own shapes. */

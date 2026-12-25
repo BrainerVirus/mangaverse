@@ -158,8 +158,9 @@ async function driveLandingStates(
   expect(heroBox!.y).toBeLessThan(420);
   if (width >= 1100) {
     expect(panelBox!.x).toBeGreaterThan(heroBox!.x + 100);
-    expect(panelBox!.width).toBeGreaterThanOrEqual(438);
-    expect(panelBox!.width).toBeLessThanOrEqual(442);
+    // DESIGN.md §7.9: 440px, growing to 32% of a wide window.
+    const panelWidth = Math.max(440, width * 0.32);
+    expect(Math.abs(panelBox!.width - panelWidth)).toBeLessThanOrEqual(2);
   } else {
     expect(panelBox!.y).toBeGreaterThan(heroBox!.y + 20);
     expect(panelBox!.width).toBeLessThanOrEqual(520);

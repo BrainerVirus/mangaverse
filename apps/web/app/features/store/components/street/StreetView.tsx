@@ -18,7 +18,7 @@ import { useStreetWalk } from './use-street-walk.js';
 /** The scene grows in it on a phone. It goes from edge to edge of the page. */
 const STREET = '@container flex flex-col max-tablet:grow';
 const COUNTER =
-  'flex shrink-0 flex-col gap-2.5 border-t bg-surface px-4 pt-3.5 pb-2.5 tablet:gap-4 tablet:px-6 tablet:py-4 desktop:px-8';
+  'flex shrink-0 flex-col gap-2.5 border-t bg-surface page-frame pt-3.5 pb-2.5 tablet:gap-4 tablet:py-4';
 const JUMPS =
   '-mx-4 -my-1 flex gap-1.5 overflow-x-auto overscroll-x-contain px-4 py-1 scrollbar-none tablet:-mx-1 tablet:px-1';
 const JUMP =
