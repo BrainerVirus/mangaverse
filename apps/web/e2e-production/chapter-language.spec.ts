@@ -582,3 +582,22 @@ test.describe('a title already being read in Spanish (#891)', () => {
     },
   );
 });
+
+test('Given a new profile on an English device, When a French-only title opens, Then only English was asked for, it says so and French can be picked', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}, testInfo) => {
+  const feed = await serveLanguages(page, undefined, { fr: 3 });
+  await waitForPingQuiet(page);
+  await page.goto(MANGA_PATH);
+  await expect(page.getByTestId('chapter-no-match')).toBeVisible({ timeout: 30_000 });
+  expect(feed.requested.filter((asked) => asked !== 'en')).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('no-english.png') });
+  await page.getByRole('button', { name: /^Chapter language: English/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Chapter language' })
+    .getByRole('button', { name: /^Français/ })
+    .click();
+  await expect(page.getByRole('list', { name: 'Chapters' }).locator(':scope > li')).toHaveCount(3);
+});
