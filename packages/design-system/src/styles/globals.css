@@ -1676,6 +1676,15 @@
   }
 }
 
+/* The shop lifted off the street in the quick look. */
+@utility street-look-shop {
+  width: min(17.5rem, 42svh);
+
+  @media (width >= 37.5rem) {
+    width: min(20rem, 60svh);
+  }
+}
+
 @utility street-stage-shop {
   width: calc((100cqh - 1.625rem) * 0.94 * 350 / 440);
 }

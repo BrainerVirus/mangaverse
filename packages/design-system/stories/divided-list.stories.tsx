@@ -160,3 +160,23 @@ export const Overflow: Story = {
     </div>
   ),
 };
+
+/** Terms and values side by side, every value in line. */
+export const Pairs: Story = {
+  render: () => (
+    <div className="max-w-sm">
+      <Surface>
+        <DividedList as="dl">
+          <DividedRow as="div" layout="pair">
+            <dt className="text-muted-foreground">Publisher</dt>
+            <dd>family</dd>
+          </DividedRow>
+          <DividedRow as="div" layout="pair">
+            <dt className="text-muted-foreground">Sites it connects to</dt>
+            <dd className="break-words">kumo.example.org</dd>
+          </DividedRow>
+        </DividedList>
+      </Surface>
+    </div>
+  ),
+};

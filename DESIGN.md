@@ -466,11 +466,19 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   details repeat it at normal sizes. Signs shrink, wrap and then cut; they never grow the box.
 - **Still.** The pet at the door does not loop, because many shops share the screen. The only motion
   is the `press-poster` scale, which reduced motion removes.
-- **List and panels.** The directory (`StoreDirectory`) is the complete equivalent of the street: a row
-  is a `ListRow tone="card"` with three lines that never wrap, one main action, and a stretched link to
-  the details. A message about the whole page follows the sources that already work, so its arrival moves
-  none of them. Details are a right `Sheet`, full width under 600px. The review is a `Dialog` that becomes
-  a bottom drawer on a phone, and its status line reserves its height. The two are never up together.
+- **List.** The directory (`StoreDirectory`) is the complete equivalent of the street, as plain lines
+  with no boxes: a heading "In Spanish" on a line of the theme's edge, then rows of `SourceMark`, name,
+  codes · type and at most one badge (`SourceBadges`). A badge that does not fit beside the name goes
+  under it; nothing is cut. The row is one link to the details and has no buttons of its own.
+- **Badges say one thing each.** "Verified publisher" shows only when MangaVerse vouches for
+  the publisher and its signature was checked. "Not responding" wins over an update.
+- **Details.** A right `Sheet`, full width under 600px, with the shop on its stage, the badges, three
+  content tiles (a "Yes" has the warning outline and its word), and the facts as term and value pairs.
+  A source that does not respond offers the way to others in its language.
+- **Review.** A `Dialog` that becomes a bottom drawer on a phone: whose shop it is, one line on what a
+  source is, then the facts. An update shows only what it adds, marked "+", and "Nothing new" for the
+  rest. Its status is spoken; only a problem takes a line. The details and the review are never up together.
+- **Whole-page messages** follow the sources that already work, so their arrival moves none of them.
 
 ### 7.3.2. Store street
 
@@ -488,19 +496,26 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   scrolls freely.
 - **One tab stop.** Every shop is a button with its full name, in a list named after its street. Arrows,
   Home and End walk with the focus, Enter opens the details, Space takes a quick look.
-- **The dock says and does everything.** Under the street, the shop the reader is at has its name, facts,
-  notice or pitch, main action, Details and previous/next buttons. Chips under it go to each street
-  and to the list. A gesture is only ever a shortcut: a
-  hold or a right-click opens the quick look, and the roof sign on hover repeats the dock. Each line of
-  the dock has a fixed place, so walking moves nothing.
+- **The dock says and does everything.** Under the street, the shop the reader is at has its name with
+  a badge, facts, notice or pitch, main action and Enter. It has no previous and next buttons: a swipe,
+  a wheel, the arrow keys, a tab stop and the list already walk. Chips under it go to each street and to
+  the list. Each line of the dock has a fixed place, so walking moves nothing.
+- **A gesture is only ever a shortcut.** A hold, a right-click or Space opens the quick look
+  (`DialogContent surface="none"`): the shop lifted off the street beside its menu, with no panel around
+  them. Hiding a source is there alone, never for one the reader has, and comes with an undo and a
+  button at the end of the list that brings all of them back.
+- **No connection floats over the sky.** The notice is placed on the scene, so it moves nothing when it
+  comes or goes.
 - **Only what is near is drawn.** The visible shops and three on each side have their drawing. The others
   keep their button, name and exact box with `ShopPlaceholder still`.
 - **Motion.** Only the far roofs (`createParallaxLayer`), the selected shop (`street-shop`) and the roof
   sign (`street-sign`) move, on transform, scale and opacity. Reduced motion has no parallax and arrives
   at once.
-- **Details stand beside it.** From 1100px the details are a panel without a scrim, the page makes room
-  for it, and the street stays usable: walking changes the details, and one Back or Escape closes them.
-  Smaller windows have the ordinary sheet. A review always takes the screen alone.
+- **Details stand beside it.** From 1100px the details are a panel without a scrim over the right side.
+  The road and the list end at the panel, so no shop or row is under it; the dock keeps its width, and its
+  buttons under the panel are inert, because the panel has the same ones. Walking changes the details, and one
+  Back or Escape closes them. Smaller windows have the ordinary sheet. A review always takes the screen
+  alone.
 - **The list stays one tap away.** A phone shows the street or the list, with a chip and the search
   button to switch; from 600px the list also follows the street. Without a catalogue there is only the list.
 

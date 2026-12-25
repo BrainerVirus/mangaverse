@@ -563,6 +563,11 @@ interface DialogContentProps extends Omit<
    * never uses it.
    */
   tone?: 'default' | 'reader';
+  /**
+   * `none` paints no panel: the children float over the scrim, each with its own surface (a lifted
+   * picture beside its menu). It is never a drawer, and its close button shows on focus only.
+   */
+  surface?: 'panel' | 'none';
 }
 
 interface ResolvedDialogContent {
@@ -617,6 +622,85 @@ function resolveDialogContent({
   };
 }
 
+function dialogSurfacePolicy(reader: boolean, showClose: boolean) {
+  if (reader) return showClose ? SURFACE_READER_WITH_CLOSE : SURFACE_READER;
+  return showClose ? SURFACE_WITH_CLOSE : SURFACE_PLAIN;
+}
+
+function PanelDialogSurface({
+  className,
+  closeLabel,
+  resolved,
+  children,
+}: {
+  className: string | undefined;
+  closeLabel: string;
+  resolved: ResolvedDialogContent;
+  children: React.ReactNode;
+}) {
+  const { showClose, reader } = resolved;
+  const surfacePolicy = dialogSurfacePolicy(reader, showClose);
+  return (
+    // §2.6: the theme's edge is the surface's boundary, so it replaces the glass hairline.
+    <GlassSurface
+      level={reader ? 'stage' : 'thick'}
+      {...(reader ? { tone: 'reader' as const, elevation: 0 as const } : {})}
+      edge={false}
+      {...resolved.surfaceProps}
+      className={cn(
+        // §7.6: a reader dialog wears the stage hairline and shadow, never the theme's edge.
+        reader
+          ? resolved.layout.surface.replace(/(^| )edge( |$)/, '$1stage-popup$2')
+          : resolved.layout.surface,
+        className,
+        reader && 'text-stage-foreground',
+      )}
+    >
+      {/* §2.6: textures never paint the reader stage. */}
+      {reader ? null : <OverlayTexture />}
+      {resolved.drawer ? <DrawerHandle /> : null}
+      <DialogSurfaceContext value={surfacePolicy}>{children}</DialogSurfaceContext>
+      {showClose ? <DialogCloseButton label={closeLabel} reader={reader} /> : null}
+      {resolved.drawer ? <div aria-hidden="true" className="safe-area-bottom -mt-4" /> : null}
+    </GlassSurface>
+  );
+}
+
+/** `surface="none"`: what floats over the scrim, and a close button that only the focus shows. */
+function BareDialogSurface({
+  className,
+  closeLabel,
+  children,
+}: {
+  className: string | undefined;
+  closeLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        'flex min-h-0 flex-col overflow-y-auto overscroll-contain',
+        PANEL_PRESENCE,
+        PANEL_TRAVEL,
+        className,
+      )}
+    >
+      {children}
+      {/* A press outside closes it; this is the same for a screen reader and the keyboard. */}
+      <UiSdkDialogClose
+        data-dialog-close=""
+        className={cn(
+          buttonVariants.secondary,
+          buttonSizes.sm,
+          'sr-only self-center focus-visible:not-sr-only focus-visible:mt-2',
+        )}
+      >
+        {closeLabel}
+      </UiSdkDialogClose>
+    </div>
+  );
+}
+
 /**
  * Portaled modal popup with the shared scrim and thick-glass surface.
  *
@@ -636,6 +720,7 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
       role,
       initialFocus,
       tone,
+      surface = 'panel',
       ...props
     },
     ref,
@@ -651,7 +736,7 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
     );
     const phone = useMediaQuery(PHONE_QUERY);
     const resolved = resolveDialogContent({
-      presentation: root?.presentation ?? 'dialog',
+      presentation: surface === 'none' ? 'dialog' : (root?.presentation ?? 'dialog'),
       phone,
       role,
       size,
@@ -659,16 +744,6 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
       initialFocus,
       tone,
     });
-    const showClose = resolved.showClose;
-    const reader = resolved.reader;
-    const surfacePolicy = reader
-      ? showClose
-        ? SURFACE_READER_WITH_CLOSE
-        : SURFACE_READER
-      : showClose
-        ? SURFACE_WITH_CLOSE
-        : SURFACE_PLAIN;
-
     return (
       <BehaviorDialogContent
         {...props}
@@ -680,28 +755,15 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
         className={resolved.layout.content}
         aria-modal="true"
       >
-        {/* §2.6: the theme's edge is the surface's boundary, so it replaces the glass hairline. */}
-        <GlassSurface
-          level={reader ? 'stage' : 'thick'}
-          {...(reader ? { tone: 'reader' as const, elevation: 0 as const } : {})}
-          edge={false}
-          {...resolved.surfaceProps}
-          className={cn(
-            // §7.6: a reader dialog wears the stage hairline and shadow, never the theme's edge.
-            reader
-              ? resolved.layout.surface.replace(/(^| )edge( |$)/, '$1stage-popup$2')
-              : resolved.layout.surface,
-            className,
-            reader && 'text-stage-foreground',
-          )}
-        >
-          {/* §2.6: textures never paint the reader stage. */}
-          {reader ? null : <OverlayTexture />}
-          {resolved.drawer ? <DrawerHandle /> : null}
-          <DialogSurfaceContext value={surfacePolicy}>{children}</DialogSurfaceContext>
-          {showClose ? <DialogCloseButton label={closeLabel} reader={reader} /> : null}
-          {resolved.drawer ? <div aria-hidden="true" className="safe-area-bottom -mt-4" /> : null}
-        </GlassSurface>
+        {surface === 'none' ? (
+          <BareDialogSurface className={className} closeLabel={closeLabel}>
+            {children}
+          </BareDialogSurface>
+        ) : (
+          <PanelDialogSurface className={className} closeLabel={closeLabel} resolved={resolved}>
+            {children}
+          </PanelDialogSurface>
+        )}
       </BehaviorDialogContent>
     );
   },

@@ -11,15 +11,16 @@ import {
 } from '@app/design-system';
 import type { ProviderUpdateCheck } from '@app/extensions';
 import { useLingui } from '@lingui/react/macro';
+import { ShieldCheck, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { DialogContent } from '@/components/LocalizedChrome.js';
-import { LocalizedUpdateReviewList } from '@/features/extensions/index.js';
 
 import type { SourceFacts } from '../model/store-page.js';
 import type { StoreSource } from '../model/store-source.js';
 import type { ReviewStatus } from '../use-source-review.js';
-import { SourceContentFlags, SourceFactsList } from './SourceFactsList.js';
+import { ShopDrawing } from './shop/Shop.js';
+import { SourceContentFlags, SourceFactsList, UpdateFactsList } from './SourceFactsList.js';
 
 export interface SourceReviewDialogProps {
   readonly open: boolean;
@@ -68,51 +69,25 @@ function Review({
 }: Omit<SourceReviewDialogProps, 'open' | 'source'> & { readonly source: StoreSource }) {
   const { t } = useLingui();
   const updating = mode === 'update';
-  const versions =
-    update?.remoteVersion === undefined
-      ? undefined
-      : `${update.currentVersion} → ${update.remoteVersion}`;
   return (
     <>
       <DialogHeader>
         <DialogTitle>
           {updating
-            ? t({ id: 'store.review.updateTitle', message: `Update ${source.name}` })
-            : t({ id: 'store.review.installTitle', message: `Install ${source.name}` })}
+            ? t({ id: 'store.review.update', message: 'Review the update' })
+            : t({ id: 'store.review.install', message: 'Review before you install' })}
         </DialogTitle>
-        <DialogDescription>
-          {updating
-            ? t({
-                id: 'store.review.updateBody',
-                message: 'Look at what changes before you update.',
-              })
-            : t({
-                id: 'store.review.installBody',
-                message:
-                  'A source is a list of instructions, not a program. It can connect only to the sites below.',
-              })}
-        </DialogDescription>
       </DialogHeader>
       <DialogBody>
-        {updating && (update?.reviewReasons?.length ?? 0) > 0 ? (
-          <Alert density="compact" data-testid="update-additions">
-            <AlertDescription>
-              <LocalizedUpdateReviewList check={update!} />
-            </AlertDescription>
-          </Alert>
-        ) : null}
+        <Identity source={source} verified={facts?.verified === true} />
+        {updating ? <UpdateWarning update={update} /> : <InstallPromise />}
         {notice}
-        {updating && source.releaseNotes !== null ? (
-          <p className="type-body text-muted-foreground">{source.releaseNotes}</p>
-        ) : null}
-        {facts === null ? null : (
+        {facts === null ? null : updating && update !== undefined ? (
+          <UpdateFactsList source={source} facts={facts} update={update} />
+        ) : (
           <>
             <SourceContentFlags facts={facts} />
-            <SourceFactsList
-              source={source}
-              facts={facts}
-              {...(versions === undefined ? {} : { version: versions })}
-            />
+            <SourceFactsList source={source} facts={facts} />
           </>
         )}
       </DialogBody>
@@ -125,6 +100,95 @@ function Review({
         onClose={onClose}
       />
     </>
+  );
+}
+
+/** Whose shop it is, so the reader knows what the review is about before reading a fact. */
+function Identity({
+  source,
+  verified,
+}: {
+  readonly source: StoreSource;
+  readonly verified: boolean;
+}) {
+  const { t } = useLingui();
+  const line = [
+    verified ? t({ id: 'store.badge.verified', message: 'Verified publisher' }) : null,
+    `v${source.version}`,
+  ];
+  return (
+    <div className="flex items-center gap-3.5">
+      <div className="flex h-21 w-16 shrink-0 items-end overflow-hidden rounded-control border border-edge bg-muted">
+        <ShopDrawing source={source} />
+      </div>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h3 className="type-heading break-words">{source.name}</h3>
+        <DialogDescription>{line.filter((part) => part !== null).join(' · ')}</DialogDescription>
+      </div>
+    </div>
+  );
+}
+
+function InstallPromise() {
+  const { t } = useLingui();
+  return (
+    <Alert density="compact">
+      <ShieldCheck aria-hidden="true" className="text-success" />
+      <AlertDescription>
+        {t({
+          id: 'store.review.installBody',
+          message:
+            'A source is a list of instructions, not a program. It can connect only to the sites below.',
+        })}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** Why this update is not one tap. */
+function UpdateWarning({ update }: { readonly update: ProviderUpdateCheck | undefined }) {
+  const { t } = useLingui();
+  const reasons = (update?.reviewReasons ?? []).map((reason): string => {
+    switch (reason) {
+      case 'domains':
+        return t({ id: 'store.review.reason.domains', message: 'It will connect to a new site.' });
+      case 'permissions':
+        return t({
+          id: 'store.review.reason.permissions',
+          message: 'It asks for a new permission.',
+        });
+      case 'content-flags':
+        return t({
+          id: 'store.review.reason.content',
+          message: 'It has content it did not have before.',
+        });
+      case 'publisher-key':
+        return t({
+          id: 'store.review.reason.key',
+          message: 'It is signed with another key than the version you have.',
+        });
+      case 'provider-refused':
+        return t({
+          id: 'store.review.reason.refused',
+          message: 'The version you have is on hold or blocked.',
+        });
+      case 'web-access':
+        return t({
+          id: 'store.review.reason.web',
+          message: 'The new version does not work on the web, so this source would stop here.',
+        });
+    }
+  });
+  return (
+    <Alert density="compact" data-testid="update-additions">
+      <TriangleAlert aria-hidden="true" className="text-warning" />
+      <AlertDescription>
+        {reasons.length === 0 ? null : (
+          <strong className="font-semibold">{reasons.join(' ')} </strong>
+        )}
+        {t({ id: 'store.review.updateWhy', message: 'That is why we ask before we update.' })}
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -155,9 +219,12 @@ function Progress({ status }: { readonly status: ReviewStatus }) {
         });
     }
   };
-  // Two lines are reserved, so the answer of the check moves nothing.
+  // The button already shows a check under way and its end, so only a problem takes a line.
+  const isProblem = status === 'changed' || status === 'gone' || status === 'failed';
   return (
-    <output className="type-meta block min-h-9 shrink-0 text-muted-foreground">{progress()}</output>
+    <output className={isProblem ? 'block shrink-0 type-body font-semibold' : 'sr-only'}>
+      {progress()}
+    </output>
   );
 }
 
@@ -172,14 +239,14 @@ function Answers({
 }) {
   const { t } = useLingui();
   return (
-    <DialogFooter>
-      <Button type="button" variant="outline" disabled={status === 'applying'} onClick={onClose}>
+    <DialogFooter className="flex-row flex-nowrap">
+      <Button type="button" variant="ghost" disabled={status === 'applying'} onClick={onClose}>
         {updating
           ? t({ id: 'store.review.notNow', message: 'Not now' })
           : t({ id: 'store.review.cancel', message: 'Cancel' })}
       </Button>
       {status === 'failed' || status === 'changed' ? (
-        <Button type="button" onClick={onRetry}>
+        <Button type="button" className="flex-1" onClick={onRetry}>
           {status === 'changed'
             ? t({ id: 'store.review.again', message: 'Review again' })
             : t({ id: 'store.review.retry', message: 'Try again' })}
@@ -187,6 +254,7 @@ function Answers({
       ) : (
         <Button
           type="button"
+          className="flex-1"
           disabled={status !== 'ready'}
           aria-busy={status === 'preparing' || status === 'applying'}
           onClick={onConfirm}

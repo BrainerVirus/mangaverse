@@ -3,7 +3,7 @@ import { ALL_CONTENT_LANGUAGES } from '@app/shared';
 import { describe, expect, it } from 'vitest';
 
 import { BROKEN, build, install, listing, NOW, update } from './store-fixtures.js';
-import { selectAlternatives, selectStreets, type StoreStreet } from './streets.js';
+import { selectOthers, selectStreets, type StoreStreet } from './streets.js';
 
 const reader = (...tags: string[]) => ({
   contentLanguages: { kind: 'only', tags } as const,
@@ -147,37 +147,41 @@ describe('selectStreets', () => {
   });
 });
 
-describe('selectAlternatives', () => {
-  it('lists the usable sources that share a language', () => {
-    const sources = build({
-      listings: [
-        listing('broken', { languages: ['es-419'] }),
-        listing('english', { languages: ['en'] }),
-        listing('paused', { pausedReason: { en: 'Why', es: 'Motivo' } }),
-        listing('spanish'),
-        listing('mine'),
-      ],
-      installed: [install('mangadex'), install('broken'), install('mine')],
-      statuses: { broken: BROKEN },
-    });
-    const broken = sources.find((source) => source.id === 'broken')!;
-    expect(selectAlternatives(broken, sources, 'es').map((source) => source.id)).toEqual([
+describe('selectOthers', () => {
+  const others = (id: string, input: Parameters<typeof build>[0]) => {
+    const sources = build(input);
+    const found = selectOthers(
+      sources.find((source) => source.id === id)!,
+      sources,
+      'es',
+    );
+    return found && [found.language, found.first.id];
+  };
+
+  it('leads to a usable shop of the same language, before MangaDex', () => {
+    const listings = [
+      listing('broken', { languages: ['es-419'] }),
+      listing('english', { languages: ['en'] }),
+      listing('paused', { pausedReason: { en: 'Why', es: 'Motivo' } }),
+      listing('spanish'),
+    ];
+    const installed = [install('mangadex'), install('broken')];
+    const statuses = { broken: BROKEN };
+    expect(others('broken', { listings, installed, statuses })).toEqual(['es', 'spanish']);
+    expect(others('broken', { listings: listings.slice(0, 3), installed, statuses })).toEqual([
+      'es',
       'mangadex',
-      'mine',
-      'spanish',
     ]);
   });
 
-  it('offers a source with an update waiting, unless that one is broken too', () => {
-    const sources = build({
-      listings: [listing('broken'), listing('fresh'), listing('stale')],
-      installed: [install('broken'), install('fresh'), install('stale')],
-      statuses: { broken: BROKEN, stale: BROKEN },
-      updates: [update('fresh'), update('stale')],
-    });
-    const broken = sources.find((source) => source.id === 'broken')!;
-    const ids = selectAlternatives(broken, sources, 'es').map((source) => source.id);
-    expect(ids).toContain('fresh');
-    expect(ids).not.toContain('stale');
+  it('passes over a source that is broken too, also behind an update', () => {
+    expect(
+      others('broken', {
+        listings: [listing('broken'), listing('fresh'), listing('stale')],
+        installed: [install('broken'), install('fresh'), install('stale')],
+        statuses: { broken: BROKEN, stale: BROKEN },
+        updates: [update('fresh'), update('stale')],
+      }),
+    ).toEqual(['es', 'fresh']);
   });
 });

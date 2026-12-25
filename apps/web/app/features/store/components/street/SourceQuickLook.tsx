@@ -1,23 +1,26 @@
 import {
-  Button,
+  Card,
+  cn,
   Dialog,
-  DialogBody,
   DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
+  notify,
+  sheetRowClass,
 } from '@app/design-system';
 import { useLingui } from '@lingui/react/macro';
+import { ArrowRight, Download, EyeOff, Info, Link2, type LucideIcon } from 'lucide-react';
 import { useCallback } from 'react';
 
 import { DialogContent } from '@/components/LocalizedChrome.js';
+import { copyText } from '@/lib/copy-details.js';
 
-import type { StoreActions } from '../../model/store-actions.js';
+import { selectMainAction, type StoreActions } from '../../model/store-actions.js';
+import { canHide } from '../../model/store-page.js';
 import type { StoreSource } from '../../model/store-source.js';
 import { ShopDrawing } from '../shop/Shop.js';
 import { useShopCopy } from '../shop/use-shop-copy.js';
-import { SourceNotice } from '../SourceNotice.js';
-import { SourceActionButton } from '../SourceRow.js';
+import { ACTION_LABELS } from '../store-labels.js';
+import { useSourceNotice } from '../use-source-notice.js';
 
 interface SourceQuickLookProps {
   readonly open: boolean;
@@ -27,28 +30,39 @@ interface SourceQuickLookProps {
   readonly offline: boolean;
   readonly busy: boolean;
   readonly onOpenDetails: (sourceId: string) => void;
+  readonly onHide: (sourceId: string) => void;
   readonly onClose: () => void;
   /** Whether it is still on screen, its exit included. */
   readonly onPresence: (isUp: boolean) => void;
 }
 
-/** A shop up close, from a hold, a right-click or Space. The dock offers the same things. */
+/**
+ * A shop lifted off the street beside its menu, from a hold, a right-click or Space. The dock and
+ * the details offer the same things, except hiding the source, which the list undoes.
+ */
 export function SourceQuickLook({ open, source, onClose, ...props }: SourceQuickLookProps) {
   return (
     <Dialog
-      presentation="auto"
       open={open && source !== null}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
     >
       {source === null ? null : (
-        <DialogContent size="md" data-testid="source-quick-look">
+        <DialogContent size="lg" surface="none" data-testid="source-quick-look">
           <Look {...props} source={source} onClose={onClose} />
         </DialogContent>
       )}
     </Dialog>
   );
+}
+
+/** The app's own address on the web. The desktop app has none that opens for anyone else. */
+function linkTo(sourceId: string): string | null {
+  const { origin, protocol } = globalThis.location;
+  return protocol.startsWith('http')
+    ? `${origin}/extensions?source=${encodeURIComponent(sourceId)}`
+    : null;
 }
 
 function Look({
@@ -57,11 +71,13 @@ function Look({
   offline,
   busy,
   onOpenDetails,
+  onHide,
   onClose,
   onPresence,
 }: Omit<SourceQuickLookProps, 'open' | 'source'> & { readonly source: StoreSource }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const copy = useShopCopy(source);
+  const notice = useSourceNotice(source);
   const presence = useCallback(
     (_element: HTMLElement | null) => {
       onPresence(true);
@@ -69,47 +85,99 @@ function Look({
     },
     [onPresence],
   );
-  // The panel leaves first: what an action opens never shares the screen with it.
-  const leave = (run: (id: string) => void) => (id: string) => {
+  // It leaves first: what an action opens never shares the screen with it.
+  const leave = (run: (id: string) => void) => () => {
     onClose();
-    run(id);
+    run(source.id);
   };
-  const leaving: StoreActions = {
-    ...actions,
-    install: leave(actions.install),
-    explore: leave(actions.explore),
-    applyUpdate: leave(actions.applyUpdate),
-    reviewUpdate: leave(actions.reviewUpdate),
-    manage: leave(actions.manage),
-    updateApp: leave(actions.updateApp),
+  const copyLink = (link: string) => () => {
+    onClose();
+    void copyText(link).then((isCopied) => {
+      if (isCopied) {
+        notify.success(t({ id: 'detail.share.copied', message: 'Link copied' }));
+      } else {
+        notify.failure({
+          key: 'store-copy-link',
+          message: t({ id: 'store.toast.copyFailed', message: 'The link could not be copied' }),
+        });
+      }
+    });
   };
+  const main = selectMainAction(source, offline);
+  const link = linkTo(source.id);
   return (
-    <>
-      <DialogHeader>
-        <DialogTitle>{source.name}</DialogTitle>
-        <DialogDescription>
-          {[copy.sign ?? copy.install, copy.kind, copy.languages]
-            .filter((part) => part !== null)
-            .join(' · ')}
-        </DialogDescription>
-      </DialogHeader>
-      <DialogBody>
-        <div ref={presence} className="flex flex-col gap-4 pb-4">
-          <div className="mx-auto w-52 max-w-full">
-            <ShopDrawing source={source} />
-          </div>
-          <SourceNotice source={source} />
-          {(source.description ?? source.pitch) === null ? null : (
-            <p className="type-body">{source.description ?? source.pitch}</p>
-          )}
+    <div
+      ref={presence}
+      className="flex flex-col items-center gap-3.5 tablet:flex-row tablet:justify-center tablet:gap-6"
+    >
+      <div className="street-look-shop shrink-0">
+        <ShopDrawing source={source} />
+      </div>
+      <Card className="w-72 max-w-full shrink-0 overflow-hidden">
+        <DialogTitle className="sr-only">{source.name}</DialogTitle>
+        <div className="px-4 py-3">
+          <DialogDescription>
+            {notice ?? source.description ?? source.pitch ?? copy.plaque ?? copy.label}
+          </DialogDescription>
         </div>
-      </DialogBody>
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={() => leave(onOpenDetails)(source.id)}>
-          {t({ id: 'store.action.details', message: 'Details' })}
-        </Button>
-        <SourceActionButton source={source} actions={leaving} offline={offline} busy={busy} />
-      </DialogFooter>
-    </>
+        <ul className="flex flex-col divide-y divide-border border-t border-border">
+          {main === null ? null : (
+            <Item
+              icon={
+                main.name === 'install' || source.state.kind === 'update' ? Download : ArrowRight
+              }
+              label={i18n._(ACTION_LABELS[main.name])}
+              disabled={!main.enabled || busy}
+              onChoose={leave(actions[main.name])}
+            />
+          )}
+          <Item
+            icon={Info}
+            label={t({ id: 'store.look.details', message: 'See its details' })}
+            onChoose={leave(onOpenDetails)}
+          />
+          {link === null ? null : (
+            <Item
+              icon={Link2}
+              label={t({ id: 'store.look.copy', message: 'Copy link' })}
+              onChoose={copyLink(link)}
+            />
+          )}
+          {canHide(source) ? (
+            <Item
+              icon={EyeOff}
+              label={t({ id: 'store.look.hide', message: 'Do not show in the store' })}
+              onChoose={leave(onHide)}
+            />
+          ) : null}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+function Item({
+  icon: Icon,
+  label,
+  disabled = false,
+  onChoose,
+}: {
+  readonly icon: LucideIcon;
+  readonly label: string;
+  readonly disabled?: boolean;
+  readonly onChoose: () => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        disabled={disabled}
+        className={cn(sheetRowClass, 'rounded-none px-4 font-semibold disabled:opacity-50')}
+        onClick={onChoose}
+      >
+        <Icon aria-hidden="true" />
+        {label}
+      </button>
+    </li>
   );
 }

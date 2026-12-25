@@ -34,6 +34,20 @@ describe('DividedList', () => {
     expect(screen.getByTestId('row')).not.toHaveClass('justify-between');
   });
 
+  it('Given a pair row, Then the term and its value stand side by side in line', () => {
+    render(
+      <DividedList as="dl">
+        <DividedRow as="div" layout="pair" data-testid="row">
+          <dt>Version</dt>
+          <dd>1.0.0</dd>
+        </DividedRow>
+      </DividedList>,
+    );
+
+    expect(screen.getByRole('term').tagName).toBe('DT');
+    expect(screen.getByTestId('row')).toHaveClass('grid', 'grid-cols-3', '[&>dd]:col-span-2');
+  });
+
   it('Given a form row, Then its label, field and help stack with room between them', () => {
     render(
       <DividedList>

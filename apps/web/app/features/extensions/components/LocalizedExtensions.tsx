@@ -1,13 +1,11 @@
 import { useLingui } from '@lingui/react/macro';
 import {
-  ContentFlagsGrid,
   ExtensionsPage,
   InstallProviderDialog,
   ManualPublisherKeyDialog,
   ProviderDetailPage,
   RecipeInstallDialog,
   RegistryImportDialog,
-  UpdateReviewList,
   type ExtensionsPageProps,
   type InstallProviderDialogProps,
   type ManualPublisherKeyDialogProps,
@@ -15,7 +13,6 @@ import {
   type RecipeInstallDialogProps,
   type RegistryImportDialogProps,
 } from '@app/extensions';
-import type { ComponentProps } from 'react';
 
 import { coreErrorMessage } from '../../../lib/core-error-copy.js';
 import { extensionsPackageLabelsForLocale } from '../extensions-labels.js';
@@ -67,28 +64,4 @@ export function LocalizedManualPublisherKeyDialog(props: ManualPublisherKeyDialo
           message: coreErrorMessage(props.error.code, props.error.message, props.error.details),
         };
   return <ManualPublisherKeyDialog {...props} error={error} labels={labels.manualKey} />;
-}
-
-export function LocalizedContentFlagsGrid(
-  props: Omit<ComponentProps<typeof ContentFlagsGrid>, 'labels'>,
-) {
-  const { i18n } = useLingui();
-  return (
-    <ContentFlagsGrid {...props} labels={extensionsPackageLabelsForLocale(i18n).contentFlags} />
-  );
-}
-
-export function LocalizedUpdateReviewList({
-  check,
-}: Pick<ComponentProps<typeof UpdateReviewList>, 'check'>) {
-  const { i18n } = useLingui();
-  const labels = extensionsPackageLabelsForLocale(i18n).page;
-  return (
-    <UpdateReviewList
-      check={check}
-      reasonLabels={labels.updateReviewReasons}
-      permissionLabel={labels.permissionLabel}
-      contentFlagNames={labels.contentFlagNames}
-    />
-  );
 }

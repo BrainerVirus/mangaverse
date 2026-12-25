@@ -3,6 +3,7 @@ import type { ContentSelection } from '@app/shared';
 import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { List } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import type { StoreActions } from '../../model/store-actions.js';
 import type { StoreSource } from '../../model/store-source.js';
@@ -32,6 +33,10 @@ export interface StreetViewProps {
   readonly isBusy: (sourceId: string) => boolean;
   /** The source whose details are open. */
   readonly openId: string | undefined;
+  /** The open details lie over the right side of the street and its dock. */
+  readonly covered?: boolean;
+  /** Floats over the sky, so it moves nothing when it comes or goes. */
+  readonly notice?: ReactNode;
   /** Where the reader was: a shop from this session, else the street of the last visit. */
   readonly startShop: string | null;
   readonly startStreet: string | null;
@@ -48,6 +53,8 @@ export function StreetView({
   offline,
   isBusy,
   openId,
+  covered = false,
+  notice,
   startShop,
   startStreet,
   onArrive,
@@ -95,6 +102,7 @@ export function StreetView({
           count={shops.length}
           selected={selected}
           drawn={drawn}
+          covered={covered}
           onWalk={walkTo}
           onWalkWithFocus={(index) => {
             walkWithFocus(index);
@@ -103,6 +111,9 @@ export function StreetView({
           onOpen={onOpen}
           onQuickLook={onQuickLook}
         />
+        <div className="pointer-events-none absolute inset-x-4 top-1 tablet:inset-x-6 desktop:inset-x-8">
+          {notice}
+        </div>
       </StreetScene>
       <div className={COUNTER}>
         <StreetDock
@@ -110,12 +121,7 @@ export function StreetView({
           actions={actions}
           offline={offline}
           busy={isBusy(source.id)}
-          hasPrevious={selected > 0}
-          hasNext={selected < shops.length - 1}
-          onStep={(step) => {
-            walkTo(selected + step);
-            follow(selected + step);
-          }}
+          covered={covered}
           onOpen={() => onOpen(source.id)}
         />
         <StreetJumps places={places} current={placeAt(selected)} onJump={walkTo} />
@@ -140,7 +146,7 @@ function StreetJumps({
     <nav aria-label={t({ id: 'store.street.jumps', message: 'Streets' })}>
       <ul className={JUMPS}>
         {places.map((place) => {
-          const street = names.street(place.language);
+          const street = names.chip(place.language);
           return (
             <li key={place.key} className="shrink-0">
               <button

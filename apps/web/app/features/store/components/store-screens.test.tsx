@@ -15,7 +15,7 @@ import { activateLocale } from '@/i18n/runtime.js';
 import type { StoreActions } from '../model/store-actions.js';
 import type { SourceFacts } from '../model/store-page.js';
 import type { StoreSource } from '../model/store-source.js';
-import { SHOP_STATES, shopSource } from './shop/shop-fixtures.js';
+import { SHOP_STATES } from './shop/shop-fixtures.js';
 import { SourceDetails } from './SourceDetails.js';
 import { SourceReviewDialog, type SourceReviewDialogProps } from './SourceReviewDialog.js';
 import { StoreDirectory } from './StoreDirectory.js';
@@ -45,10 +45,14 @@ const actions = {
 const FACTS: SourceFacts = {
   address: 'https://family.example/tinta.json',
   publisher: 'family',
+  verified: true,
   permissions: ['network.http'],
   domains: ['tinta.example'],
+  capabilities: ['discovery.search', 'metadata.pages'],
   contentFlags: { nsfw: false, suggestive: true, violence: false },
   checksum: 'a'.repeat(64),
+  publishedAt: '2026-12-01T12:00:00Z',
+  platforms: ['desktop', 'web'],
 };
 
 beforeAll(() => activateLocale('en'));
@@ -58,16 +62,59 @@ afterEach(() => {
 });
 
 describe('StoreDirectory', () => {
-  const directory = (sources: readonly StoreSource[], offline = false) =>
+  const directory = (sources: readonly StoreSource[]) =>
+    show(<StoreDirectory sources={sources} contentLanguages={{ kind: 'only', tags: ['es'] }} />);
+
+  it.each([
+    ['available', '', 'ES · EN · Manga'],
+    ['installed', 'Installed', 'ES · Manhwa'],
+    ['update', 'Update', 'EN · Manga'],
+    ['notResponding', 'Not responding', 'EN · Comic'],
+    ['updateWhileBroken', 'Not responding', 'EN · Comic'],
+    ['desktopOnly', 'Desktop only', 'RU · Manga'],
+    ['adult', '+18', 'ES · EN · Manhwa'],
+  ] as const)('a source that is %s is one plain line with "%s"', (key, badge, facts) => {
+    const source = SHOP_STATES[key];
+    directory([source]);
+    const row = screen.getByRole('listitem');
+    expect(within(row).getByRole('link')).toBeVisible();
+    // Its details have what can be done.
+    expect(within(row).queryByRole('button')).toBeNull();
+    expect(row.querySelector('p')).toHaveTextContent(facts);
+    expect(row.querySelector('span:last-child')?.textContent ?? '').toBe(badge);
+  });
+
+  it("puts the reader's language first and names every section", () => {
+    directory([SHOP_STATES.desktopOnly, SHOP_STATES.installed]);
+    const [first, second] = screen.getAllByRole('region');
+    expect(first).toHaveAccessibleName('In Spanish');
+    expect(within(second!).getByRole('link', { name: /^Volga Read/ })).toBeVisible();
+    expect(second).toHaveAccessibleName('More languages');
+  });
+});
+
+describe('SourceDetails', () => {
+  const details = (
+    source: StoreSource | null,
+    { facts = FACTS, offline = false }: { facts?: SourceFacts; offline?: boolean } = {},
+  ) => {
+    const onSee = vi.fn<() => void>();
     show(
-      <StoreDirectory
-        sources={sources}
-        contentLanguages={{ kind: 'only', tags: ['es'] }}
+      <SourceDetails
+        open
+        docked={false}
+        source={source}
+        facts={source === null ? null : facts}
+        others={source?.notRespondingSince ? { language: 'English', onSee } : undefined}
         actions={actions}
         offline={offline}
-        isBusy={() => false}
+        busy={false}
+        onClose={vi.fn<() => void>()}
+        onSettled={vi.fn<() => void>()}
       />,
     );
+    return { panel: screen.getByRole('dialog'), onSee };
+  };
 
   it.each([
     ['available', 'Install Librería Tinta', 'install'],
@@ -80,52 +127,34 @@ describe('StoreDirectory', () => {
     ['disabled', 'Settings Kumo Scans', 'manage'],
   ] as const)('a source that is %s offers "%s"', async (key, name, action) => {
     const source = SHOP_STATES[key];
-    directory([source]);
-    await userEvent.click(screen.getByRole('button', { name }));
+    const { panel } = details(source);
+    await userEvent.click(within(panel).getByRole('button', { name }));
     expect(actions[action]).toHaveBeenCalledExactlyOnceWith(source.id);
   });
 
-  it.each(['paused', 'desktopOnly'] as const)('a source that is %s offers nothing', (key) => {
-    directory([SHOP_STATES[key]]);
-    expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByRole('link')).toBeVisible();
+  it('offline, an install waits and says why, and what is installed opens', () => {
+    const install = details(SHOP_STATES.available, { offline: true }).panel;
+    const button = within(install).getByRole('button', { name: /^Install / });
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent('No connection');
+    cleanup();
+    const { panel } = details(SHOP_STATES.installed, { offline: true });
+    expect(within(panel).getByRole('button', { name: /^Explore / })).toBeEnabled();
   });
 
-  it('offline, installs wait and what is installed opens', () => {
-    directory([SHOP_STATES.available, SHOP_STATES.installed], true);
-    expect(screen.getByRole('button', { name: /^Install / })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /^Explore / })).toBeEnabled();
+  it('calls the publisher verified only when it is', () => {
+    expect(details(SHOP_STATES.available).panel).toHaveTextContent('Verified publisher');
+    cleanup();
+    const { panel } = details(SHOP_STATES.external, { facts: { ...FACTS, verified: false } });
+    expect(panel).not.toHaveTextContent(/verified/i);
   });
 
-  it("puts the reader's language first and names every section", () => {
-    directory([SHOP_STATES.desktopOnly, SHOP_STATES.installed]);
-    const [first, second] = screen.getAllByRole('region');
-    expect(first).toHaveAccessibleName('Spanish');
-    expect(within(second!).getByRole('link', { name: /^Volga Read/ })).toBeVisible();
-    expect(second).toHaveAccessibleName('More languages');
+  it('says what the source can do, since when it is there and where it works', () => {
+    const facts = within(details(SHOP_STATES.available).panel).getByTestId('source-facts');
+    for (const fact of ['Search, Page images', 'Dec 1, 2026', 'Web and desktop']) {
+      expect(facts).toHaveTextContent(fact);
+    }
   });
-});
-
-describe('SourceDetails', () => {
-  const details = (source: StoreSource | null, alternatives: readonly StoreSource[] = []) => {
-    const onOpenSource = vi.fn<() => void>();
-    show(
-      <SourceDetails
-        open
-        docked={false}
-        source={source}
-        facts={source === null ? null : FACTS}
-        alternatives={alternatives}
-        actions={actions}
-        offline={false}
-        busy={false}
-        onOpenSource={onOpenSource}
-        onClose={vi.fn<() => void>()}
-        onSettled={vi.fn<() => void>()}
-      />,
-    );
-    return { panel: screen.getByRole('dialog'), onOpenSource };
-  };
 
   it("gives the owner's reason, and settings to uninstall a paused source", async () => {
     const { panel } = details(SHOP_STATES.paused);
@@ -135,11 +164,10 @@ describe('SourceDetails', () => {
   });
 
   it('says since when a source is down, also behind an update, and what else there is', async () => {
-    const other = shopSource({ id: 'other', name: 'Other' });
-    const { panel, onOpenSource } = details(SHOP_STATES.updateWhileBroken, [other]);
+    const { panel, onSee } = details(SHOP_STATES.updateWhileBroken);
     expect(panel).toHaveTextContent('Since Feb 14, 2027. Your downloaded chapters');
-    await userEvent.click(within(panel).getByRole('button', { name: 'Other' }));
-    expect(onOpenSource).toHaveBeenCalledWith('other');
+    await userEvent.click(within(panel).getByRole('button', { name: 'See others in English' }));
+    expect(onSee).toHaveBeenCalledOnce();
   });
 
   it('explains a link to a source the store does not have', () => {
@@ -179,6 +207,8 @@ describe('SourceReviewDialog', () => {
       'HTTP network',
       'tinta.example',
       'Suggestive',
+      'Verified publisher',
+      'Search, Page images',
       'a'.repeat(64),
     ]) {
       expect(dialog).toHaveTextContent(fact);
@@ -223,7 +253,12 @@ describe('SourceReviewDialog', () => {
       additions: { domains: ['images.example'], permissions: [], contentFlags: [] },
     } as unknown as ProviderUpdateCheck;
     const { dialog } = review({ mode: 'update', source: SHOP_STATES.updateToReview, update });
-    expect(screen.getByTestId('update-additions')).toHaveTextContent('images.example');
+    expect(screen.getByTestId('update-additions')).toHaveTextContent(
+      'It will connect to a new site.',
+    );
+    expect(dialog).toHaveTextContent('+ images.example');
+    // Nothing it already had is called new.
+    expect(within(dialog).getAllByText('Nothing new')).toHaveLength(2);
     expect(dialog).toHaveTextContent('1.3.0 → 1.4.0');
   });
 });

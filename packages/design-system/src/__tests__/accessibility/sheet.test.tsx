@@ -109,3 +109,22 @@ describe('Sheet', () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 });
+
+describe('SheetContent closeOnArt', () => {
+  it.each([
+    [true, 'right'],
+    ['start', 'left'],
+  ] as const)('%s puts the close button over the art at the %s', (closeOnArt, side) => {
+    render(
+      <Sheet open>
+        <SheetContent side="right" closeOnArt={closeOnArt}>
+          <SheetTitle>Kumo Scans</SheetTitle>
+        </SheetContent>
+      </Sheet>,
+    );
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(close).toHaveClass('poster-disc');
+    expect(/(^| )left-3( |$)/.test(close.className)).toBe(side === 'left');
+    cleanup();
+  });
+});

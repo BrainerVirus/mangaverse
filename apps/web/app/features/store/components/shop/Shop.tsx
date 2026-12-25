@@ -40,7 +40,13 @@ export function ShopDrawing({ source }: { readonly source: StoreSource }) {
   return (
     <svg aria-hidden="true" viewBox={SHOP_VIEW_BOX} className="block h-auto w-full">
       <ShopSilhouette seed={seed} />
-      <ShopFacade seed={seed} palette={palette} name={source.name} open={look.open} />
+      <ShopFacade
+        seed={seed}
+        palette={palette}
+        name={source.name}
+        open={look.open}
+        dark={look.shuttered}
+      />
       <ShopWindow seed={seed} palette={palette} kind={source.kind} />
       {look.curtain ? <AdultCurtain palette={palette} /> : null}
       <ShopDoor palette={palette} open={look.open} />
