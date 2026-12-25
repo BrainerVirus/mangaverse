@@ -24,7 +24,7 @@ import { KIND_LABELS } from './store-labels.js';
 import { usePlaceNames } from './use-place-names.js';
 
 const GRID = 'grid grid-cols-1 gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4';
-/** No more columns than there are sources, so a short row still reaches the right edge. */
+/** No more columns than the longest block has sources, so its row reaches the right edge. */
 const SOURCE_GRIDS = [
   GRID,
   'grid grid-cols-1 gap-3',
@@ -75,6 +75,12 @@ export function StoreDirectory({
     .sort((a, b) => formatters(locale).collator.compare(a.name, b.name));
   const found = filterSources(sources, filter);
   const streets = selectStreets(found, { contentLanguages, locale });
+  // One grid for the whole page: rows of one width keep one height.
+  const longest = Math.max(
+    0,
+    ...streets.flatMap(({ blocks }) => blocks.map((block) => block.sources.length)),
+  );
+  const grid = SOURCE_GRIDS[Math.min(longest, 4)] ?? GRID;
   const row = (source: StoreSource) => (
     <SourceRow
       key={source.id}
@@ -149,7 +155,12 @@ export function StoreDirectory({
             )}
           >
             {streets.map((street) => (
-              <Street key={street.language ?? 'more'} street={street} renderSource={row} />
+              <Street
+                key={street.language ?? 'more'}
+                street={street}
+                grid={grid}
+                renderSource={row}
+              />
             ))}
           </div>
         </div>
@@ -160,9 +171,11 @@ export function StoreDirectory({
 
 function Street({
   street,
+  grid,
   renderSource,
 }: {
   readonly street: StoreStreet;
+  readonly grid: string;
   readonly renderSource: (source: StoreSource) => ReactNode;
 }) {
   const names = usePlaceNames();
@@ -176,7 +189,7 @@ function Street({
           {kind === null ? null : (
             <h3 className="type-label text-muted-foreground">{names.kind(kind)}</h3>
           )}
-          <ul className={SOURCE_GRIDS[Math.min(sources.length, 4)]}>{sources.map(renderSource)}</ul>
+          <ul className={grid}>{sources.map(renderSource)}</ul>
         </div>
       ))}
     </section>
