@@ -1,4 +1,4 @@
-import { Kbd, Skeleton } from '@app/design-system';
+import { cn, Kbd, Skeleton } from '@app/design-system';
 import type { ContentSelection } from '@app/shared';
 import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -111,7 +111,12 @@ export function StreetView({
           onOpen={onOpen}
           onQuickLook={onQuickLook}
         />
-        <div className="pointer-events-none absolute inset-x-4 top-1 tablet:inset-x-6 desktop:inset-x-8">
+        <div
+          className={cn(
+            'pointer-events-none absolute inset-x-4 top-1 tablet:inset-x-6 desktop:inset-x-8',
+            covered && 'pr-115',
+          )}
+        >
           {notice}
         </div>
       </StreetScene>
