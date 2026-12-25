@@ -12,6 +12,7 @@ import {
 } from './challenge-helpers.js';
 import {
   clickContinue,
+  EDIT_SENT_QUIET_MS,
   finishOnboarding,
   MANGADEX_APP_MANGA_ID,
   reloadDurable,
@@ -464,7 +465,7 @@ test('Given a fixture chapter, When read and turned on this engine, Then the rea
     })
     .toBe(true);
 
-  await stability.settle();
+  await stability.settle(EDIT_SENT_QUIET_MS);
   const idle = await stability.watch(15_000);
   await testInfo.attach('reader-idle', {
     body: JSON.stringify(idle, null, 2),

@@ -1,5 +1,5 @@
 import { devices, expect, type BrowserContext, type Page } from '@playwright/test';
-import { currentPing, test, waitForPingQuiet } from './helpers.js';
+import { currentPing, EDIT_SENT_QUIET_MS, test, waitForPingQuiet } from './helpers.js';
 import { mangaDexRequest, routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 180_000 });
@@ -119,10 +119,10 @@ test('Given a settled Discover tab and a second tab that writes, When idle, Then
   await tabB.keyboard.press('Escape');
   await expect(themeMenu).toBeHidden();
   // The write becomes durable and reaches the owner's change notification. A
-  // signed-in session also flushes its own sync bookkeeping after the write, so
+  // signed-in session also sends the write and flushes its own sync bookkeeping, so
   // wait for that commit to land before measuring the idle window.
   await expect.poll(() => currentPing(page), { timeout: 20_000 }).not.toBe(pingBefore);
-  await waitForPingQuiet(page);
+  await waitForPingQuiet(page, EDIT_SENT_QUIET_MS);
   const pingAfterWrite = await currentPing(page);
 
   await page.waitForTimeout(5_000);

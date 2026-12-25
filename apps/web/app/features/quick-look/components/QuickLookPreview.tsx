@@ -17,9 +17,9 @@ import { Select } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
 import {
+  contentSelectionLanguages,
   humanizeProviderId,
   providerDisplayName,
-  type Chapter,
   type ChapterId,
   type LibraryEntry,
   type LibraryStatus,
@@ -29,9 +29,13 @@ import {
 import { Check, Download, Heart, Play } from 'lucide-react';
 import type { ChapterDownloadState } from '@/features/downloads/types.js';
 import type { MangaDetailData } from '@/features/library/types.js';
-import { readChapterIds } from '@/features/library/chapter-list.js';
+import { chaptersForMapping, chaptersInLanguages } from '@/features/library/chapter-list.js';
+import {
+  chapterRows,
+  summarizeOfflineRows,
+  type ChapterRow,
+} from '@/features/library/chapter-rows.js';
 import { LIBRARY_STATUS_ENTRIES, localizeLibraryStatus } from '@/features/library/status-labels.js';
-import { summarizeOffline } from '@/features/downloads/offline-summary.js';
 
 export type QuickLookDetailsState = 'loading' | 'error' | 'ready';
 
@@ -66,15 +70,43 @@ function publicationStatus(status: MangaStatus, i18n: I18n): string | undefined 
   }
 }
 
+function readingMappingId(manga: MangaIdentity, detail: MangaDetailData | null) {
+  return (
+    detail?.libraryEntry?.activeProviderMappingId ??
+    manga.preferredChapterSourceId ??
+    manga.defaultProviderMappingId
+  );
+}
+
+/** The title's chapters as its own page lists them: its source and languages, one per number. */
+function quickLookRows(
+  detail: MangaDetailData | null,
+  downloads: readonly ChapterDownloadState[] | undefined,
+): readonly ChapterRow[] {
+  if (detail === null) return [];
+  const { manga } = detail;
+  const languages =
+    manga.chapterSelection === undefined
+      ? undefined
+      : contentSelectionLanguages(manga.chapterSelection);
+  const listed = chaptersInLanguages(
+    chaptersForMapping(detail.chapters, readingMappingId(manga, detail)),
+    languages,
+  );
+  return chapterRows(listed.length > 0 ? listed : detail.chapters, {
+    savedChapters: detail.chapters,
+    languages,
+    readStates: detail.readStates,
+    downloads,
+  });
+}
+
 function sourceNameFor(
   manga: MangaIdentity,
   detail: MangaDetailData | null,
   sourceLabels: Readonly<Record<string, string>> | undefined,
 ): string | undefined {
-  const mappingId =
-    detail?.libraryEntry?.activeProviderMappingId ??
-    manga.preferredChapterSourceId ??
-    manga.defaultProviderMappingId;
+  const mappingId = readingMappingId(manga, detail);
   const mapping =
     manga.providerMappings.find((candidate) => candidate.id === mappingId) ??
     manga.providerMappings[0];
@@ -84,26 +116,28 @@ function sourceNameFor(
   );
 }
 
-function latestChapters(chapters: readonly Chapter[]): readonly Chapter[] {
-  return [...chapters]
-    .sort((left, right) => right.index - left.index || right.id.localeCompare(left.id))
+function latestRows(rows: readonly ChapterRow[]): readonly ChapterRow[] {
+  return [...rows]
+    .sort(
+      ({ chapter: left }, { chapter: right }) =>
+        right.index - left.index || right.id.localeCompare(left.id),
+    )
     .slice(0, 3);
 }
 
 function progressPercentOf(
   detail: MangaDetailData | null,
-  readIds: ReadonlySet<ChapterId>,
+  rows: readonly ChapterRow[],
 ): number | undefined {
   if (detail === null) return undefined;
   const entry = detail.libraryEntry;
   if (entry?.progressPercent !== undefined) {
     return Math.round(Math.min(100, Math.max(0, entry.progressPercent)));
   }
-  if (entry === undefined && readIds.size === 0) return undefined;
-  const chapters = detail.chapters;
-  if (chapters.length === 0) return 0;
-  const completed = chapters.filter((chapter) => readIds.has(chapter.id)).length;
-  return Math.round((completed / chapters.length) * 100);
+  const completed = rows.filter((row) => row.isRead).length;
+  if (entry === undefined && completed === 0) return undefined;
+  if (rows.length === 0) return 0;
+  return Math.round((completed / rows.length) * 100);
 }
 
 function formatPeople(people: readonly { readonly name: string }[]): string | undefined {
@@ -241,12 +275,12 @@ function QuickLookProgress({
 }
 
 interface OfflineStatusProps {
-  readonly chapters: readonly Chapter[];
-  readonly downloads: readonly ChapterDownloadState[] | undefined;
+  readonly rows: readonly ChapterRow[];
+  readonly isPending: boolean;
   readonly downloadsError: boolean;
 }
 
-function OfflineStatus({ chapters, downloads, downloadsError }: OfflineStatusProps) {
+function OfflineStatus({ rows, isPending, downloadsError }: OfflineStatusProps) {
   const { t } = useLingui();
   if (downloadsError) {
     return (
@@ -256,9 +290,9 @@ function OfflineStatus({ chapters, downloads, downloadsError }: OfflineStatusPro
     );
   }
   // No local chapters yet: offline availability is unknown, not "not offline".
-  if (chapters.length === 0) return null;
-  if (downloads === undefined) return <Skeleton className="h-4 w-28" />;
-  const summary = summarizeOffline(chapters, downloads);
+  if (rows.length === 0) return null;
+  if (isPending) return <Skeleton className="h-4 w-28" />;
+  const summary = summarizeOfflineRows(rows);
   const offlineChapters = summary.offlineChapters;
   const totalChapters = summary.totalChapters;
   const failedChapters = summary.failedChapters;
@@ -369,16 +403,14 @@ function QuickLookActions({
 }
 
 function LatestChapters({
-  chapters,
-  readIds,
+  rows,
   onOpenChapter,
 }: {
-  readonly chapters: readonly Chapter[];
-  readonly readIds: ReadonlySet<ChapterId>;
+  readonly rows: readonly ChapterRow[];
   readonly onOpenChapter: ((chapterId: ChapterId) => void) | undefined;
 }) {
   const { t } = useLingui();
-  const latest = latestChapters(chapters);
+  const latest = latestRows(rows);
   const heading = t({ id: 'quickLook.latestChapters', message: 'Latest chapters' });
   return (
     <section aria-label={heading} className="flex flex-col gap-2">
@@ -389,8 +421,7 @@ function LatestChapters({
         </p>
       ) : (
         <ul className="flex flex-col gap-1">
-          {latest.map((chapter) => {
-            const read = readIds.has(chapter.id);
+          {latest.map(({ chapter, isRead: read }) => {
             return (
               <li key={chapter.id} className="min-w-0">
                 <Button
@@ -453,8 +484,8 @@ function QuickLookDetails({
   const { t } = useLingui();
   const entry = detail?.libraryEntry;
   const chapters = detail?.chapters ?? [];
-  const readIds = readChapterIds(detail?.readStates);
-  const progressValue = progressPercentOf(detail, readIds);
+  const rows = quickLookRows(detail, downloads);
+  const progressValue = progressPercentOf(detail, rows);
   const count = entry?.unreadCount ?? 0;
   const continueChapterId = detail?.continueChapterId ?? chapters[0]?.id;
   return (
@@ -485,8 +516,8 @@ function QuickLookDetails({
             />
           ) : null}
           <OfflineStatus
-            chapters={chapters}
-            downloads={downloads}
+            rows={rows}
+            isPending={downloads === undefined}
             downloadsError={downloadsError}
           />
         </>
@@ -500,9 +531,7 @@ function QuickLookDetails({
         onAddToLibrary={onAddToLibrary}
         onOpenDetails={onOpenDetails}
       />
-      {detail !== null ? (
-        <LatestChapters chapters={chapters} readIds={readIds} onOpenChapter={onOpenChapter} />
-      ) : null}
+      {detail !== null ? <LatestChapters rows={rows} onOpenChapter={onOpenChapter} /> : null}
     </div>
   );
 }

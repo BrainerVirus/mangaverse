@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addLibraryEntry,
+  addProviderMapping,
   createMangaIdentityWithInitialMapping,
   updateLibraryEntryReadingProgress,
   upsertChapterReadState,
@@ -127,5 +128,43 @@ describe('fetchMangaDetail', () => {
     expect((await fetchStartChapter(db, mangaId))?.id).toBe(toChapterId('unread-ch-2'));
     expect(await fetchStartChapter(db, toMangaId('missing-title'))).toBeUndefined();
     expect(await fetchNextUnreadChapter(db, toMangaId('missing-title'))).toBeUndefined();
+  });
+
+  it('counts loaded chapters as the title page lists them: its source, one per number and volume', async () => {
+    const { db } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Loaded',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('mangadex'),
+      providerMangaId: 'loaded',
+    });
+    if (!created.ok) throw new Error('expected identity');
+    const { mangaId, mappingId } = created.value;
+    const other = await addProviderMapping(db, {
+      mangaId,
+      providerId: toProviderId('mangadex'),
+      providerMangaId: 'loaded-elsewhere',
+    });
+    if (!other.ok) throw new Error('expected mapping');
+    for (const [id, language, volume, providerMappingId] of [
+      ['en-v1', 'en', '1', mappingId],
+      ['en-v2', 'en', '2', mappingId],
+      ['es-v2', 'es', '2', mappingId],
+      ['elsewhere', 'en', '1', other.value],
+    ] as const) {
+      await upsertChapterWithPages(db, {
+        chapterId: toChapterId(id),
+        mangaId,
+        providerMappingId,
+        releaseId: id,
+        language,
+        volume,
+        title: 'Chapter 1',
+        index: 1,
+        pages: [],
+      });
+    }
+    expect(await countLoadedChapters(db, mangaId)).toBe(2);
   });
 });

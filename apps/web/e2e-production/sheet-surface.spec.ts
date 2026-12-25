@@ -168,6 +168,8 @@ test('mobile More and library filters retain their sheet surface and close contr
   const more = page.getByRole('dialog', { name: 'More' });
   await expect(more.getByRole('link').first()).toBeVisible();
   await expect(more.locator('[data-sheet-surface="solid"]')).toBeVisible();
+  // While it slides in, its boxes are at fractions of a pixel and 52 can read as 51.99994.
+  await expect(more).toHaveCSS('transform', 'none');
   const morePadding = await more.evaluate((el) => {
     const surface = el.querySelector<HTMLElement>('[data-sheet-surface="solid"]')!;
     const last = [...surface.querySelectorAll('a')].at(-1)!;

@@ -10,7 +10,10 @@ import {
 } from '@/data/testing';
 import { libraryQueryKeys } from '@/features/library/query-keys.js';
 import { fetchLibraryOfflineSummaries } from './fetch-library-offline.js';
-import { offlineSummaryFromCounts, summarizeOffline } from './offline-summary.js';
+import { listChaptersForManga } from '@/data/manga-detail-repository';
+import { chapterRows, summarizeOfflineRows } from '@/features/library/chapter-rows.js';
+import { fetchMangaDownloads } from './fetch-manga-downloads.js';
+import { offlineSummaryFromCounts } from './offline-summary.js';
 
 async function addTitle(db: AppDrizzleDb, title: string) {
   const created = await createMangaIdentityWithInitialMapping(db, {
@@ -29,6 +32,7 @@ async function addChapter(
   title: Awaited<ReturnType<typeof addTitle>>,
   chapterId: string,
   index: number,
+  release: { readonly language?: string; readonly volume?: string } = {},
 ): Promise<void> {
   const result = await upsertChapterWithPages(db, {
     chapterId: toChapterId(chapterId),
@@ -37,12 +41,14 @@ async function addChapter(
     title: `Chapter ${index}`,
     index,
     pages: [],
+    releaseId: chapterId,
+    ...release,
   });
   if (!result.ok) throw new Error('expected chapter');
 }
 
 describe('fetchLibraryOfflineSummaries', () => {
-  it('returns one summary per requested title in a single bulk read and agrees with summarizeOffline', async () => {
+  it('returns one summary per requested title in a single bulk read', async () => {
     const { db } = await createSqlJsHarness();
     const partialTitle = await addTitle(db, 'partial');
     await addChapter(db, partialTitle, 'p-1', 1);
@@ -83,15 +89,6 @@ describe('fetchLibraryOfflineSummaries', () => {
       totalChapters: 4,
       failedChapters: 1,
     });
-    expect(partial).toEqual(
-      summarizeOffline(
-        [{ id: 'p-1' }, { id: 'p-2' }, { id: 'p-3' }, { id: 'p-4' }],
-        [
-          { chapterId: 'p-1', status: 'complete' },
-          { chapterId: 'p-2', status: 'failed' },
-        ],
-      ),
-    );
     expect(summaries.get(completeTitle.mangaId)).toEqual(
       offlineSummaryFromCounts({ totalChapters: 1, offlineChapters: 1, failedChapters: 0 }),
     );
@@ -127,6 +124,34 @@ describe('fetchLibraryOfflineSummaries', () => {
       offlineChapters: 4,
       failedChapters: 0,
     });
+  });
+
+  it('counts what the title page counts, for chapters in several languages and volumes', async () => {
+    const { db } = await createSqlJsHarness();
+    const title = await addTitle(db, 'languages');
+    await addChapter(db, title, 'en-1', 1, { language: 'en', volume: '1' });
+    await addChapter(db, title, 'es-1', 1, { language: 'es' });
+    await addChapter(db, title, 'en-2-v1', 2, { language: 'en', volume: '1' });
+    await addChapter(db, title, 'en-2-v2', 2, { language: 'en', volume: '2' });
+    await addChapter(db, title, 'es-2-v2', 2, { language: 'es', volume: '2' });
+    for (const [chapterId, status] of [
+      ['es-1', 'complete'],
+      ['en-1', 'failed'],
+      ['en-2-v2', 'failed'],
+    ] as const) {
+      await upsertDownload(db, {
+        chapterId,
+        mangaId: title.mangaId,
+        providerId: 'mangadex',
+        status,
+      });
+    }
+    const onCard = (await fetchLibraryOfflineSummaries(db, [title.mangaId])).get(title.mangaId);
+    const rows = chapterRows(await listChaptersForManga(db, title.mangaId), {
+      downloads: await fetchMangaDownloads(db, title.mangaId),
+    });
+    expect(onCard).toMatchObject({ offlineChapters: 1, totalChapters: 3, failedChapters: 1 });
+    expect(onCard).toEqual(summarizeOfflineRows(rows));
   });
 
   it('handles an empty request and deduplicates titles', async () => {

@@ -306,7 +306,8 @@ describe('library page query plans', () => {
       const statsChapterReads = statsCapture.filter((statement) =>
         /from\s+"?chapters"?/i.test(statement.sql),
       );
-      expect(statsChapterReads).toHaveLength(1);
+      // One read for the chapters and one for their counts, however many entries there are.
+      expect(statsChapterReads).toHaveLength(2);
 
       const timings: number[] = [];
       for (let run = 0; run < 5; run += 1) {

@@ -1,5 +1,6 @@
 import {
   chapterLanguageAllowed,
+  chapterRowKeyer,
   normalizeChapterLanguage,
   type Chapter,
   type ChapterId,
@@ -16,6 +17,19 @@ export function readChapterIds(
 ): Set<ChapterId> {
   return new Set(
     (readStates ?? []).filter((state) => state.progress.completed).map((state) => state.chapterId),
+  );
+}
+
+/** Every saved release of the chapters read in some release: a chapter read in English is read. */
+export function readChapterIdsInAnyRelease(
+  chapters: readonly Chapter[],
+  readStates: readonly ChapterReadState[] | undefined,
+): Set<ChapterId> {
+  const readIds = readChapterIds(readStates);
+  const keyOf = chapterRowKeyer(chapters);
+  const readKeys = new Set(chapters.filter(({ id }) => readIds.has(id)).map(keyOf));
+  return new Set(
+    chapters.filter((chapter) => readKeys.has(keyOf(chapter))).map((chapter) => chapter.id),
   );
 }
 
@@ -143,7 +157,7 @@ export function nextUnreadChapter(
     readonly languages?: readonly string[] | undefined;
   },
 ): Chapter | undefined {
-  const readIds = readChapterIds(readStates);
+  const readIds = readChapterIdsInAnyRelease(chapters, readStates);
   const mapped = chaptersForMapping(chapters, input.mappingId);
   const ordered = sortChapters(chaptersInLanguages(mapped, input.languages), 'number', readIds);
   const lastReadIndex =

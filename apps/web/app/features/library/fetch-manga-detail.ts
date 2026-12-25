@@ -10,7 +10,8 @@ import {
   listChaptersForManga,
 } from '@/data/manga-detail-repository';
 import { contentSelectionLanguages, type Chapter, type ChapterId, type MangaId } from '@app/shared';
-import { nextUnreadChapter } from './chapter-list.js';
+import { chaptersForMapping, nextUnreadChapter } from './chapter-list.js';
+import { chapterRowCounter } from './chapter-rows.js';
 import type { MangaDetailData } from './types.js';
 
 export async function fetchMangaDetail(
@@ -113,8 +114,12 @@ export async function fetchStartChapter(
   );
 }
 
-/** How many chapters are saved for a title: one per number, however many languages it comes in. */
+/** How many chapters are saved for a title, counted as its own page lists them. */
 export async function countLoadedChapters(db: LocalDataHandle, mangaId: MangaId): Promise<number> {
-  const chapters = await listChaptersForManga(db, mangaId);
-  return new Set(chapters.map((chapter) => chapter.index)).size;
+  const state = await fetchReadingState(db, mangaId);
+  if (state === undefined) return 0;
+  const onSource = chaptersForMapping(state.chapters, state.mappingId);
+  const count = chapterRowCounter(onSource.length > 0 ? onSource : state.chapters);
+  // With nothing saved in the chosen languages, what is saved still counts as loaded.
+  return count(state.languages) || count();
 }

@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows
 
 - Every screen now uses the whole window: settings, storage, backup and diagnostics put their cards in columns, Discover and the library show more titles in a row, setup, empty and error pages stand side by side, and the reader's bottom bar is as wide as the top one. Phones stay as they were (#840).
 - Discover offers twelve MangaDex genres on wide windows, up from six (#840).
+- a change made on one device is now sent about two seconds later instead of within five minutes, and going back to the window picks up what changed on your other devices (#764).
 - The test site is at nightly.mangaverse.moe, with its own accounts, sync and gateway, and its sign-in emails come from noreply@mangaverse.moe (#862).
 - The library opens on what to read: one title to continue, up to three with new chapters, then everything you saved; empty shelves are gone. Search and Filters are icons beside the title, and order, layout, saved views, Select titles, Updates and Activity are in the filter sheet. On phones, pull down to check for new chapters; wider screens have a button for it (#773).
 - on phones, themes are now two columns of tiles with a Theme editor row, sheets from the bottom are solid with a handle, and the reader's settings button opens a short View sheet with Show tap zones and Settings. The page strip marks the current page in the theme's colour (#840).
@@ -35,6 +36,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- unread and offline counts on library cards, Continue and quick look now count a chapter once, whatever languages it comes in, and a chapter read in one language stays read in the others (#857). A chapter with a saved copy also shows when another copy is downloading, paused or failed, and its menu can cancel, resume or retry it (#860).
 - the "added to library" message no longer covers the reading button (#840).
 - Screen readers now say a title once on its card, instead of again when the cover loads.
 - on phones, the search field now takes the full width, with Filters and Save search on a row below it, and the pinned bar no longer lets covers show through (#839).
