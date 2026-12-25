@@ -302,7 +302,7 @@ test('Given a synced account, When Delete my sync data is confirmed, Then the se
 
 test('Given an encrypted account, When a device that holds the key syncs, Then only sealed rows leave it and the other device shows by its name', async ({
   page,
-  quickOnboarding,
+  noServiceWorkerOnboarding,
   mockMangaDex,
 }) => {
   const claims = Buffer.from(JSON.stringify({ session_id: 'sess-here' })).toString('base64url');

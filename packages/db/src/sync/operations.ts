@@ -737,8 +737,11 @@ export async function signOutSync(db: AppDrizzleDb, scope?: { previewId: string 
 /** Signing out takes the key with it. A session that only ends keeps it (`expireSession`). */
 async function signOutHere(db: AppDrizzleDb): Promise<void> {
   const accountId = getSyncSession(db)?.accountId ?? readKnownAccount(db)?.accountId;
-  if (accountId !== undefined) await forgetKey(db, accountId).catch(() => undefined);
-  await forgetSession(db);
+  // Both start now: the session must not outlive the tap while the key is being deleted.
+  await Promise.all([
+    forgetSession(db),
+    accountId === undefined ? undefined : forgetKey(db, accountId).catch(() => undefined),
+  ]);
 }
 
 /**
