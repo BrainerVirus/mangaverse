@@ -44,11 +44,8 @@ function Frame({ children }: { readonly children: ReactNode }) {
   );
 }
 
-/** The pet's scene leaves room for props on its right; alone, the frame centres on the pet. */
-const PET_FRAME = '-16 20 240 200';
-
 function PetArt({ mood }: { readonly mood: 'content' | 'worried' }) {
-  return <ThemePet scene="pet" viewBox={PET_FRAME} mood={mood} pet={useActivePet()} decorative />;
+  return <ThemePet scene="alone" mood={mood} pet={useActivePet()} decorative />;
 }
 
 /** The button column under the copy, as wide as the page on phones. */

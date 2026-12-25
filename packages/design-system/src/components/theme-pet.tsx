@@ -21,6 +21,7 @@ export type ThemePetMood = 'worried' | 'dizzy' | 'curious' | 'content';
 
 export type ThemePetScene =
   | 'pet'
+  | 'alone'
   | 'error'
   | 'crash'
   | 'notfound'
@@ -37,7 +38,7 @@ export interface ThemePetProps extends Omit<React.SVGAttributes<SVGSVGElement>, 
   pet?: ThemePetId;
   /** Expression; defaults per scene (worried for error/invite, dizzy for crash, curious for 404/no results, content otherwise). */
   mood?: ThemePetMood;
-  /** Scene layout; `pet` is the calm standalone pet. */
+  /** Scene layout; `pet` is the calm standalone pet, `alone` the same one centred with nothing around it. */
   scene?: ThemePetScene;
   /** Standalone size in px (280, 340 or 380). */
   size?: 280 | 340 | 380;
@@ -109,6 +110,7 @@ const ALT_STYLE_LABELS: Readonly<
 
 const DEFAULT_MOOD: Readonly<Record<ThemePetScene, ThemePetMood>> = {
   pet: 'content',
+  alone: 'content',
   error: 'worried',
   crash: 'dizzy',
   notfound: 'curious',
@@ -119,7 +121,7 @@ const DEFAULT_MOOD: Readonly<Record<ThemePetScene, ThemePetMood>> = {
   ready: 'content',
 };
 
-const SCENE_LABELS: Readonly<Record<Exclude<ThemePetScene, 'pet'>, string>> = {
+const SCENE_LABELS: Readonly<Record<Exclude<ThemePetScene, 'pet' | 'alone'>, string>> = {
   error: "Your theme's pet, worried, beside a cracked panel",
   crash: "Your theme's pet, dizzy, beside toppled panels",
   notfound: "Your theme's pet, curious, looking at a torn 404 page",
@@ -228,6 +230,8 @@ function buildScene(scene: ThemePetScene, petId: ThemePetId, mood: InternalMood)
           [162, 214, 3],
         ])}`,
       };
+    case 'alone':
+      return { viewBox: '-16 68 240 140', body: pet() };
     case 'error':
       return {
         viewBox: '0 0 320 240',
@@ -368,8 +372,8 @@ const ThemePet = React.forwardRef<SVGSVGElement, ThemePetProps>(
       label ??
       (style !== 'theme-pets' && isAltStyleScene(scene)
         ? ALT_STYLE_LABELS[style][scene]
-        : scene === 'pet'
-          ? `Your theme's pet, ${mood ?? DEFAULT_MOOD.pet}`
+        : scene === 'pet' || scene === 'alone'
+          ? `Your theme's pet, ${mood ?? DEFAULT_MOOD[scene]}`
           : SCENE_LABELS[scene]);
 
     // Offscreen pause: an IntersectionObserver is a browser external system, attached and
