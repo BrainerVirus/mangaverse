@@ -8,12 +8,14 @@ import {
   DividedRow,
   LoadingState,
   SettingsSection,
+  PageColumn,
+  PageColumns,
   PageHeader,
 } from '@app/design-system';
 import { ErrorState } from '@/components/LocalizedStates';
 import type { PlatformCapabilities } from '@app/platform';
 import { useLingui } from '@lingui/react/macro';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
 import { formatDiagnosticsReport, formatStorageBytes } from '../format-diagnostics-report.js';
@@ -27,6 +29,8 @@ export interface DiagnosticsPageProps {
   readonly capabilities: PlatformCapabilities;
   onRefresh: () => void;
   onCopyReport: (text: string) => void | Promise<void>;
+  /** What comes last on the page, whether or not the report has loaded: the event log. */
+  readonly children?: ReactNode;
 }
 
 function InfoRow({ label, value }: { label: string; value: string }) {
@@ -294,6 +298,7 @@ function LocalizedDiagnosticsPage({
   capabilities,
   onRefresh,
   onCopyReport,
+  children,
 }: DiagnosticsPageProps) {
   const { t } = useLingui();
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -308,7 +313,7 @@ function LocalizedDiagnosticsPage({
 
   if (isError) {
     return (
-      <section aria-label={pageTitle}>
+      <section aria-label={pageTitle} className="flex flex-col gap-6">
         <ErrorState
           title={t({ id: 'diagnostics.loadFailedTitle', message: 'Could not load diagnostics' })}
           message={t({
@@ -317,6 +322,7 @@ function LocalizedDiagnosticsPage({
               'Local database or platform information is unavailable. Try reloading the page.',
           })}
         />
+        {children}
       </section>
     );
   }
@@ -340,6 +346,7 @@ function LocalizedDiagnosticsPage({
           }
         />
         <LoadingState type="sections" count={3} />
+        {children}
       </section>
     );
   }
@@ -382,50 +389,58 @@ function LocalizedDiagnosticsPage({
         }
       />
 
-      <SettingsSection
-        title={t({ id: 'diagnostics.about.title', message: 'About' })}
-        description={t({
-          id: 'diagnostics.about.description',
-          message: 'Application identity and build information.',
-        })}
-      >
-        <dl className="divide-y divide-border">
-          <InfoRow
-            label={t({ id: 'diagnostics.about.app', message: 'App' })}
-            value={report.appName}
-          />
-          <InfoRow
-            label={t({ id: 'diagnostics.about.version', message: 'Version' })}
-            value={report.appVersion}
-          />
-          <InfoRow
-            label={t({ id: 'diagnostics.about.runtime', message: 'Runtime' })}
-            value={report.runtime}
-          />
-          <InfoRow
-            label={t({ id: 'diagnostics.about.generated', message: 'Generated' })}
-            value={report.generatedAt}
-          />
-        </dl>
-      </SettingsSection>
+      <PageColumns gap="loose">
+        <PageColumn>
+          <SettingsSection
+            title={t({ id: 'diagnostics.about.title', message: 'About' })}
+            description={t({
+              id: 'diagnostics.about.description',
+              message: 'Application identity and build information.',
+            })}
+          >
+            <dl className="divide-y divide-border">
+              <InfoRow
+                label={t({ id: 'diagnostics.about.app', message: 'App' })}
+                value={report.appName}
+              />
+              <InfoRow
+                label={t({ id: 'diagnostics.about.version', message: 'Version' })}
+                value={report.appVersion}
+              />
+              <InfoRow
+                label={t({ id: 'diagnostics.about.runtime', message: 'Runtime' })}
+                value={report.runtime}
+              />
+              <InfoRow
+                label={t({ id: 'diagnostics.about.generated', message: 'Generated' })}
+                value={report.generatedAt}
+              />
+            </dl>
+          </SettingsSection>
 
-      <PlatformSection report={report} />
+          <PlatformSection report={report} />
+        </PageColumn>
+        <PageColumn>
+          <SettingsSection
+            title={t({ id: 'diagnostics.capabilities.title', message: 'Capabilities' })}
+            description={t({
+              id: 'diagnostics.capabilities.description',
+              message: 'Features available on this device and runtime.',
+            })}
+          >
+            <CapabilityGrid capabilities={capabilities} />
+          </SettingsSection>
 
-      <SettingsSection
-        title={t({ id: 'diagnostics.capabilities.title', message: 'Capabilities' })}
-        description={t({
-          id: 'diagnostics.capabilities.description',
-          message: 'Features available on this device and runtime.',
-        })}
-      >
-        <CapabilityGrid capabilities={capabilities} />
-      </SettingsSection>
+          <StorageSection report={report} />
+        </PageColumn>
+        <PageColumn>
+          <LocalDatabaseSection report={report} />
 
-      <StorageSection report={report} />
+          <LocalServiceSection report={report} />
 
-      <LocalDatabaseSection report={report} />
-
-      <LocalServiceSection report={report} />
+          {children}
+        </PageColumn>
+      </PageColumns>
     </section>
   );
 }

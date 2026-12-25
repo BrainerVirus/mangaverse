@@ -16,6 +16,7 @@ export function useContainerWidth(targetRef: RefObject<HTMLElement | null>): num
 
     updateWidth();
 
+    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(updateWidth);
     observer.observe(element);
 

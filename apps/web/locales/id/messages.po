@@ -1750,11 +1750,6 @@ msgstr "Belum dibaca"
 msgid "detail.factsLabel"
 msgstr "Fakta manga"
 
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.favorited"
-msgstr "Difavoritkan"
-
 #. Button over a shortened description that shows all of it.
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1813,11 +1808,6 @@ msgstr "Pengaturan penyedia"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.readerSettings"
 msgstr "Pengaturan pembaca"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.menu.share"
-msgstr "Bagikan"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2683,6 +2673,21 @@ msgstr "Aksi"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.adventure"
+msgstr "Petualangan"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.comedy"
+msgstr "Komedi"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.drama"
+msgstr "Drama"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.fantasy"
 msgstr "Fantasi"
 
@@ -2693,8 +2698,23 @@ msgstr "Horor"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.mystery"
+msgstr "Misteri"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.psychological"
+msgstr "Psikologis"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.romance"
 msgstr "Romansa"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sciFi"
+msgstr "Fiksi ilmiah"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -15701,7 +15721,7 @@ msgstr "Tampilan gelap"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.description"
-msgstr "Pilih seed dan sesuaikan aksen, permukaan, serta rasa kontras. Pratinjau terang dan gelap di atas diperbarui langsung, dan dapat disimpan kapan saja."
+msgstr "Pilih seed dan sesuaikan aksen, permukaan, serta rasa kontras. Pratinjau terang dan gelap diperbarui langsung, dan dapat disimpan kapan saja."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
@@ -15772,7 +15792,7 @@ msgstr "Disematkan oleh preset ini"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.seeds.description"
-msgstr "Setiap token lainnya diturunkan dari sepuluh warna ini. Pratinjau di atas diperbarui saat digeser."
+msgstr "Setiap token lainnya diturunkan dari sepuluh warna ini. Pratinjau diperbarui saat digeser."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx

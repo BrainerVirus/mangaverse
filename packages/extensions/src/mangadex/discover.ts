@@ -90,4 +90,11 @@ export const MANGADEX_GENRES: readonly MangadexSectionDefinition[] = [
   genre('genre-slice-of-life', 'Slice of life', 'e5301a23-ebd9-49dd-a0cb-2add944c7fe9'),
   genre('genre-fantasy', 'Fantasy', 'cdc58593-87dd-415e-bbc0-2ec27bf404cc'),
   genre('genre-sports', 'Sports', '69964a64-2f90-4d33-beeb-f3ed2875eb4c'),
+  // A wide window has room for these too; a narrow one shows the first six.
+  genre('genre-comedy', 'Comedy', '4d32cc48-9f00-4cca-9b5a-a839f0764984'),
+  genre('genre-drama', 'Drama', 'b9af3a63-f058-46de-a9a0-e0c13906197a'),
+  genre('genre-adventure', 'Adventure', '87cc87cd-a395-47af-b27a-93258283bbc6'),
+  genre('genre-mystery', 'Mystery', 'ee968100-4191-4968-93d3-f82d72be7e46'),
+  genre('genre-sci-fi', 'Sci-fi', '256c8bd9-4904-4360-bf4f-508a76d67183'),
+  genre('genre-psychological', 'Psychological', '3b60b75c-a2d7-4860-ab56-05f391bb889c'),
 ];
