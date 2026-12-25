@@ -5,6 +5,8 @@ import type { ProcedureName } from '../procedure-names.js';
 import * as sources from '../procedure-sources.js';
 import { CHAPTER_WINDOW_MAX } from '../repositories/chapters.js';
 import { DOWNLOAD_STATUSES } from '../repositories/downloads.js';
+import { runSyncPass } from '../sync/operations.js';
+import type { OffQueue } from './serial-queue.js';
 
 // The host's trust boundary (ADR 0001, decision 5): every call's arguments are checked against
 // the shape the repository's TypeScript signature promises before it runs. Domain rules stay in
@@ -752,15 +754,36 @@ export const BACKGROUND_PROCEDURES: ReadonlySet<string> = new Set<ProcedureName>
 
 type Procedure = (db: AppDrizzleDb, ...args: readonly unknown[]) => Promise<unknown>;
 
+/**
+ * Procedures that work on the database and wait for the network by turns. A host lets other
+ * calls run only during the waits, so the work between them needs no more care than any
+ * other call's; what was read before a wait has to be checked again after it.
+ */
+const IN_TURNS: Partial<Record<ProcedureName, (offQueue: OffQueue) => Procedure>> = {
+  runSyncPass: (offQueue) => (db, config, now) =>
+    runSyncPass(
+      db,
+      config as Parameters<typeof runSyncPass>[1],
+      now as number | undefined,
+      offQueue,
+    ),
+};
+
 export interface ProcedureSpec {
   readonly input: z.ZodType<readonly unknown[]>;
   readonly run: Procedure;
+  /** Set when the procedure waits for the network off the queue; hosts then call this one. */
+  readonly inTurns?: (offQueue: OffQueue) => Procedure;
 }
 
 /** The procedures a window may call, by name. `withTransaction` is not one: it stays here. */
 export const PROCEDURES: ReadonlyMap<string, ProcedureSpec> = new Map(
   (Object.keys(PROCEDURE_INPUTS) as ProcedureName[]).map((name) => [
     name,
-    { input: PROCEDURE_INPUTS[name], run: sources[name] as unknown as Procedure },
+    {
+      input: PROCEDURE_INPUTS[name],
+      run: sources[name] as unknown as Procedure,
+      ...(IN_TURNS[name] === undefined ? {} : { inTurns: IN_TURNS[name] }),
+    },
   ]),
 );

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 
 import { artifactPath, horizontalOverflow, test } from './challenge-helpers.js';
-import { MANGADEX_APP_MANGA_ID } from './helpers.js';
+import { EDIT_SENT_QUIET_MS, MANGADEX_APP_MANGA_ID } from './helpers.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 /**
@@ -111,7 +111,7 @@ test('Given the fixture provider, When a search result opens the detail page and
 
   // Opening the detail page legitimately reads the fixture feed; after that the
   // page must be silent (no focus/visibility refetch loop).
-  await stability.settle(1_500);
+  await stability.settle(EDIT_SENT_QUIET_MS);
   const idle = await stability.watch(15_000);
   stability.expectClean('detail page after add', idle);
 

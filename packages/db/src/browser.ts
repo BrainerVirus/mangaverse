@@ -122,6 +122,7 @@ export {
 } from './persisted-bytes-store.js';
 // The browser data host worker serves the same repository procedures as the Electron host.
 // This entry imports only their sources (no node:sqlite), so a Worker can bundle it.
+export { createSerialQueue, stayInQueue, type OffQueue } from './host/serial-queue.js';
 export {
   BACKGROUND_PROCEDURES,
   PROCEDURES,

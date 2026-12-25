@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- a change made on one device is now sent about two seconds later instead of within five minutes, and going back to the window picks up what changed on your other devices (#764).
 - The test site is at nightly.mangaverse.moe, with its own accounts, sync and gateway, and its sign-in emails come from noreply@mangaverse.moe (#862).
 - The library opens on what to read: one title to continue, up to three with new chapters, then everything you saved; empty shelves are gone. Search and Filters are icons beside the title, and order, layout, saved views, Select titles, Updates and Activity are in the filter sheet. On phones, pull down to check for new chapters; wider screens have a button for it (#773).
 - on phones, themes are now two columns of tiles with a Theme editor row, sheets from the bottom are solid with a handle, and the reader's settings button opens a short View sheet with Show tap zones and Settings. The page strip marks the current page in the theme's colour (#840).

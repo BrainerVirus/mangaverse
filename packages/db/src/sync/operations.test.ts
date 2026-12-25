@@ -24,7 +24,15 @@ import {
   runSyncPass,
   signOutSync,
 } from './operations.js';
-import { clearSyncSession, getSyncSession, setSyncSession, writeSyncState } from './local-state.js';
+import {
+  clearSyncSession,
+  enqueueRecordUpsert,
+  getSyncSession,
+  setSyncSession,
+  writeSyncState,
+} from './local-state.js';
+import { createSyncEngine } from './engine.js';
+import type { SyncTransport } from './types.js';
 
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 const OTHER_ACCOUNT = '22222222-2222-4222-8222-222222222222';
@@ -36,6 +44,7 @@ function jwt(payload: Record<string, unknown>): string {
 }
 
 const SESSION_TOKEN = jwt({ sub: ACCOUNT, session_id: 'sess-a-0001' });
+const OTHER_SESSION_TOKEN = jwt({ sub: ACCOUNT, session_id: 'sess-b' });
 
 const SESSION: SyncAuthSession = {
   userId: ACCOUNT,
@@ -312,6 +321,63 @@ describe('readSyncOverview', () => {
       generationStopped: true,
       uploadLocalData: true,
     });
+  });
+
+  it('tells an edit no push has covered from one the server keeps refusing', async () => {
+    const db = await signedIn();
+    const unsent = () => readSyncOverview(db, true).hasUnsentEdits;
+    const category = (id: string, at: number) =>
+      enqueueRecordUpsert(db, 'categories', id, { id }, at);
+    const push = vi.fn<SyncTransport['push']>(async ({ records }) => ({
+      kind: 'merged',
+      result: {
+        accepted: [],
+        rejected: records.map(({ collection, record_key }) => ({
+          collection,
+          record_key,
+          reason: 'invalid-payload',
+        })),
+        server_time: new Date(NOW).toISOString(),
+      },
+    }));
+    const engine = createSyncEngine({
+      db,
+      session: getSyncSession(db)!,
+      now: () => NOW,
+      transport: {
+        push,
+        readGeneration: async () => 0,
+        deleteMyData: () => Promise.reject(new Error('not used')),
+        pull: async ({ cursor }) => ({
+          records: [],
+          setting_fields: [],
+          cursor,
+          has_more: false,
+          server_time: new Date(NOW).toISOString(),
+        }),
+      },
+    });
+    expect(unsent()).toBe(false);
+    category('c1', NOW);
+    expect(unsent()).toBe(true);
+
+    await engine.syncNow();
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(readSyncOverview(db, true)).toMatchObject({ pending: 1, hasUnsentEdits: false });
+
+    // The same record again: the count stays at one, and it has to be sent.
+    category('c1', NOW + 5);
+    expect(readSyncOverview(db, true)).toMatchObject({ pending: 1, hasUnsentEdits: true });
+
+    // One made while a push is on its way is not covered by it.
+    push.mockImplementationOnce(async () => {
+      category('c2', NOW + 9);
+      return Promise.reject(new Error('offline'));
+    });
+    await expect(engine.syncNow()).rejects.toThrow('offline');
+    expect(unsent()).toBe(true);
+    await engine.syncNow();
+    expect(unsent()).toBe(false);
   });
 
   it('does not report a generation stop when the observed generation matches', async () => {
@@ -619,8 +685,7 @@ describe('runSyncPass', () => {
     const registration = service.requests.filter(
       (request) => request.path === '/rest/v1/rpc/register_session',
     );
-    // One registration at pass start and one forced heartbeat after the successful sync.
-    expect(registration).toHaveLength(2);
+    expect(registration).toHaveLength(1);
     expect(registration[0]?.body).toMatchObject({
       p_device_id: 'device',
       p_label: null,
@@ -628,10 +693,20 @@ describe('runSyncPass', () => {
     });
 
     expect(await runSyncPass(db, service.config, NOW + 60_000)).toMatchObject({ kind: 'synced' });
-    // The start-of-pass heartbeat is skipped inside the window; only the post-sync one runs.
     expect(
       service.requests.filter((request) => request.path === '/rest/v1/rpc/register_session'),
-    ).toHaveLength(3);
+    ).toHaveLength(1);
+
+    // Another session on this device is not covered by the first one's registration.
+    writeAuthSession(
+      db,
+      { ...SESSION, accessToken: OTHER_SESSION_TOKEN, sessionId: 'sess-b' },
+      NOW,
+    );
+    expect(await runSyncPass(db, service.config, NOW + 90_000)).toMatchObject({ kind: 'synced' });
+    expect(
+      service.requests.filter((request) => request.path === '/rest/v1/rpc/register_session'),
+    ).toHaveLength(2);
   });
 
   it('sends a heartbeat from a pass after the cadence window and stores the session label', async () => {
@@ -642,16 +717,18 @@ describe('runSyncPass', () => {
     const registration = service.requests.filter(
       (request) => request.path === '/rest/v1/rpc/register_session',
     );
-    // At +17min the start-of-pass heartbeat is due again, plus the post-sync one.
-    expect(registration).toHaveLength(4);
+    expect(registration).toHaveLength(2);
 
-    // Rename registers the label (4->5) and resets the heartbeat; the next pass only
-    // sends its forced post-sync heartbeat with that stored label (5->6).
+    // Renaming registers the label and counts as a heartbeat; the next due one repeats it.
     await renameSyncSession(db, service.config, '  My   Desk  ', NOW + 18 * 60_000);
     await runSyncPass(db, service.config, NOW + 19 * 60_000);
     expect(
       service.requests.filter((request) => request.path === '/rest/v1/rpc/register_session'),
-    ).toHaveLength(6);
+    ).toHaveLength(3);
+    await runSyncPass(db, service.config, NOW + 34 * 60_000);
+    expect(
+      service.requests.filter((request) => request.path === '/rest/v1/rpc/register_session'),
+    ).toHaveLength(4);
     expect(
       service.requests.filter((request) => request.path === '/rest/v1/rpc/register_session').at(-1)
         ?.body,
@@ -796,25 +873,6 @@ describe('runSyncPass', () => {
       reason: 'generation-mismatch',
       pending: 0,
     });
-  });
-
-  it('signs out when the post-sync heartbeat is revoked', async () => {
-    const service = fakeService();
-    const db = await signedIn({ ...SESSION, accessToken: SESSION_TOKEN, sessionId: 'sess-a-0001' });
-    // First (sync-start) registration succeeds; the forced heartbeat revokes.
-    let registrations = 0;
-    service.state.override = async (request) => {
-      if (request.path === '/rest/v1/rpc/register_session') {
-        registrations += 1;
-        if (registrations === 2) return json(403, { message: 'session revoked' });
-      }
-      return undefined;
-    };
-    expect(await runSyncPass(db, service.config, NOW)).toMatchObject({
-      kind: 'signed-out',
-      reason: 'session-expired',
-    });
-    expect(readAuthSession(db)).toBeUndefined();
   });
 });
 

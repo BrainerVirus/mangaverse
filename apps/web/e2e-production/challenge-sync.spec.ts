@@ -1,7 +1,12 @@
 import { expect, type Page, type Route } from '@playwright/test';
 
 import { artifactPath, dataHostMode, test } from './challenge-helpers.js';
-import { MANGADEX_APP_MANGA_ID, signInOnLanding, waitForPingQuiet } from './helpers.js';
+import {
+  EDIT_SENT_QUIET_MS,
+  MANGADEX_APP_MANGA_ID,
+  signInOnLanding,
+  waitForPingQuiet,
+} from './helpers.js';
 
 /**
  * #492 sync sweep: the invite-only OTP flow on the production build. The app is
@@ -195,4 +200,34 @@ test('Given a signed-out device, When a wrong OTP is entered and then the right 
   await signInOnLanding(page);
   await page.goto('/library');
   await expect(page.locator('[data-library-card]')).toHaveCount(1, { timeout: 20_000 });
+});
+
+test('Given a signed-in reader, When they change the color mode, Then that change reaches the server within seconds, once', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await fakeSupabase(page);
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'POST' || !request.url().endsWith('/rest/v1/rpc/push')) return;
+    const { p_records } = request.postDataJSON() as {
+      readonly p_records: readonly { readonly collection: string; readonly payload?: unknown }[];
+    };
+    for (const { collection, payload } of p_records) {
+      if (collection === 'theme_preferences') sent.push(JSON.stringify(payload));
+    }
+  });
+  await page.goto('/theme');
+  const modes = page.getByRole('radiogroup', { name: 'Color mode' });
+  const dark = modes.getByRole('radio', { name: 'Dark', exact: true });
+  await expect(dark).toBeVisible({ timeout: 30_000 });
+  await expect(dark).toHaveAttribute('aria-checked', 'false');
+  await waitForPingQuiet(page, EDIT_SENT_QUIET_MS);
+  expect(sent).toEqual([]);
+
+  await dark.click();
+  await expect.poll(() => sent, { timeout: 15_000 }).toHaveLength(1);
+  expect(sent[0]).toContain('"dark":true');
+  await waitForPingQuiet(page, EDIT_SENT_QUIET_MS);
+  expect(sent).toHaveLength(1);
 });

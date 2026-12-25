@@ -62,6 +62,10 @@ interface FakeSupabase {
   /** Bodies sent to register_session (heartbeat, sign-in registration and rename). */
   readonly registrationCalls: Array<{ device_id?: unknown; label?: unknown; platform?: unknown }>;
   beforePush?: () => Promise<void>;
+  /** Holds a request before it is answered, to stand for a slow network. */
+  hold?: (path: string) => Promise<void> | undefined;
+  /** When set, the account read answers 429 with this `Retry-After`. */
+  retryAfter?: string | undefined;
   /** When set, every push answers HTTP 400 with this SQLSTATE. */
   pushErrorCode?: 'SG002';
   /** When set, verify hands out this session-aware token instead of the claimless stub. */
@@ -127,6 +131,7 @@ function fakeSupabase(): FakeSupabase {
     requests.push(`${method} ${url.pathname}`);
     const body = init?.body === undefined ? undefined : JSON.parse(String(init.body));
 
+    await stub.hold?.(url.pathname);
     if (url.pathname === '/auth/v1/otp') {
       // Neutral for every address, like GoTrue with create_user: false.
       return json(200, {});
@@ -225,6 +230,9 @@ function fakeSupabase(): FakeSupabase {
       });
     }
     if (url.pathname === '/rest/v1/accounts') {
+      if (stub.retryAfter !== undefined) {
+        return new Response('{}', { status: 429, headers: { 'Retry-After': stub.retryAfter } });
+      }
       return json(200, [{ generation }]);
     }
     if (url.pathname === '/rest/v1/rpc/push') {
@@ -763,7 +771,7 @@ describe('sync operations in the data host', () => {
     expect(await readSyncGatewayAccess(web.client.handle, null)).toBeNull();
   }, 60_000);
 
-  it('sends session heartbeats on sign-in and post-sync, skips the in-window start heartbeat and signs out on a revoked heartbeat', async () => {
+  it('registers the session on sign-in, not again while that is fresh, and signs out once revoked', async () => {
     const NOW = 1_700_000_000_000;
     const supabase = fakeSupabase();
     supabase.sessionToken = SESSION_ACCESS_TOKEN;
@@ -779,21 +787,17 @@ describe('sync operations in the data host', () => {
       kind: 'signed-in',
       sync: { kind: 'synced', pushed: 0, pulled: 0, pending: 0 },
     });
-    // Start-of-pass registration plus the forced post-sync heartbeat.
-    expect(supabase.registrationCalls).toHaveLength(2);
+    expect(supabase.registrationCalls).toHaveLength(1);
     expect(supabase.registrationCalls[0]?.platform).toEqual(expect.any(String));
 
-    // Inside the 15-minute window the start heartbeat is skipped, but the forced
-    // post-sync heartbeat still runs once and the pass reaches pull.
+    // Inside the 15-minute window a pass is only the requests that sync.
     const beforePass = supabase.requests.length;
     expect(await runSyncPass(a.client.handle, null, NOW + 60_000)).toMatchObject({
       kind: 'synced',
     });
-    expect(supabase.registrationCalls).toHaveLength(3);
     expect(supabase.requests.slice(beforePass)).toEqual([
       'GET /rest/v1/accounts',
       'POST /rest/v1/rpc/pull',
-      'POST /rest/v1/rpc/register_session',
     ]);
 
     // Once the cadence window elapses, the start registration runs and can revoke.
@@ -804,7 +808,7 @@ describe('sync operations in the data host', () => {
       reason: 'session-expired',
       message: 'Your sync session expired. Sign in again.',
     });
-    expect(supabase.registrationCalls).toHaveLength(4);
+    expect(supabase.registrationCalls).toHaveLength(2);
     expect(await getSyncOverview(a.client.handle, true)).toMatchObject({
       signedIn: false,
       lastAccountId: ACCOUNT_A,
@@ -841,7 +845,7 @@ describe('sync operations in the data host', () => {
       pulled: 0,
       pending: 0,
     });
-    expect(supabase.registrationCalls).toHaveLength(3);
+    expect(supabase.registrationCalls).toHaveLength(2);
     expect(await getSyncOverview(a.client.handle, true)).toMatchObject({
       signedIn: true,
       lastSyncedAt: new Date(NOW + 60_000).toISOString(),
@@ -1132,5 +1136,202 @@ describe('sync operations in the data host', () => {
     await signOutSync(b.client.handle, { previewId: started.pending.previewId });
     expect(slotAuth.cancelled).toEqual(['slot-host-1']);
     expect(slotAuth.revoked).toEqual([]);
+  }, 60_000);
+});
+
+describe('a pass that waits for the network', () => {
+  const PULL = '/rest/v1/rpc/pull';
+  const PUSH = '/rest/v1/rpc/push';
+
+  async function signedInAs(supabase: FakeSupabase, email = 'a@test'): Promise<Device> {
+    const target = await opened(supabase, { authStore: hostAuthStore().store });
+    await beginSyncSignIn(target.client.handle, null, { email, code: '123456' });
+    await completeSyncSignIn(target.client.handle, null, 'keep');
+    return target;
+  }
+
+  /** Holds the next request to `path`; `reached` resolves once the pass waits for it. */
+  function stall(supabase: FakeSupabase, path: string) {
+    let release = () => {};
+    let arrived = () => {};
+    const reached = new Promise<void>((resolve) => {
+      arrived = resolve;
+    });
+    supabase.hold = (requested) => {
+      if (requested !== path) return undefined;
+      delete supabase.hold;
+      arrived();
+      return new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    };
+    return { reached, release: () => release() };
+  }
+
+  async function addTitle(target: Device, title: string) {
+    const created = await createMangaIdentityWithInitialMapping(target.client.handle, {
+      canonicalTitle: title,
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'mangadex',
+      providerMangaId: title,
+    });
+    expect(created.ok).toBe(true);
+  }
+
+  it('lets local reads and writes through, then sends what was written meanwhile', async () => {
+    const supabase = fakeSupabase();
+    const a = await signedInAs(supabase);
+    const slow = stall(supabase, PULL);
+    let done = false;
+    const pass = runSyncPass(a.client.handle, null).finally(() => {
+      done = true;
+    });
+    await slow.reached;
+
+    expect(await listLibraryEntries(a.client.handle)).toEqual([]);
+    await addTitle(a, 'Written meanwhile');
+    expect(done).toBe(false);
+    expect(await getSyncOverview(a.client.handle, true)).toMatchObject({ hasUnsentEdits: true });
+
+    slow.release();
+    expect(await pass).toMatchObject({ kind: 'synced' });
+    // The pass had already pushed, so the edit still counts as unsent.
+    expect(await getSyncOverview(a.client.handle, true)).toMatchObject({ hasUnsentEdits: true });
+    expect(await runSyncPass(a.client.handle, null)).toMatchObject({ kind: 'synced', pending: 0 });
+    expect(await getSyncOverview(a.client.handle, true)).toMatchObject({ hasUnsentEdits: false });
+  }, 60_000);
+
+  it('shares one pass between callers instead of running two at once', async () => {
+    const supabase = fakeSupabase();
+    const a = await signedInAs(supabase);
+    const slow = stall(supabase, PULL);
+    const before = supabase.requests.length;
+    const first = runSyncPass(a.client.handle, null);
+    await slow.reached;
+    const second = runSyncPass(a.client.handle, null);
+    expect(await listLibraryEntries(a.client.handle)).toEqual([]);
+    slow.release();
+    expect(await second).toEqual(await first);
+    expect(supabase.requests.slice(before)).toEqual(['GET /rest/v1/accounts', `POST ${PULL}`]);
+  }, 60_000);
+
+  it('drops its answer when the reader signed out meanwhile', async () => {
+    const supabase = fakeSupabase();
+    const a = await signedInAs(supabase);
+    const slow = stall(supabase, PULL);
+    const pass = runSyncPass(a.client.handle, null);
+    await slow.reached;
+    await signOutSync(a.client.handle);
+    const before = nativeRows(a, 'SELECT * FROM sync_state ORDER BY key');
+    slow.release();
+    expect(await pass).toMatchObject({ kind: 'failed' });
+    expect(nativeRows(a, 'SELECT * FROM sync_state ORDER BY key')).toEqual(before);
+  }, 60_000);
+
+  it('never touches an account that signed in meanwhile', async () => {
+    const supabase = fakeSupabase();
+    const a = await signedInAs(supabase);
+    const slow = stall(supabase, PULL);
+    const pass = runSyncPass(a.client.handle, null);
+    await slow.reached;
+    await beginSyncSignIn(a.client.handle, null, { email: 'b@test', code: '123456' });
+    expect(await completeSyncSignIn(a.client.handle, null, 'keep')).toMatchObject({
+      kind: 'signed-in',
+      sync: { kind: 'synced' },
+    });
+    const before = nativeRows(a, 'SELECT * FROM sync_state ORDER BY key');
+    slow.release();
+    expect(await pass).toMatchObject({ kind: 'failed' });
+    expect(nativeRows(a, 'SELECT * FROM sync_state ORDER BY key')).toEqual(before);
+    expect(await getSyncOverview(a.client.handle, true)).toMatchObject({
+      signedIn: true,
+      accountId: ACCOUNT_B,
+    });
+  }, 60_000);
+
+  it('does not sign out the new account when the old session is refused late', async () => {
+    const supabase = fakeSupabase();
+    const a = await signedInAs(supabase);
+    supabase.unauthorizedRemaining = 1;
+    supabase.refreshStatus = 401;
+    const slow = stall(supabase, '/auth/v1/token');
+    const pass = runSyncPass(a.client.handle, null);
+    await slow.reached;
+    await beginSyncSignIn(a.client.handle, null, { email: 'b@test', code: '123456' });
+    await completeSyncSignIn(a.client.handle, null, 'keep');
+    slow.release();
+    expect(await pass).toMatchObject({ kind: 'failed' });
+    expect(await getSyncOverview(a.client.handle, true)).toMatchObject({
+      signedIn: true,
+      accountId: ACCOUNT_B,
+    });
+  }, 60_000);
+
+  it.each([
+    ['push', PUSH],
+    ['pull', PULL],
+    ['generation read', '/rest/v1/accounts'],
+  ])(
+    'keeps the fresh start when the server copy is deleted during its %s',
+    async (_what, path) => {
+      const supabase = fakeSupabase();
+      const a = await signedInAs(supabase);
+      await addTitle(a, 'Before');
+      const slow = stall(supabase, path);
+      const pass = runSyncPass(a.client.handle, null);
+      await slow.reached;
+      expect(await deleteSyncData(a.client.handle, null)).toEqual({
+        kind: 'deleted',
+        generation: 1,
+      });
+      const before = nativeRows(a, 'SELECT * FROM sync_state ORDER BY key');
+      slow.release();
+      expect(await pass).toMatchObject({ kind: 'failed' });
+      expect(nativeRows(a, 'SELECT * FROM sync_state ORDER BY key')).toEqual(before);
+      expect(await getSyncOverview(a.client.handle, true)).toMatchObject({
+        signedIn: true,
+        generationStopped: false,
+        pending: 0,
+      });
+      expect(await runSyncPass(a.client.handle, null)).toMatchObject({ kind: 'synced' });
+    },
+    60_000,
+  );
+
+  it('gives up on a request that never answers, well before a window gives up on the host', async () => {
+    const supabase = fakeSupabase();
+    const a = await signedInAs(supabase);
+    const slow = stall(supabase, PULL);
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const pass = runSyncPass(a.client.handle, null);
+    await slow.reached;
+    expect(timeout.mock.calls.map(([ms]) => ms).every((ms) => ms > 0 && ms < 30_000)).toBe(true);
+    expect(timeout).toHaveBeenCalled();
+    timeout.mockRestore();
+    slow.release();
+    await pass;
+
+    const abort = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+    expect(await runSyncPass(a.client.handle, null)).toMatchObject({
+      kind: 'failed',
+      message: 'The account service took too long.',
+    });
+    abort.mockRestore();
+    expect(await getSyncOverview(a.client.handle, true)).toMatchObject({ signedIn: true });
+  }, 60_000);
+
+  it('asks nothing more until the time the server named, from any window', async () => {
+    const supabase = fakeSupabase();
+    const a = await signedInAs(supabase);
+    supabase.retryAfter = '120';
+    const refused = await runSyncPass(a.client.handle, null);
+    if (refused.kind !== 'failed') throw new Error(refused.kind);
+    expect(refused.retryAfterMs).toBeGreaterThan(110_000);
+    expect(refused.retryAfterMs).toBeLessThanOrEqual(120_000);
+    supabase.retryAfter = undefined;
+    const before = supabase.requests.length;
+    expect(await runSyncPass(a.client.handle, null)).toMatchObject({ kind: 'failed' });
+    expect(supabase.requests).toHaveLength(before);
   }, 60_000);
 });

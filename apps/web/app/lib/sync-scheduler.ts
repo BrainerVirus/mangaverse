@@ -1,9 +1,17 @@
 import type { QueryClient } from '@tanstack/react-query';
+import type { DataHostChangeEvent } from '@app/db/browser';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-adapter';
-import { readGatewayAccess, readSyncConfig, runSyncNow, syncQueryKeys } from '@/features/sync';
+import {
+  loadSyncOverview,
+  readGatewayAccess,
+  readSyncConfig,
+  runSyncNow,
+  syncQueryKeys,
+} from '@/features/sync';
 import { onboardingQueryKeys } from '@/features/onboarding/query-keys';
 import { connectGatewayAccess, readGatewayConfig } from './gateway-routing.js';
+import { subscribeToLocalChanges } from './local-db.js';
 import { refreshSourceCatalogInBackground } from './source-catalog-refresh.js';
 import { createSyncScheduler, webLocks } from './sync-scheduler-core.js';
 import { subscribeSyncSessionChanged } from './sync-session-signal.js';
@@ -13,8 +21,10 @@ import { reportSyncPassSettled } from './sync-pass-status.js';
  * One sync scheduler per tab, single-flighted per device (FU4/#506).
  *
  * Triggers: app start (once the database is ready), `online`, `visibilitychange` becoming
- * visible, and a 5-minute periodic timer. A failed pass backs off exponentially (30 s
+ * visible, the window getting the focus, an edit that has to be sent (about 2 s after it),
+ * and a 5-minute periodic timer. A failed pass backs off exponentially (30 s
  * doubling to 30 min) so a down server is not hammered; a success returns to 5 minutes.
+ * `online` cuts a backoff short and starts it over; a `Retry-After` from the server is never cut short.
  * Every trigger is coalesced through one timer, and the per-scheduler running guard drops
  * an overlapping pass.
  *
@@ -50,6 +60,19 @@ export function readGatewayAccessFor(
   return readGatewayAccess(db, config);
 }
 
+/** The browser says only that something was written; the desktop names the tables. */
+function mayHaveQueuedEdit(event: DataHostChangeEvent): boolean {
+  return (
+    event.kind === 'resync' ||
+    event.changes.some(({ table, op }) => table === 'sync_outbox' && op !== 'delete')
+  );
+}
+
+async function hasUnsentEdits(db: LocalDataHandle): Promise<boolean> {
+  const overview = await loadSyncOverview(db, true).catch(() => undefined);
+  return overview !== undefined && !overview.generationStopped && overview.hasUnsentEdits;
+}
+
 export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient): () => void {
   const config = readSyncConfig();
   if (config === null) return () => {};
@@ -60,6 +83,7 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
   const locks = webLocks();
   const scheduler = createSyncScheduler({
     ...(locks === undefined ? {} : { locks }),
+    hasUnsentEdits: () => hasUnsentEdits(db),
     run: async () => {
       try {
         const outcome = await runSyncNow(db, config);
@@ -68,7 +92,9 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
         void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.all });
         // Not awaited: the catalogue never holds the pass, its lock or its cadence.
         if (outcome.kind !== 'signed-out') void refreshSourceCatalogInBackground(db, queryClient);
-        return outcome.kind;
+        return outcome.kind === 'failed' && outcome.retryAfterMs !== undefined
+          ? { kind: outcome.kind, retryAfterMs: outcome.retryAfterMs }
+          : outcome.kind;
       } finally {
         reportSyncPassSettled();
       }
@@ -81,6 +107,11 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
   };
   window.addEventListener('online', onOnline);
   document.addEventListener('visibilitychange', onVisibilityChange);
+  // Going back to a window that was never hidden changes no visibility.
+  window.addEventListener('focus', onVisibilityChange);
+  const unsubscribeChanges = subscribeToLocalChanges((event) => {
+    if (mayHaveQueuedEdit(event)) scheduler.notifyEdit();
+  });
   const unsubscribeSession = subscribeSyncSessionChanged(({ signedIn, passCompleted }) => {
     scheduler.setSignedIn(signedIn, { passCompleted });
     // The sign-in ran its own pass, so the scheduler's next one is minutes away.
@@ -92,6 +123,8 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
   return () => {
     window.removeEventListener('online', onOnline);
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('focus', onVisibilityChange);
+    unsubscribeChanges();
     unsubscribeSession();
     scheduler.dispose();
     if (useGateway) connectGatewayAccess(undefined);
