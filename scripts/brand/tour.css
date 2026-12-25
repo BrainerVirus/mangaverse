@@ -5,7 +5,11 @@
 body {
   background: var(--bg);
   color: var(--ink);
-  font: 16px/1.55 "Inter Variable", Inter, system-ui, sans-serif;
+  font:
+    16px/1.55 "Inter Variable",
+    Inter,
+    system-ui,
+    sans-serif;
 }
 main {
   max-width: 1080px;

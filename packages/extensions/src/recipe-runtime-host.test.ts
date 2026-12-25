@@ -18,6 +18,7 @@ import {
 import {
   createRecipeRuntimeHost,
   type RecipeProviderFetch,
+  type RecipeRunEvent,
   type RecipeWorkerTransport,
 } from './recipe-runtime-host.js';
 import type { RecipeRuntimePort } from './recipe-runtime.js';
@@ -336,6 +337,7 @@ function hostFor(
     };
     readonly now?: () => number;
     readonly surface?: 'desktop' | 'web';
+    readonly onEvent?: (event: RecipeRunEvent) => void;
   } = {},
 ) {
   return createRecipeRuntimeHost({
@@ -352,6 +354,7 @@ function hostFor(
     ...(options.providerBudget !== undefined ? { providerBudget: options.providerBudget } : {}),
     ...(options.now !== undefined ? { now: options.now } : {}),
     ...(options.surface !== undefined ? { surface: options.surface } : {}),
+    ...(options.onEvent !== undefined ? { onEvent: options.onEvent } : {}),
     idleTimeoutMs: 0,
     loadTimeoutMs: 500,
     jobTimeoutMs: options.jobTimeoutMs ?? 2_000,
@@ -412,6 +415,60 @@ describe('recipe runtime host', () => {
     expect(result.ok).toBe(true);
     expect(ages).toEqual([90_000]);
     host.dispose();
+  });
+
+  it('tells an observer about each request and its results, and never about headers', async () => {
+    const events: RecipeRunEvent[] = [];
+    const items = Array.from({ length: 7 }, (_, index) => ({ id: `m${index}`, title: 'T' }));
+    const body = JSON.stringify({ data: items, padding: 'x'.repeat(9_000) });
+    const host = hostFor(() => loopbackWorker(), {
+      fetchFor: () => async () => new Response(body, { headers: { 'set-cookie': 'secret' } }),
+      onEvent: (event) => events.push(event),
+    });
+    await host.runtimeFor(await installation()).run('search', { query: 'one' });
+    expect(events.map(({ kind }) => kind)).toEqual(['request', 'result']);
+    const [request, result] = events;
+    expect(request).toMatchObject({
+      providerId: 'host-recipe',
+      operation: 'search',
+      step: 0,
+      method: 'GET',
+      url: 'https://api.example.com/search?q=one',
+      status: 200,
+      bytes: body.length,
+      bodyPreview: body.slice(0, 4096),
+      durationMs: expect.any(Number) as number,
+    });
+    expect(JSON.stringify(request)).not.toContain('secret');
+    expect(result).toMatchObject({ count: 7, results: { length: 5 } });
+    host.dispose();
+  });
+
+  it('tells an observer what failed: the answer, the field, or a request without an answer', async () => {
+    const run = async (answer: () => Promise<Response>, jobTimeoutMs?: number) => {
+      const events: RecipeRunEvent[] = [];
+      const host = hostFor(() => loopbackWorker(), {
+        fetchFor: () => answer,
+        onEvent: (event) => events.push(event),
+        ...(jobTimeoutMs === undefined ? {} : { jobTimeoutMs }),
+      });
+      await host.runtimeFor(await installation()).run('search', { query: '' });
+      host.dispose();
+      return events;
+    };
+    expect(await run(async () => new Response('no', { status: 403 }))).toMatchObject([
+      { kind: 'request', status: 403, errorCode: 'extensions.sdk.request.http_error' },
+      { kind: 'result', count: 0, errorCode: 'extensions.recipe.transport.failed' },
+    ]);
+    const untitled = JSON.stringify({ data: [{ id: 'm1' }] });
+    expect(await run(async () => new Response(untitled))).toMatchObject([
+      { kind: 'request', status: 200 },
+      { kind: 'result', errorCode: RECIPE_ERROR_CODES.parseMissing, errorField: 'title' },
+    ]);
+    expect(await run(() => new Promise(() => undefined), 50)).toMatchObject([
+      { kind: 'request', url: expect.stringContaining('/search') as string },
+      { kind: 'result', errorCode: RECIPE_ERROR_CODES.rpcTimeout },
+    ]);
   });
 
   it('denies an undeclared host before any I/O', async () => {

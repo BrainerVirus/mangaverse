@@ -120,9 +120,8 @@ function userAgent() {
  * the host, refuses private addresses and connects only to the address it checked.
  */
 export async function createLiveSend(domains, overrides = {}) {
-  const { fetchNetworkResponse, nodeRequestHop } = await import(
-    "../apps/desktop/src/main/main-process-fetch.ts"
-  );
+  const { fetchNetworkResponse, nodeRequestHop } =
+    await import("../apps/desktop/src/main/main-process-fetch.ts");
   const requestHop = overrides.requestHop ?? nodeRequestHop;
   const resolveHostAddresses =
     overrides.resolveHostAddresses ??
@@ -344,7 +343,10 @@ async function loadRecipe(file) {
 }
 
 /** Runs the command and returns its exit code. `transport` replaces the network in tests. */
-export async function main(argv, { print = console.log, printError = console.error, transport } = {}) {
+export async function main(
+  argv,
+  { print = console.log, printError = console.error, transport } = {},
+) {
   try {
     const command = parseCommand(argv);
     if (command.help) {
@@ -433,6 +435,9 @@ export async function main(argv, { print = console.log, printError = console.err
   }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+if (
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
+) {
   process.exitCode = await main(process.argv.slice(2));
 }

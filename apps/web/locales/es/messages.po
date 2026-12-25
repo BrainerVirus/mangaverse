@@ -2305,6 +2305,127 @@ msgid "detail.unmerge.warningsLabel"
 msgstr "Advertencias de división"
 
 #. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.description"
+msgstr "Para quienes escriben fuentes. Leer funciona igual con este modo activado o no."
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.lazy.tsx
+msgid "developer.hint"
+msgstr "Prueba una fuente y mira lo que pide"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.answer"
+msgstr "Inicio de la respuesta"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.body"
+msgstr "Las últimas 50, la más reciente primero. Se quitan contraseñas, tokens y cookies, y no se guarda nada."
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.clear"
+msgstr "Vaciar"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.count"
+msgstr "Resultados: {count}"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.empty"
+msgstr "Nada todavía. Busca o abre un título de una fuente y vuelve aquí."
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.failed"
+msgstr "Falló"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.first"
+msgstr "Primeros resultados"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.result"
+msgstr "Resultado"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.title"
+msgstr "Peticiones"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.unanswered"
+msgstr "Sin respuesta"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.choose"
+msgstr "Elegir archivo de receta"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.desktop"
+msgstr "Elige un archivo de receta para comprobarla e instalarla. Cuando cambies el archivo, elígelo otra vez para ver qué cambió."
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.installed"
+msgstr "{name} está instalada"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.invalid"
+msgstr "Esta receta tiene un problema"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.title"
+msgstr "Tu propia receta"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.valid"
+msgstr "La receta es válida"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.web"
+msgstr "Elige un archivo de receta para comprobar que es válida. Para leer con ella, usa la app de escritorio."
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.saveFailed"
+msgstr "No se pudo cambiar el modo desarrollador."
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+#: app/routes/advanced.lazy.tsx
+msgid "developer.title"
+msgstr "Modo desarrollador"
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle"
+msgstr "Activar el modo desarrollador"
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle.nightly"
+msgstr "También muestra en la tienda las fuentes en borrador. Solo en este dispositivo."
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle.stable"
+msgstr "Solo en este dispositivo."
+
+#. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.about.app"
 msgstr "Aplicación"
@@ -14681,6 +14802,7 @@ msgstr "Viene con la app"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/SourceBadges.tsx
 msgid "store.shop.plaque.draft"
 msgstr "Borrador"
 

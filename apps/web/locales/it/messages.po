@@ -2305,6 +2305,127 @@ msgid "detail.unmerge.warningsLabel"
 msgstr "Avvisi divisi"
 
 #. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.description"
+msgstr "Per chi scrive fonti. La lettura funziona allo stesso modo con o senza."
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.lazy.tsx
+msgid "developer.hint"
+msgstr "Prova una fonte e guarda cosa richiede"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.answer"
+msgstr "Inizio della risposta"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.body"
+msgstr "Le ultime 50, la più recente per prima. Password, token e cookie vengono rimossi e nulla viene salvato."
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.clear"
+msgstr "Svuota"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.count"
+msgstr "Risultati: {count}"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.empty"
+msgstr "Ancora nulla. Cerca o apri un titolo da una fonte, poi torna qui."
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.failed"
+msgstr "Non riuscita"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.first"
+msgstr "Primi risultati"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.result"
+msgstr "Risultato"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.title"
+msgstr "Richieste"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.unanswered"
+msgstr "Nessuna risposta"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.choose"
+msgstr "Scegli file di ricetta"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.desktop"
+msgstr "Scegli un file di ricetta per controllarla e installarla. Dopo una modifica, scegli di nuovo il file per vedere cosa è cambiato."
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.installed"
+msgstr "{name} è installata"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.invalid"
+msgstr "Questa ricetta ha un problema"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.title"
+msgstr "La tua ricetta"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.valid"
+msgstr "La ricetta è valida"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.web"
+msgstr "Scegli un file di ricetta per controllare che sia valida. Per leggere con essa, usa l’app desktop."
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.saveFailed"
+msgstr "Impossibile cambiare la modalità sviluppatore."
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+#: app/routes/advanced.lazy.tsx
+msgid "developer.title"
+msgstr "Modalità sviluppatore"
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle"
+msgstr "Attiva la modalità sviluppatore"
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle.nightly"
+msgstr "Mostra nello store anche le fonti in bozza. Solo su questo dispositivo."
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle.stable"
+msgstr "Solo su questo dispositivo."
+
+#. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.about.app"
 msgstr "App"
@@ -14681,6 +14802,7 @@ msgstr "Inclusa nell’app"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/SourceBadges.tsx
 msgid "store.shop.plaque.draft"
 msgstr "Bozza"
 

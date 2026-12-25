@@ -233,6 +233,14 @@ export function artifactDefects(profile, config, directory) {
         `the artifact at ${directory} is not built for the ${config.channel} channel (found: ${[...marks].join(", ") || "no channel"})`,
       );
     }
+    // The id of the developer page (`features/developer`). Checked both ways, so a renamed id
+    // cannot leave the stable check looking for something that no longer exists.
+    const hasDeveloperTools = text.includes("mangaverse-developer-tools");
+    if (hasDeveloperTools !== (config.channel === "nightly")) {
+      defects.push(
+        `the artifact at ${directory} ${hasDeveloperTools ? "has" : "lacks"} the developer tools, wrong for the ${config.channel} channel`,
+      );
+    }
   }
   if (config.supabaseUrl === "" || config.anonKey === "") {
     defects.push(`the artifact at ${directory} cannot be verified: the build env was empty`);

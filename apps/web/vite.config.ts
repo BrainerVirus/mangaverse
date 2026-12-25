@@ -85,6 +85,8 @@ export default defineConfig({
     ? {}
     : { environments: { client: { build: { target: 'baseline-widely-available' } } } }),
   define: {
+    // Off in the stable site, where the bundler then drops the developer tools altogether.
+    'import.meta.env.DEVELOPER_TOOLS': JSON.stringify(staticShell || channel === 'nightly'),
     __MANGAVERSE_APP_VERSION__: JSON.stringify(appVersion),
     // The prefix lets check-deploy-config.mjs find it in the built output.
     __MANGAVERSE_CHANNEL__: JSON.stringify(`mangaverse-channel:${channel}`),

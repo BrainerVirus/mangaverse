@@ -73,6 +73,11 @@ export function SourceBadges({ source, verified = false, single = false }: Sourc
         {t({ id: 'store.badge.verified', message: 'Verified publisher' })}
       </Badge>
     ) : null,
+    source.draft ? (
+      <Badge key="draft" as="span" size="meta" variant="secondary">
+        {t({ id: 'store.shop.plaque.draft', message: 'Draft' })}
+      </Badge>
+    ) : null,
     state,
     source.adult && source.origin !== 'bundled' ? (
       <Badge key="adult" as="span" size="meta" variant="secondary">

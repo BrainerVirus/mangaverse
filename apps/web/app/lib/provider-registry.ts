@@ -43,6 +43,8 @@ import type {
   ProviderCapabilityKey,
   ProviderManifest,
 } from '@app/shared';
+import { loadDeveloperMode } from './developer-mode.js';
+import { recordRecipeEvent, setRequestRecording } from './recipe-request-log.js';
 
 /** A Discover section a provider package offers, tied to its declared capability. */
 export interface ProviderSectionDefinition {
@@ -324,6 +326,7 @@ function recipeHost(runtimeModule: typeof ExtensionsRuntime): RecipeRuntimeHost 
         return state !== undefined && state.checksum === digest && state.revision === revision;
       },
       surface: desktop ? 'desktop' : 'web',
+      ...(import.meta.env.DEVELOPER_TOOLS ? { onEvent: recordRecipeEvent } : {}),
     });
   }
   return recipeRuntimeHost;
@@ -356,6 +359,10 @@ export async function registerInstalledRecipeProviders(
   if (!installed.some((entry) => entry.enabled && entry.manifest.recipe !== undefined)) {
     recipeRuntimeHost?.retain([]);
     return;
+  }
+  if (import.meta.env.DEVELOPER_TOOLS) {
+    // The request view is a help, so a failed read only leaves it empty.
+    void loadDeveloperMode(db).then(setRequestRecording, () => undefined);
   }
   const runtime = import('@app/extensions');
   const { checkInstalledRecipe } = await import('@app/extensions/core');

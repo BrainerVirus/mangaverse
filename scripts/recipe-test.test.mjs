@@ -1,14 +1,29 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { chmod, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { createRecorder, GATEWAY_NOTE, main, parseCommand, RECORDING_NOTE } from "./recipe-test.mjs";
+import {
+  createRecorder,
+  GATEWAY_NOTE,
+  main,
+  parseCommand,
+  RECORDING_NOTE,
+} from "./recipe-test.mjs";
 
 const run = promisify(execFile);
 const sdk = new URL("../packages/extensions-sdk/src/recipe/", import.meta.url);

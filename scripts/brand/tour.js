@@ -104,11 +104,23 @@ for (const [id, { name }] of Object.entries(PALETTES.light)) {
   button.type = "button";
   button.dataset.theme = id;
   button.textContent = name;
-  button.addEventListener("click", update(() => (state.theme = id)));
+  button.addEventListener(
+    "click",
+    update(() => (state.theme = id)),
+  );
   byId("themes").append(button);
 }
-byId("network").addEventListener("click", update(() => (state.offline = !state.offline)));
-byId("turn").addEventListener("click", update(() => (state.page = (state.page % PAGES) + 1)));
-byId("toggle").addEventListener("click", update(() => (state.open = !state.open)));
+byId("network").addEventListener(
+  "click",
+  update(() => (state.offline = !state.offline)),
+);
+byId("turn").addEventListener(
+  "click",
+  update(() => (state.page = (state.page % PAGES) + 1)),
+);
+byId("toggle").addEventListener(
+  "click",
+  update(() => (state.open = !state.open)),
+);
 dark.addEventListener("change", render);
 render();
