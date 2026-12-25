@@ -82,10 +82,12 @@ async function signedIn() {
     args: SyncRpc[Name]['args'],
   ): Promise<SyncRpc[Name]['returns']> {
     const token = `${unsigned}.${signature}`;
-    const response = await post(`/rpc/${name}`, stack.anonKey, token, args);
+    // CI lints before the packages are built, when `Name` has no known type.
+    const rpcName: string = name;
+    const response = await post(`/rpc/${rpcName}`, stack.anonKey, token, args);
     const body: unknown = await response.json();
     if (!response.ok) {
-      throw new Error(`${name}: ${response.status} ${(body as { code: string }).code}`);
+      throw new Error(`${rpcName}: ${response.status} ${(body as { code: string }).code}`);
     }
     return body as SyncRpc[Name]['returns'];
   }
