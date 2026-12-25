@@ -7,7 +7,8 @@
 --    deleted as soon as the link is used, replaced or found expired.
 -- 2. A link opens an account only until its first sign-in, however that happened. After that
 --    it would be a second way into someone's account, so it stops working.
--- 3. Disabling an account removes its `sync.accounts` marker, and with it the link's effect.
+-- 3. Disabling an account removes its `sync.accounts` marker, which closes its links for good:
+--    enabling the account again does not bring them back.
 -- 4. Only the service role (the `accounts` Edge Function and the owner's CLI) may call these.
 --    The old `redeem_invite` was open to every signed-in user, so it has to go: anyone with a
 --    link could have marked it as used by themself.
@@ -138,6 +139,25 @@ $$;
 comment on function sync.restore_invite_link(uuid, text) is
   'Reopens a link that was used but could not sign anyone in. Service role only.';
 
+-- Also closes a link in the middle of being used, so `restore_invite_link` cannot reopen it.
+create or replace function sync.close_invite_links()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update sync.invites set code_hash = null, revoked_at = now()
+  where user_id = old.user_id and revoked_at is null;
+  return null;
+end;
+$$;
+
+create trigger accounts_close_invite_links
+  after delete on sync.accounts
+  for each row execute function sync.close_invite_links();
+
+revoke all on function sync.close_invite_links() from public, anon, authenticated;
 revoke all on function sync.invite_link_allowed(uuid) from public, anon, authenticated;
 revoke all on function sync.mint_invite_link(uuid, text, uuid) from public, anon, authenticated;
 revoke all on function sync.peek_invite_link(text) from public, anon, authenticated;

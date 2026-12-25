@@ -118,6 +118,8 @@ test("unknown, malformed, replaced and disabled links all look the same", async 
   }
   await owner(backend, { action: "disable", userId: invited.body.userId, confirm: GUEST });
   assert.deepEqual((await visit(backend, "redeem", second)).body, { status: "gone" });
+  await owner(backend, { action: "enable", userId: invited.body.userId });
+  assert.deepEqual((await visit(backend, "redeem", second)).body, { status: "gone" });
 });
 
 test("a link that could not sign anyone in works again", async () => {

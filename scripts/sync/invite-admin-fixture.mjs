@@ -197,6 +197,8 @@ export function fakeBackend({ otpStatus = 200, mailStatus = 200, failPath } = {}
       }
       if (method === "DELETE") {
         markers.delete(only);
+        // The database trigger: disabling closes the account's links.
+        for (const row of invites) if (row.user_id === only) row.hash = null;
         return reply(204);
       }
     }

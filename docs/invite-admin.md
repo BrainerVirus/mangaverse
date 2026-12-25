@@ -38,6 +38,11 @@ Secrets the owner sets for each project:
 | `RESEND_API_KEY`, `INVITE_EMAIL_FROM`                                      | optional: emails the links, `MangaVerse <noreply@…>`       |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `GATEWAY_KV_NAMESPACE_ID` | optional: gateway `disabled-users` updates                 |
 
+**Keep click tracking and open tracking off** for the sending domain in Resend (Domains → the
+domain → Configuration) before setting `RESEND_API_KEY`, and check it again after changing domains.
+Click tracking rewrites the link in the email, so the token would pass through and be logged by the
+tracking server. After the first invite email, check that its button goes straight to `SITE_URL`.
+
 Deploying is manual, nightly's project first, and in this order: the database migrations, this
 function, then the web app. Each step works with the one before it. Keep the values in a gitignored
 `supabase/functions/.env`:
@@ -187,14 +192,15 @@ back after it is applied.
    marker's generation and the time are saved in `app_metadata.mangaverse_disabled`,
 3. delete the `sync.accounts` marker: `sync.pull`, `sync.push` and direct sync writes
    refuse the still-valid token at once, and the gateway's marker gate refuses within
-   its 30 s cache.
+   its 30 s cache. A database trigger closes the account's invite links with it.
 
 Synced data (records, settings, devices) is **kept**. An already-issued access token
 still verifies until `jwt_expiry` (one hour), but every path it could use is closed by
 steps 1 and 3.
 
 **enable**: restores the marker at its saved generation (the client sees no generation
-change and resumes), lifts the ban, removes the id from `disabled-users`.
+change and resumes), lifts the ban, removes the id from `disabled-users`. Invite links from before
+stay closed; `resend` makes a new one.
 
 **remove** (permanent): adds the id to `disabled-users`, then deletes the auth user. The
 FU11 trigger (`supabase/migrations/20261209220000_sync_offboarding_cascade.sql`) deletes

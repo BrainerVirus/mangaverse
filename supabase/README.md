@@ -53,8 +53,7 @@ hosted project schedule it with `pg_cron` (the function comment has the exact re
 Every table has RLS enabled **and forced**; the owner policies scope rows to
 `user_id = auth.uid()`. `sync.accounts` keeps select/update policies and is
 service-role-only on insert and delete; `sync.invites` policies use `created_by = auth.uid()` and
-authenticated clients get SELECT only: invite links go through
-service-role functions. `anon` gets no schema usage or table privileges.
+authenticated clients get SELECT only: invite links go through service-role functions. `anon` gets no schema usage or table privileges.
 
 The `sync` schema is listed in `api.schemas` so the pull/push/delete RPCs are
 callable in one request. Tables are reachable through PostgREST too, but the same RLS
@@ -63,9 +62,9 @@ RPCs and the device cursor need. The service role is used only by owner-side scr
 maintenance.
 
 `sync.accounts` is the invite/provisioning gate, so its marker is **service-role-only on
-insert**: only owner provisioning (`docs/invite-admin.md`) creates it; an authenticated client cannot re-create a marker the
-owner deleted. `generation` is server-owned: authenticated keeps UPDATE on the other
-account columns, but not on `generation`, and `sync.delete_my_data()` is its only writer.
+insert**: only owner provisioning (`docs/invite-admin.md`) creates it; an authenticated client
+cannot re-create a marker the owner deleted. `generation` is server-owned: authenticated keeps
+UPDATE on the other account columns, but not on `generation`, and `sync.delete_my_data()` is its only writer.
 
 ## RPCs
 

@@ -18,6 +18,7 @@ select is(
    from unnest(array['anon', 'authenticated']) as r(role),
         unnest(array[
           'sync.invite_link_allowed(uuid)',
+          'sync.close_invite_links()',
           'sync.mint_invite_link(uuid,text,uuid)',
           'sync.peek_invite_link(text)',
           'sync.redeem_invite_link(text)',
@@ -136,14 +137,32 @@ update auth.users set last_sign_in_at = null where email = 'guest@example.test';
 delete from sync.accounts where user_id = '22222222-2222-4222-8222-222222222222';
 set local role service_role;
 select is(sync.redeem_invite_link(repeat('c', 64)), null, 'a disabled account cannot use its link');
+
+-- Enabling the account again revives neither an open link nor one that was being used.
 reset role;
 insert into sync.accounts (user_id) values ('22222222-2222-4222-8222-222222222222');
+set local role service_role;
+select is(sync.peek_invite_link(repeat('c', 64)), null, 'enabling an account keeps its old link closed');
+select sync.mint_invite_link('22222222-2222-4222-8222-222222222222', repeat('d', 64));
+create temp table in_use as select sync.redeem_invite_link(repeat('d', 64)) as result;
+reset role;
+delete from sync.accounts where user_id = '22222222-2222-4222-8222-222222222222';
+insert into sync.accounts (user_id) values ('22222222-2222-4222-8222-222222222222');
+set local role service_role;
+select is(
+  sync.restore_invite_link((select (result ->> 'invite_id')::uuid from in_use), repeat('d', 64)),
+  false,
+  'a link in use when its account was disabled is not reopened'
+);
+
+select sync.mint_invite_link('22222222-2222-4222-8222-222222222222', repeat('e', 64));
+reset role;
 update sync.invites
 set created_at = now() - interval '8 days', expires_at = now() - interval '1 second'
-where code_hash = repeat('c', 64);
+where code_hash = repeat('e', 64);
 set local role service_role;
-select is(sync.peek_invite_link(repeat('c', 64)), null, 'an expired link opens nothing');
-select is(sync.redeem_invite_link(repeat('c', 64)), null, 'an expired link cannot be used');
+select is(sync.peek_invite_link(repeat('e', 64)), null, 'an expired link opens nothing');
+select is(sync.redeem_invite_link(repeat('e', 64)), null, 'an expired link cannot be used');
 
 select throws_ok(
   $sql$select sync.mint_invite_link('33333333-3333-4333-8333-333333333333', repeat('d', 64))$sql$,
