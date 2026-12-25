@@ -423,8 +423,8 @@ const DETAIL_HEADING = 'Kuro no Shoukanshi';
 const TOUR: readonly Hop[] = [
   { to: '/discover', heading: 'Discover', go: tab('Discover') },
   { to: '/search', heading: 'Search', go: tab('Search') },
-  { to: '/settings', heading: 'Settings', go: tab('Settings') },
-  { to: '/extensions', heading: 'Extensions', go: more('Extensions') },
+  { to: '/settings', heading: 'Settings', go: more('Settings') },
+  { to: '/extensions', heading: 'Store', go: tab('Store') },
   { to: '/backup', heading: 'Backup & Restore', go: more('Backup') },
   { to: '/advanced', heading: 'Advanced', go: more('Advanced') },
   { to: '/advanced/diagnostics', heading: 'Diagnostics', go: more('Diagnostics') },

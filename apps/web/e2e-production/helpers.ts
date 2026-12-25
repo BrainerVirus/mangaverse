@@ -916,3 +916,16 @@ export function forgetSavedResults(page: Page): Promise<void> {
       }),
   );
 }
+
+/** Opens Settings without a reload: from the sidebar, or from the phone's More menu. */
+export async function goToSettings(page: Page): Promise<void> {
+  const more = page.getByRole('button', { name: 'Open navigation menu' });
+  if (await more.isVisible()) {
+    await more.click();
+    await page
+      .getByRole('dialog', { name: 'More' })
+      .getByRole('link', { name: 'Settings', exact: true })
+      .click();
+  } else await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/settings$/);
+}

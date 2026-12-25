@@ -131,7 +131,7 @@ test.describe('mobile More menu', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
 
   for (const { name, url } of [
-    { name: 'Extensions', url: /\/extensions(\?|$)/ },
+    { name: 'Settings', url: /\/settings$/ },
     { name: 'Backup', url: /\/backup$/ },
     ...ADVANCED_ENTRIES,
   ]) {

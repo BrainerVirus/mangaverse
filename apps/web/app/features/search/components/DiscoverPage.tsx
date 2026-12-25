@@ -18,7 +18,7 @@ import {
   cn,
   useRailController,
 } from '@app/design-system';
-import { sourcesPlaceAction } from '@/lib/store-gate.js';
+import { sourcesPlaceAction } from '@/lib/sources-place.js';
 import { RailControls } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
@@ -1409,7 +1409,7 @@ function DiscoverHintSurface({
       {...(onBrowseProviders !== undefined
         ? {
             action: {
-              label: i18n._(sourcesPlaceAction()),
+              label: i18n._(sourcesPlaceAction),
               onClick: onBrowseProviders,
             },
           }

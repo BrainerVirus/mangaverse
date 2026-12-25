@@ -7,7 +7,6 @@ import {
   Brush,
   HardDrive,
   Palette,
-  Puzzle,
   RefreshCw,
   Settings2,
   SlidersHorizontal,
@@ -16,7 +15,7 @@ import {
 import { msg } from '@lingui/core/macro';
 import type { MessageDescriptor } from '@lingui/core';
 import type { LucideIcon } from 'lucide-react';
-import { isStoreOn, sourcesPlaceName } from '@/lib/store-gate.js';
+import { sourcesPlaceName } from '@/lib/sources-place.js';
 import type { SettingsNavItem } from './components/SettingsIndexPage.js';
 
 interface SettingsNavEntry {
@@ -82,13 +81,13 @@ export const SETTINGS_NAV_SECTIONS: readonly {
     title: msg({ id: 'settings.nav.data', message: `Data` }),
     items: [
       {
-        label: sourcesPlaceName(),
+        label: sourcesPlaceName,
         value: msg({
           id: 'settings.nav.extensionsHint',
           message: `Installed sources and provider settings`,
         }),
         to: '/extensions',
-        icon: isStoreOn() ? Store : Puzzle,
+        icon: Store,
       },
       {
         label: msg({ id: 'settings.nav.backup', message: `Backup & restore` }),

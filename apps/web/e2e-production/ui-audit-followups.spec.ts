@@ -135,24 +135,13 @@ test.describe('touch targets', () => {
     expect(mockMangaDex.count).toBeGreaterThanOrEqual(0);
   });
 
-  test('Given a coarse pointer at 320px, Then the Extensions Source link is at least 44px', async ({
+  test('Given a coarse pointer at 320px, Then the Source link of a provider is at least 44px', async ({
     page,
     quickOnboarding,
     mockMangaDex,
   }) => {
     await page.setViewportSize({ width: 320, height: 800 });
-    await page.goto('/extensions');
-    // Master-detail (proposal §3.5): the phone list row is icon, name, version,
-    // health badge and switch — no Source link. It is presented in the provider
-    // detail, reached by tapping the row, so open the detail first.
-    const row = page
-      .getByRole('navigation', { name: 'Installed providers' })
-      .getByRole('button', { name: /MangaDex/ });
-    await expect(row).toBeVisible({ timeout: 30_000 });
-    await row.click();
-    await expect(page).toHaveURL((url) => url.pathname === '/extensions/mangadex', {
-      timeout: 30_000,
-    });
+    await page.goto('/extensions/mangadex');
     await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
       timeout: 30_000,
     });

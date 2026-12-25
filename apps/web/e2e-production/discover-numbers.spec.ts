@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 
 import { worstContrast } from './contrast.js';
-import { fixturesDir, grayscalePng, switchToSpanish, test, waitForPingQuiet } from './helpers.js';
+import { fixturesDir, goToSettings, grayscalePng, switchToSpanish, test, waitForPingQuiet } from './helpers.js';
 import { observeLayoutShift, readShifts } from './loading-shift.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
@@ -164,7 +164,7 @@ test('Given the source refuses the request, Then the page says nothing and does 
   await waitForPingQuiet(page);
   const count = asked.length;
   // Inside the app, so what it learned about the source is still in memory.
-  await page.getByRole('link', { name: 'Settings' }).first().click();
+  await goToSettings(page);
   await expect(cards(page)).toHaveCount(0);
   await page.getByRole('link', { name: 'Discover' }).first().click();
   await expect(page.locator('[data-poster-text]').first()).toBeVisible();

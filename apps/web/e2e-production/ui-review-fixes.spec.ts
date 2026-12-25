@@ -346,37 +346,3 @@ test.describe('touch targets', () => {
     expect(sizes.button.height).toBeGreaterThanOrEqual(44);
   });
 });
-
-test('Given the install dialog, When its manifest field takes focus, Then the ring is not clipped by the scroll body', async ({
-  page,
-  quickOnboarding,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/extensions');
-  await page.getByRole('button', { name: 'Add source' }).click();
-  await page.getByRole('button', { name: 'From a URL' }).click();
-
-  const dialog = page.getByTestId('install-provider-dialog');
-  await expect(dialog).toBeVisible({ timeout: 20_000 });
-  const input = page.getByLabel('Manifest URL');
-  await input.focus();
-
-  const clearance = await page.evaluate(() => {
-    const body = document.querySelector('[data-testid="install-provider-body"]') as HTMLElement;
-    const field = body.querySelector('input') as HTMLElement;
-    const bodyRect = body.getBoundingClientRect();
-    const fieldRect = field.getBoundingClientRect();
-    return {
-      top: fieldRect.top - bodyRect.top,
-      left: fieldRect.left - bodyRect.left,
-      right: bodyRect.right - fieldRect.right,
-      padding: getComputedStyle(body).paddingTop,
-    };
-  });
-
-  // 2px ring + 2px offset need at least 4px of clearance on every side.
-  expect(clearance.top).toBeGreaterThanOrEqual(4);
-  expect(clearance.left).toBeGreaterThanOrEqual(4);
-  expect(clearance.right).toBeGreaterThanOrEqual(4);
-});

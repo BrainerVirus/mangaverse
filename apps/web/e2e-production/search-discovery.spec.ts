@@ -5,13 +5,13 @@ import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
-/** Opens Extensions through the desktop sidebar or the mobile More sheet, without a reload. */
-async function openExtensions(page: Page): Promise<void> {
-  if ((await page.getByRole('link', { name: 'Extensions' }).count()) === 0) {
+/** Opens the store through the desktop sidebar or the mobile More sheet, without a reload. */
+async function openStore(page: Page): Promise<void> {
+  if ((await page.getByRole('link', { name: 'Store' }).count()) === 0) {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
   }
-  await page.getByRole('link', { name: 'Extensions' }).click();
-  await expect(page.getByRole('heading', { name: 'Extensions' })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('link', { name: 'Store' }).click();
+  await expect(page.getByRole('heading', { name: 'Store' })).toBeVisible({ timeout: 20_000 });
 }
 
 /** Returns to Search through the sidebar or the mobile bottom bar, without a reload. */
@@ -235,7 +235,7 @@ for (const viewport of VIEWPORTS) {
     expect(copied).toBe('Cause: server error · Code: provider-unavailable · Status: 503');
 
     // The failure marks the provider unreachable on its own surfaces too, not only here.
-    await openExtensions(page);
+    await openStore(page);
     const providerNav = page.getByRole('navigation', { name: 'Installed providers' });
     await expect(providerNav.getByText(/Unreachable:/)).toBeVisible({ timeout: 20_000 });
     await openSearch(page);
@@ -261,7 +261,7 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByText('Provider search unavailable')).toHaveCount(0);
 
     // A later successful call clears the badge live, on the same session's other surface.
-    await openExtensions(page);
+    await openStore(page);
     await expect(
       page.getByRole('navigation', { name: 'Installed providers' }).getByText(/Unreachable:/),
     ).toHaveCount(0);

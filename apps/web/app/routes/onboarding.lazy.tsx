@@ -26,7 +26,6 @@ import {
 } from '@/features/settings';
 import { getDefaultReaderSettings, type AppSettings, type ReaderSettings } from '@app/shared';
 import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
-import { LocalizedRecipeInstallDialog } from '@/features/extensions';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
@@ -35,28 +34,21 @@ import { flushLocalDb } from '../lib/local-db.js';
 import { readSyncConfig } from '../features/sync/config.js';
 import { runSyncNow } from '../features/sync/actions.js';
 import { invalidateProviderContentQueries } from '../lib/provider-content-invalidation.js';
-import { useRecipeInstall } from '../lib/use-recipe-install.js';
-import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 
 export const Route = createLazyFileRoute('/onboarding')({
   component: OnboardingRoute,
 });
 
-// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- ruling: onboarding-route-controller (ledger mxttceiv-39344620f6bc): the route owns the onboarding row query, settings queries, recipe dialog hook, durable mutations and the render-time Navigate target.
+// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- ruling: onboarding-route-controller (ledger mxttceiv-39344620f6bc): the route owns the onboarding row query, settings queries, durable mutations and the render-time Navigate target.
 function OnboardingRoute() {
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
   const { settings: themeSettings, setThemeSettings } = useTheme();
-  const isDesktop = hasDesktopBridge();
   const [leaving, setLeaving] = useStateReducer((_previous: boolean, next: boolean) => next, false);
   const [finishTarget, setFinishTarget] = useStateReducer(
     (_previous: OnboardingTarget | null, next: OnboardingTarget | null) => next,
     null as OnboardingTarget | null,
-  );
-  const [recipeOpen, setRecipeOpen] = useStateReducer(
-    (_previous: boolean, next: boolean) => next,
-    false,
   );
 
   const onboardingQuery = useQuery({
@@ -88,8 +80,6 @@ function OnboardingRoute() {
     enabled: dbStatus === 'ready' && db !== null,
     retry: false,
   });
-
-  const recipe = useRecipeInstall(db, queryClient, () => setRecipeOpen(false));
 
   const persistOnboarding = useMutation({
     mutationFn: async (nextState: Parameters<typeof saveOnboardingState>[1]) => {
@@ -248,7 +238,6 @@ function OnboardingRoute() {
         isLoading={isLoading}
         isError={isError}
         isSaving={isSaving}
-        isDesktop={isDesktop}
         onThemeChange={(next) => {
           // The theme settings bridge persists the change once; no second write here.
           setThemeSettings(next);
@@ -269,10 +258,6 @@ function OnboardingRoute() {
           }
           updateOnboarding(advanceOnboardingStep(current));
         }}
-        onAddSource={() => {
-          recipe.reset();
-          setRecipeOpen(true);
-        }}
         onEditStep={(step: OnboardingStepId) => {
           const current = onboardingQuery.data;
           if (current === undefined) {
@@ -282,31 +267,6 @@ function OnboardingRoute() {
         }}
         onFinish={finishOnboarding}
       />
-      {isDesktop ? (
-        <LocalizedRecipeInstallDialog
-          open={recipeOpen}
-          onOpenChange={(open) => {
-            setRecipeOpen(open);
-            if (!open) recipe.reset();
-          }}
-          review={recipe.review}
-          ready={recipe.ready}
-          isLoading={recipe.isLoading}
-          errorMessage={recipe.error}
-          onTrustKey={(key) => {
-            recipe.trustKey(key);
-          }}
-          trustedKey={recipe.trustedKey}
-          onReviewText={recipe.prepareText}
-          onReviewUrl={recipe.prepareUrl}
-          onReviewFile={recipe.prepareFile}
-          onConfirm={recipe.confirm}
-          onCancel={() => {
-            recipe.reset();
-            setRecipeOpen(false);
-          }}
-        />
-      ) : null}
     </LocaleScope>
   );
 }

@@ -267,13 +267,14 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(spill).toBeLessThanOrEqual(0);
 }
 
-test('Given the stable app, Extensions is the page it was', async ({
+test('Given the stable app, the store is there too', async ({
   page,
   noServiceWorkerOnboarding,
 }) => {
-  await page.goto('/extensions?source=kumo&view=list');
-  await expect(page.getByRole('heading', { level: 1, name: 'Extensions' })).toBeVisible();
-  await expect(store(page)).toHaveCount(0);
+  await page.goto('/extensions?view=list');
+  await expect(page.getByRole('heading', { level: 1, name: 'Store' })).toBeVisible();
+  await expect(store(page)).toHaveCount(1);
+  await expect(page.getByRole('link', { name: /^MangaDex, .*Installed/ })).toBeVisible();
 });
 
 test('Given the nightly store, a reader finds, installs and updates a source', async ({

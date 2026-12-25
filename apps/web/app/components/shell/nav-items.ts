@@ -1,11 +1,10 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
-import { CloudIcon, CubeIcon, FunnelIcon, SparkIcon } from '@app/design-system';
+import { CloudIcon, FunnelIcon, SparkIcon } from '@app/design-system';
 import {
   ArrowRightLeft,
   BookOpen,
   Compass,
-  Puzzle,
   Search,
   Settings,
   Store,
@@ -13,7 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { isStoreOn, sourcesPlaceName } from '@/lib/store-gate.js';
+import { sourcesPlaceName } from '@/lib/sources-place.js';
 
 export interface NavItem {
   readonly label: MessageDescriptor;
@@ -49,9 +48,9 @@ const search = {
   shortcut: ['/'],
 } as const;
 const extensions = {
-  label: sourcesPlaceName(),
+  label: sourcesPlaceName,
   to: '/extensions',
-  icon: isStoreOn() ? Store : Puzzle,
+  icon: Store,
 } as const;
 const settings = {
   label: msg({ id: 'settings.hub', message: 'Settings' }),
@@ -79,7 +78,7 @@ export const mobileTabs: readonly NavItem[] = [
   discover,
   library,
   search,
-  isStoreOn() ? extensions : settings,
+  extensions,
 ];
 
 export const themeEditorItem: NavItem = {
@@ -90,7 +89,7 @@ export const themeEditorItem: NavItem = {
 
 /** Mobile "More" sheet: every route the bottom bar and the sidebar do not list. */
 export const mobileMoreItems: readonly NavItem[] = [
-  isStoreOn() ? settings : { ...extensions, icon: CubeIcon },
+  settings,
   { label: msg({ id: 'nav.backup', message: 'Backup' }), to: '/backup', icon: CloudIcon },
   {
     label: msg({ id: 'settings.nav.advanced', message: 'Advanced' }),

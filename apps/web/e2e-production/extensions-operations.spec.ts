@@ -30,12 +30,7 @@ async function installProvider(page: Page): Promise<void> {
   await dialog.getByRole('button', { name: 'Confirm install' }).click();
   await expect(dialog).not.toBeVisible({ timeout: 20_000 });
 
-  await page.goto('/extensions');
-  const nav = page.getByRole('navigation', { name: 'Installed providers' });
-  await expect(nav.getByRole('button', { name: /Ops Audit Provider/ })).toBeVisible({
-    timeout: 20_000,
-  });
-  await nav.getByRole('button', { name: /Ops Audit Provider/ }).click();
+  await page.goto('/extensions/ops-audit');
   await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
     timeout: 20_000,
   });
@@ -175,13 +170,10 @@ test.describe('unverified provider lifecycle at 1440x900', () => {
     );
     await installProvider(page);
 
-    const nav = page.getByRole('navigation', { name: 'Installed providers' });
-    const row = nav.getByRole('listitem').filter({ hasText: 'Ops Audit Provider' });
     const notice = page.getByTestId('provider-trust-notice');
 
     // S15 cutover (proposal §6 step 5): an unsigned row is non-runnable until the user chooses.
     await expect(notice).toContainText('Unsigned provider on hold', { timeout: 20_000 });
-    await expect(row.getByTestId('provider-trust-badge')).toHaveText('On hold');
     await expect(notice.getByRole('button', { name: 'Put on hold' })).toHaveCount(0);
     // A code manifest has no recipe to re-verify, so reinstall is not offered.
     await expect(
@@ -190,7 +182,6 @@ test.describe('unverified provider lifecycle at 1440x900', () => {
 
     await notice.getByRole('button', { name: 'Keep as is' }).click();
     await expect(notice).toContainText('Kept as unverified', { timeout: 20_000 });
-    await expect(row.getByTestId('provider-trust-badge')).toHaveText('Unverified');
 
     await notice.getByRole('button', { name: 'Put on hold' }).click();
     const dialog = page.getByRole('dialog', { name: 'Put Ops Audit Provider on hold?' });
@@ -202,7 +193,6 @@ test.describe('unverified provider lifecycle at 1440x900', () => {
     await expect(page.getByTestId('provider-trust-notice')).toContainText('Provider on hold', {
       timeout: 20_000,
     });
-    await expect(row.getByTestId('provider-trust-badge')).toHaveText('On hold');
 
     await page
       .getByTestId('provider-trust-notice')
@@ -292,16 +282,11 @@ test('Given Spanish, When a provider is installed and operated, Then extension c
   await dialog.getByRole('button', { name: 'Confirmar instalación' }).click();
   await expect(dialog).not.toBeVisible({ timeout: 20_000 });
 
-  await page.goto('/extensions');
-  const nav = page.getByRole('navigation', { name: 'Proveedores instalados' });
-  await expect(nav.getByRole('button', { name: /Ops Audit Provider/ })).toBeVisible({
-    timeout: 20_000,
-  });
-  await nav.getByRole('button', { name: /Ops Audit Provider/ }).click();
+  await page.goto('/extensions/ops-audit');
   const region = page.getByRole('region', { name: 'Detalles del proveedor' });
   await expect(region).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Desactivar proveedor' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Volver a extensiones' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Volver a la tienda' })).toBeVisible();
 
   // Health check: Spanish status labels, check statuses and last-check line.
   await page.getByRole('button', { name: 'Ejecutar comprobación de estado' }).click();

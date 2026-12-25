@@ -200,7 +200,7 @@ it('resolves stable label objects per locale and switches them when the catalog 
       validationError: (code: string, fallbackMessage: string) => string;
     };
   };
-  expect(englishDetail.backToExtensions).toBe('Back to extensions');
+  expect(englishDetail.backToExtensions).toBe('Back to the store');
   expect(englishDetail.affectedTitlesTitle).toBe('Affected titles');
   expect(englishDetail.affectedTitlesCount(1)).toBe('1 library title uses this provider');
   expect(englishDetail.affectedTitlesCount(3)).toBe('3 library titles use this provider');

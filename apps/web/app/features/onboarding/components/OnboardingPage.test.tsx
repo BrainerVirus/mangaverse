@@ -16,8 +16,6 @@ import {
   type OnboardingTarget,
 } from './OnboardingPage.js';
 
-const gate = vi.hoisted(() => ({ isOn: false }));
-vi.mock('@/lib/store-gate.js', () => ({ isStoreOn: () => gate.isOn }));
 import { getDefaultOnboardingState } from '../onboarding-state.js';
 import type { OnboardingState, OnboardingStepId } from '../types.js';
 
@@ -579,23 +577,6 @@ describe('OnboardingPage', () => {
       expect(screen.getByText('No sources enabled yet')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
     });
-
-    it('opens the community source dialog from the desktop button without navigating', async () => {
-      const user = userEvent.setup();
-      const onAddSource = vi.fn<() => void>();
-      render(
-        <OnboardingPage
-          {...baseProps}
-          state={stateAt('sources')}
-          isDesktop
-          onAddSource={onAddSource}
-          installedSources={[{ id: 'mangadex', name: 'MangaDex', languages: ['en'] }]}
-        />,
-      );
-      await user.click(screen.getByRole('button', { name: 'Add a community source…' }));
-      expect(onAddSource).toHaveBeenCalledOnce();
-      expect(screen.getByRole('heading', { name: 'Sources' })).toBeInTheDocument();
-    });
   });
 
   describe('Ready', () => {
@@ -650,15 +631,8 @@ describe('OnboardingPage', () => {
   });
 
   describe('With the store', () => {
-    beforeEach(() => {
-      gate.isOn = true;
-    });
-    afterEach(() => {
-      gate.isOn = false;
-    });
-
-    it('points to the store and offers no install of its own, on desktop too', () => {
-      render(<OnboardingPage {...baseProps} state={stateAt('sources')} isDesktop />);
+    it('points to the store and offers no install of its own', () => {
+      render(<OnboardingPage {...baseProps} state={stateAt('sources')} />);
       expect(screen.getByText('There are more in the store')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Add a community source…' })).toBeNull();
     });

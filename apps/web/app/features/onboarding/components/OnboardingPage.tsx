@@ -62,7 +62,6 @@ import type { OnboardingState, OnboardingStepId } from '../types.js';
 import { AppearanceTile } from './AppearanceTile.js';
 import { WelcomeStep } from './WelcomeStep.js';
 import { OnboardingMasthead, OnboardingStepLabel, useStepLabels } from './OnboardingChrome.js';
-import { isStoreOn } from '@/lib/store-gate.js';
 
 interface OnboardingInstalledSource {
   readonly id: string;
@@ -85,14 +84,12 @@ export interface OnboardingPageProps {
   readonly isError: boolean;
   readonly isSaving?: boolean;
   /** True in the desktop app, where community recipes can be installed over the wizard. */
-  readonly isDesktop?: boolean | undefined;
   onThemeChange: (next: ThemeSettings) => void;
   onAppSettingsChange: (next: AppSettings) => void;
   onReaderSettingsChange: (patch: Partial<ReaderSettings>) => void;
   onBack: () => void;
   onNext: () => void;
   /** Desktop: opens the recipe install dialog without leaving the wizard. */
-  onAddSource?: (() => void) | undefined;
   /** Ready summary: jump back to a step to edit it. */
   onEditStep?: ((step: OnboardingStepId) => void) | undefined;
   /** Ready: persist completion (flushed) then navigate to the target with replace. */
@@ -653,13 +650,9 @@ function sourceInitials(name: string): string {
 function SourcesStep({
   headingRef,
   installedSources,
-  isDesktop,
-  onAddSource,
 }: {
   headingRef: HeadingRef;
   installedSources: readonly OnboardingInstalledSource[] | undefined;
-  isDesktop: boolean;
-  onAddSource?: (() => void) | undefined;
 }) {
   const { t, i18n } = useLingui();
   const localeOptions = languageOptionsFor(i18n.locale);
@@ -728,7 +721,6 @@ function SourcesStep({
         </div>
       )}
 
-      {isStoreOn() ? (
         <Alert>
           <Store aria-hidden="true" />
           <AlertTitle>
@@ -741,34 +733,6 @@ function SourcesStep({
             })}
           </AlertDescription>
         </Alert>
-      ) : isDesktop ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button type="button" variant="outline" onClick={onAddSource}>
-            {t({ id: 'setup.addCommunitySource', message: `Add a community source…` })}
-          </Button>
-          <p className="type-meta text-muted-foreground">
-            {t({
-              id: 'setup.sourceTrustNote',
-              message: `Sources run third-party code. Only add ones you trust. You can manage sources later in Extensions.`,
-            })}
-          </p>
-        </div>
-      ) : (
-        <Alert>
-          <AlertTitle>
-            {t({
-              id: 'setup.sourcesDesktopTitle',
-              message: `More sources are in the desktop app`,
-            })}
-          </AlertTitle>
-          <AlertDescription>
-            {t({
-              id: 'setup.sourcesDesktopBody',
-              message: `Community sources are available in the desktop app. MangaDex works everywhere; manage sources later in Extensions.`,
-            })}
-          </AlertDescription>
-        </Alert>
-      )}
     </>
   );
 }
@@ -1009,13 +973,11 @@ function LocalizedOnboardingPage({
   isLoading,
   isError,
   isSaving = false,
-  isDesktop = false,
   onThemeChange,
   onAppSettingsChange,
   onReaderSettingsChange,
   onBack,
   onNext,
-  onAddSource,
   onEditStep,
   onFinish,
 }: OnboardingPageProps) {
@@ -1278,8 +1240,6 @@ function LocalizedOnboardingPage({
               <SourcesStep
                 headingRef={headingRef}
                 installedSources={installedSources}
-                isDesktop={isDesktop}
-                onAddSource={onAddSource}
               />
             ) : null}
             {!isLoadingView &&
@@ -1294,7 +1254,7 @@ function LocalizedOnboardingPage({
                 appSettings={appSettings}
                 installedSources={installedSources}
                 onEditStep={onEditStep}
-                onVisitStore={isStoreOn() && !isSaving ? () => onFinish('/extensions') : undefined}
+                onVisitStore={!isSaving ? () => onFinish('/extensions') : undefined}
               />
             ) : null}
           </div>

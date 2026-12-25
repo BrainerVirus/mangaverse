@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { test } from './helpers.js';
+import { goToSettings, test } from './helpers.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -191,7 +191,7 @@ test('Given a scrolled page, When a sheet link routes away and back, Then the de
 }) => {
   // Reached in-app: loading /onboarding directly replays onboarding, and its gate then
   // holds every other route.
-  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await goToSettings(page);
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible({
     timeout: 30_000,
@@ -551,7 +551,7 @@ test.describe('a pending sheet pick', () => {
     page,
   }) => {
     // An in-app history entry to go back to.
-    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await goToSettings(page);
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
 

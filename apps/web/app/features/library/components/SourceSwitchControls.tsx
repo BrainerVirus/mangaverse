@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { Button } from '@app/design-system';
-import { isStoreOn, sourcesPlaceAction } from '@/lib/store-gate.js';
+import { sourcesPlaceAction } from '@/lib/sources-place.js';
 
 export interface ChooseAnotherSourceButtonProps {
   readonly title: string;
@@ -54,9 +54,7 @@ export function NoAlternateSourceHint({ id, onManageProviders }: NoAlternateSour
       </p>
       {onManageProviders === undefined ? null : (
         <Button type="button" size="sm" variant="outline" onClick={onManageProviders}>
-          {isStoreOn()
-            ? i18n._(sourcesPlaceAction())
-            : t({ id: 'sourceHealth.manageProviders', message: 'Manage providers' })}
+          {i18n._(sourcesPlaceAction)}
         </Button>
       )}
     </div>
