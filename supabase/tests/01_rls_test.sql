@@ -160,10 +160,15 @@ select is_empty(
        where user_id = '22222222-2222-4222-8222-222222222222' returning 1$sql$,
   'A cannot update B accounts'
 );
-select is_empty(
+select throws_ok(
   $sql$delete from sync.accounts
-       where user_id = '22222222-2222-4222-8222-222222222222' returning 1$sql$,
-  'A cannot delete B accounts'
+       where user_id = '22222222-2222-4222-8222-222222222222'$sql$,
+  '42501', null, 'A cannot delete B accounts'
+);
+select throws_ok(
+  $sql$delete from sync.accounts
+       where user_id = '11111111-1111-4111-8111-111111111111'$sql$,
+  '42501', null, 'A cannot delete their own account row either'
 );
 select throws_ok(
   $sql$insert into sync.accounts (user_id, generation)

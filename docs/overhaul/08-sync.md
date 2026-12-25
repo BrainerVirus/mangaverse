@@ -149,8 +149,8 @@ it compactly if needed.
 ### End-to-end encryption (in progress, #764)
 
 The owner decided on 2026-12-24 that account data must be readable only by its person. Until the encrypted
-store ships, S9 still describes what the server can read. The format is in `packages/db/src/sync/sealed/`;
-nothing uses it yet.
+store ships, S9 still describes what the server can read. The format is in `packages/db/src/sync/sealed/` and
+the server side in [`supabase/README.md`](../../supabase/README.md#encrypted-store); the app does not use either yet.
 
 - **Account key:** 32 random bytes. HKDF-SHA-256 derives the row key, the tag key and the write proof from
   it. No key depends on a web address, a password or an email, so none of those can open or lose the data.
@@ -161,6 +161,8 @@ nothing uses it yet.
   value, because a tag cannot be turned back into its record.
 - **Key slots:** the account key wrapped by the recovery code or by a one-time secret between two devices.
 - **Recovery code:** 128 random bits and a 12-bit check, in seven groups of four. Never stored or emailed.
+- **Write proof:** the server keeps its hash and refuses changes and deletions without it. A sign-in alone can
+  only start over, which keeps the old copy for 7 days for any device that still has the key.
 
 ## Behavior
 
