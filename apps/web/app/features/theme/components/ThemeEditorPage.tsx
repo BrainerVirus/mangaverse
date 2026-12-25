@@ -191,7 +191,7 @@ export function ThemeEditorLoading(props: { readonly onCancel: () => void }) {
 function LocalizedThemeEditorLoading({ onCancel }: { readonly onCancel: () => void }) {
   const { t } = useLingui();
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={2}>
       <section
         aria-label={t({ id: 'theme.editor.title', message: 'Theme editor' })}
         className="flex flex-col gap-8"
@@ -242,7 +242,7 @@ function LocalizedThemeEditorPage({
   const basedOn = draft.basedOn;
 
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={2}>
       <section
         aria-label={t({ id: 'theme.editor.title', message: 'Theme editor' })}
         className="flex flex-col gap-8"

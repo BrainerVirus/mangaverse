@@ -25,4 +25,23 @@ describe('PageContainer', () => {
     expect(frame).toHaveClass('page-frame');
     expect(frame.className).not.toMatch(/max-w-|mx-auto/);
   });
+
+  it('gives a page only the room its columns fill, so a short list keeps a compact row', () => {
+    const { container } = render(
+      <>
+        <PageContainer variant="read">one</PageContainer>
+        <PageContainer variant="read" columns={2}>
+          two
+        </PageContainer>
+        <PageContainer variant="read" columns={3}>
+          three
+        </PageContainer>
+        <PageContainer>wide</PageContainer>
+      </>,
+    );
+    const rooms = Array.from(container.children, (frame) =>
+      [...frame.classList].filter((name) => name.startsWith('page-room')),
+    );
+    expect(rooms).toEqual([['page-room-compact'], ['page-room-pair'], [], []]);
+  });
 });

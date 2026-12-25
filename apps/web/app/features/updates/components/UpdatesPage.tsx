@@ -76,7 +76,7 @@ function LocalizedUpdatesPage({ state, isDesktop, onCheck, onInstall }: UpdatesP
 
   if (state === null) {
     return (
-      <PageContainer variant="read">
+      <PageContainer variant="read" columns={2}>
         <section aria-label={title} className="flex flex-col gap-6">
           <PageHeader title={title} description={descriptionText} />
           <LoadingState type="sections" count={2} />
@@ -89,7 +89,7 @@ function LocalizedUpdatesPage({ state, isDesktop, onCheck, onInstall }: UpdatesP
   const action = updateAction(state, i18n);
 
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={2}>
       <section aria-label={title} className="flex flex-col gap-6">
         <PageHeader
           title={title}

@@ -15,7 +15,7 @@ import {
 import { ErrorState } from '@/components/LocalizedStates';
 import type { PlatformCapabilities } from '@app/platform';
 import { useLingui } from '@lingui/react/macro';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
 import { formatDiagnosticsReport, formatStorageBytes } from '../format-diagnostics-report.js';
@@ -29,6 +29,8 @@ export interface DiagnosticsPageProps {
   readonly capabilities: PlatformCapabilities;
   onRefresh: () => void;
   onCopyReport: (text: string) => void | Promise<void>;
+  /** What comes last on the page, whether or not the report has loaded: the event log. */
+  readonly children?: ReactNode;
 }
 
 function InfoRow({ label, value }: { label: string; value: string }) {
@@ -296,6 +298,7 @@ function LocalizedDiagnosticsPage({
   capabilities,
   onRefresh,
   onCopyReport,
+  children,
 }: DiagnosticsPageProps) {
   const { t } = useLingui();
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -310,7 +313,7 @@ function LocalizedDiagnosticsPage({
 
   if (isError) {
     return (
-      <section aria-label={pageTitle}>
+      <section aria-label={pageTitle} className="flex flex-col gap-6">
         <ErrorState
           title={t({ id: 'diagnostics.loadFailedTitle', message: 'Could not load diagnostics' })}
           message={t({
@@ -319,6 +322,7 @@ function LocalizedDiagnosticsPage({
               'Local database or platform information is unavailable. Try reloading the page.',
           })}
         />
+        {children}
       </section>
     );
   }
@@ -342,6 +346,7 @@ function LocalizedDiagnosticsPage({
           }
         />
         <LoadingState type="sections" count={3} />
+        {children}
       </section>
     );
   }
@@ -432,6 +437,8 @@ function LocalizedDiagnosticsPage({
           <LocalDatabaseSection report={report} />
 
           <LocalServiceSection report={report} />
+
+          {children}
         </PageColumn>
       </PageColumns>
     </section>

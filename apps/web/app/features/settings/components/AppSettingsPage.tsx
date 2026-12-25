@@ -272,7 +272,7 @@ function LocalizedAppSettingsPage({
 
   if (isLoading) {
     return (
-      <PageContainer variant="read">
+      <PageContainer variant="read" columns={3}>
         <section
           aria-label={t({ id: 'settings.title', message: `App settings` })}
           className="flex flex-col gap-4"
@@ -319,7 +319,7 @@ function LocalizedAppSettingsPage({
   );
 
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={3}>
       <section
         aria-label={t({ id: 'settings.title', message: `App settings` })}
         className="flex flex-col gap-4"

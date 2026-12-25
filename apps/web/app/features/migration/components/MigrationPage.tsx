@@ -1213,7 +1213,7 @@ function MigrationLoadingView() {
   const { t } = useLingui();
   const header = useMigrationHeader();
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={2}>
       <section
         aria-label={t({ id: 'migration.title', message: 'Migration' })}
         className="flex flex-col gap-6"
@@ -1712,7 +1712,7 @@ function LoadedMigrationPage(props: MigrationPageProps) {
     canPreview,
   };
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={2}>
       <section aria-label={pageLabel} className="flex flex-col gap-6">
         <PageHeader {...header} />
         {props.handoffError === undefined ? <MigrationStepper step={props.step} /> : null}

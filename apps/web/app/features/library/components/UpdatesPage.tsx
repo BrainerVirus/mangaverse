@@ -522,7 +522,7 @@ function LocalizedUpdatesPage({
   const running = updates.status === 'running';
 
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={events.length === 0 ? 1 : 3}>
       <section
         aria-label={t({ id: 'releaseRadar.title', message: 'Updates' })}
         className="@container flex flex-col gap-6"

@@ -403,7 +403,7 @@ function LocalizedStoragePage({
 
   if (isLoading) {
     return (
-      <PageContainer variant="read">
+      <PageContainer variant="read" columns={3}>
         <section aria-label={pageLabel} className="flex flex-col gap-6">
           <PageHeader
             title={pageLabel}
@@ -451,7 +451,7 @@ function LocalizedStoragePage({
   }
 
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={3}>
       <section aria-label={pageLabel} className="flex flex-col gap-6">
         <PageHeader
           title={pageLabel}

@@ -16,7 +16,7 @@ export function EmptyNote({ className, children, action, ...props }: EmptyNotePr
   return (
     <p
       className={cn(
-        'rounded-box bg-muted px-4 py-6 type-meta text-muted-foreground',
+        'max-w-compact rounded-box bg-muted px-4 py-6 type-meta text-muted-foreground',
         action !== undefined && 'flex flex-wrap items-center justify-between gap-3 py-3',
         className,
       )}

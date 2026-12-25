@@ -438,7 +438,7 @@ function LocalizedBackupPage({
 
   if (isLoading) {
     return (
-      <PageContainer variant="read">
+      <PageContainer variant="read" columns={2}>
         <section aria-label={pageLabel} className="flex flex-col gap-6">
           <PageHeader {...header} />
           <LoadingState type="sections" count={2} />
@@ -452,7 +452,7 @@ function LocalizedBackupPage({
   }
 
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={2}>
       <section
         aria-label={pageLabel}
         className={preview !== null ? 'flex flex-col gap-6 pb-24' : 'flex flex-col gap-6'}

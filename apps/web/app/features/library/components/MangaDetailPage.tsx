@@ -1581,7 +1581,7 @@ function SourcesPanel({
   onRequestUnmerge: (mappingId: ProviderMappingId) => void;
 }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex max-w-compact flex-col gap-6">
       <MangaProvidersHost
         props={props}
         view={view}

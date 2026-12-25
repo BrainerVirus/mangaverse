@@ -44,7 +44,7 @@ function DiagnosticsRoute() {
   const hasDbError = dbStatus === 'error';
 
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={3}>
       <DiagnosticsPage
         isLoading={isLoading}
         isError={hasDbError || isError}
@@ -61,15 +61,16 @@ function DiagnosticsRoute() {
             throw writeResult.error;
           }
         }}
-      />
-      <EventLogSection
-        events={events.data ?? []}
-        onClear={async () => {
-          await eventLog.clear();
-          await queryClient.invalidateQueries({ queryKey: diagnosticsQueryKeys.events() });
-        }}
-        onExport={() => eventLog.export()}
-      />
+      >
+        <EventLogSection
+          events={events.data ?? []}
+          onClear={async () => {
+            await eventLog.clear();
+            await queryClient.invalidateQueries({ queryKey: diagnosticsQueryKeys.events() });
+          }}
+          onExport={() => eventLog.export()}
+        />
+      </DiagnosticsPage>
     </PageContainer>
   );
 }

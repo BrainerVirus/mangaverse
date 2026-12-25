@@ -7,9 +7,9 @@ import type { LibraryLayoutMode } from '@app/shared';
 /** Two full rows at the widest column count; a narrower page hides the rest. */
 const WALL_CELLS = Array.from({ length: 28 }, (_, index) => index);
 
-/** Continue reading beside New chapters from 920px of page; alone, either takes the whole line. */
+/** Continue reading beside New chapters from 920px of page; alone, either keeps a row's width. */
 export const LIBRARY_TOP =
-  'flex flex-col gap-6 @min-[920px]:grid @min-[920px]:grid-cols-12 @min-[920px]:gap-x-10 @min-[920px]:*:col-span-7 @min-[920px]:*:first:col-span-5 @min-[920px]:*:only:col-span-full';
+  'flex flex-col gap-6 @min-[920px]:grid @min-[920px]:grid-cols-12 @min-[920px]:gap-x-10 @min-[920px]:*:col-span-7 @min-[920px]:*:first:col-span-5 @min-[920px]:*:only:col-span-full @min-[920px]:*:only:max-w-4xl';
 
 /**
  * The first shelf's heading line and its card, in their own boxes and without a name: which shelf comes first

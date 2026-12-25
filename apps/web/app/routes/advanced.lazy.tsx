@@ -69,7 +69,7 @@ function AdvancedIndex() {
               'Tools for customizing themes, troubleshooting, and moving titles between providers.',
           })}
         />
-        <NavList columns="auto">
+        <NavList>
           {tools.map((item) => (
             <NavRow
               key={item.to}

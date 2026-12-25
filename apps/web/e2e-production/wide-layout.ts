@@ -36,6 +36,10 @@ export interface WidthUse {
   readonly spill: number;
   /** How far the page's content is from each side of the room beside the sidebar. */
   readonly frames: readonly { readonly left: number; readonly right: number }[];
+  /** The widest list row, card or message on the page. */
+  readonly widestRow: number;
+  /** The content width of a settings or status page, when this is one. */
+  readonly column: number | undefined;
   /** The room beside the sidebar. */
   readonly room: number;
 }
@@ -76,6 +80,15 @@ export function widthUse(page: Page): Promise<WidthUse> {
         }
       }
     }
+    const rows = [
+      ...main.querySelectorAll<HTMLElement>(
+        'li, dl > div, [data-onboarding-step-content] > *, [role="alert"], .rounded-box.border, p.rounded-box',
+      ),
+    ].map((element) => element.getBoundingClientRect().width);
+    const inner = [...main.querySelectorAll<HTMLElement>('[data-page-container="read"]')].find(
+      (element) => element.offsetWidth > 0,
+    );
+    const innerStyle = inner === undefined ? undefined : getComputedStyle(inner);
     const frames = [
       ...main.querySelectorAll<HTMLElement>(
         '.page-frame, .landing-frame, [data-slot="status-page"][data-size="page"]',
@@ -96,6 +109,15 @@ export function widthUse(page: Page): Promise<WidthUse> {
       });
     return {
       frames,
+      widestRow: Math.round(Math.max(0, ...rows)),
+      column:
+        innerStyle === undefined
+          ? undefined
+          : Math.round(
+              inner!.clientWidth -
+                parseFloat(innerStyle.paddingLeft) -
+                parseFloat(innerStyle.paddingRight),
+            ),
       room: main.clientWidth,
       blankRight: Math.round(right - reach),
       longestLine: Math.round(longestLine),

@@ -340,11 +340,19 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
 - **A page uses the whole window until its content is 2400px wide** (owner's choice, #840), so a 2560px
   window is full. Past that the content stays at that size, centred beside the sidebar: a very large
   screen must stay easy to cross. The cap is one token, `--container-page`, and `page-frame` (inside
-  `PageContainer`) applies it; no page adds its own or leaves one side blank. Art and backgrounds run on
+  `PageContainer`) applies it; no page adds its own. Art and backgrounds run on
   to the edges with `page-bleed`, never with a negative margin of their own. The reader's page is not
   capped; its bars' controls are (`max-w-page`). What needs a short line limits that line
   (`max-w-prose`), never the page. More room means more columns, more items in a row and slightly larger
   sizes, never a stretched phone:
+  - **A page is only as wide as the columns it has** (owner's choice, #840). Rows never stretch to fill a
+    window. `PageContainer variant="read"` takes `columns`, the number the page has at its widest: `1` (the
+    default) keeps the compact 704px of a page with a few rows, one card or an empty list (Advanced, an
+    empty Updates, Activity, Smart shelves, a failed page); `2` stops at 800px a column (Backup, Migration,
+    Theme, the theme editor); `3` uses the whole page (Storage, Diagnostics, app and reader settings, Updates
+    with chapters in it). The page keeps the start edge of every other page and the far side stays blank. A
+    loading frame gives the same number as its page. A list or a message inside a wide page stops at
+    `max-w-compact` (a title's sources, `EmptyNote`).
   - Cards of settings, tools and status go in `PageColumns` with one `PageColumn` per group: one
     column until 896px of room, two from there, three from 1536px when there are three groups. The
     groups are fixed, so folding a card moves no other one, and the reading order is the phone's.
@@ -354,7 +362,9 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
     (`row-cover`, `rail-cover-*`, `continue-cover`, `type-shelf`, `type-news`, `genre-tile`), so a phone and
     a tablet look the same as before.
   - An empty, failed or status page fills its left half with its art and its right half with its words and
-    actions; both grow with the window. Setup steps put the heading on the left and the controls on the right (`setup-step`).
+    actions; both grow with the window. An empty list inside a one-column page keeps its art above its words.
+  - Setup is two columns wide (1624px) and centred: the heading on the left and the controls, up to 800px,
+    on the right (`setup-step`).
 - **Screen classes:** phone below 600px, tablet from 600px to 1099px, desktop from 1100px.
   Landscape phones 600px or wider use the tablet class. Grid column counts read container width,
   not the screen class.

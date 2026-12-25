@@ -554,7 +554,13 @@ function DetailFrame({
       {children}
     </section>
   );
-  return embedded ? section : <PageContainer variant="read">{section}</PageContainer>;
+  return embedded ? (
+    section
+  ) : (
+    <PageContainer variant="read" columns={3}>
+      {section}
+    </PageContainer>
+  );
 }
 
 function backAction(

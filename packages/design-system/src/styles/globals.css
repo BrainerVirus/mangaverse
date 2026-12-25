@@ -179,6 +179,10 @@
   --container-settings-split: 52.5rem;
   /* DESIGN.md §6 — the widest a page's content gets; past it the page stays centred. */
   --container-page: 150rem;
+  /* DESIGN.md §6 — what has too little on it for columns: one column of rows, 704px. */
+  --container-compact: 44rem;
+  /* Two columns of cards, 800px each and the gap between them. */
+  --container-pair: 101.5rem;
   /* The content of a phone from 384px: a one-line header has room for whole labels. */
   --container-phone: 22rem;
   /* DESIGN.md §4 / §2.6 — the radius scale. `@theme`, not `@theme inline`, so `rounded-box` and
@@ -1830,7 +1834,7 @@
 
   @container (width >= 56rem) {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+    grid-template-columns: minmax(0, 1fr) min(58%, 50rem);
     grid-template-rows: auto auto 1fr;
     align-items: start;
     column-gap: clamp(3rem, 5cqw, 7rem);
@@ -1896,7 +1900,14 @@
 @utility page-frame {
   --page-gutter-least: 1rem;
   --page-gutter: max(var(--page-gutter-least), (100cqi - var(--container-page)) / 2);
-  padding-inline: max(var(--page-gutter-least), (100% - var(--container-page)) / 2);
+  padding-inline-start: max(var(--page-gutter-least), (100% - var(--container-page)) / 2);
+  /* `--page-room` is less than the cap on a page with one or two columns. It keeps the start edge
+     of every other page, so what is left over stays on the far side. */
+  padding-inline-end: max(
+    var(--page-gutter-least),
+    100% - max(var(--page-gutter-least), (100% - var(--container-page)) / 2) -
+      var(--page-room, var(--container-page))
+  );
 
   @media (width >= 37.5rem) {
     --page-gutter-least: 1.5rem;
@@ -1905,6 +1916,14 @@
   @media (width >= 68.75rem) {
     --page-gutter-least: var(--page-gutter-desktop, 2rem);
   }
+}
+
+@utility page-room-compact {
+  --page-room: var(--container-compact);
+}
+
+@utility page-room-pair {
+  --page-room: var(--container-pair);
 }
 
 @utility page-bleed {
@@ -1924,6 +1943,12 @@
 [data-onboarding-shell],
 [data-onboarding-fallback] {
   --page-gutter-desktop: 3rem;
+}
+
+/* Setup is a heading and one column of controls, so it is two columns wide and centred. */
+[data-onboarding-shell],
+[data-onboarding-fallback] {
+  --container-page: var(--container-pair);
 }
 
 /* What `--page-gutter` measures. Only where the cap can be reached, so nothing else changes. */
@@ -3639,6 +3664,13 @@
     [data-slot="theme-pet"] {
     width: min(100%, max(20rem, var(--status-art)));
   }
+  [data-slot="status-page"][data-size="compact"] [data-slot="status-page-actions"] > * {
+    flex: 1 1 auto;
+    max-width: 32rem;
+  }
+  [data-slot="status-page"][data-size="compact"] [data-slot="status-page-actions"] > :only-child {
+    max-width: 20rem;
+  }
 }
 @media (width >= 80rem) {
   [data-slot="status-page"] [data-slot="status-page-copy"] > :is(h1, h2) {
@@ -3649,11 +3681,11 @@
   [data-slot="status-page"] [data-slot="status-page-copy"] > p {
     font-size: var(--status-text, 1rem);
   }
-  [data-slot="status-page-actions"] > * {
+  [data-slot="status-page"][data-size="page"] [data-slot="status-page-actions"] > * {
     flex: 1 1 auto;
     max-width: 32rem;
   }
-  [data-slot="status-page-actions"] > :only-child {
+  [data-slot="status-page"][data-size="page"] [data-slot="status-page-actions"] > :only-child {
     max-width: 20rem;
   }
 }

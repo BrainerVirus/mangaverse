@@ -41,10 +41,10 @@ export interface ChapterVirtualizer {
 const CHAPTER_COLUMN_MIN_PX = 448;
 const CHAPTER_COLUMNS_MAX = 4;
 
-/** One column on a phone or tablet, two from 896px of list, up to four; never more than chapters. */
-function chapterColumns(width: number, rowCount: number): number {
+/** One column on a phone or tablet, two from 896px of list, up to four. A few chapters keep a column's width. */
+function chapterColumns(width: number): number {
   const fitting = Math.floor(width / CHAPTER_COLUMN_MIN_PX);
-  return Math.max(1, Math.min(fitting, CHAPTER_COLUMNS_MAX, rowCount));
+  return Math.max(1, Math.min(fitting, CHAPTER_COLUMNS_MAX));
 }
 
 /**
@@ -56,7 +56,7 @@ function chapterColumns(width: number, rowCount: number): number {
 export function useChapterVirtualizer(rowCount: number): ChapterVirtualizer {
   const regionRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLOListElement>(null);
-  const columns = chapterColumns(useContainerWidth(regionRef), rowCount);
+  const columns = chapterColumns(useContainerWidth(regionRef));
   const lineCount = Math.ceil(rowCount / columns);
   const { scrollParent } = useScrollParent(containerRef);
   const scrollMargin = useScrollMargin(containerRef, scrollParent);

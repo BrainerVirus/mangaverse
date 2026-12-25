@@ -471,7 +471,7 @@ function LocalizedThemeCustomizationPage({
 
   if (isLoading) {
     return (
-      <PageContainer variant="read">
+      <PageContainer variant="read" columns={2}>
         <section aria-label={title} className="flex flex-col gap-6">
           <ThemeHeading />
           <LoadingState type="sections" count={2} />
@@ -519,7 +519,7 @@ function LocalizedThemeCustomizationPage({
   );
 
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={2}>
       <section aria-label={title} className="flex flex-col gap-6">
         <ThemeHeading />
 

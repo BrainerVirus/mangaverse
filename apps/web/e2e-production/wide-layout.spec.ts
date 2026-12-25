@@ -197,19 +197,36 @@ const TITLE_SCREENS: readonly Screen[] = [
 /** The page gutter (two of them in the settings split view) and a card's own shadow. */
 const GUTTER = 72;
 /** Pages with the art on the left and a few words on the right: the words need not reach the edge. */
-const SPLIT = new Set([
-  'library-updates',
-  'settings-shelves',
-  'title-missing',
-  'not-found',
-  'library-empty',
-  'invite',
-  'landing',
-  'sign-in',
-]);
+const SPLIT = new Set(['not-found', 'library-empty', 'invite', 'landing', 'sign-in']);
 const LINE = 120;
+/** A page that is one short message in its middle: it fills nothing. */
+const MESSAGE = new Set(['title-missing']);
 /** `--container-page`: the widest a page's content gets. */
 const CAP = 2400;
+/** `--container-compact`: a page with too little on it for columns stays this narrow. */
+const COMPACT = 704;
+const ONE_COLUMN = new Set([
+  'advanced',
+  'library-updates',
+  'library-activity',
+  'settings-shelves',
+  'settings-updates',
+  'invites',
+]);
+/** `--container-pair`: two columns of 800px and the gap between them. */
+const PAIR = 1624;
+const TWO_COLUMNS = new Set(['backup', 'migration', 'theme', 'theme-editor']);
+/** The widest a row, a card or a message gets, so its two ends are read together. */
+const ROW = 800;
+/** Posters, cards with a cover, a source's whole summary and the component samples: not rows to read across. */
+const WIDE_CARDS = new Set([
+  'discover',
+  'library',
+  'library-list',
+  'library-compact',
+  'extensions',
+  'design-system',
+]);
 
 function expectWide(use: WidthUse, screen: string, width: number): void {
   const name = `${screen} at ${width}`;
@@ -217,17 +234,34 @@ function expectWide(use: WidthUse, screen: string, width: number): void {
     console.log(JSON.stringify({ name, ...use }));
     return;
   }
-  const beside = Math.max(0, (use.room - CAP) / 2);
+  const cap = screen.startsWith('onboarding') ? PAIR : CAP;
+  const beside = Math.max(0, (use.room - cap) / 2);
   const blank =
-    beside + (SPLIT.has(screen) ? Math.min(width, CAP) * (width < 1280 ? 0.3 : 0.13) : GUTTER);
+    beside + (SPLIT.has(screen) ? Math.min(width, cap) * (width < 1280 ? 0.3 : 0.13) : GUTTER);
   expect.soft(use.spill, `${name} scrolls sideways`).toBeLessThanOrEqual(0);
-  expect.soft(use.blankRight, `${name} leaves its right side blank`).toBeLessThanOrEqual(blank);
+  if (!WIDE_CARDS.has(screen) && !SPLIT.has(screen)) {
+    expect.soft(use.widestRow, `${name} stretches a row`).toBeLessThanOrEqual(ROW);
+  }
+  const limit = ONE_COLUMN.has(screen) ? COMPACT : TWO_COLUMNS.has(screen) ? PAIR : undefined;
+  if (limit !== undefined) {
+    expect.soft(use.column, `${name} is wider than its columns`).toBeLessThanOrEqual(limit + 1);
+  }
+  // A page with one or two columns keeps every other page's start edge and leaves the rest blank.
+  const stops = limit !== undefined && use.column! >= limit - 1;
+  if (!stops && !MESSAGE.has(screen)) {
+    expect.soft(use.blankRight, `${name} leaves its right side blank`).toBeLessThanOrEqual(blank);
+  }
   for (const { left, right } of use.frames) {
+    if (stops) {
+      const start = Math.max(32, beside);
+      expect.soft(Math.abs(left - start), `${name} starts elsewhere`).toBeLessThanOrEqual(2);
+      continue;
+    }
     expect.soft(Math.abs(left - right), `${name} is off centre`).toBeLessThanOrEqual(2);
     const content = use.room - left - right;
-    expect.soft(content, `${name} is wider than the cap`).toBeLessThanOrEqual(CAP + 1);
+    expect.soft(content, `${name} is wider than the cap`).toBeLessThanOrEqual(cap + 1);
     // A status page keeps its own 16px inside the cap; the landing has a wider gutter until 2800px.
-    if (beside > 200) expect.soft(content, `${name} stops early`).toBeGreaterThanOrEqual(CAP - 33);
+    if (beside > 200) expect.soft(content, `${name} stops early`).toBeGreaterThanOrEqual(cap - 33);
   }
   if (beside > GUTTER && !screen.startsWith('reader')) {
     expect.soft(use.frames.length, `${name} has no page frame`).toBeGreaterThan(0);

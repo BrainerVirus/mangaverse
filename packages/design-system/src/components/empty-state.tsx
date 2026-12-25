@@ -103,34 +103,29 @@ export function EmptyState({ type, title, description, action }: EmptyStateProps
       ref={ref}
       padding="compact"
       align="center"
-      className={cn('@container w-full text-center', reducedMotion ? 'opacity-100' : 'opacity-0')}
+      className={cn('text-center', reducedMotion ? 'opacity-100' : 'opacity-0')}
     >
-      {/* On a wide page the state is one row from side to side; it stays a centred column elsewhere. */}
-      <div className="flex w-full flex-col items-center gap-4 @4xl:flex-row @4xl:gap-6 @4xl:rounded-box @4xl:edge @4xl:bg-card @4xl:p-6 @4xl:text-start">
-        {/* §2.6: a stamp — the theme's hero texture as a ring around an opaque disc with the
+      {/* §2.6: a stamp — the theme's hero texture as a ring around an opaque disc with the
           theme's edge, so the texture never sits under the icon. */}
-        <div className="relative isolate grid size-24 shrink-0 place-items-center">
-          <span
-            aria-hidden="true"
-            data-state-texture=""
-            className="texture-hero pointer-events-none absolute inset-0 -z-10 rounded-badge"
-          />
-          <div className="grid size-18 place-items-center rounded-badge edge bg-background">
-            <div className="opacity-50">{config.icon}</div>
-          </div>
+      <div className="relative isolate mb-4 grid size-24 place-items-center">
+        <span
+          aria-hidden="true"
+          data-state-texture=""
+          className="texture-hero pointer-events-none absolute inset-0 -z-10 rounded-badge"
+        />
+        <div className="grid size-18 place-items-center rounded-badge edge bg-background">
+          <div className="opacity-50">{config.icon}</div>
         </div>
-        <div className="flex min-w-0 flex-col gap-2 @4xl:flex-1">
-          <h2 className="type-heading text-foreground">{title ?? config.title}</h2>
-          <p className="type-body max-w-sm text-muted-foreground @4xl:max-w-prose">
-            {description ?? config.description}
-          </p>
-        </div>
-        {action && (
-          <Button onClick={action.onClick} className="mt-2 @4xl:mt-0" variant="default">
-            {action.label}
-          </Button>
-        )}
       </div>
+      <h2 className="type-heading text-foreground">{title ?? config.title}</h2>
+      <p className="type-body mt-2 max-w-sm text-muted-foreground">
+        {description ?? config.description}
+      </p>
+      {action && (
+        <Button onClick={action.onClick} className="mt-6" variant="default">
+          {action.label}
+        </Button>
+      )}
     </StateFrame>
   );
 }
