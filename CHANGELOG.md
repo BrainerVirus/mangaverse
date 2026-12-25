@@ -41,6 +41,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Images from sources load without being held back once the gateway is updated, and failed source requests are logged with their HTTP status.
 - with content languages set to All, Start reading, the next chapter, quick look and chapter titles now use the app's language when a chapter has it, then English, instead of whichever language came first (#880).
 - the Theme row in Settings now names the color mode on screen when the mode is System (#881).
 - unread and offline counts on library cards, Continue and quick look now count a chapter once, whatever languages it comes in, and a chapter read in one language stays read in the others (#857). A chapter with a saved copy also shows when another copy is downloading, paused or failed, and its menu can cancel, resume or retry it (#860).
