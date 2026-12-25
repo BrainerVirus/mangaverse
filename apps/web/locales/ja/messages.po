@@ -6656,6 +6656,66 @@ msgid "feedback.undo"
 msgstr "元に戻す"
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.accept"
+msgstr "はじめる"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.checking"
+msgstr "招待を開いています"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.failed"
+msgstr "うまくいきませんでした。接続を確認して、もう一度お試しください。"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.for"
+msgstr "<0>{email}</0> への招待"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.body"
+msgstr "使用済みか、期限切れです。アカウントをお持ちの場合はメールでログインしてください。お持ちでない場合は、新しい招待を依頼してください。"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.eyebrow"
+msgstr "招待"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.signIn"
+msgstr "メールでログイン"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.title"
+msgstr "このリンクはもう使えません"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.hint"
+msgstr "1回だけ使えます。{expires}に期限が切れます。"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.title"
+msgstr "MangaVerseに招待されました"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.unavailable.body"
+msgstr "接続を確認して、もう一度お試しください。リンクはまだ使えます。"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.unavailable.title"
+msgstr "招待を開けませんでした"
+
+#. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/routes/advanced.lazy.tsx
 msgid "invites.description"
@@ -6979,6 +7039,7 @@ msgid "landing.inviteBadge"
 msgstr "招待限定プレビュー"
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/sync/components/SignInGate.tsx
 msgid "landing.openFailed"
 msgstr "サインイン用のライブラリを開けませんでした。"
@@ -6999,6 +7060,7 @@ msgid "landing.promise"
 msgstr "マンガ、コミック、ウェブトゥーンを楽しむための、落ち着いたローカルファーストのリーダー。同期するにはサインインし、そのまま読むこともできます。"
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/sync/components/SignInGate.tsx
 msgid "landing.retry"
 msgstr "再試行"
@@ -13460,6 +13522,7 @@ msgstr "コピーできませんでした"
 #: app/components/LocalizedStates.tsx
 #: app/components/StatusPages.tsx
 #: app/features/extensions/extensions-labels.ts
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/reader/reader-labels.ts
@@ -13533,36 +13596,6 @@ msgstr "「期限切れ」のスタンプを押されたハンコくん"
 #: app/lib/status-art-labels.ts
 msgid "status.hanko.notfound"
 msgstr "404のスタンプを押されて辺りを見回すハンコくん"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.code"
-msgstr "コードをメールで送る"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.description"
-msgstr "招待リンクの有効期限は 7 日間です。新しいリンクを依頼するか、メールで届いたコードでサインインしてください。"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.eyebrow"
-msgstr "サインイン"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.local"
-msgstr "アカウントなしで続ける"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.otherEmail"
-msgstr "別のメールアドレスを使う"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.title"
-msgstr "この招待リンクは期限切れです"
 
 #. js-lingui-explicit-id
 #: app/lib/status-art-labels.ts

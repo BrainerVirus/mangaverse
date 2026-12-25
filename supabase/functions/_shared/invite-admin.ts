@@ -39,6 +39,25 @@ export interface InviteeSummary {
 
 export type CodeRequestOutcome = 'sent' | 'rate_limited' | 'skipped' | 'not_configured';
 
+/** An open invite link. `url` signs its holder in, so it goes to the owner and nowhere else. */
+export interface InviteLink {
+  readonly url: string;
+  readonly expiresAt: string;
+  /** What happened to the email; the link works either way. */
+  readonly email: CodeRequestOutcome | 'failed';
+}
+
+/** Makes invite links (`invite-links.ts`). */
+export interface InviteLinks {
+  /** Opens a link and closes the account's earlier one; `null` once somebody has signed in. */
+  open(input: {
+    readonly userId: string;
+    readonly email: string;
+    readonly createdBy: string | undefined;
+    readonly send: boolean;
+  }): Promise<InviteLink | null>;
+}
+
 export type GatewayListOutcome = 'listed' | 'unlisted' | 'not_configured';
 
 export type InviteAdminErrorCode =
@@ -92,6 +111,8 @@ export interface InviteAdminDeps {
   readonly revocations?: RevocationStore | undefined;
   /** The owner's own auth user id; the owner can never disable or remove themself. */
   readonly ownerUserId?: string | undefined;
+  /** Without it, an invite sends a sign-in code. */
+  readonly links?: InviteLinks | undefined;
   readonly actor: string;
   readonly audit: (event: InviteAuditEvent) => void;
   readonly now?: () => Date;
@@ -201,22 +222,23 @@ function statusOf(user: AdminUser, hasMarker: boolean, now: Date): InviteeStatus
   return user.last_sign_in_at ? 'active' : 'invited';
 }
 
+export function serviceKeyHeaders(serviceKey: string): Record<string, string> {
+  return {
+    apikey: serviceKey,
+    // An `sb_secret_` key is not a JWT and is only valid on `apikey`; the legacy
+    // service_role key is a JWT and needs both.
+    ...(serviceKey.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${serviceKey}` }),
+    'Content-Type': 'application/json',
+  };
+}
+
 /** The operations, bound to one Supabase project. */
 export function createInviteAdmin(deps: InviteAdminDeps) {
   const apiUrl = deps.apiUrl.replace(/\/+$/, '');
   const now = deps.now ?? (() => new Date());
 
   function serviceHeaders(extra: Record<string, string> = {}): Record<string, string> {
-    return {
-      apikey: deps.serviceKey,
-      // An `sb_secret_` key is not a JWT and is only valid on `apikey`; the legacy
-      // service_role key is a JWT and needs both.
-      ...(deps.serviceKey.startsWith('sb_secret_')
-        ? {}
-        : { Authorization: `Bearer ${deps.serviceKey}` }),
-      'Content-Type': 'application/json',
-      ...extra,
-    };
+    return { ...serviceKeyHeaders(deps.serviceKey), ...extra };
   }
 
   const syncProfile = { 'Accept-Profile': 'sync', 'Content-Profile': 'sync' };
@@ -380,6 +402,20 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
     return 'sent';
   }
 
+  /**
+   * Gives the account its way in: an invite link until somebody signs in, a sign-in code after
+   * that or where links are not set up.
+   */
+  async function sendAccess(
+    userId: string,
+    email: string,
+    send: boolean,
+  ): Promise<{ readonly codeRequest: CodeRequestOutcome; readonly link?: InviteLink }> {
+    const link = await deps.links?.open({ userId, email, createdBy: deps.ownerUserId, send });
+    if (link) return { codeRequest: 'skipped', link };
+    return { codeRequest: send ? await requestCode(email) : 'skipped' };
+  }
+
   async function setGatewayListed(userId: string, listed: boolean): Promise<GatewayListOutcome> {
     if (deps.revocations === undefined) return 'not_configured';
     const store = deps.revocations;
@@ -491,7 +527,8 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
     },
 
     /**
-     * Provisions a confirmed auth user and its sync marker, then asks for a sign-in code.
+     * Provisions a confirmed auth user and its sync marker, then sends its invite link (or a
+     * sign-in code, see `sendAccess`).
      * Idempotent: an existing account is reused (`created: false`), never duplicated. A
      * disabled account is refused; `enable` is the explicit way back.
      */
@@ -520,14 +557,13 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
             throw new InviteAdminError('disabled', 'this account is disabled; enable it instead');
           }
           await insertMarker(user.id);
-          const codeRequest: CodeRequestOutcome =
-            options.sendCode === false ? 'skipped' : await requestCode(email);
-          return { userId: user.id, email, created, codeRequest };
+          const access = await sendAccess(user.id, email, options.sendCode !== false);
+          return { userId: user.id, email, created, ...access };
         },
       );
     },
 
-    /** Sends a fresh sign-in code to an existing, enabled invitee. */
+    /** Sends an existing, enabled invitee a new link, or a sign-in code (see `sendAccess`). */
     async resend(target: InviteTarget) {
       let targetId: string | null = null;
       return audited(
@@ -541,7 +577,8 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
           }
           if (typeof user.email !== 'string')
             throw new InviteAdminError('not_found', 'no invited account matches');
-          const codeRequest = await requestCode(user.email.trim().toLowerCase());
+          const access = await sendAccess(user.id, user.email.trim().toLowerCase(), true);
+          const { codeRequest } = access;
           if (codeRequest === 'not_configured') {
             throw new InviteAdminError(
               'not_configured',
@@ -555,7 +592,7 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
               429,
             );
           }
-          return { userId: user.id, codeRequest };
+          return { userId: user.id, ...access };
         },
       );
     },
@@ -674,15 +711,16 @@ export interface InviteAdminHandlerDeps {
   readonly log: (line: string) => void;
   readonly randomSecret: () => string;
   readonly now?: () => Date;
+  readonly links?: InviteLinks | undefined;
 }
 
 const MAX_BODY_BYTES = 4096;
 
-function present(value: string | undefined): value is string {
+export function present(value: string | undefined): value is string {
   return typeof value === 'string' && value.trim() !== '';
 }
 
-function json(status: number, body: unknown): Response {
+export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -694,7 +732,7 @@ function json(status: number, body: unknown): Response {
 }
 
 /** Every unauthenticated, non-owner or unconfigured request gets this exact reply. */
-function notFound(): Response {
+export function notFound(): Response {
   return json(404, { error: 'not_found' });
 }
 
@@ -775,7 +813,7 @@ async function verifiedUserId(
   return isRecord(body) && typeof body.id === 'string' ? body.id : null;
 }
 
-async function readJsonBody(request: Request): Promise<Record<string, unknown> | null> {
+export async function readJsonBody(request: Request): Promise<Record<string, unknown> | null> {
   const type = request.headers.get('content-type') ?? '';
   if (!type.toLowerCase().startsWith('application/json')) return null;
   const text = await request.text().catch(() => '');
@@ -842,6 +880,7 @@ export async function handleInviteAdminRequest(
     fetchImpl: deps.fetchImpl,
     revocations,
     ownerUserId,
+    links: deps.links,
     actor: `owner:${ownerUserId}`,
     audit: (event) => deps.log(JSON.stringify({ event: 'invite_admin', ...event })),
     randomSecret: deps.randomSecret,

@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- invites are now a link: open it, press Come in and you are signed in, with no code to type. It works once and for 7 days, only until the first sign-in, and the owner can email it or send it by hand (#764).
+
 ### Changed
 
 - The test site is at nightly.mangaverse.moe, with its own accounts, sync and gateway, and its sign-in emails come from noreply@mangaverse.moe (#862).

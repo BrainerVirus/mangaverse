@@ -15,6 +15,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DiagnosticsRouteImport } from './routes/diagnostics'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as ExtensionsRouteImport } from './routes/extensions'
+import { Route as InviteRouteImport } from './routes/invite'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as MigrationRouteImport } from './routes/migration'
 import { Route as SearchRouteImport } from './routes/search'
@@ -81,6 +82,11 @@ const ExtensionsRoute = ExtensionsRouteImport.update({
   path: '/extensions',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/extensions.lazy').then((d) => d.Route))
+const InviteRoute = InviteRouteImport.update({
+  id: '/invite',
+  path: '/invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LibraryRoute = LibraryRouteImport.update({
   id: '/library',
   path: '/library',
@@ -220,6 +226,7 @@ export interface FileRoutesByFullPath {
   '/diagnostics': typeof DiagnosticsRoute
   '/discover': typeof DiscoverRoute
   '/extensions': typeof ExtensionsRouteWithChildren
+  '/invite': typeof InviteRoute
   '/library': typeof LibraryRoute
   '/migration': typeof MigrationRoute
   '/search': typeof SearchRoute
@@ -251,6 +258,7 @@ export interface FileRoutesByTo {
   '/diagnostics': typeof DiagnosticsRoute
   '/discover': typeof DiscoverRoute
   '/extensions': typeof ExtensionsRouteWithChildren
+  '/invite': typeof InviteRoute
   '/library': typeof LibraryRoute
   '/migration': typeof MigrationRoute
   '/search': typeof SearchRoute
@@ -283,6 +291,7 @@ export interface FileRoutesById {
   '/diagnostics': typeof DiagnosticsRoute
   '/discover': typeof DiscoverRoute
   '/extensions': typeof ExtensionsRouteWithChildren
+  '/invite': typeof InviteRoute
   '/library': typeof LibraryRoute
   '/migration': typeof MigrationRoute
   '/search': typeof SearchRoute
@@ -316,6 +325,7 @@ export interface FileRouteTypes {
     | '/diagnostics'
     | '/discover'
     | '/extensions'
+    | '/invite'
     | '/library'
     | '/migration'
     | '/search'
@@ -347,6 +357,7 @@ export interface FileRouteTypes {
     | '/diagnostics'
     | '/discover'
     | '/extensions'
+    | '/invite'
     | '/library'
     | '/migration'
     | '/search'
@@ -378,6 +389,7 @@ export interface FileRouteTypes {
     | '/diagnostics'
     | '/discover'
     | '/extensions'
+    | '/invite'
     | '/library'
     | '/migration'
     | '/search'
@@ -410,6 +422,7 @@ export interface RootRouteChildren {
   DiagnosticsRoute: typeof DiagnosticsRoute
   DiscoverRoute: typeof DiscoverRoute
   ExtensionsRoute: typeof ExtensionsRouteWithChildren
+  InviteRoute: typeof InviteRoute
   LibraryRoute: typeof LibraryRoute
   MigrationRoute: typeof MigrationRoute
   SearchRoute: typeof SearchRoute
@@ -476,6 +489,13 @@ declare module '@tanstack/react-router' {
       path: '/extensions'
       fullPath: '/extensions'
       preLoaderRoute: typeof ExtensionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite': {
+      id: '/invite'
+      path: '/invite'
+      fullPath: '/invite'
+      preLoaderRoute: typeof InviteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/library': {
@@ -700,6 +720,7 @@ const rootRouteChildren: RootRouteChildren = {
   DiagnosticsRoute: DiagnosticsRoute,
   DiscoverRoute: DiscoverRoute,
   ExtensionsRoute: ExtensionsRouteWithChildren,
+  InviteRoute: InviteRoute,
   LibraryRoute: LibraryRoute,
   MigrationRoute: MigrationRoute,
   SearchRoute: SearchRoute,

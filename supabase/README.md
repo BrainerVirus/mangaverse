@@ -33,7 +33,7 @@ RPCs stay in `sync` and are exposed through PostgREST.
 | `sync.setting_fields` | Per-field merge for `app_settings`/`provider_settings` (shareable keys only).          |
 | `sync.devices`        | Per-account cursor and last-seen time; never synced.                                   |
 | `sync.accounts`       | One row per provisioned user; `generation` guards a pending outbox.                    |
-| `sync.invites`        | Dormant: the old invite-code flow. Kept for now; the client never calls it.            |
+| `sync.invites`        | Invite links: account, expiry and, while the link is open, its token's SHA-256 hash.   |
 | `sync.catalogs`       | Signed source catalogues by channel and revision; reached only through the two RPCs.   |
 | `sync.usage`          | RLS-scoped bytes/rows per user/table for the 500 MB free tier.                         |
 
@@ -52,8 +52,7 @@ hosted project schedule it with `pg_cron` (the function comment has the exact re
 Every table has RLS enabled **and forced**; the owner policies scope rows to
 `user_id = auth.uid()`. `sync.accounts` keeps select/update/delete policies and is
 service-role-only on insert; `sync.invites` policies use `created_by = auth.uid()` and
-authenticated clients get SELECT only: invite minting and redemption go through
-security-definer functions. `anon` gets no schema usage or table privileges.
+authenticated clients get SELECT only: invite links go through service-role functions. `anon` gets no schema usage or table privileges.
 
 The `sync` schema is listed in `api.schemas` so the pull/push/delete RPCs are
 callable in one request. Tables are reachable through PostgREST too, but the same RLS
@@ -62,8 +61,7 @@ RPCs and the device cursor need. The service role is used only by owner-side scr
 maintenance.
 
 `sync.accounts` is the invite/provisioning gate, so its marker is **service-role-only on
-insert**: provisioning (`scripts/sync/provision-invite.mjs`) and the security-definer
-`sync.redeem_invite` create it; an authenticated client cannot re-create a marker the
+insert**: only owner provisioning (`docs/invite-admin.md`) creates it; an authenticated client cannot re-create a marker the
 owner deleted. `generation` is server-owned: authenticated keeps UPDATE on the other
 account columns, but not on `generation`, and `sync.delete_my_data()` is its only writer.
 
@@ -74,8 +72,10 @@ account columns, but not on `generation`, and `sync.delete_my_data()` is its onl
 | `sync.pull(p_cursor bigint, p_limit int)`                 | authenticated       | Returns `{ cursor, has_more, records, setting_fields }` for the caller, ordered by `server_seq`.                                                                                                 |
 | `sync.push(p_records jsonb, p_generation bigint)`         | authenticated       | Merges by `(hlc, device_id)` at the caller's current generation; returns `{ accepted, rejected, server_time }`. Older HLCs are rejected as `stale`; a batch over 8 MiB is rejected with `SG002`. |
 | `sync.delete_my_data()`                                   | authenticated       | Deletes the caller’s rows and devices, increments `generation`, returns `{ generation }`. Security definer; the only generation writer.                                                          |
-| `sync.redeem_invite(p_code text)`                         | authenticated       | Dormant. Validates hash, expiry and one use; creates `sync.accounts`; returns `{ invite_id, generation }`.                                                                                       |
-| `sync.mint_invite(p_created_by uuid, p_expires_in)`       | service role / psql | Dormant. Returns a plaintext invite code once and stores only its hash.                                                                                                                          |
+| `sync.mint_invite_link(p_user_id, p_code_hash, …)`        | service role        | Opens a 7-day link and closes the account's earlier one. Refuses a disabled account or one somebody has signed in to.                                                                            |
+| `sync.peek_invite_link(p_code_hash)`                      | service role        | The account and expiry of an open link, or null. Changes nothing.                                                                                                                                |
+| `sync.redeem_invite_link(p_code_hash)`                    | service role        | Uses an open link once and returns its account, or null.                                                                                                                                         |
+| `sync.restore_invite_link(p_invite_id, p_code_hash)`      | service role        | Reopens a link that was used but could not sign anyone in.                                                                                                                                       |
 | `sync.purge_tombstones(p_retention interval)`             | service role / psql | Deletes tombstones older than 180 days (default).                                                                                                                                                |
 | `sync.register_session(p_device_id, p_label, p_platform)` | authenticated       | Registers/heartbeats the caller's verified session bound to one device. Checks marker + revocation deny-list even at registration.                                                               |
 | `sync.list_sessions()`                                    | authenticated       | Lists only the caller's sessions (bounded label/platform/last-seen/status, opaque `session_ref`). A revoked caller is refused.                                                                   |
@@ -87,7 +87,7 @@ account columns, but not on `generation`, and `sync.delete_my_data()` is its onl
 | `sync.publish_catalog(p_channel, p_revision, p_envelope)` | service role        | Stores a signed catalogue; `SG003` refuses a revision that is not higher.                                                                                                                        |
 
 `pull`/`push` are security invoker, so RLS and the explicit `auth.uid()` checks both
-apply. `delete_my_data`, `redeem_invite` and the owner helpers are security definer with
+apply. `delete_my_data` and the owner helpers are security definer with
 `set search_path = ''` and their own authorization checks; `delete_my_data` runs as the
 owner because `generation` is not a client-updatable column.
 
@@ -102,7 +102,7 @@ rows, so `delete_my_data`, marker disable/re-enable and device cleanup cannot
 resurrect a revoked session. Neither table grants the client any DML; there are no
 direct-access policies. Every privileged surface checks the session: the RLS policies
 on accounts/devices/records/setting_fields (plus device binding on writes), `pull`,
-`push`, `delete_my_data`, `redeem_invite`, the refresh broker/desktop vault seam
+`push`, `delete_my_data`, the refresh broker/desktop vault seam
 (`refreshAuthSession` refuses a revoked refreshed token and fails closed on an
 unreadable state), and the gateway (positive cache keyed by `(issuer, sub, sid)`,
 ≤30 s positive / 5 s negative, `503` on verifier outage, KV `disabled-sessions`
@@ -224,8 +224,8 @@ is never communicated, then insert that user's `sync.accounts` marker directly w
 service role. The marker
 is what the gateway and the client check; `generation` starts at 0.
 
-The old `sync.invites` table, `sync.mint_invite` and `sync.redeem_invite` remain in the
-schema but are dormant: the app no longer mints, sends or redeems an invite code.
+The owner can then send an invite link (`docs/invite-admin.md`). It opens the account once, within
+7 days, and only until somebody has signed in to it.
 
 ### Client flow (the app's seam)
 
@@ -237,7 +237,9 @@ The client (#227/#481) never calls sign-up. It uses Supabase's email one-time co
 2. `POST /auth/v1/verify` with `{ type: 'email', email, token }` returns the session.
 3. The client reads its own `sync.accounts` generation (RLS-scoped) and uses that for the
    preview/second-account flow. A missing marker refuses the session.
-4. Tokens are refreshed through `grant_type=refresh_token` before expiry; a 401 or a
+4. An invite link replaces steps 1 and 2 on the web: the session broker has the `accounts`
+   function use the link and verifies the one-time `token_hash` it gets back.
+5. Tokens are refreshed through `grant_type=refresh_token` before expiry; a 401 or a
    rejected refresh signs the local sync state out and keeps local data.
 
 Codes, tokens and addresses never appear in logs, diagnostics or error messages.

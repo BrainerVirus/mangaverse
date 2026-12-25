@@ -34,10 +34,12 @@ Secrets the owner sets for each project:
 | Secret                                                                     | Purpose                                                    |
 | -------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | `INVITE_ADMIN_OWNER_USER_ID`                                               | the one auth user id allowed in; unset closes the function |
-| `SITE_URL`                                                                 | the web site that calls the function                       |
+| `SITE_URL`                                                                 | the web site that calls the function and opens the links   |
+| `RESEND_API_KEY`, `INVITE_EMAIL_FROM`                                      | optional: emails the links, `MangaVerse <noreply@…>`       |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `GATEWAY_KV_NAMESPACE_ID` | optional: gateway `disabled-users` updates                 |
 
-Deploying is manual, nightly's project first. Keep the values in a gitignored
+Deploying is manual, nightly's project first, and in this order: the database migrations, this
+function, then the web app. Each step works with the one before it. Keep the values in a gitignored
 `supabase/functions/.env`:
 
 ```sh
@@ -47,12 +49,29 @@ supabase functions deploy accounts --remote=<ref> --use-api
 
 The function runs on the Free plan, which includes 500,000 calls a month.
 
+#### Invite links: `POST /accounts/invite`
+
+The web app's session broker calls this path with `{ "action": "peek" | "redeem", "token": "…" }`.
+The token is the only credential, so there is no owner check.
+
+- The link is `<SITE_URL>/invite#<token>`: 32 random bytes that a browser never sends to a server
+  by itself. The database keeps only the token's SHA-256 hash, and deletes it when the link is used
+  or replaced, or when a later invite finds it expired.
+- `peek` answers `{ "status": "open", "email", "expiresAt" }` and changes nothing. `redeem` uses the
+  link and answers `{ "status": "open", "tokenHash" }`, a one-time Supabase sign-in the broker
+  verifies at once. The browser never sees it.
+- A link that is unknown, used, replaced or expired, or whose account is disabled, gets
+  `200 { "status": "gone" }`. A failure is `502`, and a link whose sign-in could not be made is
+  opened again.
+- The link stops working at the account's first sign-in, however that happened: after that it would
+  be a second way into somebody's account.
+
 ### CLI: `scripts/sync/manage-invites.mjs`
 
 ```sh
 node scripts/sync/manage-invites.mjs list
-node scripts/sync/manage-invites.mjs invite  --email reader@example.com [--no-send]
-node scripts/sync/manage-invites.mjs resend  --email reader@example.com
+node scripts/sync/manage-invites.mjs invite  --email reader@example.com [--no-send] [--show-link]
+node scripts/sync/manage-invites.mjs resend  --email reader@example.com [--show-link]
 node scripts/sync/manage-invites.mjs disable --email reader@example.com --confirm reader@example.com
 node scripts/sync/manage-invites.mjs enable  --email reader@example.com
 node scripts/sync/manage-invites.mjs remove  --user-id <uuid> --confirm reader@example.com
@@ -69,6 +88,8 @@ node scripts/sync/manage-invites.mjs remove  --user-id <uuid> --confirm reader@e
   the gateway namespace) and `GATEWAY_KV_NAMESPACE_ID` turn on the gateway
   `disabled-users` update. Without them, disable and remove still cut sync and the
   session (see below) and report `"gateway": "not_configured"`.
+- `SITE_URL` turns on invite links; `RESEND_API_KEY` and `INVITE_EMAIL_FROM` email them. The link is
+  printed only with `--show-link`, because whoever has it can sign in.
 - Output: one JSON result line on stdout, and one JSON audit line per operation on
   stderr. Exit code 1 on any refusal or failure.
 
@@ -136,16 +157,20 @@ without reading it.
 
 **invite**: normalizes the address (trim, lowercase, shape check), then creates a
 confirmed auth user with a random password nobody sees and its `sync.accounts` marker,
-then requests a sign-in code through the app's own path (`POST /auth/v1/otp` with the
-anon key and `create_user: false`). It is idempotent: an existing account is reused
+then opens an invite link and emails it. Where links are not set up (no `SITE_URL`, or the Nitro
+endpoint), or once somebody has signed in, it requests a sign-in code instead, through the app's
+own path (`POST /auth/v1/otp` with the anon key and `create_user: false`). It is idempotent: an existing account is reused
 (`created: false`) and its marker ensured, never duplicated; a concurrent create
 (`422 email_exists`) re-reads instead of failing. `codeRequest` is `sent`,
 `rate_limited` (the account still exists; resend later), `skipped` (`--no-send` /
 `sendCode: false`) or `not_configured`. Inviting a disabled account is refused
-(`disabled`): `enable` is the explicit way back.
+(`disabled`): `enable` is the explicit way back. With a link, the reply has
+`link: { url, expiresAt, email }` and `codeRequest: "skipped"`; `link.email` is what happened to the
+message (`sent`, `rate_limited`, `failed`, `skipped`, `not_configured`), and the link works either
+way. `--no-send` still makes the link, to send by hand.
 
-**resend**: a fresh code for an existing, enabled account, through the same sign-in
-request. Hosted email allows about 30 messages an hour in total (project limit raised
+**resend**: a new link (the earlier one stops working) or, as above, a fresh code for an
+existing, enabled account. Hosted email allows about 30 messages an hour in total (project limit raised
 from 4 to 30 on 2026-12-19; the setup script's default remains 4), with Supabase's
 per-address 60-second cooldown returning a separate 429 (`... after 55 seconds`).
 The app reports that short cooldown as "wait a moment" and only the hourly project
@@ -187,13 +212,18 @@ target (user id or null), outcome: ok | refused | failed, code? }`. The CLI writ
 stderr, the endpoint to the server's stdout. Audit lines carry ids, never addresses.
 
 The service-role key, the Cloudflare token, the random password, bearer tokens and
-sign-in codes never appear in a reply, an error message, an audit line or CLI output:
+sign-in codes never appear in a reply, an error message, an audit line or CLI output, and an invite
+link appears only in the owner's reply:
 errors are built from an operation name and an HTTP status, and upstream bodies are
 dropped. Codes are generated and emailed by Supabase; this code never sees them.
 
 ## Tests
 
-Both files below run in `pnpm test:node`.
+The files below run in `pnpm test:node`.
+
+`node --test scripts/sync/invite-links.test.mjs` runs links end to end against the same fake: made,
+emailed, looked at, used once, refused alike when dead, and reopened after a failed sign-in.
+`supabase/tests/03_invite_test.sql` covers the database's side (`pnpm test:sync`).
 
 `node --test scripts/sync/accounts-function.test.mjs` runs the Edge Function's handler: anonymous
 callers, non-owners, forged tokens and API keys are refused for every action, a missing setting

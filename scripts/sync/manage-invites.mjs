@@ -4,8 +4,8 @@
 //
 // Usage:
 //   node scripts/sync/manage-invites.mjs [--hosted] list
-//   node scripts/sync/manage-invites.mjs [--hosted] invite  --email <address> [--no-send]
-//   node scripts/sync/manage-invites.mjs [--hosted] resend  --email <address> | --user-id <id>
+//   node scripts/sync/manage-invites.mjs [--hosted] invite  --email <address> [--no-send] [--show-link]
+//   node scripts/sync/manage-invites.mjs [--hosted] resend  --email <address> | --user-id <id> [--show-link]
 //   node scripts/sync/manage-invites.mjs [--hosted] disable --email <address> | --user-id <id> --confirm <address>
 //   node scripts/sync/manage-invites.mjs [--hosted] enable  --email <address> | --user-id <id>
 //   node scripts/sync/manage-invites.mjs [--hosted] remove  --email <address> | --user-id <id> --confirm <address>
@@ -17,8 +17,12 @@
 // updated when CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN and GATEWAY_KV_NAMESPACE_ID are set.
 // INVITE_ADMIN_OWNER_USER_ID (optional) stops the owner disabling or removing themself.
 //
+// With SITE_URL set, invite and resend make an invite link instead of asking for a code.
+// RESEND_API_KEY and INVITE_EMAIL_FROM email it; `--show-link` prints it, because whoever has the
+// link can sign in.
+//
 // Output: one JSON result line on stdout, one JSON audit line per operation on stderr.
-// No key, token, password or code is ever printed; errors carry a code and an HTTP status.
+// Apart from `--show-link`, no key, token, password or code is ever printed; errors carry a code and an HTTP status.
 
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -31,6 +35,7 @@ import {
   cloudflareRevocationStore,
   createInviteAdmin,
 } from "./invite-admin-core.mjs";
+import { createInviteLinks, resendMailer } from "../../supabase/functions/_shared/invite-links.ts";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -65,7 +70,7 @@ export function parseEnvLines(text) {
 
 /** Parses argv into a command and options; unknown flags are refused. */
 export function parseArgs(argv) {
-  const options = { hosted: false, sendCode: true };
+  const options = { hosted: false, sendCode: true, showLink: false };
   let command;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -78,6 +83,7 @@ export function parseArgs(argv) {
     };
     if (arg === "--hosted") options.hosted = true;
     else if (arg === "--no-send") options.sendCode = false;
+    else if (arg === "--show-link") options.showLink = true;
     else if (arg === "--email") options.email = value();
     else if (arg === "--user-id") options.userId = value();
     else if (arg === "--confirm") options.confirm = value();
@@ -97,12 +103,12 @@ export function resolveConfig({ hosted, env, readLocalStatus: readStatus, readDo
     const value = source[name];
     return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
   };
+  const fileValues = hosted ? readFile(join(repoRoot, ".env.local")) : {};
+  const get = (name) => pick(env, name) ?? pick(fileValues, name);
   let apiUrl;
   let serviceKey;
   let anonKey;
   if (hosted) {
-    const fileValues = readFile(join(repoRoot, ".env.local"));
-    const get = (name) => pick(env, name) ?? pick(fileValues, name);
     apiUrl = get("SUPABASE_URL");
     serviceKey = get("SUPABASE_SERVICE_ROLE_KEY");
     anonKey = get("SUPABASE_ANON_KEY");
@@ -143,8 +149,24 @@ export function resolveConfig({ hosted, env, readLocalStatus: readStatus, readDo
     serviceKey,
     anonKey,
     ownerUserId: pick(env, "INVITE_ADMIN_OWNER_USER_ID"),
+    siteUrl: get("SITE_URL"),
+    resend: { apiKey: get("RESEND_API_KEY"), from: get("INVITE_EMAIL_FROM") },
     kv: accountId && apiToken && namespaceId ? { accountId, apiToken, namespaceId } : undefined,
   };
+}
+
+function linksFor(config, fetchImpl) {
+  if (config.siteUrl === undefined) return undefined;
+  if (!URL.canParse(config.siteUrl))
+    throw new InviteAdminError("not_configured", "SITE_URL is not a URL");
+  const { apiKey, from } = config.resend;
+  return createInviteLinks({
+    apiUrl: config.apiUrl,
+    serviceKey: config.serviceKey,
+    siteUrl: config.siteUrl,
+    fetchImpl,
+    mailer: apiKey && from ? resendMailer({ apiKey, from, fetchImpl }) : undefined,
+  });
 }
 
 function target(options) {
@@ -175,6 +197,7 @@ export async function runCli(argv, io) {
           ? undefined
           : cloudflareRevocationStore({ ...config.kv, fetchImpl: io.fetchImpl }),
       ownerUserId: config.ownerUserId,
+      links: linksFor(config, io.fetchImpl),
       actor: options.hosted ? "cli:hosted" : "cli:local",
       audit: (event) => writeErr({ event: "invite_admin", ...event }),
       randomSecret: io.randomSecret,
@@ -187,6 +210,10 @@ export async function runCli(argv, io) {
     else if (command === "disable") result = await admin.disable(target(options), options.confirm);
     else if (command === "enable") result = await admin.enable(target(options));
     else result = await admin.remove(target(options), options.confirm);
+    if (result.link !== undefined && !options.showLink) {
+      const { url: _url, ...link } = result.link;
+      result = { ...result, link };
+    }
     writeOut(result);
     return 0;
   } catch (error) {

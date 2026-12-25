@@ -140,7 +140,7 @@ this branch; `filed-ready` means a proposed follow-up title the lead can file an
    `https:` only; every `http:` manifest is refused. No loopback carve-out ships because no local-dev
    manifest-fetch seam exists (loopback `http:` is covered by a refusal test).
 4. **SEC-SYNC-1** — **fixed in #518.** `accounts_insert_own` dropped and authenticated INSERT
-   revoked; `sync.redeem_invite` (security definer) and service-role provisioning are the only
+   revoked; service-role provisioning (and, until #764, `sync.redeem_invite`) are the only
    marker writers. `05_sync_hardening_test` proves own-insert denied and service-role insert ok.
 5. **SEC-SC-1** — **fixed in #519.** A `pnpm-workspace.yaml` override `seroval: ^1.6.11`
    takes the transitive seroval (via `@tanstack/router-core` / `start-client-core` /
@@ -443,8 +443,8 @@ this branch; `filed-ready` means a proposed follow-up title the lead can file an
 | SYNC-056 | Invite `used_by`/`used_at` must be set together               | ok      | —   | schema `:42`                                           |
 | SYNC-057 | Invite expiry must be after creation                          | ok      | —   | schema `:43`                                           |
 | SYNC-058 | `user_id` defaults to `auth.uid()` on all user tables         | ok      | —   | schema (defaults)                                      |
-| SYNC-059 | `redeem_invite` is security definer but checks `auth.uid()`   | ok      | —   | `..._sync_rpcs.sql:497`; `03_invite_test.sql`          |
-| SYNC-060 | `redeem_invite` uses a hash, expiry, one-use and `for update` | ok      | —   | `..._sync_rpcs.sql`; `03_invite_test.sql`              |
+| SYNC-059 | Invite links are security definer, for the service role only  | ok      | —   | `..._invite_links.sql`; `03_invite_test.sql`           |
+| SYNC-060 | Invite links use a hash, an expiry and one atomic use         | ok      | —   | `..._invite_links.sql`; `03_invite_test.sql`           |
 | SYNC-061 | `mint_invite` is service-role only                            | ok      | —   | `..._sync_rpcs.sql:489-490`; `03_invite_test.sql`      |
 | SYNC-062 | `purge_tombstones` is service-role only and retention ≥ 1 day | ok      | —   | `..._sync_rpcs.sql:557`                                |
 | SYNC-063 | `usage` is `security_invoker` (RLS-scoped)                    | ok      | —   | `..._sync_schema.sql` view definition                  |

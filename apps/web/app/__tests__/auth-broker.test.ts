@@ -453,3 +453,106 @@ describe('session revocation (S5)', () => {
     expect(body.ok).toBe(true);
   });
 });
+
+describe('invite links', () => {
+  const token = 'T'.repeat(43);
+  function project(answers: Record<string, unknown>) {
+    const calls: { path: string; body: unknown }[] = [];
+    return {
+      calls,
+      url: 'https://project.test',
+      anonKey: 'public',
+      fetchImpl: async (url: RequestInfo | URL, init?: RequestInit) => {
+        const path = new URL(String(url)).pathname;
+        const body: unknown = init?.body === undefined ? null : JSON.parse(String(init.body));
+        calls.push({ path, body });
+        if (path === '/rest/v1/accounts') return Response.json([{ generation: 2 }]);
+        if (path === '/auth/v1/verify')
+          return Response.json({
+            user: { id: subject, email: 'guest@example.test' },
+            access_token: 'short',
+            refresh_token: 'rotating',
+            expires_in: 3600,
+          });
+        const answer = answers[(body as { action: string }).action];
+        return answer === undefined ? Response.json({}, { status: 502 }) : Response.json(answer);
+      },
+    };
+  }
+  const post = (path: string, cookie = '', from = origin) =>
+    new Request(`${origin}/api/auth/${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-MangaVerse-CSRF': '1',
+        Origin: from,
+        Cookie: cookie,
+      },
+      body: JSON.stringify({ slot, invite: token }),
+    });
+
+  it('looks at a link without using it or setting a cookie', async () => {
+    const open = { status: 'open', email: 'guest@example.test', expiresAt: '2026-12-31T10:00:00Z' };
+    const config = project({ peek: open });
+    const response = await broker(post('invite'), config);
+    expect(await response.json()).toEqual({
+      ok: true,
+      value: { email: open.email, expiresAt: open.expiresAt },
+    });
+    expect(response.headers.has('set-cookie')).toBe(false);
+    expect(config.calls).toEqual([
+      { path: '/functions/v1/accounts/invite', body: { action: 'peek', token } },
+    ]);
+  });
+
+  it('signs in with a link and shows the browser neither the token hash nor the refresh token', async () => {
+    const config = project({ redeem: { status: 'open', tokenHash: 'one-time-hash' } });
+    const response = await broker(post('redeem'), config);
+    expect(config.calls[1]).toEqual({
+      path: '/auth/v1/verify',
+      body: { type: 'email', token_hash: 'one-time-hash' },
+    });
+    expect(response.headers.get('set-cookie')).toMatch(/=preview:[a-f0-9]{64}:rotating;/);
+    const text = await response.text();
+    expect(text).not.toMatch(/one-time-hash|rotating/);
+    expect(JSON.parse(text)).toMatchObject({
+      ok: true,
+      confirmation: expect.any(String),
+      value: { generation: 2, session: { slot, email: 'guest@example.test' } },
+    });
+  });
+
+  it('tells a dead link apart from a server that cannot answer', async () => {
+    const dead = project({ peek: { status: 'gone' }, redeem: { status: 'gone' } });
+    const down = project({});
+    for (const path of ['invite', 'redeem']) {
+      const gone = await broker(post(path), dead);
+      expect(await gone.json()).toMatchObject({ ok: false, code: 'invite-gone' });
+      expect(gone.headers.has('set-cookie')).toBe(false);
+      expect((await broker(post(path), down)).status).toBe(503);
+    }
+  });
+
+  it('uses no link for another site or for a slot that already holds a session', async () => {
+    const config = project({ redeem: { status: 'open', tokenHash: 'one-time-hash' } });
+    expect((await broker(post('redeem', '', 'https://other.test'), config)).status).toBe(403);
+    expect((await broker(post('redeem', `__Host-mv-${slot}-1=held`), config)).status).toBe(404);
+    expect(config.calls).toEqual([]);
+  });
+
+  it('the browser store redeems a link into a preview that still needs confirming', async () => {
+    const h = previewHarness(null);
+    const send = vi.fn<typeof h.send>(async (path, id) =>
+      h.send(
+        path === 'redeem' ? 'verify' : path,
+        id,
+        path === 'redeem' ? { email: 'a@test', code: '123456' } : undefined,
+      ),
+    );
+    const store = browserAuthStore(h.persist, send, (run) => run());
+    const result = await store.verify?.({ invite: token });
+    expect(result).toMatchObject({ ok: true, value: { session: { refreshToken: '' } } });
+    expect(send).toHaveBeenCalledWith('redeem', expect.any(String), { invite: token });
+    expect((await h.persist()).active).toBeNull();
+  });
+});

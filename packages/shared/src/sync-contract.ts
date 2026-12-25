@@ -137,12 +137,14 @@ export interface SyncDeviceRow {
 
 export interface SyncInviteRow {
   readonly id: string;
-  readonly code_hash: string;
-  readonly created_by: string;
+  readonly user_id: string;
+  /** Null once the link is used, replaced or found expired. */
+  readonly code_hash: string | null;
+  readonly created_by: string | null;
   readonly created_at: string;
   readonly expires_at: string;
-  readonly used_by: string | null;
   readonly used_at: string | null;
+  readonly revoked_at: string | null;
 }
 
 export interface SyncUsageRow {
@@ -153,11 +155,6 @@ export interface SyncUsageRow {
 }
 
 export interface SyncDeleteResult {
-  readonly generation: number;
-}
-
-export interface SyncRedeemInviteResult {
-  readonly invite_id: string;
   readonly generation: number;
 }
 
@@ -180,12 +177,6 @@ export interface SyncRpc {
   readonly delete_my_data: {
     readonly args: Readonly<Record<string, never>>;
     readonly returns: SyncDeleteResult;
-  };
-  readonly redeem_invite: {
-    readonly args: {
-      readonly p_code: string;
-    };
-    readonly returns: SyncRedeemInviteResult;
   };
 }
 

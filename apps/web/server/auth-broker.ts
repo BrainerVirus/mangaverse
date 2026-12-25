@@ -1,6 +1,7 @@
 import {
   readAccountGeneration,
   verifySignInCode,
+  verifySignInToken,
   refreshAuthSession,
   type SupabaseAuthConfig,
   type SyncAuthSession,
@@ -11,10 +12,32 @@ const mutation = z.strictObject({
   slot: z.uuid(),
   email: z.string().max(512).optional(),
   code: z.string().max(64).optional(),
+  invite: z.string().max(64).optional(),
   confirmation: z.uuid().optional(),
 });
 const attributes = '; Path=/; HttpOnly; Secure; SameSite=Strict';
+const gone = { ok: false, code: 'invite-gone', message: 'This invite link no longer works.' };
 const denied = { ok: false, code: 'session-expired', message: 'Sign in again.' };
+
+const inviteAnswer = z.union([
+  z.object({ status: z.literal('gone') }),
+  z.object({ status: z.literal('open'), email: z.string(), expiresAt: z.string() }),
+  z.object({ status: z.literal('open'), tokenHash: z.string().min(1) }),
+]);
+
+/** Asks the `accounts` function about an invite link; `null` when it cannot answer. */
+async function askInvite(config: SupabaseAuthConfig, action: 'peek' | 'redeem', token: string) {
+  const response = await (config.fetchImpl ?? fetch)(`${config.url}/functions/v1/accounts/invite`, {
+    method: 'POST',
+    credentials: 'omit',
+    redirect: 'error',
+    cache: 'no-store',
+    headers: { apikey: config.anonKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, token }),
+  }).catch(() => null);
+  if (!response?.ok) return null;
+  return inviteAnswer.safeParse(await response.json().catch(() => null)).data ?? null;
+}
 
 async function commitment(nonce: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce));
@@ -40,7 +63,7 @@ export async function broker(request: Request, config: SupabaseAuthConfig): Prom
     return reply(null, 403);
   const parsed = mutation.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply(null, 400);
-  const { slot, email, code } = parsed.data;
+  const { slot, email, code, invite } = parsed.data;
   const prefix = `__Host-mv-${slot}-`;
   const cookies = (request.headers.get('cookie') ?? '')
     .split(/;\s*/)
@@ -79,6 +102,22 @@ export async function broker(request: Request, config: SupabaseAuthConfig): Prom
   };
   if (url.pathname === '/api/auth/verify' && email && code && !cookies.length) {
     const signed = await verifySignInCode(config, { email, code });
+    return signed.ok
+      ? issue(signed.value.session, signed.value.generation, crypto.randomUUID())
+      : reply(signed);
+  }
+  // Looking does not use the link: mail scanners open links, so only `redeem` does.
+  if (url.pathname === '/api/auth/invite' && invite) {
+    const answer = await askInvite(config, 'peek', invite);
+    if (answer === null) return reply(null, 503);
+    if (!('email' in answer)) return reply(gone);
+    return reply({ ok: true, value: { email: answer.email, expiresAt: answer.expiresAt } });
+  }
+  if (url.pathname === '/api/auth/redeem' && invite && !cookies.length) {
+    const answer = await askInvite(config, 'redeem', invite);
+    if (answer === null) return reply(null, 503);
+    if (!('tokenHash' in answer)) return reply(gone);
+    const signed = await verifySignInToken(config, answer.tokenHash);
     return signed.ok
       ? issue(signed.value.session, signed.value.generation, crypto.randomUUID())
       : reply(signed);

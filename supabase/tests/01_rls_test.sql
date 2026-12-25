@@ -6,6 +6,10 @@ create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 select no_plan();
 
+insert into auth.users (id, email) values
+  ('44444444-4444-4444-8444-444444444444', 'guest-a@example.test'),
+  ('55555555-5555-4555-8555-555555555555', 'guest-b@example.test');
+
 -- Fixtures are written as the service role so forced RLS does not reject the setup.
 set local role service_role;
 
@@ -55,9 +59,11 @@ insert into sync.setting_fields (user_id, collection, record_key, field, hlc, de
     'false'
   );
 
-insert into sync.invites (code_hash, created_by, expires_at) values
-  (repeat('a', 64), '11111111-1111-4111-8111-111111111111', now() + interval '1 day'),
-  (repeat('b', 64), '22222222-2222-4222-8222-222222222222', now() + interval '1 day');
+insert into sync.invites (user_id, code_hash, created_by, expires_at) values
+  ('44444444-4444-4444-8444-444444444444', repeat('a', 64),
+   '11111111-1111-4111-8111-111111111111', now() + interval '1 day'),
+  ('55555555-5555-4555-8555-555555555555', repeat('b', 64),
+   '22222222-2222-4222-8222-222222222222', now() + interval '1 day');
 
 reset role;
 

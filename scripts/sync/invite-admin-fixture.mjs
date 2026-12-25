@@ -10,13 +10,26 @@ export const SERVICE_KEY = "service-role-SECRET-9f2c";
 export const SECRET_API_KEY = "sb_secret_SECRET-41d8";
 export const ANON_KEY = "anon-public-key";
 export const CF_TOKEN = "cloudflare-token-SECRET-77aa";
+export const RESEND_KEY = "re_SECRET-5a3e";
+export const TOKEN_HASH = "sign-in-token-hash-SECRET";
 export const RANDOM_SECRET = "random-password-SECRET-0b1d";
 export const OWNER_TOKEN = "owner-access-token-SECRET";
 export const OTHER_TOKEN = "other-access-token-SECRET";
-const SECRETS = [SERVICE_KEY, SECRET_API_KEY, CF_TOKEN, RANDOM_SECRET, OWNER_TOKEN, OTHER_TOKEN];
+const SECRETS = [
+  SERVICE_KEY,
+  SECRET_API_KEY,
+  CF_TOKEN,
+  RESEND_KEY,
+  RANDOM_SECRET,
+  OWNER_TOKEN,
+  OTHER_TOKEN,
+];
 
 /** In-memory Supabase + Cloudflare KV. Records every request (method + path) it serves. */
-export function fakeBackend({ otpStatus = 200, failPath } = {}) {
+export function fakeBackend({ otpStatus = 200, mailStatus = 200, failPath } = {}) {
+  /** Invite rows as `sync.invites` keeps them; `mails` as Resend received them. */
+  const invites = [];
+  const mails = [];
   const users = new Map();
   const markers = new Map();
   const records = new Map();
@@ -59,6 +72,12 @@ export function fakeBackend({ otpStatus = 200, failPath } = {}) {
     requests.push(`${method} ${url.host === "api.cloudflare.com" ? "kv" : url.pathname}`);
     if (failPath !== undefined && url.pathname.startsWith(failPath))
       return reply(500, { message: `boom ${SERVICE_KEY}` });
+
+    if (url.host === "api.resend.com") {
+      if (headers.Authorization !== `Bearer ${RESEND_KEY}`) return reply(401, {});
+      if (mailStatus === 200) mails.push(body);
+      return reply(mailStatus, {});
+    }
 
     if (url.host === "api.cloudflare.com") {
       if (headers.Authorization !== `Bearer ${CF_TOKEN}`) return reply(403, {});
@@ -130,6 +149,36 @@ export function fakeBackend({ otpStatus = 200, failPath } = {}) {
         return reply(200, {});
       }
     }
+    if (url.pathname === "/auth/v1/admin/generate_link") {
+      assert.equal(body.type, "magiclink");
+      return reply(200, { hashed_token: TOKEN_HASH, email_otp: "000000" });
+    }
+    // The database's own rules are proven by supabase/tests/03_invite_test.sql.
+    const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/(\w+)$/)?.[1];
+    if (rpc !== undefined) {
+      assert.equal(headers["Content-Profile"], "sync");
+      const allowed = (id) => markers.has(id) && !users.get(id)?.last_sign_in_at;
+      const open = invites.find((row) => row.hash === body.p_code_hash && allowed(row.user_id));
+      if (rpc === "mint_invite_link") {
+        if (!allowed(body.p_user_id)) return reply(400, { code: "22023" });
+        for (const row of invites) if (row.user_id === body.p_user_id) row.hash = null;
+        const expires_at = "2026-12-31T10:00:00+00:00";
+        const invite_id = randomUUID();
+        invites.push({ invite_id, user_id: body.p_user_id, hash: body.p_code_hash, expires_at });
+        return reply(200, JSON.stringify(expires_at));
+      }
+      if (rpc === "peek_invite_link")
+        return reply(200, open ? { user_id: open.user_id, expires_at: open.expires_at } : "null");
+      if (rpc === "redeem_invite_link") {
+        if (open === undefined) return reply(200, "null");
+        open.hash = null;
+        return reply(200, { invite_id: open.invite_id, user_id: open.user_id });
+      }
+      if (rpc === "restore_invite_link") {
+        invites.find((row) => row.invite_id === body.p_invite_id).hash = body.p_code_hash;
+        return reply(200, "true");
+      }
+    }
     if (url.pathname === "/rest/v1/accounts") {
       assert.equal(headers["Accept-Profile"], "sync");
       const only = url.searchParams.get("user_id")?.replace(/^eq\./, "");
@@ -154,7 +203,19 @@ export function fakeBackend({ otpStatus = 200, failPath } = {}) {
     return reply(404, {});
   }
 
-  return { fetchImpl, users, markers, records, kv, requests, otpRequests, ownerId, otherId };
+  return {
+    invites,
+    mails,
+    fetchImpl,
+    users,
+    markers,
+    records,
+    kv,
+    requests,
+    otpRequests,
+    ownerId,
+    otherId,
+  };
 }
 
 export function assertNoSecrets(text, label) {

@@ -9,6 +9,7 @@ import {
   type PendingSignIn,
   type RequestCodeResult,
   type SignInChoice,
+  type SignInProof,
   type StartSignInResult,
 } from './actions.js';
 import { readSyncConfig } from './config.js';
@@ -60,7 +61,7 @@ export function useSignInFlow(db: LocalDataHandle | null, dbReady: boolean) {
     onSettled: refresh,
   });
   const startMutation = useMutation({
-    mutationFn: (input: { email: string; code: string }) => startSignIn(db, config!, input),
+    mutationFn: (input: SignInProof) => startSignIn(db, config!, input),
     onSettled: refresh,
   });
   const completeMutation = useMutation({
@@ -96,6 +97,11 @@ export function useSignInFlow(db: LocalDataHandle | null, dbReady: boolean) {
     requestCode: (email: string) => requestMutation.mutateAsync(email),
     submitCode: (input: { readonly email: string; readonly code: string }) =>
       startMutation.mutateAsync({ email: input.email, code: input.code }),
+    signIn: (proof: SignInProof) => startMutation.mutateAsync(proof),
+    startFailed: startMutation.isError || startMutation.data?.kind === 'error',
+    complete: (preview: PendingSignIn, choice: SignInChoice) =>
+      completeMutation.mutateAsync({ pending: preview, choice }),
+    isSignedIn: completeMutation.data?.kind === 'signed-in',
     editEmail: () => {
       requestMutation.reset();
       startMutation.reset();
