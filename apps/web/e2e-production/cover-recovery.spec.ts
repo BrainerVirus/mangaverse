@@ -17,6 +17,7 @@ const covers = (page: Page) => rail(page).locator('img[data-cover-url]');
 const cardBoxes = (page: Page) =>
   rail(page)
     .locator('[data-manga-cover]')
+    .filter({ visible: true })
     .evaluateAll((covers) =>
       covers.map((cover) => {
         const { width, height } = cover.getBoundingClientRect();
