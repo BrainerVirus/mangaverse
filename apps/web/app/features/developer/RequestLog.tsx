@@ -56,7 +56,7 @@ function LogAnswer({ entry }: { readonly entry: RecipeLogEntry }) {
 }
 
 function LogRow({ entry }: { readonly entry: RecipeLogEntry }) {
-  const { t, i18n } = useLingui();
+  const { i18n } = useLingui();
   const facts = useFacts(entry);
   const mark = useMark(entry);
   const { errorCode, errorField, errorMessage } = entry;
