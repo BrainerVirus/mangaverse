@@ -1592,7 +1592,9 @@ function transportFailure(error: AppErrorLike): AppResult<never> {
   return err(
     createAppError({
       code: RECIPE_ERROR_CODES.transportFailed,
-      message: `Recipe request failed: ${error.code}.`,
+      message: `Recipe request failed: ${error.code}${
+        typeof status === 'number' ? ` (HTTP ${status})` : ''
+      }.`,
       retryable: error.retryable === true,
       details: {
         transport: error.code,

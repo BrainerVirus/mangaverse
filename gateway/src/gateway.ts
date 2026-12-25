@@ -53,6 +53,7 @@ import {
   matchRedirect,
   validatePlanIntent,
   type CompiledOperationPlan,
+  isResourcePlan,
 } from './plan.ts';
 import type { CompiledPolicyEntry } from './policy-artifact.ts';
 import { policyChannel } from './policy-bundle.ts';
@@ -209,6 +210,7 @@ interface QuotaClient {
     userId: string,
     providerId: string,
     holdMs: number,
+    image: boolean,
   ): Promise<HostConsumeResult>;
   releaseHost(host: string, leaseId: string): Promise<void>;
   parkProvider(
@@ -321,8 +323,16 @@ function createQuotaClient(ctx: {
       }
       throw new LimiterUnavailableError('quota_user_shape');
     },
-    async consumeHost(host, endpoint, userId, providerId, holdMs) {
-      const body = await call({ action: 'host', host, endpoint, userId, providerId, holdMs });
+    async consumeHost(host, endpoint, userId, providerId, holdMs, image) {
+      const body = await call({
+        action: 'host',
+        host,
+        endpoint,
+        userId,
+        providerId,
+        holdMs,
+        image,
+      });
       if (body['ok'] === true && typeof body['leaseId'] === 'string') {
         return { ok: true, leaseId: body['leaseId'] };
       }
@@ -934,7 +944,14 @@ async function fetchUpstream(
     let hostDecision: HostConsumeResult;
     try {
       hostDecision = await ctx.hold((holdMs) =>
-        quota.consumeHost(host, endpoint, userId, entry.providerId, holdMs),
+        quota.consumeHost(
+          host,
+          endpoint,
+          userId,
+          entry.providerId,
+          holdMs,
+          isResourcePlan(plan.name),
+        ),
       );
     } catch (error) {
       log?.({

@@ -179,7 +179,8 @@ Compiled checks:
   content type; credentials, cookies and caller headers are stripped/never sent,
   hops are bounded.
 - **Resources**: cover/page origins must be declared domains (wildcards match
-  subdomains only), with declared path templates and image content types.
+  subdomains only), with declared path templates and image content types. The one query an
+  image may carry undeclared is a `v=` cache-buster, which some image hosts put on every file.
 - **Expiry/enablement**: disabled entries, `disabledOperations`, expired or
   not-yet-valid windows, and KV emergency provider/route kills all refuse closed
   with zero outbound traffic.
@@ -335,6 +336,7 @@ pnpm gateway:policy sign --key path/to/gateway-key.pem
 | Per-account day           | 10,000 / account (share of budget)                                           | `USER_DAILY_BUDGET` var                                                                                                              |
 | Per-site rate (steady)    | 120/min per upstream host (refill 2/s)                                       | `HOST_RPM` var                                                                                                                       |
 | Per-site burst            | 4 tokens (never full rpm)                                                    | `HOST_BURST` var                                                                                                                     |
+| Image host pace           | 2 × `HOST_RPM`, 4 × `HOST_BURST`, apart from the metadata pace               | `cover` and `page` resources                                                                                                         |
 | Per-account host share    | 50% of `HOST_RPM` (per host, per UTC minute)                                 | `HOST_USER_SHARE_PERCENT` var                                                                                                        |
 | Per-host concurrency      | 4 in-flight upstream requests, expiring leases                               | `HOST_CONCURRENCY` var; `HOST_CONCURRENCY_LEASE_MS` default 15 s (`wrangler.jsonc` sets 25 s)                                        |
 | Shared daily budget       | 100,000 (minus reserve); `wrangler.jsonc` sets 90,000, and 10,000 on nightly | `DAILY_BUDGET` var                                                                                                                   |

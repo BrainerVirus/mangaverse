@@ -18,6 +18,7 @@
     // DAILY_BUDGET_RESERVE keeps room for revoke/health/operator checks.
     // USER_RPM/HOST_RPM are steady refill rates; USER_BURST/HOST_BURST are the
     // small independent burst capacities (fresh buckets never start at full rpm).
+    // Image bytes get their own host bucket at twice HOST_RPM and four times HOST_BURST.
     // HOST_USER_SHARE_PERCENT caps one account's share of a shared host bucket.
     // HOST_CONCURRENCY caps in-flight upstream requests per host via expiring
     // Durable Object leases. QUOTA_HOLD_MS holds a burst through a short account/host
@@ -27,8 +28,8 @@
     // Tune these only after observing /health and the structured refusal logs.
     // `nightly` accepts nightly policy bundles (src/policy-bundle.ts); anything else is stable.
     "GATEWAY_CHANNEL": "stable",
-    "USER_RPM": "240",
-    "USER_BURST": "30",
+    "USER_RPM": "480",
+    "USER_BURST": "60",
     "USER_DAILY_BUDGET": "10000",
     "HOST_RPM": "240",
     "HOST_BURST": "12",
@@ -64,8 +65,8 @@
       "workers_dev": false,
       "vars": {
         "GATEWAY_CHANNEL": "nightly",
-        "USER_RPM": "240",
-        "USER_BURST": "30",
+        "USER_RPM": "480",
+        "USER_BURST": "60",
         "USER_DAILY_BUDGET": "5000",
         "HOST_RPM": "240",
         "HOST_BURST": "12",
