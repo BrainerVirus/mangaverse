@@ -62,10 +62,11 @@ export function StorePage({
   const isStreet = !asList && !store.unreadable && hasStreet(store.state);
   // On a desktop the details stand beside the street, which stays usable.
   const isDocked = isDesktop && isStreet;
+  const isCovered = isDocked && sourceId !== undefined;
   const openSource = useOpenSource(sourceId !== undefined);
   const { closeDetails } = useDetailsNavigation();
   const hideSource = useHideSource(store);
-  const closeOnEscape = useEscapeBeside(isDocked && sourceId !== undefined, closeDetails);
+  const closeOnEscape = useEscapeBeside(isCovered, closeDetails);
   return (
     <PageContainer variant={isStreet ? 'bleed' : 'wide'} ref={closeOnEscape}>
       <div
@@ -79,7 +80,7 @@ export function StorePage({
       >
         {isStreet ? (
           <div className={GUTTER}>
-            <StreetHeader store={store} work={work} onOpen={openSource} />
+            <StreetHeader store={store} work={work} covered={isCovered} onOpen={openSource} />
           </div>
         ) : (
           <StoreHeader store={store} asList={asList} />
@@ -89,7 +90,7 @@ export function StorePage({
           work={work}
           asList={asList}
           sourceId={sourceId}
-          isCovered={isDocked && sourceId !== undefined}
+          isCovered={isCovered}
           onOpen={openSource}
           onQuickLook={(source) => {
             // Open details already show more than a quick look.
@@ -143,7 +144,7 @@ function useEscapeBeside(isActive: boolean, close: () => void) {
 }
 
 /** The page's gutters, for what is not the street itself. */
-const GUTTER = 'px-4 tablet:px-6 desktop:px-8';
+const GUTTER = 'page-frame';
 
 const contentLanguagesOf = ({ settings }: Store) =>
   (settings ?? getDefaultAppSettings()).contentLanguages;
@@ -254,8 +255,13 @@ function StoreHeader({ store, asList }: Pick<StorePartProps, 'store' | 'asList'>
 function StreetHeader({
   store,
   work: { actions },
+  covered = false,
   onOpen,
-}: Pick<StorePartProps, 'store' | 'work'> & { readonly onOpen: (sourceId: string) => void }) {
+}: Pick<StorePartProps, 'store' | 'work'> & {
+  /** Its actions sit under the docked details panel and must not take focus while hidden. */
+  readonly covered?: boolean;
+  readonly onOpen: (sourceId: string) => void;
+}) {
   const { t } = useLingui();
   const isWide = useLayoutStore((layout) => layout.deviceLayout !== 'mobile');
   const { amount, mine } = useStoreSummary(store);
@@ -276,7 +282,7 @@ function StreetHeader({
       title={t({ id: 'store.street.title', message: 'The street' })}
       description={store.state === 'loading' ? '…' : note}
       actions={
-        <>
+        <div className="flex items-center gap-2.5" inert={covered}>
           {first === undefined ? null : (
             <Button
               type="button"
@@ -310,7 +316,7 @@ function StreetHeader({
           >
             <Search aria-hidden="true" />
           </Link>
-        </>
+        </div>
       }
     />
   );

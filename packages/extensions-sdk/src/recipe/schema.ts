@@ -48,6 +48,11 @@ const rootPathSchema = z
     error: 'must be a JSON path starting with json (for example json.data[])',
   });
 
+/** One path, or up to three for a source that answers in more than one shape: the first match wins. */
+const jsonItemsSchema = z.union([rootPathSchema, z.array(rootPathSchema).min(2).max(3)], {
+  error: 'must be a JSON path, or two or three of them',
+});
+
 const itemPathSchema = z
   .string({ error: 'must be a JSON path' })
   .min(1)
@@ -805,7 +810,7 @@ const operationV2BaseFields = {
 const jsonOperationV2Schema = z.strictObject({
   response: z.literal('json'),
   ...operationV2BaseFields,
-  items: rootPathSchema,
+  items: jsonItemsSchema,
   context: z
     .record(contextNameSchema, rootPathSchema)
     .refine((value) => Object.keys(value).length <= RECIPE_LIMITS.contextEntries, {

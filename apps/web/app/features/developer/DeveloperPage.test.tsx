@@ -20,6 +20,7 @@ import { DeveloperPage } from './DeveloperPage.js';
 const mocks = vi.hoisted(() => ({
   settings: new Map<string, unknown>(),
   isDesktop: false,
+  flush: vi.fn<() => Promise<void>>(() => Promise.resolve()),
   prepare: vi.fn<(...args: unknown[]) => unknown>(),
   confirm: vi.fn<(...args: unknown[]) => unknown>(),
 }));
@@ -41,7 +42,7 @@ vi.mock('@/providers/local-db-provider.js', () => ({
 vi.mock('@/features/diagnostics/create-app-platform-adapter.js', () => ({
   hasDesktopBridge: () => mocks.isDesktop,
 }));
-vi.mock('@/lib/local-db.js', () => ({ flushLocalDb: vi.fn<() => void>() }));
+vi.mock('@/lib/local-db.js', () => ({ flushLocalDb: mocks.flush }));
 vi.mock('@/lib/provider-fetch.js', () => ({ createUserInitiatedFetch: vi.fn<() => void>() }));
 vi.mock('@/lib/provider-registry.js', () => ({
   refreshRecipeProviderBindings: vi.fn<() => void>(),
@@ -86,6 +87,7 @@ const choose = () => {
 beforeEach(() => {
   mocks.settings.clear();
   mocks.isDesktop = false;
+  mocks.flush.mockClear();
   mocks.prepare.mockReset().mockResolvedValue(ok(REVIEW));
   mocks.confirm.mockReset().mockResolvedValue(ok(undefined));
   setRequestRecording(false);
@@ -100,6 +102,7 @@ describe('DeveloperPage', () => {
     await userEvent.click(await theSwitch());
     expect(await screen.findByRole('heading', { name: 'Requests' })).toBeVisible();
     expect(mocks.settings.get('extensions.developer')).toBe(true);
+    expect(mocks.flush).toHaveBeenCalledTimes(1);
   });
 
   it('lists what sources ask for while it is on', async () => {

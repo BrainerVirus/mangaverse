@@ -54,7 +54,7 @@ function LocalizedThemeEditorRoute() {
 
   if (dbStatus === 'error' || db === null) {
     return (
-      <PageContainer variant="read" className="max-w-5xl">
+      <PageContainer variant="read">
         <section aria-label={t({ id: 'theme.editor.title', message: 'Theme editor' })}>
           <ErrorState
             title={t({ id: 'theme.editor.openFailed', message: 'Could not open the theme editor' })}

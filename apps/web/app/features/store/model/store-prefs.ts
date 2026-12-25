@@ -1,6 +1,7 @@
 /** What the store remembers on this device: an unmarked key is never synced. */
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { getAppSetting, upsertAppSetting } from '@/data/settings-repository';
+import { flushLocalDb } from '@/lib/local-db.js';
 
 const STORE_PREFS_KEY = 'extensions.store.prefs';
 
@@ -39,6 +40,7 @@ export function saveStorePrefs(
     .then(async () => {
       const saved = await readPrefs(db);
       await upsertAppSetting(db, STORE_PREFS_KEY, { ...saved, ...change(parsePrefs(saved)) });
+      await flushLocalDb();
     });
   return last;
 }

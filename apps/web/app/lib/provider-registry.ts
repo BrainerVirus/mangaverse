@@ -360,10 +360,9 @@ export async function registerInstalledRecipeProviders(
     recipeRuntimeHost?.retain([]);
     return;
   }
-  if (import.meta.env.DEVELOPER_TOOLS) {
-    // The request view is a help, so a failed read only leaves it empty.
-    void loadDeveloperMode(db).then(setRequestRecording, () => undefined);
-  }
+  const developerMode = import.meta.env.DEVELOPER_TOOLS
+    ? loadDeveloperMode(db).then(setRequestRecording, () => undefined)
+    : undefined;
   const runtime = import('@app/extensions');
   const { checkInstalledRecipe } = await import('@app/extensions/core');
   const reviews = Promise.all(
@@ -375,7 +374,7 @@ export async function registerInstalledRecipeProviders(
       return result.ok ? { entry, recipe: result.value } : null;
     }),
   );
-  const [runtimeModule, reviewed] = await Promise.all([runtime, reviews]);
+  const [runtimeModule, reviewed] = await Promise.all([runtime, reviews, developerMode]);
   if (generation !== registrationGeneration) return;
   const host = recipeHost(runtimeModule);
   const { createRecipeIdentityMapping, createRecipeProvider, markProviderUnavailable } =

@@ -18,6 +18,7 @@
     // DAILY_BUDGET_RESERVE keeps room for revoke/health/operator checks.
     // USER_RPM/HOST_RPM are steady refill rates; USER_BURST/HOST_BURST are the
     // small independent burst capacities (fresh buckets never start at full rpm).
+    // A host that serves only images (not MangaDex) gets twice HOST_RPM and four times HOST_BURST.
     // HOST_USER_SHARE_PERCENT caps one account's share of a shared host bucket.
     // HOST_CONCURRENCY caps in-flight upstream requests per host via expiring
     // Durable Object leases. QUOTA_HOLD_MS holds a burst through a short account/host

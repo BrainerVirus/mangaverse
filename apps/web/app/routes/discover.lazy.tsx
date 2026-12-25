@@ -17,8 +17,7 @@ import { describeProviderFailure } from '../lib/provider-failure.js';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { libraryCardIndexQueryOptions } from '../queries/library-query-options.js';
 import { useMangaCardActions } from '@/features/card-actions/use-manga-card-actions.js';
-import { getMangaCoverUrl, type DnsResolver, type MangaIdentity } from '@app/shared';
-import { getDefaultProviderId } from '@app/cache';
+import type { DnsResolver, MangaIdentity } from '@app/shared';
 import { CloudflareDnsSuggestion, desktopDns } from '@/features/settings';
 import { CheckConnection } from '@/features/search/components/CheckConnection.js';
 import {
@@ -69,6 +68,7 @@ import { useHeldFailures } from '../queries/use-held-failures.js';
 import { loadedChaptersQueryOptions } from '../queries/loaded-chapters.js';
 import { useStartReading } from '../queries/use-start-reading.js';
 import type { DiscoverProviderDescriptor } from '../queries/provider-discover.js';
+import { largeCoverUrl } from '../lib/large-cover-url.js';
 import { getProviderBinding } from '../lib/provider-registry.js';
 import { goBackIfMarked, readerSessionState } from '../lib/navigation-history.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
@@ -80,13 +80,6 @@ type ExpandedSectionMeta = {
   title: string;
   sectionId: string;
 };
-
-/** The source's own larger size of a title's cover, when its package knows one. */
-function largeCoverUrl(manga: MangaIdentity): string | undefined {
-  const url = getMangaCoverUrl(manga);
-  if (url === undefined) return undefined;
-  return getProviderBinding(getDefaultProviderId(manga))?.largeCoverUrl?.(url);
-}
 
 export const Route = createLazyFileRoute('/discover')({
   component: DiscoverRoute,

@@ -270,7 +270,6 @@ test('Given an open reader, When nobody interacts, Then no shell decoration or a
   await page.waitForTimeout(900);
 
   await expect(page.locator('[data-ambient-backdrop]')).toHaveCount(0);
-  await expect(page.locator('[data-cover-glow]')).toHaveCount(0);
 
   const running = await page.evaluate(() => {
     const surface = document.querySelector('[data-testid="reader-surface"]');

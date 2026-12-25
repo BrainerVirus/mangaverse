@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -80,6 +80,12 @@ const readStates: ChapterReadState[] = [
     progress: { readPercent: 100, lastPageIndex: 2, completed: true },
   },
 ];
+
+// One column, as on a phone; "Given a wide page" widens it.
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390);
+});
+afterEach(() => vi.restoreAllMocks());
 
 describe('MangaChapterList', () => {
   it('shows the unread count in the filter, the download badge and the read state in words', () => {
@@ -665,6 +671,58 @@ describe('MangaChapterList', () => {
     fireEvent.keyDown(rows[0]!, { key: 'ArrowDown' });
 
     expect(within(rows[1]!).getAllByRole('button')[0]).toHaveFocus();
+  });
+
+  describe('Given a wide page', () => {
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000);
+    });
+    const open = (row: HTMLElement) => within(row).getAllByRole('button')[0]!;
+
+    it('Then chapters stand two in a line, in order, and only a window of them is mounted', () => {
+      const many = Array.from({ length: 61 }, (_, index) => chapter(`c-${index}`, index + 1));
+      render(
+        <div style={{ width: 1000, height: 600, overflow: 'auto' }}>
+          <MangaChapterList chapters={many} mappingId={MAPPING_ID} onOpenChapter={() => {}} />
+        </div>,
+      );
+      const rows = screen.getAllByRole('listitem');
+      // Three lines are in the fake window.
+      expect(rows.map((row) => row.getAttribute('aria-posinset'))).toEqual([
+        '1',
+        '2',
+        '3',
+        '4',
+        '5',
+        '6',
+      ]);
+      expect(rows[0]).toHaveAttribute('aria-setsize', '61');
+      expect(rows.map((row) => row.style.left)).toEqual(['0%', '50%', '0%', '50%', '0%', '50%']);
+      expect(rows[3]?.style.transform).toBe(rows[2]?.style.transform);
+
+      // The last of 61 is alone on line 31.
+      scrollToOffsetSpy.mockClear();
+      open(rows[0]!).focus();
+      fireEvent.keyDown(rows[0]!, { key: 'End' });
+      expect(scrollToOffsetSpy).toHaveBeenCalledWith(30 * 64);
+    });
+
+    it('When arrows are pressed, Then they move by line and by chapter, and stop at the edges', () => {
+      render(
+        <MangaChapterList chapters={chapters} mappingId={MAPPING_ID} onOpenChapter={() => {}} />,
+      );
+      const rows = screen.getAllByRole('listitem');
+      open(rows[0]!).focus();
+      const press = (from: number, key: string, to: number) => {
+        fireEvent.keyDown(rows[from]!, { key });
+        expect(rows[to]).toContainElement(document.activeElement as HTMLElement);
+      };
+      press(0, 'ArrowRight', 1);
+      press(1, 'ArrowDown', 2);
+      press(2, 'ArrowDown', 2);
+      press(2, 'ArrowUp', 0);
+      press(0, 'ArrowLeft', 0);
+    });
   });
 
   it('Given a windowed list, When End is pressed, Then the virtualizer scrolls to the last chapter before focusing it', () => {

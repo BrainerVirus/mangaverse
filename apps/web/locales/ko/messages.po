@@ -1750,11 +1750,6 @@ msgstr "읽지 않음"
 msgid "detail.factsLabel"
 msgstr "만화 정보"
 
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.favorited"
-msgstr "즐겨찾기됨"
-
 #. Button over a shortened description that shows all of it.
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1813,11 +1808,6 @@ msgstr "제공자 설정"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.readerSettings"
 msgstr "리더 설정"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.menu.share"
-msgstr "공유"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2799,6 +2789,21 @@ msgstr "액션"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.adventure"
+msgstr "모험"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.comedy"
+msgstr "코미디"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.drama"
+msgstr "드라마"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.fantasy"
 msgstr "판타지"
 
@@ -2809,8 +2814,23 @@ msgstr "공포"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.mystery"
+msgstr "미스터리"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.psychological"
+msgstr "심리"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.romance"
 msgstr "로맨스"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sciFi"
+msgstr "SF"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -15985,7 +16005,7 @@ msgstr "어두운 모양"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.description"
-msgstr "시드를 선택하고 강조 색, 표면, 대비 느낌을 조정하세요. 위의 밝은/어두운 미리보기는 즉시 업데이트되며 언제든 저장할 수 있습니다."
+msgstr "시드를 선택하고 강조 색, 표면, 대비 느낌을 조정하세요. 밝은/어두운 미리보기는 즉시 업데이트되며 언제든 저장할 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
@@ -16056,7 +16076,7 @@ msgstr "이 프리셋으로 고정됨"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.seeds.description"
-msgstr "다른 모든 토큰은 이 10가지 색상에서 파생됩니다. 드래그하면 위 미리보기가 업데이트됩니다."
+msgstr "다른 모든 토큰은 이 10가지 색상에서 파생됩니다. 드래그하면 미리보기가 업데이트됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx

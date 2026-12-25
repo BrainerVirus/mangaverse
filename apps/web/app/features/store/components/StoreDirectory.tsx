@@ -22,16 +22,8 @@ import { SourceRow, SourceRowPlaceholder } from './SourceRow.js';
 import { KIND_LABELS } from './store-labels.js';
 import { usePlaceNames } from './use-place-names.js';
 
-/** Plain lines in as many columns as fit. */
+/** Plain lines in as many columns as fit, so sparse streets never stretch a row past 800px. */
 const GRID = 'grid grid-cols-1 gap-x-5 @2xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4';
-/** No more columns than the longest block has sources, so its row reaches the right edge. */
-const SOURCE_GRIDS = [
-  GRID,
-  'grid grid-cols-1',
-  'grid grid-cols-1 gap-x-5 @2xl:grid-cols-2',
-  'grid grid-cols-1 gap-x-5 @2xl:grid-cols-2 @5xl:grid-cols-3',
-  GRID,
-] as const;
 /** As many columns as there are streets, up to four. */
 const STREET_COLUMNS = [
   '',
@@ -71,12 +63,6 @@ export function StoreDirectory({
     .sort((a, b) => formatters(locale).collator.compare(a.name, b.name));
   const found = filterSources(sources, filter);
   const streets = selectStreets(found, { contentLanguages, locale });
-  // One grid for the whole page: rows of one width keep one height.
-  const longest = Math.max(
-    0,
-    ...streets.flatMap(({ blocks }) => blocks.map((block) => block.sources.length)),
-  );
-  const grid = SOURCE_GRIDS[Math.min(longest, 4)] ?? GRID;
   return (
     <div className="flex flex-col gap-6">
       {sources.length < MIN_TO_FILTER ? null : (
@@ -142,7 +128,7 @@ export function StoreDirectory({
             )}
           >
             {streets.map((street) => (
-              <Street key={street.language ?? 'more'} street={street} grid={grid} />
+              <Street key={street.language ?? 'more'} street={street} />
             ))}
           </div>
         </div>
@@ -151,7 +137,7 @@ export function StoreDirectory({
   );
 }
 
-function Street({ street, grid }: { readonly street: StoreStreet; readonly grid: string }) {
+function Street({ street }: { readonly street: StoreStreet }) {
   const names = usePlaceNames();
   const headingId = useId();
   return (
@@ -164,7 +150,7 @@ function Street({ street, grid }: { readonly street: StoreStreet; readonly grid:
           {kind === null ? null : (
             <h3 className="pt-4 type-label text-muted-foreground">{names.kind(kind)}</h3>
           )}
-          <ul className={grid}>
+          <ul className={GRID}>
             {sources.map((source) => (
               <SourceRow key={source.id} source={source} />
             ))}
