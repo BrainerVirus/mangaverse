@@ -188,7 +188,7 @@ describe('MangaChapterList', () => {
       expect(onOpenChapter).toHaveBeenLastCalledWith('fr-1');
     });
 
-    it('When a read row is marked unread, Then every read release of it is', async () => {
+    it('When a read row is marked unread, Then it is marked once, for all its releases', async () => {
       const onSetChapterRead = vi.fn<(id: string, read: boolean) => Promise<void>>(async () => {});
       render(
         <MangaChapterList
@@ -202,12 +202,7 @@ describe('MangaChapterList', () => {
       const user = userEvent.setup();
       await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
       await user.click(await screen.findByRole('menuitem', { name: 'Mark unread' }));
-      await waitFor(() =>
-        expect(onSetChapterRead.mock.calls).toEqual([
-          ['en-1', false],
-          ['es-1', false],
-        ]),
-      );
+      await waitFor(() => expect(onSetChapterRead.mock.calls).toEqual([['en-1', false]]));
     });
 
     it('When only Spanish is shown, Then a chapter read in English is read, and can be unmarked', async () => {
@@ -226,7 +221,7 @@ describe('MangaChapterList', () => {
       const user = userEvent.setup();
       await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
       await user.click(await screen.findByRole('menuitem', { name: 'Mark unread' }));
-      await waitFor(() => expect(onSetChapterRead.mock.calls).toEqual([['en-1', false]]));
+      await waitFor(() => expect(onSetChapterRead.mock.calls).toEqual([['es-1', false]]));
     });
   });
 
@@ -382,6 +377,29 @@ describe('MangaChapterList', () => {
       );
       await user.click(await screen.findByRole('menuitem', { name: 'Retry' }));
       expect(onDownloadCommand.mock.calls).toEqual([['unsaved', 'retry']]);
+    });
+
+    it('When the other release failed, Then the sheet on a phone says both states', async () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query.includes('coarse'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      try {
+        const { user } = setup({
+          downloads: [saved, { ...saved, chapterId: toChapterId('unsaved'), status: 'failed' }],
+        });
+        await user.click(
+          screen.getByRole('button', { name: 'Download of chapter 1: Offline · Download failed' }),
+        );
+        expect(
+          await screen.findByText('Downloaded on this device · The download failed'),
+        ).toBeInTheDocument();
+      } finally {
+        window.matchMedia = original;
+      }
     });
 
     it('When both are saved, Then Remove removes both', async () => {

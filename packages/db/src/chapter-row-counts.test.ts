@@ -13,7 +13,11 @@ import {
   listLibraryRecentlyUpdated,
 } from './repositories/library.js';
 import { getLibraryChapterStats } from './repositories/library-activity.js';
-import { setChapterCompleted } from './repositories/read-state.js';
+import {
+  getChapterReadState,
+  markPreviousChaptersCompleted,
+  setChapterCompleted,
+} from './repositories/read-state.js';
 
 interface Release {
   readonly id: string;
@@ -143,5 +147,58 @@ describe('chapters counted once per number', () => {
     expect(await updated()).toBe(1);
     await title.read('en-3');
     expect(await updated()).toBe(0);
+  });
+
+  it('Given Mark previous read, When the open release is marked unread, Then the chapter is unread again', async () => {
+    const title = await setup(TWO_LANGUAGES);
+    await markPreviousChaptersCompleted(title.db, toChapterId('en-3'));
+    expect((await title.unread()).unread).toBe(1);
+
+    await setChapterCompleted(title.db, toChapterId('es-1'), false);
+    expect(await title.unread()).toEqual({ total: 3, unread: 2, stored: 2 });
+    for (const id of ['en-1', 'es-1', 'es-1b']) {
+      expect((await getChapterReadState(title.db, toChapterId(id)))?.progress.completed).toBe(
+        false,
+      );
+    }
+    expect((await getChapterReadState(title.db, toChapterId('en-2')))?.progress.completed).toBe(
+      true,
+    );
+  });
+
+  it('marks unread only the same chapter: another volume of the number, or an extra, stays read', async () => {
+    const title = await setup([
+      { id: 'v1', index: 1, language: 'en', volume: '1' },
+      { id: 'v2', index: 1, language: 'en', volume: '2' },
+      { id: 'v2-es', index: 1, language: 'es', volume: '2' },
+      { id: 'extra', index: 1, language: 'en', title: 'Extra' },
+    ]);
+    for (const id of ['v1', 'v2-es', 'extra']) await title.read(id);
+    await setChapterCompleted(title.db, toChapterId('v2'), false);
+    expect(await title.unread()).toEqual({ total: 3, unread: 1, stored: 1 });
+    expect((await getChapterReadState(title.db, toChapterId('v2-es')))?.progress.completed).toBe(
+      false,
+    );
+  });
+
+  it('Recently updated agrees with the badge on volumes and on the languages being read', async () => {
+    const updated = async (title: Awaited<ReturnType<typeof setup>>) =>
+      (await listLibraryRecentlyUpdated(title.db, { limit: 5 })).length;
+
+    // One chapter in two languages that disagree on its volume.
+    const volumes = await setup([
+      { id: 'en', index: 1, language: 'en', volume: '1' },
+      { id: 'es', index: 1, language: 'es', volume: '2' },
+    ]);
+    await volumes.read('en');
+    expect((await volumes.unread()).unread).toBe(0);
+    expect(await updated(volumes)).toBe(0);
+
+    const spanish = await setup(TWO_LANGUAGES);
+    spanish.chooseLanguages('es');
+    await spanish.read('es-1');
+    await spanish.read('es-2');
+    expect((await spanish.unread()).unread).toBe(0);
+    expect(await updated(spanish)).toBe(0);
   });
 });

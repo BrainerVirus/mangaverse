@@ -29,8 +29,6 @@ export interface ChapterRow {
   readonly languages: readonly string[];
   /** Read once any saved release is, whatever languages are being shown. */
   readonly isRead: boolean;
-  /** The releases that were read, listed or not: unmarking the row unmarks each of them. */
-  readonly readIds: readonly ChapterId[];
   /** Every download of the listed releases, the one the row shows first. */
   readonly downloads: readonly ChapterDownloadState[];
 }
@@ -148,17 +146,13 @@ export function chapterRows(
             normalizeChapterLanguage(entry.language) !==
             normalizeChapterLanguage(chapter!.language),
         );
-    const readIds = group
-      .filter((release) => started.get(release.id) === true)
-      .map((release) => release.id);
     return {
       key,
       chapter: chapter!,
       releases,
       others: otherReleases(chapter!, alternates),
       languages: tags,
-      isRead: readIds.length > 0,
-      readIds,
+      isRead: group.some((release) => started.get(release.id) === true),
       downloads: releases
         .flatMap((release) => downloadOf.get(release.id) ?? [])
         .sort(

@@ -620,7 +620,9 @@ function ChapterDownloadButton({
           'Button on a chapter row with a saved or stopped download, and the title of its menu: chapter number, then the state, such as "Offline" or "Download failed".',
         message: `Download of chapter ${chapter.index}: ${status}`,
       })}
-      description={presentation.title}
+      description={
+        beside === undefined ? presentation.title : `${presentation.title} · ${beside.title}`
+      }
       onAction={(command) => send(command as DownloadCommand)}
       trigger={
         <Button
@@ -1164,19 +1166,6 @@ function downloadsWithProgress(
   );
 }
 
-/**
- * A row is read when any of its releases is, so unmarking it unmarks each of those. One at a time:
- * each write recounts the title's unread chapters.
- */
-async function markReleasesUnread(
-  [release, ...rest]: readonly ChapterId[],
-  setRead: (chapterId: ChapterId, read: boolean) => Promise<void> | void,
-): Promise<void> {
-  if (release === undefined) return;
-  await setRead(release, false);
-  return markReleasesUnread(rest, setRead);
-}
-
 /** Moves focus to a row by its place in the list, mounting it first when it is out of the window. */
 function useRowFocus({
   containerRef,
@@ -1417,14 +1406,6 @@ function LocalizedMangaChapterList({
     for (const { chapterId, command } of targets) onDownloadCommand(chapterId, command);
   }
 
-  const setRowRead =
-    onSetChapterRead === undefined
-      ? undefined
-      : (chapterId: ChapterId, read: boolean) =>
-          read
-            ? onSetChapterRead(chapterId, true)
-            : markReleasesUnread(rowOf.get(chapterId)?.readIds ?? [], onSetChapterRead);
-
   const totalCount =
     language?.selection.kind === 'all'
       ? allRows.length
@@ -1503,7 +1484,7 @@ function LocalizedMangaChapterList({
           isDownloadPending={isDownloadPending}
           onFocusRow={focusRow}
           onOpenChapter={onOpenChapter}
-          onSetChapterRead={setRowRead}
+          onSetChapterRead={onSetChapterRead}
           onMarkPreviousRead={onMarkPreviousRead}
           onDownloadCommand={onDownloadCommand}
           run={run}

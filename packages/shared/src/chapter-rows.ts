@@ -27,17 +27,25 @@ export function isNumberedChapter(title: string, index: number): boolean {
   return Number(chapterTitleParts(title).number) === index;
 }
 
+/** What decides which row a chapter belongs to. */
+export type ChapterRowIdentity = Pick<
+  Chapter,
+  'id' | 'title' | 'index' | 'volume' | 'language' | 'providerMappingId'
+>;
+
 /** A chapter's place in its source, whatever its language or release. */
-export function chapterNumberKey(chapter: Chapter): string {
+export function chapterNumberKey(chapter: ChapterRowIdentity): string {
   return `${chapter.providerMappingId ?? ''}#${chapter.index}`;
 }
 
 /**
  * The key that puts every language and release of one chapter together. `chapters` is every saved
  * chapter of the title: volumes tell a number apart only when one language has it in several.
- * `@app/db` counts by the same rule in SQL (`chapterRowGroups`); change both together.
+ * `@app/db` applies the same rule in SQL (`library-unread.ts`); change both together.
  */
-export function chapterRowKeyer(chapters: readonly Chapter[]): (chapter: Chapter) => string {
+export function chapterRowKeyer(
+  chapters: readonly ChapterRowIdentity[],
+): (chapter: ChapterRowIdentity) => string {
   const volumes = new Map<string, Set<string>>();
   for (const chapter of chapters) {
     if (chapter.volume === undefined) continue;

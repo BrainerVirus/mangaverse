@@ -1,4 +1,5 @@
 import { eq, inArray, sql, type SQL } from 'drizzle-orm';
+import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { MangaId, ProviderMappingId } from '@app/shared';
 import type { AppDrizzleDb } from './adapter.js';
 import { readIdChunks } from './read-id-chunks.js';
@@ -41,6 +42,28 @@ const named = (name: string) => sql.raw(name);
 const isNumbered = named(CHAPTER_NUMBERED_SQL_FUNCTION);
 const isChosen = named(CHAPTER_LANGUAGE_SQL_FUNCTION);
 
+type SqlOperand = SQL | AnySQLiteColumn;
+
+/** Whether a chapter's language is one the joined title is read in. */
+export function isInTitleLanguages(language: SqlOperand): SQL {
+  return sql`CASE WHEN ${mangaIdentities.chapterSelectionJson} IS NULL THEN 1
+    ELSE ${isChosen}(${mangaIdentities.chapterSelectionJson}, ${language}) END`;
+}
+
+/** Whether one language has this number in several volumes, so the volume tells chapters apart. */
+function restartsPerVolume(mangaId: SqlOperand, mappingId: SqlOperand, index: SqlOperand): SQL {
+  return sql`EXISTS (
+    SELECT 1 FROM chapters a JOIN chapters b
+      ON b.manga_id = a.manga_id AND b.chapter_index = a.chapter_index
+      AND b.provider_mapping_id = a.provider_mapping_id
+      AND b.language = a.language
+      AND nullif(b.volume, '') <> nullif(a.volume, '')
+    WHERE a.manga_id = ${mangaId}
+      AND a.chapter_index = ${index}
+      AND a.provider_mapping_id = ${mappingId}
+  )`;
+}
+
 /**
  * `chapterRowKeyer` from `@app/shared` in SQL, so a page never reads a title's chapters into the
  * process; change both together. A chapter counts when one of its releases is in a chosen
@@ -70,21 +93,11 @@ function chapterRowGroups(db: AppDrizzleDb, mangaIds: readonly string[]): Chapte
               WHEN NOT ${isNumbered}(${chapters.title}, ${chapters.chapterIndex})
                 THEN 'id:' || ${chapters.id}
               WHEN min(${volume}) OVER ${sameNumber} <> max(${volume}) OVER ${sameNumber}
-                AND EXISTS (
-                  SELECT 1 FROM chapters a JOIN chapters b
-                    ON b.manga_id = a.manga_id AND b.chapter_index = a.chapter_index
-                    AND b.provider_mapping_id = a.provider_mapping_id
-                    AND b.language = a.language
-                    AND nullif(b.volume, '') <> nullif(a.volume, '')
-                  WHERE a.manga_id = ${chapters.mangaId}
-                    AND a.chapter_index = ${chapters.chapterIndex}
-                    AND a.provider_mapping_id = ${chapters.providerMappingId}
-                ) THEN 'volume:' || coalesce(${volume}, '')
+                AND ${restartsPerVolume(chapters.mangaId, chapters.providerMappingId, chapters.chapterIndex)}
+                THEN 'volume:' || coalesce(${volume}, '')
               ELSE ''
             END AS row_key,
-            CASE WHEN ${mangaIdentities.chapterSelectionJson} IS NULL THEN 1
-              ELSE ${isChosen}(${mangaIdentities.chapterSelectionJson}, ${chapters.language})
-            END AS chosen,
+            ${isInTitleLanguages(chapters.language)} AS chosen,
             coalesce(${chapterReadState.completed}, 0) AS is_read,
             coalesce(${downloads.status} IN ('complete', 'partial'), 0) AS saved,
             coalesce(${downloads.status} NOT IN
@@ -228,8 +241,8 @@ export function countOfflineChapters(
 }
 
 /**
- * Whether the joined chapter `c` is unread in every release, as one `EXISTS` can tell: no other
- * release with its number was read. Volumes that differ are taken for different chapters.
+ * Whether the chapter aliased `c` is unread by the rule `chapterRowGroups` counts with: no release
+ * with its row key was read. For a query that must stop at the first unread chapter.
  */
 export function unreadInEveryRelease(): SQL {
   return sql`NOT EXISTS (
@@ -240,9 +253,13 @@ export function unreadInEveryRelease(): SQL {
       AND other.chapter_index = c.chapter_index
       AND other.provider_mapping_id = c.provider_mapping_id
       AND (other.id = c.id OR (
-        coalesce(other.volume = c.volume, 1)
-        AND ${isNumbered}(other.title, other.chapter_index)
+        ${isNumbered}(other.title, other.chapter_index)
         AND ${isNumbered}(c.title, c.chapter_index)
+        AND (coalesce(other.volume, '') = coalesce(c.volume, '') OR NOT ${restartsPerVolume(
+          sql`c.manga_id`,
+          sql`c.provider_mapping_id`,
+          sql`c.chapter_index`,
+        )})
       ))
   )`;
 }

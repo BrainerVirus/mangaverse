@@ -69,7 +69,7 @@ describe('chapterRows', () => {
       languages: ['es'],
       readStates: [started('en-1', true)],
     });
-    expect(row).toMatchObject({ chapter: { id: 'es-1' }, isRead: true, readIds: ['en-1'] });
+    expect(row).toMatchObject({ chapter: { id: 'es-1' }, isRead: true });
   });
 
   it.each([
