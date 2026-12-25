@@ -826,7 +826,8 @@ function CardFrame({
         data-manga-card
         data-density={density}
         className={cn(
-          'group relative w-full',
+          // Isolated: the heart and menu stack over this card's cover, never over floating bars.
+          'group relative isolate w-full',
           density === 'line' && 'flex',
           // The slot sets a framed cover's height: WebKit adds the frame to an aspect ratio.
           density === 'cover' ? 'cover-frame h-full' : density !== 'line' && 'aspect-2/3',
