@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import type { MessageDescriptor } from '@lingui/core';
-import { cn, Skeleton } from '@app/design-system';
+import { Button, cn, Skeleton } from '@app/design-system';
 import type { MangaId, MangaIdentity } from '@app/shared';
 import { discoverShape, hasSeeAllButton, GENRES_ID, sectionSpace } from './discover-shapes.js';
 import { ResultCard } from './ResultCard.js';
@@ -117,16 +117,25 @@ export function DiscoverShapedHeading({
 
 /** The heading's own text as a bar, so a title that wraps already takes its two lines. */
 export function DiscoverShapedHeadingSkeleton({ sectionId }: { readonly sectionId: string }) {
-  const { i18n } = useLingui();
+  const { i18n, t } = useLingui();
   const descriptor = SHAPED_TITLES[sectionId];
   if (descriptor === undefined) return null;
+  const linked = hasSeeAllButton(sectionId);
   return (
-    <div className={cn('flex items-center', hasSeeAllButton(sectionId) && 'min-h-11')}>
+    <div className={cn('flex items-center justify-between gap-2', linked && 'min-h-11')}>
       <span className="type-shelf min-w-0 animate-pulse wrap-anywhere motion-reduce:animate-none">
         <span className="rounded-control box-decoration-clone bg-muted text-transparent">
           {i18n._(descriptor)}
         </span>
       </span>
+      {/* The room its "See all" will take, so the title wraps the same. */}
+      {linked ? (
+        <div aria-hidden="true" className="invisible -me-2 flex shrink-0">
+          <Button type="button" variant="ghost" size="sm" tabIndex={-1}>
+            {t({ id: 'discover.seeAll', message: 'See all' })}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -324,18 +324,18 @@ function DiscoverSectionHeading({
 }) {
   const { t } = useLingui();
   const shape = discoverShape(section.id);
-  const seeAll =
-    onSeeAll === undefined ? null : (
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        data-testid={`discover-section-${section.id}-see-all`}
-        onClick={onSeeAll}
-      >
-        {t({ id: 'discover.seeAll', message: 'See all' })}
-      </Button>
-    );
+  const button = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      data-testid={onSeeAll && `discover-section-${section.id}-see-all`}
+      onClick={onSeeAll}
+    >
+      {t({ id: 'discover.seeAll', message: 'See all' })}
+    </Button>
+  );
+  const seeAll = onSeeAll === undefined ? null : button;
   if (shape !== 'rail') {
     return (
       <DiscoverShapedHeading
@@ -343,7 +343,12 @@ function DiscoverSectionHeading({
         onSeeAll={onSeeAll}
         // The text, not the button's padding, lines up with the rows under it.
         action={
-          hasSeeAllButton(section.id) ? <div className="-me-2 flex shrink-0">{seeAll}</div> : null
+          hasSeeAllButton(section.id) ? (
+            // Held while loading, so a long title wraps the same before and after.
+            <div className={cn('-me-2 flex shrink-0', onSeeAll === undefined && 'invisible')}>
+              {button}
+            </div>
+          ) : null
         }
       />
     );
