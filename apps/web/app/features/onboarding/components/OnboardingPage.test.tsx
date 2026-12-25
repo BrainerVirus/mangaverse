@@ -10,7 +10,14 @@ import { getDefaultThemeSettings, MANGA_THEME_IDS, getThemePreset } from '@/feat
 import { languageOptionsFor } from '@/lib/language-options.js';
 import { setInAppReducedMotionPreference } from '@app/design-system/motion';
 
-import { OnboardingPage, type OnboardingPageProps } from './OnboardingPage.js';
+import {
+  OnboardingPage,
+  type OnboardingPageProps,
+  type OnboardingTarget,
+} from './OnboardingPage.js';
+
+const gate = vi.hoisted(() => ({ isOn: false }));
+vi.mock('@/lib/store-gate.js', () => ({ isStoreOn: () => gate.isOn }));
 import { getDefaultOnboardingState } from '../onboarding-state.js';
 import type { OnboardingState, OnboardingStepId } from '../types.js';
 
@@ -26,7 +33,7 @@ const baseProps: OnboardingPageProps = {
   onReaderSettingsChange: vi.fn<(patch: Partial<ReaderSettings>) => void>(),
   onBack: vi.fn<() => void>(),
   onNext: vi.fn<() => void>(),
-  onFinish: vi.fn<(target: '/library' | '/discover') => void>(),
+  onFinish: vi.fn<(target: OnboardingTarget) => void>(),
 };
 
 function stateAt(currentStep: OnboardingStepId): OnboardingState {
@@ -605,7 +612,7 @@ describe('OnboardingPage', () => {
 
     it('summarizes the setup, shows the pet and tap zones, and finishes to either target', async () => {
       const user = userEvent.setup();
-      const onFinish = vi.fn<(target: '/library' | '/discover') => void>();
+      const onFinish = vi.fn<(target: OnboardingTarget) => void>();
       const onEditStep = vi.fn<(step: OnboardingStepId) => void>();
       render(
         <OnboardingPage
@@ -639,6 +646,34 @@ describe('OnboardingPage', () => {
       expect(onFinish).toHaveBeenCalledWith('/discover');
       await user.click(screen.getByRole('button', { name: 'Edit Theme' }));
       expect(onEditStep).toHaveBeenCalledWith('appearance');
+    });
+  });
+
+  describe('With the store', () => {
+    beforeEach(() => {
+      gate.isOn = true;
+    });
+    afterEach(() => {
+      gate.isOn = false;
+    });
+
+    it('points to the store and offers no install of its own, on desktop too', () => {
+      render(<OnboardingPage {...baseProps} state={stateAt('sources')} isDesktop />);
+      expect(screen.getByText('There are more in the store')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Add a community source…' })).toBeNull();
+    });
+
+    it('ends in the store when the reader asks for it', async () => {
+      const onFinish = vi.fn<(target: OnboardingTarget) => void>();
+      render(
+        <OnboardingPage
+          {...baseProps}
+          state={{ ...stateAt('ready'), completedSteps: [] }}
+          onFinish={onFinish}
+        />,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Find more sources in the store' }));
+      expect(onFinish).toHaveBeenCalledExactlyOnceWith('/extensions');
     });
   });
 

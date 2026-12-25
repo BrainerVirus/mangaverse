@@ -8,9 +8,12 @@ import {
   Puzzle,
   Search,
   Settings,
+  Store,
   Zap,
   type LucideIcon,
 } from 'lucide-react';
+
+import { isStoreOn, sourcesPlaceName } from '@/lib/store-gate.js';
 
 export interface NavItem {
   readonly label: MessageDescriptor;
@@ -46,9 +49,9 @@ const search = {
   shortcut: ['/'],
 } as const;
 const extensions = {
-  label: msg({ id: 'settings.nav.extensions', message: 'Extensions' }),
+  label: sourcesPlaceName(),
   to: '/extensions',
-  icon: Puzzle,
+  icon: isStoreOn() ? Store : Puzzle,
 } as const;
 const settings = {
   label: msg({ id: 'settings.hub', message: 'Settings' }),
@@ -71,8 +74,13 @@ export const sidebarNavGroups: readonly NavGroup[] = [
   },
 ];
 
-/** Mobile bottom bar tabs. */
-export const mobileTabs: readonly NavItem[] = [discover, library, search, settings];
+/** Mobile bottom bar tabs. The store has one, and Settings then opens the "More" sheet's list. */
+export const mobileTabs: readonly NavItem[] = [
+  discover,
+  library,
+  search,
+  isStoreOn() ? extensions : settings,
+];
 
 export const themeEditorItem: NavItem = {
   label: msg({ id: 'settings.nav.themeEditor', message: 'Theme editor' }),
@@ -82,7 +90,7 @@ export const themeEditorItem: NavItem = {
 
 /** Mobile "More" sheet: every route the bottom bar and the sidebar do not list. */
 export const mobileMoreItems: readonly NavItem[] = [
-  { ...extensions, icon: CubeIcon },
+  isStoreOn() ? settings : { ...extensions, icon: CubeIcon },
   { label: msg({ id: 'nav.backup', message: 'Backup' }), to: '/backup', icon: CloudIcon },
   {
     label: msg({ id: 'settings.nav.advanced', message: 'Advanced' }),

@@ -2644,8 +2644,7 @@ msgid "discover.backToDiscover"
 msgstr "탐색으로 돌아가기"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/SearchPage.tsx
+#: app/lib/store-gate.ts
 msgid "discover.browseProviders"
 msgstr "제공자 둘러보기"
 
@@ -12461,9 +12460,7 @@ msgid "settings.nav.diagnosticsHint"
 msgstr "상태 확인 및 문제 해결"
 
 #. js-lingui-explicit-id
-#: app/components/shell/CommandPalette.tsx
-#: app/components/shell/nav-items.ts
-#: app/features/settings/nav-sections.ts
+#: app/lib/store-gate.ts
 msgid "settings.nav.extensions"
 msgstr "확장 프로그램"
 
@@ -13030,13 +13027,13 @@ msgstr "더 많은 소스는 데스크톱 앱에서"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesEmptyBody"
-msgstr "계속 진행하고 나중에 확장에서 소스를 활성화하거나 추가할 수 있습니다."
+msgid "setup.sourcesEmptyTitle"
+msgstr "아직 활성화된 소스가 없습니다"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesEmptyTitle"
-msgstr "아직 활성화된 소스가 없습니다"
+msgid "setup.sourcesLater"
+msgstr "계속 진행하고 나중에 소스를 추가할 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13098,6 +13095,16 @@ msgstr "온보딩 단계"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.storeBody"
+msgstr "소스마다 상점이 하나씩 있고 언어별로 정리된 거리입니다. 마지막에 둘러볼 수 있습니다."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.storeTitle"
+msgstr "스토어에 더 있습니다"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.summary"
 msgstr "설정 요약"
 
@@ -13141,6 +13148,11 @@ msgstr "테마"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.title"
 msgstr "온보딩"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.visitStore"
+msgstr "스토어에서 소스 더 찾기"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13386,9 +13398,13 @@ msgstr "제공자 관리"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
-#: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.noAlternate"
 msgstr "설치되어 활성화된 다른 제공자가 없습니다. 확장에서 추가한 뒤 다른 소스를 선택하세요."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.onlySource"
+msgstr "설치되어 켜져 있는 다른 소스가 없습니다. 하나를 추가한 뒤 다른 소스를 선택하세요."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14388,6 +14404,16 @@ msgid "store.kind.webtoon"
 msgstr "웹툰"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+msgid "store.link.body"
+msgstr "이 링크는 MangaVerse에서 제공하지 않는 소스입니다. 설치되거나 변경된 것은 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+msgid "store.link.title"
+msgstr "이 소스는 스토어에 없습니다"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.loading"
@@ -14462,6 +14488,12 @@ msgstr "다시 연결되면 여기에 스토어가 열립니다."
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.offline.title"
 msgstr "오프라인 상태입니다"
+
+#. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+#: app/lib/store-gate.ts
+msgid "store.open"
+msgstr "스토어 열기"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
@@ -14790,6 +14822,7 @@ msgstr "{installed, plural, one {#곳 설치됨} other {#곳 설치됨}}"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
+#: app/lib/store-gate.ts
 msgid "store.title"
 msgstr "스토어"
 

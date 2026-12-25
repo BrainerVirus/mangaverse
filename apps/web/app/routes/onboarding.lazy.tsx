@@ -14,6 +14,7 @@ import {
   saveOnboardingState,
   type OnboardingState,
   type OnboardingStepId,
+  type OnboardingTarget,
 } from '@/features/onboarding/index.js';
 import {
   fetchAppSettings,
@@ -50,8 +51,8 @@ function OnboardingRoute() {
   const isDesktop = hasDesktopBridge();
   const [leaving, setLeaving] = useStateReducer((_previous: boolean, next: boolean) => next, false);
   const [finishTarget, setFinishTarget] = useStateReducer(
-    (_previous: '/library' | '/discover' | null, next: '/library' | '/discover' | null) => next,
-    null as '/library' | '/discover' | null,
+    (_previous: OnboardingTarget | null, next: OnboardingTarget | null) => next,
+    null as OnboardingTarget | null,
   );
   const [recipeOpen, setRecipeOpen] = useStateReducer(
     (_previous: boolean, next: boolean) => next,
@@ -212,7 +213,7 @@ function OnboardingRoute() {
     });
   };
 
-  const finishOnboarding = (target: '/library' | '/discover') => {
+  const finishOnboarding = (target: OnboardingTarget) => {
     const current = onboardingQuery.data;
     if (current === undefined) {
       return;
