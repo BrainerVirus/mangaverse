@@ -844,7 +844,7 @@ function CardFrame({
     <div
       data-manga-card
       data-density={density}
-      className="press-card rounded-box border-(length:--edge-width) border-edge bg-card shadow-sm hover:shadow-md focus-within:shadow-md"
+      className="press-card isolate rounded-box border-(length:--edge-width) border-edge bg-card shadow-sm hover:shadow-md focus-within:shadow-md"
     >
       <div
         className={cn(
