@@ -146,6 +146,22 @@ Supabase free gives 500 MB, and projects pause after a week of inactivity. A pau
 never affects local use. Chapter read state is the largest table, so measure bytes per user early and store
 it compactly if needed.
 
+### End-to-end encryption (in progress, #764)
+
+The owner decided on 2026-12-24 that account data must be readable only by its person. Until the encrypted
+store ships, S9 still describes what the server can read. The format is in `packages/db/src/sync/sealed/`;
+nothing uses it yet.
+
+- **Account key:** 32 random bytes. HKDF-SHA-256 derives the row key, the tag key and the write proof from
+  it. No key depends on a web address, a password or an email, so none of those can open or lose the data.
+- **Row:** version byte, 12-byte nonce, AES-256-GCM ciphertext and tag. The whole body is 256 B, 512 B or
+  1 KiB, doubling to 1 MiB. The account, key number, row tag, clock, device and deleted flag are
+  authenticated with it.
+- **Row tag:** HMAC-SHA-256 of collection, record key and field. A deletion seals those three names and no
+  value, because a tag cannot be turned back into its record.
+- **Key slots:** the account key wrapped by the recovery code or by a one-time secret between two devices.
+- **Recovery code:** 128 random bits and a 12-bit check, in seven groups of four. Never stored or emailed.
+
 ## Behavior
 
 - Given a user never signs in, When they use the app, Then no sync request is made and nothing is reduced.
