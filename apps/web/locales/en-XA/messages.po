@@ -14946,6 +14946,12 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr ""
+
+msgid "sync.cleanupFailed"
+msgstr ""
+
 msgid "sync.preview.body"
 msgstr ""
 

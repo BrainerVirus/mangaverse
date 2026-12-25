@@ -14946,6 +14946,12 @@ msgstr "another account"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "These rows will be added to {email}."
+
+msgid "sync.cleanupFailed"
+msgstr "Could not finish signing out. A sync key may still be on this device."
+
 msgid "sync.preview.body"
 msgstr "These rows will be added to {email}. Page images and reading history stay on this device. The project owner can read what syncs."
 

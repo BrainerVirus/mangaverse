@@ -14946,6 +14946,12 @@ msgstr "ein anderes Konto"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "Diese Zeilen werden zu {email} hinzugefügt."
+
+msgid "sync.cleanupFailed"
+msgstr "Die Abmeldung konnte nicht abgeschlossen werden. Auf diesem Gerät ist möglicherweise noch ein Synchronisierungsschlüssel gespeichert."
+
 msgid "sync.preview.body"
 msgstr "Diese Zeilen werden zu {email} hinzugefügt. Seitenbilder und Leseverlauf bleiben auf diesem Gerät. Der Projekteigentümer kann lesen, was synchronisiert wird."
 

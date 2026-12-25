@@ -14946,6 +14946,12 @@ msgstr "akun lain"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "Baris-baris ini akan ditambahkan ke {email}."
+
+msgid "sync.cleanupFailed"
+msgstr "Proses keluar gagal diselesaikan. Kunci sinkronisasi mungkin masih ada di perangkat ini."
+
 msgid "sync.preview.body"
 msgstr "Baris-baris ini akan ditambahkan ke {email}. Gambar halaman dan riwayat baca tetap di perangkat ini. Pemilik proyek dapat membaca apa yang disinkronkan."
 

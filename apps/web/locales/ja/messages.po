@@ -14946,6 +14946,12 @@ msgstr "別のアカウント"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "これらの行が {email} に追加されます。"
+
+msgid "sync.cleanupFailed"
+msgstr "ログアウトを完了できませんでした。このデバイスに同期キーが残っている可能性があります。"
+
 msgid "sync.preview.body"
 msgstr "これらの行が {email} に追加されます。ページ画像と閲覧履歴はこのデバイスに残ります。プロジェクト所有者は同期される内容を読めます。"
 
