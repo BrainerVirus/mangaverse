@@ -163,6 +163,7 @@ the server side in [`supabase/README.md`](../../supabase/README.md#encrypted-sto
 - **Recovery code:** 128 random bits and a 12-bit check, in seven groups of four. Never stored or emailed.
 - **Write proof:** the server keeps its hash and refuses changes and deletions without it. A sign-in alone can
   only start over, which keeps the old copy for 7 days for any device that still has the key.
+- **Devices:** the server no longer keeps their names or platforms, and knows the day each was last seen.
 
 ## Behavior
 
