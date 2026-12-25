@@ -20,6 +20,10 @@
       "types": "./dist/core/host-version.d.ts",
       "default": "./dist/core/host-version.js"
     },
+    "./core/install-policy": {
+      "types": "./dist/core/install-policy.d.ts",
+      "default": "./dist/core/install-policy.js"
+    },
     "./mangadex": {
       "types": "./dist/mangadex/index.d.ts",
       "default": "./dist/mangadex/index.js"
@@ -27,6 +31,10 @@
     "./mangadex/manifest": {
       "types": "./dist/mangadex/manifest.d.ts",
       "default": "./dist/mangadex/manifest.js"
+    },
+    "./recipe-host": {
+      "types": "./dist/recipe-host.d.ts",
+      "default": "./dist/recipe-host.js"
     }
   },
   "scripts": {

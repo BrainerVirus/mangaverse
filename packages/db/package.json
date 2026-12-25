@@ -16,6 +16,10 @@
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
     },
+    "./browser/worker": {
+      "types": "./dist/browser-worker.d.ts",
+      "default": "./dist/browser-worker.js"
+    },
     "./auth": {
       "types": "./dist/sync/auth.d.ts",
       "default": "./dist/sync/auth.js"
