@@ -25,8 +25,10 @@ const reactCompiler = reactCompilerPreset({
 reactCompiler.rolldown.applyToEnvironmentHook = () => true;
 
 // The Electron target is a static client shell served from the app:// protocol
-// (dist/static-shell/public). The web deployment stays SSR on Nitro (.output).
+// (dist/static-shell/public). The web deployment can also emit that static shell
+// (`MANGAVERSE_WEB_STATIC=1`) or stay SSR on Nitro (.output).
 const staticShell = process.env.MANGAVERSE_STATIC_SHELL === '1';
+const desktopShell = staticShell && process.env.MANGAVERSE_WEB_STATIC !== '1';
 
 // The release version lives in the desktop package: tags match it and nightly.yml rewrites it.
 const { version: appVersion } = JSON.parse(
@@ -86,7 +88,7 @@ export default defineConfig({
     : { environments: { client: { build: { target: 'baseline-widely-available' } } } }),
   define: {
     // Off in the stable site, where the bundler then drops the developer tools altogether.
-    'import.meta.env.DEVELOPER_TOOLS': JSON.stringify(staticShell || channel === 'nightly'),
+    'import.meta.env.DEVELOPER_TOOLS': JSON.stringify(desktopShell || channel === 'nightly'),
     __MANGAVERSE_APP_VERSION__: JSON.stringify(appVersion),
     // The prefix lets check-deploy-config.mjs find it in the built output.
     __MANGAVERSE_CHANNEL__: JSON.stringify(`mangaverse-channel:${channel}`),
