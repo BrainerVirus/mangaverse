@@ -1,7 +1,7 @@
 # Source catalogue
 
 The signed list of sources the provider store shows (#788). Code: `packages/extensions/src/core/catalog`.
-The app downloads and saves it and installed sources follow it, but no screen shows it yet. While `public-keys.ts` lists no key for a channel, every catalogue of that channel is
+The app downloads and saves it, installed sources follow it, and the Store screen at `/extensions` shows it. While `public-keys.ts` lists no key for a channel, every catalogue of that channel is
 refused.
 
 ## Signing

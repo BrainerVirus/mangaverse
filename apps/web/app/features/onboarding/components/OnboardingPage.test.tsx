@@ -548,7 +548,7 @@ describe('OnboardingPage', () => {
   });
 
   describe('Sources', () => {
-    it('shows MangaDex as Ready/Built in and a desktop info note instead of an install button on web', () => {
+    it('shows MangaDex as Ready/Built in and points to the store for more sources', () => {
       render(
         <OnboardingPage
           {...baseProps}
@@ -560,9 +560,7 @@ describe('OnboardingPage', () => {
       expect(screen.getByText(/Built in/)).toBeInTheDocument();
       expect(screen.getAllByText('Ready').length).toBeGreaterThan(0);
       expect(screen.queryByRole('button', { name: 'Add a community source…' })).toBeNull();
-      expect(
-        screen.getByText(/Community sources are available in the desktop app/),
-      ).toBeInTheDocument();
+      expect(screen.getByText('There are more in the store')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
     });
 

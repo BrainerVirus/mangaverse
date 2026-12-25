@@ -49,7 +49,7 @@ describe('/extensions', () => {
     expect(opened({ source: 'kumo' })).toBe('store kumo');
   });
 
-  it("keeps the old install links and the settings of a source", () => {
+  it('keeps the old install links and the settings of a source', () => {
     for (const search of [{ install: true }, { recipe: true }, { key: true }, { reinstall: 'x' }]) {
       expect(opened(search)).toBe('classic page');
       cleanup();

@@ -74,12 +74,7 @@ export const sidebarNavGroups: readonly NavGroup[] = [
 ];
 
 /** Mobile bottom bar tabs. The store has one, and Settings then opens the "More" sheet's list. */
-export const mobileTabs: readonly NavItem[] = [
-  discover,
-  library,
-  search,
-  extensions,
-];
+export const mobileTabs: readonly NavItem[] = [discover, library, search, extensions];
 
 export const themeEditorItem: NavItem = {
   label: msg({ id: 'settings.nav.themeEditor', message: 'Theme editor' }),

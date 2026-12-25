@@ -83,13 +83,11 @@ export interface OnboardingPageProps {
   readonly isLoading: boolean;
   readonly isError: boolean;
   readonly isSaving?: boolean;
-  /** True in the desktop app, where community recipes can be installed over the wizard. */
   onThemeChange: (next: ThemeSettings) => void;
   onAppSettingsChange: (next: AppSettings) => void;
   onReaderSettingsChange: (patch: Partial<ReaderSettings>) => void;
   onBack: () => void;
   onNext: () => void;
-  /** Desktop: opens the recipe install dialog without leaving the wizard. */
   /** Ready summary: jump back to a step to edit it. */
   onEditStep?: ((step: OnboardingStepId) => void) | undefined;
   /** Ready: persist completion (flushed) then navigate to the target with replace. */
@@ -721,18 +719,18 @@ function SourcesStep({
         </div>
       )}
 
-        <Alert>
-          <Store aria-hidden="true" />
-          <AlertTitle>
-            {t({ id: 'setup.storeTitle', message: `There are more in the store` })}
-          </AlertTitle>
-          <AlertDescription>
-            {t({
-              id: 'setup.storeBody',
-              message: `It is a street of shops, one for each source, sorted by language. You can visit it at the end.`,
-            })}
-          </AlertDescription>
-        </Alert>
+      <Alert>
+        <Store aria-hidden="true" />
+        <AlertTitle>
+          {t({ id: 'setup.storeTitle', message: `There are more in the store` })}
+        </AlertTitle>
+        <AlertDescription>
+          {t({
+            id: 'setup.storeBody',
+            message: `It is a street of shops, one for each source, sorted by language. You can visit it at the end.`,
+          })}
+        </AlertDescription>
+      </Alert>
     </>
   );
 }
@@ -1237,10 +1235,7 @@ function LocalizedOnboardingPage({
               />
             ) : null}
             {!isLoadingView && currentStep === 'sources' ? (
-              <SourcesStep
-                headingRef={headingRef}
-                installedSources={installedSources}
-              />
+              <SourcesStep headingRef={headingRef} installedSources={installedSources} />
             ) : null}
             {!isLoadingView &&
             currentStep === 'ready' &&

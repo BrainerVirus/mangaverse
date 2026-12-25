@@ -256,7 +256,7 @@ it('resolves stable label objects per locale and switches them when the catalog 
     'Instala un proveedor para empezar a descubrir y leer manga.',
   );
   const spanishDetail = captured.detail.at(-1) as typeof englishDetail;
-  expect(spanishDetail.backToExtensions).toBe('Volver a extensiones');
+  expect(spanishDetail.backToExtensions).toBe('Volver a la tienda');
   expect(spanishDetail.affectedTitlesTitle).toBe('Títulos afectados');
   expect(spanishDetail.affectedTitlesCount(1)).toBe('1 título de la biblioteca usa este proveedor');
   expect(spanishDetail.affectedTitlesCount(2)).toBe(

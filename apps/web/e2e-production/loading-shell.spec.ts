@@ -83,7 +83,7 @@ test('Given the local database is slow, When /library loads, Then only the neutr
   await expect(page.locator('[data-library-card]')).toHaveCount(0);
   await expect(page.locator('[data-library-loading]')).toHaveCount(0);
   await expect(page.getByText('0 titles')).toHaveCount(0);
-  await expect(page.getByText('Browse providers')).toHaveCount(0);
+  await expect(page.getByText('Open the store')).toHaveCount(0);
   await shot(page, 'library.gate-pending');
   const pendingShifts = sumShifts(await readShifts(page));
 

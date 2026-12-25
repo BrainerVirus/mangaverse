@@ -942,7 +942,7 @@ describe('DiscoverPage failure surfaces', () => {
     });
 
     // EmptyState fades in with GSAP; jsdom keeps it invisible until the animation runs.
-    expect(screen.getByText('Browse providers').closest('button')).not.toBeNull();
+    expect(screen.getByText('Open the store').closest('button')).not.toBeNull();
   });
 
   it('Given a failed first expanded page, Then Back and Retry stay visible', () => {
@@ -1252,7 +1252,7 @@ describe('DiscoverPage branch coverage', () => {
       selectedProviderId: null,
       showProviderHint: true,
     });
-    expect(screen.queryByRole('button', { name: 'Browse providers' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open the store' })).toBeNull();
     unmount2();
 
     renderPage({

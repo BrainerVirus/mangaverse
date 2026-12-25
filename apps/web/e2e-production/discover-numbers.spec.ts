@@ -4,7 +4,14 @@ import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 
 import { worstContrast } from './contrast.js';
-import { fixturesDir, goToSettings, grayscalePng, switchToSpanish, test, waitForPingQuiet } from './helpers.js';
+import {
+  fixturesDir,
+  goToSettings,
+  grayscalePng,
+  switchToSpanish,
+  test,
+  waitForPingQuiet,
+} from './helpers.js';
 import { observeLayoutShift, readShifts } from './loading-shift.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
