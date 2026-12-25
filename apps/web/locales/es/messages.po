@@ -6656,6 +6656,66 @@ msgid "feedback.undo"
 msgstr "Deshacer"
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.accept"
+msgstr "Entrar"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.checking"
+msgstr "Abriendo tu invitación"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.failed"
+msgstr "No ha funcionado. Revisa tu conexión e inténtalo de nuevo."
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.for"
+msgstr "Invitación para <0>{email}</0>"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.body"
+msgstr "Ya se usó o caducó. Si tienes cuenta, entra con tu correo. Si no, pide otra invitación."
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.eyebrow"
+msgstr "Invitación"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.signIn"
+msgstr "Entrar con mi correo"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.title"
+msgstr "Este enlace ya no sirve"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.hint"
+msgstr "Sirve una vez. Caduca el {expires}."
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.title"
+msgstr "Te han invitado a MangaVerse"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.unavailable.body"
+msgstr "Revisa tu conexión e inténtalo de nuevo. Tu enlace sigue sirviendo."
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.unavailable.title"
+msgstr "No se abrió tu invitación"
+
+#. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/routes/advanced.lazy.tsx
 msgid "invites.description"
@@ -6979,6 +7039,7 @@ msgid "landing.inviteBadge"
 msgstr "Vista previa solo por invitación"
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/sync/components/SignInGate.tsx
 msgid "landing.openFailed"
 msgstr "No se pudo abrir tu biblioteca para iniciar sesión."
@@ -6999,6 +7060,7 @@ msgid "landing.promise"
 msgstr "Un lector tranquilo y local-first para manga, cómics y webtoons. Inicia sesión para sincronizar o empieza a leer sin más."
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/sync/components/SignInGate.tsx
 msgid "landing.retry"
 msgstr "Reintentar"
@@ -13460,6 +13522,7 @@ msgstr "No se pudo copiar"
 #: app/components/LocalizedStates.tsx
 #: app/components/StatusPages.tsx
 #: app/features/extensions/extensions-labels.ts
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/reader/reader-labels.ts
@@ -13533,36 +13596,6 @@ msgstr "Hanko-kun con el sello «Caducado»"
 #: app/lib/status-art-labels.ts
 msgid "status.hanko.notfound"
 msgstr "Hanko-kun con el sello 404, mirando alrededor"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.code"
-msgstr "Enviarme un código"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.description"
-msgstr "Los enlaces de invitación duran 7 días. Pide uno nuevo o inicia sesión con un código enviado a tu correo."
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.eyebrow"
-msgstr "Inicio de sesión"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.local"
-msgstr "Continuar sin cuenta"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.otherEmail"
-msgstr "Usar otro correo"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.title"
-msgstr "Este enlace de invitación ha caducado"
 
 #. js-lingui-explicit-id
 #: app/lib/status-art-labels.ts

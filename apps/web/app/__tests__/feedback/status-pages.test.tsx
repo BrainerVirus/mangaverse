@@ -9,12 +9,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import {
-  InviteExpiredPage,
-  NotFoundPage,
-  RootErrorPage,
-  RouteErrorPage,
-} from '../../components/StatusPages.js';
+import { NotFoundPage, RootErrorPage, RouteErrorPage } from '../../components/StatusPages.js';
 
 const link = (name: string) =>
   [...document.querySelectorAll('a')].find((anchor) => anchor.textContent === name);
@@ -274,38 +269,5 @@ describe('status pages', () => {
     expect(document.body.textContent).not.toContain('internal.db.handle');
     vi.unstubAllGlobals();
     consoleError.mockRestore();
-  });
-});
-
-describe('expired invite page', () => {
-  afterEach(() => {
-    document.body.innerHTML = '';
-  });
-
-  it('Given an expired invite, Then a chromeless worried pet page offers sign-in or local entry', async () => {
-    const host = document.body.appendChild(document.createElement('div'));
-    const root = createRootRoute({ component: InviteExpiredPage });
-    const router = createRouter({
-      routeTree: root.addChildren([]),
-      history: createMemoryHistory({ initialEntries: ['/'] }),
-    });
-    await act(async () => {
-      createRoot(host).render(<RouterProvider router={router as never} />);
-      await router.load();
-    });
-
-    expect(document.querySelector('[data-testid="shell"]')).toBeNull();
-    expect(document.querySelectorAll('h1')).toHaveLength(1);
-    expect(document.activeElement).toBe(document.querySelector('h1'));
-    expect(document.querySelector('h1')?.textContent).toBe('This invite link has expired');
-    const pet = document.querySelector('svg[data-slot="theme-pet"]');
-    expect(pet).toHaveAttribute('data-scene', 'invite');
-    expect(pet).toHaveAttribute('role', 'img');
-    expect(pet?.getAttribute('aria-label')).toMatch(/expired/);
-    expect(document.querySelector('output[data-slot="status-page-copy"]')).not.toBeNull();
-    expect(document.querySelector('[role="alert"]')).toBeNull();
-    expect(link('Email me a code')?.getAttribute('href')).toBe('/?signIn=true');
-    expect(link('Use a different email')?.getAttribute('href')).toBe('/?signIn=true');
-    expect(link('Continue without an account')?.getAttribute('href')).toBe('/onboarding');
   });
 });

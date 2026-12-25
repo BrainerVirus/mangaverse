@@ -1,7 +1,7 @@
 import { eq, max } from 'drizzle-orm';
 import type { AppDrizzleDb } from '../adapter.js';
 import { syncAcked, syncOutbox, syncPending, syncSettingState, syncState } from '../schema.js';
-import type { AuthResult, SignedInAuth, SyncAuthSession } from './auth.js';
+import type { AuthResult, SignedInAuth, SignInProof, SyncAuthSession } from './auth.js';
 import { clearSyncSession, getSyncSession } from './local-state.js';
 
 /**
@@ -21,7 +21,7 @@ export interface AuthSessionStore {
   save(subject: string, id: string, refresh: string): Promise<boolean>;
   clear(subject: string, id: string): Promise<void>;
   revoke?(session: SyncAuthSession): Promise<void>;
-  verify?(input: { email: string; code: string }): Promise<AuthResult<SignedInAuth>>;
+  verify?(input: SignInProof): Promise<AuthResult<SignedInAuth>>;
   refresh?(session: SyncAuthSession): Promise<AuthResult<SyncAuthSession>>;
 }
 

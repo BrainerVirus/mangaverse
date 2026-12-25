@@ -438,7 +438,20 @@ describe('beginSyncSignIn', () => {
     const { db } = await createSqlJsHarness();
     expect(
       await beginSyncSignIn(db, service.config, { email: 'a@example.test', code: 'bad' }),
-    ).toEqual({ kind: 'error', message: expect.stringContaining('not valid') });
+    ).toEqual({
+      kind: 'error',
+      code: 'invalid-code',
+      message: expect.stringContaining('not valid'),
+    });
+  });
+
+  it('refuses an invite link where no broker can exchange it', async () => {
+    const service = fakeService();
+    const { db } = await createSqlJsHarness();
+    expect(await beginSyncSignIn(db, service.config, { invite: 'token' })).toMatchObject({
+      kind: 'error',
+      code: 'server-error',
+    });
   });
 
   it('retires a previous pending preview through revoke when it has no slot', async () => {

@@ -151,7 +151,7 @@ test("the owner invites, lists, disables, enables and removes an account", async
 
   const invited = await owner({ action: "invite", email: "Friend@Example.test" });
   assert.equal(invited.status, 200);
-  assert.equal(invited.body.codeRequest, "sent");
+  assert.equal(invited.body.link.email, "not_configured");
   const { userId } = invited.body;
   assert.equal(backend.markers.has(userId), true);
 
@@ -231,10 +231,10 @@ test("the owner gets account state only: no synced content, private profile data
   const output = replies.map((reply) => reply.text + reply.logs.join("")).join("");
   assert.doesNotMatch(output, /PRIVATE|22:05/);
 
-  // Of the synced tables, only the account marker is ever touched.
+  // Of the sync tables, only the account marker and the invite links are ever touched.
   const database = backend.requests.filter((line) => line.includes("/rest/"));
   assert.ok(database.length > 0);
-  assert.ok(database.every((line) => line.endsWith(" /rest/v1/accounts")));
+  assert.ok(database.every((line) => / \/rest\/v1\/(accounts|rpc\/mint_invite_link)$/.test(line)));
 });
 
 test("a project that still has only the legacy keys works too", async () => {

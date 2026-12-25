@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- invites are now a link: open it, press Come in and you are signed in, with no code to type. It works once and for 7 days, only until the first sign-in, and the owner can email it or send it by hand (#764).
+
 ### Changed
 
 - a change made on one device is now sent about two seconds later instead of within five minutes, and going back to the window picks up what changed on your other devices (#764).

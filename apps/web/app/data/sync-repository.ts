@@ -26,6 +26,7 @@ export {
   revokeSyncSessionByRef,
   runSyncPass,
   signOutSync as signOutSyncProcedure,
+  type SignInProof,
   type SourceCatalogAnswer,
   type SourceCatalogRequest,
   type SyncOverview,

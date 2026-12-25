@@ -590,11 +590,10 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
     spelling or widens to every source when filtered, a "Did you mean" chip offers a near recent
     search when one exists, Search all sources / Reset filters widens scope and Clear search is
     the quiet second path (provider-scoped and filtered library emptiness keep their reset action).
-  - Expired invite: the public web entry at `/?invite=expired` is chromeless (wordmark only, no
-    app shell or navigation), wears the worried `invite` pet at full status-page size, and offers
-    Email me a code (primary) and Use a different email (secondary). Local-first builds also offer
-    Continue without an account (quiet tertiary to `/onboarding`); hosted account-gate builds omit
-    that local bypass.
+  - Invite (`/invite`): chromeless (wordmark over a rule, no app shell or navigation) and centred in
+    the height left. A working link wears the content pet alone (`alone` scene, no burst or props),
+    with one full-width button (400px at most) and its expiry below. A dead link wears the worried
+    `invite` scene and offers one action, Sign in with my email.
   - The pet is never required to understand or act, motion is transform and opacity only, static
     under reduced motion and the in-app Static setting, paused offscreen (`data-paused`, set by an
     `IntersectionObserver` attached through the ref, no effect).
