@@ -500,8 +500,13 @@ function ExtensionsProviderDetail({
   );
 }
 
-/** Master-detail split from an 840px container width (proposal §3.5); one column below it. */
-const MASTER_DETAIL_CLASSES = 'grid min-w-0 gap-6 @min-[840px]:grid-cols-2';
+/**
+ * Master-detail split from an 840px container width (proposal §3.5); one column below it. From
+ * 1200px the detail, which holds the content, takes two parts of three.
+ */
+const MASTER_DETAIL_CLASSES =
+  'grid min-w-0 gap-6 @min-[840px]:grid-cols-2 @min-[1200px]:grid-cols-3';
+const DETAIL_CLASSES = 'min-w-0 @min-[1200px]:col-span-2';
 
 const NO_PROVIDER_FAILURES: ProviderUnreachableCauses = {};
 const NO_WARNINGS: readonly string[] = [];
@@ -514,16 +519,18 @@ function ProviderGridSkeleton({ labels }: { labels: ExtensionsPageLabels }) {
       className={MASTER_DETAIL_CLASSES}
     >
       {[0, 1].map((index) => (
-        <Card className="min-w-0" aria-hidden="true" key={index}>
-          <CardHeader className="flex flex-col gap-3">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-4 w-28" />
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-3/4" />
-          </CardContent>
-        </Card>
+        <div className={index === 0 ? 'min-w-0' : DETAIL_CLASSES} key={index}>
+          <Card aria-hidden="true">
+            <CardHeader className="flex flex-col gap-3">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-4 w-28" />
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-3/4" />
+            </CardContent>
+          </Card>
+        </div>
       ))}
     </section>
   );
@@ -654,22 +661,24 @@ function ProviderDetailPane({
   onToggleEnabled: (providerId: string, enabled: boolean) => void;
   labels: ExtensionsPageLabels;
 }) {
-  if (detailContent !== undefined) return <div className="min-w-0">{detailContent}</div>;
+  if (detailContent !== undefined) return <div className={DETAIL_CLASSES}>{detailContent}</div>;
   const selected =
     selectedProviderId === undefined
       ? undefined
       : providers.find((item) => item.id === selectedProviderId);
   if (selected === undefined) {
     return (
-      <Card className="hidden min-w-0 @min-[840px]:flex">
-        <CardContent className="flex w-full items-center justify-center p-6 text-center">
-          <p className="text-sm text-muted-foreground">{labels.chooseProviderPrompt}</p>
-        </CardContent>
-      </Card>
+      <div className={cn(DETAIL_CLASSES, 'hidden @min-[840px]:block')}>
+        <Card>
+          <CardContent className="flex w-full items-center justify-center p-6 text-center">
+            <p className="text-sm text-muted-foreground">{labels.chooseProviderPrompt}</p>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
   return (
-    <div className="hidden min-w-0 @min-[840px]:block">
+    <div className={cn(DETAIL_CLASSES, 'hidden @min-[840px]:block')}>
       <ExtensionsProviderDetail
         provider={selected}
         unreachableCause={providerFailures[selected.id]}
@@ -731,7 +740,7 @@ function MasterDetailSection({
   if (isLoading || isError || providers.length === 0) return null;
   return (
     <div className={MASTER_DETAIL_CLASSES} data-testid="extensions-master-detail">
-      <div className={hasDetailRoute ? 'hidden min-w-0 @min-[840px]:block' : 'min-w-0'}>
+      <div className={cn('column-sticky min-w-0', hasDetailRoute && 'hidden @min-[840px]:block')}>
         <ProviderNavigation
           providers={providers}
           providerFailures={providerFailures}

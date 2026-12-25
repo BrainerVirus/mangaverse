@@ -49,7 +49,7 @@ import {
 } from '../migration-selection.js';
 import { countActiveFilters, hasLibraryFilters } from '../view-state.js';
 import { BulkEditBar } from './BulkEditBar.js';
-import { LibraryLoadingRegion } from './LibraryLoadingRegion.js';
+import { LIBRARY_TOP, LibraryLoadingRegion } from './LibraryLoadingRegion.js';
 import { LibraryPaginator } from './LibraryPaginator.js';
 import { LibraryToolbar, type LibraryChrome } from './LibraryToolbar.js';
 import {
@@ -788,6 +788,8 @@ function LibraryShelves({
   'overview' | 'solo' | 'onOpenManga' | 'onOpenChapter' | 'onStartReading' | 'onCardAction'
 >) {
   if (overview === undefined) return null;
+  const reads = (overview.continueReading[0] ?? overview.startReading?.[0]) !== undefined;
+  if (!reads && overview.recentlyUpdated.length === 0) return null;
   const reading = (
     <ReadingShelf
       overview={overview}
@@ -798,15 +800,17 @@ function LibraryShelves({
     />
   );
   return (
-    <>
-      {/* The only title's card stands for it in the grid's place. */}
-      {solo ? <div data-library-card>{reading}</div> : reading}
-      <NewChaptersShelf
-        items={overview.recentlyUpdated}
-        onOpenManga={onOpenManga}
-        onCardAction={onCardAction}
-      />
-    </>
+    <div className="@container">
+      <div className={LIBRARY_TOP}>
+        {/* The only title's card stands for it in the grid's place. */}
+        {solo ? <div data-library-card>{reading}</div> : reading}
+        <NewChaptersShelf
+          items={overview.recentlyUpdated}
+          onOpenManga={onOpenManga}
+          onCardAction={onCardAction}
+        />
+      </div>
+    </div>
   );
 }
 

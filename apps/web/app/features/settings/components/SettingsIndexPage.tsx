@@ -60,7 +60,7 @@ function LocalizedSettingsIndexPage({
             className={
               split
                 ? 'hidden w-70 shrink-0 flex-col gap-4 @settings-split/settings:flex'
-                : 'grid grid-cols-1 gap-6 @3xl/settings:grid-cols-2'
+                : 'grid grid-cols-1 gap-6 @3xl/settings:grid-cols-2 @min-[96rem]/settings:grid-cols-3'
             }
           >
             {sections.map((section) => (

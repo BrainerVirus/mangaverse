@@ -36,8 +36,10 @@ function needsChoice(pending: PendingSignIn): boolean {
 function Frame({ children }: { readonly children: ReactNode }) {
   return (
     <main id="main-content" className="flex min-h-dvh flex-col bg-background">
-      <header className="mx-4 border-b border-border py-4 tablet:mx-8">
-        <ChromelessWordmark />
+      <header className="page-frame">
+        <div className="border-b border-border py-4">
+          <ChromelessWordmark />
+        </div>
       </header>
       <div className="flex flex-1 flex-col justify-center">{children}</div>
     </main>

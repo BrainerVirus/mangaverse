@@ -366,8 +366,8 @@ test('Given downloads over the cache limit, When the app opens, Then ordinary pa
 
   // A 60 MB ordinary cache, seeded before the app opens with the 50 MiB limit.
   const seededKeys = await seedOrdinaryCache(userDataDir, 60, 1024 * 1024);
-  // The title cover shares the page store, so the seeded chapter adds its own files.
-  expect(storedPages(userDataDir)).toHaveLength(PAGE_COUNT + seededKeys.length + 1);
+  // The title's cover and its larger size share the page store.
+  expect(storedPages(userDataDir)).toHaveLength(PAGE_COUNT + seededKeys.length + 2);
 
   const second = await launch(userDataDir, fixtureServer.origin);
   await expect

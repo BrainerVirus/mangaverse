@@ -27,9 +27,10 @@ const VIEWPORTS = [
   { width: 1440, height: 900 },
 ] as const;
 
-function expectedPetWidth(viewportWidth: number, _size: 'page' | 'compact'): number {
-  // Empty states and status pages share the 280/340/380 art sizes from the approved book.
-  if (viewportWidth >= 1100) return 380;
+/** Undefined where the art fills its half of a wide page instead (DESIGN.md §6). */
+function expectedPetWidth(viewportWidth: number, _size: 'page' | 'compact'): number | undefined {
+  // Empty states and status pages share the 280/340 art sizes from the approved book.
+  if (viewportWidth >= 1280) return undefined;
   if (viewportWidth >= 600) return 340;
   return 280;
 }
@@ -38,7 +39,7 @@ async function expectPetInside(
   page: Page,
   petId: string,
   scene: string,
-  expectedWidth: number,
+  expectedWidth: number | undefined,
 ): Promise<void> {
   const pet = page.locator('svg[data-slot="theme-pet"]').first();
   await expect(pet).toBeVisible({ timeout: 30_000 });
@@ -66,16 +67,25 @@ async function expectPetInside(
   });
   expect(geometry.eyesInside).toBe(true);
   expect(geometry.figInside).toBe(true);
-  expect(Math.round(geometry.width), `${scene} pet box width`).toBe(expectedWidth);
+  if (expectedWidth === undefined) {
+    expect(geometry.width, `${scene} pet box width`).toBeGreaterThan(380);
+  } else {
+    expect(Math.round(geometry.width), `${scene} pet box width`).toBe(expectedWidth);
+  }
   expect(geometry.width).toBeLessThanOrEqual(geometry.viewport);
   expect(geometry.size).not.toBeNull();
 }
 
 /**
- * The illustration is clipped to its art box and sits above the copy with the status-page gap:
+ * The illustration is clipped to its art box and sits above the copy with the status-page gap, or
+ * to its left where there is room (DESIGN.md §6):
  * no burst line escapes the SVG, no prop clips, and nothing overlaps the eyebrow or heading.
  */
-async function expectArtContained(page: Page, where: string): Promise<void> {
+async function expectArtContained(
+  page: Page,
+  where: string,
+  place: 'beside' | 'above' = page.viewportSize()!.width >= 1280 ? 'beside' : 'above',
+): Promise<void> {
   const geometry = await page.evaluate(() => {
     const art = document.querySelector('[data-slot="status-page-art"]');
     const svg = art?.querySelector('svg[data-slot="theme-pet"]');
@@ -136,6 +146,11 @@ async function expectArtContained(page: Page, where: string): Promise<void> {
   expect(geometry.overflow, `${where} art clipping`).toBe('hidden');
   expect(geometry.svg.left, `${where} art box left`).toBeGreaterThanOrEqual(geometry.art.left - 1);
   expect(geometry.svg.right, `${where} art box right`).toBeLessThanOrEqual(geometry.art.right + 1);
+  expect(geometry.outside, `${where} artwork escaped its art box`).toEqual([]);
+  if (place === 'beside') {
+    expect(geometry.art.right, `${where} art beside copy`).toBeLessThanOrEqual(geometry.copy.left);
+    return;
+  }
   expect(geometry.art.bottom, `${where} art above copy`).toBeLessThanOrEqual(
     geometry.copy.top + 0.5,
   );
@@ -149,7 +164,6 @@ async function expectArtContained(page: Page, where: string): Promise<void> {
       geometry.heading.top - 1,
     );
   }
-  expect(geometry.outside, `${where} artwork escaped its art box`).toEqual([]);
 }
 
 /** Optional scratch screenshots for visual review (`E2E_SHOTS=1`); never part of assertions. */
@@ -375,13 +389,14 @@ for (const theme of THEMES) {
         await expect(page.getByRole('heading', { name: `No matches for “${query}”` })).toBeVisible({
           timeout: 30_000,
         });
+        // The filters stand beside it from 1280px, so at 1440 its room is a tablet's (under 896px).
         await expectPetInside(
           page,
           theme.pet,
           'noresults',
-          expectedPetWidth(viewport.width, 'compact'),
+          expectedPetWidth(viewport.width, 'compact') ?? 380,
         );
-        await expectArtContained(page, `no-results ${where}`);
+        await expectArtContained(page, `no-results ${where}`, 'above');
         await expect(page.locator('svg[data-slot="theme-pet"]').first()).toHaveAttribute(
           'aria-hidden',
           'true',

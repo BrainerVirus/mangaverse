@@ -214,9 +214,15 @@ describe('Discover’s poster and shaped sections', () => {
       'Finished: read in one go',
       'trending',
     ]);
-    expect(cards('latest')).toEqual(Array(3).fill('line'));
-    expect(cards('popular')).toEqual(Array(5).fill('cover'));
-    expect(cards('finished')).toEqual(Array(8).fill('tile'));
+    expect(cards('latest')).toEqual(Array(9).fill('line'));
+    expect(cards('popular')).toEqual(Array(9).fill('cover'));
+    expect(cards('finished')).toEqual(Array(14).fill('tile'));
+    // A narrow page shows three, five and eight; the places after those start hidden.
+    const shown = (id: string) =>
+      Array.from(screen.getByTestId(`discover-section-${id}`).querySelectorAll('li')).filter(
+        (place) => !place.classList.contains('hidden'),
+      );
+    expect(['latest', 'popular', 'finished'].map((id) => shown(id).length)).toEqual([3, 5, 8]);
     expect(cards('trending')).toHaveLength(16);
 
     const chart = within(screen.getByRole('list', { name: 'Most read' })).getAllByRole('listitem');

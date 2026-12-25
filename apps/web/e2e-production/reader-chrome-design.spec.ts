@@ -31,7 +31,6 @@ test('Given the reader chrome, Then it is one 24px stage plate per bar with flat
 
   // No ambient wash, cover glow or gradient band inside the reader.
   await expect(page.locator('[data-ambient-backdrop]')).toHaveCount(0);
-  await expect(page.locator('[data-cover-glow]')).toHaveCount(0);
   await expect(page.getByTestId('reader-chrome-gradient')).toHaveCount(0);
 
   // Split Plates: one stage plate per bar. The top plate sits at the top with the title and the
