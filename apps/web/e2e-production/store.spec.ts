@@ -428,6 +428,12 @@ test('Given a wide window, the store fills it as a street and as a list', async 
     const use = await widthUse(page);
     expect.soft(use.spill, view).toBeLessThanOrEqual(0);
     expect.soft(use.blankRight, view).toBeLessThanOrEqual(56);
+    // The cards themselves, not only the search field above them.
+    const cards = await page
+      .getByTestId('store-page')
+      .locator('[data-source]')
+      .evaluateAll((all) => Math.max(...all.map((card) => card.getBoundingClientRect().right)));
+    expect.soft(1920 - cards, `${view} cards`).toBeLessThanOrEqual(56);
     await shot(page, `${view}-1920`);
   }
 });

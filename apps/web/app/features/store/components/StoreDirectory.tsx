@@ -24,6 +24,14 @@ import { KIND_LABELS } from './store-labels.js';
 import { usePlaceNames } from './use-place-names.js';
 
 const GRID = 'grid grid-cols-1 gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4';
+/** No more columns than there are sources, so a short row still reaches the right edge. */
+const SOURCE_GRIDS = [
+  GRID,
+  'grid grid-cols-1 gap-3',
+  'grid grid-cols-1 gap-3 @2xl:grid-cols-2',
+  'grid grid-cols-1 gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3',
+  GRID,
+] as const;
 /** As many columns as there are streets, up to four. */
 const STREET_COLUMNS = [
   '',
@@ -168,7 +176,7 @@ function Street({
           {kind === null ? null : (
             <h3 className="type-label text-muted-foreground">{names.kind(kind)}</h3>
           )}
-          <ul className={GRID}>{sources.map(renderSource)}</ul>
+          <ul className={SOURCE_GRIDS[Math.min(sources.length, 4)]}>{sources.map(renderSource)}</ul>
         </div>
       ))}
     </section>
