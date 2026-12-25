@@ -5,7 +5,6 @@ const createEase = vi.fn<(id: string, path: string) => void>();
 const draggableLoads = vi.fn<() => void>();
 
 vi.mock('gsap', () => ({ gsap: { registerPlugin } }));
-vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: { name: 'ScrollTrigger' } }));
 vi.mock('gsap/Flip', () => ({ Flip: { name: 'Flip' } }));
 vi.mock('gsap/CustomEase', () => ({ CustomEase: { name: 'CustomEase', create: createEase } }));
 vi.mock('gsap/Draggable', () => {
@@ -29,13 +28,13 @@ describe('registerGsapPlugins', () => {
     draggableLoads.mockClear();
   });
 
-  it('registers ScrollTrigger, Flip and CustomEase once, however often it is called', async () => {
+  it('registers Flip and CustomEase once, however often it is called', async () => {
     const { registerGsapPlugins } = await freshPlugins();
     registerGsapPlugins();
     registerGsapPlugins();
     expect(registerPlugin).toHaveBeenCalledTimes(1);
     const names = registerPlugin.mock.calls[0]!.map(pluginName);
-    expect(names).toEqual(['ScrollTrigger', 'Flip', 'CustomEase']);
+    expect(names).toEqual(['Flip', 'CustomEase']);
   });
 
   it('builds the stamp and springSoft eases from their CSS twins', async () => {
