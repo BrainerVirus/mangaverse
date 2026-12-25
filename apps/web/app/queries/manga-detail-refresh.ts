@@ -131,6 +131,18 @@ export function mangaDetailRefreshQueryOptions(
   });
 }
 
+/** Stops a refresh that was given up, so the queue is free for the next title; a page's own stays. */
+export async function stopMangaDetailRefresh(
+  queryClient: QueryClient,
+  mangaId: MangaId,
+): Promise<void> {
+  await queryClient.cancelQueries({
+    queryKey: mangaDetailRefreshQueryKey(mangaId),
+    exact: true,
+    predicate: (query) => query.getObserversCount() === 0,
+  });
+}
+
 /** A settled refresh no page shows is an earlier visit's answer; this visit must check again. */
 function forgetEarlierRefresh(queryClient: QueryClient, mangaId: MangaId): void {
   queryClient.removeQueries({

@@ -247,7 +247,7 @@ Rules:
 
 - Must not contain business logic.
 - GSAP code in React must use `useGSAP()` or an equivalent cleanup-safe wrapper.
-- ScrollTrigger usage must be scoped and cleaned up on route/component unmount.
+- ScrollTrigger is not registered while nothing uses it (it polls the page once registered). Its first user registers it, scoped and cleaned up on route/component unmount.
 
 ### `@app/cache`
 

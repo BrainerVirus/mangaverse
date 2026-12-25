@@ -33,7 +33,11 @@ const FIRST = toMangaId('dev-md-11111111-1111-4111-8111-111111111111');
 const SECOND = toMangaId('dev-md-22222222-2222-4222-8222-222222222222');
 
 /** What the real call does on success: it saves the title with one chapter. */
-async function answer(db: AppDrizzleDb, mangaId: MangaId): Promise<MangaDetailData> {
+async function answer(
+  db: AppDrizzleDb,
+  mangaId: MangaId,
+  withChapter = true,
+): Promise<MangaDetailData> {
   const mappingId = toProviderMappingId(`mapping-${mangaId}`);
   await upsertMangaIdentity(db, {
     id: mangaId,
@@ -54,6 +58,7 @@ async function answer(db: AppDrizzleDb, mangaId: MangaId): Promise<MangaDetailDa
     defaultProviderMappingId: mappingId,
     merged: false,
   });
+  if (!withChapter) return (await fetchMangaDetail(db, mangaId))!;
   const written = await upsertChapterWithPages(db, {
     chapterId: toChapterId(mangaId.replace('dev-md-', 'dev-md-ch-')),
     mangaId,
@@ -129,6 +134,32 @@ describe('the background chapter count', () => {
     expect(calls()).toHaveLength(1);
     clock += 31 * 60_000;
     await expect(client.fetchQuery(other)).resolves.toBe(1);
+  });
+
+  it('Given a title its source has no chapters for, Then it is asked again only after five minutes', async () => {
+    mocks.fetchProviderMangaDetail.mockImplementation(async (...args: unknown[]) =>
+      answer(args[0] as AppDrizzleDb, args[2] as MangaId, false),
+    );
+    const count = loadedChaptersQueryOptions(db, client, FIRST);
+    await expect(client.fetchQuery(count)).resolves.toBeNull();
+    clock += 4 * 60_000;
+    await expect(client.fetchQuery(count)).resolves.toBeNull();
+    expect(calls()).toHaveLength(1);
+    // Swiping back does not start the five minutes over.
+    clock += 2 * 60_000;
+    await client.fetchQuery(count);
+    expect(calls()).toHaveLength(2);
+  });
+
+  it('Given a title that had no chapters, When opening it brings some, Then the count shows at once', async () => {
+    mocks.fetchProviderMangaDetail.mockImplementationOnce(async (...args: unknown[]) =>
+      answer(args[0] as AppDrizzleDb, args[2] as MangaId, false),
+    );
+    const count = loadedChaptersQueryOptions(db, client, FIRST);
+    await expect(client.fetchQuery(count)).resolves.toBeNull();
+    await answer(db, FIRST);
+    await expect(client.fetchQuery(count)).resolves.toBe(1);
+    expect(calls()).toHaveLength(1);
   });
 
   it('Given a slow count, When another title is opened, Then it loads without waiting for the count', async () => {

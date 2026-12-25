@@ -29,9 +29,8 @@ let pending: CoverMorphCapture | null = null;
 let activeTween: { kill: () => void } | null = null;
 
 /**
- * Flip registration needs `matchMedia` (ScrollTrigger reads it); where it is missing (SSR,
- * a bare jsdom) no morph is measured rather than throwing into a press handler. Real
- * browsers always have it.
+ * Where `matchMedia` is missing (SSR, a bare jsdom) there is no layout to measure, so there is no
+ * morph. Real browsers always have it.
  */
 function canMeasureFlip(): boolean {
   return typeof globalThis.matchMedia === 'function';
