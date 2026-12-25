@@ -134,9 +134,10 @@ export const Default: Story = {
     await expect(canvasElement.querySelector('[aria-roledescription]')).toBeNull();
 
     const root = railRoot(canvasElement);
-    // Edge cues: at the start only the end fades.
-    await waitFor(() => expect(root).toHaveAttribute('data-at-x-start'));
-    await expect(root).not.toHaveAttribute('data-at-x-end');
+    // Edge cues: at the start only the end fades. Until it is measured the rail carries both
+    // attributes, so the one that goes away is the one to wait for.
+    await waitFor(() => expect(root).not.toHaveAttribute('data-at-x-end'));
+    await expect(root).toHaveAttribute('data-at-x-start');
     await expect(getComputedStyle(root).maskImage).toContain('linear-gradient');
 
     const previous = canvas.getByRole('button', { name: 'Previous: Continue reading' });
