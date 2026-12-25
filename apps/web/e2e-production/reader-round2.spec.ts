@@ -251,7 +251,7 @@ async function sheetAtRest(page: Page): Promise<void> {
   await expect
     .poll(
       () =>
-        page.getByRole('dialog', { name: 'View' }).evaluate((sheet) => {
+        page.getByRole('dialog', { name: 'Reader settings' }).evaluate((sheet) => {
           const style = getComputedStyle(sheet);
           return Math.abs(new DOMMatrix(style.transform).e) < 0.5 && Number(style.opacity) > 0.99;
         }),
@@ -439,7 +439,7 @@ for (const { name: engineName, test: engineTest } of engines) {
         await tap(page, 0.5, 0.5);
         await chromeVisible(page);
         await settle(page);
-        const dialog = page.getByRole('dialog', { name: 'View' });
+        const dialog = page.getByRole('dialog', { name: 'Reader settings' });
         const settingsButton = page.getByRole('button', { name: 'Settings', exact: true });
 
         const dismissals: Record<string, () => Promise<void>> = {
@@ -500,7 +500,7 @@ for (const { name: engineName, test: engineTest } of engines) {
         await settle(page);
         await startSampler(page);
         await page.getByRole('button', { name: 'Settings', exact: true }).click();
-        await expect(page.getByRole('dialog', { name: 'View' })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: 'Reader settings' })).toBeVisible();
         await sheetAtRest(page);
         expectSheetOpensWithoutFlash(await stopSampler(page), 'open');
       },
@@ -525,7 +525,7 @@ for (const { name: engineName, test: engineTest } of engines) {
           ]);
         }
 
-        const dialog = page.getByRole('dialog', { name: 'View' });
+        const dialog = page.getByRole('dialog', { name: 'Reader settings' });
         await startSampler(page);
         await page.getByRole('button', { name: 'Settings', exact: true }).click();
         await expect(dialog).toBeVisible();

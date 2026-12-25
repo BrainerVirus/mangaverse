@@ -26,7 +26,6 @@ import {
   type CachedPageImageLabels,
 } from '../ui/page-image-labels.js';
 import { tapZoneHintKey } from '../core/tap-zones.js';
-import { createZoomState } from '../core/zoom.js';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
 import { isPhoneViewportWidth, resolvePagedFitInput } from '../core/page-fit.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
@@ -657,15 +656,9 @@ function ReaderReadyView({
     chromeVisibility: settings.chromeVisibility,
     blocked: modalOpen,
     aboveDeck: phoneLayout && chromeShown,
-    zoom,
     zoomState: readerState.zoom,
     labels: copy,
   });
-  const handleShowTapZones = () => {
-    setSettingsOpen(false);
-    if (chromeShown && canToggleChrome(settings.chromeVisibility)) onToggleChrome();
-    tapHint.show();
-  };
   const renderPageThumbnail = usePageThumbnails(
     data,
     readerState.activePageIndex,
@@ -773,7 +766,6 @@ function ReaderReadyView({
         chapterLanguage={data.chapterLanguage}
         onOpenChapters={chapterPicker.onOpen}
         chaptersButtonRef={chapterPicker.buttonRef}
-        onShowTapZones={handleShowTapZones}
         renderPagePreview={(page) => (
           <PagePreview data={data} page={page} cacheReady={cacheContext !== null} labels={copy} />
         )}
@@ -902,7 +894,6 @@ function useReaderTapHint({
   chromeVisibility,
   blocked,
   aboveDeck,
-  zoom,
   zoomState,
   labels,
 }: {
@@ -913,18 +904,11 @@ function useReaderTapHint({
   readonly chromeVisibility: ReaderSettings['chromeVisibility'];
   readonly blocked: boolean;
   readonly aboveDeck: boolean;
-  readonly zoom: ReturnType<typeof useReaderZoom>;
   readonly zoomState: ReaderState['zoom'];
   readonly labels: ReaderScreenLabels;
 }) {
   const hint = useTapZoneHint({ sessionInput, memory, reducedMotion });
   return {
-    show: () => {
-      // A zoomed page pans instead of turning, so there would be no zones to show.
-      if (sessionInput !== null) zoom.apply(() => createZoomState(sessionInput.settings));
-      zoom.commit();
-      hint.show();
-    },
     /** Ends the hint; the caller still handles the tap, so the first one already turns a page. */
     onTap: () => {
       if (hint.phase === 'shown') hint.dismiss();

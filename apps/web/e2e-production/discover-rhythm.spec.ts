@@ -409,3 +409,63 @@ test('Given every theme, light and dark, Then the page keeps its width and its c
     }
   }
 });
+
+for (const [device, width, height] of [
+  ['phone', 390, 844],
+  ['tablet', 834, 1112],
+  ['desktop', 1440, 900],
+] as const) {
+  test(`Given a ${device}, When the finished wall's See all is used, Then the list loads to its end and Back returns to the same place (#895)`, async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    await serve(page);
+    // Every list is 70 titles long, served in the pages the app asks for.
+    await routeMangaDex(page, 'search', async (route, target) => {
+      const params = new URL(target).searchParams;
+      const offset = Number(params.get('offset') ?? 0);
+      const limit = Number(params.get('limit') ?? 20);
+      const base = JSON.parse(readFileSync(`${fixturesDir}/search.json`, 'utf8')) as {
+        data: { attributes: object }[];
+      };
+      const data = Array.from({ length: 70 }, (_, index) => ({
+        ...base.data[0]!,
+        id: `e2e0${String(index).padStart(4, '0')}-0000-4000-8000-000000000000`,
+        attributes: {
+          ...base.data[0]!.attributes,
+          status: 'completed',
+          altTitles: [],
+          title: { en: `Rhythm ${index}` },
+        },
+      })).slice(offset, offset + limit);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...base, data, offset, limit, total: 70 }),
+      });
+    });
+    await openDiscover(page);
+    const seeAll = page.getByTestId('discover-section-finished-see-all');
+    await seeAll.scrollIntoViewIfNeeded();
+    await expect(seeAll).toHaveText('See all');
+    await page.screenshot({ path: testInfo.outputPath(`wall-${device}.png`) });
+    const before = (await settledBox(seeAll)).y;
+    await seeAll.click();
+
+    const cards = page.locator('main [data-manga-card]');
+    await expect(cards.first()).toBeVisible();
+    const first = await settledBox(cards.first());
+    await expect(async () => {
+      await cards.last().scrollIntoViewIfNeeded();
+      await expect(cards.filter({ hasText: 'Rhythm 69' })).toHaveCount(1, { timeout: 500 });
+    }).toPass({ timeout: 30_000 });
+    await cards.first().scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await settledBox(cards.first())).width).toBe(first.width);
+    await page.screenshot({ path: testInfo.outputPath(`list-${device}.png`) });
+
+    await page.goBack();
+    await expect.poll(async () => Math.abs((await settledBox(seeAll)).y - before)).toBeLessThan(4);
+  });
+}

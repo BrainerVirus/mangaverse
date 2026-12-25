@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
 import {
+  finishOnboardingQuick,
   fixturesDir,
   MANGADEX_APP_MANGA_ID,
   reloadDurable,
@@ -585,9 +586,9 @@ test.describe('a title already being read in Spanish (#891)', () => {
 
 test('Given a new profile on an English device, When a French-only title opens, Then only English was asked for, it says so and French can be picked', async ({
   page,
-  quickOnboarding,
   mockMangaDex,
 }, testInfo) => {
+  await finishOnboardingQuick(page, 'setup-default');
   const feed = await serveLanguages(page, undefined, { fr: 3 });
   await waitForPingQuiet(page);
   await page.goto(MANGA_PATH);

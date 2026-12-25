@@ -59,6 +59,7 @@ import {
 import {
   DEFAULT_SECTION_IDS,
   discoverShape,
+  hasSeeAllButton,
   GENRES_ID,
   sectionOrder,
   sectionSpace,
@@ -341,7 +342,9 @@ function DiscoverSectionHeading({
         sectionId={section.id}
         onSeeAll={onSeeAll}
         // The text, not the button's padding, lines up with the rows under it.
-        action={shape === 'news' ? <div className="-me-2 flex shrink-0">{seeAll}</div> : null}
+        action={
+          hasSeeAllButton(section.id) ? <div className="-me-2 flex shrink-0">{seeAll}</div> : null
+        }
       />
     );
   }

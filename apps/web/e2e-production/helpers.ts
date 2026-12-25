@@ -268,18 +268,23 @@ export async function openOnboarding(page: Page): Promise<void> {
   });
 }
 
-async function advanceOnboarding(page: Page) {
+async function advanceOnboarding(page: Page, languages: 'all' | 'setup-default' = 'all') {
   await openOnboarding(page);
   await clickContinue(page);
   await clickContinue(page);
   await clickContinue(page);
+  // The suite reads in every language, as its title names expect; setup itself starts narrower (#896).
+  if (languages === 'all') await page.getByRole('radio', { name: /All languages/ }).check();
   await clickContinue(page);
   await clickContinue(page);
 }
 
-async function finishOnboardingQuick(page: Page) {
+export async function finishOnboardingQuick(
+  page: Page,
+  languages: 'all' | 'setup-default' = 'all',
+) {
   await signInOnLanding(page);
-  await advanceOnboarding(page);
+  await advanceOnboarding(page, languages);
   await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
 }
