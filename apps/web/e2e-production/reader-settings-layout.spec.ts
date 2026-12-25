@@ -5,7 +5,6 @@ import {
   showReaderControls,
   switchToSpanish,
   test,
-  throughViewSheet,
 } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
@@ -113,7 +112,6 @@ test('Given Spanish at 393x852, When the quick settings open, Then the reading m
   const toolbar = page.getByRole('toolbar', { name: 'Controles del lector' });
   await expect(toolbar).toBeVisible();
   await toolbar.getByRole('button', { name: 'Ajustes', exact: true }).click();
-  await throughViewSheet(page);
   const sheet = page.getByRole('dialog', { name: 'Ajustes del lector' });
   await expect(sheet).toBeVisible();
   const modeGroup = sheet.getByRole('radiogroup', { name: 'Modo de lectura' });
@@ -144,16 +142,23 @@ for (const [device, viewport] of [
     mockMangaDex,
   }, testInfo) => {
     await page.setViewportSize(viewport);
-    await openReader(page);
-    await page.keyboard.press('Escape');
+    await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+    await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
+    await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await showReaderControls(page);
     const settings = page.getByRole('button', { name: 'Settings', exact: true });
-    if (!(await settings.isVisible())) await page.keyboard.press('Escape');
     await settings.click();
     const dialog = page.getByRole('dialog', { name: 'Reader settings' });
     const surface = dialog.locator('[data-sheet-surface="reader"]');
     const background = () => surface.evaluate((el) => getComputedStyle(el).backgroundColor);
     for (const name of ['Black', 'Stage', 'Graphite', 'Paper', 'White']) {
-      await dialog.getByRole('radio', { name, exact: true }).check({ force: true });
+      await dialog
+        .getByTestId('reader-background-swatches')
+        .getByText(name, { exact: true })
+        .click();
+      await expect(dialog.getByRole('radio', { name, exact: true })).toBeChecked();
       expect(await background()).toBe('rgba(16, 16, 18, 0.94)');
     }
     await dialog.getByRole('radio', { name: 'White', exact: true }).scrollIntoViewIfNeeded();

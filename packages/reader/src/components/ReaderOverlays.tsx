@@ -14,15 +14,7 @@ import {
   PopoverTitle,
   SheetSection,
 } from '@app/design-system';
-import {
-  BookOpen,
-  Check,
-  CheckCheck,
-  CircleDashed,
-  ListChecks,
-  Maximize2,
-  X,
-} from 'lucide-react';
+import { BookOpen, Check, CheckCheck, CircleDashed, ListChecks, Maximize2, X } from 'lucide-react';
 import { chapterNumberValue } from '../ui/reading-label.js';
 import {
   READER_STAGE_BUTTON_CLASS,

@@ -63,7 +63,7 @@ async function startSampler(page: Page): Promise<void> {
       // The bar's title control (md and up); phones have none, the round exit is the way out.
       const pill = chrome?.querySelector('[data-reader-title]') ?? null;
       const exit = document.querySelector('[data-testid="reader-exit"] button');
-      const sheet = document.querySelector('[role="dialog"][aria-label="View"]');
+      const sheet = document.querySelector('[role="dialog"][aria-label="Reader settings"]');
       const sheetStyle = sheet === null ? null : getComputedStyle(sheet);
       const surface = document.querySelector('[data-testid="reader-surface"]');
       const surfaceRect = surface?.getBoundingClientRect();

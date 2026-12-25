@@ -5,7 +5,6 @@ import {
   showReaderControls,
   test,
   waitForPingQuiet,
-  throughViewSheet,
 } from './helpers.js';
 import { routeMangaDexImages } from './mangadex-route.js';
 
@@ -26,7 +25,6 @@ async function openSheet(page: Page, press: (target: Locator) => Promise<void>):
       .getByRole('toolbar', { name: 'Reader controls' })
       .getByRole('button', { name: 'Settings', exact: true }),
   );
-  await throughViewSheet(page);
   const sheet = page.getByRole('dialog', { name: 'Reader settings' });
   await expect(sheet).toBeVisible();
   return sheet;
@@ -127,3 +125,34 @@ for (const mobile of [false, true]) {
     });
   });
 }
+
+test('Given a light theme and a black reader background, Then the page around the reader is black and Back restores the theme (#901)', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  const chrome = () =>
+    page.evaluate(() => [
+      document.querySelector('meta[name="theme-color"]')!.getAttribute('content'),
+      getComputedStyle(document.body).backgroundColor,
+    ]);
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  const start = page.getByRole('button', { name: /Chapter 1 · The Summoner/ });
+  await expect(start).toBeVisible({ timeout: 30_000 });
+  const themed = await chrome();
+  await start.click();
+  await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await showReaderControls(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const swatches = page.getByTestId('reader-background-swatches');
+  await swatches.getByText('Black', { exact: true }).click();
+  await expect.poll(chrome).toEqual(['#000000', 'rgb(0, 0, 0)']);
+  await swatches.getByText('Paper', { exact: true }).click();
+  await expect.poll(chrome).toEqual(['#efe9dd', 'rgb(239, 233, 221)']);
+  await page.keyboard.press('Escape');
+  await page.goBack();
+  await expect(start).toBeVisible();
+  await expect.poll(chrome).toEqual(themed);
+});

@@ -471,21 +471,21 @@ function OpenReaderSettingsSheet({
           settingsButtonRef?.current?.focus();
         }}
       >
-          <QuickSettings
-            settings={settings}
-            globalSettings={globalSettings ?? settings}
-            onChangeSettings={onChangeSettings}
-            onResetTitleSettings={onResetTitleSettings}
-            moreSettingsLink={moreSettingsLink}
-            extraSections={extraSections}
-            onOpenShortcuts={onOpenShortcuts}
-            onDone={() => handleOpenChange(false)}
-            seriesTitle={seriesTitle}
-            stripMode={stripMode}
-            shortcuts={shortcuts}
-            grabHandle={phoneLayout}
-            labels={copy}
-          />
+        <QuickSettings
+          settings={settings}
+          globalSettings={globalSettings ?? settings}
+          onChangeSettings={onChangeSettings}
+          onResetTitleSettings={onResetTitleSettings}
+          moreSettingsLink={moreSettingsLink}
+          extraSections={extraSections}
+          onOpenShortcuts={onOpenShortcuts}
+          onDone={() => handleOpenChange(false)}
+          seriesTitle={seriesTitle}
+          stripMode={stripMode}
+          shortcuts={shortcuts}
+          grabHandle={phoneLayout}
+          labels={copy}
+        />
       </SheetContent>
     </Sheet>
   );
