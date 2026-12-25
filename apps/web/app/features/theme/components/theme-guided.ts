@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
-import { converter } from 'culori';
+import { converter } from 'culori/fn';
 import type { ThemeDefinition, ThemeSeedTokenName, ThemeSeeds } from '@app/shared';
 import { THEME_SEED_TOKEN_NAMES } from '@app/shared';
 import { i18n } from '@/i18n/runtime';

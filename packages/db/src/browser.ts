@@ -129,5 +129,6 @@ export {
   type ProcedureSpec,
 } from './host/procedures.js';
 
+export { loadLocalProcedures } from './data-host-handle.js';
 export * from './routed.gen.js';
 export type { AuthSessionStore } from './sync/account.js';

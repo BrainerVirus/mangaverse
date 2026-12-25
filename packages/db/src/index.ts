@@ -99,4 +99,5 @@ export {
   type SnapshotImportReport,
 } from './data-host-protocol.js';
 
+export { loadLocalProcedures } from './data-host-handle.js';
 export * from './routed.gen.js';

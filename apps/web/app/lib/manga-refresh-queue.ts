@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import { getAppSetting, upsertAppSetting, type AppDrizzleDb } from '@app/db';
 import type { QueryClient } from '@tanstack/react-query';
 import { rateLimitFailureOf, toMangaId, type MangaId } from '@app/shared';
 import { z } from 'zod';
@@ -83,12 +83,10 @@ function parseQueue(value: unknown): readonly MangaRefreshJob[] {
 }
 
 async function readStoredQueue(db: AppDrizzleDb): Promise<readonly MangaRefreshJob[]> {
-  const { getAppSetting } = await import('@app/db');
   return parseQueue(await getAppSetting(db, MANGA_REFRESH_QUEUE_KEY));
 }
 
 async function writeQueue(db: AppDrizzleDb, jobs: readonly MangaRefreshJob[]): Promise<void> {
-  const { upsertAppSetting } = await import('@app/db');
   const document: MangaRefreshQueueDocument = {
     version: MANGA_REFRESH_QUEUE_VERSION,
     jobs: jobs.slice(-MAX_MANGA_REFRESH_JOBS),
