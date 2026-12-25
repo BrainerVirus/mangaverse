@@ -110,14 +110,14 @@ export function DiscoverShapedHeading({
           </button>
         )}
       </h2>
-      {action}
+      {action ?? (linked ? <SeeAllPlaceholder /> : null)}
     </div>
   );
 }
 
 /** The heading's own text as a bar, so a title that wraps already takes its two lines. */
 export function DiscoverShapedHeadingSkeleton({ sectionId }: { readonly sectionId: string }) {
-  const { i18n, t } = useLingui();
+  const { i18n } = useLingui();
   const descriptor = SHAPED_TITLES[sectionId];
   if (descriptor === undefined) return null;
   const linked = hasSeeAllButton(sectionId);
@@ -129,13 +129,18 @@ export function DiscoverShapedHeadingSkeleton({ sectionId }: { readonly sectionI
         </span>
       </span>
       {/* The room its "See all" will take, so the title wraps the same. */}
-      {linked ? (
-        <div aria-hidden="true" className="invisible -me-2 flex shrink-0">
-          <span className={cn(buttonVariants.ghost, buttonSizes.sm)}>
-            {t({ id: 'discover.seeAll', message: 'See all' })}
-          </span>
-        </div>
-      ) : null}
+      {linked ? <SeeAllPlaceholder /> : null}
+    </div>
+  );
+}
+
+function SeeAllPlaceholder() {
+  const { t } = useLingui();
+  return (
+    <div aria-hidden="true" className="invisible -me-2 flex shrink-0">
+      <span className={cn(buttonVariants.ghost, buttonSizes.sm)}>
+        {t({ id: 'discover.seeAll', message: 'See all' })}
+      </span>
     </div>
   );
 }
