@@ -22,7 +22,7 @@ const EMPTY_OVERVIEW = {
 };
 
 const mocks = vi.hoisted(() => ({
-  onFailure: vi.fn(),
+  onFailure: vi.fn<(error: unknown, options: unknown) => void>(),
   config: null as unknown,
   overview: null as unknown,
   loadSyncOverview: vi.fn<(...args: never[]) => Promise<unknown>>(),
@@ -32,8 +32,8 @@ const mocks = vi.hoisted(() => ({
   cancelSignIn: vi.fn<(...args: never[]) => Promise<unknown>>(async () => undefined),
   runSyncNow: vi.fn<(...args: never[]) => Promise<unknown>>(),
   deleteMySyncData: vi.fn<(...args: never[]) => Promise<unknown>>(),
-  signOut: vi.fn(async () => undefined),
-  removeLocalSyncData: vi.fn(async () => undefined),
+  signOut: vi.fn<(db: unknown) => Promise<void>>(async () => undefined),
+  removeLocalSyncData: vi.fn<(db: unknown) => Promise<void>>(async () => undefined),
   uploadAfterGenerationStop: vi.fn<(...args: never[]) => Promise<unknown>>(),
 }));
 
