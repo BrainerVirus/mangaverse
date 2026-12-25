@@ -27,10 +27,10 @@ function placeClass(index: number, [base, wide, wider]: Counts): string {
 
 const NEWS_LIST = 'grid grid-cols-1 gap-x-10 @min-[960px]:grid-cols-2 @min-[1400px]:grid-cols-3';
 /** A row's line is under it; the last row of a single column has none. */
-function newsRow(index: number): string {
+function newsRow(index: number, line = 'border-border'): string {
   const last = index === NEWS_COUNTS[0] - 1;
   return cn(
-    'border-border',
+    line,
     last ? 'border-b-0 @min-[960px]:border-b' : 'border-b',
     placeClass(index, NEWS_COUNTS),
   );
@@ -54,14 +54,20 @@ const SHAPED_TITLES: Readonly<Record<string, MessageDescriptor>> = {
   finished: msg({ id: 'discover.section.finished', message: 'Finished: read in one go' }),
 };
 
+/** One key per place of a loading section. */
+function placeholders(counts: Counts): string[] {
+  return Array.from({ length: counts[3] }, (_, index) => `place-${index}`);
+}
+
 /** The empty slots after a short answer, so the next section stays where its placeholder was. */
-function emptySlots(shown: number, counts: Counts, className: string, box: string): ReactNode {
+function emptySlots(
+  shown: number,
+  counts: Counts,
+  slotClass: (place: number) => string,
+  box: string,
+): ReactNode {
   return Array.from({ length: Math.max(0, counts[3] - shown) }, (_, index) => (
-    <li
-      key={`empty-${index}`}
-      aria-hidden="true"
-      className={cn(className, placeClass(shown + index, counts))}
-    >
+    <li key={`empty-${index}`} aria-hidden="true" className={slotClass(shown + index)}>
       <div className={box} />
     </li>
   ));
@@ -188,7 +194,7 @@ export function DiscoverShapedSection({
           {emptySlots(
             shown.length,
             NEWS_COUNTS,
-            'border-b border-transparent px-1 py-2',
+            (place) => cn(newsRow(place, 'border-transparent'), 'px-1 py-2'),
             'aspect-2/3 row-cover',
           )}
         </ul>
@@ -205,7 +211,12 @@ export function DiscoverShapedSection({
               {card(manga, 'tile')}
             </li>
           ))}
-          {emptySlots(shown.length, WALL_COUNTS, '', 'aspect-2/3')}
+          {emptySlots(
+            shown.length,
+            WALL_COUNTS,
+            (place) => placeClass(place, WALL_COUNTS),
+            'aspect-2/3',
+          )}
         </ul>
       </div>
     );
@@ -289,8 +300,8 @@ export function DiscoverShapedSkeleton({ sectionId }: { readonly sectionId: stri
       return (
         <div className="@container">
           <div className={NEWS_LIST}>
-            {Array.from({ length: NEWS_COUNTS[3] }, (_, index) => (
-              <div key={index} className={newsRow(index)}>
+            {placeholders(NEWS_COUNTS).map((place, index) => (
+              <div key={place} className={newsRow(index)}>
                 <div className="flex items-center gap-3 px-1 py-2">
                   <div className="row-cover shrink-0">
                     <Skeleton className="aspect-2/3 w-full" />
@@ -309,8 +320,8 @@ export function DiscoverShapedSkeleton({ sectionId }: { readonly sectionId: stri
       return (
         <div className="@container">
           <div className={cn(CHART_ROW, 'overflow-x-hidden')}>
-            {Array.from({ length: CHART_COUNTS[3] }, (_, index) => (
-              <div key={index} className={cn('shrink-0', placeClass(index, CHART_COUNTS))}>
+            {placeholders(CHART_COUNTS).map((place, index) => (
+              <div key={place} className={cn('shrink-0', placeClass(index, CHART_COUNTS))}>
                 <Ranked rank={index + 1}>
                   <Skeleton className="aspect-2/3 w-full" />
                 </Ranked>
@@ -323,8 +334,8 @@ export function DiscoverShapedSkeleton({ sectionId }: { readonly sectionId: stri
       return (
         <div className="@container">
           <div className={GENRE_GRID}>
-            {Array.from({ length: GENRE_COUNTS[3] }, (_, index) => (
-              <div key={index} className={placeClass(index, GENRE_COUNTS)}>
+            {placeholders(GENRE_COUNTS).map((place, index) => (
+              <div key={place} className={placeClass(index, GENRE_COUNTS)}>
                 <div className="genre-tile" />
               </div>
             ))}
@@ -335,8 +346,8 @@ export function DiscoverShapedSkeleton({ sectionId }: { readonly sectionId: stri
       return (
         <div className="@container">
           <div className={WALL_GRID}>
-            {Array.from({ length: WALL_COUNTS[3] }, (_, index) => (
-              <div key={index} className={cn(SQUARE_SKELETON, placeClass(index, WALL_COUNTS))} />
+            {placeholders(WALL_COUNTS).map((place, index) => (
+              <div key={place} className={cn(SQUARE_SKELETON, placeClass(index, WALL_COUNTS))} />
             ))}
           </div>
         </div>

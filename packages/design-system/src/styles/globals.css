@@ -1844,6 +1844,9 @@
 /* DESIGN.md §7.9 — the landing page on a wide window: the pitch and the sign-in card share the whole
    width, and the headline, the covers and the card grow with it. */
 @utility landing-frame {
+  row-gap: 1.75rem;
+  padding-inline: 1rem;
+
   @media (width >= 68.75rem) {
     column-gap: clamp(4.5rem, 8vw, 12rem);
     padding-inline: clamp(2rem, 6vw, 11rem);
@@ -1865,6 +1868,12 @@
 }
 
 @utility landing-cover {
+  width: 4rem;
+
+  @media (width >= 37.5rem) {
+    width: 5.25rem;
+  }
+
   @media (width >= 68.75rem) {
     width: clamp(5.25rem, 7.4vw, 11.5rem);
   }

@@ -152,7 +152,7 @@ function LocalizedLandingPage() {
             </span>
           </span>
         </header>
-        <div className="relative mx-auto flex w-full max-w-130 flex-col gap-7 px-4 pb-12 tablet:pt-10 landing-frame desktop:max-w-none desktop:flex-row desktop:items-start desktop:py-18">
+        <div className="relative mx-auto flex w-full max-w-130 flex-col pb-12 tablet:pt-10 landing-frame desktop:max-w-none desktop:flex-row desktop:items-start desktop:py-18">
           <section className="flex min-w-0 flex-col items-center gap-3.5 text-center desktop:flex-1 desktop:items-start desktop:text-left">
             {syncConfigured ? (
               <Badge as="span" variant="soft">

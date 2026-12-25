@@ -400,6 +400,7 @@ test('Given every theme, light and dark, Then the page keeps its width and its c
       for (const genre of await page
         .getByTestId('discover-genres')
         .locator('button > span')
+        .filter({ visible: true })
         .all()) {
         await genre.scrollIntoViewIfNeeded();
         expect(await worstContrast(page, genre), label).toBeGreaterThanOrEqual(3);

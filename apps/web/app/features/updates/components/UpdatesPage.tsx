@@ -2,6 +2,8 @@ import { useLingui } from '@lingui/react/macro';
 import type { PlatformUpdateState } from '@app/platform';
 import {
   Button,
+  Card,
+  CardContent,
   LoadingState,
   PageColumn,
   PageColumns,
@@ -56,15 +58,17 @@ function LocalizedUpdatesPage({ state, isDesktop, onCheck, onInstall }: UpdatesP
       <PageContainer variant="read">
         <section aria-label={title} className="flex flex-col gap-6">
           <PageHeader title={title} description={descriptionText} />
-          <SettingsSection title={t({ id: 'library.statusLabel', message: 'Status' })}>
-            <p className="text-sm text-muted-foreground">
-              {t({
-                id: 'updates.webNote',
-                message:
-                  'Updates are handled by the desktop app. In a browser you always run the current version.',
-              })}
-            </p>
-          </SettingsSection>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-sm text-muted-foreground">
+                {t({
+                  id: 'updates.webNote',
+                  message:
+                    'Updates are handled by the desktop app. In a browser you always run the current version.',
+                })}
+              </p>
+            </CardContent>
+          </Card>
         </section>
       </PageContainer>
     );

@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Every screen now uses the whole window: settings, storage, backup and diagnostics put their cards in columns, Discover and the library show more titles in a row, setup, empty and error pages stand side by side, and the reader's bottom bar is as wide as the top one. Phones stay as they were (#840).
+- Discover offers twelve MangaDex genres on wide windows, up from six (#840).
 - The library opens on what to read: one title to continue, up to three with new chapters, then everything you saved; empty shelves are gone. Search and Filters are icons beside the title, and order, layout, saved views, Select titles, Updates and Activity are in the filter sheet. On phones, pull down to check for new chapters; wider screens have a button for it (#773).
 - on phones, themes are now two columns of tiles with a Theme editor row, sheets from the bottom are solid with a handle, and the reader's settings button opens a short View sheet with Show tap zones and Settings. The page strip marks the current page in the theme's colour (#840).
 - On phones, each part of Discover now has its own shape: new chapters as a short list, the most read as a numbered chart, genres as tiles, finished series as a wall of covers, then the other sections (#775).

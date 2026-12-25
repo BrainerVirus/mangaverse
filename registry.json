@@ -610,6 +610,25 @@
       }
     },
     {
+      "name": "page-columns",
+      "title": "Page Columns",
+      "description": "A page's cards in one to three columns by the room the page has.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/page-columns.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "343ab17d",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/343ab17d/packages/design-system/src/components/page-columns.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
       "name": "page-container",
       "title": "Page Container",
       "description": "Shared page width and padding for every non-reader route.",
@@ -681,9 +700,7 @@
           "type": "registry:component"
         }
       ],
-      "dependencies": [
-        "lucide-react"
-      ],
+      "dependencies": ["lucide-react"],
       "meta": {
         "version": "a3ad1060",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/a3ad1060/packages/design-system/src/components/sheet-icons.ts",
@@ -1344,9 +1361,7 @@
         }
       ],
       "registryDependencies": ["menu", "sheet", "separator", "divided-list"],
-      "dependencies": [
-        "lucide-react"
-      ],
+      "dependencies": ["lucide-react"],
       "meta": {
         "version": "01590ba6",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/01590ba6/packages/design-system/src/components/action-menu.tsx",

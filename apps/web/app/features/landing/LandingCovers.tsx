@@ -239,7 +239,7 @@ export function LandingCoverStrip() {
         <LandingCover
           key={key}
           cover={key}
-          className="landing-cover w-16 shrink-0 even:translate-y-2.5 tablet:w-21"
+          className="landing-cover shrink-0 even:translate-y-2.5"
         />
       ))}
     </div>

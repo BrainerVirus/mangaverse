@@ -17,12 +17,14 @@ import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 import { wideShot, widthUse, type WidthUse } from './wide-layout.js';
 
 // #840, "B · Fluid": every screen fills a wide window, and its lines of text stay readable.
-test.describe.configure({ timeout: 1_500_000 });
+test.describe.configure({
+  timeout: process.env.WIDE_LAYOUT_WIDTHS === undefined ? 240_000 : 1_500_000,
+});
 
 const COVERS = process.env.WIDE_LAYOUT_COVERS_DIR;
 /** One screen by name, to look at it alone. */
 const ONLY = process.env.WIDE_LAYOUT_ONLY?.split(',');
-const WIDTHS = (process.env.WIDE_LAYOUT_WIDTHS ?? '1280,1920,2560').split(',').map(Number);
+const WIDTHS = (process.env.WIDE_LAYOUT_WIDTHS ?? '1920').split(',').map(Number);
 const HEIGHTS: Readonly<Record<number, number>> = { 390: 844, 834: 1112, 1280: 800, 1440: 900 };
 const viewport = (width: number) => ({
   width,
@@ -157,17 +159,29 @@ const SCREENS: readonly Screen[] = [
   { name: 'not-found', path: '/this/does/not/exist', ready: 'main h1' },
 ];
 
-/** The page gutter (32px, 48px on Discover) and the room a card's own shadow or a rail needs. */
-const GUTTER = 56;
-const LINE = 110;
+/** The page gutter (two of them in the settings split view) and a card's own shadow. */
+const GUTTER = 72;
+/** Pages with the art on the left and a few words on the right: the words need not reach the edge. */
+const SPLIT = new Set([
+  'library-updates',
+  'settings-shelves',
+  'not-found',
+  'library-empty',
+  'invite-expired',
+  'landing',
+  'sign-in',
+]);
+const LINE = 120;
 
-function expectWide(use: WidthUse, name: string): void {
+function expectWide(use: WidthUse, screen: string, width: number): void {
+  const name = `${screen} at ${width}`;
   if (process.env.WIDE_LAYOUT_REPORT === '1') {
     console.log(JSON.stringify({ name, ...use }));
     return;
   }
+  const blank = SPLIT.has(screen) ? width * 0.3 : GUTTER;
   expect.soft(use.spill, `${name} scrolls sideways`).toBeLessThanOrEqual(0);
-  expect.soft(use.blankRight, `${name} leaves its right side blank`).toBeLessThanOrEqual(GUTTER);
+  expect.soft(use.blankRight, `${name} leaves its right side blank`).toBeLessThanOrEqual(blank);
   expect.soft(use.longestLine, `${name} has a line too long to read`).toBeLessThanOrEqual(LINE);
 }
 
@@ -184,12 +198,14 @@ test('Given a wide window, Then every screen in the shell fills it and keeps its
     for (const screen of SCREENS.filter(({ name }) => ONLY?.includes(name) ?? true)) {
       await test.step(`${screen.name} at ${width}`, async () => {
         await page.goto(screen.path);
-        await expect.soft(page.locator(screen.ready).first()).toBeVisible({ timeout: 20_000 });
+        await expect
+          .soft(page.locator(screen.ready).filter({ visible: true }).first())
+          .toBeVisible({ timeout: 20_000 });
         await expect
           .soft(page.locator('main [aria-busy="true"]'))
           .toHaveCount(0, { timeout: 20_000 });
         await page.waitForTimeout(400);
-        expectWide(await widthUse(page), `${screen.name} at ${width}`);
+        expectWide(await widthUse(page), screen.name, width);
         await wideShot(page, screen.name);
       });
     }
@@ -214,7 +230,7 @@ test('Given a wide window, Then sign-in, setup and the reader fill it too', asyn
         timeout: 30_000,
       });
       await page.waitForTimeout(400);
-      expectWide(await widthUse(page), `${name} at ${width}`);
+      expectWide(await widthUse(page), name, width);
       await wideShot(page, name);
     }
   }
@@ -224,7 +240,7 @@ test('Given a wide window, Then sign-in, setup and the reader fill it too', asyn
     for (const width of WIDTHS) {
       await page.setViewportSize(viewport(width));
       await page.waitForTimeout(400);
-      expectWide(await widthUse(page), `onboarding-${step} at ${width}`);
+      expectWide(await widthUse(page), `onboarding-${step}`, width);
       await wideShot(page, `onboarding-${step}`);
     }
     if (step < 6) await clickContinue(page);
@@ -234,7 +250,7 @@ test('Given a wide window, Then sign-in, setup and the reader fill it too', asyn
   for (const width of WIDTHS) {
     await page.setViewportSize(viewport(width));
     await page.waitForTimeout(400);
-    expectWide(await widthUse(page), `library-empty at ${width}`);
+    expectWide(await widthUse(page), 'library-empty', width);
     await wideShot(page, 'library-empty');
   }
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);

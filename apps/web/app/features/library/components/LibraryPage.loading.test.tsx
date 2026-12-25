@@ -106,7 +106,8 @@ describe('LibraryPage while the library loads', () => {
     const region = container.querySelector('[data-library-loading]');
     expect(region?.querySelector('[data-manga-card-skeleton]')).toBeNull();
     // A list row is the card's own box (gap-4, p-3) with its status line beneath.
-    expect(region?.querySelectorAll('.gap-4.p-3')).toHaveLength(4);
+    // Six, so a wide window's two or three columns end level.
+    expect(region?.querySelectorAll('.gap-4.p-3')).toHaveLength(6);
   });
 
   it('holds the rows back until the shelves load too, so nothing is pushed down afterwards', () => {
