@@ -131,3 +131,4 @@ export {
 
 export * from './routed.gen.js';
 export type { AuthSessionStore } from './sync/account.js';
+export type { AccountKeyStore } from './sync/sealed/key-store.js';

@@ -17,6 +17,13 @@ import {
   openKeySlot,
   sealKeySlot,
 } from './account-key.js';
+import { createSqlJsHarness } from '../../testing/sqljs-harness.js';
+import { listLibraryCategories } from '../../repositories/library.js';
+import { initializeAuth } from '../account.js';
+import { createSyncEngine } from '../engine.js';
+import { enqueueRecordUpsert, readSyncState, setSyncSession } from '../local-state.js';
+import { openAccountKey, openAccountStore, setUpAccountKey } from './encrypted-account.js';
+import { textKeyStore } from './key-store.js';
 import type { Bytes } from './primitives.js';
 import { createRecoveryCode, readRecoveryCode } from './recovery-code.js';
 import {
@@ -91,7 +98,8 @@ async function signedIn() {
     }
     return body as SyncRpc[Name]['returns'];
   }
-  return { accountId, rpc };
+  const { restUrl, anonKey } = stack;
+  return { accountId, rpc, config: { restUrl, anonKey, accessToken: `${unsigned}.${signature}` } };
 }
 
 function toWire(row: SealedRow): SealedRowWire {
@@ -218,4 +226,61 @@ describe.skipIf(!enabled)('the encrypted store on the local stack', () => {
     expect(retried.accepted).toHaveLength(1);
     await expect(rpc('delete_my_data', {})).rejects.toThrow('400 SG005');
   }, 30_000);
+
+  it('syncs two devices through the engine, names included', async () => {
+    const { accountId, config } = await signedIn();
+    const device = async () => {
+      const { db } = await createSqlJsHarness();
+      const keys = new Map<string, string>();
+      const store = {
+        read: async (id: string) => keys.get(id) ?? null,
+        save: async (id: string, text: string) => Boolean(keys.set(id, text)),
+        clear: async (id: string) => void keys.delete(id),
+      };
+      await initializeAuth(db, {
+        kind: 'desktop',
+        keys: textKeyStore(store),
+        read: async () => null,
+        save: async () => true,
+        clear: async () => undefined,
+      });
+      const session = { accountId, deviceId: crypto.randomUUID(), expectedGeneration: 0 };
+      setSyncSession(db, session);
+      const sync = async (label: string, now = Date.now()) => {
+        const opened = await openAccountStore(db, config, accountId, now);
+        if (opened.kind !== 'open') return opened.kind;
+        const { transport } = opened;
+        const engine = createSyncEngine({ db, transport, session, now: () => now });
+        const result = await engine.syncNow();
+        await opened.shareDeviceName?.(session, { label, platform: 'macos' });
+        return result;
+      };
+      return { db, session, sync };
+    };
+
+    const phone = await device();
+    const made = await setUpAccountKey(phone.db, config, accountId, Date.now());
+    if (made.kind !== 'ready') throw new Error(made.kind);
+    // Two days ahead: the server refuses the first try.
+    const ahead = Date.now() + 2 * 86_400_000;
+    const shelf = { id: 'shelf', name: 'Shelf', sortOrder: 0 };
+    enqueueRecordUpsert(phone.db, 'categories', 'shelf', shelf, ahead);
+    expect(await phone.sync('Pocket', ahead)).toMatchObject({ pushed: 1 });
+
+    const laptop = await device();
+    expect(await laptop.sync('Desk')).toBe('key-needed');
+    const opened = await openAccountKey(
+      laptop.db,
+      config,
+      accountId,
+      made.recoveryCode,
+      Date.now(),
+    );
+    expect(opened).toEqual({ kind: 'opened' });
+    expect(await laptop.sync('Desk')).toMatchObject({ rejected: [] });
+    expect((await listLibraryCategories(laptop.db)).map(({ name }) => name)).toEqual(['Shelf']);
+    expect(readSyncState(laptop.db, accountId).deviceNames).toMatchObject({
+      [phone.session.deviceId]: { label: 'Pocket', platform: 'macos' },
+    });
+  });
 });

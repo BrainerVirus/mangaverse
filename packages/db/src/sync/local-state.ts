@@ -1,14 +1,19 @@
-import { eq } from 'drizzle-orm';
+import { and, asc, eq, max } from 'drizzle-orm';
 import {
   advanceHlc,
   appSettingSyncPolicy,
   calibratedNowMs,
+  compareHlc,
+  encodeHlc,
+  HLC_MAX_AHEAD_MS,
+  parseHlc,
   providerSettingSyncPolicy,
   type SyncCollection,
   type SyncPerFieldCollection,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
-import { syncOutbox, syncState } from '../schema.js';
+import { syncAcked, syncOutbox, syncSettingState, syncState } from '../schema.js';
+import { withTransaction } from '../transactions.js';
 import type { SyncSession, SyncStateRow } from './types.js';
 
 /** The key that holds the signed-in account/device; absent when sync is not configured. */
@@ -94,6 +99,77 @@ export function nextHlc(
   const next: SyncStateRow = { ...state, clock: clock.hlc };
   writeValue(db, stateKey(accountId), next, now);
   return { hlc: clock.hlc, state: next };
+}
+
+/**
+ * Corrects the edits of a device whose clock is too far ahead, by what it is ahead now. An edit
+ * still orders after the version it changed, and the device clock comes back too, though never
+ * below a clock this device has already seen accepted.
+ */
+export function restampAheadEdits(
+  db: AppDrizzleDb,
+  accountId: string,
+  serverTimeMs: number,
+  localNowMs: number,
+): void {
+  const aheadMs = Math.max(0, localNowMs - serverTimeMs);
+  withTransaction(db, (tx) => {
+    const seen = [syncAcked, syncSettingState].map(
+      (table) =>
+        tx
+          .select({ hlc: max(table.hlc) })
+          .from(table)
+          .where(eq(table.accountId, accountId))
+          .get()?.hlc ?? '',
+    );
+    let clock = [encodeHlc(serverTimeMs, 0), ...seen].reduce(later);
+    const edits = tx
+      .select()
+      .from(syncOutbox)
+      .where(eq(syncOutbox.accountId, accountId))
+      .orderBy(asc(syncOutbox.hlc))
+      .all();
+    for (const edit of edits) {
+      const { wallMs, counter } = parseHlc(edit.hlc) ?? { wallMs: 0, counter: 0 };
+      let { hlc } = edit;
+      if (wallMs > serverTimeMs + HLC_MAX_AHEAD_MS) {
+        const corrected = Math.min(wallMs - aheadMs, serverTimeMs);
+        const base = knownClock(tx, accountId, edit);
+        hlc = encodeHlc(corrected, counter);
+        if (compareHlc(hlc, base) <= 0) hlc = advanceHlc(base, corrected).hlc;
+        tx.update(syncOutbox).set({ hlc }).where(eq(syncOutbox.id, edit.id)).run();
+      }
+      clock = later(clock, hlc);
+    }
+    writeSyncState(tx, accountId, { clock }, localNowMs);
+  });
+}
+
+function later(left: string, right: string): string {
+  return compareHlc(left, right) >= 0 ? left : right;
+}
+
+/** The clock of the version this device last sent or applied, or '' for a new record. */
+function knownClock(
+  db: AppDrizzleDb,
+  accountId: string,
+  edit: { readonly collection: string; readonly recordKey: string; readonly field: string | null },
+): string {
+  const table = (edit.field ?? '') === '' ? syncAcked : syncSettingState;
+  return (
+    db
+      .select({ hlc: table.hlc })
+      .from(table)
+      .where(
+        and(
+          eq(table.accountId, accountId),
+          eq(table.collection, edit.collection),
+          eq(table.recordKey, edit.recordKey),
+          eq(table.field, edit.field ?? ''),
+        ),
+      )
+      .get()?.hlc ?? ''
+  );
 }
 
 function enqueue(

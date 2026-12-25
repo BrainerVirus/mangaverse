@@ -132,6 +132,7 @@ export interface SyncDeviceRow {
   readonly user_id: string;
   readonly device_id: string;
   readonly cursor: number;
+  /** A day (`2026-12-24`), not a moment. */
   readonly last_seen: string;
 }
 

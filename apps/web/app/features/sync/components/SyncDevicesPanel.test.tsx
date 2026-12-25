@@ -102,15 +102,21 @@ describe('SyncDevicesPanel', () => {
     mocks.readSyncSessions.mockResolvedValue({
       kind: 'ready',
       sessions: [
-        session({ sessionRef: 'current', deviceId: 'd1', current: true, label: '' }),
+        session({
+          sessionRef: 'current',
+          deviceId: 'd1',
+          current: true,
+          label: '',
+          platform: 'macos',
+        }),
         session({ sessionRef: 'laptop', deviceId: 'd1', label: 'Laptop', status: 'active' }),
         session({
           sessionRef: 'old',
           deviceId: 'd2',
           label: null,
           status: 'revoked',
-          platform: 'Phone',
-          lastSeenAt: '2026-12-01T00:00:00Z',
+          platform: 'unknown',
+          lastSeenAt: '2026-12-01',
         }),
       ],
     });
@@ -119,7 +125,8 @@ describe('SyncDevicesPanel', () => {
     expect(screen.getByText(/Laptop/)).toBeInTheDocument();
     expect(screen.getByText(/Unnamed device/)).toBeInTheDocument();
     expect(screen.getAllByText(/Active/)).toHaveLength(2);
-    expect(screen.getByText(/Revoked/)).toBeInTheDocument();
+    expect(screen.getByText(/^macOS · .* · Active$/)).toBeInTheDocument();
+    expect(screen.getByText('Dec 1, 2026 · Revoked')).toBeInTheDocument();
     expect(screen.getAllByLabelText('Sessions on one device')).toHaveLength(2);
     expect(screen.getByLabelText('Name this device')).toHaveValue('');
 

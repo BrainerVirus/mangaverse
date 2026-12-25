@@ -14831,7 +14831,6 @@ msgid "sync.devices.unnamed"
 msgstr "未命名设备"
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
@@ -14859,7 +14858,6 @@ msgid "sync.local"
 msgstr "此设备的现有书库已排除在账户之外。登录期间所做的更改仍会同步。"
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -14952,6 +14950,11 @@ msgstr "上传书库"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy"
 msgstr "页面图片和阅读历史保留在此设备上。项目所有者可以读取同步的内容。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx
+msgid "sync.privacy.encrypted"
+msgstr "页面图片和阅读历史保留在此设备上。同步的内容已加密，只能在你的设备上读取。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

@@ -14831,7 +14831,6 @@ msgid "sync.devices.unnamed"
 msgstr "Dispositivo sem nome"
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
@@ -14859,7 +14858,6 @@ msgid "sync.local"
 msgstr "A biblioteca existente deste dispositivo foi mantida fora da conta. As alterações feitas enquanto você estiver conectado ainda serão sincronizadas."
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -14952,6 +14950,11 @@ msgstr "Enviar biblioteca"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy"
 msgstr "As imagens da página e o histórico de leitura permanecem neste dispositivo. O proprietário do projeto pode ler o que é sincronizado."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx
+msgid "sync.privacy.encrypted"
+msgstr "As imagens da página e o histórico de leitura permanecem neste dispositivo. O que é sincronizado é criptografado e só pode ser lido nos seus dispositivos."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

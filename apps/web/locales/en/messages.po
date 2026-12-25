@@ -14831,7 +14831,6 @@ msgid "sync.devices.unnamed"
 msgstr "Unnamed device"
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
@@ -14859,7 +14858,6 @@ msgid "sync.local"
 msgstr "This device’s existing library was kept out of the account. Changes made while signed in still sync."
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -14952,6 +14950,11 @@ msgstr "Upload library"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy"
 msgstr "Page images and reading history stay on this device. The project owner can read what syncs."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx
+msgid "sync.privacy.encrypted"
+msgstr "Page images and reading history stay on this device. What syncs is encrypted and can only be read on your devices."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

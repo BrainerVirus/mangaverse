@@ -4,6 +4,7 @@ import {
   createDataHost,
   resolveSyncServiceConfig,
   refreshAuthSession,
+  textKeyStore,
   type AuthSessionStore,
 } from '@app/db/host';
 import { z } from 'zod';
@@ -72,8 +73,17 @@ function vault(action: 'read' | 'save' | 'clear', subject: string, slot: string,
     });
   });
 }
+/** The vault keeps one sealed file per account and slot; the session uses the other slots. */
+const KEY_SLOT = 'account-key';
 const authStore: AuthSessionStore = {
   kind: 'desktop',
+  keys: textKeyStore({
+    read: (accountId) => vault('read', accountId, KEY_SLOT),
+    save: async (accountId, text) => (await vault('save', accountId, KEY_SLOT, text)) === 'saved',
+    clear: async (accountId) => {
+      await vault('clear', accountId, KEY_SLOT);
+    },
+  }),
   read: (subject, id) => vault('read', subject, id),
   save: async (subject, id, value) => (await vault('save', subject, id, value)) === 'saved',
   clear: async (subject, id) => {

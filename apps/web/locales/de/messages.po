@@ -14831,7 +14831,6 @@ msgid "sync.devices.unnamed"
 msgstr "Unbenanntes Gerät"
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
@@ -14859,7 +14858,6 @@ msgid "sync.local"
 msgstr "Die vorhandene Bibliothek dieses Geräts wurde aus dem Konto ausgeschlossen. Während der Anmeldung vorgenommene Änderungen werden weiterhin synchronisiert."
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -14952,6 +14950,11 @@ msgstr "Bibliothek hochladen"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy"
 msgstr "Seitenbilder und Leseverlauf bleiben auf diesem Gerät. Der Projekteigentümer kann lesen, was synchronisiert wird."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx
+msgid "sync.privacy.encrypted"
+msgstr "Seitenbilder und Leseverlauf bleiben auf diesem Gerät. Was synchronisiert wird, ist verschlüsselt und nur auf deinen Geräten lesbar."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

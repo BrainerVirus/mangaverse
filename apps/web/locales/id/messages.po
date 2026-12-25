@@ -14831,7 +14831,6 @@ msgid "sync.devices.unnamed"
 msgstr "Perangkat tanpa nama"
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
@@ -14859,7 +14858,6 @@ msgid "sync.local"
 msgstr "Perpustakaan yang ada di perangkat ini dipertahankan di luar akun. Perubahan saat masuk tetap disinkronkan."
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -14952,6 +14950,11 @@ msgstr "Unggah perpustakaan"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy"
 msgstr "Gambar halaman dan riwayat baca tetap di perangkat ini. Pemilik proyek dapat membaca apa yang disinkronkan."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx
+msgid "sync.privacy.encrypted"
+msgstr "Gambar halaman dan riwayat baca tetap di perangkat ini. Data yang disinkronkan dienkripsi dan hanya dapat dibaca di perangkat Anda."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

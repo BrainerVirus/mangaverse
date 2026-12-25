@@ -115,10 +115,15 @@ function LocalizedSyncStatusPanel({
       ) : null}
 
       <p className="type-body text-muted-foreground">
-        {t({
-          id: 'sync.privacy',
-          message: `Page images and reading history stay on this device. The project owner can read what syncs.`,
-        })}
+        {overview.encrypted
+          ? t({
+              id: 'sync.privacy.encrypted',
+              message: `Page images and reading history stay on this device. What syncs is encrypted and can only be read on your devices.`,
+            })
+          : t({
+              id: 'sync.privacy',
+              message: `Page images and reading history stay on this device. The project owner can read what syncs.`,
+            })}
       </p>
 
       {syncMessage !== null ? (

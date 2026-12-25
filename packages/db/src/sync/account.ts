@@ -3,6 +3,7 @@ import type { AppDrizzleDb } from '../adapter.js';
 import { syncAcked, syncOutbox, syncPending, syncSettingState, syncState } from '../schema.js';
 import type { AuthResult, SignedInAuth, SyncAuthSession } from './auth.js';
 import { clearSyncSession, getSyncSession } from './local-state.js';
+import type { AccountKeyStore } from './sealed/key-store.js';
 
 /**
  * Only metadata goes in sync_state. The live credential belongs to one host handle.
@@ -17,6 +18,8 @@ export interface AuthSessionStore {
   cancelPreview?(slot: string): Promise<void>;
   valid?(slot: string): boolean;
   readonly kind: 'browser' | 'desktop';
+  /** Where the keys that open encrypted accounts are kept (#764). */
+  readonly keys?: AccountKeyStore;
   read(subject: string, id: string): Promise<string | null>;
   save(subject: string, id: string, refresh: string): Promise<boolean>;
   clear(subject: string, id: string): Promise<void>;

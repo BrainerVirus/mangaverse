@@ -1,5 +1,6 @@
 import type { AuthFailure, AuthSessionStore, SignedInAuth } from '@app/db/browser';
 import { z } from 'zod';
+import { browserKeyStore } from './key-store.js';
 
 const unavailable: AuthFailure = {
   ok: false,
@@ -209,6 +210,7 @@ export function browserAuthStore(persist = state, send = post, lock = exclusive)
   }
   return {
     kind: 'browser',
+    keys: browserKeyStore(),
     cancelPreview: async (slot) =>
       lock(async () => {
         await retirePreview(await persist(), slot);

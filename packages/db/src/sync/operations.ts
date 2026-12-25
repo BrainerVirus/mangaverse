@@ -33,7 +33,7 @@ import {
   registerSyncSession,
   revokeSyncSession as revokeRemoteSyncSession,
   sanitizeSessionLabel,
-  type SyncSessionInfo,
+  type SyncSessionInfo as RemoteSyncSession,
 } from './session-access.js';
 
 import { createSyncEngine } from './engine.js';
@@ -48,8 +48,18 @@ import { getSyncSession, readSyncState, setSyncSession, writeSyncState } from '.
 import { passNetwork, retryAfterMs, withDeadline } from './pass-network.js';
 import { clearLocalOnboardingRow, ensureAccountOnboardingTransferred } from './onboarding.js';
 import { enqueueLocalSnapshot, summarizeLocalSyncData, type SyncLocalCounts } from './snapshot.js';
-import { createSupabaseSyncTransport, SyncRequestError } from './transport.js';
-import type { SyncSession, SyncStopReason } from './types.js';
+import {
+  isKeyRefusal,
+  noteKeyRefused,
+  openAccountKey,
+  openAccountStore,
+  setUpAccountKey,
+  type OpenKeyResult,
+  type SetUpKeyResult,
+} from './sealed/encrypted-account.js';
+import { forgetKey } from './sealed/key-store.js';
+import { SyncRequestError } from './transport.js';
+import type { DeviceName, SyncRunResult, SyncSession, SyncStopReason } from './types.js';
 
 // The gateway/session seam and the service config live in `gateway-access.ts`; they are
 // re-exported here because `@app/db`'s sync index publishes them from this module.
@@ -81,6 +91,10 @@ export interface SyncOverview {
   readonly hasUnsentEdits: boolean;
   /** True when another device deleted the account's sync data (spec lifecycle). */
   readonly generationStopped: boolean;
+  /** The account's data is encrypted and this device cannot open it yet; reading goes on. */
+  readonly keyNeeded: boolean;
+  /** Only the person's devices can read what syncs. */
+  readonly encrypted: boolean;
   readonly uploadLocalData: boolean;
 }
 
@@ -95,6 +109,8 @@ export const EMPTY_SYNC_OVERVIEW: SyncOverview = {
   pending: 0,
   hasUnsentEdits: false,
   generationStopped: false,
+  keyNeeded: false,
+  encrypted: false,
   uploadLocalData: true,
 };
 
@@ -177,6 +193,7 @@ interface PendingSignInState {
 const pendingSignIns = new WeakMap<AppDrizzleDb, PendingSignInState>();
 const attempts = new WeakMap<AppDrizzleDb, symbol>();
 
+const KEY_NEEDED = 'Open your data on this device first.';
 const SESSION_CHANGED = { kind: 'failed', message: 'The sync session changed.' } as const;
 
 async function retirePreview(db: AppDrizzleDb, auth: SyncAuthSession) {
@@ -214,9 +231,6 @@ function restCredentials(
     anonKey: config.anonKey,
     accessToken: auth.accessToken,
     fetchImpl,
-    accountId: session.accountId,
-    deviceId: session.deviceId,
-    generation: session.expectedGeneration,
   };
 }
 
@@ -324,8 +338,6 @@ async function ensureSessionRegistered(
   }
   const result = await registerSyncSession(authConfig(service), auth.accessToken, {
     deviceId: session.deviceId,
-    label: readSessionLabel(db) ?? null,
-    platform: detectSyncPlatform(),
   });
   if (readAuthSession(db) !== auth) return SESSION_CHANGED;
   if (result.ok) {
@@ -360,6 +372,8 @@ export function readSyncOverview(db: AppDrizzleDb, configured: boolean): SyncOve
     pending: countPendingOutbox(db, session.accountId),
     hasUnsentEdits: newestEdit !== null && compareHlc(newestEdit, state.triedHlc ?? '') > 0,
     generationStopped: state.generation > session.expectedGeneration,
+    keyNeeded: state.keyNeeded === true,
+    encrypted: state.sealed === true,
     uploadLocalData: auth.uploadLocalData,
   };
 }
@@ -470,6 +484,11 @@ export async function completeSyncSignIn(
     return { kind: 'error', message: 'The sync session changed.' };
   if (choice === 'remove-previous' && pending.previousAccountId !== null) {
     clearAccountSyncData(db, pending.previousAccountId);
+  }
+
+  // Taking over from another account signs that one out here.
+  if (pending.mode === 'second-account' && pending.previousAccountId !== null) {
+    await forgetKey(db, pending.previousAccountId).catch(() => undefined);
   }
 
   const deviceId = getOrCreateDeviceId(db);
@@ -609,15 +628,7 @@ async function syncOnce(
     fresh.value,
     now,
     (current) =>
-      createSyncEngine({
-        db,
-        transport: createSupabaseSyncTransport(restCredentials(db, network, current, session)),
-        session: {
-          accountId: session.accountId,
-          deviceId: session.deviceId,
-          expectedGeneration: session.expectedGeneration,
-        },
-      }).syncNow(),
+      syncStore(db, restCredentials(db, network, current, session), session, now, service.now),
     offQueue,
   );
   if (attempt.kind === 'expired') return expireSession(db);
@@ -629,6 +640,44 @@ async function syncOnce(
   if (result.stopped !== undefined) return { kind: 'stopped', reason: result.stopped, pending };
   writeSyncState(db, session.accountId, { lastSyncedAt: new Date(now).toISOString() }, now);
   return { kind: 'synced', pushed: result.pushed, pulled: result.pulled, pending };
+}
+
+function thisDeviceName(db: AppDrizzleDb): DeviceName {
+  return { label: readSessionLabel(db) ?? null, platform: detectSyncPlatform() };
+}
+
+/** One engine run over the store that holds the account. */
+async function syncStore(
+  db: AppDrizzleDb,
+  credentials: ReturnType<typeof restCredentials>,
+  session: SyncSession,
+  now: number,
+  clock: () => number = Date.now,
+): Promise<SyncRunResult> {
+  const { accountId } = session;
+  const keyNeeded = (): SyncRunResult => ({
+    pushed: 0,
+    pulled: 0,
+    pendingHeld: 0,
+    cursor: readSyncState(db, accountId).cursor,
+    stopped: 'key-needed',
+    rejected: [],
+  });
+  const store = await openAccountStore(db, credentials, accountId, now);
+  if (store.kind === 'key-needed') return keyNeeded();
+  const engine = createSyncEngine({ db, transport: store.transport, session, now: clock });
+  const result = await engine.syncNow().catch((error: unknown) => {
+    if (!isKeyRefusal(error)) throw error;
+    noteKeyRefused(db, accountId, now);
+    return keyNeeded();
+  });
+  if (result.stopped !== undefined) return result;
+  if (readSyncState(db, accountId).keyNeeded === true) {
+    writeSyncState(db, accountId, { keyNeeded: false }, now);
+  }
+  // The data is in sync already; a name that did not go is tried again on the next pass.
+  await store.shareDeviceName?.(session, thisDeviceName(db)).catch(() => undefined);
+  return result;
 }
 
 /** Deletes the server copy, clears this device's outbox and accepts the new generation. */
@@ -649,17 +698,12 @@ export async function deleteSyncData(
     if (fresh.code === 'session-expired') await expireSession(db);
     return { kind: 'error', message: fresh.message };
   }
-  const attempt = await withAuthRetry(db, service, fresh.value, now, (current) =>
-    createSyncEngine({
-      db,
-      transport: createSupabaseSyncTransport(restCredentials(db, service, current, session)),
-      session: {
-        accountId: session.accountId,
-        deviceId: session.deviceId,
-        expectedGeneration: session.expectedGeneration,
-      },
-    }).deleteMyData(),
-  );
+  const attempt = await withAuthRetry(db, service, fresh.value, now, async (current) => {
+    const credentials = restCredentials(db, service, current, session);
+    const store = await openAccountStore(db, credentials, session.accountId, now);
+    if (store.kind === 'key-needed') throw new Error(KEY_NEEDED);
+    return createSyncEngine({ db, transport: store.transport, session }).deleteMyData();
+  });
   if (attempt.kind === 'expired') {
     await expireSession(db);
     return { kind: 'error', message: 'Your sync session expired. Sign in again.' };
@@ -668,6 +712,11 @@ export async function deleteSyncData(
   const result = attempt.value;
   if (result instanceof Error) return { kind: 'error', message: result.message };
   const generation = result;
+  // The key went with the encrypted copy it opened.
+  if (readSyncState(db, session.accountId).sealed === true) {
+    await forgetKey(db, session.accountId);
+    writeSyncState(db, session.accountId, { cursorOf: '', keyNeeded: true, deviceNames: {} }, now);
+  }
   setSyncSession(db, { ...session, expectedGeneration: generation }, now);
   return { kind: 'deleted', generation };
 }
@@ -682,7 +731,14 @@ export async function signOutSync(db: AppDrizzleDb, scope?: { previewId: string 
   attempts.delete(db);
   pendingSignIns.delete(db);
   if (pending) await retirePreview(db, pending.auth);
-  if (!scope) await forgetSession(db);
+  if (!scope) await signOutHere(db);
+}
+
+/** Signing out takes the key with it. A session that only ends keeps it (`expireSession`). */
+async function signOutHere(db: AppDrizzleDb): Promise<void> {
+  const accountId = getSyncSession(db)?.accountId ?? readKnownAccount(db)?.accountId;
+  if (accountId !== undefined) await forgetKey(db, accountId).catch(() => undefined);
+  await forgetSession(db);
 }
 
 /**
@@ -700,6 +756,9 @@ export async function removeLocalSyncData(db: AppDrizzleDb): Promise<void> {
  * Explicit recovery after another device deleted the account's sync data (generation
  * mismatch). Uploading again is the user's choice, never automatic (spec S9/lifecycle).
  */
+/** A session and, when this device knows it, the name of its device. */
+export type SyncSessionInfo = RemoteSyncSession & DeviceName;
+
 export type SyncSessionsResult =
   | { readonly kind: 'ready'; readonly sessions: readonly SyncSessionInfo[] }
   | { readonly kind: 'error'; readonly message: string };
@@ -729,7 +788,7 @@ async function freshForSessionOp(
   return { ok: true, service, auth: fresh.value };
 }
 
-/** This account's sessions (bounded label/platform/last-seen/status only). */
+/** This account's sessions. The server knows no names: they come from encrypted rows. */
 export async function listSyncSessions(
   db: AppDrizzleDb,
   config: SyncServiceConfig | null,
@@ -742,7 +801,17 @@ export async function listSyncSessions(
     if (result.code === 'session-expired') await forgetSession(db);
     return { kind: 'error', message: result.message };
   }
-  return { kind: 'ready', sessions: result.value };
+  const session = getSyncSession(db);
+  const names = session && readSyncState(db, session.accountId).deviceNames;
+  const nameOf = ({ current, deviceId }: RemoteSyncSession) =>
+    current || deviceId === session?.deviceId ? thisDeviceName(db) : names?.[deviceId];
+  return {
+    kind: 'ready',
+    sessions: result.value.map((row) => ({
+      ...row,
+      ...(nameOf(row) ?? { label: null, platform: 'unknown' }),
+    })),
+  };
 }
 
 /**
@@ -767,12 +836,12 @@ export async function revokeSyncSessionByRef(
     return { kind: 'error', message: result.message };
   }
   if (fresh.auth.sessionId !== undefined && fresh.auth.sessionId === sessionRef) {
-    await forgetSession(db);
+    await signOutHere(db);
   }
   return { kind: 'done' };
 }
 
-/** Renames this device's session label (stored locally, applied server-side). */
+/** Names this device. Only an encrypted account shares the name, with the pass that follows. */
 export async function renameSyncSession(
   db: AppDrizzleDb,
   config: SyncServiceConfig | null,
@@ -781,21 +850,10 @@ export async function renameSyncSession(
 ): Promise<SyncSessionActionResult> {
   const sanitized = sanitizeSessionLabel(label);
   if (sanitized === undefined) return { kind: 'error', message: 'Enter a name for this device.' };
-  const fresh = await freshForSessionOp(db, config, now);
-  if (!fresh.ok) return { kind: 'error', message: fresh.message };
   const session = getSyncSession(db);
   if (session === undefined) return { kind: 'error', message: 'Sign in first.' };
-  const result = await registerSyncSession(authConfig(fresh.service), fresh.auth.accessToken, {
-    deviceId: session.deviceId,
-    label: sanitized,
-    platform: detectSyncPlatform(),
-  });
-  if (!result.ok) {
-    if (result.code === 'session-expired') await forgetSession(db);
-    return { kind: 'error', message: result.message };
-  }
   writeSessionLabel(db, sanitized, now);
-  sessionHeartbeats.set(db, { sessionId: fresh.auth.sessionId, at: now });
+  if (readSyncState(db, session.accountId).sealed === true) await runSyncPass(db, config, now);
   return { kind: 'done' };
 }
 
@@ -819,4 +877,58 @@ export async function restoreSyncAfterGenerationStop(
   await persistSession(db, { ...auth, uploadLocalData: true }, now);
   enqueueLocalSnapshot(db, accepted, now);
   return runSyncPass(db, config, now);
+}
+
+type KeyFailure = { readonly kind: 'error'; readonly message: string };
+
+/** Runs one key step for the signed-in account, then a sync pass once the key is held. */
+async function withAccountKeyStep<T extends { readonly kind: string }>(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now: number,
+  holdsKey: T['kind'],
+  step: (credentials: ReturnType<typeof restCredentials>, accountId: string) => Promise<T>,
+): Promise<T | KeyFailure> {
+  const fresh = await freshForSessionOp(db, config, now);
+  if (!fresh.ok) return { kind: 'error', message: fresh.message };
+  const session = getSyncSession(db);
+  if (session === undefined) return { kind: 'error', message: 'Sign in first.' };
+  const attempt = await withAuthRetry(db, fresh.service, fresh.auth, now, (current) =>
+    step(restCredentials(db, fresh.service, current, session), session.accountId),
+  );
+  if (attempt.kind === 'expired') {
+    await expireSession(db);
+    return { kind: 'error', message: 'Your sync session expired. Sign in again.' };
+  }
+  if (attempt.kind === 'failed') return { kind: 'error', message: attempt.message };
+  const { value } = attempt;
+  if (value instanceof Error) return { kind: 'error', message: value.message };
+  if (value.kind === holdsKey) await runSyncPass(db, config, now);
+  return value;
+}
+
+/**
+ * Makes the account's key, or a new recovery code on a device that holds it (#764). The caller
+ * has to show the code: it is not stored anywhere.
+ */
+export function setUpSyncKey(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now = Date.now(),
+): Promise<SetUpKeyResult | KeyFailure> {
+  return withAccountKeyStep(db, config, now, 'ready', (credentials, accountId) =>
+    setUpAccountKey(db, credentials, accountId, now),
+  );
+}
+
+/** Opens the account's data on this device with its recovery code (#764). */
+export function openSyncKey(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  recoveryCode: string,
+  now = Date.now(),
+): Promise<OpenKeyResult | KeyFailure> {
+  return withAccountKeyStep(db, config, now, 'opened', (credentials, accountId) =>
+    openAccountKey(db, credentials, accountId, recoveryCode, now),
+  );
 }

@@ -24,6 +24,16 @@ export function formatLastSync(
   return formatters().date.format(time);
 }
 
+/** The day a device was last seen: "today", "yesterday", or a date. The server keeps no time. */
+export function formatLastSeenDay(seen: string, now = Date.now()): string {
+  // An older server still sends a moment; its first ten characters are the same UTC day.
+  const day = Date.parse(seen.slice(0, 10));
+  if (!Number.isFinite(day)) return '';
+  const ago = Math.max(0, Math.floor(now / 86_400_000) - day / 86_400_000);
+  if (ago < 2) return formatters().relativeShort.format(-ago, 'day');
+  return formatters().dayOfYear.format(day);
+}
+
 export interface UploadRow {
   readonly label: string;
   readonly count: number;

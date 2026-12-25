@@ -10,7 +10,7 @@ import type {
 import type { AppDrizzleDb } from '../adapter.js';
 
 /** A generation rejection is batch-wide; no items were merged or acknowledged. */
-type SyncPushOutcome =
+export type SyncPushOutcome =
   | { readonly kind: 'merged'; readonly result: SyncPushResult }
   | { readonly kind: 'generation-mismatch'; readonly generation: number };
 
@@ -61,6 +61,24 @@ export interface SyncStateRow {
    * without this it would look unsent for ever.
    */
   readonly triedHlc?: SyncHlc | null;
+  /** Set once the account moved to the encrypted store. It never moves back. */
+  readonly sealed?: boolean;
+  /** Which store and key `cursor` counts in; another one starts again from 0. */
+  readonly cursorOf?: string;
+  /** The highest key number seen. A server that knows a lower one shows an old state. */
+  readonly lastKeyNo?: number;
+  /** The account's data is encrypted with a key this device does not hold. */
+  readonly keyNeeded?: boolean;
+  /** The person's devices by id, from the encrypted rows the server cannot read. */
+  readonly deviceNames?: Readonly<Record<string, DeviceName>>;
+  /** What this device last shared about itself, and under which key. */
+  readonly sharedDeviceName?: { readonly text: string; readonly hlc: SyncHlc };
+}
+
+export interface DeviceName {
+  /** `null` until the person names the device. */
+  readonly label: string | null;
+  readonly platform: string;
 }
 
 /** One pending local change read from `sync_outbox`. */
@@ -77,6 +95,7 @@ export interface OutboxEntry {
 
 export type SyncStopReason =
   | 'generation-mismatch'
+  | 'key-needed'
   | 'not-configured'
   | 'server-unavailable'
   | 'rejected';

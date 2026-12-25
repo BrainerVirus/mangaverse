@@ -14831,7 +14831,6 @@ msgid "sync.devices.unnamed"
 msgstr "Appareil sans nom"
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
@@ -14859,7 +14858,6 @@ msgid "sync.local"
 msgstr "La bibliothèque existante de cet appareil a été exclue du compte. Les modifications apportées pendant la connexion sont toujours synchronisées."
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -14952,6 +14950,11 @@ msgstr "Téléverser la bibliothèque"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy"
 msgstr "Les images de page et l’historique de lecture restent sur cet appareil. Le propriétaire du projet peut lire ce qui est synchronisé."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx
+msgid "sync.privacy.encrypted"
+msgstr "Les images de page et l’historique de lecture restent sur cet appareil. Ce qui est synchronisé est chiffré et ne peut être lu que sur vos appareils."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx
