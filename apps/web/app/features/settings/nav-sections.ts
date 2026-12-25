@@ -11,10 +11,12 @@ import {
   RefreshCw,
   Settings2,
   SlidersHorizontal,
+  Store,
 } from 'lucide-react';
 import { msg } from '@lingui/core/macro';
 import type { MessageDescriptor } from '@lingui/core';
 import type { LucideIcon } from 'lucide-react';
+import { isStoreOn, sourcesPlaceName } from '@/lib/store-gate.js';
 import type { SettingsNavItem } from './components/SettingsIndexPage.js';
 
 interface SettingsNavEntry {
@@ -80,13 +82,13 @@ export const SETTINGS_NAV_SECTIONS: readonly {
     title: msg({ id: 'settings.nav.data', message: `Data` }),
     items: [
       {
-        label: msg({ id: 'settings.nav.extensions', message: `Extensions` }),
+        label: sourcesPlaceName(),
         value: msg({
           id: 'settings.nav.extensionsHint',
           message: `Installed sources and provider settings`,
         }),
         to: '/extensions',
-        icon: Puzzle,
+        icon: isStoreOn() ? Store : Puzzle,
       },
       {
         label: msg({ id: 'settings.nav.backup', message: `Backup & restore` }),

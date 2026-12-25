@@ -2634,8 +2634,7 @@ msgid "discover.backToDiscover"
 msgstr "Kembali ke Jelajahi"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/SearchPage.tsx
+#: app/lib/store-gate.ts
 msgid "discover.browseProviders"
 msgstr "Jelajahi penyedia"
 
@@ -12481,9 +12480,7 @@ msgid "settings.nav.diagnosticsHint"
 msgstr "Pemeriksaan kesehatan dan pemecahan masalah"
 
 #. js-lingui-explicit-id
-#: app/components/shell/CommandPalette.tsx
-#: app/components/shell/nav-items.ts
-#: app/features/settings/nav-sections.ts
+#: app/lib/store-gate.ts
 msgid "settings.nav.extensions"
 msgstr "Ekstensi"
 
@@ -13050,13 +13047,13 @@ msgstr "Lebih banyak sumber di aplikasi desktop"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesEmptyBody"
-msgstr "Anda tetap bisa lanjut dan mengaktifkan atau menambahkan sumber nanti di Ekstensi."
+msgid "setup.sourcesEmptyTitle"
+msgstr "Belum ada sumber yang diaktifkan"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesEmptyTitle"
-msgstr "Belum ada sumber yang diaktifkan"
+msgid "setup.sourcesLater"
+msgstr "Anda bisa melanjutkan dan menambahkan sumber nanti."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13118,6 +13115,16 @@ msgstr "Langkah penyiapan awal"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.storeBody"
+msgstr "Ini jalan dengan satu toko untuk tiap sumber, diurutkan menurut bahasa. Anda bisa mengunjunginya di akhir."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.storeTitle"
+msgstr "Ada lebih banyak di toko"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.summary"
 msgstr "Ringkasan pengaturan"
 
@@ -13161,6 +13168,11 @@ msgstr "Tema"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.title"
 msgstr "Penyiapan awal"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.visitStore"
+msgstr "Cari sumber lain di toko"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13406,9 +13418,13 @@ msgstr "Kelola penyedia"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
-#: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.noAlternate"
 msgstr "Tidak ada penyedia lain yang terpasang dan aktif. Tambahkan satu di Ekstensi, lalu pilih sumber lain."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.onlySource"
+msgstr "Tidak ada sumber lain yang terpasang dan aktif. Tambahkan satu, lalu pilih sumber lain."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14408,6 +14424,16 @@ msgid "store.kind.webtoon"
 msgstr "Webtoon"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+msgid "store.link.body"
+msgstr "Tautan ini untuk sumber yang tidak ditawarkan MangaVerse. Tidak ada yang dipasang atau diubah."
+
+#. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+msgid "store.link.title"
+msgstr "Sumber ini tidak ada di toko"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.loading"
@@ -14482,6 +14508,12 @@ msgstr "Toko akan terbuka di sini saat kamu terhubung lagi."
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.offline.title"
 msgstr "Kamu sedang offline"
+
+#. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+#: app/lib/store-gate.ts
+msgid "store.open"
+msgstr "Buka toko"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
@@ -14810,6 +14842,7 @@ msgstr "{installed, plural, one {# milik Anda} other {# milik Anda}}"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
+#: app/lib/store-gate.ts
 msgid "store.title"
 msgstr "Toko"
 

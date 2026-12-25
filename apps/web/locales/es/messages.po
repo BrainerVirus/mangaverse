@@ -2634,8 +2634,7 @@ msgid "discover.backToDiscover"
 msgstr "Volver a Descubrir"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/SearchPage.tsx
+#: app/lib/store-gate.ts
 msgid "discover.browseProviders"
 msgstr "Explorar proveedores"
 
@@ -12481,9 +12480,7 @@ msgid "settings.nav.diagnosticsHint"
 msgstr "Comprobaciones de estado y solución de problemas"
 
 #. js-lingui-explicit-id
-#: app/components/shell/CommandPalette.tsx
-#: app/components/shell/nav-items.ts
-#: app/features/settings/nav-sections.ts
+#: app/lib/store-gate.ts
 msgid "settings.nav.extensions"
 msgstr "Extensiones"
 
@@ -13050,13 +13047,13 @@ msgstr "Más fuentes en la app de escritorio"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesEmptyBody"
-msgstr "Puedes continuar y habilitar o añadir fuentes más tarde en Extensiones."
+msgid "setup.sourcesEmptyTitle"
+msgstr "Aún no hay fuentes habilitadas"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesEmptyTitle"
-msgstr "Aún no hay fuentes habilitadas"
+msgid "setup.sourcesLater"
+msgstr "Puedes continuar y añadir fuentes más tarde."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13118,6 +13115,16 @@ msgstr "Pasos de configuración"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.storeBody"
+msgstr "Es una calle con una tienda por fuente, ordenada por idioma. Puedes visitarla al final."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.storeTitle"
+msgstr "Hay más en la tienda"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.summary"
 msgstr "Resumen de configuración"
 
@@ -13161,6 +13168,11 @@ msgstr "Tema"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.title"
 msgstr "Configuración inicial"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.visitStore"
+msgstr "Buscar más fuentes en la tienda"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13406,9 +13418,13 @@ msgstr "Gestionar proveedores"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
-#: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.noAlternate"
 msgstr "No hay otro proveedor instalado y habilitado. Añade uno en Extensiones y luego elige otra fuente."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.onlySource"
+msgstr "No hay otra fuente instalada y activa. Añade una y luego elige otra fuente."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14408,6 +14424,16 @@ msgid "store.kind.webtoon"
 msgstr "Webtoon"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+msgid "store.link.body"
+msgstr "El enlace es de una fuente que MangaVerse no ofrece. No se instaló ni cambió nada."
+
+#. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+msgid "store.link.title"
+msgstr "Esta fuente no está en la tienda"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.loading"
@@ -14482,6 +14508,12 @@ msgstr "La tienda se abrirá aquí cuando vuelvas a tener conexión."
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.offline.title"
 msgstr "Estás sin conexión"
+
+#. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+#: app/lib/store-gate.ts
+msgid "store.open"
+msgstr "Abrir la tienda"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
@@ -14810,6 +14842,7 @@ msgstr "{installed, plural, one {# tuya} other {# tuyas}}"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
+#: app/lib/store-gate.ts
 msgid "store.title"
 msgstr "Tienda"
 

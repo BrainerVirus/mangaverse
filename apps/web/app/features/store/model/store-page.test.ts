@@ -7,6 +7,7 @@ import { BROKEN, build, buildOne, install, lifecycle, listing, update } from './
 import {
   filterSources,
   selectFilterOptions,
+  findLinkedSource,
   selectSourceFacts,
   selectStorePage,
   selectWaiting,
@@ -188,5 +189,27 @@ describe('splitHidden', () => {
     const { shown, hiddenCount } = splitHidden(sources, ids(sources));
     expect(ids(shown)).toEqual([bundled.id, installed.id]);
     expect(hiddenCount).toBe(1);
+  });
+});
+
+describe('findLinkedSource', () => {
+  const kumo = listing('kumo');
+  const own = { ...install('mine'), manifestUrl: 'https://own.example/mine.json' };
+  const find = (url: string) => findLinkedSource(url, { sources: [kumo] }, [own]);
+
+  it('knows a source by the exact address of the store or of what is installed', () => {
+    expect(find(kumo.bundleUrl)).toBe('kumo');
+    expect(find('https://own.example/mine.json')).toBe('mine');
+    expect(findLinkedSource(kumo.bundleUrl, null, [])).toBeNull();
+  });
+
+  it('takes no other address for a known one', () => {
+    for (const url of [
+      `${kumo.bundleUrl}?v=2`,
+      'https://evil.example/signed/kumo.json',
+      'https://family.example/signed/other.json',
+    ]) {
+      expect(find(url)).toBeNull();
+    }
   });
 });

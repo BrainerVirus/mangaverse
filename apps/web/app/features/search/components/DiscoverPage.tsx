@@ -18,6 +18,7 @@ import {
   cn,
   useRailController,
 } from '@app/design-system';
+import { sourcesPlaceAction } from '@/lib/store-gate.js';
 import { RailControls } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
@@ -1400,7 +1401,7 @@ function DiscoverHintSurface({
   showProviderHint: boolean;
   onBrowseProviders: (() => void) | undefined;
 }) {
-  const { t } = useLingui();
+  const { i18n } = useLingui();
   if (failure !== undefined || !showProviderHint) return null;
   return (
     <EmptyState
@@ -1408,7 +1409,7 @@ function DiscoverHintSurface({
       {...(onBrowseProviders !== undefined
         ? {
             action: {
-              label: t({ id: 'discover.browseProviders', message: 'Browse providers' }),
+              label: i18n._(sourcesPlaceAction()),
               onClick: onBrowseProviders,
             },
           }

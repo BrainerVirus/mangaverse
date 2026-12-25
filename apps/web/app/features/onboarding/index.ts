@@ -1,4 +1,4 @@
-export { OnboardingPage } from './components/OnboardingPage.js';
+export { OnboardingPage, type OnboardingTarget } from './components/OnboardingPage.js';
 export { fetchOnboardingState } from './fetch-onboarding-state.js';
 export {
   advanceOnboardingStep,

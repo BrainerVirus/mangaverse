@@ -11,8 +11,10 @@ import { prepareProtocolExtensionInstall } from '@app/extensions/core';
 import type { RecipeInstallLink } from '@app/platform';
 import { LocalizedRecipeInstallDialog } from '@/features/extensions';
 import { searchQueryKeys } from '@/features/search';
+import { StoreLink } from '@/features/store/index.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { actionFailureMessage } from '../lib/app-feedback.js';
+import { isStoreOn } from '../lib/store-gate.js';
 import { flushLocalDb } from '../lib/local-db.js';
 import { createUserInitiatedFetch } from '../lib/provider-fetch.js';
 import { syncProviderNetworkAllowlistReported } from '../lib/provider-allowlist-sync.js';
@@ -24,7 +26,11 @@ function AddProvider() {
   const link = Route.useSearch();
   return (
     <LocaleScope>
-      <ReviewLink key={JSON.stringify(link)} link={link} />
+      {isStoreOn() ? (
+        <StoreLink recipeUrl={link.recipe} />
+      ) : (
+        <ReviewLink key={JSON.stringify(link)} link={link} />
+      )}
     </LocaleScope>
   );
 }
