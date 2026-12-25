@@ -1,6 +1,11 @@
 import { eq, inArray, sql } from 'drizzle-orm';
 import type { ChapterId, LibraryEntry, LibraryEntryId, ProviderMappingId } from '@app/shared';
-import { toChapterId, toProviderMappingId } from '@app/shared';
+import {
+  languageRank,
+  normalizeChapterLanguage,
+  toChapterId,
+  toProviderMappingId,
+} from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 import { getLibraryUnreadCounts } from '../library-unread.js';
 import { titleLanguageFilter } from '../title-languages.js';
@@ -65,9 +70,20 @@ function toChapterRef(row: ChapterRow): LibraryChapterRef {
   };
 }
 
-function newestByIndex(rows: readonly ChapterRow[]): ChapterRow | undefined {
+/** The highest number, in the first of `languages` it exists in. */
+function newestByIndex(
+  rows: readonly ChapterRow[],
+  languages: readonly string[],
+): ChapterRow | undefined {
+  const rankOf = (row: ChapterRow) =>
+    languageRank(normalizeChapterLanguage(row.language), languages);
   return rows.reduce<ChapterRow | undefined>(
-    (best, row) => (best === undefined || row.index > best.index ? row : best),
+    (best, row) =>
+      best === undefined ||
+      row.index > best.index ||
+      (row.index === best.index && rankOf(row) < rankOf(best))
+        ? row
+        : best,
     undefined,
   );
 }
@@ -76,11 +92,12 @@ function newestByIndex(rows: readonly ChapterRow[]): ChapterRow | undefined {
  * Live chapter stats for library entries, one grouped read instead of a query
  * per title. Counts are in chapters, not releases (`getLibraryUnreadCounts`);
  * `lastReadAt` is the progress event time, so metadata edits cannot reorder
- * "continue reading".
+ * "continue reading". `languages` picks the release `latestChapter` names, first choice first.
  */
 export async function getLibraryChapterStats(
   db: AppDrizzleDb,
   entries: readonly LibraryEntry[],
+  languages: readonly string[] = [],
 ): Promise<Map<LibraryEntryId, LibraryChapterStats>> {
   const stats = new Map<LibraryEntryId, LibraryChapterStats>();
   if (entries.length === 0) return stats;
@@ -165,7 +182,7 @@ export async function getLibraryChapterStats(
     const scoped = eligible.filter((row) => row.providerMappingId === sourceMappingId);
     const rows = scoped.length > 0 ? scoped : eligible;
 
-    const latest = newestByIndex(rows);
+    const latest = newestByIndex(rows, languages);
     const lastReadChapter = all.find((row) => row.id === entry.lastReadChapterId);
     const position =
       lastReadChapter === undefined ? undefined : readStateByChapterId.get(lastReadChapter.id);

@@ -54,7 +54,6 @@ const detailData: MangaDetailData = {
   manga,
   chapters: [],
   libraryEntry: undefined,
-  continueChapterId: undefined,
 };
 
 function detailClient() {

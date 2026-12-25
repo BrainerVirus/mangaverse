@@ -548,7 +548,6 @@ it('renders the detail surface from the Spanish catalog', async () => {
         manga,
         chapters: [],
         libraryEntry: undefined,
-        continueChapterId: undefined,
       }}
       isLoading={false}
       isError={false}

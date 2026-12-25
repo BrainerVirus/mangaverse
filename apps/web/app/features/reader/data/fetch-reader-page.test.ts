@@ -217,6 +217,47 @@ describe('fetchReaderPage', () => {
     expect((await fetchReaderPage(db, chapterId))?.sourceName).toBe('Provider A');
   });
 
+  it('Given no neighbour in the open language, Then Next and Previous open the app language', async () => {
+    const { db } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Translations end',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('prov-a'),
+      providerMangaId: 'translations-end',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    await upsertAppSettings(db, {
+      ...getDefaultAppSettings(),
+      contentLanguages: { kind: 'all' },
+    });
+    // Ids sort another language first in either direction.
+    for (const [id, index, language] of [
+      ['a-pt-1', 1, 'pt-BR'],
+      ['b-en-1', 1, 'en'],
+      ['c-it-1', 1, 'it'],
+      ['fr-2', 2, 'fr'],
+      ['a-pt-3', 3, 'pt-BR'],
+      ['b-en-3', 3, 'en'],
+      ['c-it-3', 3, 'it'],
+    ] as const) {
+      await upsertChapterWithPages(db, {
+        chapterId: toChapterId(id),
+        mangaId: created.value.mangaId,
+        providerMappingId: created.value.mappingId,
+        releaseId: id,
+        providerId: 'prov-a',
+        language,
+        title: `Chapter ${index}`,
+        index,
+        pages: [],
+      });
+    }
+    const page = await fetchReaderPage(db, toChapterId('fr-2'));
+    expect(page?.nextChapterId).toBe('b-en-3');
+    expect(page?.previousChapterId).toBe('b-en-1');
+  });
+
   it('Given a same-language next chapter, Then next does not jump to a nearer translation', async () => {
     const { db } = await createSqlJsHarness();
     const created = await createMangaIdentityWithInitialMapping(db, {
