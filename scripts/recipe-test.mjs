@@ -3,6 +3,7 @@
  * Tests one recipe against its real site, or against responses recorded earlier.
  *
  *   pnpm recipe:test <file> [--query text] [--op search] [--record dir] [--replay dir] [--json]
+ *                    [--parity] [--gateway nightly]
  *
  * It validates the recipe, then runs search, details, chapters and pages, each with a real
  * result of the step before. It uses the app's own engine, request checks, declared-domain
@@ -10,7 +11,13 @@
  *
  * Exit codes: 0 pass, 1 recipe problem (also a wrong argument), 2 site unreachable.
  *
- * A live run uses this computer's IP. A pass does not prove the site works through the web
+ * `--parity` also checks what makes a source work like the built-in one: latest and popular
+ * lists, covers and pages that download, whole chapter lists and ids that stay the same.
+ *
+ * `--gateway` asks through the web gateway, as the website does, with the sign-in token in
+ * MANGAVERSE_GATEWAY_TOKEN. The recipe must be in that gateway's signed policy first.
+ *
+ * A live run without it uses this computer's IP. A pass does not prove the site works through the web
  * gateway, which has its own IP and its own host policy.
  */
 import { lookup } from "node:dns/promises";
@@ -25,7 +32,10 @@ import {
   RECIPE_OPERATIONS,
   isDeclaredRecipeHost,
   parseRecipeDocument,
+  recipeDocumentDigest,
 } from "../packages/extensions-sdk/dist/index.js";
+import { fetchThroughGateway } from "../packages/platform/dist/gateway.js";
+import { runRecipeParity } from "../packages/extensions-sdk/dist/recipe-parity.js";
 import {
   RECIPE_TEST_DEFAULT_QUERY,
   RECIPE_TEST_PACE_MS,
@@ -38,6 +48,9 @@ export const GATEWAY_NOTE =
 
 export const RECORDING_NOTE =
   "Responses are saved as the site sent them. They may hold your IP address, a session token or a nonce. Check the files before you commit them.";
+
+const NIGHTLY_GATEWAY = "https://gateway-nightly.mangaverse.moe";
+const GATEWAY_TOKEN = "MANGAVERSE_GATEWAY_TOKEN";
 
 const INDEX_FILE = "recording.json";
 const BODY_FILE = /^\d{2,3}-[A-Za-z]+\.(?:json|html)$/;
@@ -52,6 +65,9 @@ const USAGE = `Usage: ${COMMAND} <file> [options]
                    (${RECIPE_OPERATIONS.join(", ")})
   --record <dir>   Save the responses of a run that passes
   --replay <dir>   Use saved responses instead of the network
+  --parity         Also check that it works like the built-in source
+  --gateway <url>  Ask through the web gateway; "nightly" is the nightly one.
+                   Needs a sign-in token in ${GATEWAY_TOKEN}
   --json           Print one JSON report
 
 Exit codes: 0 pass, 1 recipe problem, 2 site unreachable`;
@@ -75,6 +91,8 @@ export function parseCommand(argv) {
         record: { type: "string" },
         replay: { type: "string" },
         json: { type: "boolean", default: false },
+        parity: { type: "boolean", default: false },
+        gateway: { type: "string" },
         help: { type: "boolean", short: "h", default: false },
       },
     });
@@ -86,6 +104,17 @@ export function parseCommand(argv) {
   if (positionals.length !== 1) throw new CommandError("Name one recipe file.");
   if (values.record !== undefined && values.replay !== undefined) {
     throw new CommandError("Use --record or --replay, not both.");
+  }
+  if (values.parity && (values.op ?? values.record ?? values.replay) !== undefined) {
+    throw new CommandError("--parity runs every step on the real site. Use it alone.");
+  }
+  if (values.gateway !== undefined && values.replay !== undefined) {
+    throw new CommandError("Use --gateway or --replay, not both.");
+  }
+  const gateway = values.gateway === "nightly" ? NIGHTLY_GATEWAY : values.gateway;
+  // The token goes there, so never over plain http and never to an address with more in it.
+  if (gateway !== undefined && !/^https:\/\/[a-z0-9.-]+\/?$/i.test(gateway)) {
+    throw new CommandError("--gateway takes an https address, or nightly.");
   }
   if (values.op !== undefined && !RECIPE_OPERATIONS.includes(values.op)) {
     throw new CommandError(
@@ -100,6 +129,7 @@ export function parseCommand(argv) {
   const resolve = (value) => (value === undefined ? undefined : path.resolve(base, value));
   return {
     ...values,
+    gateway,
     file: resolve(positionals[0]),
     record: resolve(values.record),
     replay: resolve(values.replay),
@@ -120,9 +150,8 @@ function userAgent() {
  * the host, refuses private addresses and connects only to the address it checked.
  */
 export async function createLiveSend(domains, overrides = {}) {
-  const { fetchNetworkResponse, nodeRequestHop } = await import(
-    "../apps/desktop/src/main/main-process-fetch.ts"
-  );
+  const { fetchNetworkResponse, nodeRequestHop } =
+    await import("../apps/desktop/src/main/main-process-fetch.ts");
   const requestHop = overrides.requestHop ?? nodeRequestHop;
   const resolveHostAddresses =
     overrides.resolveHostAddresses ??
@@ -132,7 +161,8 @@ export async function createLiveSend(domains, overrides = {}) {
     return protocol === "https:" && isDeclaredRecipeHost(domains, hostname);
   };
 
-  return async (request, waitForTurn) => {
+  /** The answer as bytes, for a page of text and a picture alike. */
+  const load = async (request, waitForTurn) => {
     const startedAt = Date.now();
     let hops = 0;
     let waitedMs = 0;
@@ -152,28 +182,91 @@ export async function createLiveSend(domains, overrides = {}) {
     const deadline = startedAt + request.timeoutMs + 5 * RECIPE_TEST_PACE_MS;
     try {
       const response = await fetchNetworkResponse(request.url, allowed, deps, deadline, {
-        method: request.method,
+        method: request.method ?? "GET",
         headers: request.headers,
         ...(request.body !== undefined ? { body: request.body } : {}),
       });
-      if (response.body.byteLength > RECIPE_LIMITS.responseBytes) {
-        return failure("network.body-too-large", "The response is larger than the app allows.");
-      }
-      return {
-        ok: true,
-        value: {
-          status: response.status,
-          headers: Object.fromEntries(
-            Object.entries(response.headers).map(([name, value]) => [name, [value].flat()[0]]),
-          ),
-          bodyText: new TextDecoder().decode(response.body),
-        },
-      };
+      return { ok: true, value: response };
     } catch (error) {
       const code = typeof error?.code === "string" ? error.code : "network.transport-error";
       return failure(code, error instanceof Error ? error.message : "Network request failed.");
     }
   };
+  const send = async (request, waitForTurn) => {
+    const answer = await load(request, waitForTurn);
+    return answer.ok ? toTextAnswer(answer.value) : answer;
+  };
+  /** Pictures go the same way, with the same address checks. */
+  send.fetchImage = load;
+  return send;
+}
+
+/** What the engine reads: the status, the headers and the body as text. */
+function toTextAnswer({ status, headers, body, finalUrl }) {
+  if (body.byteLength > RECIPE_LIMITS.responseBytes) {
+    return failure("network.body-too-large", "The response is larger than the app allows.");
+  }
+  return {
+    ok: true,
+    value: {
+      status,
+      headers: Object.fromEntries(
+        Object.entries(headers).map(([name, value]) => [name, [value].flat()[0]]),
+      ),
+      bodyText: new TextDecoder().decode(body),
+      finalUrl,
+    },
+  };
+}
+
+/** Asks the way the website does: the gateway checks each address against its signed policy. */
+export async function createGatewaySend(recipe, { url, accessToken, fetchImpl }) {
+  const digest = await recipeDocumentDigest(recipe);
+  const load = async (request, operation) => {
+    try {
+      const response = await fetchThroughGateway(
+        { url },
+        {
+          providerId: recipe.id,
+          version: recipe.version,
+          digest,
+          operation,
+          targetUrl: request.url,
+          accessToken,
+          signal: AbortSignal.timeout(request.timeoutMs),
+          ...(fetchImpl !== undefined ? { fetchImpl } : {}),
+        },
+      );
+      const body = new Uint8Array(await response.arrayBuffer());
+      const refusal = gatewayRefusal(response, body);
+      if (refusal !== undefined) {
+        return failure(`gateway.${refusal}`, `The gateway answered "${refusal}".`);
+      }
+      return {
+        ok: true,
+        value: { status: response.status, headers: Object.fromEntries(response.headers), body },
+      };
+    } catch {
+      return failure("network.transport-error", "The gateway did not answer.");
+    }
+  };
+  const send = async (request) => {
+    const answer = await load(request, request.operation);
+    return answer.ok ? toTextAnswer(answer.value) : answer;
+  };
+  send.fetchImage = (request) => load(request, request.kind);
+  return send;
+}
+
+/** The gateway's own refusals are JSON with an `error`; anything else came from the site. */
+function gatewayRefusal(response, body) {
+  if (response.ok || !response.headers.get("content-type")?.includes("json")) return undefined;
+  try {
+    const { error } = JSON.parse(new TextDecoder().decode(body));
+    return typeof error === "string" && /^[a-z_]{3,40}$/.test(error) ? error : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function requestKey({ operation, stepIndex, method, url, body }) {
@@ -318,13 +411,29 @@ function requestLine(report) {
 function operationLines(report) {
   const lines = [];
   if (report.count > 0) {
-    const names = report.results.map(resultLabel).join(" | ");
+    const names = report.results.slice(0, 5).map(resultLabel).join(" | ");
     lines.push(`${report.operation}: ${report.count} found: ${names}`);
   }
   for (const { severity, message } of report.problems) {
     lines.push(plain(`${report.operation}: ${severity}: ${message}`));
   }
   return lines;
+}
+
+const CHECK_MARK = { ok: "ok", warning: "LOOK", failed: "FAIL" };
+const checkLine = ({ name, status, message }) =>
+  plain(`parity ${name}: ${CHECK_MARK[status]}: ${message}`);
+
+/** The parity run keeps every result; a report needs a few. */
+const withSamples = (report) => ({
+  ...report,
+  operations: report.operations.map((entry) => ({ ...entry, results: entry.results.slice(0, 5) })),
+});
+
+function gatewayToken() {
+  const token = process.env[GATEWAY_TOKEN]?.trim();
+  if (token) return token;
+  throw new CommandError(`Set ${GATEWAY_TOKEN} to the sign-in token of an invited account.`);
 }
 
 const VERDICT = {
@@ -344,7 +453,10 @@ async function loadRecipe(file) {
 }
 
 /** Runs the command and returns its exit code. `transport` replaces the network in tests. */
-export async function main(argv, { print = console.log, printError = console.error, transport } = {}) {
+export async function main(
+  argv,
+  { print = console.log, printError = console.error, transport } = {},
+) {
   try {
     const command = parseCommand(argv);
     if (command.help) {
@@ -366,17 +478,25 @@ export async function main(argv, { print = console.log, printError = console.err
     const source =
       recording !== undefined
         ? createReplaySend(command.replay, recording)
-        : await createLiveSend(recipe.domains, transport);
+        : command.gateway !== undefined
+          ? await createGatewaySend(recipe, {
+              url: command.gateway,
+              accessToken: gatewayToken(),
+              fetchImpl: transport?.fetchImpl,
+            })
+          : await createLiveSend(recipe.domains, transport);
     const recorder = command.record !== undefined ? createRecorder(source) : undefined;
     const say = command.json ? () => undefined : print;
     say(
       `${plain(recipe.name)} ${recipe.version}, ${
-        recording !== undefined ? "from recorded responses" : "live, one request every 2 seconds"
+        recording !== undefined
+          ? "from recorded responses"
+          : `live${command.gateway === undefined ? "" : ` through ${command.gateway}`}, one request every 2 seconds`
       }`,
     );
     const query = command.query ?? recording?.query;
     const operation = command.op ?? recording?.op;
-    const report = await runRecipeTest(recipe, {
+    const options = {
       send: recorder?.send ?? source,
       userAgent: userAgent(),
       ...(query !== undefined ? { query } : {}),
@@ -385,7 +505,19 @@ export async function main(argv, { print = console.log, printError = console.err
       ...(transport?.paceMs !== undefined ? { paceMs: transport.paceMs } : {}),
       onRequest: (request) => say(requestLine(request)),
       onOperation: (result) => operationLines(result).forEach((line) => say(line)),
-    });
+      ...(command.gateway !== undefined ? { surface: "web" } : {}),
+    };
+    const parity = command.parity
+      ? await runRecipeParity(recipe, {
+          ...options,
+          fetchImage: source.fetchImage,
+          onCheck: (check) => say(checkLine(check)),
+        })
+      : undefined;
+    const report =
+      parity === undefined
+        ? await runRecipeTest(recipe, options)
+        : { ...withSamples(parity.test), outcome: parity.outcome, checks: parity.checks };
 
     let recorded = false;
     // Only a pass is saved: a block can look like any other failure, and its page may show the
@@ -405,7 +537,7 @@ export async function main(argv, { print = console.log, printError = console.err
             mode: live ? "live" : "replay",
             exitCode,
             ...report,
-            ...(live ? { note: GATEWAY_NOTE } : {}),
+            ...(live && command.gateway === undefined ? { note: GATEWAY_NOTE } : {}),
           },
           null,
           2,
@@ -424,7 +556,7 @@ export async function main(argv, { print = console.log, printError = console.err
       if (recorded) say(RECORDING_NOTE);
     }
     say(VERDICT[report.outcome]);
-    if (live) say(GATEWAY_NOTE);
+    if (live && command.gateway === undefined) say(GATEWAY_NOTE);
     return exitCode;
   } catch (error) {
     if (!(error instanceof CommandError)) throw error;
@@ -433,6 +565,9 @@ export async function main(argv, { print = console.log, printError = console.err
   }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+if (
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
+) {
   process.exitCode = await main(process.argv.slice(2));
 }
