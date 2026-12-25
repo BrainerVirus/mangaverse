@@ -73,9 +73,9 @@ it('is a named list of items, not a carousel: no region, no slide roles', () => 
 });
 
 it.each<[RailSize, string]>([
-  ['cover-sm', 'w-33'],
-  ['cover-md', 'w-37'],
-  ['card', 'w-70'],
+  ['cover-sm', 'rail-cover-sm'],
+  ['cover-md', 'rail-cover-md'],
+  ['card', 'rail-card'],
 ])('gives every item the %s width and a start snap', (size, width) => {
   render(<Harness size={size} />);
   for (const item of screen.getAllByRole('listitem')) {

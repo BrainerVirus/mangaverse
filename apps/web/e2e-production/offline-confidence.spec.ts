@@ -127,7 +127,9 @@ test('Given a title with offline chapters, Then cards, detail facts, storage sum
   const detailBadge = page.locator('[data-detail-header]').getByText('1/2 offline');
   await expect(detailBadge).toBeVisible({ timeout: 60_000 });
   await expect(detailBadge).toHaveAttribute('aria-label', '1 of 2 chapters offline');
+  await page.getByRole('tab', { name: 'About' }).click();
   await expect(page.getByText('1 of 2 chapters offline')).toBeVisible();
+  await page.getByRole('tab', { name: 'Chapters' }).click();
   await waitForPingQuiet(page);
 
   await page.goto(ONE_TITLE_GRID);
@@ -184,7 +186,9 @@ test('Given a title with offline chapters, Then cards, detail facts, storage sum
     .getByLabel('2 of 2 chapters offline');
   await expect(completeDetailBadge).toBeVisible({ timeout: 30_000 });
   await expect(completeDetailBadge).toHaveAttribute('aria-label', '2 of 2 chapters offline');
+  await page.getByRole('tab', { name: 'About' }).click();
   await expect(page.getByText('2 of 2 chapters offline')).toBeVisible();
+  await page.getByRole('tab', { name: 'Chapters' }).click();
 
   // Offline reading of a downloaded chapter stays local and names its state in the reader chrome.
   await warmReaderChunk(page);

@@ -124,13 +124,16 @@ const noSidewaysOverflow = (page: Page) =>
     );
   });
 
-// The mockup's columns: genre tiles, then wall covers.
-for (const [width, genreColumns, wallColumns] of [
-  [320, 2, 4],
-  [390, 2, 4],
-  [834, 3, 8],
-  [1440, 6, 8],
+// The mockup's columns: genre tiles, wall covers and news, then the chart's places.
+for (const [width, genreColumns, wallColumns, newsColumns, places] of [
+  [320, 2, 4, 1, 5],
+  [390, 2, 4, 1, 5],
+  [834, 3, 8, 1, 5],
+  [1440, 6, 8, 2, 5],
+  [1920, 8, 10, 3, 7],
+  [2560, 8, 14, 3, 9],
 ] as const) {
+  const wide = newsColumns > 1;
   test(`Given ${width}px, Then news, chart, genres and wall each keep their own size and spacing`, async ({
     page,
     quickOnboarding,
@@ -153,38 +156,54 @@ for (const [width, genreColumns, wallColumns] of [
     });
     const gutter = width >= 1100 ? 48 : width >= 600 ? 24 : 16;
 
-    const rows = section(page, 'latest').locator('li');
-    await expect(rows).toHaveCount(3);
+    const rows = section(page, 'latest').locator('li').filter({ visible: true });
+    await expect(rows).toHaveCount(3 * newsColumns);
     await expect(rows.nth(0).locator('[data-latest-chapter]')).toHaveText(/ 77$/);
     await expect(rows.nth(1).locator('[data-new-chapters] > span').first()).toHaveText('+2');
     await expect(rows.nth(2).locator('[data-new-chapters]')).toHaveCount(0);
     for (const row of await rows.all()) {
       // A 44px cover (66 high) with 8px above and below, and the rule between rows.
       expect(Math.floor((await settledBox(row)).height)).toBeGreaterThanOrEqual(82);
-      expect((await settledBox(row)).height).toBeLessThanOrEqual(83);
+      if (!wide) expect((await settledBox(row)).height).toBeLessThanOrEqual(83);
     }
     const title = await settledBox(rows.first().locator('[data-manga-card-title]'));
     const badge = await settledBox(rows.first().locator('[data-new-chapters]'));
     expect(title.x + title.width).toBeLessThanOrEqual(badge.x + 1);
-    // The rows stop at 900px, so the badge stays near its title on a wide screen.
+    // The rows share the page's width, 40px apart.
     const row = await settledBox(rows.first());
     expect(row.x).toBeCloseTo(main.left + gutter, 0);
     expect(row.x + row.width - badge.x - badge.width).toBeCloseTo(4, 0);
-    expect(row.width).toBeCloseTo(Math.min(900, main.right - main.left - 2 * gutter), 0);
+    const room = main.right - main.left - 2 * gutter;
+    expect(row.width).toBeCloseTo((room - 40 * (newsColumns - 1)) / newsColumns, 0);
 
-    const chart = section(page, 'popular').locator('li');
-    await expect(chart).toHaveCount(5);
-    expect((await settledBox(chart.first().locator('[data-manga-card]'))).width).toBe(112);
-    await expect(chart.locator('[data-chart-rank]')).toHaveText(['1', '2', '3', '4', '5']);
+    const chart = section(page, 'popular').locator('li').filter({ visible: true });
+    await expect(chart).toHaveCount(places);
+    const cover = await settledBox(chart.first().locator('[data-manga-card]'));
+    if (wide) {
+      // One row from side to side, on covers larger than the phone's.
+      expect(cover.width).toBeGreaterThan(112);
+      const [start, end] = [await settledBox(chart.first()), await settledBox(chart.last())];
+      expect(end.y).toBeCloseTo(start.y, 0);
+      expect(end.x + end.width).toBeCloseTo(main.right - gutter, 0);
+    } else {
+      expect(cover.width).toBe(112);
+    }
+    await expect(chart.locator('[data-chart-rank]')).toHaveText(
+      Array.from({ length: places }, (_, index) => String(index + 1)),
+    );
 
-    const genres = page.getByTestId('discover-genres').getByRole('button');
-    await expect(genres).toHaveCount(6);
+    const genres = page
+      .getByTestId('discover-genres')
+      .getByRole('button')
+      .filter({ visible: true });
+    await expect(genres).toHaveCount(Math.max(6, genreColumns));
     const [action, romance, nextRow] = [
       await settledBox(genres.nth(0)),
       await settledBox(genres.nth(1)),
       genreColumns < 6 ? await settledBox(genres.nth(genreColumns)) : undefined,
     ];
-    expect(action.height).toBe(76);
+    if (wide) expect(action.height).toBeGreaterThanOrEqual(76);
+    else expect(action.height).toBe(76);
     expect(romance.x - action.x - action.width).toBeCloseTo(8, 0);
     if (nextRow !== undefined) {
       expect(nextRow.y - action.y - action.height).toBeCloseTo(8, 0);
@@ -195,8 +214,8 @@ for (const [width, genreColumns, wallColumns] of [
     expect(endOfRow.x + endOfRow.width).toBeCloseTo(main.right - gutter, 0);
 
     const wall = section(page, 'finished');
-    const tiles = wall.locator('[data-manga-card]');
-    await expect(tiles).toHaveCount(8);
+    const tiles = wall.locator('[data-manga-card]').filter({ visible: true });
+    await expect(tiles).toHaveCount(Math.max(8, wallColumns));
     const [first, second, last] = [
       await settledBox(tiles.nth(0)),
       await settledBox(tiles.nth(1)),
@@ -228,6 +247,7 @@ for (const [width, count] of [
   [834, 16],
   [1440, 16],
   [1440, 1],
+  [2560, 16],
 ] as const) {
   test(`Given ${count} titles arriving late at ${width}px, Then no heading moves`, async ({
     page,
@@ -380,6 +400,7 @@ test('Given every theme, light and dark, Then the page keeps its width and its c
       for (const genre of await page
         .getByTestId('discover-genres')
         .locator('button > span')
+        .filter({ visible: true })
         .all()) {
         await genre.scrollIntoViewIfNeeded();
         expect(await worstContrast(page, genre), label).toBeGreaterThanOrEqual(3);

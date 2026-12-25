@@ -177,6 +177,12 @@
    `.dark` re-resolves the same class. `--shadow-lg` is elevation 3; a sheet needs `shadow-xl`. */
 @theme {
   --container-settings-split: 52.5rem;
+  /* DESIGN.md §6 — the widest a page's content gets; past it the page stays centred. */
+  --container-page: 150rem;
+  /* DESIGN.md §6 — what has too little on it for columns: one column of rows, 704px. */
+  --container-compact: 44rem;
+  /* Two columns of cards, 800px each and the gap between them. */
+  --container-pair: 101.5rem;
   /* The content of a phone from 384px: a one-line header has room for whole labels. */
   --container-phone: 22rem;
   /* DESIGN.md §4 / §2.6 — the radius scale. `@theme`, not `@theme inline`, so `rounded-box` and
@@ -255,6 +261,20 @@
       grid-template-columns: repeat(
         auto-fill,
         minmax(max(7.5rem, calc((100% - 5.25rem) / 8)), 1fr)
+      );
+    }
+
+    @container (width >= 1400px) {
+      grid-template-columns: repeat(
+        auto-fill,
+        minmax(max(7.5rem, calc((100% - 6.75rem) / 10)), 1fr)
+      );
+    }
+
+    @container (width >= 2000px) {
+      grid-template-columns: repeat(
+        auto-fill,
+        minmax(max(7.5rem, calc((100% - 9.75rem) / 14)), 1fr)
       );
     }
   }
@@ -494,45 +514,111 @@
       }
     }
     @container (min-width: 1272px) {
-      .cover-grid-browse {
+      .cover-grid-browse,
+      .cover-grid-related {
         grid-template-columns: repeat(7, minmax(0, 1fr));
       }
       .cover-grid-browse-clamp > :nth-child(n + 13):nth-child(-n + 14),
       .cover-grid-browse-skeleton > :nth-child(n + 13):nth-child(-n + 14),
-      .cover-grid-browse-row > :nth-child(n + 7):nth-child(-n + 7) {
+      .cover-grid-related-skeleton > :nth-child(n + 13):nth-child(-n + 14),
+      .cover-grid-browse-row > :nth-child(7) {
         display: block;
       }
       .cover-grid-browse-clamp > :nth-child(n + 15),
       .cover-grid-browse-skeleton > :nth-child(n + 15),
+      .cover-grid-related-skeleton > :nth-child(n + 15),
       .cover-grid-browse-row > :nth-child(n + 8) {
         display: none;
       }
     }
     @container (min-width: 1456px) {
-      .cover-grid-browse {
+      .cover-grid-browse,
+      .cover-grid-related {
         grid-template-columns: repeat(8, minmax(0, 1fr));
       }
       .cover-grid-browse-clamp > :nth-child(n + 15):nth-child(-n + 16),
       .cover-grid-browse-skeleton > :nth-child(n + 15):nth-child(-n + 16),
+      .cover-grid-related-skeleton > :nth-child(n + 15):nth-child(-n + 16),
       .cover-grid-browse-row > :nth-child(8) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 17),
+      .cover-grid-browse-skeleton > :nth-child(n + 17),
+      .cover-grid-related-skeleton > :nth-child(n + 17),
       .cover-grid-browse-row > :nth-child(n + 9) {
         display: none;
       }
     }
-  }
-
-  /* Related role never grows past the six-cover ceiling at larger desktop widths. */
-  @container (min-width: 1132px) {
-    .cover-grid-related {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-  }
-  @media (width >= 37.5rem) {
-    @container (min-width: 1088px) {
+    @container (min-width: 1640px) {
+      .cover-grid-browse,
       .cover-grid-related {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-template-columns: repeat(9, minmax(0, 1fr));
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 17):nth-child(-n + 18),
+      .cover-grid-browse-skeleton > :nth-child(n + 17):nth-child(-n + 18),
+      .cover-grid-related-skeleton > :nth-child(n + 17):nth-child(-n + 18),
+      .cover-grid-browse-row > :nth-child(9) {
+        display: block;
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 19),
+      .cover-grid-browse-skeleton > :nth-child(n + 19),
+      .cover-grid-related-skeleton > :nth-child(n + 19),
+      .cover-grid-browse-row > :nth-child(n + 10) {
+        display: none;
+      }
+    }
+    @container (min-width: 1824px) {
+      .cover-grid-browse,
+      .cover-grid-related {
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 19):nth-child(-n + 20),
+      .cover-grid-browse-skeleton > :nth-child(n + 19):nth-child(-n + 20),
+      .cover-grid-related-skeleton > :nth-child(n + 19):nth-child(-n + 20),
+      .cover-grid-browse-row > :nth-child(10) {
+        display: block;
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 21),
+      .cover-grid-browse-skeleton > :nth-child(n + 21),
+      .cover-grid-related-skeleton > :nth-child(n + 21),
+      .cover-grid-browse-row > :nth-child(n + 11) {
+        display: none;
+      }
+    }
+    @container (min-width: 2008px) {
+      .cover-grid-browse,
+      .cover-grid-related {
+        grid-template-columns: repeat(11, minmax(0, 1fr));
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 21):nth-child(-n + 22),
+      .cover-grid-browse-skeleton > :nth-child(n + 21):nth-child(-n + 22),
+      .cover-grid-related-skeleton > :nth-child(n + 21):nth-child(-n + 22),
+      .cover-grid-browse-row > :nth-child(11) {
+        display: block;
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 23),
+      .cover-grid-browse-skeleton > :nth-child(n + 23),
+      .cover-grid-related-skeleton > :nth-child(n + 23),
+      .cover-grid-browse-row > :nth-child(n + 12) {
+        display: none;
+      }
+    }
+    @container (min-width: 2192px) {
+      .cover-grid-browse,
+      .cover-grid-related {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 23):nth-child(-n + 24),
+      .cover-grid-browse-skeleton > :nth-child(n + 23):nth-child(-n + 24),
+      .cover-grid-related-skeleton > :nth-child(n + 23):nth-child(-n + 24),
+      .cover-grid-browse-row > :nth-child(12) {
+        display: block;
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 25),
+      .cover-grid-browse-skeleton > :nth-child(n + 25),
+      .cover-grid-related-skeleton > :nth-child(n + 25),
+      .cover-grid-browse-row > :nth-child(n + 13) {
+        display: none;
       }
     }
   }
@@ -1030,10 +1116,13 @@
     }
   }
 
-  /* The title page's phone bars (56px title bar, 44px tabs) never cover a focused control. */
-  @media (width < 37.5rem) {
-    [data-app-nav-offset]:has([data-detail-top-bar]) {
-      scroll-padding-top: 6.75rem;
+  /* The title page's bars (56px title bar, 44px tabs and, from the tablet class, the chapter
+     controls) never cover a focused control. */
+  [data-app-nav-offset]:has([data-detail-top-bar]) {
+    scroll-padding-top: 6.75rem;
+
+    @media (width >= 37.5rem) and (height >= 30rem) {
+      scroll-padding-top: 10.5rem;
     }
   }
 
@@ -1708,17 +1797,222 @@
   color: var(--stage-foreground);
 }
 
+/* DESIGN.md §6 — sizes that grow with the page's room and never drop under the phone's: a row's
+   small cover, a rail's items and the step between them. */
+@utility row-cover {
+  width: clamp(2.75rem, 1.4cqw + 27px, 3.75rem);
+}
+
+@utility continue-cover {
+  width: 5.75rem;
+
+  @container (width >= 920px) {
+    width: clamp(6.875rem, 5cqw + 51px, 9.375rem);
+  }
+}
+
+@utility rail-gap {
+  gap: clamp(0.75rem, 0.6cqw + 5px, 1.125rem);
+}
+
+@utility rail-cover-sm {
+  width: clamp(8.25rem, 4cqw + 86px, 11rem);
+}
+
+@utility rail-cover-md {
+  width: clamp(9.25rem, 4.4cqw + 98px, 12.5rem);
+}
+
+@utility rail-card {
+  width: clamp(17.5rem, 5cqw + 218px, 21.25rem);
+}
+
+/* A setup step on a wide window: its heading (or its art) on the left, its controls on the right. */
+@utility setup-step {
+  display: flex;
+  flex-direction: column;
+
+  @container (width >= 56rem) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(58%, 50rem);
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    column-gap: clamp(3rem, 5cqw, 7rem);
+
+    & > * {
+      grid-column: 2;
+    }
+
+    & > :first-child {
+      grid-row: 1 / span 3;
+      grid-column: 1;
+    }
+  }
+}
+
+/* DESIGN.md §7.9 — the landing page on a wide window: the pitch and the sign-in card share the whole
+   width, and the headline, the covers and the card grow with it. */
+@utility landing-frame {
+  row-gap: 1.75rem;
+  padding-inline: 1rem;
+
+  @media (width >= 68.75rem) {
+    column-gap: clamp(4.5rem, 8vw, 12rem);
+    padding-inline: max(clamp(2rem, 6vw, 11rem), (100% - var(--container-page)) / 2);
+  }
+}
+
+@utility landing-panel {
+  width: 100%;
+
+  @media (width >= 68.75rem) {
+    width: clamp(27.5rem, 32vw, 46rem);
+  }
+}
+
+@utility landing-headline {
+  @media (width >= 68.75rem) {
+    font-size: calc(clamp(48px, 3.6vw, 88px) * var(--font-display-scale, 1));
+  }
+}
+
+@utility landing-cover {
+  width: 4rem;
+
+  @media (width >= 37.5rem) {
+    width: 5.25rem;
+  }
+
+  @media (width >= 68.75rem) {
+    width: clamp(5.25rem, 7.4vw, 11.5rem);
+  }
+}
+
+/* DESIGN.md §6 — the page's side padding: the gutter of the screen class, or, once the content is as
+   wide as `--container-page`, half of what is left over, so the page stays centred. `--page-gutter`
+   is the same number as a length, for what runs to the page's edges (`page-bleed`). */
+@property --page-gutter {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@utility page-frame {
+  --page-gutter-least: 1rem;
+  --page-gutter: max(var(--page-gutter-least), (100cqi - var(--container-page)) / 2);
+  padding-inline-start: max(var(--page-gutter-least), (100% - var(--container-page)) / 2);
+  /* `--page-room` is less than the cap on a page with one or two columns. It keeps the start edge
+     of every other page, so what is left over stays on the far side. */
+  padding-inline-end: max(
+    var(--page-gutter-least),
+    100% - max(var(--page-gutter-least), (100% - var(--container-page)) / 2) -
+      var(--page-room, var(--container-page))
+  );
+
+  @media (width >= 37.5rem) {
+    --page-gutter-least: 1.5rem;
+  }
+
+  @media (width >= 68.75rem) {
+    --page-gutter-least: var(--page-gutter-desktop, 2rem);
+  }
+}
+
+@utility page-room-compact {
+  --page-room: var(--container-compact);
+}
+
+@utility page-room-pair {
+  --page-room: var(--container-pair);
+}
+
+@utility page-bleed {
+  margin-inline: calc(var(--page-gutter) * -1);
+}
+
+@utility page-bleed-inset {
+  inset-inline: calc(var(--page-gutter) * -1);
+}
+
+/* A 44px disc over full-bleed art hangs 20px outside the content, and never nearer the edge than 12px. */
+@utility page-art-bar {
+  padding-inline: max(0.75rem, var(--page-gutter) - 1.25rem);
+}
+
+[data-page-container="poster"],
+[data-onboarding-shell],
+[data-onboarding-fallback] {
+  --page-gutter-desktop: 3rem;
+}
+
+/* Setup is a heading and one column of controls, so it is two columns wide and centred. */
+[data-onboarding-shell],
+[data-onboarding-fallback] {
+  --container-page: var(--container-pair);
+}
+
+/* What `--page-gutter` measures. Only where the cap can be reached, so nothing else changes. */
+@media (width > 150rem) {
+  :is([data-app-shell], [data-onboarding-shell]) > main {
+    container-type: inline-size;
+  }
+}
+
+/* DESIGN.md §6 — `PageColumns`: one column, two from 896px of room, three from 1536px. With three
+   groups in two columns the third goes under the first, so neither column is left half empty. */
+@utility page-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+
+  @container (width >= 56rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    &:has(> :nth-child(3)) {
+      grid-template-rows: auto 1fr;
+    }
+
+    & > :nth-child(2):not(:last-child) {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+    }
+  }
+
+  @container (width >= 96rem) {
+    &:has(> :nth-child(3)) {
+      grid-template-rows: auto;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    & > :nth-child(2):not(:last-child) {
+      grid-row: auto;
+    }
+  }
+}
+
+/* DESIGN.md §6 — a short column beside a long one stays in view: a preview next to its controls, a
+   list next to its detail. Only where the window is tall enough to hold it whole. */
+@utility column-sticky {
+  @container (width >= 56rem) {
+    @media (height >= 50rem) {
+      position: sticky;
+      top: 1.5rem;
+      align-self: start;
+    }
+  }
+}
+
 /* DESIGN.md §7.4.1 — a shaped section's heading on the phone's Discover. */
 @utility type-shelf {
   font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
-  font-size: 20px;
+  font-size: clamp(20px, 0.55cqw + 13.5px, 26px);
   font-weight: var(--font-display-weight, 600);
   letter-spacing: var(--font-display-tracking, -0.01em);
   line-height: 1.2;
 }
 
 @utility type-news {
-  font-size: 14px;
+  font-size: clamp(14px, 0.2cqw + 11.7px, 16px);
   line-height: 1.45;
 }
 
@@ -1746,14 +2040,14 @@
 @utility genre-tile {
   position: relative;
   display: flex;
-  min-height: 76px;
+  min-height: clamp(76px, 2cqw + 53px, 100px);
   align-items: flex-end;
   overflow: hidden;
   border-radius: 0.875rem;
   background-color: var(--muted);
   padding: 12px;
   font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
-  font-size: 17px;
+  font-size: clamp(17px, 0.2cqw + 14px, 19px);
   font-weight: var(--font-display-weight, 600);
   line-height: 1.15;
   text-align: start;
@@ -1836,6 +2130,11 @@
   @media (width >= 37.5rem) {
     min-height: clamp(20rem, 100svh - 8rem, 30rem);
   }
+
+  /* A wide window gets a taller poster: 480px at 1440, 564px at 1920, 640px at 2560. */
+  @media (width >= 68.75rem) {
+    min-height: clamp(20rem, 100svh - 8rem, clamp(30rem, 18vw + 218px, 40rem));
+  }
 }
 
 @utility poster-hero-art {
@@ -1878,8 +2177,8 @@
   }
 
   @media (width >= 68.75rem) {
-    width: min(56% + 3rem, 41.75rem);
-    padding-inline-start: 3rem;
+    width: calc(min(56%, clamp(38.75rem, 34vw - 88px, 47.5rem)) + var(--page-gutter));
+    padding-inline-start: var(--page-gutter);
   }
 }
 
@@ -1937,7 +2236,7 @@
 
 @utility type-poster-title {
   font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
-  font-size: calc(28px * var(--font-display-scale, 1));
+  font-size: calc(clamp(28px, 0.9vw + 15px, 38px) * var(--font-display-scale, 1));
   font-weight: var(--font-display-weight, 600);
   letter-spacing: var(--font-display-tracking, -0.02em);
   line-height: 1.15;
@@ -2131,11 +2430,37 @@
   fill: color-mix(in srgb, var(--primary) 40%, transparent);
 }
 
-/* DESIGN.md §7.5 — the phone title page. The art, down to the foot of the actions, is 556px at
-   390x844 and shorter on a shorter screen. Its height comes from the screen, never from the cover
-   or the text, so nothing below it moves as they arrive; a long title grows it instead. */
+/* DESIGN.md §7.5 — the title page. The art, down to the foot of the actions, is 556px at 390x844 and
+   shorter on a shorter screen; from 600px it is as tall as Discover's poster. Its height comes from
+   the screen, never from the cover or the text, so nothing below it moves as they arrive; a long
+   title grows it instead. */
 @utility detail-art-rows {
   grid-template-rows: minmax(min(30rem, 57svh), auto) auto;
+
+  /* `poster-hero-height` less the actions row under it. */
+  @media (width >= 37.5rem) {
+    grid-template-rows: minmax(clamp(13rem, 100svh - 15rem, 23rem), auto) auto;
+  }
+
+  @media (width >= 68.75rem) {
+    grid-template-rows: minmax(
+        clamp(13rem, 100svh - 15rem, clamp(23rem, 18vw + 106px, 33rem)),
+        auto
+      ) auto;
+  }
+}
+
+/* The title page's text column, beside the art from 600px. */
+@utility detail-copy {
+  @media (width >= 37.5rem) {
+    width: fit-content;
+    max-width: min(58%, clamp(38rem, 34vw, 54rem));
+  }
+}
+
+/* A wide cut of a tall cover shows the part a little under its top, as Discover's poster does. */
+@utility detail-art-focus {
+  object-position: 50% 25%;
 }
 
 /* The art ends in the page: clear above 62% of its height, solid canvas from 24% down. */
@@ -2156,11 +2481,19 @@
     transparent 0,
     color-mix(in srgb, var(--background) 90%, transparent) 3rem
   );
+
+  /* Beside the art it is the poster's soft ground (`poster-hero-text`), as wide as the text. */
+  @media (width >= 37.5rem) {
+    inset: -2.5rem;
+    background-image: none;
+    background-color: color-mix(in srgb, var(--background) 70%, transparent);
+    filter: blur(1.25rem);
+  }
 }
 
 @utility type-detail-title {
   font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
-  font-size: calc(26px * var(--font-display-scale, 1));
+  font-size: calc(clamp(26px, 0.9vw + 13px, 36px) * var(--font-display-scale, 1));
   font-weight: var(--font-display-weight, 600);
   letter-spacing: var(--font-display-tracking, -0.015em);
   line-height: 1.15;
@@ -2395,24 +2728,6 @@
   }
 }
 
-/* DESIGN.md §2.3 — the detail page's cover glow: a blurred, saturated enlargement of the cover
-   behind the header. It is static decoration (one composited layer), clipped by its positioned
-   parent, and never interactive. The fallback rules below hide it with the wash when the glass
-   profile is not full or transparency is reduced. */
-@utility cover-glow {
-  position: absolute;
-  inset: -2.5rem;
-  width: calc(100% + 5rem);
-  height: calc(100% + 5rem);
-  max-width: none;
-  object-fit: cover;
-  pointer-events: none;
-  filter: blur(70px) saturate(160%);
-  opacity: 0.55;
-  -webkit-mask-image: radial-gradient(ellipse at center, #000 55%, transparent 100%);
-  mask-image: radial-gradient(ellipse at center, #000 55%, transparent 100%);
-}
-
 /* DESIGN.md §2.3 — a solid bar pinned over scrolling content. It clips the screen-fixed
    `AmbientBackdrop` it holds to its own box, so its fill is always the slice of the canvas it
    covers: the wash runs through it unbroken, pinned or at rest. The controls after it keep its
@@ -2465,14 +2780,6 @@
   display: none;
 }
 
-/* The cover glow shares the wash's resolution: it is off until the profile is full and stays off
-   under the low-end profile or reduced transparency. */
-:root:not([data-glass="full"]) [data-cover-glow],
-:is([data-glass="cheap"], [data-transparency="solid"]) [data-cover-glow],
-:root[data-theme-cover-glow="off"] [data-cover-glow] {
-  display: none;
-}
-
 [data-refraction-surface="displacement"] {
   -webkit-backdrop-filter: var(--glass-refraction-filter) var(--glass-tier-filter);
   backdrop-filter: var(--glass-refraction-filter) var(--glass-tier-filter);
@@ -2520,10 +2827,6 @@
   }
 
   [data-ambient-backdrop] {
-    display: none;
-  }
-
-  [data-cover-glow] {
     display: none;
   }
 }
@@ -3213,6 +3516,7 @@
 }
 @media (width >= 52.5rem) {
   [data-slot="status-page"][data-art-style="broken-koma"] {
+    max-width: var(--container-page);
     display: grid;
     grid-template-columns: 1fr 1fr;
     column-gap: 3rem;
@@ -3261,6 +3565,129 @@
   font-size: clamp(2.125rem, calc(3vw + 1rem), 3rem);
   line-height: 1.05;
   letter-spacing: -0.022em;
+}
+/* DESIGN.md §6 — on a wide window the art fills the left half and the text and actions the right, and
+   both grow with it, so no side of the page is left blank. A whole page measures the window; a state
+   inside a page measures the room it has. Broken Koma already stands this way; it takes the sizes. */
+@media (width >= 80rem) {
+  [data-slot="status-page"][data-size="page"] {
+    --status-heading: clamp(2.25rem, 3.4vw, 5.5rem);
+    --status-text: clamp(1rem, 0.6vw + 0.5rem, 1.5rem);
+    --status-art: calc((100svh - 12rem) * 1.33);
+  }
+  [data-slot="status-page"][data-size="page"]:not([data-art-style="broken-koma"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 1fr repeat(6, auto) 1fr;
+    gap: 0 clamp(2rem, 3vw, 5rem);
+    align-items: start;
+    justify-items: start;
+    max-width: var(--container-page);
+    min-height: calc(100svh - 8rem);
+    padding-block: 2rem;
+    text-align: start;
+  }
+  /* Holds the first row, so the copy and what follows it stand centred beside the art. */
+  [data-slot="status-page"][data-size="page"]:not([data-art-style="broken-koma"])::before {
+    grid-row: 1;
+    grid-column: 2;
+    content: "";
+  }
+  [data-slot="status-page"][data-size="page"]:not([data-art-style="broken-koma"])
+    > :not([data-slot="status-page-art"], [data-slot="status-page-texture"]) {
+    grid-column: 2;
+    margin-block-start: 1.25rem;
+  }
+  [data-slot="status-page"][data-size="page"]:not([data-art-style="broken-koma"])
+    > [data-slot="status-page-copy"] {
+    align-items: flex-start;
+    margin-block-start: 0;
+  }
+  [data-slot="status-page"][data-size="page"]:not([data-art-style="broken-koma"])
+    > [data-slot="status-page-actions"] {
+    justify-content: flex-start;
+  }
+  [data-slot="status-page"][data-size="page"]:not([data-art-style="broken-koma"])
+    > [data-slot="status-page-art"] {
+    grid-row: 1 / -1;
+    grid-column: 1;
+    align-self: center;
+  }
+  [data-slot="status-page"][data-size="page"]:not([data-art-style="broken-koma"])
+    [data-slot="theme-pet"] {
+    width: min(100%, max(20rem, var(--status-art)));
+  }
+}
+@container (width >= 56rem) {
+  [data-slot="status-page"][data-size="compact"] {
+    --status-heading: clamp(2.25rem, 3.8cqw, 5.5rem);
+    --status-text: clamp(1rem, 0.6cqw + 0.5rem, 1.5rem);
+    --status-art: calc((100svh - 18rem) * 1.33);
+  }
+  [data-slot="status-page"][data-size="compact"]:not([data-art-style="broken-koma"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 1fr repeat(6, auto) 1fr;
+    gap: 0 clamp(2rem, 3cqw, 5rem);
+    align-items: start;
+    justify-items: start;
+    max-width: none;
+    text-align: start;
+  }
+  /* Holds the first row, so the copy and what follows it stand centred beside the art. */
+  [data-slot="status-page"][data-size="compact"]:not([data-art-style="broken-koma"])::before {
+    grid-row: 1;
+    grid-column: 2;
+    content: "";
+  }
+  [data-slot="status-page"][data-size="compact"]:not([data-art-style="broken-koma"])
+    > :not([data-slot="status-page-art"], [data-slot="status-page-texture"]) {
+    grid-column: 2;
+    margin-block-start: 1.25rem;
+  }
+  [data-slot="status-page"][data-size="compact"]:not([data-art-style="broken-koma"])
+    > [data-slot="status-page-copy"] {
+    align-items: flex-start;
+    margin-block-start: 0;
+  }
+  [data-slot="status-page"][data-size="compact"]:not([data-art-style="broken-koma"])
+    > [data-slot="status-page-actions"] {
+    justify-content: flex-start;
+  }
+  [data-slot="status-page"][data-size="compact"]:not([data-art-style="broken-koma"])
+    > [data-slot="status-page-art"] {
+    grid-row: 1 / -1;
+    grid-column: 1;
+    align-self: center;
+  }
+  [data-slot="status-page"][data-size="compact"]:not([data-art-style="broken-koma"])
+    [data-slot="theme-pet"] {
+    width: min(100%, max(20rem, var(--status-art)));
+  }
+  [data-slot="status-page"][data-size="compact"] [data-slot="status-page-actions"] > * {
+    flex: 1 1 auto;
+    max-width: 32rem;
+  }
+  [data-slot="status-page"][data-size="compact"] [data-slot="status-page-actions"] > :only-child {
+    max-width: 20rem;
+  }
+}
+@media (width >= 80rem) {
+  [data-slot="status-page"] [data-slot="status-page-copy"] > :is(h1, h2) {
+    font-size: calc(var(--status-heading, 2.25rem) * var(--font-display-scale, 1));
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+  [data-slot="status-page"] [data-slot="status-page-copy"] > p {
+    font-size: var(--status-text, 1rem);
+  }
+  [data-slot="status-page"][data-size="page"] [data-slot="status-page-actions"] > * {
+    flex: 1 1 auto;
+    max-width: 32rem;
+  }
+  [data-slot="status-page"][data-size="page"] [data-slot="status-page-actions"] > :only-child {
+    max-width: 20rem;
+  }
 }
 [data-slot="status-page-texture"] {
   position: absolute;

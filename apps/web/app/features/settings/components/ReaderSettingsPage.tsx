@@ -9,6 +9,8 @@ import {
   Input,
   Label,
   LoadingState,
+  PageColumn,
+  PageColumns,
   PageContainer,
   PageHeader,
   SelectContent,
@@ -128,6 +130,8 @@ const SECTIONS = [
     }),
   ],
 ] as const;
+/** What each column holds on a wide page: the short sections together, in reading order. */
+const SECTION_COLUMNS = [SECTIONS.slice(0, 2), SECTIONS.slice(2, 3), SECTIONS.slice(3)];
 
 type SettingKey = Extract<keyof ReaderSettings, string>;
 const SETTING_KEYS = Object.keys(READER_SETTING_PRESENTATION).filter((key): key is SettingKey =>
@@ -650,7 +654,7 @@ function LocalizedReaderSettingsPage({
   );
   if (isLoading) {
     return (
-      <PageContainer variant="read">
+      <PageContainer variant="read" columns={3}>
         <section aria-label={pageLabel} className="flex flex-col gap-4">
           {header}
           <ReaderSettingsNote titleScoped={titleScoped} chapterContext={chapterContext} />
@@ -691,49 +695,55 @@ function LocalizedReaderSettingsPage({
         })
       : undefined;
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={3}>
       <section aria-label={pageLabel} className="flex flex-col gap-4">
         {header}
         <ReaderSettingsNote titleScoped={titleScoped} chapterContext={chapterContext} />
-        {SECTIONS.map(([section, title, description]) => (
-          <SettingsSection
-            key={section}
-            title={active._(title)}
-            description={active._(description)}
-            collapsed={section === 'Advanced'}
-          >
-            <DividedList>
-              {SETTING_KEYS.filter((key) => {
-                const meta = READER_SETTING_PRESENTATION[key];
-                return meta.section === section && (meta.scope === 'both' || titleScoped);
-              }).map((key) => (
-                <DividedRow key={key} layout="form">
-                  <SettingControl
-                    setting={key}
-                    settings={settings}
-                    presentation={presentation}
-                    onChange={onChange}
-                    onCommit={onInteractionEnd}
-                  />
-                  {titleScoped ? (
-                    <SettingValues
-                      setting={key}
-                      global={global[key]}
-                      override={overrides?.[key]}
-                      effective={effectiveDisplay(key, settings, presentation, reducedMotion)}
-                    />
-                  ) : null}
-                  <p
-                    id={`reader-setting-${key}-description`}
-                    className="text-sm text-muted-foreground"
-                  >
-                    {active._(READER_SETTING_DESCRIPTION_DESCRIPTORS[key])}
-                  </p>
-                </DividedRow>
+        <PageColumns>
+          {SECTION_COLUMNS.map((sections) => (
+            <PageColumn key={sections[0]?.[0]}>
+              {sections.map(([section, title, description]) => (
+                <SettingsSection
+                  key={section}
+                  title={active._(title)}
+                  description={active._(description)}
+                  collapsed={section === 'Advanced'}
+                >
+                  <DividedList>
+                    {SETTING_KEYS.filter((key) => {
+                      const meta = READER_SETTING_PRESENTATION[key];
+                      return meta.section === section && (meta.scope === 'both' || titleScoped);
+                    }).map((key) => (
+                      <DividedRow key={key} layout="form">
+                        <SettingControl
+                          setting={key}
+                          settings={settings}
+                          presentation={presentation}
+                          onChange={onChange}
+                          onCommit={onInteractionEnd}
+                        />
+                        {titleScoped ? (
+                          <SettingValues
+                            setting={key}
+                            global={global[key]}
+                            override={overrides?.[key]}
+                            effective={effectiveDisplay(key, settings, presentation, reducedMotion)}
+                          />
+                        ) : null}
+                        <p
+                          id={`reader-setting-${key}-description`}
+                          className="text-sm text-muted-foreground"
+                        >
+                          {active._(READER_SETTING_DESCRIPTION_DESCRIPTORS[key])}
+                        </p>
+                      </DividedRow>
+                    ))}
+                  </DividedList>
+                </SettingsSection>
               ))}
-            </DividedList>
-          </SettingsSection>
-        ))}
+            </PageColumn>
+          ))}
+        </PageColumns>
       </section>
     </PageContainer>
   );

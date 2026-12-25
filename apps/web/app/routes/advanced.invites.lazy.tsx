@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { createLazyFileRoute } from '@tanstack/react-router';
 import { PageContainer } from '@app/design-system';
-import { createAppInviteAdminTransport, InvitesPanel } from '@/features/invites';
+import { createAppInviteAdminTransport, InvitesPanel, useInviteList } from '@/features/invites';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 
 export const Route = createLazyFileRoute('/advanced/invites')({
@@ -16,8 +16,10 @@ function InvitesRoute() {
     [db, dbStatus],
   );
 
+  const hasList = useInviteList(transport).data?.ok === true;
+
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={hasList ? 2 : 1}>
       <InvitesPanel transport={transport} />
     </PageContainer>
   );

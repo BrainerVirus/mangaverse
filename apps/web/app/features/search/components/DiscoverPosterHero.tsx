@@ -20,8 +20,7 @@ import { MAX_POSTERS } from './discover-shapes.js';
  * from the screen (`poster-hero-height`), never from the cover or the text, so nothing under it
  * moves as they arrive.
  */
-const FRAME =
-  'relative -mx-4 -mt-19 tablet:-mx-6 tablet:-mt-21 desktop:-mx-12 desktop:-mt-23 desktop:mb-2';
+const FRAME = 'relative page-bleed -mt-19 tablet:-mt-21 desktop:-mt-23 desktop:mb-2';
 const SLIDE =
   'poster-hero-height relative isolate flex w-full shrink-0 flex-col justify-end overflow-hidden pt-19';
 

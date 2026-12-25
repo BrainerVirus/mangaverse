@@ -87,7 +87,13 @@ for (const collapsed of [false, true]) {
     const toggle = sidebar.getByRole('button', {
       name: collapsed ? 'Expand sidebar' : 'Collapse sidebar',
     });
-    await expect(toggle).toBeInViewport({ ratio: 1 });
+    const jump = sidebar.getByRole('button', {
+      name: collapsed ? 'Open command palette' : /^Jump to/,
+    });
+    const theme = sidebar.getByRole('button', { name: /^Theme:/ });
+    for (const control of [jump, theme, toggle]) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
     const before = await toggle.boundingBox();
 
     const settings = sidebar.getByRole('link', { name: 'Settings', exact: true });
@@ -97,6 +103,7 @@ for (const collapsed of [false, true]) {
       await sidebar.locator('[data-sidebar-destinations]').evaluate((list) => list.scrollTop),
     ).toBeGreaterThan(0);
     expect(await toggle.boundingBox()).toEqual(before);
+    for (const control of [jump, theme]) await expect(control).toBeInViewport({ ratio: 1 });
     if (SHOTS !== undefined) {
       await page.screenshot({ path: `${SHOTS}/short-${collapsed ? 'collapsed' : 'expanded'}.png` });
     }

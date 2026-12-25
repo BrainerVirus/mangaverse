@@ -102,6 +102,12 @@ const SECTION_TITLE_DESCRIPTORS: Readonly<Record<string, MessageDescriptor>> = {
   'genre-slice-of-life': msg({ id: 'discover.genre.sliceOfLife', message: 'Slice of life' }),
   'genre-fantasy': msg({ id: 'discover.genre.fantasy', message: 'Fantasy' }),
   'genre-sports': msg({ id: 'discover.genre.sports', message: 'Sports' }),
+  'genre-comedy': msg({ id: 'discover.genre.comedy', message: 'Comedy' }),
+  'genre-drama': msg({ id: 'discover.genre.drama', message: 'Drama' }),
+  'genre-adventure': msg({ id: 'discover.genre.adventure', message: 'Adventure' }),
+  'genre-mystery': msg({ id: 'discover.genre.mystery', message: 'Mystery' }),
+  'genre-sci-fi': msg({ id: 'discover.genre.sciFi', message: 'Sci-fi' }),
+  'genre-psychological': msg({ id: 'discover.genre.psychological', message: 'Psychological' }),
 };
 
 export function localizeSectionTitle(sectionId: string, providerTitle: string): string {

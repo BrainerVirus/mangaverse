@@ -85,14 +85,21 @@ async function expectPetContained(page: Page, scene: 'welcome' | 'ready'): Promi
     return {
       overflow: getComputedStyle(svg).overflow,
       svgBottom: svgBox.bottom,
+      svgRight: svgBox.right,
       headingTop: headingBox?.top ?? null,
+      headingLeft: headingBox?.left ?? null,
       outside,
     };
   }, scene);
   expect(geometry, `${scene}: onboarding pet is present`).not.toBeNull();
   if (geometry === null) return;
   expect(geometry.overflow, `${scene} art clipping`).toBe('hidden');
-  if (geometry.headingTop !== null) {
+  const wide = page.viewportSize()!.width >= 1100;
+  if (geometry.headingLeft !== null && wide) {
+    expect(geometry.svgRight, `${scene} art beside heading`).toBeLessThanOrEqual(
+      geometry.headingLeft - 1,
+    );
+  } else if (geometry.headingTop !== null) {
     expect(geometry.svgBottom, `${scene} art above heading`).toBeLessThanOrEqual(
       geometry.headingTop - 1,
     );

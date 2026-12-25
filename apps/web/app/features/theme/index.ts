@@ -37,7 +37,6 @@ export {
   getThemePreset,
   isThemePresetId,
   MANGA_THEME_IDS,
-  resolveThemeCoverGlow,
   resolveThemeDisplayFont,
   resolveThemePresetPet,
   THEME_PRESET_IDS,

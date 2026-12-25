@@ -342,7 +342,7 @@ export function GuidedAppearancePanel({
           msg({
             id: 'theme.guided.seeds.description',
             message:
-              'Every other token is derived from these ten colors. The preview above updates as you drag.',
+              'Every other token is derived from these ten colors. The preview updates as you drag.',
           }),
         )}
       >
@@ -508,7 +508,7 @@ export function ThemeGuidedEditor({ draft, onChange, disabled = false }: ThemeEd
           msg({
             id: 'theme.guided.description',
             message:
-              'Pick the seeds and tune the accent, surface and contrast feel. The light and dark previews above update immediately, and you can save at any time.',
+              'Pick the seeds and tune the accent, surface and contrast feel. The light and dark previews update immediately, and you can save at any time.',
           }),
         )}
       </p>
