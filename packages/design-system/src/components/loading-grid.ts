@@ -12,14 +12,15 @@ export const BROWSE_PREVIEW_GRID_CLASSES = 'grid cover-grid-browse cover-grid-br
 export const BROWSE_SKELETON_GRID_CLASSES = 'grid cover-grid-browse cover-grid-browse-skeleton';
 export const RELATED_SKELETON_GRID_CLASSES = 'grid cover-grid-related cover-grid-related-skeleton';
 
-/** The library's wall of small, title-only covers: 3 across on a phone, up to 8 on a desktop. */
+/** The library's wall of small, title-only covers: 3 across on a phone, up to 14 on the widest page. */
 export const WALL_GRID_CLASSES = 'grid cover-grid-wall';
 
-/** Matches `.cover-grid-wall`: three on a phone, else as many 120px covers as fit, up to eight. */
+/** Matches `.cover-grid-wall`: three on a phone, else as many 120px covers as fit, up to a cap that grows with the page. */
 export function getWallGridColumnCount(width: number, tabletOrDesktop: boolean): number {
   if (!tabletOrDesktop) return 3;
   const gap = getWallGridGap(true);
-  return Math.max(1, Math.min(8, Math.floor((width + gap) / (120 + gap))));
+  const cap = width >= 2000 ? 14 : width >= 1400 ? 10 : 8;
+  return Math.max(1, Math.min(cap, Math.floor((width + gap) / (120 + gap))));
 }
 
 export function getWallGridGap(tabletOrDesktop: boolean): number {
@@ -34,7 +35,7 @@ export function getCoverGridColumnCount(
 ): number {
   const minCoverWidth = tabletOrDesktop ? 168 : 140;
   const gap = getCoverGridGap(tabletOrDesktop);
-  const cap = role === 'related' ? 6 : 8;
+  const cap = tabletOrDesktop ? 12 : role === 'related' ? 6 : 8;
   return Math.max(1, Math.min(cap, Math.floor((width + gap) / (minCoverWidth + gap))));
 }
 

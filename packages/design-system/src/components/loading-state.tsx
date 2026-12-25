@@ -72,7 +72,7 @@ function GridSkeleton({
   baseId: string;
 }) {
   const explicit = count !== undefined && count > 0;
-  const cells = explicit ? count : 16;
+  const cells = explicit ? count : 24;
   const role = columns === 'related' ? 'related' : 'browse';
   const gridClass = explicit
     ? columns === 'row'
@@ -113,7 +113,7 @@ function SectionsSkeleton({
   baseId: string;
 }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="page-columns gap-6">
       {Array.from({ length: count }).map((_, i) => (
         <Card key={`${baseId}-section-${i}`} className="w-full">
           <CardHeader className="pb-4">

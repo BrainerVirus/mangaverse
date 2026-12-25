@@ -55,11 +55,11 @@ export function ErrorState({
 }: ErrorStateProps) {
   const copy = { ...DEFAULT_LABELS, ...labels };
   return (
-    <StateFrame padding="page" align="center">
+    <StateFrame padding="page" align="center" className="@container w-full">
       {/* §2.6: the theme's hero texture as an offset plate behind the alert, like a screentone
           shadow. An opaque backing keeps it from showing through the alert's tint, so it is never
           under text. */}
-      <div className="relative isolate max-w-lg">
+      <div className="relative isolate w-full max-w-lg @4xl:max-w-none">
         <span
           aria-hidden="true"
           data-state-texture=""
@@ -69,7 +69,7 @@ export function ErrorState({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-10 rounded-box bg-background"
         />
-        <Alert variant="destructive" className="max-w-lg p-6">
+        <Alert variant="destructive" className="p-6">
           <AlertTriangle />
           <AlertTitle>{title}</AlertTitle>
           <AlertDescription className="text-sm text-muted-foreground">

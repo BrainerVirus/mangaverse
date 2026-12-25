@@ -5,12 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { validateThemeSettings } from './validate-theme-settings.js';
 import { resolveEffectiveDark, resolveThemePet } from './resolve-theme.js';
 import { applyThemeToRoot, clearAppliedTheme } from './apply-theme.js';
-import {
-  MANGA_THEME_IDS,
-  resolveThemeCoverGlow,
-  resolveThemeDisplayFont,
-  resolveThemePresetPet,
-} from './presets.js';
+import { MANGA_THEME_IDS, resolveThemeDisplayFont, resolveThemePresetPet } from './presets.js';
 import { loadDisplayFont } from '@app/design-system';
 
 afterEach(() => {
@@ -155,20 +150,11 @@ describe('theme tokens per theme', () => {
       'kon',
       'kiko',
     ]);
-    expect(MANGA_THEME_IDS.map((id) => resolveThemeCoverGlow(id))).toEqual([
-      false,
-      false,
-      true,
-      false,
-      true,
-      true,
-      true,
-    ]);
     expect(resolveThemePresetPet('default')).toBe('sumi');
     expect(resolveThemeDisplayFont('default').id).toBe('inter');
   });
 
-  it('paints display variables, pet, display glow and cover glow on the root', () => {
+  it('paints display variables, pet and display glow on the root', () => {
     applyThemeToRoot(document.documentElement, { themeId: 'neon-yatai', dark: true });
     const root = document.documentElement;
     expect(root.style.getPropertyValue('--font-display')).toContain('Chakra Petch');
@@ -177,15 +163,11 @@ describe('theme tokens per theme', () => {
     expect(root.style.getPropertyValue('--font-wordmark-case')).toBe('uppercase');
     expect(root.style.getPropertyValue('--font-eyebrow')).toBe('var(--font-family-sans)');
     expect(root.dataset.pet).toBe('kon');
-    expect(root.dataset.themeCoverGlow).toBe('on');
-    expect(root.hasAttribute('data-cover-glow')).toBe(false);
     expect(root.dataset.displayGlow).toBe('on');
     expect(root.dataset.displayFont).toBe('chakra-petch');
 
     applyThemeToRoot(root, { themeId: 'hanko-pop', dark: false });
     expect(root.dataset.pet).toBe('pon');
-    expect(root.dataset.themeCoverGlow).toBe('off');
-    expect(root.hasAttribute('data-cover-glow')).toBe(false);
     expect(root.dataset.displayGlow).toBe('off');
 
     applyThemeToRoot(root, { themeId: 'mecha-draft', dark: false, pet: 'sumi' });
@@ -194,8 +176,6 @@ describe('theme tokens per theme', () => {
 
     clearAppliedTheme(root);
     expect(root.dataset.pet).toBeUndefined();
-    expect(root.dataset.themeCoverGlow).toBeUndefined();
-    expect(root.hasAttribute('data-cover-glow')).toBe(false);
     expect(root.style.getPropertyValue('--font-display')).toBe('');
   });
 

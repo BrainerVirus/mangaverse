@@ -86,7 +86,8 @@ describe('LibraryPage while the library loads', () => {
     const region = container.querySelector('[data-library-loading]');
     expect(region).toHaveAttribute('aria-busy', 'true');
     const covers = region?.querySelectorAll('[data-manga-card-skeleton]') ?? [];
-    expect(covers).toHaveLength(16);
+    // Two rows at the widest window's 14 columns; CSS hides what a narrower one has no room for.
+    expect(covers).toHaveLength(28);
     // The loaded poster has nothing under it, so a caption line here would shift the page.
     expect(region?.querySelector('.mt-1')).toBeNull();
   });
@@ -94,7 +95,7 @@ describe('LibraryPage while the library loads', () => {
   it('lays the placeholder out in the loaded grid’s own columns', () => {
     const { container } = renderLibrary();
     const cover = container.querySelector('[data-manga-card-skeleton]');
-    expect(cover?.parentElement).toHaveClass('cover-grid-wall');
+    expect(cover?.closest('.cover-grid-wall')).not.toBeNull();
   });
 
   it('keeps the grid placeholder in step with the chosen layout', () => {
@@ -105,7 +106,8 @@ describe('LibraryPage while the library loads', () => {
     const region = container.querySelector('[data-library-loading]');
     expect(region?.querySelector('[data-manga-card-skeleton]')).toBeNull();
     // A list row is the card's own box (gap-4, p-3) with its status line beneath.
-    expect(region?.querySelectorAll('.gap-4.p-3')).toHaveLength(4);
+    // Six, so a wide window's two or three columns end level.
+    expect(region?.querySelectorAll('.gap-4.p-3')).toHaveLength(6);
   });
 
   it('holds the rows back until the shelves load too, so nothing is pushed down afterwards', () => {

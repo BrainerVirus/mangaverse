@@ -21,8 +21,8 @@ and the reading stage remain solid.
 
 The shared foundation ships a coral primary, a soft colour wash behind shell controls, generous
 box and glass corners, and pill buttons. The Library slice applies coral to unread counts and
-reading progress and pills the search and segmented controls; the Manga detail slice keeps the
-cover glow as a small frosted-theme halo behind the cover only. Reader chrome and settings remain
+reading progress and pills the search and segmented controls; the Manga detail slice stands the
+title on art that fades into the canvas. Reader chrome and settings remain
 restyle targets. Use the shipped tokens for functional repairs and the approved concepts before
 redesigning a screen.
 The app ships seven built-in manga themes (§2.6), each with a light and a dark set; Hanko Pop is
@@ -334,9 +334,37 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
 - Aim for 44×44 CSS px touch targets on primary controls, with 8px between neighbours; use at least
   24×24 CSS px. Label icon-only buttons, expose form labels and errors, and keep menus and the
   command palette keyboard-operable. Gestures are a shortcut, never the only path.
-- Use `PageContainer` and `PageHeader` outside the reader. `wide` (1600px) suits grids and lists;
-  `read` (768px) suits settings and forms. On desktop put actions near the title; on phones keep
-  frequent actions in thumb reach. Virtualized grids keep skeleton and final geometry aligned.
+- Use `PageContainer` and `PageHeader` outside the reader. On desktop put actions near the title; on
+  phones keep frequent actions in thumb reach. Virtualized grids keep skeleton and final geometry
+  aligned.
+- **A page uses the whole window until its content is 2400px wide** (owner's choice, #840), so a 2560px
+  window is full. Past that the content stays at that size, centred beside the sidebar: a very large
+  screen must stay easy to cross. The cap is one token, `--container-page`, and `page-frame` (inside
+  `PageContainer`) applies it; no page adds its own. Art and backgrounds run on
+  to the edges with `page-bleed`, never with a negative margin of their own. The reader's page is not
+  capped; its bars' controls are (`max-w-page`). What needs a short line limits that line
+  (`max-w-prose`), never the page. More room means more columns, more items in a row and slightly larger
+  sizes, never a stretched phone:
+  - **A page is only as wide as the columns it has** (owner's choice, #840). Rows never stretch to fill a
+    window. `PageContainer variant="read"` takes `columns`, the number the page has at its widest: `1` (the
+    default) keeps the compact 704px of a page with a few rows, one card or an empty list (Advanced, an
+    empty Updates, Activity, Smart shelves, a failed page); `2` stops at 800px a column (Backup, Migration,
+    Theme, the theme editor); `3` uses the whole page (Storage, Diagnostics, app and reader settings, Updates
+    with chapters in it). The page keeps the start edge of every other page and the far side stays blank. A
+    loading frame gives the same number as its page. A list or a message inside a wide page stops at
+    `max-w-compact` (a title's sources, `EmptyNote`).
+  - Cards of settings, tools and status go in `PageColumns` with one `PageColumn` per group: one
+    column until 896px of room, two from there, three from 1536px when there are three groups. The
+    groups are fixed, so folding a card moves no other one, and the reading order is the phone's.
+  - Rows of cards (updates, failures, the library's list) are a grid that adds columns.
+  - A short column beside a long one stays in view while the long one scrolls (`column-sticky`).
+  - Sizes that grow are `clamp()`s on the page's own room whose lower end is the phone's size
+    (`row-cover`, `rail-cover-*`, `continue-cover`, `type-shelf`, `type-news`, `genre-tile`), so a phone and
+    a tablet look the same as before.
+  - An empty, failed or status page fills its left half with its art and its right half with its words and
+    actions; both grow with the window. An empty list inside a one-column page keeps its art above its words.
+  - Setup is two columns wide (1624px) and centred: the heading on the left and the controls, up to 800px,
+    on the right (`setup-step`).
 - **Screen classes:** phone below 600px, tablet from 600px to 1099px, desktop from 1100px.
   Landscape phones 600px or wider use the tablet class. Grid column counts read container width,
   not the screen class.
@@ -407,7 +435,9 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   and opens the progress while a check runs, and carries a dot when the last one had problems. A toast
   says how a check ended. The filter sheet says when titles were last checked, leads to any problems
   and, on a phone, has a button for the check, so the gesture is never the only way. Then, in order:
-  one card to continue, up to three New chapters rows, and All saved. An empty shelf does not render
+  one card to continue, New chapters rows, and All saved. New chapters shows three rows; from 920px of
+  page it stands beside the card (7 parts to 5) and from 1400px it shows six in two columns. Alone,
+  either shelf takes the whole width. An empty shelf does not render
   and the title in progress is never repeated in New chapters. With nothing in progress the card
   starts an unread title and has no heading. A library of one title is that card alone, with titles to
   try below. Shelves, saved views and the last report are read before the first rows paint, so
@@ -420,7 +450,8 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   ink is fixed, not themed, so white text clears 4.5:1 over any art. Text is absolute, so late data
   never changes the box, and a virtualized row is exactly `width × 1.5` (`getCoverGridRowHeight`).
   Covers sit 8px apart on phones and 16px from the tablet class. All saved is a denser wall
-  (`cover-grid-wall`: 3 columns on phones, then 120px covers 12px apart, at most 8). A wall poster
+  (`cover-grid-wall`: 3 columns on phones, then 120px covers 12px apart, at most 8, then 10 from
+  1400px of page and 14 from 2000px). A wall poster
   keeps the unread count, offline mark, heart, title and content rating; its source, reading status
   and progress are left out. List and compact stay framed rows.
 - **A source's own numbers sit in that meta line** (`PosterNumbers`): the readers' score as a star
@@ -587,7 +618,9 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   never a hand-built centered column: art slot (the active theme's `ThemePet` at 280/340/380px),
   code eyebrow, one heading (h1; `headingLevel={2}` + `size="compact"` for an empty state inside a
   page that has its own header), the plain-words reason, recovery actions (primary, secondary; full
-  width with 44px targets under 600px, a centred row above), an optional quiet tertiary link and
+  width with 44px targets under 600px, a centred row above; from a 1280px window, or 896px of room for
+  `compact`, the art fills the left half up to the screen's height, and the right half holds the text,
+  whose heading grows from 36 to 88px, and the actions, which share its width up to 512px each), an optional quiet tertiary link and
   optional technical details. The app wraps it as `ThemedStatusPage` (`scene`: `error`, `crash`,
   `notfound`, `empty`, `noresults`, `invite`) so the pet follows the root `data-pet` attribute
   (theme or the Appearance override) and also renders on the root crash page, which has no
@@ -606,7 +639,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
     search when one exists, Search all sources / Reset filters widens scope and Clear search is
     the quiet second path (provider-scoped and filtered library emptiness keep their reset action).
   - Invite (`/invite`): chromeless (wordmark over a rule, no app shell or navigation) and centred in
-    the height left. A working link wears the content pet alone (`alone` scene, no burst or props),
+    the height left, with the art and the words side by side on a wide window like any status page. A working link wears the content pet alone (`alone` scene, no burst or props),
     with one full-width button (400px at most) and its expiry below. A dead link wears the worried
     `invite` scene and offers one action, Sign in with my email.
   - The pet is never required to understand or act, motion is transform and opacity only, static
@@ -620,7 +653,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
     with a face stamped with the code over halftone and a brush stroke; the eyebrow becomes a
     primary badge, the h1 is larger and the theme's hero texture fades in behind the art). Empty
     states (empty library, no results), onboarding Welcome/Ready and the standalone pet **always
-    keep the active theme's pet**, and a `compact` page never changes layout, whatever the style.
+    keep the active theme's pet**, and a `compact` page looks the same whatever the style.
     The app reads the choice from the root `data-status-style` and `data-status-animation`
     attributes (written by `applyThemeToRoot`, so the provider-less root crash page honours it).
     Three animation concepts, `statusAnimation`, drive the same role hooks (`il-fig`, `il-eye`,
@@ -680,7 +713,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   of the page, one per screen in a native snap scroller. On a phone the art is behind the top and the
   text under it; from the tablet class the art takes the right 80% and the text stands on the left.
   - **Height comes from the screen** (`poster-hero-height`: 600px at 390x844, never under 24rem; 480px
-    from the tablet class, never under 20rem), not from the cover or the text, and the loading frame
+    from the tablet class, never under 20rem, growing to 640px at a 2560px window), not from the cover or the text, and the loading frame
     is the same box, so nothing moves. The title paints without waiting for its art.
   - **Text keeps the theme's own contrast over any cover.** On a phone the cover fades into the solid
     page colour, where the text stands; wider, `poster-hero-fade` is solid page colour for the first fifth and clear from 64%, and
@@ -716,7 +749,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   | Section      | Shape                                                    | Side margin | Between items | Space after |
   | ------------ | -------------------------------------------------------- | ----------- | ------------- | ----------- |
   | Spotlight    | the poster                                               | 0           | none          | 16px        |
-  | New chapters | news: three rows, 44px cover, title, chapter, +n badge   | page        | hairline      | 36px        |
+  | New chapters | news: rows with a 44px cover, title, chapter, +n badge   | page        | hairline      | 36px        |
   | Most read    | chart: `chart-rank` numbers 1 to 5 beside 112px covers   | page        | 6px           | 40px        |
   | Genres       | six flat `genre-tile` plates, two columns, one tone each | page        | 8px           | 44px        |
   | Finished     | wall: four columns, two rows of bare covers              | page        | 4px           | 28px        |
@@ -725,9 +758,17 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
     and the heading itself (`type-shelf`, 44px target) on the chart and the wall. The rail alone loads
     more in place. Its loading frame is the same box, and a short answer keeps the empty slots, so no
     heading moves.
-  - Wider screens keep the sizes and change the columns: news rows stop at 900px, so the badge stays
-    near its title; genres stand three across on a tablet and six at desktop; the wall is one row of
-    eight.
+  - Wider screens show more, by the room the page has. The loading frame and the loaded section hold
+    the same places, and CSS hides the ones there is no room for:
+
+    | Page width  | News              | Chart               | Genres                   | Wall       |
+    | ----------- | ----------------- | ------------------- | ------------------------ | ---------- |
+    | phone       | 3 rows            | 5, scrolls sideways | 6 in 2 columns           | 8, 4 a row |
+    | tablet      | 3 rows            | 5, scrolls sideways | 6 in 3 columns           | 8 in a row |
+    | from 920px  | 6 rows, 2 columns | 5 across the page   | 3 columns, 6 from 1040px | 8 in a row |
+    | from 1400px | 9 rows, 3 columns | 7                   | 8                        | 10         |
+    | from 2000px | 9 rows, 3 columns | 9                   | 8, then 12 from 2400px   | 14         |
+
   - A bare cover wears `cover-frame` (the theme's edge, shadow and a tighter corner) in the news and
     the chart, and none on the wall. It has no caption and no heart: its name is there for screen
     readers, and holding it, Shift+F10 or its actions button opens the peek sheet with Save.
@@ -754,7 +795,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   then rests. Reduced motion is one plain fade; a cheap glass profile drops the wisp's blurred halo.
 - Modal like a sheet: focus stays inside, Escape and a press outside close it, focus returns.
 
-### 7.5. Redesign primitives, theme pets and cover glow
+### 7.5. Redesign primitives and theme pets
 
 - **Tabs** add `variant="line"`: a trackless `h-11` list (`gap-6`, bottom rule), `px-0 py-3`
   triggers with a translate-only `h-0.75` foreground indicator at the bottom (reduced motion
@@ -854,9 +895,10 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   promise lead, the decorative cover strip is five illustrated inline-SVG covers (blade, moon, burst,
   wave and sun, each with its title; fixed `--art-*` palette, the blade stripe and burst taking the
   theme primary, the theme's `texture-cover` halftone over all five, `aria-hidden`), and the three
-  highlight lines show from the desktop class. The head boot applies the saved display face and
+  highlight lines show from the desktop class. From there the pitch and the card share the whole window
+  (`landing-frame`), and the headline, the covers and the card grow with it. The head boot applies the saved display face and
   edge width before the first frame, and the phone/tablet headline reserves two lines, so the
-  hero, cover strip and action card hold still through hydration and the font swap. One action `Card` (~440px beside the hero at desktop, stacked and centred at
+  hero, cover strip and action card hold still through hydration and the font swap. One action `Card` (from 440px beside the hero at desktop, stacked and centred at
   tablet/phone) holds every state: the hosted web gate opens straight into `SignInGate` (no dead
   local-reading button); local-first builds show local reading + invited sign-in and a Continue
   without an account escape hatch with Back to welcome; a sync-unconfigured build explains itself
@@ -917,47 +959,41 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   up, wrapping under only when a wider control cannot fit, and its rows keep 44px targets. The
   phone More sheet is one divided list of bottom-sheet rows with straight hairlines (the row's square
   wrapper draws them, not the rounded row) and the theme's name as a single-line right-hand value.
-- **Cover glow:** each preset declares `coverGlow` (false for flat Hanko Pop, Sumi & Tone and
-  Gekiga; true for frosted Sumi Glass, Shōjo Bloom, Neon Yatai and Mecha Draft), painted on the
-  root as `data-theme-cover-glow="on|off"`; the stylesheet hides the `[data-cover-glow]` glow
-  element when off (the root attribute is distinct so selectors for the glow element never match
-  `<html>`).
-- **Manga detail on a phone — art fades into the page** (below 600px by the screen, so a small
-  landscape phone keeps the compact row): the cover is full-bleed art behind the title and the
-  actions, with no edge, radius, shadow or halo. The art row is `min(30rem, 57svh)` tall (`detail-art-rows`), set by the screen and never by the cover or the text, and the title block
-  stands on its bottom, so nothing under it moves as the art, source name or badges arrive.
-  `detail-art-fade` is clear above 62% of the art's height and the solid canvas
-  from 24% down, and `detail-title-fade` keeps the canvas behind every line of the title however
-  tall it is, so text and controls keep the theme's own contrast over any cover. The title
-  (`type-detail-title`, 26px) takes at most three lines; a cut title is its own disclosure and unfolds
-  upward over the art. Then one line of
-  facts (`type-detail-facts`: the readers' score and chapter count when the source gives them, then
-  the source, truncated, so its late name moves nothing), one action row
-  at 48px: the reading action and the library heart, filled when the title is saved, and two lines
-  of synopsis that unfold on a tap. The content rating, other titles and
-  reading facts are in the About tab. While
-  chapters load a placeholder holds the reading action's place. Title, reading action and tabs fit
-  the first screen at 390x844. Back, Share and the overflow menu float over the art on
-  `poster-disc`s 20px from the top; once the title has scrolled under them they rise into a solid
-  56px canvas bar that fades in with the title on one line (`aria-hidden`, the
-  h1 keeps the name) and the tabs stick below it on the same solid canvas. A page with that bar marks it `data-no-top-fade`.
+- **Manga detail — art fades into the page (Title header A), at every width:** the cover is art behind the
+  title and the actions, bled to the page's edges, with no edge, radius, shadow or halo. The title block
+  stands on the art's foot, so nothing under it moves as the art, source name or badges arrive, and
+  the art's height (`detail-art-rows`) is set by the screen, never by the cover or the text.
+  - **Phone:** the art fills the width, `min(30rem, 57svh)` tall. `detail-art-fade` is clear above 62% of
+    its height and the solid canvas from 24% down.
+  - **From 600px:** as tall as Discover's poster, with the art on the right four fifths and the same
+    fade (`poster-hero-fade`, the owner's pick B), so the text on the left stands on the canvas. The
+    text takes at most 58% of the page.
+  - `detail-title-fade` keeps the canvas behind every line of the title however tall it is, so text and
+    controls keep the theme's own contrast over any cover. The source's larger cover, when it has one,
+    fades in over the small one the cards keep.
+  - The title (`type-detail-title`, 26px, up to 36px on a wide window) takes at most three lines; a cut
+    title is its own disclosure and unfolds upward over the art. Then one line of facts
+    (`type-detail-facts`: the readers' score and chapter count when known, then the source, truncated, so
+    its late name moves nothing), one action row at 48px: the reading action and the library heart,
+    filled when the title is saved, and two lines of synopsis that unfold on a tap. The content rating,
+    other titles and reading facts are in the About tab, in columns on a wide page. While chapters load
+    a placeholder holds the reading action's place. Title, reading action and tabs fit the first screen
+    at 390x844.
+  - Back, Share and the overflow menu float over the art on `poster-disc`s 20px from the top; once the
+    title has scrolled under them they rise into a solid 56px canvas bar that fades in with the title on
+    one line (`aria-hidden`, the h1 keeps the name) and the tabs stick below it on the same solid
+    canvas, with the chapter controls from 600px on a window at least 480px tall. The reading action
+    comes back as the floating `ActionBar` once it has scrolled off. A page with that bar marks it
+    `data-no-top-fade`.
 - **Saved downloads never hold up a title, at any width:** they are a read of their own, so the title
   shows without them and their late answer moves nothing. The offline badge sits out of flow on the
-  cover's top end corner, on a solid canvas backing (level with Back on a phone); the "Offline" fact
+  art's end edge, under the buttons, on a solid canvas backing; the "Offline" fact
   keeps the room of its longest value while hidden; a chapter's
   download badge ends its title line and always stays on one line: on a phone it is an icon with a
   short word or the page count, cut with an ellipsis if it must be, and its full text is the row's
   description.
-- **Manga detail from 600px — Canvas Hero + Sticky Cover:** the hero sits directly on the canvas with no
-  title plate, no saturated glow and a page-level Back above it; the cover column is always
-  present (the 2:3 `CoverPlaceholder` when there is no cover) with the theme edge and elevation,
-  and the frosted-only `CoverGlow` halo is masked to the cover column so it never reaches the title.
-  The eyebrow (source · status), display-face title (at most four lines on a narrow page, unclamped
-  from the tablet container class), two-line-clamped alternative titles and badges lead the title block. Actions sit beside the title from the tablet container class and become
-  full-width primary then secondary/overflow rows on a narrower page; at the desktop container class the
-  page is two columns with a sticky left cover/actions/facts column and synopsis/tabs/chapters on
-  the right, and the phone sticky CTA is suppressed. Section tabs use `Tabs variant="line"`, underlined in the primary colour
-  (`data-stuck` sentinel); the bar is transparent at rest and fades in one `GlassSurface` only while
+- **Manga detail tabs and chapter tools:** section tabs use `Tabs variant="line"`, underlined in the primary colour
+  (`data-stuck` sentinel); the bar is transparent at rest and fades in its solid canvas only while
   stuck. The chapters toolbar is matched 36px (44px coarse)
   controls with no repeated "Chapters" heading: one non-wrapping tool row (language, then Sort and
   Download at the end) and the filter under it, or beside it from 36em. Its container queries are
@@ -974,6 +1010,8 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   has its own choice, the way back to the settings. Offline it lists the saved ones, with a note. While a language loads the chip is `aria-busy` with a
   spinner and never shows another language's rows. The loading skeleton reuses the loaded hero grid.
 - **Chapter rows:** one row per chapter number, whatever its languages and releases, newest first.
+  Rows stand side by side where each gets at least 448px: two from 896px of list, up to four, read from
+  left to right, then down. Tab follows that order; the arrow keys move by a line and by a chapter.
   The title is "Chapter 12" in the app's language, then the chapter's own name; under it one quiet
   line, `ES · EN · 3 d` (relative under 30 days, then the date). Unread is a dot and read a check,
   said in words in the row's description. A row opens the release already
@@ -1002,7 +1040,7 @@ looping animation or ScrollTrigger to the reading surface.
   toggle (Single / Double / Strip, borderless icon buttons whose pressed item is a brighter stage
   plate fill with `aria-pressed`, never a trough or morphing highlight), a hairline, then settings,
   chapters (opens the chapter and language sheet, never an exit), more and fullscreen. A separate bottom plate sits at the bottom edge (safe
-  inset kept) with previous and next chapter/page steps around the page slider and its end counters.
+  inset kept), as wide as the top one from the desktop class, with previous and next chapter/page steps around the page slider and its end counters.
   The bottom plate bleeds 4px past its row so hover and pressed fills never touch its rounded edge;
   the top plate starts 12px from the stage top and stands 6px clear of its controls on all four
   sides, its title is 15/600, and the divider

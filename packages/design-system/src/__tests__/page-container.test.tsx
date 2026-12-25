@@ -3,53 +3,45 @@ import { render } from '@testing-library/react';
 import { PageContainer } from '../components/page-container.js';
 
 describe('PageContainer', () => {
-  it('frames wide pages at 1600px, left-aligned, with the shared padding', () => {
+  it('frames a page with the shared padding and cap', () => {
     const { container } = render(<PageContainer>content</PageContainer>);
     const frame = container.firstElementChild as HTMLElement;
     expect(frame).toHaveAttribute('data-page-container', 'wide');
-    // DESIGN.md §4/§6: gutters follow the 600/1100 screen classes, not Tailwind's lg edge.
-    expect(frame).toHaveClass(
-      'max-w-400',
-      'px-4',
-      'py-4',
-      'tablet:px-6',
-      'tablet:py-6',
-      'desktop:px-8',
-      'desktop:py-8',
-    );
-    expect(frame).not.toHaveClass('mx-auto');
+    // DESIGN.md §6: `page-frame` holds the gutters and the one widest size.
+    expect(frame).toHaveClass('page-frame', 'py-4', 'tablet:py-6', 'desktop:py-8');
+    expect(frame.className).not.toMatch(/max-w-|mx-auto|px-/);
   });
 
   it('gives a page under a full-width poster a 48px desktop gutter', () => {
     const { container } = render(<PageContainer variant="poster">content</PageContainer>);
-    expect(container.firstElementChild).toHaveClass('max-w-400', 'tablet:px-6', 'desktop:px-12');
-    expect(container.firstElementChild).not.toHaveClass('desktop:px-8');
+    // The stylesheet widens the gutter for `[data-page-container="poster"]`.
+    expect(container.firstElementChild).toHaveAttribute('data-page-container', 'poster');
+    expect(container.firstElementChild).toHaveClass('page-frame');
   });
 
-  it('narrows the read variant to 768px, left-aligned, so titles share one left edge', () => {
+  it('gives settings and forms the same frame, so titles share one left edge', () => {
     const { container } = render(<PageContainer variant="read">content</PageContainer>);
     const frame = container.firstElementChild as HTMLElement;
-    expect(frame).toHaveClass('max-w-3xl', 'px-4', 'tablet:px-6', 'desktop:px-8');
-    expect(frame).not.toHaveClass('mx-auto');
+    expect(frame).toHaveClass('page-frame');
+    expect(frame.className).not.toMatch(/max-w-|mx-auto/);
   });
 
-  it('centers a read column only when requested', () => {
+  it('gives a page only the room its columns fill, so a short list keeps a compact row', () => {
     const { container } = render(
-      <PageContainer variant="read" align="center">
-        content
-      </PageContainer>,
+      <>
+        <PageContainer variant="read">one</PageContainer>
+        <PageContainer variant="read" columns={2}>
+          two
+        </PageContainer>
+        <PageContainer variant="read" columns={3}>
+          three
+        </PageContainer>
+        <PageContainer>wide</PageContainer>
+      </>,
     );
-    expect(container.firstElementChild).toHaveClass('max-w-3xl', 'mx-auto');
-  });
-
-  it('lets a caller narrow the column further', () => {
-    const { container } = render(
-      <PageContainer variant="read" className="max-w-5xl">
-        content
-      </PageContainer>,
+    const rooms = Array.from(container.children, (frame) =>
+      [...frame.classList].filter((name) => name.startsWith('page-room')),
     );
-    const frame = container.firstElementChild as HTMLElement;
-    expect(frame).toHaveClass('max-w-5xl');
-    expect(frame).not.toHaveClass('max-w-3xl');
+    expect(rooms).toEqual([['page-room-compact'], ['page-room-pair'], [], []]);
   });
 });

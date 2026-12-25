@@ -26,6 +26,8 @@ import {
   FactList,
   LoadingState,
   SettingsSection,
+  PageColumn,
+  PageColumns,
   PageContainer,
   PageHeader,
   useStateReducer,
@@ -436,7 +438,7 @@ function LocalizedBackupPage({
 
   if (isLoading) {
     return (
-      <PageContainer variant="read">
+      <PageContainer variant="read" columns={2}>
         <section aria-label={pageLabel} className="flex flex-col gap-6">
           <PageHeader {...header} />
           <LoadingState type="sections" count={2} />
@@ -450,7 +452,7 @@ function LocalizedBackupPage({
   }
 
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={2}>
       <section
         aria-label={pageLabel}
         className={preview !== null ? 'flex flex-col gap-6 pb-24' : 'flex flex-col gap-6'}
@@ -463,106 +465,114 @@ function LocalizedBackupPage({
           onDismissRestoreStatus={onDismissRestoreStatus}
         />
 
-        <SettingsSection
-          title={t({ id: 'backup.export.title', message: 'Export backup' })}
-          description={t({
-            id: 'backup.export.description',
-            message:
-              'Download a JSON snapshot of library entries, categories, chapter progress, reading history, migration history, manga identities, installed providers, and settings.',
-          })}
-        >
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={onExport} disabled={isExporting}>
-                {isExporting
-                  ? t({ id: 'backup.export.creating', message: 'Creating backup…' })
-                  : t({ id: 'backup.export.create', message: 'Create backup' })}
-              </Button>
-            </div>
-            <ExportFailureAlert
-              exportError={exportError}
-              isExporting={isExporting}
-              onExport={onExport}
-            />
-            <FactList
-              aria-label={t({ id: 'backup.included.aria', message: "What's included" })}
-              layout="grid"
-            >
-              {INCLUDED_SECTIONS.map((section) => (
-                <Fact key={section.id} term={i18n._(section)}>
-                  {t({ id: 'backup.included.value', message: 'Included' })}
-                </Fact>
-              ))}
-            </FactList>
-            {lastExport !== null ? (
-              <FactList aria-label={t({ id: 'backup.lastExport', message: 'Last export' })}>
-                <Fact term={t({ id: 'backup.lastExport', message: 'Last export' })}>
-                  {formatBackupTimestamp(lastExport.metadata.createdAt)}
-                </Fact>
-                <Fact term={t({ id: 'backup.count.libraryEntries', message: 'Library entries' })}>
-                  {lastExport.library.length}
-                </Fact>
-                <Fact term={t({ id: 'backup.count.categories', message: 'Categories' })}>
-                  {lastExport.categories?.length ?? 0}
-                </Fact>
-                <Fact term={t({ id: 'backup.count.chapterProgress', message: 'Chapter progress' })}>
-                  {lastExport.chapterReadStates?.length ?? 0}
-                </Fact>
-                <Fact term={t({ id: 'backup.providers', message: 'Providers' })}>
-                  {lastExport.sourceReferences.length}
-                </Fact>
-              </FactList>
-            ) : null}
-          </div>
-        </SettingsSection>
-
-        <SettingsSection
-          title={t({ id: 'backup.import.title', message: 'Import backup' })}
-          description={t({
-            id: 'backup.import.description',
-            message:
-              'Select a MangaVerse backup file. The app validates format, shows what the backup carries, and previews conflicts before replacing data.',
-          })}
-        >
-          <div className="flex flex-col gap-4">
-            <FileInput
-              accept="application/json,.json"
-              triggerLabel={t({ id: 'backup.import.choose', message: 'Choose backup file' })}
-              hint={t({
-                id: 'backup.import.hint',
-                message: 'Drop a MangaVerse backup file here, or choose one',
+        <PageColumns gap="loose">
+          <PageColumn>
+            <SettingsSection
+              title={t({ id: 'backup.export.title', message: 'Export backup' })}
+              description={t({
+                id: 'backup.export.description',
+                message:
+                  'Download a JSON snapshot of library entries, categories, chapter progress, reading history, migration history, manga identities, installed providers, and settings.',
               })}
-              listLabel={t({ id: 'backup.import.chosen', message: 'Chosen backup file' })}
-              value={chosenFiles}
-              disabled={isRestoring}
-              onValueChange={(files) => {
-                const generation = ++readGenerationRef.current;
-                setChosenFiles(files);
-                const first = files[0];
-                if (first === undefined) {
-                  onClearPreview();
-                  return;
-                }
-                void first.text().then((content) => {
-                  if (readGenerationRef.current === generation) onSelectFile(content);
-                });
-              }}
-            />
-            {preview !== null ? (
-              <Button
-                variant="ghost"
-                className="self-start"
-                onClick={clearPreview}
-                disabled={isRestoring}
-              >
-                {t({ id: 'backup.clearPreview', message: 'Clear preview' })}
-              </Button>
-            ) : null}
+            >
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button onClick={onExport} disabled={isExporting}>
+                    {isExporting
+                      ? t({ id: 'backup.export.creating', message: 'Creating backup…' })
+                      : t({ id: 'backup.export.create', message: 'Create backup' })}
+                  </Button>
+                </div>
+                <ExportFailureAlert
+                  exportError={exportError}
+                  isExporting={isExporting}
+                  onExport={onExport}
+                />
+                <FactList
+                  aria-label={t({ id: 'backup.included.aria', message: "What's included" })}
+                  layout="grid"
+                >
+                  {INCLUDED_SECTIONS.map((section) => (
+                    <Fact key={section.id} term={i18n._(section)}>
+                      {t({ id: 'backup.included.value', message: 'Included' })}
+                    </Fact>
+                  ))}
+                </FactList>
+                {lastExport !== null ? (
+                  <FactList aria-label={t({ id: 'backup.lastExport', message: 'Last export' })}>
+                    <Fact term={t({ id: 'backup.lastExport', message: 'Last export' })}>
+                      {formatBackupTimestamp(lastExport.metadata.createdAt)}
+                    </Fact>
+                    <Fact
+                      term={t({ id: 'backup.count.libraryEntries', message: 'Library entries' })}
+                    >
+                      {lastExport.library.length}
+                    </Fact>
+                    <Fact term={t({ id: 'backup.count.categories', message: 'Categories' })}>
+                      {lastExport.categories?.length ?? 0}
+                    </Fact>
+                    <Fact
+                      term={t({ id: 'backup.count.chapterProgress', message: 'Chapter progress' })}
+                    >
+                      {lastExport.chapterReadStates?.length ?? 0}
+                    </Fact>
+                    <Fact term={t({ id: 'backup.providers', message: 'Providers' })}>
+                      {lastExport.sourceReferences.length}
+                    </Fact>
+                  </FactList>
+                ) : null}
+              </div>
+            </SettingsSection>
+          </PageColumn>
+          <PageColumn>
+            <SettingsSection
+              title={t({ id: 'backup.import.title', message: 'Import backup' })}
+              description={t({
+                id: 'backup.import.description',
+                message:
+                  'Select a MangaVerse backup file. The app validates format, shows what the backup carries, and previews conflicts before replacing data.',
+              })}
+            >
+              <div className="flex flex-col gap-4">
+                <FileInput
+                  accept="application/json,.json"
+                  triggerLabel={t({ id: 'backup.import.choose', message: 'Choose backup file' })}
+                  hint={t({
+                    id: 'backup.import.hint',
+                    message: 'Drop a MangaVerse backup file here, or choose one',
+                  })}
+                  listLabel={t({ id: 'backup.import.chosen', message: 'Chosen backup file' })}
+                  value={chosenFiles}
+                  disabled={isRestoring}
+                  onValueChange={(files) => {
+                    const generation = ++readGenerationRef.current;
+                    setChosenFiles(files);
+                    const first = files[0];
+                    if (first === undefined) {
+                      onClearPreview();
+                      return;
+                    }
+                    void first.text().then((content) => {
+                      if (readGenerationRef.current === generation) onSelectFile(content);
+                    });
+                  }}
+                />
+                {preview !== null ? (
+                  <Button
+                    variant="ghost"
+                    className="self-start"
+                    onClick={clearPreview}
+                    disabled={isRestoring}
+                  >
+                    {t({ id: 'backup.clearPreview', message: 'Clear preview' })}
+                  </Button>
+                ) : null}
 
-            {preview !== null ? <RestorePreviewPanel preview={preview} /> : null}
-          </div>
-        </SettingsSection>
-
+                {preview !== null ? <RestorePreviewPanel preview={preview} /> : null}
+              </div>
+            </SettingsSection>
+          </PageColumn>
+        </PageColumns>
         <RestoreActionBar
           preview={preview}
           isRestoring={isRestoring}

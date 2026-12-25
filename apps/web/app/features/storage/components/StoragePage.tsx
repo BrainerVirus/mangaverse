@@ -16,6 +16,8 @@ import {
   DividedRow,
   LoadingState,
   SettingsSection,
+  PageColumn,
+  PageColumns,
   PageContainer,
   PageHeader,
 } from '@app/design-system';
@@ -401,7 +403,7 @@ function LocalizedStoragePage({
 
   if (isLoading) {
     return (
-      <PageContainer variant="read">
+      <PageContainer variant="read" columns={3}>
         <section aria-label={pageLabel} className="flex flex-col gap-6">
           <PageHeader
             title={pageLabel}
@@ -449,7 +451,7 @@ function LocalizedStoragePage({
   }
 
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={3}>
       <section aria-label={pageLabel} className="flex flex-col gap-6">
         <PageHeader
           title={pageLabel}
@@ -469,158 +471,166 @@ function LocalizedStoragePage({
           onDismissActionStatus={onDismissActionStatus}
         />
 
-        <SettingsSection
-          title={t({ id: 'storage.browser.title', message: `Browser storage` })}
-          description={t({
-            id: 'storage.browser.description',
-            message: `Quota and usage reported by the active platform adapter.`,
-          })}
-        >
-          {summary.platformEstimate === null ? (
-            <p className="text-sm text-muted-foreground">
-              {t({
-                id: 'storage.estimatesUnavailable',
-                message: `Storage estimates are not available on this runtime.`,
-              })}
-            </p>
-          ) : (
-            <dl className="divide-y divide-border">
-              <InfoRow
-                label={t({ id: 'storage.quota', message: `Quota` })}
-                value={formatStorageBytes(summary.platformEstimate.quota)}
-              />
-              <InfoRow
-                label={t({ id: 'storage.usage', message: `Usage` })}
-                value={formatStorageBytes(summary.platformEstimate.usage)}
-              />
-              <InfoRow
-                label={t({ id: 'storage.persisted', message: `Persisted` })}
-                value={
-                  summary.platformEstimate.persisted === true
-                    ? t({ id: 'storage.yes', message: `yes` })
-                    : t({ id: 'storage.no', message: `no` })
-                }
-              />
-            </dl>
-          )}
-
-          {capabilities.storageEstimate ? (
-            <div className="mt-4">
-              <Button
-                variant="outline"
-                onClick={onRequestPersistentStorage}
-                disabled={isRequestingPersist}
-              >
-                {isRequestingPersist
-                  ? t({ id: 'storage.requestingPersist', message: `Requesting…` })
-                  : t({
-                      id: 'storage.requestPersist',
-                      message: `Request persistent storage`,
-                    })}
-              </Button>
-            </div>
-          ) : null}
-        </SettingsSection>
-
-        <SettingsSection
-          title={t({ id: 'storage.cache.title', message: `Provider cache` })}
-          description={t({
-            id: 'storage.cache.description',
-            message: `Local records of cached chapters and images. Clearing this does not remove library entries or downloads.`,
-          })}
-        >
-          <dl className="divide-y divide-border">
-            <InfoRow
-              label={t({ id: 'storage.cache.entries', message: `Cache entries` })}
-              value={String(summary.cacheEntryCount)}
-            />
-            <InfoRow
-              label={t({ id: 'storage.cache.imageData', message: `Cached image data` })}
-              value={formatCacheBytes(summary.cacheTotalBytes)}
-            />
-            <InfoRow
-              label={t({ id: 'storage.cache.reclaimable', message: `Reclaimable cache` })}
-              value={formatCacheBytes(summary.cacheEvictableBytes)}
-            />
-            <InfoRow
-              label={t({ id: 'storage.cache.protectedDownloads', message: `Protected downloads` })}
-              value={formatCacheBytes(summary.downloads.bytes)}
-            />
-          </dl>
-
-          {summary.cacheByProvider.length > 0 ? (
-            <DividedList
-              className="mt-4"
-              aria-label={t({
-                id: 'storage.cache.byProvider',
-                message: `Cache entries by provider`,
+        <PageColumns gap="loose">
+          <PageColumn>
+            <SettingsSection
+              title={t({ id: 'storage.browser.title', message: `Browser storage` })}
+              description={t({
+                id: 'storage.browser.description',
+                message: `Quota and usage reported by the active platform adapter.`,
               })}
             >
-              {summary.cacheByProvider.map((entry) => (
-                <DividedRow key={entry.providerId}>
-                  <span className="font-mono text-foreground">{entry.providerId}</span>
-                  <Badge variant="secondary">{entry.count}</Badge>
-                </DividedRow>
-              ))}
-            </DividedList>
-          ) : (
-            <p className="mt-4 text-sm text-muted-foreground">
-              {t({
-                id: 'storage.cache.empty',
-                message: `No provider cache metadata stored yet.`,
+              {summary.platformEstimate === null ? (
+                <p className="text-sm text-muted-foreground">
+                  {t({
+                    id: 'storage.estimatesUnavailable',
+                    message: `Storage estimates are not available on this runtime.`,
+                  })}
+                </p>
+              ) : (
+                <dl className="divide-y divide-border">
+                  <InfoRow
+                    label={t({ id: 'storage.quota', message: `Quota` })}
+                    value={formatStorageBytes(summary.platformEstimate.quota)}
+                  />
+                  <InfoRow
+                    label={t({ id: 'storage.usage', message: `Usage` })}
+                    value={formatStorageBytes(summary.platformEstimate.usage)}
+                  />
+                  <InfoRow
+                    label={t({ id: 'storage.persisted', message: `Persisted` })}
+                    value={
+                      summary.platformEstimate.persisted === true
+                        ? t({ id: 'storage.yes', message: `yes` })
+                        : t({ id: 'storage.no', message: `no` })
+                    }
+                  />
+                </dl>
+              )}
+
+              {capabilities.storageEstimate ? (
+                <div className="mt-4">
+                  <Button
+                    variant="outline"
+                    onClick={onRequestPersistentStorage}
+                    disabled={isRequestingPersist}
+                  >
+                    {isRequestingPersist
+                      ? t({ id: 'storage.requestingPersist', message: `Requesting…` })
+                      : t({
+                          id: 'storage.requestPersist',
+                          message: `Request persistent storage`,
+                        })}
+                  </Button>
+                </div>
+              ) : null}
+            </SettingsSection>
+          </PageColumn>
+          <PageColumn>
+            <SettingsSection
+              title={t({ id: 'storage.cache.title', message: `Provider cache` })}
+              description={t({
+                id: 'storage.cache.description',
+                message: `Local records of cached chapters and images. Clearing this does not remove library entries or downloads.`,
               })}
-            </p>
-          )}
-
-          <div className="mt-4">
-            <Button
-              variant="destructive"
-              onClick={() => setPendingClear('provider_cache')}
-              disabled={summary.cacheEntryCount === 0 || isClearing}
             >
-              {i18n._(CLEAR_COPY.provider_cache.label)}
-            </Button>
-          </div>
-        </SettingsSection>
+              <dl className="divide-y divide-border">
+                <InfoRow
+                  label={t({ id: 'storage.cache.entries', message: `Cache entries` })}
+                  value={String(summary.cacheEntryCount)}
+                />
+                <InfoRow
+                  label={t({ id: 'storage.cache.imageData', message: `Cached image data` })}
+                  value={formatCacheBytes(summary.cacheTotalBytes)}
+                />
+                <InfoRow
+                  label={t({ id: 'storage.cache.reclaimable', message: `Reclaimable cache` })}
+                  value={formatCacheBytes(summary.cacheEvictableBytes)}
+                />
+                <InfoRow
+                  label={t({
+                    id: 'storage.cache.protectedDownloads',
+                    message: `Protected downloads`,
+                  })}
+                  value={formatCacheBytes(summary.downloads.bytes)}
+                />
+              </dl>
 
-        <DownloadsSection
-          summary={summary}
-          isPending={isDownloadActionPending}
-          isRetryMissingPending={isRetryMissingPending}
-          onRetryDownload={onRetryDownload}
-          onRemoveDownload={onRemoveDownload}
-          onRetryMissingPages={onRetryMissingPages}
-        />
+              {summary.cacheByProvider.length > 0 ? (
+                <DividedList
+                  className="mt-4"
+                  aria-label={t({
+                    id: 'storage.cache.byProvider',
+                    message: `Cache entries by provider`,
+                  })}
+                >
+                  {summary.cacheByProvider.map((entry) => (
+                    <DividedRow key={entry.providerId}>
+                      <span className="font-mono text-foreground">{entry.providerId}</span>
+                      <Badge variant="secondary">{entry.count}</Badge>
+                    </DividedRow>
+                  ))}
+                </DividedList>
+              ) : (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  {t({
+                    id: 'storage.cache.empty',
+                    message: `No provider cache metadata stored yet.`,
+                  })}
+                </p>
+              )}
 
-        <SettingsSection
-          title={t({ id: 'storage.search.title', message: `Search data` })}
-          description={t({
-            id: 'storage.search.description',
-            message: `Recent queries and saved searches stored locally.`,
-          })}
-        >
-          <dl className="divide-y divide-border">
-            <InfoRow
-              label={t({ id: 'storage.search.history', message: `Search history` })}
-              value={String(summary.searchHistoryCount)}
+              <div className="mt-4">
+                <Button
+                  variant="destructive"
+                  onClick={() => setPendingClear('provider_cache')}
+                  disabled={summary.cacheEntryCount === 0 || isClearing}
+                >
+                  {i18n._(CLEAR_COPY.provider_cache.label)}
+                </Button>
+              </div>
+            </SettingsSection>
+          </PageColumn>
+          <PageColumn>
+            <DownloadsSection
+              summary={summary}
+              isPending={isDownloadActionPending}
+              isRetryMissingPending={isRetryMissingPending}
+              onRetryDownload={onRetryDownload}
+              onRemoveDownload={onRemoveDownload}
+              onRetryMissingPages={onRetryMissingPages}
             />
-            <InfoRow
-              label={t({ id: 'storage.search.saved', message: `Saved searches` })}
-              value={String(summary.savedSearchCount)}
-            />
-          </dl>
 
-          <div className="mt-4">
-            <Button
-              variant="destructive"
-              onClick={() => setPendingClear('search_history')}
-              disabled={summary.searchHistoryCount === 0 || isClearing}
+            <SettingsSection
+              title={t({ id: 'storage.search.title', message: `Search data` })}
+              description={t({
+                id: 'storage.search.description',
+                message: `Recent queries and saved searches stored locally.`,
+              })}
             >
-              {i18n._(CLEAR_COPY.search_history.label)}
-            </Button>
-          </div>
-        </SettingsSection>
+              <dl className="divide-y divide-border">
+                <InfoRow
+                  label={t({ id: 'storage.search.history', message: `Search history` })}
+                  value={String(summary.searchHistoryCount)}
+                />
+                <InfoRow
+                  label={t({ id: 'storage.search.saved', message: `Saved searches` })}
+                  value={String(summary.savedSearchCount)}
+                />
+              </dl>
 
+              <div className="mt-4">
+                <Button
+                  variant="destructive"
+                  onClick={() => setPendingClear('search_history')}
+                  disabled={summary.searchHistoryCount === 0 || isClearing}
+                >
+                  {i18n._(CLEAR_COPY.search_history.label)}
+                </Button>
+              </div>
+            </SettingsSection>
+          </PageColumn>
+        </PageColumns>
         <ClearDialog
           target={pendingClear}
           isClearing={isClearing}
