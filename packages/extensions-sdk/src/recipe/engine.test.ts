@@ -190,6 +190,8 @@ describe('recipe engine', () => {
     if (result.ok) return;
     expect(result.error.details?.transport).toBe('extensions.sdk.request.http_error');
     expect(result.error.details?.status).toBe(503);
+    // The event log keeps the message only, so it has to name the status.
+    expect(result.error.message).toContain('(HTTP 503)');
   });
 
   it('maps imageReferer origin to every page referer on the pages operation', async () => {
