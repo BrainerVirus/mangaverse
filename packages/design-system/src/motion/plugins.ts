@@ -3,21 +3,21 @@ import type { Draggable } from 'gsap/Draggable';
 import type { InertiaPlugin } from 'gsap/InertiaPlugin';
 import { CustomEase } from 'gsap/CustomEase';
 import { Flip } from 'gsap/Flip';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { CSS_EASING, cubicBezierPath } from './tokens/css-easing.js';
 import { EASING } from './tokens/easing.js';
 
 let registered = false;
 
 /**
- * Registers the eager plugins (ScrollTrigger, Flip, CustomEase) and builds the `stamp` and
- * `springSoft` eases from their CSS twins. Safe to call more than once: only the first call
- * registers. Draggable and InertiaPlugin are loaded on demand by `loadGesturePlugins()`.
+ * Registers the eager plugins (Flip, CustomEase) and builds the `stamp` and `springSoft` eases
+ * from their CSS twins. Safe to call more than once: only the first call registers. Draggable and
+ * InertiaPlugin are loaded on demand by `loadGesturePlugins()`. ScrollTrigger is left out while
+ * nothing uses it: registering it alone polls the page four times a second for good.
  */
 export function registerGsapPlugins(): void {
   if (registered) return;
   registered = true;
-  gsap.registerPlugin(ScrollTrigger, Flip, CustomEase);
+  gsap.registerPlugin(Flip, CustomEase);
   CustomEase.create(EASING.stamp, cubicBezierPath(CSS_EASING.stamp));
   CustomEase.create(EASING.springSoft, cubicBezierPath(CSS_EASING.springSoft));
 }

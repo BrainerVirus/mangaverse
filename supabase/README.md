@@ -27,15 +27,16 @@ own publishable key and keeps the service-role key server-side only.
 All objects live in the private `sync` schema; no `public` helpers are needed because the
 RPCs stay in `sync` and are exposed through PostgREST.
 
-| Object                | Purpose                                                                                |
-| --------------------- | -------------------------------------------------------------------------------------- |
-| `sync.records`        | One row per synced record: stable `record_key`, HLC, tombstone, payload, `server_seq`. |
-| `sync.setting_fields` | Per-field merge for `app_settings`/`provider_settings` (shareable keys only).          |
-| `sync.devices`        | Per-account cursor and last-seen time; never synced.                                   |
-| `sync.accounts`       | One row per provisioned user; `generation` guards a pending outbox.                    |
-| `sync.invites`        | Invite links: account, expiry and, while the link is open, its token's SHA-256 hash.   |
-| `sync.catalogs`       | Signed source catalogues by channel and revision; reached only through the two RPCs.   |
-| `sync.usage`          | RLS-scoped bytes/rows per user/table for the 500 MB free tier.                         |
+| Object                                   | Purpose                                                                                |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| `sync.records`                           | One row per synced record: stable `record_key`, HLC, tombstone, payload, `server_seq`. |
+| `sync.setting_fields`                    | Per-field merge for `app_settings`/`provider_settings` (shareable keys only).          |
+| `sync.devices`                           | Per-account cursor and last-seen time; never synced.                                   |
+| `sync.accounts`                          | One row per provisioned user; `generation` guards a pending outbox.                    |
+| `sync.invites`                           | Invite links: account, expiry and, while the link is open, its token's SHA-256 hash.   |
+| `sync.catalogs`                          | Signed source catalogues by channel and revision; reached only through the two RPCs.   |
+| `sync.sealed_records` and the key tables | The encrypted store, not used by the app yet (see below).                              |
+| `sync.usage`                             | RLS-scoped bytes/rows per user/table for the 500 MB free tier.                         |
 
 Stable keys follow `08-sync.md`: UUIDs created once by a device for identities, categories,
 themes, saved searches and registries; provider + manga IDs for mappings; mapping +
@@ -50,9 +51,10 @@ hosted project schedule it with `pg_cron` (the function comment has the exact re
 ## Access model
 
 Every table has RLS enabled **and forced**; the owner policies scope rows to
-`user_id = auth.uid()`. `sync.accounts` keeps select/update/delete policies and is
-service-role-only on insert; `sync.invites` policies use `created_by = auth.uid()` and
-authenticated clients get SELECT only: invite links go through service-role functions. `anon` gets no schema usage or table privileges.
+`user_id = auth.uid()`. `sync.accounts` keeps select/update policies and is
+service-role-only on insert and delete; `sync.invites` policies use `created_by = auth.uid()` and
+authenticated clients get SELECT only: invite links go through
+service-role functions. `anon` gets no schema usage or table privileges.
 
 The `sync` schema is listed in `api.schemas` so the pull/push/delete RPCs are
 callable in one request. Tables are reachable through PostgREST too, but the same RLS
@@ -71,7 +73,7 @@ account columns, but not on `generation`, and `sync.delete_my_data()` is its onl
 | --------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `sync.pull(p_cursor bigint, p_limit int)`                 | authenticated       | Returns `{ cursor, has_more, records, setting_fields }` for the caller, ordered by `server_seq`.                                                                                                 |
 | `sync.push(p_records jsonb, p_generation bigint)`         | authenticated       | Merges by `(hlc, device_id)` at the caller's current generation; returns `{ accepted, rejected, server_time }`. Older HLCs are rejected as `stale`; a batch over 8 MiB is rejected with `SG002`. |
-| `sync.delete_my_data()`                                   | authenticated       | Deletes the caller’s rows and devices, increments `generation`, returns `{ generation }`. Security definer; the only generation writer.                                                          |
+| `sync.delete_my_data(p_write_proof text)`                 | authenticated       | Deletes the caller’s rows and devices, increments `generation`, returns `{ generation }`. Needs the write proof once the account has a key. Security definer; the only generation writer.        |
 | `sync.mint_invite_link(p_user_id, p_code_hash, …)`        | service role        | Opens a 7-day link and closes the account's earlier one. Refuses a disabled account or one somebody has signed in to.                                                                            |
 | `sync.peek_invite_link(p_code_hash)`                      | service role        | The account and expiry of an open link, or null. Changes nothing.                                                                                                                                |
 | `sync.redeem_invite_link(p_code_hash)`                    | service role        | Uses an open link once and returns its account, or null.                                                                                                                                         |
@@ -122,6 +124,45 @@ substitute a client-supplied id. Once clients register on sign-in/sync, flip wit
 unregistered claims are then refused everywhere privileged, and stale clients must
 upgrade or sign in again (a fresh OTP registers a new session). Flip back with
 `false` to roll back to the registration phase.
+
+### Encrypted store
+
+The account's data, readable only by its person (#764). The app does not use it yet; the readable tables above stay until
+every account has moved. The row and key formats are in [`08-sync.md`](../docs/overhaul/08-sync.md#end-to-end-encryption-in-progress-764).
+
+| Object                 | Holds                                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `sync.sealed_records`  | Keyed tag, clock, device id, deleted flag and day, key number, padded ciphertext, `server_seq`. Nothing else.   |
+| `sync.key_slots`       | The account key, wrapped once per way of opening it.                                                            |
+| `sync.sealed_accounts` | Current and highest key number, hash of the write proof, day the account moved. Survives disabling the account. |
+| `sync.retired_keys`    | Encrypted copies that wait 7 days to be deleted. Paused while the account is disabled.                          |
+
+A signed-in user can read their own rows and slots. Every write goes through a function, and all but `create_key` and
+`start_over` ask for the **write proof**, which only a device with the key can make. So access to someone's mailbox is not
+enough to damage their data. Bytes travel as base64.
+
+| Function                                                                      | Behavior                                                                                                                 |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `key_state()`                                                                 | Current key number, whether the account moved, key slots, waiting copies.                                                |
+| `create_key(p_key_no, p_write_hash, p_recovery_slot_id, p_recovery_wrapped)`  | The first key, with its recovery slot, in one step. Of two devices that race, one gets `SG004`.                          |
+| `put_key_slot(p_write_proof, …)`, `delete_key_slot(p_write_proof, p_slot_id)` | A new recovery slot replaces the old one. A transfer slot lasts 5 minutes.                                               |
+| `push_sealed(p_rows, p_generation, p_key_no, p_write_proof)`                  | Same merge and limits as `push`. A clock over 5 minutes ahead is refused as `clock_ahead`, because it cannot be changed. |
+| `pull_sealed(p_key_no, p_cursor, p_limit)`                                    | Rows of the current key. A page also ends at about 8 MiB.                                                                |
+| `start_over(…)`                                                               | A new key without the old one. The old copy waits 7 days.                                                                |
+| `cancel_start_over(p_write_proof)`                                            | Makes a waiting copy current again; the one it replaces waits 7 days in turn.                                            |
+| `change_key(p_write_proof, …)`                                                | A new key, and the old copy is deleted at once. The device downloads everything first and uploads it again after.        |
+| `finish_sealing(p_write_proof, p_last_seq)`                                   | Deletes the readable rows and closes the readable tables for the account.                                                |
+| `purge_sealed()`                                                              | Hourly, by `pg_cron`: waiting copies after 7 days, expired transfer slots, deletion marks after 180 days.                |
+
+| SQLSTATE | Meaning                                                                     |
+| -------- | --------------------------------------------------------------------------- |
+| `SG004`  | Not the current key, or not the next key number. Read `key_state()` again.  |
+| `SG005`  | Write proof refused.                                                        |
+| `SG006`  | The account moved; this app must be updated. Raised by the readable tables. |
+| `SG007`  | An old app wrote after `p_last_seq` (`details` has the newest revision).    |
+| `SG008`  | More than 5 waiting copies or 20 key slots.                                 |
+
+The migration creates the `pg_cron` extension and the `sync-purge-sealed` job.
 
 ### Source catalogue
 
@@ -330,7 +371,8 @@ pnpm test:sync          # SQL suite through the database container + auth sign-u
 
 The tests create their own fixtures in a transaction and roll back, so they are safe to
 run against a reset local database. `run-tests.mjs` needs no host `psql`; it pipes each
-file into the database container. The auth-level check (`scripts/sync/auth-signup.mjs`)
+file into the database container. `10_sealed_migration_test.sql` rebuilds the schema as it was before the
+encrypted store, fills it, applies the newer migrations and rolls everything back. The auth-level check (`scripts/sync/auth-signup.mjs`)
 asks the local Auth endpoint to confirm an uninvited sign-up is refused, and
 `scripts/sync/postgrest-rpc.mjs` calls `sync.pull` and the catalogue RPCs through PostgREST with signed JWTs.
 

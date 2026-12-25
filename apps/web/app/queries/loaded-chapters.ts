@@ -9,6 +9,9 @@ import { fetchProviderMangaDetail } from './provider-query-options.js';
 
 const STALE_MS = 5 * 60 * 1000;
 
+/** Until when a title whose source had no chapters for it is not asked for again. */
+const emptyUntil = new Map<MangaId, number>();
+
 function loadedChaptersQueryKey(mangaId: MangaId): readonly unknown[] {
   return ['loaded-chapters', mangaId];
 }
@@ -22,10 +25,14 @@ async function loadChapters(
 ): Promise<void> {
   const binding = getBindingForMangaId(mangaId);
   if (binding === null || isResting(binding.providerId)) return;
+  if ((emptyUntil.get(mangaId) ?? 0) > Date.now()) return;
   const local = await fetchMangaDetail(db, mangaId);
   if (signal.aborted) return;
   await fetchProviderMangaDetail(db, binding, mangaId, local, signal, BACKGROUND_LIMITS).then(
-    (loaded) => publishRefreshedDetail(queryClient, mangaId, loaded),
+    (loaded) => {
+      if (loaded?.chapters.length === 0) emptyUntil.set(mangaId, Date.now() + STALE_MS);
+      publishRefreshedDetail(queryClient, mangaId, loaded);
+    },
     () => {
       // Leaving the page is no refusal.
       if (!signal.aborted) rest(binding.providerId);
@@ -53,7 +60,8 @@ export function loadedChaptersQueryOptions(
       const loaded = await countLoadedChapters(db, mangaId);
       return loaded > 0 ? loaded : null;
     },
-    // No answer is asked again on the next visit: the title may have been opened since.
+    // With no count, the next visit looks again: the title may have been opened since. That is a
+    // local read; the source itself is left alone while it rests or just said it has no chapters.
     staleTime: ({ state }) => (state.data === null ? 0 : STALE_MS),
     refetchOnWindowFocus: false,
     retry: false,

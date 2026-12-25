@@ -45,7 +45,7 @@ select is(
   'authenticated can execute pull'
 );
 select is(
-  has_function_privilege('authenticated', 'sync.delete_my_data()', 'execute'),
+  has_function_privilege('authenticated', 'sync.delete_my_data(text)', 'execute'),
   true,
   'authenticated can execute delete_my_data'
 );
