@@ -504,3 +504,81 @@ test.describe('one row per chapter', () => {
     },
   );
 });
+
+test.describe('picking English lists only English (#891)', () => {
+  test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true });
+
+  const titles = async (page: Page) =>
+    (
+      await page
+        .getByRole('list', { name: 'Chapters' })
+        .locator(':scope > li [id^="chapter-title-"]')
+        .allTextContents()
+    ).join(' | ');
+
+  for (const [name, app, counts] of [
+    ['Spanish only saved', ['Spanish'], { es: 8, en: 3 }],
+    ['Latin American Spanish', ['Spanish'], { 'es-la': 8, en: 3 }],
+  ] as const) {
+    test(
+      `Given ${name}, When English is picked, Then no Spanish chapter is listed or started`,
+      { tag: '@webkit' },
+      async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
+        await serveLanguages(page, undefined, counts);
+        await setAppContentLanguages(page, [...app]);
+        await waitForPingQuiet(page);
+        await page.goto(MANGA_PATH);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
+        await expect.poll(() => titles(page), { timeout: 30_000 }).toContain('ES');
+        await page.getByRole('button', { name: /^Chapter language:/ }).click();
+        await page
+          .getByRole('dialog', { name: 'Chapter language' })
+          .getByRole('button', { name: /^English/ })
+          .click();
+        await page.screenshot({ path: testInfo.outputPath('picked.png') });
+        await expect.poll(() => titles(page)).not.toContain('ES');
+        await reloadDurable(page);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
+        await page.waitForTimeout(3000);
+        await page.screenshot({ path: testInfo.outputPath('reloaded.png') });
+        expect(await titles(page)).not.toContain('ES');
+      },
+    );
+  }
+});
+
+test.describe('a title already being read in Spanish (#891)', () => {
+  test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true });
+
+  test(
+    'Given all languages, a long feed, a library title and a Spanish chapter in progress, When English is picked, Then the list, Continue and Next stay in English',
+    { tag: '@webkit' },
+    async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
+      await serveLanguages(page, undefined, { es: 320, en: 260 });
+      await setAppContentLanguages(page, ['Spanish', 'English']);
+      await waitForPingQuiet(page);
+      await page.goto(MANGA_PATH);
+      const listed = page.getByRole('list', { name: 'Chapters' }).locator(':scope > li');
+      await expect(listed.first()).toBeVisible({ timeout: 60_000 });
+      await page.getByRole('button', { name: 'Add to library' }).click();
+      await page.waitForTimeout(3000);
+      await page.goto('/reader/' + encodeURIComponent('mangadex:es-chapter-5'));
+      await page.waitForTimeout(3000);
+      await page.goto(MANGA_PATH);
+      await expect(listed.first()).toBeVisible({ timeout: 60_000 });
+      await page.getByRole('button', { name: /^Chapter language:/ }).click();
+      await page
+        .getByRole('dialog', { name: 'Chapter language' })
+        .getByRole('button', { name: /^English/ })
+        .click();
+      await expect(listed.first()).toContainText('EN 260');
+      await page.screenshot({ path: testInfo.outputPath('picked.png') });
+      await expect(page.getByRole('list', { name: 'Chapters' })).not.toContainText(/ES \d/);
+      await page
+        .getByRole('button', { name: /^(Continue|Start reading)/ })
+        .first()
+        .click();
+      await expect(page).toHaveURL(/en-chapter-/);
+    },
+  );
+});
