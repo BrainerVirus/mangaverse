@@ -186,6 +186,8 @@ query value, and is appended structurally with `URLSearchParams`, never by
 concatenating query fragments. A `one`/`repeated` request that cannot express
 the selection fails with a typed error instead of falling back to English.
 
+- **Alternative item paths.** A v2 JSON operation may give `items` as two or three paths, for a source that
+  answers in more than one shape. They are tried in order and the first that selects anything is used.
 - **Paged chapter feed.** A v2 `chapters` result is
   `{ items, complete, next?, reason? }`. The engine follows page/offset/cursor
   pagination for at most 20 requests and 2,000 raw rows per pass, deduplicates

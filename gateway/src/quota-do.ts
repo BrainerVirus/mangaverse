@@ -77,6 +77,7 @@ type QuotaAction =
       readonly userId: string;
       readonly providerId?: string;
       readonly holdMs?: number;
+      readonly image?: boolean;
     }
   | {
       readonly action: 'release';
@@ -190,6 +191,7 @@ function parseAction(value: unknown): QuotaAction | undefined {
       userId,
       ...(providerId !== undefined ? { providerId } : {}),
       ...readHoldMs(value['holdMs']),
+      ...(value['image'] === true ? { image: true } : {}),
     };
   }
   if (action === 'release') {
@@ -280,6 +282,7 @@ function applyAction(
       ...(action.providerId !== undefined ? { providerId: action.providerId } : {}),
       now: action.now,
       ...(action.holdMs !== undefined ? { holdMs: action.holdMs } : {}),
+      ...(action.image === true ? { image: true } : {}),
     };
     return { action: 'host', ...quotaConsumeHost(state, config, input) };
   }
