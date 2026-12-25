@@ -2295,6 +2295,127 @@ msgid "detail.unmerge.warningsLabel"
 msgstr "분리 경고"
 
 #. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.description"
+msgstr "소스를 만드는 사람을 위한 기능입니다. 켜거나 꺼도 읽기에는 영향이 없습니다."
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.lazy.tsx
+msgid "developer.hint"
+msgstr "소스를 시험하고 요청 내용을 확인"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.answer"
+msgstr "응답의 앞부분"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.body"
+msgstr "최근 50개를 최신순으로 표시합니다. 비밀번호, 토큰, 쿠키는 제거되며 아무것도 저장되지 않습니다."
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.clear"
+msgstr "지우기"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.count"
+msgstr "결과: {count}"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.empty"
+msgstr "아직 없습니다. 소스에서 검색하거나 작품을 연 뒤 돌아오세요."
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.failed"
+msgstr "실패"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.first"
+msgstr "첫 결과"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.result"
+msgstr "결과"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.title"
+msgstr "요청"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.unanswered"
+msgstr "응답 없음"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.choose"
+msgstr "레시피 파일 선택"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.desktop"
+msgstr "레시피 파일을 선택해 확인하고 설치하세요. 파일을 바꾼 뒤 다시 선택하면 달라진 점을 볼 수 있습니다."
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.installed"
+msgstr "{name} 설치됨"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.invalid"
+msgstr "이 레시피에 문제가 있습니다"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.title"
+msgstr "내 레시피"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.valid"
+msgstr "레시피가 유효합니다"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.web"
+msgstr "레시피 파일을 선택해 유효한지 확인하세요. 이 레시피로 읽으려면 데스크톱 앱을 사용하세요."
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.saveFailed"
+msgstr "개발자 모드를 변경하지 못했습니다."
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+#: app/routes/advanced.lazy.tsx
+msgid "developer.title"
+msgstr "개발자 모드"
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle"
+msgstr "개발자 모드 켜기"
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle.nightly"
+msgstr "스토어에 초안 소스도 표시합니다. 이 기기에만 적용됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle.stable"
+msgstr "이 기기에만 적용됩니다."
+
+#. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.about.app"
 msgstr "앱"
@@ -14701,6 +14822,7 @@ msgstr "앱에 기본 포함"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/SourceBadges.tsx
 msgid "store.shop.plaque.draft"
 msgstr "초안"
 

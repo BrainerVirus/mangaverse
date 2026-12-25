@@ -2295,6 +2295,127 @@ msgid "detail.unmerge.warningsLabel"
 msgstr "Peringatan pemisahan"
 
 #. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.description"
+msgstr "Untuk yang menulis sumber. Membaca tetap sama, aktif atau tidak."
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.lazy.tsx
+msgid "developer.hint"
+msgstr "Coba sebuah sumber dan lihat permintaannya"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.answer"
+msgstr "Awal jawaban"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.body"
+msgstr "50 terakhir, yang terbaru di atas. Kata sandi, token, dan cookie dihapus, dan tidak ada yang disimpan."
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.clear"
+msgstr "Bersihkan"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.count"
+msgstr "Hasil: {count}"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.empty"
+msgstr "Belum ada. Cari atau buka judul dari sebuah sumber, lalu kembali."
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.failed"
+msgstr "Gagal"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.first"
+msgstr "Hasil pertama"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.result"
+msgstr "Hasil"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.title"
+msgstr "Permintaan"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.unanswered"
+msgstr "Tanpa jawaban"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.choose"
+msgstr "Pilih berkas resep"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.desktop"
+msgstr "Pilih berkas resep untuk memeriksa dan memasangnya. Setelah mengubah berkas, pilih lagi untuk melihat perubahannya."
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.installed"
+msgstr "{name} terpasang"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.invalid"
+msgstr "Resep ini bermasalah"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.title"
+msgstr "Resep Anda sendiri"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.valid"
+msgstr "Resep valid"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.web"
+msgstr "Pilih berkas resep untuk memeriksa apakah valid. Untuk membaca dengannya, gunakan aplikasi desktop."
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.saveFailed"
+msgstr "Mode pengembang tidak dapat diubah."
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+#: app/routes/advanced.lazy.tsx
+msgid "developer.title"
+msgstr "Mode pengembang"
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle"
+msgstr "Aktifkan mode pengembang"
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle.nightly"
+msgstr "Juga menampilkan sumber draf di toko. Hanya di perangkat ini."
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle.stable"
+msgstr "Hanya di perangkat ini."
+
+#. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.about.app"
 msgstr "Aplikasi"
@@ -14701,6 +14822,7 @@ msgstr "Bawaan aplikasi"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/SourceBadges.tsx
 msgid "store.shop.plaque.draft"
 msgstr "Draf"
 

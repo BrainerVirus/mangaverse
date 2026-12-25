@@ -1,3 +1,4 @@
+import { Code } from 'lucide-react';
 import { useMemo } from 'react';
 import { createLazyFileRoute, Link, Outlet, useChildMatches } from '@tanstack/react-router';
 import { PageContainer, PageHeader, NavList, NavRow } from '@app/design-system';
@@ -55,7 +56,17 @@ function AdvancedIndex() {
       message: 'Invite people by email and manage their access.',
     }),
   } as const;
-  const tools = invites.data?.ok === true ? [...advancedTools, invitesTool] : advancedTools;
+  const developerTool = {
+    to: '/advanced/developer',
+    label: t({ id: 'developer.title', message: 'Developer mode' }),
+    value: t({ id: 'developer.hint', message: 'Try a source and see what it asks for' }),
+    icon: Code,
+  } as const;
+  const tools = [
+    ...advancedTools,
+    ...(import.meta.env.DEVELOPER_TOOLS ? [developerTool] : []),
+    ...(invites.data?.ok === true ? [invitesTool] : []),
+  ];
   const title = t({ id: 'settings.nav.advanced', message: 'Advanced' });
 
   return (

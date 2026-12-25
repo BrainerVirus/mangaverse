@@ -2295,6 +2295,127 @@ msgid "detail.unmerge.warningsLabel"
 msgstr "分割の警告"
 
 #. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.description"
+msgstr "ソースを作る人向けです。オンでもオフでも読書には影響しません。"
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.lazy.tsx
+msgid "developer.hint"
+msgstr "ソースを試し、リクエストを確認する"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.answer"
+msgstr "応答の先頭"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.body"
+msgstr "新しい順に最新50件です。パスワード、トークン、Cookieは取り除かれ、何も保存されません。"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.clear"
+msgstr "消去"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.count"
+msgstr "結果: {count}"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.empty"
+msgstr "まだ何もありません。ソースで検索するか作品を開いてから戻ってください。"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.failed"
+msgstr "失敗"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.first"
+msgstr "最初の結果"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.result"
+msgstr "結果"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.title"
+msgstr "リクエスト"
+
+#. js-lingui-explicit-id
+#: app/features/developer/RequestLog.tsx
+msgid "developer.log.unanswered"
+msgstr "応答なし"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.choose"
+msgstr "レシピファイルを選ぶ"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.desktop"
+msgstr "レシピファイルを選ぶと、確認してインストールできます。ファイルを変更したら、もう一度選ぶと変更点が表示されます。"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.installed"
+msgstr "{name}をインストールしました"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.invalid"
+msgstr "このレシピには問題があります"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.title"
+msgstr "自分のレシピ"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.valid"
+msgstr "レシピは有効です"
+
+#. js-lingui-explicit-id
+#: app/features/developer/LocalRecipe.tsx
+msgid "developer.recipe.web"
+msgstr "レシピファイルを選ぶと、有効かどうかを確認できます。読むにはデスクトップアプリを使ってください。"
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.saveFailed"
+msgstr "開発者モードを変更できませんでした。"
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+#: app/routes/advanced.lazy.tsx
+msgid "developer.title"
+msgstr "開発者モード"
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle"
+msgstr "開発者モードをオンにする"
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle.nightly"
+msgstr "ストアに下書きのソースも表示します。この端末だけの設定です。"
+
+#. js-lingui-explicit-id
+#: app/features/developer/DeveloperPage.tsx
+msgid "developer.toggle.stable"
+msgstr "この端末だけの設定です。"
+
+#. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.about.app"
 msgstr "アプリ"
@@ -14701,6 +14822,7 @@ msgstr "アプリに付属"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/SourceBadges.tsx
 msgid "store.shop.plaque.draft"
 msgstr "下書き"
 

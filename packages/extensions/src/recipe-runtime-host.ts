@@ -1,5 +1,5 @@
 import type { AppError, AppResult } from '@app/shared';
-import { err, ok } from '@app/shared';
+import { err, isPlainObject, ok } from '@app/shared';
 import {
   createProviderRequestClient,
   fromRecipeRpcSafeError,
@@ -64,7 +64,73 @@ export type RecipeProviderFetch = (
   init?: RequestInit,
 ) => Promise<Response>;
 
+/** How much of an answer an observer gets to see. */
+const RECIPE_BODY_PREVIEW_CHARS = 4 * 1024;
+const RESULT_SAMPLE_SIZE = 5;
+
+interface RecipeRunEventBase {
+  readonly providerId: string;
+  readonly operation: RecipeOperationName;
+  readonly at: number;
+  readonly errorCode?: string;
+  readonly errorMessage?: string;
+  /** The recipe field the error is about. */
+  readonly errorField?: string;
+}
+
+/**
+ * What a recipe did, for the developer's request view. Request headers are left out because
+ * they can hold a login; the address and the body come as they are, so the receiver redacts them.
+ */
+export type RecipeRunEvent =
+  | (RecipeRunEventBase & {
+      readonly kind: 'request';
+      readonly step: number;
+      readonly method: string;
+      readonly url: string;
+      /** From the moment it left, without the wait for its turn. Absent when it never left. */
+      readonly durationMs?: number;
+      readonly status?: number;
+      readonly bytes?: number;
+      readonly bodyPreview?: string;
+    })
+  | (RecipeRunEventBase & {
+      readonly kind: 'result';
+      readonly count: number;
+      /** The first results, as the app receives them. */
+      readonly results: readonly unknown[];
+    });
+
+interface AskedRequest {
+  readonly step: number;
+  readonly method: string;
+  readonly url: string;
+  sentAt?: number;
+  status?: number;
+  bytes?: number;
+  bodyPreview?: string;
+}
+
+function errorFacts({ code, message, details }: AppError) {
+  const field = details?.['field'];
+  return {
+    errorCode: code,
+    errorMessage: message,
+    ...(typeof field === 'string' ? { errorField: field } : {}),
+  };
+}
+
+function resultFacts(result: AppResult<unknown>) {
+  if (!result.ok) return { count: 0, results: [], ...errorFacts(result.error) };
+  const { value } = result;
+  const items = isPlainObject(value) && Array.isArray(value['items']) ? value['items'] : value;
+  const results: readonly unknown[] = Array.isArray(items) ? items : [items];
+  return { count: results.length, results: results.slice(0, RESULT_SAMPLE_SIZE) };
+}
+
 export interface RecipeRuntimeHostOptions {
+  /** Told about every request and result, for the developer's request view. */
+  readonly onEvent?: (event: RecipeRunEvent) => void;
   readonly createWorker: RecipeWorkerFactory;
   /** Builds the transport for one provider; the callback sees redirect results. */
   readonly fetchFor: (providerId: string, onFinalUrl: (url: string) => void) => RecipeProviderFetch;
@@ -124,6 +190,8 @@ interface Job {
   readonly context: RecipeRuntimeRunContext;
   readonly revision: number;
   readonly requestIds: Set<string>;
+  /** Requests without an answer yet; kept only for an observer. */
+  readonly asked: Map<string, AskedRequest>;
   readonly finalUrls: string[];
   readonly resolve: (result: AppResult<unknown>) => void;
   readonly controller: AbortController;
@@ -544,6 +612,23 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     ensureWorker(entry, job);
   };
 
+  const reportRequest = (
+    entry: Entry,
+    job: Job,
+    { sentAt, ...asked }: AskedRequest,
+    error: AppError | undefined,
+    at: number,
+  ): void =>
+    options.onEvent?.({
+      kind: 'request',
+      providerId: entry.providerId,
+      operation: job.operation,
+      at,
+      ...asked,
+      ...(sentAt === undefined ? {} : { durationMs: Math.max(0, Math.round(at - sentAt)) }),
+      ...(error === undefined ? {} : errorFacts(error)),
+    });
+
   const answerRequest = (
     entry: Entry,
     job: Job,
@@ -551,6 +636,12 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
   ): void => {
     const fields = fieldsFor(entry, job);
     const requestId = message.payload.requestId;
+    const asked: AskedRequest = {
+      step: message.payload.stepIndex ?? 0,
+      method: message.payload.method,
+      url: message.payload.url,
+    };
+    if (options.onEvent !== undefined) job.asked.set(requestId, asked);
     if (job.requestIds.has(requestId)) {
       respondError(
         entry,
@@ -674,7 +765,9 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     };
     const method = message.payload.method;
     const fetchImpl: RecipeProviderFetch = async (input, init) => {
+      asked.sentAt = now();
       const response = await rawFetch(input, init);
+      asked.status = response.status;
       const currentJobRemaining = Math.max(
         0,
         RECIPE_RPC_LIMITS.responseBytesPerJob - job.responseBytes,
@@ -713,6 +806,10 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       const body = await readResponseCapped(response, readCap);
       job.responseBytes += body.bytes;
       recordProviderBytes(entry.providerId, body.bytes);
+      asked.bytes = body.bytes;
+      if (options.onEvent !== undefined) {
+        asked.bodyPreview = body.text.slice(0, RECIPE_BODY_PREVIEW_CHARS);
+      }
       if (body.bytes > currentBudgetRemaining) {
         throw budgetError('The recipe response-byte budget is exhausted.', {
           limit: currentBudgetRemaining,
@@ -816,6 +913,13 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       | { readonly ok: true; readonly status: number; readonly bodyText: string }
       | { readonly ok: false; readonly error: ReturnType<typeof toRecipeRpcSafeError> },
   ): void => {
+    const job = entry.active;
+    const asked = job?.asked.get(requestId);
+    if (job !== null && asked !== undefined) {
+      job.asked.delete(requestId);
+      const error = outcome.ok ? undefined : fromRecipeRpcSafeError(outcome.error);
+      reportRequest(entry, job, asked, error, now());
+    }
     if (entry.worker === null) return;
     entry.worker.transport.post({
       rpcVersion: RECIPE_RPC_VERSION,
@@ -954,8 +1058,21 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
         context,
         revision,
         requestIds: new Set(),
+        asked: new Map(),
         finalUrls: [],
-        resolve: resolve as (result: AppResult<unknown>) => void,
+        resolve: (result) => {
+          const at = now();
+          for (const asked of job.asked.values()) reportRequest(entry, job, asked, undefined, at);
+          job.asked.clear();
+          options.onEvent?.({
+            kind: 'result',
+            providerId: entry.providerId,
+            operation,
+            at,
+            ...resultFacts(result),
+          });
+          (resolve as (result: AppResult<unknown>) => void)(result);
+        },
         controller: new AbortController(),
         requestCount: 0,
         responseBytes: 0,

@@ -43,6 +43,8 @@ import type {
   ProviderCapabilityKey,
   ProviderManifest,
 } from '@app/shared';
+import { loadDeveloperMode } from './developer-mode.js';
+import { recordRecipeEvent, setRequestRecording } from './recipe-request-log.js';
 
 /** A Discover section a provider package offers, tied to its declared capability. */
 export interface ProviderSectionDefinition {
@@ -324,6 +326,7 @@ function recipeHost(runtimeModule: typeof ExtensionsRuntime): RecipeRuntimeHost 
         return state !== undefined && state.checksum === digest && state.revision === revision;
       },
       surface: desktop ? 'desktop' : 'web',
+      ...(import.meta.env.DEVELOPER_TOOLS ? { onEvent: recordRecipeEvent } : {}),
     });
   }
   return recipeRuntimeHost;
@@ -357,6 +360,9 @@ export async function registerInstalledRecipeProviders(
     recipeRuntimeHost?.retain([]);
     return;
   }
+  const developerMode = import.meta.env.DEVELOPER_TOOLS
+    ? loadDeveloperMode(db).then(setRequestRecording, () => undefined)
+    : undefined;
   const runtime = import('@app/extensions');
   const { checkInstalledRecipe } = await import('@app/extensions/core');
   const reviews = Promise.all(
@@ -368,7 +374,7 @@ export async function registerInstalledRecipeProviders(
       return result.ok ? { entry, recipe: result.value } : null;
     }),
   );
-  const [runtimeModule, reviewed] = await Promise.all([runtime, reviews]);
+  const [runtimeModule, reviewed] = await Promise.all([runtime, reviews, developerMode]);
   if (generation !== registrationGeneration) return;
   const host = recipeHost(runtimeModule);
   const { createRecipeIdentityMapping, createRecipeProvider, markProviderUnavailable } =

@@ -43,25 +43,27 @@ export const parityRecipeDigest = createHash('sha256')
 export const parityEngineVersion = '2';
 
 /**
- * Installs the fixture recipe through the real dialog: paste the document,
- * review (the checksum shown must be the canonical digest the worker will
- * bind to), confirm, and see the provider in the installed list.
+ * Installs the fixture recipe the way a developer does: turn developer mode on, choose the file,
+ * review it (the checksum shown must be the canonical digest the worker will bind to) and confirm.
  */
 export async function installParityRecipe(page: Page): Promise<void> {
-  await page.goto('app://app/extensions?recipe=1');
+  await page.goto('app://app/advanced/developer');
+  const mode = page.getByRole('switch', { name: 'Turn on developer mode' });
+  await expect(mode).toBeEnabled({ timeout: 30_000 });
+  await mode.click();
+  await expect(page.getByRole('heading', { name: 'Your own recipe' })).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'parity.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(parityFixture.recipe)),
+  });
   const dialog = page.getByRole('dialog', { name: /Install recipe|Review recipe update/ });
-  await expect(dialog).toBeVisible({ timeout: 20_000 });
-  await expect(
-    page.getByRole('navigation', { name: 'Installed providers' }).locator('li').first(),
-  ).toBeVisible({ timeout: 30_000 });
-  await dialog.getByLabel('Recipe JSON').fill(JSON.stringify(parityFixture.recipe));
-  await dialog.getByRole('button', { name: 'Review recipe' }).click();
   await expect(dialog.getByTestId('recipe-checksum')).toHaveText(parityRecipeDigest, {
     timeout: 20_000,
   });
   await dialog.getByRole('button', { name: 'Confirm install' }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
-  await expect(page.getByText(parityFixture.recipe.name).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(`${parityFixture.recipe.name} is installed`)).toBeVisible();
 }
 
 /**
