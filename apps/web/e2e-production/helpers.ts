@@ -230,6 +230,8 @@ export async function finishOnboarding(page: Page) {
   await expect(progress).toBeVisible({ timeout: 20_000 });
   const current = Number(await progress.getAttribute('aria-valuenow'));
   for (let step = current; step < 6; step += 1) {
+    // As in advanceOnboarding: the suite reads in every language.
+    if (step === 4) await page.getByRole('radio', { name: /All languages/ }).check();
     await clickContinue(page);
     await expect(progress).toHaveAttribute('aria-valuenow', String(step + 1));
   }

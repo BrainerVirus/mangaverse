@@ -159,7 +159,8 @@ for (const [device, viewport] of [
         .getByText(name, { exact: true })
         .click();
       await expect(dialog.getByRole('radio', { name, exact: true })).toBeChecked();
-      expect(await background()).toBe('rgba(16, 16, 18, 0.94)');
+      // The stage fill, translucent or solid as the engine resolves the glass.
+      expect(await background()).toMatch(/^rgba?\(16, 16, 18/);
     }
     await dialog.getByRole('radio', { name: 'White', exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`settings-${device}-white.png`) });

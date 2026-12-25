@@ -343,6 +343,8 @@ function badFrames(
   expected: string | null,
   previousHeading: string | null,
   still = false,
+  /** The reader paints the window in its own colour (#901), so a hand-over keeps the old one. */
+  recolours = false,
 ): string[] {
   const at = frames.findIndex((frame) => frame.path === to);
   if (at === -1) return [`never reached ${to}`];
@@ -382,7 +384,8 @@ function badFrames(
     if (frame.opacity < (still ? 1 : ENTER_FROM_OPACITY)) why.push(`opacity ${frame.opacity}`);
     // Reduced motion: the page is drawn at its final place at once, never mid-slide.
     if (still && frame.transform !== 'none') why.push(`transform ${frame.transform}`);
-    if (frame.canvas !== settled.canvas) why.push(`canvas ${frame.canvas}`);
+    const handOver = recolours && frame.canvas === frames[at]!.canvas;
+    if (frame.canvas !== settled.canvas && !handOver) why.push(`canvas ${frame.canvas}`);
     if (why.length > 0) {
       const state = `heading=${frame.heading} text=${frame.text} pending=${frame.pending} dom=${frame.dom}`;
       problems.push(`${frame.t}ms ${frame.path}: ${why.join(', ')} (${state})`);
@@ -625,7 +628,7 @@ test.describe('mobile navigation paint', () => {
       await page.waitForTimeout(600);
       const readerPath = new URL(page.url()).pathname;
       // The reader paints no page heading; its page number above is the arrival proof.
-      const reader = badFrames(await takeFrames(page), readerPath, null, null, still);
+      const reader = badFrames(await takeFrames(page), readerPath, null, null, still, true);
       await failShot(page, 'reader', reader);
       if (reader.length > 0) report.reader = reader;
       await page.goBack();
@@ -636,6 +639,7 @@ test.describe('mobile navigation paint', () => {
         DETAIL_HEADING,
         null,
         still,
+        true,
       );
       await failShot(page, 'leave-reader', leaveReader);
       if (leaveReader.length > 0) report['leave-reader'] = leaveReader;
