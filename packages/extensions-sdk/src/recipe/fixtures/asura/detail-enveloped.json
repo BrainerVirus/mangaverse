@@ -1,0 +1,23 @@
+{
+  "data": {
+    "recommended_series": [],
+    "series": {
+      "slug": "fated-to-be-loved-by-villains",
+      "title": "Fated to Be Loved by Villains",
+      "cover": "https://cdn.asurascans.com/asura-images/covers/fated-to-be-loved-by-villains.37cded.webp",
+      "description": "The protagonist became the character Daud Campbell in \"Savior Rising,\" a game he enjoyed and became an veteran in. He possessed the body of a powerless noble living on the outskirts, and decided to live quietly, avoiding others' attention.</p><p>On his first day inside the game, he gets involved with the final boss, also known as the vessel of the grey demon, \"Elnore Elinarize la Tristan.\"</p><p>After their encounter, the protagonist gains two special rewards: \"Desperate Survival,\" which makes him stronger when his rate of survival decreases, and \"Deadly Charm,\" which charms those who have evil traits.</p><p>Not only do these two skills get him entangled with the final boss, but they also get him entangled with other demon vessels. However, with the use of his skills, he calmly overcomes the challenges with his veteran expertise.</p><p>But every time he overcomes a challenge, those with evil traits become interested in him...</p><p>Finally, he received his end goal.</p><p>\"Put this continent's fate on the line and charm all of them.\"</p>",
+      "genres": [
+        {
+          "id": 1,
+          "name": "Action",
+          "slug": "action"
+        },
+        {
+          "id": 4,
+          "name": "Adventure",
+          "slug": "adventure"
+        }
+      ]
+    }
+  }
+}

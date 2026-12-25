@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 2,
+  "id": "asurascans",
+  "name": "Asura Scans web gateway descriptor",
+  "version": "1.1.0",
+  "source": "https://asurascans.com",
+  "domains": ["asurascans.com", "api.asurascans.com", "cdn.asurascans.com"],
+  "languages": ["en"],
+  "contentFlags": {
+    "nsfw": false,
+    "suggestive": false,
+    "violence": true
+  },
+  "capabilities": ["search", "browseLatest", "browsePopular", "detail", "chapters", "pages"],
+  "operations": {
+    "search": {
+      "response": "json",
+      "contentTypes": ["application/json"],
+      "request": {
+        "method": "GET",
+        "url": "https://api.asurascans.com/api/search?q={query}&limit={limit}&offset={offset}",
+        "headers": {
+          "accept": "application/json"
+        },
+        "params": {
+          "query": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "browseLatest": {
+      "response": "json",
+      "contentTypes": ["application/json"],
+      "request": {
+        "method": "GET",
+        "url": "https://api.asurascans.com/api/series?limit={limit}&offset={offset}&sort=latest",
+        "headers": {
+          "accept": "application/json"
+        },
+        "params": {
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "browsePopular": {
+      "response": "json",
+      "contentTypes": ["application/json"],
+      "request": {
+        "method": "GET",
+        "url": "https://api.asurascans.com/api/series?limit={limit}&offset={offset}&sort=popular",
+        "headers": {
+          "accept": "application/json"
+        },
+        "params": {
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "detail": {
+      "response": "json",
+      "contentTypes": ["application/json"],
+      "request": {
+        "method": "GET",
+        "url": "https://api.asurascans.com/api/series/{mangaId}",
+        "headers": {
+          "accept": "application/json"
+        },
+        "params": {
+          "mangaId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "chapters": {
+      "response": "json",
+      "contentTypes": ["application/json"],
+      "request": {
+        "method": "GET",
+        "url": "https://api.asurascans.com/api/series/{mangaId}/chapters?limit={limit}&offset={offset}",
+        "headers": {
+          "accept": "application/json"
+        },
+        "params": {
+          "mangaId": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "pages": {
+      "response": "json",
+      "contentTypes": ["application/json"],
+      "request": {
+        "method": "GET",
+        "url": "https://api.asurascans.com/api/series/{mangaId}/chapters/{chapterId}",
+        "headers": {
+          "accept": "application/json"
+        },
+        "params": {
+          "mangaId": {
+            "type": "string"
+          },
+          "chapterId": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "resources": {
+    "cover": {
+      "origins": ["https://cdn.asurascans.com", "https://asurascans.com"],
+      "pathTemplates": ["/{*path}"],
+      "contentTypes": ["image/*"]
+    },
+    "page": {
+      "origins": ["https://cdn.asurascans.com", "https://asurascans.com"],
+      "pathTemplates": ["/{*path}"],
+      "contentTypes": ["image/*"]
+    }
+  },
+  "limits": {
+    "maxBytes": 8388608,
+    "timeoutMs": 20000,
+    "maxRedirects": 5
+  }
+}
