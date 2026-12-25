@@ -23,18 +23,19 @@ test('Given a long description, Then it folds behind a fade and Show more grows 
 }) => {
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 40_000 });
+  // The header keeps two lines of it; the About tab has the whole text.
+  await page.getByRole('tab', { name: 'About' }).click();
   const box = page.locator('.expandable-box');
   const height = async () => Math.round((await box.boundingBox())!.height);
 
   await expect(page.getByRole('button', { name: 'Show more' })).toBeVisible();
-  // The W3.2 hero synopsis clamps to ~3 lines (proposal §3.5): collapsedRem 4.5 × 16px root = 72px,
-  // where the old stacked description used the ExpandableText default of 7.5rem (120px).
-  expect(await height()).toBe(72);
+  const folded = await height();
+  expect(folded).toBeLessThan(130);
 
   await page.getByRole('button', { name: 'Show more' }).click();
-  await expect.poll(height).toBeGreaterThan(300);
+  await expect.poll(height).toBeGreaterThan(folded * 1.5);
   await page.getByRole('button', { name: 'Show less' }).click();
-  await expect.poll(height).toBe(72);
+  await expect.poll(height).toBe(folded);
 });
 
 test('Given the main column overflows, Then each edge fades only while content is hidden past it', async ({

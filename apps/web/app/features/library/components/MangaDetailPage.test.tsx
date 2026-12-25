@@ -137,7 +137,7 @@ describe('MangaDetailPage', () => {
     );
     const heading = screen.getByRole('heading', { level: 1, name: 'Kuro no Shoukanshi' });
     const header = container.querySelector<HTMLElement>('[data-detail-header]')!;
-    // The grid places the title beside the cover, so the DOM can lead with it at every width.
+    // The title stands over the art, so the DOM can lead with it at every width.
     expect(header.firstElementChild).toContainElement(heading);
     for (const later of [
       container.querySelector('[data-detail-cover]'),
@@ -546,7 +546,7 @@ describe('MangaDetailPage', () => {
         providerLabels={{ 'prov-a': 'Provider A', 'prov-b': 'Provider B' }}
         onOpenChapter={() => {}}
         onSelectProvider={onSelectProvider}
-        onToggleFavorite={() => {}}
+        onUnheart={() => {}}
         onCategoriesChange={async () => {}}
       />,
     );
@@ -572,12 +572,12 @@ describe('MangaDetailPage', () => {
         providerLabels={{ 'prov-a': 'Provider A', 'prov-b': 'Provider B' }}
         onOpenChapter={() => {}}
         onSelectProvider={onSelectProvider}
-        onToggleFavorite={() => {}}
+        onUnheart={() => {}}
         onCategoriesChange={async () => {}}
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Favorited' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'In library' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -939,7 +939,7 @@ describe('MangaDetailPage', () => {
     const back = screen.getByRole('button', { name: 'Back' });
     expect(summary).not.toContainElement(back);
     expect(summary).not.toHaveAttribute('data-detail-summary-plate');
-    // A phone's art has no room for the alternative titles: they are in the About tab.
+    // The art has no room for the alternative titles: they are in the About tab.
     expect(summary).not.toHaveTextContent('Alt One');
     fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     expect(screen.getByText('Alt One · Alt Two')).toBeInTheDocument();
@@ -947,7 +947,7 @@ describe('MangaDetailPage', () => {
     expect(onBack).toHaveBeenCalled();
   });
 
-  it('Given a title without a cover, Then the cover column keeps the 2:3 placeholder geometry and no glow', () => {
+  it('Given a title without a cover, Then the theme texture stands in for the art', () => {
     const { container } = render(
       <MangaDetailPage
         mangaId={MANGA_ID}
@@ -958,11 +958,11 @@ describe('MangaDetailPage', () => {
       />,
     );
     const cover = container.querySelector('[data-detail-cover]');
-    expect(cover?.querySelector('[data-slot="cover-placeholder"]')).not.toBeNull();
-    expect(container.querySelector('[data-cover-glow]')).toBeNull();
+    expect(cover?.querySelector('.texture-cover')).not.toBeNull();
+    expect(cover?.querySelector('img')).toBeNull();
   });
 
-  it('Given a phone title page, Then the solid bar repeats the title for sight only and icon actions keep their names', () => {
+  it('Given a title page, Then the solid bar repeats the title for sight only and icon actions keep their names', () => {
     const { container } = render(
       <MangaDetailPage
         mangaId={MANGA_ID}
@@ -983,7 +983,7 @@ describe('MangaDetailPage', () => {
     expect(container.querySelector('[data-detail-title-toggle]')).toBeNull();
   });
 
-  it('Given a phone, Then the score and chapter count lead the source line, only when known', () => {
+  it('Given a title, Then the score and chapter count lead the source line, only when known', () => {
     const page = (
       numbers: { communityScore?: number; chapterCount?: number },
       chapters: Chapter[] = [],
@@ -1008,7 +1008,7 @@ describe('MangaDetailPage', () => {
     expect(line().lastElementChild).toHaveAttribute('data-detail-source');
   });
 
-  it('Given a phone, Then Share and the menu are on the bar and the filled heart takes a saved title out', () => {
+  it('Given a saved title, Then Share and the menu are on the bar and the filled heart takes a saved title out', () => {
     const onUnheart = vi.fn<() => void>();
     const share = vi.fn<(data: ShareData) => Promise<void>>(async () => {});
     vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { share }));
@@ -1080,7 +1080,7 @@ describe('MangaDetailPage', () => {
     }
   });
 
-  it('Given chapters that are still loading, Then the reading action keeps its place on a phone', () => {
+  it('Given chapters that are still loading, Then the reading action keeps its place', () => {
     const props = {
       mangaId: MANGA_ID,
       data: makeDetail(),
@@ -1091,13 +1091,13 @@ describe('MangaDetailPage', () => {
     } as const;
     const { container, rerender } = render(<MangaDetailPage {...props} isChaptersLoading />);
     const actions = container.querySelector('[data-detail-actions]')!;
-    expect(actions.firstElementChild?.className).toContain('tablet:hidden');
+    expect(actions.firstElementChild?.className).toContain('tablet:w-44');
     // With no chapter coming, the library action takes the row and shows its label.
     rerender(<MangaDetailPage {...props} />);
     expect(screen.getByText('Add to library').className).not.toContain('sr-only');
   });
 
-  it('Given the section tabs, Then they are trackless line tabs with one stuck-only glass surface', () => {
+  it('Given the section tabs, Then they are trackless line tabs with a stuck-only solid surface', () => {
     const { container } = render(
       <MangaDetailPage
         mangaId={MANGA_ID}
@@ -1116,7 +1116,7 @@ describe('MangaDetailPage', () => {
     const surface = container.querySelector('[data-detail-stuck-surface]');
     expect(surface?.className).toContain('opacity-0');
     expect(surface?.className).toContain('motion-reduce:transition-none');
-    expect(surface?.querySelectorAll('[data-glass-tier]')).toHaveLength(1);
+    expect(surface?.className).toContain('bg-background');
   });
 
   it('Given chapters, Then the toolbar has no repeated heading, one non-wrapping tool row and the filter outside it', () => {
@@ -1991,7 +1991,7 @@ describe('MangaDetailPage status branches', () => {
         isError={false}
         onOpenChapter={() => {}}
         onBack={() => {}}
-        onToggleFavorite={() => {}}
+        onUnheart={() => {}}
         providerLabels={{ 'prov-a': 'Provider A' }}
       />,
     );
@@ -2004,7 +2004,7 @@ describe('MangaDetailPage status branches', () => {
     expect(screen.getByText('No Id')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /one/ })).toBeInTheDocument();
     expect(screen.getByText(/synced/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Favorited' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'In library' })).toBeInTheDocument();
   });
 });
 
@@ -2048,7 +2048,6 @@ describe('MangaDetailPage offline confidence', () => {
     );
 
     expect(screen.getByLabelText('2 of 4 chapters offline')).toHaveTextContent('2/4 offline');
-    // On a phone the reading facts are in the About tab.
     fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     const facts = screen.getByLabelText('Reading progress');
     expect(within(facts).getByText('Offline')).toBeInTheDocument();
@@ -2068,7 +2067,6 @@ describe('MangaDetailPage offline confidence', () => {
     );
 
     expect(screen.getByLabelText('4 of 4 chapters offline')).toHaveTextContent('Offline');
-    // On a phone the reading facts are in the About tab.
     fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     const facts = screen.getByLabelText('Reading progress');
     expect(within(facts).getByText('Offline')).toBeInTheDocument();
@@ -2088,7 +2086,6 @@ describe('MangaDetailPage offline confidence', () => {
     );
 
     expect(screen.queryByLabelText(/chapters offline/)).toBeNull();
-    // On a phone the reading facts are in the About tab.
     fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     const facts = screen.getByLabelText('Reading progress');
     const reserved = within(facts).getByText('Offline').closest('[data-slot="fact"]');

@@ -8,6 +8,8 @@ import {
   Input,
   Label,
   LoadingState,
+  PageColumn,
+  PageColumns,
   PageContainer,
   PageHeader,
   SelectContent,
@@ -270,7 +272,7 @@ function LocalizedAppSettingsPage({
 
   if (isLoading) {
     return (
-      <PageContainer variant="read">
+      <PageContainer variant="read" columns={3}>
         <section
           aria-label={t({ id: 'settings.title', message: `App settings` })}
           className="flex flex-col gap-4"
@@ -317,195 +319,206 @@ function LocalizedAppSettingsPage({
   );
 
   return (
-    <PageContainer variant="read">
+    <PageContainer variant="read" columns={3}>
       <section
         aria-label={t({ id: 'settings.title', message: `App settings` })}
         className="flex flex-col gap-4"
       >
         <PageHeader {...APP_SETTINGS_HEADER} />
 
-        <SettingsSection title={t({ id: 'settings.appearance', message: `Appearance` })}>
-          <DividedList>
-            <SettingToggleRow
-              id="reduce-motion"
-              label={t({ id: 'settings.motion', message: `Motion` })}
-              description={
-                settings.reduceMotion
-                  ? t({ id: 'settings.reducedMotion', message: `Reduced motion` })
-                  : t({ id: 'settings.fullMotion', message: `Full motion` })
-              }
-              checked={settings.reduceMotion}
-              onCheckedChange={(reduceMotion) => commit({ reduceMotion })}
-              status={toggleStatus}
-            />
-            <SettingToggleRow
-              id="reduce-transparency"
-              label={t({ id: 'settings.transparency', message: `Transparency` })}
-              description={
-                settings.reduceTransparency
-                  ? t({ id: 'settings.reducedTransparency', message: `Reduced transparency` })
-                  : t({ id: 'settings.fullTransparency', message: `Full transparency` })
-              }
-              checked={settings.reduceTransparency}
-              onCheckedChange={(reduceTransparency) => commit({ reduceTransparency })}
-              status={toggleStatus}
-            />
-          </DividedList>
-        </SettingsSection>
-
-        <SettingsSection title={t({ id: 'settings.accessibility', message: `Accessibility` })}>
-          <DividedList>
-            <SettingToggleRow
-              id="suspend-character-shortcuts"
-              label={t({
-                id: 'settings.singleKeyShortcuts',
-                message: `Suspend single-key shortcuts`,
-              })}
-              description={t({
-                id: 'settings.singleKeyShortcutsHelp',
-                message: `Turn off shortcuts that use a single character, such as /, ?, G then L, and reader letter keys. Shortcuts with Ctrl or Command still work.`,
-              })}
-              checked={settings.suspendCharacterShortcuts}
-              onCheckedChange={(suspendCharacterShortcuts) => commit({ suspendCharacterShortcuts })}
-              status={toggleStatus}
-            />
-          </DividedList>
-        </SettingsSection>
-
-        <SettingsSection title={t({ id: 'settings.content', message: `Content` })}>
-          <DividedList>
-            <DividedRow layout="form">
-              <Label id="content-languages-label">
-                {t({ id: 'settings.contentLanguages', message: `Content languages` })}
-              </Label>
-              <ContentLanguagesField
-                selection={settings.contentLanguages}
-                onChange={(contentLanguages) => update({ contentLanguages })}
-                onInteractionEnd={onInteractionEnd}
-              />
-              <p className="text-sm text-muted-foreground">
-                {t({
-                  id: 'settings.contentLanguagesHelp',
-                  message: `Which chapter translations to show. A provider can override this, and a search filter applies only to that search.`,
-                })}
-              </p>
-            </DividedRow>
-
-            <SettingToggleRow
-              id="explicit-content"
-              label={t({ id: 'settings.explicit', message: `Explicit content` })}
-              description={t({
-                id: 'settings.explicitHelp',
-                message: `Allow mature series in search and browse results.`,
-              })}
-              checked={settings.explicitContent}
-              onCheckedChange={(explicitContent) => commit({ explicitContent })}
-              status={toggleStatus}
-            />
-            <SettingToggleRow
-              id="provider-errors"
-              label={t({ id: 'settings.errors', message: `Show provider errors in search` })}
-              description={t({
-                id: 'settings.errorsHelp',
-                message: `Surface provider failures in search results instead of hiding them silently.`,
-              })}
-              checked={settings.showProviderErrors}
-              onCheckedChange={(showProviderErrors) => commit({ showProviderErrors })}
-              status={toggleStatus}
-            />
-          </DividedList>
-        </SettingsSection>
-
-        {syncSection ?? null}
-
-        <SettingsSection title={t({ id: 'settings.storage', message: `Storage` })}>
-          <DividedList>
-            <SettingRow
-              as="li"
-              label={t({ id: 'settings.limit', message: `Local cache limit` })}
-              description={
-                t({
-                  id: 'settings.cacheHelp',
-                  message: `Covers and reader pages are stored locally and reused on later visits. Downloads are never removed automatically, even when the limit is reached. Limit: ${limit}`,
-                }) +
-                (cacheUsageBytes !== undefined
-                  ? t({ id: 'settings.used', message: ` · Used: ${used}` })
-                  : '')
-              }
-              status={
-                <SaveStatus
-                  state={cacheSaveError ? 'error' : 'idle'}
-                  {...(cacheSaveError && onRetryCacheSave !== undefined
-                    ? { onRetry: () => onRetryCacheSave(settings) }
-                    : {})}
+        <PageColumns>
+          <PageColumn>
+            <SettingsSection title={t({ id: 'settings.appearance', message: `Appearance` })}>
+              <DividedList>
+                <SettingToggleRow
+                  id="reduce-motion"
+                  label={t({ id: 'settings.motion', message: `Motion` })}
+                  description={
+                    settings.reduceMotion
+                      ? t({ id: 'settings.reducedMotion', message: `Reduced motion` })
+                      : t({ id: 'settings.fullMotion', message: `Full motion` })
+                  }
+                  checked={settings.reduceMotion}
+                  onCheckedChange={(reduceMotion) => commit({ reduceMotion })}
+                  status={toggleStatus}
                 />
-              }
-              invalid={cacheSaveError}
-            >
-              <CacheLimitField
-                bytes={settings.imageCacheLimitBytes}
-                onChange={(imageCacheLimitBytes) =>
-                  onChange({ ...settings, imageCacheLimitBytes }, 'cache')
-                }
-                onInteractionEnd={onInteractionEnd}
-                saveError={cacheSaveError}
-              />
-            </SettingRow>
-          </DividedList>
-        </SettingsSection>
+                <SettingToggleRow
+                  id="reduce-transparency"
+                  label={t({ id: 'settings.transparency', message: `Transparency` })}
+                  description={
+                    settings.reduceTransparency
+                      ? t({ id: 'settings.reducedTransparency', message: `Reduced transparency` })
+                      : t({ id: 'settings.fullTransparency', message: `Full transparency` })
+                  }
+                  checked={settings.reduceTransparency}
+                  onCheckedChange={(reduceTransparency) => commit({ reduceTransparency })}
+                  status={toggleStatus}
+                />
+              </DividedList>
+            </SettingsSection>
 
-        {dnsEnabled ? (
-          <DnsSettingsSection
-            key={`${settings.dnsResolver}:${settings.dnsCustomUrl}`}
-            saved={settings}
-            state={dnsState}
-            saving={dnsSaving}
-            saveError={dnsSaveError}
-            onRetryApply={() => {
-              onChange(
-                {
-                  ...settings,
-                  dnsResolver: settings.dnsResolver,
-                  dnsCustomUrl: settings.dnsCustomUrl,
-                },
-                'dns',
-              );
-              onInteractionEnd?.();
-            }}
-            onApply={(next) => {
-              onChange({ ...settings, ...next }, 'dns');
-              onInteractionEnd?.();
-            }}
-          />
-        ) : null}
+            <SettingsSection title={t({ id: 'settings.accessibility', message: `Accessibility` })}>
+              <DividedList>
+                <SettingToggleRow
+                  id="suspend-character-shortcuts"
+                  label={t({
+                    id: 'settings.singleKeyShortcuts',
+                    message: `Suspend single-key shortcuts`,
+                  })}
+                  description={t({
+                    id: 'settings.singleKeyShortcutsHelp',
+                    message: `Turn off shortcuts that use a single character, such as /, ?, G then L, and reader letter keys. Shortcuts with Ctrl or Command still work.`,
+                  })}
+                  checked={settings.suspendCharacterShortcuts}
+                  onCheckedChange={(suspendCharacterShortcuts) =>
+                    commit({ suspendCharacterShortcuts })
+                  }
+                  status={toggleStatus}
+                />
+              </DividedList>
+            </SettingsSection>
+          </PageColumn>
+          <PageColumn>
+            <SettingsSection title={t({ id: 'settings.content', message: `Content` })}>
+              <DividedList>
+                <DividedRow layout="form">
+                  <Label id="content-languages-label">
+                    {t({ id: 'settings.contentLanguages', message: `Content languages` })}
+                  </Label>
+                  <ContentLanguagesField
+                    selection={settings.contentLanguages}
+                    onChange={(contentLanguages) => update({ contentLanguages })}
+                    onInteractionEnd={onInteractionEnd}
+                  />
+                  <p className="text-sm text-muted-foreground">
+                    {t({
+                      id: 'settings.contentLanguagesHelp',
+                      message: `Which chapter translations to show. A provider can override this, and a search filter applies only to that search.`,
+                    })}
+                  </p>
+                </DividedRow>
 
-        <SettingsSection title={t({ id: 'settings.localization', message: `Localization` })}>
-          <DividedList>
-            <SettingRow
-              as="li"
-              label={t({ id: 'settings.locale', message: `Locale` })}
-              status={toggleStatus}
-            >
-              <Select value={settings.locale} onValueChange={(value) => commit({ locale: value })}>
-                <SelectTrigger
-                  id="locale"
-                  aria-label={t({ id: 'settings.locale', message: `Locale` })}
+                <SettingToggleRow
+                  id="explicit-content"
+                  label={t({ id: 'settings.explicit', message: `Explicit content` })}
+                  description={t({
+                    id: 'settings.explicitHelp',
+                    message: `Allow mature series in search and browse results.`,
+                  })}
+                  checked={settings.explicitContent}
+                  onCheckedChange={(explicitContent) => commit({ explicitContent })}
+                  status={toggleStatus}
+                />
+                <SettingToggleRow
+                  id="provider-errors"
+                  label={t({ id: 'settings.errors', message: `Show provider errors in search` })}
+                  description={t({
+                    id: 'settings.errorsHelp',
+                    message: `Surface provider failures in search results instead of hiding them silently.`,
+                  })}
+                  checked={settings.showProviderErrors}
+                  onCheckedChange={(showProviderErrors) => commit({ showProviderErrors })}
+                  status={toggleStatus}
+                />
+              </DividedList>
+            </SettingsSection>
+
+            {syncSection ?? null}
+          </PageColumn>
+          <PageColumn>
+            <SettingsSection title={t({ id: 'settings.storage', message: `Storage` })}>
+              <DividedList>
+                <SettingRow
+                  as="li"
+                  label={t({ id: 'settings.limit', message: `Local cache limit` })}
+                  description={
+                    t({
+                      id: 'settings.cacheHelp',
+                      message: `Covers and reader pages are stored locally and reused on later visits. Downloads are never removed automatically, even when the limit is reached. Limit: ${limit}`,
+                    }) +
+                    (cacheUsageBytes !== undefined
+                      ? t({ id: 'settings.used', message: ` · Used: ${used}` })
+                      : '')
+                  }
+                  status={
+                    <SaveStatus
+                      state={cacheSaveError ? 'error' : 'idle'}
+                      {...(cacheSaveError && onRetryCacheSave !== undefined
+                        ? { onRetry: () => onRetryCacheSave(settings) }
+                        : {})}
+                    />
+                  }
+                  invalid={cacheSaveError}
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {localeOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </SettingRow>
-          </DividedList>
-        </SettingsSection>
+                  <CacheLimitField
+                    bytes={settings.imageCacheLimitBytes}
+                    onChange={(imageCacheLimitBytes) =>
+                      onChange({ ...settings, imageCacheLimitBytes }, 'cache')
+                    }
+                    onInteractionEnd={onInteractionEnd}
+                    saveError={cacheSaveError}
+                  />
+                </SettingRow>
+              </DividedList>
+            </SettingsSection>
+
+            {dnsEnabled ? (
+              <DnsSettingsSection
+                key={`${settings.dnsResolver}:${settings.dnsCustomUrl}`}
+                saved={settings}
+                state={dnsState}
+                saving={dnsSaving}
+                saveError={dnsSaveError}
+                onRetryApply={() => {
+                  onChange(
+                    {
+                      ...settings,
+                      dnsResolver: settings.dnsResolver,
+                      dnsCustomUrl: settings.dnsCustomUrl,
+                    },
+                    'dns',
+                  );
+                  onInteractionEnd?.();
+                }}
+                onApply={(next) => {
+                  onChange({ ...settings, ...next }, 'dns');
+                  onInteractionEnd?.();
+                }}
+              />
+            ) : null}
+
+            <SettingsSection title={t({ id: 'settings.localization', message: `Localization` })}>
+              <DividedList>
+                <SettingRow
+                  as="li"
+                  label={t({ id: 'settings.locale', message: `Locale` })}
+                  status={toggleStatus}
+                >
+                  <Select
+                    value={settings.locale}
+                    onValueChange={(value) => commit({ locale: value })}
+                  >
+                    <SelectTrigger
+                      id="locale"
+                      aria-label={t({ id: 'settings.locale', message: `Locale` })}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {localeOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </SettingRow>
+              </DividedList>
+            </SettingsSection>
+          </PageColumn>
+        </PageColumns>
       </section>
     </PageContainer>
   );

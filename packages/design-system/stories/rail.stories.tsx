@@ -171,7 +171,12 @@ export const KeyboardWalk: Story = {
   },
 };
 
-/** The three item widths: small and medium covers, and a 280px card. */
+const itemWidths = (canvas: HTMLElement) =>
+  [...canvas.querySelectorAll<HTMLElement>('[data-rail]')].map(
+    (rail) => rail.querySelector<HTMLElement>('[data-slot="rail-item"]')?.offsetWidth ?? 0,
+  );
+
+/** The three item widths: small and medium covers, and a card. They grow with the page's room. */
 export const Sizes: Story = {
   render: () => (
     <div className="flex flex-col gap-8">
@@ -181,10 +186,23 @@ export const Sizes: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const widths = [...canvasElement.querySelectorAll<HTMLElement>('[data-rail]')].map(
-      (rail) => rail.querySelector<HTMLElement>('[data-slot="rail-item"]')?.offsetWidth,
-    );
-    await expect(widths).toEqual([132, 148, 280]);
+    const [small = 0, medium = 0, card = 0] = itemWidths(canvasElement);
+    const between = async (width: number, least: number, most: number) => {
+      await expect(width).toBeGreaterThanOrEqual(least);
+      await expect(width).toBeLessThanOrEqual(most);
+    };
+    await between(small, 132, 176);
+    await between(medium, 148, 200);
+    await between(card, 280, 340);
+  },
+};
+
+/** On a phone the three widths are at their smallest: 132, 148 and 280px. */
+export const PhoneSizes: Story = {
+  ...Sizes,
+  globals: { viewport: { value: 'mobile390' } },
+  play: async ({ canvasElement }) => {
+    await expect(itemWidths(canvasElement)).toEqual([132, 148, 280]);
   },
 };
 

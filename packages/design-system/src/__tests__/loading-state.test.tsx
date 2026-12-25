@@ -22,14 +22,14 @@ describe('LoadingState', () => {
     const { container } = render(<LoadingState type="grid" />);
 
     const cells = [...container.querySelectorAll('.grid > div')];
-    expect(cells).toHaveLength(16);
+    expect(cells).toHaveLength(24);
     expect(container.querySelector('.grid')).toHaveClass('cover-grid-browse-skeleton');
     // Role formula values at the corresponding phone/tablet content widths keep CSS tracks aligned.
     expect(
-      [390, 648, 928, 1200].map((width, index) =>
+      [390, 648, 928, 1200, 1589, 2229].map((width, index) =>
         getCoverGridColumnCount('browse', width, index > 0),
       ),
-    ).toEqual([2, 3, 5, 6]);
+    ).toEqual([2, 3, 5, 6, 8, 12]);
   });
 
   it('sizes every grid cell as a 2:3 cover with nothing under it', () => {

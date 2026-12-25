@@ -1750,11 +1750,6 @@ msgstr "未読"
 msgid "detail.factsLabel"
 msgstr "漫画の情報"
 
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.favorited"
-msgstr "お気に入り登録済み"
-
 #. Button over a shortened description that shows all of it.
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1813,11 +1808,6 @@ msgstr "プロバイダー設定"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.readerSettings"
 msgstr "リーダー設定"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.menu.share"
-msgstr "共有"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2683,6 +2673,21 @@ msgstr "アクション"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.adventure"
+msgstr "冒険"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.comedy"
+msgstr "コメディ"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.drama"
+msgstr "ドラマ"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.fantasy"
 msgstr "ファンタジー"
 
@@ -2693,8 +2698,23 @@ msgstr "ホラー"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.mystery"
+msgstr "ミステリー"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.psychological"
+msgstr "サイコロジカル"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.romance"
 msgstr "恋愛"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sciFi"
+msgstr "SF"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -15704,7 +15724,7 @@ msgstr "ダーク外観"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.description"
-msgstr "シードを選び、アクセント、サーフェス、コントラストの感触を調整します。上のライトとダークのプレビューは即座に更新され、いつでも保存できます。"
+msgstr "シードを選び、アクセント、サーフェス、コントラストの感触を調整します。ライトとダークのプレビューは即座に更新され、いつでも保存できます。"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
@@ -15775,7 +15795,7 @@ msgstr "このプリセットにより固定"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.seeds.description"
-msgstr "他のすべてのトークンはこの 10 色から派生します。ドラッグすると上のプレビューが更新されます。"
+msgstr "他のすべてのトークンはこの 10 色から派生します。ドラッグするとプレビューが更新されます。"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx

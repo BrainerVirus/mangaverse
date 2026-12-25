@@ -540,7 +540,7 @@ test('Given the detail page at 390px, Then the title and the description use the
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });
 
-test('Given the detail page at 1440px, Then no empty box sits under the cover', async ({
+test('Given the detail page at 1440px, Then the art fills its box behind the title', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -550,7 +550,7 @@ test('Given the detail page at 1440px, Then no empty box sits under the cover', 
   await page.goto(DETAIL_PATH);
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
   // The cover is a cached image; measuring before it renders reads a null box.
-  await expect(page.locator(`img[alt="${TITLE}"]`)).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(`img[alt="${TITLE}"]`).first()).toBeVisible({ timeout: 30_000 });
 
   const cover = await page.evaluate((heading) => {
     const image = document.querySelector(`img[alt="${heading}"]`);
@@ -558,23 +558,22 @@ test('Given the detail page at 1440px, Then no empty box sits under the cover', 
     if (!(image instanceof HTMLImageElement) || title === null) {
       throw new Error('cover image or title was not rendered');
     }
-    const box = image.parentElement;
+    const box = image.closest('[data-detail-cover]');
     if (box === null) throw new Error('cover image has no box');
-    const style = getComputedStyle(box);
+    const art = box.getBoundingClientRect();
+    const text = title.getBoundingClientRect();
     return {
-      boxHeight: box.getBoundingClientRect().height,
-      imageHeight: image.getBoundingClientRect().height,
-      borderHeight:
-        Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth),
-      boxRight: box.getBoundingClientRect().right,
-      titleLeft: title.getBoundingClientRect().left,
+      emptyHeight: art.height - image.getBoundingClientRect().height,
+      emptyWidth: art.width - image.getBoundingClientRect().width,
+      titleInside: text.top >= art.top && text.bottom <= art.bottom,
+      overlap: text.right - art.left,
     };
   }, TITLE);
 
-  // The cover box hugs its art plus the theme edge on each side, instead of stretching to the
-  // summary's height with `bg-muted` showing underneath.
-  expect(Math.abs(cover.boxHeight - cover.imageHeight - cover.borderHeight)).toBeLessThanOrEqual(1);
-  expect(cover.boxRight).toBeLessThan(cover.titleLeft);
+  expect(Math.abs(cover.emptyHeight)).toBeLessThanOrEqual(1);
+  expect(Math.abs(cover.emptyWidth)).toBeLessThanOrEqual(1);
+  expect(cover.titleInside).toBe(true);
+  expect(cover.overlap).toBeGreaterThan(0);
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });
 

@@ -12,6 +12,8 @@ import {
   TabsContent,
   TabsTrigger,
   LoadingState,
+  PageColumn,
+  PageColumns,
   PageContainer,
   PageHeader,
 } from '@app/design-system';
@@ -189,7 +191,7 @@ export function ThemeEditorLoading(props: { readonly onCancel: () => void }) {
 function LocalizedThemeEditorLoading({ onCancel }: { readonly onCancel: () => void }) {
   const { t } = useLingui();
   return (
-    <PageContainer variant="read" className="max-w-5xl">
+    <PageContainer variant="read" columns={2}>
       <section
         aria-label={t({ id: 'theme.editor.title', message: 'Theme editor' })}
         className="flex flex-col gap-8"
@@ -240,7 +242,7 @@ function LocalizedThemeEditorPage({
   const basedOn = draft.basedOn;
 
   return (
-    <PageContainer variant="read" className="max-w-5xl">
+    <PageContainer variant="read" columns={2}>
       <section
         aria-label={t({ id: 'theme.editor.title', message: 'Theme editor' })}
         className="flex flex-col gap-8"
@@ -301,78 +303,88 @@ function LocalizedThemeEditorPage({
           </Alert>
         )}
 
-        <EditorSection
-          title={t({ id: 'theme.editor.name.title', message: 'Name' })}
-          description={t({
-            id: 'theme.editor.name.description',
-            message: 'Shown in the theme gallery and on theme cards.',
-          })}
-        >
-          <div className="max-w-md flex flex-col gap-2">
-            <Label htmlFor="theme-name">
-              {t({ id: 'theme.editor.name.label', message: 'Theme name' })}
-            </Label>
-            <Input
-              id="theme-name"
-              value={draft.name}
-              disabled={busy}
-              onChange={(event) => onChange({ ...draft, name: event.target.value })}
-            />
-          </div>
-        </EditorSection>
-
-        <EditorSection
-          title={t({ id: 'theme.editor.preview.title', message: 'Preview' })}
-          description={t({
-            id: 'theme.editor.preview.description',
-            message:
-              'Light and dark share the same seeds; each preview paints its own scoped variables.',
-          })}
-        >
-          <div className="grid gap-6 lg:grid-cols-2">
-            <ThemePreviewPane definition={draft} dark={false} />
-            <ThemePreviewPane definition={draft} dark />
-          </div>
-        </EditorSection>
-
-        <Tabs defaultValue="guided" className="flex flex-col gap-4">
-          <TabsList
-            aria-label={t({ id: 'theme.editor.mode', message: 'Editing mode' })}
-            className="self-start"
-          >
-            <TabsTrigger value="guided">
-              {t({ id: 'theme.editor.mode.guided', message: 'Guided' })}
-            </TabsTrigger>
-            <TabsTrigger value="advanced">
-              {t({ id: 'theme.editor.mode.advanced', message: 'Advanced' })}
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="guided">
-            {/* The guided panel stays hook-free and reads the catalog directly: a
-                language change remounts it, which holds no state of its own. */}
-            <ThemeGuidedEditor
-              key={i18n.locale}
-              draft={draft}
-              onChange={onChange}
-              disabled={isSaving || isDeleting}
-            />
-          </TabsContent>
-          <TabsContent value="advanced">
-            <Suspense
-              fallback={
-                <p className="type-body text-muted-foreground">
-                  {t({ id: 'theme.editor.advancedLoading', message: 'Loading advanced editor…' })}
-                </p>
-              }
+        <PageColumns gap="loose">
+          <PageColumn sticky>
+            <EditorSection
+              title={t({ id: 'theme.editor.name.title', message: 'Name' })}
+              description={t({
+                id: 'theme.editor.name.description',
+                message: 'Shown in the theme gallery and on theme cards.',
+              })}
             >
-              <ThemeAdvancedEditor
-                draft={draft}
-                onChange={onChange}
-                disabled={isSaving || isDeleting}
-              />
-            </Suspense>
-          </TabsContent>
-        </Tabs>
+              <div className="max-w-md flex flex-col gap-2">
+                <Label htmlFor="theme-name">
+                  {t({ id: 'theme.editor.name.label', message: 'Theme name' })}
+                </Label>
+                <Input
+                  id="theme-name"
+                  value={draft.name}
+                  disabled={busy}
+                  onChange={(event) => onChange({ ...draft, name: event.target.value })}
+                />
+              </div>
+            </EditorSection>
+
+            <EditorSection
+              title={t({ id: 'theme.editor.preview.title', message: 'Preview' })}
+              description={t({
+                id: 'theme.editor.preview.description',
+                message:
+                  'Light and dark share the same seeds; each preview paints its own scoped variables.',
+              })}
+            >
+              <div className="@container">
+                <div className="grid gap-6 @xl:grid-cols-2">
+                  <ThemePreviewPane definition={draft} dark={false} />
+                  <ThemePreviewPane definition={draft} dark />
+                </div>
+              </div>
+            </EditorSection>
+          </PageColumn>
+          <PageColumn>
+            <Tabs defaultValue="guided" className="flex flex-col gap-4">
+              <TabsList
+                aria-label={t({ id: 'theme.editor.mode', message: 'Editing mode' })}
+                className="self-start"
+              >
+                <TabsTrigger value="guided">
+                  {t({ id: 'theme.editor.mode.guided', message: 'Guided' })}
+                </TabsTrigger>
+                <TabsTrigger value="advanced">
+                  {t({ id: 'theme.editor.mode.advanced', message: 'Advanced' })}
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="guided">
+                {/* The guided panel stays hook-free and reads the catalog directly: a
+                language change remounts it, which holds no state of its own. */}
+                <ThemeGuidedEditor
+                  key={i18n.locale}
+                  draft={draft}
+                  onChange={onChange}
+                  disabled={isSaving || isDeleting}
+                />
+              </TabsContent>
+              <TabsContent value="advanced">
+                <Suspense
+                  fallback={
+                    <p className="type-body text-muted-foreground">
+                      {t({
+                        id: 'theme.editor.advancedLoading',
+                        message: 'Loading advanced editor…',
+                      })}
+                    </p>
+                  }
+                >
+                  <ThemeAdvancedEditor
+                    draft={draft}
+                    onChange={onChange}
+                    disabled={isSaving || isDeleting}
+                  />
+                </Suspense>
+              </TabsContent>
+            </Tabs>
+          </PageColumn>
+        </PageColumns>
 
         {draft.basedOn === undefined ? null : (
           <p className="type-body text-muted-foreground">

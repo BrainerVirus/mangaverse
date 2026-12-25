@@ -139,7 +139,7 @@ function useEscapeBeside(isActive: boolean, close: () => void) {
 }
 
 /** The page's gutters, for what is not the street itself. */
-const GUTTER = 'px-4 tablet:px-6 desktop:px-8';
+const GUTTER = 'page-frame';
 
 const contentLanguagesOf = ({ settings }: Store) =>
   (settings ?? getDefaultAppSettings()).contentLanguages;

@@ -22,7 +22,7 @@ export function ThemedStatusPage({ scene, size = 'page', ...props }: ThemedStatu
   const animation = useActiveStatusAnimation();
   const style = isErrorStatusScene(scene) ? chosenStyle : 'theme-pets';
   const compact = size === 'compact';
-  return (
+  const status = (
     <StatusPage
       size={size}
       artStyle={style}
@@ -40,4 +40,6 @@ export function ThemedStatusPage({ scene, size = 'page', ...props }: ThemedStatu
       {...props}
     />
   );
+  // A state inside a page stands side by side when the room it has is wide, not the window.
+  return compact ? <div className="@container w-full">{status}</div> : status;
 }
