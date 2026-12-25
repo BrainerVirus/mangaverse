@@ -42,6 +42,9 @@ src-tauri/
 # Local dev-only provider installs (MangaDex, etc.)
 local-dev/
 
+# Sources drafted by pnpm recipe:new
+.recipe-drafts/
+
 # Playwright
 apps/web/test-results/
 apps/web/playwright-report/

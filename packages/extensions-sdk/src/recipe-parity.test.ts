@@ -207,6 +207,17 @@ describe('runRecipeParity', () => {
     expect(report.outcome).toBe('pass');
   });
 
+  it('fails when chapters are counted instead of read', async () => {
+    const list = chapters(3);
+    list.data.forEach((chapter, index) => {
+      chapter.title = `Chapter ${30 - index}`;
+    });
+    const { failed } = await parity({ bodies: { ...site(), '/manga/m1/chapters': list } });
+    expect(failed).toMatchObject([
+      { name: 'chapters', status: 'failed', message: expect.stringMatching(/index/) },
+    ]);
+  });
+
   it('fails when chapter ids change between two looks', async () => {
     const { failed } = await parity({ later: chapters(3, 2) });
     expect(failed).toMatchObject([{ name: 'ids', message: expect.stringMatching(/c1/) }]);

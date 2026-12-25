@@ -137,7 +137,7 @@ export function parseCommand(argv) {
 }
 
 /** The version the desktop app sends, so a site sees the same client. */
-function userAgent() {
+export function userAgent() {
   // The copy in a recipe repository has no app next to it (scripts/recipe-health/build.mjs).
   if (typeof BUNDLED_APP_VERSION === "string") return `MangaVerse/${BUNDLED_APP_VERSION}`;
   const manifest = new URL("../apps/desktop/package.json", import.meta.url);
@@ -484,7 +484,7 @@ export async function main(
               accessToken: gatewayToken(),
               fetchImpl: transport?.fetchImpl,
             })
-          : await createLiveSend(recipe.domains, transport);
+          : (transport?.send ?? (await createLiveSend(recipe.domains, transport)));
     const recorder = command.record !== undefined ? createRecorder(source) : undefined;
     const say = command.json ? () => undefined : print;
     say(
@@ -505,6 +505,7 @@ export async function main(
       ...(transport?.paceMs !== undefined ? { paceMs: transport.paceMs } : {}),
       onRequest: (request) => say(requestLine(request)),
       onOperation: (result) => operationLines(result).forEach((line) => say(line)),
+      ...(transport?.gate !== undefined ? { gate: transport.gate } : {}),
       ...(command.gateway !== undefined ? { surface: "web" } : {}),
     };
     const parity = command.parity

@@ -20,7 +20,7 @@ import {
  * Whether a source works like the one built into the app: its lists, covers and pages, complete
  * chapter lists and ids that stay the same. A source is not ready to publish until it does.
  */
-export type RecipeParityCheckName =
+type RecipeParityCheckName =
   | 'operations'
   | 'latest'
   | 'popular'
@@ -30,7 +30,7 @@ export type RecipeParityCheckName =
   | 'ids'
   | 'languages';
 
-export interface RecipeParityCheck {
+interface RecipeParityCheck {
   readonly name: RecipeParityCheckName;
   /** A warning needs a person to look at the site; it does not fail the run. */
   readonly status: 'ok' | 'warning' | 'failed';
@@ -44,7 +44,7 @@ export interface RecipeParityImageRequest {
   readonly timeoutMs: number;
 }
 
-export type RecipeParityFetchImage = (
+type RecipeParityFetchImage = (
   request: RecipeParityImageRequest,
   waitForTurn: () => Promise<void>,
 ) => Promise<AppResult<{ readonly status: number; readonly body: Uint8Array }>>;
@@ -89,6 +89,17 @@ function checkOperations(recipe: Recipe): Verdict {
     : bad(`The recipe has no ${missing.join(', ')}.`);
 }
 
+/**
+ * How many chapters have another number than their title. The engine counts the rows when it
+ * cannot read a number, which can turn the list around without any error.
+ */
+function misnumbered(rows: readonly Row[]): number {
+  return rows.filter((row) => {
+    const inTitle = /\d+(?:\.\d+)?/.exec(text(row, 'title') ?? '')?.[0];
+    return inTitle !== undefined && Number(inTitle) !== row['index'];
+  }).length;
+}
+
 function checkChapters(recipe: Recipe, report: RecipeTestOperationReport | undefined): Verdict {
   const rows = rowsOf(report);
   const numbers = rows.map((row) => row['index']).filter(Number.isFinite);
@@ -96,6 +107,11 @@ function checkChapters(recipe: Recipe, report: RecipeTestOperationReport | undef
   const count = `${rows.length} chapters`;
   if (report?.incomplete === 'partial' || report?.incomplete === 'no-progress') {
     return bad(`Only part of the chapter list loads (${report.incomplete}).`);
+  }
+  // Seasons and names with a number make a few differ.
+  const wrong = misnumbered(rows);
+  if (wrong * 2 > rows.length) {
+    return bad(`${wrong} of ${count} have another number than their title: check \`index\`.`);
   }
   if (report?.incomplete !== undefined) {
     return good(`${count} in the first part; the app loads the rest when asked.`);
