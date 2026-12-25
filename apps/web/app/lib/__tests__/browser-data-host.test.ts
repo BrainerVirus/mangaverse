@@ -684,6 +684,43 @@ describe('browser data host worker protocol edges', () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  it('a sync pass on a slow network lets local calls through, even when it is asked for twice', async () => {
+    const { replies, sendRaw } = await attachRaw(fakeDirectory());
+    sendRaw({ id: 1, kind: 'open', snapshot: null });
+    await vi.waitFor(() => expect(replies).toHaveLength(1));
+    const { PROCEDURES } = await import('@app/db/browser');
+    const spec = PROCEDURES.get('runSyncPass')!;
+    const write = PROCEDURES.get('upsertAppSetting')!;
+    const network = Promise.withResolvers<void>();
+    const passes: string[] = [];
+    vi.spyOn(spec, 'inTurns').mockImplementation((offQueue) => async (db) => {
+      passes.push('started');
+      await offQueue(() => network.promise);
+      await write.run(db, 'pulled', true);
+      return { kind: 'synced' };
+    });
+
+    // A relay asks again until it hears back.
+    const request = { id: 2, kind: 'call', method: 'runSyncPass', args: [null] };
+    sendRaw(request);
+    await vi.waitFor(() => expect(passes).toHaveLength(1));
+    sendRaw(request);
+    sendRaw({ id: 3, kind: 'call', method: 'getAppSetting', args: ['pulled'] });
+    await vi.waitFor(() => expect(replies).toContainEqual(expect.objectContaining({ id: 3 })));
+    expect(replies).not.toContainEqual(expect.objectContaining({ id: 2 }));
+
+    network.resolve();
+    // What the pass wrote is durable before its reply.
+    await vi.waitFor(() =>
+      expect(replies).toContainEqual({
+        id: 2,
+        result: { ok: true, value: { kind: 'synced' } },
+        flushed: true,
+      }),
+    );
+    expect(passes).toHaveLength(1);
+  });
+
   it('flush before open is a no-op success', async () => {
     const { replies, sendRaw } = await attachRaw(fakeDirectory());
 

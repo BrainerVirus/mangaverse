@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, max } from 'drizzle-orm';
 import type { AppDrizzleDb } from '../adapter.js';
 import { syncAcked, syncOutbox, syncPending, syncSettingState, syncState } from '../schema.js';
 import type { AuthResult, SignedInAuth, SyncAuthSession } from './auth.js';
@@ -231,6 +231,16 @@ export function countPendingOutbox(db: AppDrizzleDb, accountId: string): number 
     .from(syncOutbox)
     .where(eq(syncOutbox.accountId, accountId))
     .all().length;
+}
+
+/** Clock text sorts in clock order, so the greatest one is the latest edit. */
+export function newestPendingEdit(db: AppDrizzleDb, accountId: string): string | null {
+  const row = db
+    .select({ hlc: max(syncOutbox.hlc) })
+    .from(syncOutbox)
+    .where(eq(syncOutbox.accountId, accountId))
+    .get();
+  return row?.hlc ?? null;
 }
 
 export interface ClearedAccountData {

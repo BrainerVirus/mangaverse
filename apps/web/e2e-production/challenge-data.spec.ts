@@ -12,6 +12,7 @@ import {
   test,
 } from './challenge-helpers.js';
 import {
+  EDIT_SENT_QUIET_MS,
   MANGADEX_APP_MANGA_ID,
   mockSupabaseSignIn,
   openOnboarding,
@@ -180,7 +181,7 @@ test('Given an owner tab, When it closes and the relay takes over, Then the rela
   );
 
   const relayMonitor = createStabilityMonitor(tabB);
-  await relayMonitor.settle(1_500);
+  await relayMonitor.settle(EDIT_SENT_QUIET_MS);
   const idle = await relayMonitor.watch(15_000);
   relayMonitor.expectClean('relay after takeover', idle);
   expect(idle.requests, 'a takeover must not refetch provider data').toEqual([]);
@@ -277,7 +278,7 @@ test('Given a downloaded chapter, When the network is cut and the page reloads, 
     .toBe(true);
   expect(await dataHostMode(page), 'offline reader host role').toBe('owner');
 
-  await stability.settle(1_500);
+  await stability.settle(EDIT_SENT_QUIET_MS);
   const idle = await stability.watch(15_000);
   stability.expectClean('offline downloaded chapter', idle);
   await context.setOffline(false);

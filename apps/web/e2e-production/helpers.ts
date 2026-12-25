@@ -379,6 +379,13 @@ export async function openLibrarySearch(page: Page): Promise<Locator> {
  */
 export const ONE_TITLE_GRID = '/library?q=Kuro';
 
+/**
+ * Longer than an edit waits before a signed-in page sends it (2 s, or 5 s after the last
+ * pass). A spec that changes something waits this long, so its idle watch starts after that
+ * one send and still catches a second.
+ */
+export const EDIT_SENT_QUIET_MS = 7_000;
+
 const PING_KEY = 'mangaverse.local-db.version';
 
 export async function currentPing(page: Page): Promise<string | null> {

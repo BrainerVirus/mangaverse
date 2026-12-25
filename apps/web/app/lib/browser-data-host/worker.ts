@@ -13,8 +13,11 @@ import {
   BACKGROUND_PROCEDURES,
   DATA_HOST_ERROR,
   configureSyncService,
+  createSerialQueue,
   PROCEDURES,
   openPersistentDatabase,
+  stayInQueue,
+  type OffQueue,
   type PersistentDatabase,
 } from '@app/db/browser';
 import { loadBundledMigrations, loadSqlJs } from '../local-db-bootstrap.js';
@@ -47,7 +50,7 @@ let session: PersistentDatabase | null = null;
 let store: OpfsBytesStore | null = null;
 let opening: Promise<PersistentDatabase> | null = null;
 let dirty = false;
-let tail: Promise<void> = Promise.resolve();
+const queue = createSerialQueue();
 
 function failure(code: string, error: unknown, fallback: string): AppResult<never> {
   const cause = error as { message?: unknown; code?: unknown } | null;
@@ -121,7 +124,7 @@ async function openDatabase(snapshot: Uint8Array | null): Promise<PersistentData
   return opening;
 }
 
-async function run(request: BrowserHostRequest): Promise<AppResult<unknown>> {
+async function run(request: BrowserHostRequest, offQueue: OffQueue): Promise<AppResult<unknown>> {
   switch (request.kind) {
     case 'status': {
       if (store === null) store = await createOpfsPersistedBytesStore();
@@ -174,7 +177,8 @@ async function run(request: BrowserHostRequest): Promise<AppResult<unknown>> {
           }),
         );
       }
-      return Promise.resolve(procedure.run(session.db, ...request.args)).then(
+      const call = procedure.inTurns?.(offQueue) ?? procedure.run;
+      return Promise.resolve(call(session.db, ...request.args)).then(
         (value) => ok(value),
         (error: unknown) =>
           failure(DATA_HOST_ERROR.procedureFailed, error, `${request.method} failed.`),
@@ -187,8 +191,11 @@ function broadcast(event: BrowserHostEvent): void {
   for (const port of ports) port.postMessage(event);
 }
 
-async function execute(request: BrowserHostRequest): Promise<AppResult<unknown>> {
-  return run(request).catch(
+async function execute(
+  request: BrowserHostRequest,
+  offQueue: OffQueue,
+): Promise<AppResult<unknown>> {
+  return run(request, offQueue).catch(
     (error: unknown): AppResult<unknown> =>
       (request.kind === 'flush' ? quotaFailure(error) : undefined) ??
       failure(DATA_HOST_ERROR.procedureFailed, error, 'The request failed.'),
@@ -230,27 +237,34 @@ async function settle(
   return { id: request.id, result: answer, flushed: flushedNow };
 }
 
-async function executeRequest(request: BrowserHostRequest): Promise<BrowserHostReply> {
-  return settle(request, await execute(request));
+async function executeRequest(
+  request: BrowserHostRequest,
+  offQueue: OffQueue,
+): Promise<BrowserHostReply> {
+  return settle(request, await execute(request, offQueue));
 }
 
 /** Waits for the network outside the queue; only the start and the flush take a turn. */
 function executeInBackground(request: BrowserHostRequest): Promise<BrowserHostReply> {
-  return execute(request).then((answer) => {
-    const reply = tail.then(() => settle(request, answer));
-    tail = reply.then(
-      () => undefined,
-      () => undefined,
-    );
-    return reply;
-  });
+  return execute(request, stayInQueue).then((answer) => queue.run(() => settle(request, answer)));
+}
+
+/**
+ * How a call that waits for the network runs, or `undefined` for any other. The turn that
+ * received the message must not wait for its reply, which itself needs a turn.
+ */
+function networkCall(request: BrowserHostRequest): (() => Promise<BrowserHostReply>) | undefined {
+  if (request.kind !== 'call') return undefined;
+  if (BACKGROUND_PROCEDURES.has(request.method)) return () => executeInBackground(request);
+  if (PROCEDURES.get(request.method)?.inTurns === undefined) return undefined;
+  return () => queue.run((offQueue) => executeRequest(request, offQueue));
 }
 
 function attach(port: WorkerPort): void {
   ports.add(port);
   const deduper = createReplyDeduper<BrowserHostReply>();
   port.onmessage = (event) => {
-    tail = tail.then(async () => {
+    void queue.run(async (offQueue) => {
       const request = event.data as BrowserHostRequest | null;
       if (request === null || typeof request !== 'object' || typeof request.id !== 'number') {
         port.postMessage({
@@ -265,17 +279,16 @@ function attach(port: WorkerPort): void {
         } satisfies BrowserHostReply);
         return;
       }
-      if (request.kind === 'call' && BACKGROUND_PROCEDURES.has(request.method)) {
-        void deduper
-          .run(request.id, () => executeInBackground(request))
-          .then((answer) => port.postMessage(answer));
+      const waitsForNetwork = networkCall(request);
+      if (waitsForNetwork !== undefined) {
+        void deduper.run(request.id, waitsForNetwork).then((answer) => port.postMessage(answer));
         return;
       }
       // A relay re-posts until it hears back; execute each id once and reuse the reply.
       const reply =
         request.kind === 'call' && request.method === 'readSyncGatewayAccess'
-          ? await executeRequest(request)
-          : await deduper.run(request.id, () => executeRequest(request));
+          ? await executeRequest(request, offQueue)
+          : await deduper.run(request.id, () => executeRequest(request, offQueue));
       port.postMessage(reply);
     });
   };
