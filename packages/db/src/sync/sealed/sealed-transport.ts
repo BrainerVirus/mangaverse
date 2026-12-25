@@ -54,10 +54,15 @@ export function createSealedSyncTransport(
   config: SupabaseSyncConfig,
   account: SealingAccount,
   onDeviceNames: (names: Readonly<Record<string, DeviceName>>) => void,
+  options: {
+    readonly verifyBeforePull?: boolean;
+    readonly onKeyVerified?: () => void;
+  } = {},
 ): SealedSyncTransport {
   const call = createSyncCaller(config);
   const writeProof = toBase64(account.keys.writeProof);
   return {
+    ...(options.verifyBeforePull === true ? { verifyBeforePull: true } : {}),
     async pull({ cursor, limit }) {
       const page = await call('pull_sealed', {
         p_key_no: account.keyNo,
@@ -81,6 +86,7 @@ export function createSealedSyncTransport(
       });
       return pushOutcome(
         pushed.then((result) => {
+          options.onKeyVerified?.();
           const accepted: SyncPushAccepted[] = [];
           for (const { tag, server_seq } of result.accepted) {
             const row = sent.get(tag);

@@ -285,17 +285,19 @@ export class SyncEngine {
     // Edits made while this pushes are newer, so they still count as unsent.
     let triedHlc = newestPendingEdit(this.db, this.session.accountId);
     let restamped = false;
+    let verified = this.transport.verifyBeforePull !== true;
     // A bounded loop: each pass either drains rows or makes no progress and stops.
     for (let pass = 0; pass < 100; pass += 1) {
       const entries = readOutbox(this.db, this.session.accountId, this.pushChunkSize);
-      if (entries.length === 0) break;
+      if (entries.length === 0 && verified) break;
       const { input, index } = buildPushInput(entries);
-      if (input.length === 0) break;
+      if (input.length === 0 && verified) break;
       // oxlint-disable-next-line react-doctor/async-await-in-loop -- push then acknowledge, chunk by chunk
       const outcome = await this.transport.push({ records: input, generation });
       if (outcome.kind === 'generation-mismatch') {
         return { pushed, rejected, generationMismatch: outcome.generation };
       }
+      verified = true;
       const progressed = this.handlePushResult(index, outcome.result, now);
       pushed += progressed.pushed;
       rejected.push(...progressed.rejected);
@@ -435,7 +437,8 @@ export class SyncEngine {
       this.captureServerTime(page.server_time, now);
       if (page.records.length === 0 && page.setting_fields.length === 0) {
         writeSyncState(this.db, this.session.accountId, { cursor: page.cursor }, now);
-        break;
+        if (!page.has_more || page.cursor <= state.cursor) break;
+        continue;
       }
       // oxlint-disable-next-line react-doctor/async-await-in-loop -- apply one page before the next
       const outcome = await applyPull(this.db, this.session, page, now);
@@ -527,8 +530,8 @@ export class SyncEngine {
       for (const record of page.records) {
         if (!record.deleted) keys.add(`${record.collection}\u0000${record.record_key}`);
       }
+      if (!page.has_more || page.cursor <= cursor) break;
       cursor = page.cursor;
-      if (!page.has_more) break;
     }
     return keys;
   }

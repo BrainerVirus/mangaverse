@@ -90,6 +90,7 @@ export class FakeSealedServer {
       case 'delete_my_data':
         if (this.keyNo !== null && !this.proven(args)) return this.refuse('SG005');
         this.rows.clear();
+        this.readableRows = 0;
         this.keyNo = null;
         this.slot = undefined;
         this.generation += 1;

@@ -283,4 +283,58 @@ describe.skipIf(!enabled)('the encrypted store on the local stack', () => {
       [phone.session.deviceId]: { label: 'Pocket', platform: 'macos' },
     });
   });
+
+  it('refuses SG007 downgrade and still deletes a keyed, not-yet-moved account on the real stack', async () => {
+    const person = await signedIn();
+    const { accountId, rpc, config } = person;
+    // Seed one readable row before creating the key, so finish_sealing(0) returns SG007.
+    await rpc('push', {
+      p_records: [
+        {
+          collection: 'categories',
+          record_key: 'legacy',
+          hlc: encodeHlc(Date.now(), 0),
+          device_id: crypto.randomUUID(),
+          deleted: false,
+          payload: { id: 'legacy', name: 'Legacy', sortOrder: 0 },
+        },
+      ],
+      p_generation: 0,
+    });
+
+    const { db } = await createSqlJsHarness();
+    const keys = new Map<string, string>();
+    await initializeAuth(db, {
+      kind: 'desktop',
+      keys: textKeyStore({
+        read: async (id) => keys.get(id) ?? null,
+        save: async (id, text) => Boolean(keys.set(id, text)),
+        clear: async (id) => void keys.delete(id),
+      }),
+      read: async () => null,
+      save: async () => true,
+      clear: async () => undefined,
+    });
+    const session = { accountId, deviceId: crypto.randomUUID(), expectedGeneration: 0 };
+    setSyncSession(db, session);
+    const made = await setUpAccountKey(db, config, accountId, Date.now());
+    if (made.kind !== 'ready') throw new Error(made.kind);
+
+    await expect(openAccountStore(db, config, accountId, Date.now())).rejects.toThrow(
+      /must be moved/,
+    );
+    const forDelete = await openAccountStore(db, config, accountId, Date.now(), {
+      forDelete: true,
+    });
+    if (forDelete.kind !== 'open') throw new Error(forDelete.kind);
+    const generation = await createSyncEngine({
+      db,
+      transport: forDelete.transport,
+      session,
+    }).deleteMyData();
+    expect(generation).toBe(1);
+    const state = await rpc('key_state', {});
+    expect(state.key_no).toBeNull();
+    expect(state.last_key_no).toBe(1);
+  }, 30_000);
 });

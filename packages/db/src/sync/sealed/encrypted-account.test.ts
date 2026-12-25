@@ -4,9 +4,16 @@ import { FakeSealedServer } from '../../testing/fake-sealed-server.js';
 import { createSqlJsHarness } from '../../testing/sqljs-harness.js';
 import { createLibraryCategory, listLibraryCategories } from '../../repositories/library.js';
 import { syncOutbox } from '../../schema.js';
-import { initializeAuth, readAuthSession, writeAuthSession } from '../account.js';
+import {
+  initializeAuth,
+  readAuthSession,
+  writeAuthSession,
+  writeSessionLabel,
+} from '../account.js';
+import { createSyncEngine } from '../engine.js';
 import {
   enqueueRecordUpsert,
+  getSyncSession,
   readSyncState,
   setSyncSession,
   writeSyncState,
@@ -16,11 +23,13 @@ import {
   listSyncSessions,
   openSyncKey,
   readSyncOverview,
+  removeLocalSyncData,
   renameSyncSession,
   runSyncPass,
   setUpSyncKey,
   signOutSync,
 } from '../operations.js';
+import { openAccountKey, openAccountStore } from './encrypted-account.js';
 import { readHeldKey, textKeyStore } from './key-store.js';
 
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
@@ -241,14 +250,47 @@ describe('an encrypted account', () => {
     expect(laptop.secrets.size).toBe(0);
   });
 
-  it('stays on the readable store while old rows are waiting to be moved', async () => {
+  it('refuses to fall back to the readable store when the server answers SG007 for a keyed account', async () => {
     const server = new FakeSealedServer();
     server.readableRows = 3;
     const phone = await device(server, PHONE);
     await setUp(phone);
-    expect(await phone.sync()).toMatchObject({ kind: 'synced' });
-    expect(server.sent('pull_sealed')).toBe(0);
+    addCategory(phone, 'secret');
+    expect(await phone.sync()).toMatchObject({ kind: 'failed' });
+    expect(server.sent('push')).toBe(0);
+    expect(server.sent('pull')).toBe(0);
     expect(readSyncOverview(phone.db, true).encrypted).toBe(false);
+  });
+
+  it('asks for the key instead of using the readable store on a keyed, not-yet-moved account', async () => {
+    const server = new FakeSealedServer();
+    server.readableRows = 3;
+    const phone = await device(server, PHONE);
+    await setUp(phone);
+
+    const laptop = await device(server, LAPTOP);
+    addCategory(laptop, 'laptop-secret');
+    expect(await laptop.sync()).toEqual({ kind: 'stopped', reason: 'key-needed', pending: 1 });
+    expect(server.sent('push')).toBe(0);
+    expect(server.sent('pull')).toBe(0);
+  });
+
+  it('deletes a keyed account whose readable rows have not been moved yet', async () => {
+    const server = new FakeSealedServer();
+    server.readableRows = 3;
+    const phone = await device(server, PHONE);
+    await setUp(phone);
+    expect(await deleteSyncData(phone.db, phone.config, phone.clock())).toMatchObject({
+      kind: 'deleted',
+      generation: 1,
+    });
+    expect(server.keyNo).toBeNull();
+    expect(server.readableRows).toBe(0);
+    expect(phone.secrets.size).toBe(0);
+    // An account that has already had a key never falls back to the readable store.
+    addCategory(phone, 'after-delete');
+    expect(await phone.sync()).toEqual({ kind: 'stopped', reason: 'key-needed', pending: 1 });
+    expect(server.sent('push')).toBe(0);
   });
 
   it('deletes with the write proof, and forgets the key that opened the copy', async () => {
@@ -260,6 +302,50 @@ describe('an encrypted account', () => {
     });
     expect(server.rows.size).toBe(0);
     expect(phone.secrets.size).toBe(0);
+  });
+
+  it('reports a failed key deletion on sign-out while still dropping the session', async () => {
+    const server = new FakeSealedServer();
+    const { db } = await createSqlJsHarness();
+    const secrets = new Map<string, string>();
+    await initializeAuth(db, {
+      kind: 'desktop',
+      keys: textKeyStore({
+        read: async (id) => secrets.get(id) ?? null,
+        save: async (id, text) => Boolean(secrets.set(id, text)),
+        clear: async () => {
+          throw new Error('vault locked');
+        },
+      }),
+      read: async () => 'refresh',
+      save: async () => true,
+      clear: async () => undefined,
+    });
+    const clock = () => server.nowMs;
+    const config = {
+      url: 'http://sync.test',
+      anonKey: 'anon',
+      fetchImpl: server.fetch,
+      now: clock,
+    };
+    writeAuthSession(
+      db,
+      {
+        userId: ACCOUNT,
+        email: 'reader@example.test',
+        accessToken: 'access',
+        refreshToken: 'refresh',
+        expiresAt: clock() + DAY,
+        uploadLocalData: true,
+      },
+      clock(),
+    );
+    setSyncSession(db, { accountId: ACCOUNT, deviceId: PHONE, expectedGeneration: 0 }, clock());
+    expect(await setUpSyncKey(db, config, clock())).toMatchObject({ kind: 'ready' });
+
+    await expect(signOutSync(db)).rejects.toThrow('vault locked');
+    expect(readAuthSession(db)).toBeUndefined();
+    expect(getSyncSession(db)).toBeUndefined();
   });
 });
 
@@ -273,6 +359,128 @@ describe('a server that cannot be trusted', () => {
     addCategory(phone, 'secret');
     expect(await phone.sync()).toMatchObject({ kind: 'failed' });
     expect(server.sent('push')).toBe(0);
+  });
+
+  it('refuses a downgrade after Remove local data cleared sync bookkeeping', async () => {
+    const server = new FakeSealedServer();
+    const phone = await device(server, PHONE);
+    await setUp(phone);
+    expect(await phone.sync()).toMatchObject({ kind: 'synced' });
+
+    await removeLocalSyncData(phone.db);
+    expect(phone.secrets.size).toBe(0);
+    expect(readSyncState(phone.db, ACCOUNT)).toMatchObject({
+      sealed: true,
+      lastKeyNo: 1,
+      cursor: 0,
+      lastSyncedAt: null,
+    });
+
+    server.sealed = false;
+    server.keyNo = null;
+    server.lastKeyNo = 0;
+    phone.signIn();
+    addCategory(phone, 'secret');
+    expect(await phone.sync()).toMatchObject({ kind: 'failed' });
+    expect(server.sent('push')).toBe(0);
+  });
+
+  it('detects a wrong key with the same number instead of reporting synced and skipping every row', async () => {
+    const server = new FakeSealedServer();
+    const phone = await device(server, PHONE);
+    const offlineCreate: typeof fetch = (input, init) => {
+      if (new URL(String(input)).pathname.endsWith('/create_key')) {
+        return Promise.reject(new TypeError('offline'));
+      }
+      return server.fetch(input, init);
+    };
+    const failedSetup = await setUpSyncKey(
+      phone.db,
+      { ...phone.config, fetchImpl: offlineCreate },
+      phone.clock(),
+    );
+    expect(failedSetup).toMatchObject({ kind: 'error' });
+    expect(phone.secrets.size).toBe(1);
+
+    const laptop = await device(server, LAPTOP);
+    const code = await setUp(laptop);
+    addCategory(laptop, 'from-laptop', 'From laptop');
+    expect(await laptop.sync()).toMatchObject({ kind: 'synced', pending: 0 });
+
+    // Phone comes back online with an empty outbox and a wrong key #1.
+    expect(await phone.sync()).toEqual({ kind: 'stopped', reason: 'key-needed', pending: 0 });
+    expect(readSyncOverview(phone.db, true)).toMatchObject({
+      keyNeeded: true,
+      lastSyncedAt: null,
+    });
+    expect(readSyncState(phone.db, ACCOUNT).cursor).toBe(0);
+
+    // Opening the real recovery code replaces the wrong key and pulls every row.
+    expect(await openSyncKey(phone.db, phone.config, code, phone.clock())).toEqual({
+      kind: 'opened',
+    });
+    expect(await categoryNames(phone)).toContain('From laptop');
+  });
+
+  it('stops with key-needed when sharing the device name is refused with SG005', async () => {
+    const server = new FakeSealedServer();
+    const phone = await device(server, PHONE);
+    await setUp(phone);
+    writeSessionLabel(phone.db, 'Pocket', phone.clock());
+    let refused = 0;
+    const refuseDevicePush: typeof fetch = (input, init) => {
+      if (new URL(String(input)).pathname.endsWith('/push_sealed')) {
+        refused += 1;
+        return Promise.resolve(
+          Response.json({ code: 'SG005', message: 'refused' }, { status: 400 }),
+        );
+      }
+      return server.fetch(input, init);
+    };
+    const outcome = await runSyncPass(
+      phone.db,
+      { ...phone.config, fetchImpl: refuseDevicePush },
+      phone.clock(),
+    );
+    expect(refused).toBe(1);
+    expect(outcome).toEqual({ kind: 'stopped', reason: 'key-needed', pending: 0 });
+    expect(readSyncOverview(phone.db, true).keyNeeded).toBe(true);
+  });
+
+  it('keeps pulling past a page where no row opens', async () => {
+    const server = new FakeSealedServer();
+    const phone = await device(server, PHONE);
+    const code = await setUp(phone);
+    addCategory(phone, 'bad', 'Tampered');
+    addCategory(phone, 'good', 'Kept');
+    await phone.sync();
+    const [first] = [...server.rows.values()].sort((a, b) => a.server_seq - b.server_seq);
+    if (first === undefined) throw new Error('missing row');
+    server.rows.set(first.tag, { ...first, tag: 'not base64!' });
+
+    const laptop = await device(server, LAPTOP);
+    // Unlock without running the automatic sync: only the paged pull can deliver Kept.
+    const config = {
+      restUrl: 'http://sync.test/rest/v1',
+      anonKey: 'anon',
+      accessToken: 'a',
+      fetchImpl: server.fetch,
+    };
+    expect(await openAccountKey(laptop.db, config, ACCOUNT, code, laptop.clock())).toEqual({
+      kind: 'opened',
+    });
+    expect(await categoryNames(laptop)).not.toContain('Kept');
+    const store = await openAccountStore(laptop.db, config, ACCOUNT, laptop.clock());
+    if (store.kind !== 'open') throw new Error(store.kind);
+    const synced = await createSyncEngine({
+      db: laptop.db,
+      transport: store.transport,
+      session: { accountId: ACCOUNT, deviceId: LAPTOP, expectedGeneration: 0 },
+      pullLimit: 1,
+      now: laptop.clock,
+    }).syncNow();
+    expect(synced.pulled).toBeGreaterThanOrEqual(1);
+    expect(await categoryNames(laptop)).toContain('Kept');
   });
 
   it('is refused when it goes back to a lower key number', async () => {

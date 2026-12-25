@@ -2,7 +2,7 @@ import { eq, max } from 'drizzle-orm';
 import type { AppDrizzleDb } from '../adapter.js';
 import { syncAcked, syncOutbox, syncPending, syncSettingState, syncState } from '../schema.js';
 import type { AuthResult, SignedInAuth, SignInProof, SyncAuthSession } from './auth.js';
-import { clearSyncSession, getSyncSession } from './local-state.js';
+import { clearSyncSession, getSyncSession, resetSyncState } from './local-state.js';
 import type { AccountKeyStore } from './sealed/key-store.js';
 
 /**
@@ -296,7 +296,7 @@ export function clearAccountSyncData(db: AppDrizzleDb, accountId: string): Clear
   db.delete(syncAcked).where(eq(syncAcked.accountId, accountId)).run();
   db.delete(syncPending).where(eq(syncPending.accountId, accountId)).run();
   db.delete(syncSettingState).where(eq(syncSettingState.accountId, accountId)).run();
-  deleteValue(db, `state:${accountId}`);
+  resetSyncState(db, accountId);
 
   return { outbox, acked, pending, settingState };
 }

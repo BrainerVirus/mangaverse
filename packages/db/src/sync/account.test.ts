@@ -20,8 +20,10 @@ import {
 import {
   enqueueRecordUpsert,
   getSyncSession,
+  readSyncState,
   setSyncSession,
   clearSyncSession,
+  writeSyncState,
 } from './local-state.js';
 import type { SyncAuthSession } from './auth.js';
 
@@ -136,6 +138,33 @@ describe('clearAccountSyncData', () => {
     expect(cleared.outbox).toBe(1);
     expect(countPendingOutbox(db, ACCOUNT_A)).toBe(0);
     expect(countPendingOutbox(db, ACCOUNT_B)).toBe(2);
+  });
+
+  it('keeps sealed and lastKeyNo when clearing sync bookkeeping for an encrypted account', async () => {
+    const { db } = await createSqlJsHarness();
+    setSyncSession(db, { accountId: ACCOUNT_A, deviceId: 'dev', expectedGeneration: 1 });
+    enqueueRecordUpsert(db, 'categories', 'a-1', { id: 'a-1' });
+    writeSyncState(db, ACCOUNT_A, {
+      cursor: 42,
+      generation: 3,
+      lastSyncedAt: '2026-12-25T00:00:00.000Z',
+      sealed: true,
+      lastKeyNo: 2,
+      cursorOf: 'key 2, reader 1',
+      deviceNames: { dev: { label: 'Laptop', platform: 'macos' } },
+    });
+
+    clearAccountSyncData(db, ACCOUNT_A);
+
+    expect(countPendingOutbox(db, ACCOUNT_A)).toBe(0);
+    const state = readSyncState(db, ACCOUNT_A);
+    expect(state.sealed).toBe(true);
+    expect(state.lastKeyNo).toBe(2);
+    expect(state.cursor).toBe(0);
+    expect(state.generation).toBe(0);
+    expect(state.lastSyncedAt).toBeNull();
+    expect(state.cursorOf).toBeUndefined();
+    expect(state.deviceNames).toBeUndefined();
   });
 });
 

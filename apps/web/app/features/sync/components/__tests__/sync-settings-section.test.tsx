@@ -22,6 +22,7 @@ const EMPTY_OVERVIEW = {
 };
 
 const mocks = vi.hoisted(() => ({
+  onFailure: vi.fn(),
   config: null as unknown,
   overview: null as unknown,
   loadSyncOverview: vi.fn<(...args: never[]) => Promise<unknown>>(),
@@ -31,10 +32,12 @@ const mocks = vi.hoisted(() => ({
   cancelSignIn: vi.fn<(...args: never[]) => Promise<unknown>>(async () => undefined),
   runSyncNow: vi.fn<(...args: never[]) => Promise<unknown>>(),
   deleteMySyncData: vi.fn<(...args: never[]) => Promise<unknown>>(),
-  signOut: vi.fn<(...args: never[]) => void>(),
-  removeLocalSyncData: vi.fn<(...args: never[]) => void>(),
+  signOut: vi.fn(async () => undefined),
+  removeLocalSyncData: vi.fn(async () => undefined),
   uploadAfterGenerationStop: vi.fn<(...args: never[]) => Promise<unknown>>(),
 }));
+
+vi.mock('@/lib/app-feedback', () => ({ feedback: { onFailure: mocks.onFailure } }));
 
 vi.mock('../../actions.js', () => ({
   requestSignInCode: mocks.requestSignInCode,
@@ -100,7 +103,7 @@ const signedInOverview = (overrides: Record<string, unknown> = {}) => ({
 });
 
 function renderSection(
-  props: { db?: unknown; dbReady?: boolean; surface?: 'card' | 'plain' } = {},
+  props: { db?: unknown; dbReady?: boolean; surface?: 'card' | 'plain'; isDesktop?: boolean } = {},
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -112,6 +115,7 @@ function renderSection(
         db={(props.db === undefined ? DB : props.db) as never}
         dbReady={props.dbReady ?? true}
         {...(props.surface === undefined ? {} : { surface: props.surface })}
+        {...(props.isDesktop === undefined ? {} : { isDesktop: props.isDesktop })}
       />
     </QueryClientProvider>,
   );
@@ -408,6 +412,21 @@ describe('SyncSettingsSection signed-in panel', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('warns when sign out fails to clear the device key', async () => {
+    const error = new Error('clear failed');
+    mocks.signOut.mockRejectedValueOnce(error);
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await waitFor(() =>
+      expect(mocks.onFailure).toHaveBeenCalledWith(
+        error,
+        expect.objectContaining({
+          feedback: { surface: 'toast', message: expect.stringContaining('sync key') },
+        }),
+      ),
+    );
+  });
+
   it('sign out runs the action for this db', async () => {
     renderSection();
     await screen.findByRole('button', { name: 'Sign out' });
@@ -427,11 +446,36 @@ describe('SyncSettingsSection signed-in panel', () => {
     await waitFor(() => expect(mocks.uploadAfterGenerationStop).toHaveBeenCalledWith(DB, CONFIG));
   });
 
-  it('a keep-local device explains its library was kept out of the account', async () => {
+  it('only desktop explains that the existing library was kept local', async () => {
     mocks.overview = signedInOverview({ uploadLocalData: false });
     renderSection();
+    await screen.findByRole('button', { name: 'Sync now' });
+    expect(screen.queryByText(/kept out of the account/)).toBeNull();
+    cleanup();
+    renderSection({ isDesktop: true });
 
     expect(await screen.findByText(/kept out of the account/)).toBeVisible();
+  });
+
+  it('omits explanatory sync notices on web and keeps them on desktop', async () => {
+    mocks.overview = signedInOverview({ encrypted: true });
+    renderSection();
+    await screen.findByRole('button', { name: 'Sync now' });
+    expect(screen.queryByText(/Page images and reading history stay on this device/)).toBeNull();
+    expect(screen.queryByText(/What syncs is encrypted/)).toBeNull();
+    expect(screen.queryByText(/Copy library metadata and reading progress/)).toBeNull();
+
+    cleanup();
+    renderSection({ isDesktop: true });
+    await screen.findByRole('button', { name: 'Sync now' });
+    expect(screen.getByText(/What syncs is encrypted/)).toBeVisible();
+    expect(screen.getByText(/Copy library metadata and reading progress/)).toBeVisible();
+
+    cleanup();
+    mocks.overview = signedInOverview({ encrypted: false });
+    renderSection({ isDesktop: true });
+    await screen.findByRole('button', { name: 'Sync now' });
+    expect(screen.getByText(/The project owner can read what syncs/)).toBeVisible();
   });
 });
 

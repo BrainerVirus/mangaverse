@@ -37,11 +37,16 @@ const PENDING: PendingSignIn = {
 
 const LONG_EMAIL = 'mika.tanabe.reading-list+mangaverse-sync@very-long-example-mailhost.co.jp';
 
-function renderSection(surface?: 'card' | 'plain') {
+function renderSection(surface?: 'card' | 'plain', isDesktop?: boolean) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <SyncSettingsSection db={null} dbReady={false} {...(surface ? { surface } : {})} />
+      <SyncSettingsSection
+        db={null}
+        dbReady={false}
+        {...(surface ? { surface } : {})}
+        {...(isDesktop === undefined ? {} : { isDesktop })}
+      />
     </QueryClientProvider>,
   );
 }
@@ -54,8 +59,11 @@ describe('SyncSettingsSection', () => {
     expect(screen.getByText(/works fully offline and without an account/)).toBeVisible();
   });
 
-  it('frames the section as a settings card with its description by default', () => {
+  it('omits the optional-sync description on web and shows it on desktop', () => {
     renderSection();
+    expect(screen.queryByText(/Copy library metadata and reading progress/)).toBeNull();
+    cleanup();
+    renderSection('card', true);
     expect(screen.getByText(/Copy library metadata and reading progress/)).toBeVisible();
   });
 
@@ -91,7 +99,7 @@ describe('UploadPreviewDialog', () => {
     expect(screen.getByText(/These rows will be added to reader@example\.test/)).toBeVisible();
     expect(screen.getByText('Reading progress')).toBeVisible();
     expect(screen.getByText('5')).toBeVisible();
-    expect(screen.getByText(/The project owner can read what syncs/)).toBeVisible();
+    expect(screen.queryByText(/The project owner can read what syncs/)).toBeNull();
 
     const footer = document.querySelector('[data-slot="dialog-footer"]')!;
     const buttons = within(footer as HTMLElement).getAllByRole('button');

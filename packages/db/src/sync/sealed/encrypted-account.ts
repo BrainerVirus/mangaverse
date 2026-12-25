@@ -37,6 +37,8 @@ export type AccountStore =
   | {
       readonly kind: 'open';
       readonly transport: SyncTransport;
+      /** True when this store uses the account key (and its write proof). */
+      readonly keyed?: boolean;
       /** Tells the person's other devices this one's name, if it changed. After a pass. */
       readonly shareDeviceName?: (session: SyncSession, name: DeviceName) => Promise<void>;
     }
@@ -51,23 +53,38 @@ export async function openAccountStore(
   config: SupabaseSyncConfig,
   accountId: string,
   now: number,
+  options: { readonly forDelete?: boolean } = {},
 ): Promise<AccountStore> {
   const held = await readHeldKey(db, accountId);
   const known = readSyncState(db, accountId);
-  if (held !== undefined && known.sealed === true && known.cursorOf === cursorOf(held)) {
-    return sealedStore(db, config, accountId, held, now);
+  if (
+    options.forDelete !== true &&
+    held !== undefined &&
+    known.sealed === true &&
+    known.cursorOf === cursorOf(held)
+  ) {
+    return sealedStore(db, config, accountId, held, now, { verified: true });
   }
 
   const call = createSyncCaller(config);
   const state = await readKeyState(db, call, accountId, now);
-  if (!state.sealed && !(await finishEmptyMove(db, call, accountId, state, held, now))) {
+  if (!state.sealed && state.key_no === null && state.last_key_no === 0) {
     return { kind: 'open', transport: createSupabaseSyncTransport(config) };
   }
-  if (held === undefined || held.keyNo !== state.key_no) {
+  if (state.key_no === null || held === undefined || held.keyNo !== state.key_no) {
     writeSyncState(db, accountId, { keyNeeded: true }, now);
     return { kind: 'key-needed' };
   }
-  return sealedStore(db, config, accountId, held, now);
+  if (options.forDelete === true) {
+    return sealedStore(db, config, accountId, held, now, { verified: true, keepCursor: true });
+  }
+  if (!state.sealed) {
+    const moved = await finishEmptyMove(db, call, accountId, held, now);
+    if (moved === 'key-needed') return { kind: 'key-needed' };
+    return sealedStore(db, config, accountId, held, now, { verified: true });
+  }
+  const verified = readSyncState(db, accountId).cursorOf === cursorOf(held);
+  return sealedStore(db, config, accountId, held, now, { verified });
 }
 
 function cursorOf({ keyNo }: HeldKey): string {
@@ -80,17 +97,30 @@ function sealedStore(
   accountId: string,
   held: HeldKey,
   now: number,
+  options: { readonly verified: boolean; readonly keepCursor?: boolean },
 ): AccountStore {
-  if (readSyncState(db, accountId).cursorOf !== cursorOf(held)) {
-    writeSyncState(db, accountId, { cursorOf: cursorOf(held), cursor: 0 }, now);
+  const targetCursor = cursorOf(held);
+  const markCursor = () => {
+    if (readSyncState(db, accountId).cursorOf !== targetCursor) {
+      writeSyncState(db, accountId, { cursorOf: targetCursor, cursor: 0 }, now);
+    }
+  };
+  if (options.verified && options.keepCursor !== true) {
+    markCursor();
   }
   const { keyNo, keys } = held;
-  const transport = createSealedSyncTransport(config, { accountId, keyNo, keys }, (names) => {
-    const { deviceNames } = readSyncState(db, accountId);
-    writeSyncState(db, accountId, { deviceNames: { ...deviceNames, ...names } }, now);
-  });
+  const transport = createSealedSyncTransport(
+    config,
+    { accountId, keyNo, keys },
+    (names) => {
+      const { deviceNames } = readSyncState(db, accountId);
+      writeSyncState(db, accountId, { deviceNames: { ...deviceNames, ...names } }, now);
+    },
+    options.verified ? {} : { verifyBeforePull: true, onKeyVerified: markCursor },
+  );
   return {
     kind: 'open',
+    keyed: true,
     transport,
     async shareDeviceName({ deviceId, expectedGeneration }, name) {
       const { sharedDeviceName, serverTimeMs } = readSyncState(db, accountId);
@@ -139,27 +169,32 @@ async function readKeyState(
 
 /**
  * Closes the readable store of an account that has a key and no readable rows, such as a new
- * one. With rows the server refuses, and the account stays readable until they are moved.
+ * one. A keyed account never falls back to the readable store: SG007 stops the pass until the
+ * readable rows are moved, and a refused key stops with `key-needed`.
  */
 async function finishEmptyMove(
   db: AppDrizzleDb,
   call: CallSync,
   accountId: string,
-  state: KeyState,
-  held: HeldKey | undefined,
+  held: HeldKey,
   now: number,
-): Promise<boolean> {
-  if (held === undefined || held.keyNo !== state.key_no) return false;
+): Promise<'sealed' | 'key-needed'> {
   const args = { p_write_proof: toBase64(held.keys.writeProof), p_last_seq: 0 };
-  const finished = await call('finish_sealing', args).then(
-    () => true,
+  const outcome = await call('finish_sealing', args).then(
+    () => 'sealed' as const,
     (error: unknown) => {
-      if (isRefused(error, 'SG007') || isKeyRefusal(error)) return false;
+      if (isKeyRefusal(error)) {
+        noteKeyRefused(db, accountId, now);
+        return 'key-needed' as const;
+      }
+      if (isRefused(error, 'SG007')) {
+        throw new Error('This account has unencrypted data that must be moved before syncing.');
+      }
       throw error;
     },
   );
-  if (finished) writeSyncState(db, accountId, { sealed: true }, now);
-  return finished;
+  if (outcome === 'sealed') writeSyncState(db, accountId, { sealed: true }, now);
+  return outcome;
 }
 
 export type SetUpKeyResult =
@@ -194,7 +229,11 @@ export async function setUpAccountKey(
       p_kind: 'recovery',
       p_wrapped: slot.p_recovery_wrapped,
     }).catch(ifKeyRefused);
-    return renewed === null ? { kind: 'key-exists' } : { kind: 'ready', recoveryCode: code };
+    if (renewed === null) {
+      noteKeyRefused(db, accountId, now);
+      return { kind: 'key-exists' };
+    }
+    return { kind: 'ready', recoveryCode: code };
   }
 
   const keyNo = state.last_key_no + 1;

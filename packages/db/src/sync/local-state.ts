@@ -78,6 +78,28 @@ export function writeSyncState(
 }
 
 /**
+ * Clears one account's sync bookkeeping (cursor, clock, device names, last sync time) while
+ * keeping the downgrade-protection watermarks (`sealed` and `lastKeyNo`), so removing local
+ * data never lets a server downgrade an encrypted account back to the readable store.
+ */
+export function resetSyncState(db: AppDrizzleDb, accountId: string, now = Date.now()): void {
+  const key = stateKey(accountId);
+  const previous = readValue<SyncStateRow>(db, key);
+  const sealed = previous?.sealed === true;
+  const lastKeyNo = previous?.lastKeyNo;
+  if (!sealed && (lastKeyNo === undefined || lastKeyNo <= 0)) {
+    db.delete(syncState).where(eq(syncState.key, key)).run();
+    return;
+  }
+  const kept: SyncStateRow = {
+    ...EMPTY_STATE,
+    ...(sealed ? { sealed: true } : {}),
+    ...(lastKeyNo !== undefined && lastKeyNo > 0 ? { lastKeyNo } : {}),
+  };
+  writeValue(db, key, kept, now);
+}
+
+/**
  * Advances and persists the device HLC. Every enqueue calls this so events stay
  * monotonic across restarts and across multiple changes in one transaction. The
  * persisted value is the source of truth; the caller's `last` is only a hint.

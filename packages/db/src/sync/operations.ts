@@ -693,8 +693,16 @@ async function syncStore(
   if (readSyncState(db, accountId).keyNeeded === true) {
     writeSyncState(db, accountId, { keyNeeded: false }, now);
   }
-  // The data is in sync already; a name that did not go is tried again on the next pass.
-  await store.shareDeviceName?.(session, thisDeviceName(db)).catch(() => undefined);
+  // The data is in sync already; a transient error on the name is tried again on the next pass,
+  // but a key refusal means this device does not hold the current key.
+  const shared = await store.shareDeviceName?.(session, thisDeviceName(db)).then(
+    () => 'ok' as const,
+    (error: unknown) => (isKeyRefusal(error) ? ('key-needed' as const) : ('ignored' as const)),
+  );
+  if (shared === 'key-needed') {
+    noteKeyRefused(db, accountId, now);
+    return keyNeeded();
+  }
   return result;
 }
 
@@ -718,9 +726,22 @@ export async function deleteSyncData(
   }
   const attempt = await withAuthRetry(db, service, fresh.value, now, async (current) => {
     const credentials = restCredentials(db, service, current, session);
-    const store = await openAccountStore(db, credentials, session.accountId, now);
+    const store = await openAccountStore(db, credentials, session.accountId, now, {
+      forDelete: true,
+    });
     if (store.kind === 'key-needed') throw new Error(KEY_NEEDED);
-    return createSyncEngine({ db, transport: store.transport, session }).deleteMyData();
+    const generation = await createSyncEngine({
+      db,
+      transport: store.transport,
+      session,
+    })
+      .deleteMyData()
+      .catch((error: unknown) => {
+        if (!isKeyRefusal(error)) throw error;
+        noteKeyRefused(db, session.accountId, now);
+        throw new Error(KEY_NEEDED);
+      });
+    return { generation, keyed: store.keyed === true };
   });
   if (attempt.kind === 'expired') {
     await expireSession(db);
@@ -729,9 +750,9 @@ export async function deleteSyncData(
   if (attempt.kind === 'failed') return { kind: 'error', message: attempt.message };
   const result = attempt.value;
   if (result instanceof Error) return { kind: 'error', message: result.message };
-  const generation = result;
-  // The key went with the encrypted copy it opened.
-  if (readSyncState(db, session.accountId).sealed === true) {
+  const { generation, keyed } = result;
+  // The key went with the encrypted copy it opened, whether or not sealing had finished.
+  if (keyed || readSyncState(db, session.accountId).sealed === true) {
     await forgetKey(db, session.accountId);
     writeSyncState(db, session.accountId, { cursorOf: '', keyNeeded: true, deviceNames: {} }, now);
   }
@@ -756,10 +777,12 @@ export async function signOutSync(db: AppDrizzleDb, scope?: { previewId: string 
 async function signOutHere(db: AppDrizzleDb): Promise<void> {
   const accountId = getSyncSession(db)?.accountId ?? readKnownAccount(db)?.accountId;
   // Both start now: the session must not outlive the tap while the key is being deleted.
-  await Promise.all([
+  const results = await Promise.allSettled([
     forgetSession(db),
-    accountId === undefined ? undefined : forgetKey(db, accountId).catch(() => undefined),
+    accountId === undefined ? Promise.resolve() : forgetKey(db, accountId),
   ]);
+  const failed = results.find((result) => result.status === 'rejected');
+  if (failed?.status === 'rejected') throw failed.reason;
 }
 
 /**

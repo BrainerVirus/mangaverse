@@ -380,8 +380,13 @@ test('Given an encrypted account, When a device that holds the key syncs, Then o
 
   const section = page.getByRole('region', { name: 'App settings' });
   await expect(section.getByText('Nothing waiting')).toBeVisible({ timeout: 30_000 });
-  await expect(section.getByText(/What syncs is encrypted/)).toBeVisible();
+  // Explanatory sync notices are desktop-only; web omits them.
+  await expect(
+    section.getByText(/Page images and reading history stay on this device/),
+  ).toHaveCount(0);
+  await expect(section.getByText(/What syncs is encrypted/)).toHaveCount(0);
   await expect(section.getByText(/project owner can read/)).toHaveCount(0);
+  await expect(section.getByText(/Copy library metadata and reading progress/)).toHaveCount(0);
   await section.getByRole('button', { name: 'Show signed-in devices' }).click();
   await expect(section.getByText('Pocket phone')).toBeVisible();
   await expect(section.getByText('iOS · today · Active')).toBeVisible();

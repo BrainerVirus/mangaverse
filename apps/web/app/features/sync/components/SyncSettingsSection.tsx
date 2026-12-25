@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { i18n } from '@/i18n/runtime';
+import { feedback } from '@/lib/app-feedback';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { Button, SettingsSection, useStateReducer } from '@app/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ import {
 } from '../actions.js';
 import { syncQueryKeys } from '../query-keys.js';
 import { useSignInFlow } from '../useSignInFlow.js';
+import { hasDesktopBridge } from '../../diagnostics/create-app-platform-adapter.js';
 import { SignInForm } from './SignInForm.js';
 import { SyncDevicesPanel } from './SyncDevicesPanel.js';
 import { SyncDeleteDialog, SyncRemoveDialog } from './SyncConfirmDialogs.js';
@@ -31,14 +33,17 @@ export interface SyncSettingsSectionProps {
    * (proposal §3.5 Sign-in and Landing), so no second title repeats it.
    */
   readonly surface?: 'card' | 'plain';
+  /** Explanatory sync notices are desktop-only; on web an account and syncing are assumed. */
+  readonly isDesktop?: boolean;
 }
 
 interface SyncFrameProps {
   readonly surface: 'card' | 'plain';
+  readonly isDesktop: boolean;
   readonly children: ReactNode;
 }
 
-function SyncFrame({ surface, children }: SyncFrameProps) {
+function SyncFrame({ surface, isDesktop, children }: SyncFrameProps) {
   const { t } = useLingui();
   const title = t({ id: 'sync.title', message: `Sync` });
   // DESIGN.md §4 stacks: the status and signed-in devices panels are separate blocks, so
@@ -54,10 +59,14 @@ function SyncFrame({ surface, children }: SyncFrameProps) {
   return (
     <SettingsSection
       title={title}
-      description={t({
-        id: 'sync.description',
-        message: `Optional. Copy library metadata and reading progress between devices.`,
-      })}
+      {...(isDesktop
+        ? {
+            description: t({
+              id: 'sync.description',
+              message: `Optional. Copy library metadata and reading progress between devices.`,
+            }),
+          }
+        : {})}
     >
       {body}
     </SettingsSection>
@@ -128,17 +137,19 @@ function unavailableState(input: {
 function UnavailableSection({
   message,
   surface,
+  isDesktop,
   onRetry,
   retryLabel,
 }: {
   readonly message: string;
   readonly surface: 'card' | 'plain';
+  readonly isDesktop: boolean;
   readonly onRetry?: () => void;
   readonly retryLabel?: string;
 }) {
   const { t } = useLingui();
   return (
-    <SyncFrame surface={surface}>
+    <SyncFrame surface={surface} isDesktop={isDesktop}>
       <p className="type-body text-muted-foreground">{message}</p>
       {onRetry ? (
         <Button variant="outline" size="sm" onClick={onRetry}>
@@ -162,7 +173,12 @@ export function SyncSettingsSection(props: SyncSettingsSectionProps) {
   );
 }
 
-function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSettingsSectionProps) {
+function LocalizedSyncSettingsSection({
+  db,
+  dbReady,
+  surface = 'card',
+  isDesktop = hasDesktopBridge(),
+}: SyncSettingsSectionProps) {
   const { t } = useLingui();
 
   const queryClient = useQueryClient();
@@ -185,6 +201,22 @@ function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSet
   } = flow;
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
+  };
+  const endSession = (action: typeof signOut) => {
+    void action(db)
+      .catch((error: unknown) => {
+        feedback.onFailure(error, {
+          source: 'sync.signOut',
+          feedback: {
+            surface: 'toast',
+            message: t({
+              id: 'sync.cleanupFailed',
+              message: `Could not finish signing out. A sync key may still be on this device.`,
+            }),
+          },
+        });
+      })
+      .finally(refresh);
   };
 
   const syncMutation = useMutation({
@@ -225,14 +257,14 @@ function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSet
     onRetry: () => void overviewQuery.refetch(),
   });
   if (unavailable !== null) {
-    return <UnavailableSection surface={surface} {...unavailable} />;
+    return <UnavailableSection surface={surface} isDesktop={isDesktop} {...unavailable} />;
   }
   // Unreachable (the unavailable check above covers both), but it restores the non-null
   // narrowing for config/db that the early returns used to give the signed-in/out bodies.
   if (config === null || db === null) return null;
 
   return (
-    <SyncFrame surface={surface}>
+    <SyncFrame surface={surface} isDesktop={isDesktop}>
       {overview.signedIn ? (
         <SyncStatusPanel
           overview={overview}
@@ -240,11 +272,9 @@ function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSet
           syncFailed={syncMutation.data?.kind === 'failed'}
           isSyncing={syncMutation.isPending}
           isUploadingAgain={uploadAgainMutation.isPending}
+          isDesktop={isDesktop}
           onSyncNow={() => syncMutation.mutate()}
-          onSignOut={() => {
-            signOut(db);
-            refresh();
-          }}
+          onSignOut={() => endSession(signOut)}
           onDelete={() => dispatchConfirm('delete')}
           onRemove={() => dispatchConfirm('remove')}
           onUploadAgain={() => uploadAgainMutation.mutate()}
@@ -284,9 +314,8 @@ function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSet
         open={confirm === 'remove'}
         onCancel={() => dispatchConfirm(null)}
         onConfirm={() => {
-          removeLocalSyncData(db);
+          endSession(removeLocalSyncData);
           dispatchConfirm(null);
-          refresh();
         }}
       />
     </SyncFrame>

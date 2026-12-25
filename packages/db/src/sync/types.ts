@@ -32,6 +32,11 @@ export interface SyncTransport {
   deleteMyData(): Promise<SyncDeleteResult>;
   /** Reads the account generation through `sync.accounts` (RLS-scoped). */
   readGeneration(): Promise<number>;
+  /**
+   * When true, the engine sends one push even with an empty outbox before pulling, so the
+   * server verifies the held key's write proof before any pull advances the cursor.
+   */
+  readonly verifyBeforePull?: boolean;
 }
 
 /** A signed-in account and this device's identity. */

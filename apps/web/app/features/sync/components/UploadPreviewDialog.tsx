@@ -16,6 +16,7 @@ import {
 import { DialogContent } from '@/components/LocalizedChrome';
 import type { PendingSignIn, SignInChoice } from '../actions.js';
 import { uploadRows } from '../format.js';
+import { hasDesktopBridge } from '../../diagnostics/create-app-platform-adapter.js';
 
 export interface UploadPreviewDialogProps {
   readonly pending: PendingSignIn;
@@ -100,10 +101,15 @@ function LocalizedUploadPreviewDialog({
                   id: 'sync.preview.other',
                   message: `This device was last used with ${previous}. Sync state is per account, so choose what happens to the library on this device.`,
                 })
-              : t({
-                  id: 'sync.preview.body',
-                  message: `These rows will be added to ${email}. Page images and reading history stay on this device. The project owner can read what syncs.`,
-                })}
+              : hasDesktopBridge()
+                ? t({
+                    id: 'sync.preview.body',
+                    message: `These rows will be added to ${email}. Page images and reading history stay on this device. The project owner can read what syncs.`,
+                  })
+                : t({
+                    id: 'sync.preview.destination',
+                    message: `These rows will be added to ${email}.`,
+                  })}
           </DialogDescription>
         </DialogHeader>
 
