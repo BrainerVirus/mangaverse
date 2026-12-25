@@ -103,6 +103,8 @@ must meet the web policy. See the [feature audit and production test coverage](b
 ### Landing & Sign-In
 
 - A web visitor lands on a top-aligned hero with one action card; the hero never moves when the sign-in step, error, keyboard or viewport changes.
+- An invite is a link, `/invite#<token>`, that works once, for 7 days, until the account's first sign-in. Its page names the invited address and expiry; only its button uses the link, because mail scanners open links. An empty device goes straight in; one with a library sees the upload preview first. A visitor who is already signed in goes to the app and the link stays unused.
+- An invite link that was used, replaced or has expired, or whose account is disabled, always gets the same answer and one way out: sign in by email. A server that cannot answer is a retry, never a dead link.
 - A failed sign-in service request offers a retry without clearing the address. Rejected codes
   keep every slot visibly invalid, including filled slots.
 - On the invite-only hosted web build the card opens directly into focused sign-in: email → neutral 6-digit email code (paste/autofill, Enter, invalid state, resend, use a different email), with no public sign-up and no dead local-reading button.
@@ -570,7 +572,7 @@ Go to Discover; empty library and no search results wear the pet decoratively at
 280/340/380px art sizes and lead outward (the first-run library offers Go to Discover and Restore
 a backup)
 (no-results names the query, suggests a near recent search and offers wider scope / clear search);
-an expired invite entry at `/?invite=expired` is chromeless sign-in recovery. Motion is Peek &
+an invite link that no longer works (`/invite`) is chromeless sign-in recovery. Motion is Peek &
 Blink by default (transform and opacity only), static under reduced motion, paused offscreen.
 Settings → Theme → Status pages lets the user pick the error-page illustration style (Sumi & the
 Theme Pets by default, Broken Koma, or Hanko-kun Seal) and the animation concept (Peek & Blink by

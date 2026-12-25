@@ -158,4 +158,17 @@ describe('chapterRows', () => {
     expect(firstChapterRow(chapterRows([release('b', 2), release('a', 1)]))?.chapter.id).toBe('a');
     expect(firstChapterRow([])).toBeUndefined();
   });
+
+  it('starts in the preferred language when untitled numbers keep translations on their own rows', () => {
+    const languages = ['en'];
+    const rows = chapterRows(
+      [
+        release('a', 1, { title: 'A porta', language: 'pt-BR' }),
+        release('b', 1, { title: 'The Door', language: 'en' }),
+        release('c', 2, { title: 'The Key', language: 'en' }),
+      ],
+      { languages },
+    );
+    expect(firstChapterRow(rows, languages)?.chapter.id).toBe('b');
+  });
 });

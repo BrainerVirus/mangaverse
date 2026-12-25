@@ -2,6 +2,7 @@ import {
   chapterNumberKey,
   chapterRowKeyer,
   isNumberedChapter,
+  languageRank,
   normalizeChapterLanguage,
   UNKNOWN_LANGUAGE_TAG,
   type Chapter,
@@ -36,7 +37,7 @@ export interface ChapterRow {
 export interface ChapterRowsInput {
   /** Every saved chapter of the source, whatever language is chosen. */
   readonly savedChapters?: readonly Chapter[] | undefined;
-  /** The languages in effect, in priority order. */
+  /** Which release a row opens and is named by, first choice first (`releaseLanguageOrder`). */
   readonly languages?: readonly string[] | undefined;
   readonly readStates?: readonly ChapterReadState[] | undefined;
   readonly downloads?: readonly ChapterDownloadState[] | undefined;
@@ -51,13 +52,6 @@ function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string
     else group.push(item);
   }
   return groups;
-}
-
-function languageRank(tag: string, languages: readonly string[]): number {
-  const exact = languages.indexOf(tag);
-  if (exact !== -1) return exact;
-  const base = languages.indexOf(tag.split('-')[0]!);
-  return base === -1 ? languages.length : base;
 }
 
 /** The other languages' releases, then this language's other ones. */
@@ -165,9 +159,20 @@ export function chapterRows(
 }
 
 /** The first chapter to read: the lowest number, in the reader's language. */
-export function firstChapterRow(rows: readonly ChapterRow[]): ChapterRow | undefined {
+export function firstChapterRow(
+  rows: readonly ChapterRow[],
+  languages: readonly string[] = [],
+): ChapterRow | undefined {
+  // Chapters whose titles name no number keep one row per language, all in the same place.
+  const rankOf = ({ chapter }: ChapterRow) =>
+    languageRank(normalizeChapterLanguage(chapter.language), languages);
   return rows.reduce<ChapterRow | undefined>(
-    (first, row) => (first === undefined || row.chapter.index < first.chapter.index ? row : first),
+    (first, row) =>
+      first === undefined ||
+      row.chapter.index < first.chapter.index ||
+      (row.chapter.index === first.chapter.index && rankOf(row) < rankOf(first))
+        ? row
+        : first,
     undefined,
   );
 }

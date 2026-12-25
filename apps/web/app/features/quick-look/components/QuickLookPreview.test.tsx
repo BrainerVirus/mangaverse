@@ -84,7 +84,6 @@ function makeDetail(overrides: Partial<MangaDetailData> = {}): MangaDetailData {
     manga: makeManga(),
     chapters,
     libraryEntry: makeEntry(),
-    continueChapterId: toChapterId('chapter-5'),
     readStates: [
       {
         chapterId: toChapterId('chapter-12'),
@@ -205,7 +204,6 @@ describe('QuickLookPreview', () => {
     const { lastReadChapterId: _lastRead, progressPercent: _progress, ...freshEntry } = makeEntry();
     const detail = makeDetail({
       libraryEntry: freshEntry,
-      continueChapterId: toChapterId('chapter-1'),
       readStates: [],
     });
     renderPreview({ detail, onOpenChapter });
@@ -213,6 +211,25 @@ describe('QuickLookPreview', () => {
     const start = screen.getByRole('button', { name: 'Start reading' });
     fireEvent.click(start);
     expect(onOpenChapter).toHaveBeenCalledWith(toChapterId('chapter-1'));
+  });
+
+  it('starts and lists chapters in the app language when a title has several (#880)', () => {
+    const onOpenChapter = vi.fn<(chapterId: ChapterId) => void>();
+    const { lastReadChapterId: _lastRead, progressPercent: _progress, ...freshEntry } = makeEntry();
+    const detail = makeDetail({
+      libraryEntry: freshEntry,
+      chapters: ['pt-BR', 'it', 'en'].map((language) => ({
+        ...makeChapter(1),
+        id: toChapterId(`${language === 'en' ? 'z' : 'a'}-${language}`),
+        title: `Chapter 1 - ${language}`,
+        language,
+      })),
+      readStates: [],
+    });
+    renderPreview({ detail, onOpenChapter });
+    fireEvent.click(screen.getByRole('button', { name: 'Start reading' }));
+    expect(onOpenChapter).toHaveBeenCalledWith('z-en');
+    expect(screen.getByRole('button', { name: 'Open Chapter 1 - en' })).toBeInTheDocument();
   });
 
   it('opens the continue chapter and a latest chapter in the reader', () => {
@@ -263,7 +280,6 @@ describe('QuickLookPreview', () => {
   it('keeps a local title with no saved chapters honest instead of claiming not offline', () => {
     const detail = makeDetail({
       chapters: [],
-      continueChapterId: undefined,
       readStates: [],
     });
     renderPreview({ detail, downloads: [] });

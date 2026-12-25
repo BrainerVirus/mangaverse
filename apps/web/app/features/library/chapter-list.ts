@@ -1,6 +1,7 @@
 import {
   chapterLanguageAllowed,
   chapterRowKeyer,
+  languageRank,
   normalizeChapterLanguage,
   type Chapter,
   type ChapterId,
@@ -155,11 +156,19 @@ export function nextUnreadChapter(
     readonly lastReadChapterId: ChapterId | undefined;
     /** The title's own chapter languages; the last read chapter may be in another one. */
     readonly languages?: readonly string[] | undefined;
+    /** Which release of a number to give, first choice first. */
+    readonly languageOrder?: readonly string[] | undefined;
   },
 ): Chapter | undefined {
   const readIds = readChapterIdsInAnyRelease(chapters, readStates);
   const mapped = chaptersForMapping(chapters, input.mappingId);
-  const ordered = sortChapters(chaptersInLanguages(mapped, input.languages), 'number', readIds);
+  const rankOf = (chapter: Chapter) =>
+    languageRank(normalizeChapterLanguage(chapter.language), input.languageOrder ?? []);
+  const ordered = sortChapters(
+    chaptersInLanguages(mapped, input.languages),
+    'number',
+    readIds,
+  ).sort((a, b) => a.index - b.index || rankOf(a) - rankOf(b));
   const lastReadIndex =
     input.lastReadChapterId === undefined
       ? undefined

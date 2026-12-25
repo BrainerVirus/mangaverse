@@ -131,15 +131,17 @@ function isCacheableAsset(request) {
 
 async function networkFirst(request) {
   const cache = await caches.open(SHELL_CACHE);
+  // Without the fragment: `/invite#<token>` carries a secret that must not stay on the device.
+  const page = request.url.split("#", 1)[0];
   return fetch(request)
     .then(async (response) => {
       if (response.ok) {
-        await cache.put(request, response.clone());
+        await cache.put(page, response.clone());
       }
       return response;
     })
     .catch(async (error) => {
-      const cached = (await cache.match(request)) ?? (await cache.match("/"));
+      const cached = (await cache.match(page)) ?? (await cache.match("/"));
       if (cached !== undefined) return cached;
       throw error;
     });

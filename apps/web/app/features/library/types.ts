@@ -1,7 +1,6 @@
 import type {
   CategoryId,
   Chapter,
-  ChapterId,
   ChapterReadState,
   ContentSelection,
   LibraryCategory,
@@ -33,7 +32,8 @@ export interface MangaDetailData {
   readonly manga: MangaIdentity;
   readonly chapters: readonly Chapter[];
   readonly libraryEntry: LibraryEntry | undefined;
-  readonly continueChapterId: ChapterId | undefined;
+  /** The chapter languages chosen for the title, its source or the app; absent when all show. */
+  readonly chosenLanguages?: readonly string[] | undefined;
   readonly categories?: readonly LibraryCategory[];
   /** One row per chapter the user has started or finished. */
   readonly readStates?: readonly ChapterReadState[];
@@ -50,7 +50,7 @@ export interface ChapterWindowProps {
   readonly availableLanguages?: readonly string[];
   /** True when an explicit `only` selection is filtering this window. */
   readonly filteredByLanguage?: boolean;
-  /** The languages in effect, in priority order; empty when every language shows. */
+  /** Which release a chapter opens in, first choice first; it filters nothing. */
   readonly languageOrder?: readonly string[];
   /** Set once the choice is resolved; absent when the title has a single language. */
   readonly language?: ChapterLanguageChoice;

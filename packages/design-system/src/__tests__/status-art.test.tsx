@@ -29,7 +29,7 @@ describe('Alternate status art (error pages only)', () => {
   });
 
   it('Given an alternate style, Then empty states, no results, onboarding and the standalone pet keep the theme pet', () => {
-    for (const scene of ['empty', 'noresults', 'welcome', 'ready', 'pet'] as const) {
+    for (const scene of ['empty', 'noresults', 'welcome', 'ready', 'pet', 'alone'] as const) {
       for (const artStyle of ALT_STYLES) {
         const { container, unmount } = render(<ThemePet scene={scene} artStyle={artStyle} />);
         const svg = container.querySelector('svg');

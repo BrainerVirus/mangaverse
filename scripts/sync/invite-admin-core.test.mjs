@@ -600,7 +600,7 @@ test("the CLI rejects unknown commands and flags", () => {
   assert.throws(() => parseArgs(["invite", "--email"]), /needs a value/);
   assert.deepEqual(parseArgs(["--hosted", "invite", "--email", "a@b.co", "--no-send"]), {
     command: "invite",
-    options: { hosted: true, sendCode: false, email: "a@b.co" },
+    options: { hosted: true, sendCode: false, showLink: false, email: "a@b.co" },
   });
 });
 
@@ -634,8 +634,7 @@ test("server-only names cannot reach the browser bundle", () => {
   }
   const appDir = join(repoRoot, "apps", "web", "app");
   const readers = walk(appDir).filter(
-    (file) =>
-      !/\.test\.tsx?$/.test(file) && readFileSync(file, "utf8").includes("SERVICE_ROLE"),
+    (file) => !/\.test\.tsx?$/.test(file) && readFileSync(file, "utf8").includes("SERVICE_ROLE"),
   );
   assert.deepEqual(
     readers.map((file) => file.slice(appDir.length + 1)),

@@ -1,4 +1,4 @@
-import type { AuthFailure, AuthSessionStore, SignedInAuth } from '@app/db/browser';
+import type { AuthFailure, AuthSessionStore, SignedInAuth, SignInProof } from '@app/db/browser';
 import { z } from 'zod';
 import { browserKeyStore } from './key-store.js';
 
@@ -26,6 +26,7 @@ const failure = z.object({
   ok: z.literal(false),
   code: z.enum([
     'invalid-code',
+    'invite-gone',
     'not-provisioned',
     'rate-limited',
     'session-expired',
@@ -61,10 +62,11 @@ async function state(next?: State): Promise<State> {
   });
 }
 
-async function post(
+/** One same-origin call to the session broker; `null` when it did not answer. */
+export async function postAuth(
   path: string,
   slot: string,
-  input?: { email: string; code: string } | { confirmation: string },
+  input?: SignInProof | { confirmation: string },
 ): Promise<unknown> {
   return fetch(`/api/auth/${path}`, {
     method: 'POST',
@@ -114,7 +116,11 @@ async function exclusive<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /** Hold through receipt of Set-Cookie, not just dispatch. */
-export function browserAuthStore(persist = state, send = post, lock = exclusive): AuthSessionStore {
+export function browserAuthStore(
+  persist = state,
+  send = postAuth,
+  lock = exclusive,
+): AuthSessionStore {
   const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('mv-auth');
   const invalidated = new Set<string>();
   let preview: { slot: string; previous: string | null; confirmation: string } | undefined;
@@ -172,7 +178,7 @@ export function browserAuthStore(persist = state, send = post, lock = exclusive)
   }
   async function exchange(
     slot: string,
-    input?: { email: string; code: string },
+    input?: SignInProof,
   ): Promise<AuthFailure | { ok: true; value: SignedInAuth }> {
     await restore();
     if (input) {
@@ -185,7 +191,11 @@ export function browserAuthStore(persist = state, send = post, lock = exclusive)
     // Record the slot before a response can install a cookie, including when
     // the owner dies after headers arrive but before the body is parsed.
     if (input) await persist({ ...current, preview: slot });
-    const result = await send(input ? 'verify' : 'refresh', slot, input);
+    const result = await send(
+      input === undefined ? 'refresh' : 'invite' in input ? 'redeem' : 'verify',
+      slot,
+      input,
+    );
     const parsed = signed.safeParse(result);
     if (
       !parsed.success ||

@@ -181,3 +181,22 @@ export function contentLanguageMatches(filter: string, candidate: string): boole
 export function contentLanguageAllowed(filter: readonly string[], candidate: string): boolean {
   return filter.some((entry) => contentLanguageMatches(entry, candidate));
 }
+
+/**
+ * Which language a chapter opens in, and is named in, when it has several: the chosen languages in
+ * their own order. With every language showing, it is the app's, then English.
+ */
+export function releaseLanguageOrder(
+  chosen: readonly string[] | undefined,
+  appLanguage: string,
+): readonly string[] {
+  return chosen ?? normalizeContentLanguages([appLanguage, appLanguage.split('-')[0], 'en']);
+}
+
+/** A language's place in a priority order, by its exact tag, then its base; unlisted ones are last. */
+export function languageRank(tag: string, order: readonly string[]): number {
+  const exact = order.indexOf(tag);
+  if (exact !== -1) return exact;
+  const base = order.indexOf(tag.split('-')[0]!);
+  return base === -1 ? order.length : base;
+}

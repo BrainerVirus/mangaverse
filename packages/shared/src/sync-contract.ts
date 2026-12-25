@@ -138,12 +138,14 @@ export interface SyncDeviceRow {
 
 export interface SyncInviteRow {
   readonly id: string;
-  readonly code_hash: string;
-  readonly created_by: string;
+  readonly user_id: string;
+  /** Null once the link is used, replaced or found expired. */
+  readonly code_hash: string | null;
+  readonly created_by: string | null;
   readonly created_at: string;
   readonly expires_at: string;
-  readonly used_by: string | null;
   readonly used_at: string | null;
+  readonly revoked_at: string | null;
 }
 
 export interface SyncUsageRow {
@@ -154,11 +156,6 @@ export interface SyncUsageRow {
 }
 
 export interface SyncDeleteResult {
-  readonly generation: number;
-}
-
-export interface SyncRedeemInviteResult {
-  readonly invite_id: string;
   readonly generation: number;
 }
 
@@ -301,12 +298,6 @@ export interface SyncRpc {
     /** The pull cursor of the readable rows this device copied and checked. */
     readonly args: WriteProofArgs & { readonly p_last_seq: number };
     readonly returns: { readonly sealed: true };
-  };
-  readonly redeem_invite: {
-    readonly args: {
-      readonly p_code: string;
-    };
-    readonly returns: SyncRedeemInviteResult;
   };
 }
 

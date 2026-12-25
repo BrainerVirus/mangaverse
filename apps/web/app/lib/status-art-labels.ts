@@ -3,7 +3,7 @@ import type { MessageDescriptor } from '@lingui/core';
 import type { ThemePetScene } from '@app/design-system';
 import type { StatusStyle } from '@app/shared';
 
-export type StatusScene = Exclude<ThemePetScene, 'pet' | 'welcome' | 'ready'>;
+export type StatusScene = Exclude<ThemePetScene, 'pet' | 'alone' | 'welcome' | 'ready'>;
 
 /** The scenes the alternate illustration styles redraw; empty states always show the pet. */
 const ERROR_STATUS_SCENES: readonly StatusScene[] = ['error', 'crash', 'notfound', 'invite'];

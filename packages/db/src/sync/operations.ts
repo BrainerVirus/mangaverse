@@ -24,7 +24,10 @@ import {
 import {
   requestSignInCode,
   verifySignInCode,
+  type AuthFailureCode,
   type AuthResult,
+  type SignedInAuth,
+  type SignInProof,
   type SyncAuthSession,
 } from './auth.js';
 import {
@@ -156,7 +159,7 @@ export interface SyncPendingSignIn {
 
 export type SyncStartSignInResult =
   | { readonly kind: 'ready'; readonly pending: SyncPendingSignIn }
-  | { readonly kind: 'error'; readonly message: string };
+  | { readonly kind: 'error'; readonly message: string; readonly code?: AuthFailureCode };
 
 /**
  * The answer to "send me a code". `sent` covers both a provisioned and an unknown email:
@@ -400,14 +403,30 @@ export async function requestSyncSignInCode(
   return { kind: 'sent' };
 }
 
+function verifyProof(
+  db: AppDrizzleDb,
+  service: SyncServiceConfig,
+  proof: SignInProof,
+): Promise<AuthResult<SignedInAuth>> {
+  const brokered = sessionStore(db)?.verify?.(proof);
+  if (brokered !== undefined) return brokered;
+  if ('code' in proof) return verifySignInCode(authConfig(service), proof);
+  // Only the web broker can exchange a link.
+  return Promise.resolve({
+    ok: false,
+    code: 'server-error',
+    message: 'Invite links open in the web app.',
+  });
+}
+
 /**
- * Verifies the code without activating sync. Access stays in memory; the browser
+ * Verifies the code or invite link without activating sync. Access stays in memory; the browser
  * broker can already hold an unconfirmed refresh cookie at this point.
  */
 export async function beginSyncSignIn(
   db: AppDrizzleDb,
   config: SyncServiceConfig | null,
-  input: { readonly email: string; readonly code: string },
+  input: SignInProof,
 ): Promise<SyncStartSignInResult> {
   const service = effectiveConfig(config);
   const previous = pendingSignIns.get(db);
@@ -419,13 +438,12 @@ export async function beginSyncSignIn(
   if (service === null) {
     return { kind: 'error', message: 'Sync is not configured in this build.' };
   }
-  const signed = await (sessionStore(db)?.verify?.(input) ??
-    verifySignInCode(authConfig(service), input));
+  const signed = await verifyProof(db, service, input);
   if (attempts.get(db) !== attempt) {
     if (signed.ok) await retirePreview(db, signed.value.session);
     return { kind: 'error', message: 'The sync session changed.' };
   }
-  if (!signed.ok) return { kind: 'error', message: signed.message };
+  if (!signed.ok) return { kind: 'error', message: signed.message, code: signed.code };
 
   const known = readKnownAccount(db);
   const mode: SyncSignInMode =

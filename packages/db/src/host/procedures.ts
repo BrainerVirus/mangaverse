@@ -494,7 +494,7 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   unmergeProviderMapping: z.tuple([z.object({ mangaId: id, mappingId: id })]),
 
   // library activity
-  getLibraryChapterStats: z.tuple([z.array(libraryEntry)]),
+  getLibraryChapterStats: z.tuple([z.array(libraryEntry), z.array(text).optional()]),
   recomputeLibraryUnreadCounts: z.tuple([z.array(libraryEntry)]),
   getLibraryEntryUnreadCount: z.tuple([libraryEntry]),
 
@@ -713,7 +713,10 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   // sync (#459)
   getSyncOverview: z.tuple([flag]),
   requestSyncSignInCode: z.tuple([syncServiceConfig, z.object({ email: text })]),
-  beginSyncSignIn: z.tuple([syncServiceConfig, z.object({ email: text, code: text })]),
+  beginSyncSignIn: z.tuple([
+    syncServiceConfig,
+    z.union([z.object({ email: text, code: text }), z.object({ invite: text })]),
+  ]),
   completeSyncSignIn: z.tuple([
     syncServiceConfig,
     syncSignInChoice,

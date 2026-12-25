@@ -400,7 +400,7 @@ for (const theme of THEMES) {
       }
 
       // Sign out to reach the public entry flow: the saved theme stays local, so the
-      // chromeless expired-invite page wears the same pet light and dark at every width.
+      // chromeless dead-invite page wears the same pet light and dark at every width.
       await page.goto('/settings/app');
       await page.getByRole('button', { name: 'Sign out', exact: true }).click();
       await expect(
@@ -410,10 +410,10 @@ for (const theme of THEMES) {
       });
       for (const viewport of VIEWPORTS) {
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
-        await page.goto('/?invite=expired');
+        await page.goto('/invite');
         const where = `invite/${theme.id}/${dark ? 'dark' : 'light'}/${viewport.width}`;
         await expect(
-          page.getByRole('heading', { name: 'This invite link has expired', level: 1 }),
+          page.getByRole('heading', { name: 'This link no longer works', level: 1 }),
         ).toBeVisible({ timeout: 30_000 });
         await expect(page.locator('[data-app-shell]')).toHaveCount(0);
         await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
@@ -426,17 +426,9 @@ for (const theme of THEMES) {
         );
         await expect(page.locator('output[data-slot="status-page-copy"]')).toHaveCount(1);
         await expect(page.locator('[role="alert"]')).toHaveCount(0);
-        await expectActions44(page, where);
-        await expect(page.getByRole('link', { name: 'Email me a code' })).toHaveAttribute(
+        await expect(page.getByRole('link', { name: 'Sign in with my email' })).toHaveAttribute(
           'href',
           '/?signIn=true',
-        );
-        await expect(page.getByRole('link', { name: 'Use a different email' })).toHaveAttribute(
-          'href',
-          '/?signIn=true',
-        );
-        await expect(page.getByRole('link', { name: 'Continue without an account' })).toHaveCount(
-          0,
         );
         await expectNoOverflow(page, where);
         await expectTextContrast(page, where);

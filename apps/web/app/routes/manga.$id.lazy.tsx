@@ -45,6 +45,7 @@ import {
 import {
   chapterLanguageAllowed,
   contentSelectionLanguages,
+  releaseLanguageOrder,
   toLibraryEntryId,
   toMangaId,
   type Chapter,
@@ -163,11 +164,12 @@ function chapterWindowPropsFor(
   chaptersLoadMessage: string,
   localChapters: readonly Chapter[],
   language: ChapterLanguageChoice | undefined,
+  appLanguage: string,
 ): ChapterWindowProps | undefined {
   if (selection === undefined) return undefined;
   const filteredByLanguage = selection.selection.kind === 'only';
   const languageProps = {
-    languageOrder: selection.languages ?? [],
+    languageOrder: releaseLanguageOrder(selection.languages, appLanguage),
     ...(language === undefined ? {} : { language }),
   };
   if (selection.noMatch) {
@@ -209,7 +211,7 @@ function useDetailChapterWindow(input: {
   /** The title's own chapter languages, including one still being saved. */
   readonly title: ContentSelection | undefined;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const activeProviderId =
     input.activeMapping === undefined ? undefined : String(input.activeMapping.providerId);
   const appSettingsQuery = useQuery({
@@ -264,6 +266,7 @@ function useDetailChapterWindow(input: {
         t({ id: 'chapters.loadFailedMessage', message: 'Could not load chapters.' }),
         localChapters,
         language,
+        i18n.locale,
       ),
   };
 }

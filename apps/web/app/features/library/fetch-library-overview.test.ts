@@ -106,6 +106,25 @@ async function markRead(
 }
 
 describe('fetchLibraryOverview', () => {
+  it('Given the newest chapter in several languages, Then its link and title use the app language', async () => {
+    const { db } = await createSqlJsHarness();
+    const title = await addTitle(db, 'Translated');
+    for (const language of ['pt-BR', 'en', 'it']) {
+      await upsertChapterWithPages(db, {
+        chapterId: toChapterId(`latest-${language}`),
+        mangaId: title.mangaId,
+        providerMappingId: title.mappingId,
+        releaseId: language,
+        language,
+        title: `Chapter 1 - ${language}`,
+        index: 1,
+        pages: [],
+      });
+    }
+    const overview = await fetchLibraryOverview(db);
+    expect(overview.startReading?.[0]?.latestChapter?.title).toBe('Chapter 1 - en');
+  });
+
   it('Given never-opened titles, When the library loads, Then continue reading is empty', async () => {
     const { db } = await createSqlJsHarness();
     const title = await addTitle(db, 'Fresh Title');

@@ -65,7 +65,7 @@ select set_eq(
     ('accounts: created_at generation updated_at user_id'),
     ('catalogs: channel envelope published_at revision'),
     ('devices: cursor device_id last_seen user_id'),
-    ('invites: code_hash created_at created_by expires_at id used_at used_by'),
+    ('invites: code_hash created_at created_by expires_at id revoked_at used_at user_id'),
     ('key_slots: credential_id expires_at key_no kind slot_id user_id wrapped'),
     ('records: collection deleted deleted_at device_id hlc payload record_key server_seq updated_at user_id'),
     ('retired_keys: delete_after key_no user_id write_hash'),

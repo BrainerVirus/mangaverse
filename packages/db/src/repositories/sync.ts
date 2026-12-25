@@ -7,6 +7,7 @@
 import type { AppDrizzleDb } from '../adapter.js';
 import * as catalog from '../sync/catalog.js';
 import * as operations from '../sync/operations.js';
+import type { SignInProof } from '../sync/auth.js';
 import type { SyncServiceConfig } from '../sync/operations.js';
 
 export async function getSyncOverview(db: AppDrizzleDb, configured: boolean) {
@@ -24,7 +25,7 @@ export async function requestSyncSignInCode(
 export async function beginSyncSignIn(
   db: AppDrizzleDb,
   config: SyncServiceConfig | null,
-  input: { readonly email: string; readonly code: string },
+  input: SignInProof,
 ) {
   return operations.beginSyncSignIn(db, config, input);
 }
