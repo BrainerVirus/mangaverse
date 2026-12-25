@@ -65,7 +65,7 @@ export type RecipeProviderFetch = (
 ) => Promise<Response>;
 
 /** How much of an answer an observer gets to see. */
-export const RECIPE_BODY_PREVIEW_CHARS = 4 * 1024;
+const RECIPE_BODY_PREVIEW_CHARS = 4 * 1024;
 const RESULT_SAMPLE_SIZE = 5;
 
 interface RecipeRunEventBase {

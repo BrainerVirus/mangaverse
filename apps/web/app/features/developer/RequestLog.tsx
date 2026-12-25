@@ -24,19 +24,43 @@ function useFacts(entry: RecipeLogEntry): string {
     .join(' · ');
 }
 
+function useMark(entry: RecipeLogEntry): string {
+  const { t } = useLingui();
+  if (entry.kind === 'request' && entry.status !== undefined) return String(entry.status);
+  if (entry.errorCode !== undefined) return t({ id: 'developer.log.failed', message: 'Failed' });
+  return entry.kind === 'request'
+    ? t({ id: 'developer.log.unanswered', message: 'No answer' })
+    : t({ id: 'developer.log.result', message: 'Result' });
+}
+
+function LogAnswer({ entry }: { readonly entry: RecipeLogEntry }) {
+  const { t } = useLingui();
+  if (entry.text === '') return null;
+  return (
+    <details>
+      <summary className="type-meta w-fit cursor-pointer rounded-control text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        {entry.kind === 'request'
+          ? t({ id: 'developer.log.answer', message: 'Start of the answer' })
+          : t({ id: 'developer.log.first', message: 'First results' })}
+      </summary>
+      {/* Focusable, so the keyboard can scroll it. */}
+      <pre
+        // oxlint-disable-next-line jsx_a11y/no-noninteractive-tabindex
+        tabIndex={0}
+        className="mt-2 max-h-64 overflow-auto rounded-control bg-muted p-3 font-mono text-xs break-all whitespace-pre-wrap"
+      >
+        {entry.text}
+      </pre>
+    </details>
+  );
+}
+
 function LogRow({ entry }: { readonly entry: RecipeLogEntry }) {
   const { t, i18n } = useLingui();
   const facts = useFacts(entry);
+  const mark = useMark(entry);
   const { errorCode, errorField, errorMessage } = entry;
   const hasFailed = errorCode !== undefined;
-  const mark =
-    entry.kind === 'request' && entry.status !== undefined
-      ? String(entry.status)
-      : hasFailed
-        ? t({ id: 'developer.log.failed', message: 'Failed' })
-        : entry.kind === 'request'
-          ? t({ id: 'developer.log.unanswered', message: 'No answer' })
-          : t({ id: 'developer.log.result', message: 'Result' });
   return (
     <DividedRow layout="stacked">
       <div className="flex flex-wrap items-center gap-2">
@@ -60,23 +84,7 @@ function LogRow({ entry }: { readonly entry: RecipeLogEntry }) {
           {errorField === undefined ? null : `, ${errorField}`})
         </p>
       ) : null}
-      {entry.text === '' ? null : (
-        <details>
-          <summary className="type-meta w-fit cursor-pointer rounded-control text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-            {entry.kind === 'request'
-              ? t({ id: 'developer.log.answer', message: 'Start of the answer' })
-              : t({ id: 'developer.log.first', message: 'First results' })}
-          </summary>
-          {/* Focusable, so the keyboard can scroll it. */}
-          <pre
-            // oxlint-disable-next-line jsx_a11y/no-noninteractive-tabindex
-            tabIndex={0}
-            className="mt-2 max-h-64 overflow-auto rounded-control bg-muted p-3 font-mono text-xs break-all whitespace-pre-wrap"
-          >
-            {entry.text}
-          </pre>
-        </details>
-      )}
+      <LogAnswer entry={entry} />
     </DividedRow>
   );
 }
