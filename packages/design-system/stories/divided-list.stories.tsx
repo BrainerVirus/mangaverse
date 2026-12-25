@@ -6,7 +6,12 @@ import { keysOf } from './keys-of.js';
 import { present } from './present.js';
 
 type Layout = NonNullable<ComponentProps<typeof DividedRow>['layout']>;
-const LAYOUTS: Record<Layout, true> = { inline: true, stacked: true, form: true };
+const LAYOUTS: Record<Layout, true> = {
+  inline: true,
+  stacked: true,
+  pair: true,
+  form: true,
+};
 const layouts = keysOf(LAYOUTS);
 
 /** The one surface a divided list sits on: a card whose own padding the rows sit flush with. */
@@ -154,6 +159,26 @@ export const Overflow: Story = {
             <Button variant="outline" size="sm">
               Copy
             </Button>
+          </DividedRow>
+        </DividedList>
+      </Surface>
+    </div>
+  ),
+};
+
+/** Terms and values side by side, every value in line. */
+export const Pairs: Story = {
+  render: () => (
+    <div className="max-w-sm">
+      <Surface>
+        <DividedList as="dl">
+          <DividedRow as="div" layout="pair">
+            <dt className="text-muted-foreground">Publisher</dt>
+            <dd>family</dd>
+          </DividedRow>
+          <DividedRow as="div" layout="pair">
+            <dt className="text-muted-foreground">Sites it connects to</dt>
+            <dd className="break-words">kumo.example.org</dd>
           </DividedRow>
         </DividedList>
       </Surface>

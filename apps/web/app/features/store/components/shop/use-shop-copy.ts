@@ -7,7 +7,7 @@ import { languageDisplayName } from '@/lib/language-options.js';
 
 import type { StoreSource } from '../../model/store-source.js';
 import { KIND_LABELS } from '../store-labels.js';
-import { selectShopLook, type ShopPlaque, type ShopSign } from './shop-look.js';
+import { languageCodes, selectShopLook, type ShopPlaque, type ShopSign } from './shop-look.js';
 
 /** Languages spoken by name; a longer list is read as a count. */
 const MAX_NAMED_LANGUAGES = 3;
@@ -19,6 +19,8 @@ interface ShopCopy {
   readonly plaque: string | null;
   readonly kind: string | null;
   readonly languages: string | null;
+  /** The languages as codes, or a count of many: "ES · EN". */
+  readonly codes: string | null;
   /** Installed, not installed, or the update that waits. */
   readonly install: string;
   /** The shop's whole accessible name; the drawing itself is hidden. */
@@ -103,9 +105,12 @@ export function useShopCopy(source: StoreSource): ShopCopy {
   const adult = look.curtain ? t({ id: 'store.shop.adult', message: 'Adults only' }) : null;
   const kind = source.kind === null ? null : i18n._(KIND_LABELS[source.kind]);
   const languages = languagesText();
+  const known = languageCodes(source.languages);
+  const codes =
+    known.length === 0 ? null : known.length <= MAX_NAMED_LANGUAGES ? known.join(' · ') : languages;
   const install = installText();
   const label = [source.name, kind, languages, adult, plaque, install, sign, detail]
     .filter((part) => part !== null)
     .join(', ');
-  return { sign, detail, plaque, kind, languages, install, label };
+  return { sign, detail, plaque, kind, languages, codes, install, label };
 }

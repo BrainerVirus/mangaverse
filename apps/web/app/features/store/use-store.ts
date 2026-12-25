@@ -5,7 +5,7 @@ import {
 } from '@app/extensions/core';
 import { extensionsQueryKeys } from '@app/extensions';
 import { useLingui } from '@lingui/react/macro';
-import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-adapter.js';
@@ -18,9 +18,11 @@ import { useLocalDb, useLocalDbStatus } from '@/providers/local-db-provider.js';
 import { sourceCatalogQueryOptions } from '@/queries/catalog-query-options.js';
 import { appSettingsQueryOptions } from '@/queries/settings-query-options.js';
 
-import { loadLastStreet } from './model/last-street.js';
-import { selectStorePage, visibleWhenSignedOut } from './model/store-page.js';
+import { selectStorePage, splitHidden, visibleWhenSignedOut } from './model/store-page.js';
+import { loadStorePrefs, saveStorePrefs } from './model/store-prefs.js';
 import { buildStoreSources, type StoreSource } from './model/store-source.js';
+
+const storeQueryKey = [...extensionsQueryKeys.all, 'store'];
 
 /**
  * Everything the store knows from this device. One query, so a source is never drawn before
@@ -28,14 +30,14 @@ import { buildStoreSources, type StoreSource } from './model/store-source.js';
  */
 function storeDeviceQueryOptions(db: LocalDataHandle) {
   return queryOptions({
-    queryKey: [...extensionsQueryKeys.all, 'store'],
+    queryKey: storeQueryKey,
     queryFn: async () => {
       const installed = await readInstalledExtensions(db);
-      const [lifecycles, statuses, updates, lastStreet] = await Promise.all([
+      const [lifecycles, statuses, updates, prefs] = await Promise.all([
         loadInstallLifecycles({ db }, installed),
         loadSourceStatuses(db),
         compareInstalledWithCatalog({ db }),
-        loadLastStreet(db),
+        loadStorePrefs(db),
       ]);
       if (!lifecycles.ok) throw lifecycles.error;
       return {
@@ -43,7 +45,7 @@ function storeDeviceQueryOptions(db: LocalDataHandle) {
         lifecycles: lifecycles.value,
         statuses,
         updates: new Map(updates.map((check) => [check.providerId, check])),
-        lastStreet,
+        prefs,
         readAt: Date.now(),
       };
     },
@@ -104,6 +106,25 @@ function useStoreReads() {
   };
 }
 
+/** Hides sources from the store, or shows them again, on this device. */
+export function useHiddenSources({ db }: Pick<Store, 'db'>) {
+  const queryClient = useQueryClient();
+  const saving = useMutation({
+    mutationFn: (change: (hidden: readonly string[]) => readonly string[]) =>
+      saveStorePrefs(db!, ({ hidden }) => ({ hidden: change(hidden) })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: storeQueryKey }),
+    meta: { feedback: { surface: 'silent' } },
+  });
+  const save = (change: (hidden: readonly string[]) => readonly string[]) => {
+    if (db !== null) saving.mutate(change);
+  };
+  return {
+    hide: (id: string) => save((hidden) => [...new Set([...hidden, id])]),
+    show: (id: string) => save((hidden) => hidden.filter((other) => other !== id)),
+    showAll: () => save(() => []),
+  };
+}
+
 /** The store's sources and page state, always from what is saved on the device. */
 export function useStore() {
   const { i18n } = useLingui();
@@ -143,6 +164,8 @@ export function useStore() {
           now: device.data.readAt,
         });
 
+  const sources = state === 'signed-out' ? visibleWhenSignedOut(built) : built;
+
   return {
     db: reads.db,
     unreadable: reads.unreadable,
@@ -150,13 +173,17 @@ export function useStore() {
     online,
     canSignIn: reads.configured,
     retryFirst: () => void first.refetch(),
-    sources: state === 'signed-out' ? visibleWhenSignedOut(built) : built,
+    /** Every source; a link still opens one the reader hid. */
+    sources,
+    ...splitHidden(sources, device.data?.prefs.hidden ?? []),
     catalog,
     fetchedAt: saved.data?.fetchedAt ?? null,
+    /** When the device was read; "today" is the reader's day then. */
+    readAt: device.data?.readAt ?? 0,
     installed: device.data?.installed ?? [],
     updates: device.data?.updates,
     settings: settings.data?.settings,
-    lastStreet: device.data?.lastStreet ?? null,
+    lastStreet: device.data?.prefs.lastStreet ?? null,
   };
 }
 

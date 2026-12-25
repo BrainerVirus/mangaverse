@@ -1,5 +1,10 @@
 /** What the store page shows around its sources: its state, the search and the plain facts. */
-import type { SourceCatalogRefreshOutcome, VerifiedSourceCatalog } from '@app/extensions/core';
+import {
+  recipeCapabilityKey,
+  type CatalogSource,
+  type SourceCatalogRefreshOutcome,
+  type VerifiedSourceCatalog,
+} from '@app/extensions/core';
 import { MANGADEX_MANIFEST } from '@app/extensions/mangadex/manifest';
 import type { ExtensionInstallMetadata, ProviderContentFlags } from '@app/shared';
 
@@ -61,6 +66,19 @@ export function visibleWhenSignedOut(sources: readonly StoreSource[]): StoreSour
   );
 }
 
+/** Only a source that is not installed can be hidden, so nothing the reader uses disappears. */
+export const canHide = (source: StoreSource): boolean =>
+  source.origin === 'catalog' && source.installedVersion === null;
+
+export function splitHidden(
+  sources: readonly StoreSource[],
+  hidden: readonly string[],
+): { readonly shown: readonly StoreSource[]; readonly hiddenCount: number } {
+  const unwanted = new Set(hidden);
+  const shown = sources.filter((source) => !(canHide(source) && unwanted.has(source.id)));
+  return { shown, hiddenCount: sources.length - shown.length };
+}
+
 /** Sources with an update, or that stopped responding: what the reader may want to look at. */
 export function selectWaiting(sources: readonly StoreSource[]): StoreSource[] {
   return sources.filter(
@@ -119,11 +137,29 @@ export interface SourceFacts {
   readonly address: string;
   /** `null` for an unsigned recipe. */
   readonly publisher: string | null;
+  /** MangaVerse vouches for the publisher, and its signature was checked. */
+  readonly verified: boolean;
   readonly permissions: readonly string[];
   readonly domains: readonly string[];
+  /** Capability keys of the app's manifest vocabulary. */
+  readonly capabilities: readonly string[];
   readonly contentFlags: ProviderContentFlags;
   /** `null` for a source that comes with the app. */
   readonly checksum: string | null;
+  /** Only the catalogue says it. */
+  readonly publishedAt: string | null;
+  readonly platforms: CatalogSource['platforms'] | null;
+}
+
+/**
+ * True only for a signature MangaVerse vouches for: a catalogue listing that is not revoked, or an
+ * installed source whose official key was verified and is neither held nor revoked.
+ */
+function isVerifiedPublisher({ origin, state, verified }: StoreSource): boolean {
+  if (state.kind === 'stopped' && (state.reason === 'revoked' || state.reason === 'held')) {
+    return false;
+  }
+  return origin === 'catalog' && verified;
 }
 
 /** The facts a reader checks before trusting a source; never less than the review needs. */
@@ -134,6 +170,7 @@ export function selectSourceFacts(
 ): SourceFacts | null {
   const entry = installed.find((item) => String(item.id) === source.id);
   const listing = catalog?.sources.find((item) => item.id === source.id);
+  const verified = isVerifiedPublisher(source);
   const isListed =
     listing !== undefined &&
     (entry === undefined ||
@@ -144,10 +181,14 @@ export function selectSourceFacts(
     return {
       address: listing.bundleUrl,
       publisher: descriptor.publisherId,
+      verified,
       permissions: descriptor.permissions,
       domains: descriptor.declaredDomains,
+      capabilities: descriptor.operations.map(recipeCapabilityKey),
       contentFlags: descriptor.contentFlags,
       checksum: descriptor.digest,
+      publishedAt: listing.publishedAt,
+      platforms: listing.platforms,
     };
   }
   const bundled = source.origin === 'bundled';
@@ -157,9 +198,15 @@ export function selectSourceFacts(
   return {
     address: entry?.manifestUrl ?? manifest.source.url,
     publisher: bundled ? 'MangaVerse' : (signed ?? null),
+    verified,
     permissions: manifest.permissions,
     domains: manifest.network?.domains ?? [],
+    capabilities: Object.entries(manifest.capabilities).flatMap(([key, isOn]) =>
+      isOn === true ? [key] : [],
+    ),
     contentFlags: manifest.contentFlags,
     checksum: entry?.checksum ?? null,
+    publishedAt: null,
+    platforms: null,
   };
 }

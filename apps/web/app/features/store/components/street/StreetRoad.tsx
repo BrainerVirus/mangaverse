@@ -21,6 +21,8 @@ interface StreetRoadProps {
   readonly count: number;
   readonly selected: number;
   readonly drawn: DrawnShops;
+  /** The details lie over the right side, so the street ends where they start. */
+  readonly covered?: boolean;
   readonly onWalk: (index: number) => void;
   readonly onWalkWithFocus: (index: number) => void;
   readonly onOpen: (sourceId: string) => void;
@@ -37,6 +39,7 @@ export function StreetRoad({
   count,
   selected,
   drawn,
+  covered = false,
   onWalk,
   onWalkWithFocus,
   onOpen,
@@ -62,7 +65,10 @@ export function StreetRoad({
     <div
       ref={ref}
       data-testid="street-road"
-      className="absolute inset-0 flex snap-x snap-mandatory items-end overflow-x-auto overflow-y-hidden overscroll-x-contain pb-6.5 scrollbar-none tablet:snap-none tablet:pl-4 desktop:pl-6"
+      className={cn(
+        'absolute inset-y-0 left-0 flex snap-x snap-mandatory items-end overflow-x-auto overflow-y-hidden overscroll-x-contain pb-6.5 scrollbar-none tablet:snap-none tablet:pl-4 desktop:pl-6',
+        covered ? 'right-115' : 'right-0',
+      )}
     >
       {/* Room for the first and the last shop to stand in the middle of a phone. */}
       <span aria-hidden="true" className="w-1/3 shrink-0 tablet:hidden" />
@@ -172,13 +178,13 @@ function ShopSign({ source }: { readonly source: StoreSource }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-4 bottom-full street-sign hidden translate-y-2 opacity-0 group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 desktop:block"
+      className="pointer-events-none absolute bottom-full left-1/2 street-sign hidden w-52 -translate-x-1/2 translate-y-2 opacity-0 group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 desktop:block"
     >
       <Card>
         <CardContent className="flex flex-col gap-0.5 px-3 py-2">
-          <p className="type-meta line-clamp-2 font-semibold">{source.pitch}</p>
+          <p className="type-meta line-clamp-3 font-semibold">{source.pitch}</p>
           <p className="type-meta truncate text-muted-foreground">
-            {[copy.kind, copy.languages].filter((part) => part !== null).join(' · ')}
+            {[copy.codes, copy.kind].filter((part) => part !== null).join(' · ')}
           </p>
         </CardContent>
       </Card>

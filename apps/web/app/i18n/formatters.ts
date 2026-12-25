@@ -7,6 +7,7 @@ function createFormatters(locale: string) {
     /** Where the year does not fit and is clear anyway. */
     day: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }),
     timestamp: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+    time: new Intl.DateTimeFormat(locale, { timeStyle: 'short' }),
     number: new Intl.NumberFormat(locale),
     hours: new Intl.NumberFormat(locale, { style: 'unit', unit: 'hour', unitDisplay: 'short' }),
     days: new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'short' }),

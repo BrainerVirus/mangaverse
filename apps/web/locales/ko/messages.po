@@ -2132,6 +2132,7 @@ msgid "detail.removeFavorite"
 msgstr "즐겨찾기 해제"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
 #: app/lib/share-title.ts
 msgid "detail.share.copied"
 msgstr "링크를 복사했습니다"
@@ -14108,11 +14109,15 @@ msgid "store.action.check"
 msgstr "확인"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/street/SourceQuickLook.tsx
-#: app/features/store/components/street/StreetDock.tsx
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.action.details"
 msgstr "상세 정보"
+
+#. Button: go into this shop, which opens the details of the source.
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.action.enter"
+msgstr "들어가기"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
@@ -14129,6 +14134,11 @@ msgstr "설치"
 #: app/features/store/components/store-labels.ts
 msgid "store.action.manage"
 msgstr "설정"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceRow.tsx
+msgid "store.action.offline"
+msgstr "연결 없음"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
@@ -14153,10 +14163,42 @@ msgstr "업데이트"
 msgid "store.action.updateApp"
 msgstr "앱 업데이트"
 
+#. A noun on a small badge: this source has an update.
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceDetails.tsx
-msgid "store.details.alternatives"
-msgstr "같은 언어의 다른 소스"
+#: app/features/store/components/SourceBadges.tsx
+msgid "store.badge.update"
+msgstr "업데이트"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceBadges.tsx
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.badge.verified"
+msgstr "확인된 게시자"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.adult"
+msgstr "성인"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.no"
+msgstr "없음"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.suggestive"
+msgstr "선정성"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.violence"
+msgstr "폭력"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.yes"
+msgstr "있음"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
@@ -14169,22 +14211,28 @@ msgid "store.details.missingTitle"
 msgstr "스토어에 없는 소스입니다"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceDetails.tsx
-#: app/features/store/components/street/StreetDock.tsx
+#: app/features/store/components/SourceBadges.tsx
 msgid "store.details.new"
 msgstr "신규"
+
+#. Heading over the notes of a source version, for example "1.2.0".
+#. js-lingui-explicit-id
+#. placeholder {0}: source.version
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.news"
+msgstr "새로운 점 · v{0}"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.onStreet"
 msgstr "거리에서 보기"
 
-#. Heading over the notes of a source version, for example "1.2.0".
+#. {language} is a language inside a sentence, such as "Spanish".
 #. js-lingui-explicit-id
-#. placeholder {0}: source.version
+#. placeholder {0}: language ?? ''
 #: app/features/store/components/SourceDetails.tsx
-msgid "store.details.releaseNotes"
-msgstr "{0}의 새로운 점"
+msgid "store.details.others"
+msgstr "다른 {0} 소스 보기"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetDock.tsx
@@ -14208,6 +14256,11 @@ msgstr "소스 주소"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.capabilities"
+msgstr "기능"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.checksum"
 msgstr "SHA-256 체크섬"
 
@@ -14218,18 +14271,49 @@ msgstr "콘텐츠"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.desktop"
+msgstr "데스크톱"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.everywhere"
+msgstr "웹과 데스크톱"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.languages"
 msgstr "언어"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.news"
+msgstr "새로운 점"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.newSites"
+msgstr "새 사이트"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.none"
 msgstr "없음"
 
+#. In an update review: this row asks for nothing it did not have.
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.nothingNew"
+msgstr "추가 없음"
+
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.permissions"
 msgstr "권한"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.published"
+msgstr "게시일"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -14242,7 +14326,7 @@ msgid "store.facts.sites"
 msgstr "연결하는 사이트"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceFactsList.tsx
+#: app/features/store/components/SourceDetails.tsx
 msgid "store.facts.title"
 msgstr "소스 정보"
 
@@ -14253,8 +14337,18 @@ msgstr "없음 · 서명되지 않음"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.verified"
+msgstr "{publisher} · 서명 확인됨"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.version"
 msgstr "버전"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.worksIn"
+msgstr "사용 환경"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -14265,6 +14359,12 @@ msgstr "설치한 소스는 계속 작동합니다. 잠시 후 다시 시도하�
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.failed.title"
 msgstr "스토어를 열지 못했습니다"
+
+#. Button: brings back the sources the reader chose not to see in the store.
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.foot.showHidden"
+msgstr "{count, plural, other {숨긴 #개 표시}}"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
@@ -14312,6 +14412,21 @@ msgstr "웹툰"
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.loading"
 msgstr "스토어 불러오는 중"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.look.copy"
+msgstr "링크 복사"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.look.details"
+msgstr "자세히 보기"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.look.hide"
+msgstr "스토어에서 숨기기"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -14405,14 +14520,13 @@ msgstr "이 소스는 지금 제공되지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.installBody"
-msgstr "소스는 프로그램이 아니라 지침 목록입니다. 아래 사이트에만 연결할 수 있습니다."
+msgid "store.review.install"
+msgstr "설치 전에 확인하세요"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: source.name
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.installTitle"
-msgstr "{0} 설치"
+msgid "store.review.installBody"
+msgstr "소스는 프로그램이 아니라 지침 목록입니다. 아래 사이트에만 연결할 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -14431,20 +14545,66 @@ msgstr "확인했습니다. 확정하기 전에는 아무것도 바뀌지 않습
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.content"
+msgstr "이전에 없던 콘텐츠가 있습니다."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.domains"
+msgstr "새 사이트에 연결합니다."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.key"
+msgstr "지금 버전과 다른 키로 서명되었습니다."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.permissions"
+msgstr "새 권한을 요청합니다."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.refused"
+msgstr "지금 버전은 보류 중이거나 차단되었습니다."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.web"
+msgstr "새 버전은 웹에서 작동하지 않아 여기서는 이 소스를 쓸 수 없게 됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.review.retry"
 msgstr "다시 시도"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.updateBody"
-msgstr "업데이트하기 전에 바뀌는 내용을 살펴보세요."
+msgid "store.review.update"
+msgstr "업데이트를 확인하세요"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: source.name
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.updateTitle"
-msgstr "{0} 업데이트"
+msgid "store.review.updateWhy"
+msgstr "그래서 업데이트하기 전에 여쭤봅니다."
+
+#. {day} is a short date such as "Dec 24".
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.saved.day"
+msgstr "{day}에 저장한 목록입니다."
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.saved.title"
+msgstr "연결이 없습니다."
+
+#. {time} is a time of day such as "9:40".
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.saved.today"
+msgstr "오늘 {time}에 저장한 목록입니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -14613,20 +14773,17 @@ msgstr "소스 거리"
 msgid "store.street.more"
 msgstr "더 많은 언어"
 
+#. Short button after "Spanish" and "English": all the other languages.
 #. js-lingui-explicit-id
-#: app/features/store/components/street/StreetDock.tsx
-msgid "store.street.next"
-msgstr "다음 가게"
+#: app/features/store/components/use-place-names.ts
+msgid "store.street.others"
+msgstr "기타"
 
+#. Heading over the sources in one language, for example "In Spanish".
 #. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
-msgid "store.street.offline"
-msgstr "오프라인, {day} 목록"
-
-#. js-lingui-explicit-id
-#: app/features/store/components/street/StreetDock.tsx
-msgid "store.street.previous"
-msgstr "이전 가게"
+#: app/features/store/components/use-place-names.ts
+msgid "store.street.section"
+msgstr "{name}"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14639,25 +14796,17 @@ msgstr "거리"
 msgid "store.street.waiting"
 msgstr "{count, plural, one {#개 알림} other {#개 알림}}"
 
+#. A source is drawn as a shop on a street.
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
-msgid "store.summary.installed"
-msgstr "{amount} · {installed}개 설치됨"
+msgid "store.summary.shops"
+msgstr "{count, plural, one {#곳} other {#곳}}"
 
+#. How many of the shops the reader has installed: "13 shops · 3 yours".
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
-msgid "store.summary.offline"
-msgstr "{amount} · 오프라인, {date} 목록"
-
-#. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
-msgid "store.summary.sources"
-msgstr "{count, plural, one {# 개 소스} other {# 개 소스}}"
-
-#. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
-msgid "store.summary.updated"
-msgstr "{amount} · {date} 목록"
+msgid "store.summary.yours"
+msgstr "{installed, plural, one {#곳 설치됨} other {#곳 설치됨}}"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14668,6 +14817,16 @@ msgstr "스토어"
 #: app/features/store/use-store-actions.ts
 msgid "store.toast.answers"
 msgstr "{name}이(가) 다시 응답합니다"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.toast.copyFailed"
+msgstr "링크를 복사하지 못했습니다"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.toast.hidden"
+msgstr "{name}이(가) 더 이상 여기에 표시되지 않습니다"
 
 #. js-lingui-explicit-id
 #: app/features/store/use-source-review.ts
@@ -14693,6 +14852,11 @@ msgstr "세션이 종료되었습니다. 목록을 새로고침하려면 다시 
 #: app/features/store/use-store-actions.ts
 msgid "store.toast.stillDown"
 msgstr "{name}이(가) 아직 응답하지 않습니다"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.toast.undo"
+msgstr "실행 취소"
 
 #. js-lingui-explicit-id
 #: app/features/store/use-source-review.ts

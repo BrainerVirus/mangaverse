@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import {
   Button,
+  Card,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -610,6 +611,32 @@ export const ScrimDismissThenReopen: Story = {
     );
     await userEvent.click(trigger);
     await expect(await screen.findByRole('dialog', { name: 'Rename category' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  },
+};
+
+/** No panel: a picture lifted off the page beside its menu, each with its own surface. */
+export const WithoutSurface: Story = {
+  render: () => (
+    <Dialog>
+      <DialogTrigger render={<Button variant="outline" />}>Take a look</DialogTrigger>
+      <DialogContent surface="none">
+        <div className="flex flex-col items-center gap-4">
+          <div aria-hidden="true" className="size-40 rounded-box bg-primary" />
+          <Card>
+            <DialogTitle>Kumo Scans</DialogTitle>
+            <Button variant="ghost">See its details</Button>
+          </Card>
+        </div>
+      </DialogContent>
+    </Dialog>
+  ),
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('button', { name: 'Take a look' });
+    await userEvent.click(trigger);
+    await screen.findByRole('dialog', { name: 'Kumo Scans' });
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(trigger).toHaveFocus());

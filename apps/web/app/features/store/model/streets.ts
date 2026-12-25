@@ -95,7 +95,7 @@ const USABLE: ReadonlySet<StoreSource['state']['kind']> = new Set([
 ]);
 
 /** Other sources in the same language, to read from while this one does not respond. */
-export function selectAlternatives(
+function selectAlternatives(
   source: StoreSource,
   sources: readonly StoreSource[],
   locale: string,
@@ -110,6 +110,24 @@ export function selectAlternatives(
       baseLanguages(other.languages).some((language) => wanted.has(language)),
   );
   return inOrder(usable, locale);
+}
+
+/** Where to go from a source that does not respond: a language it has, and a shop there. */
+export function selectOthers(
+  source: StoreSource,
+  sources: readonly StoreSource[],
+  locale: string,
+): { readonly language: string; readonly first: StoreSource } | undefined {
+  const usable = selectAlternatives(source, sources, locale).map((other) => ({
+    other,
+    spoken: new Set(baseLanguages(other.languages)),
+  }));
+  for (const language of baseLanguages(source.languages)) {
+    const speakers = usable.filter(({ spoken }) => spoken.has(language));
+    const first = (speakers.find(({ other }) => other.origin !== 'bundled') ?? speakers[0])?.other;
+    if (first !== undefined) return { language, first };
+  }
+  return undefined;
 }
 
 /** One arch on the street: a language, or one type of a language with many shops. */

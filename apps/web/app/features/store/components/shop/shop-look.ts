@@ -51,3 +51,10 @@ export function selectShopLook(source: StoreSource): ShopLook {
     curtain: source.adult && origin !== 'bundled',
   };
 }
+
+/** Language codes as the signs show them. Regional variants share one. */
+export function languageCodes(languages: readonly string[]): string[] {
+  return [...new Set(languages.map((tag) => tag.split('-')[0] ?? tag))]
+    .filter((code) => code !== 'und')
+    .map((code) => code.toUpperCase());
+}

@@ -2132,6 +2132,7 @@ msgid "detail.removeFavorite"
 msgstr "Quitar de favoritos"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
 #: app/lib/share-title.ts
 msgid "detail.share.copied"
 msgstr "Enlace copiado"
@@ -14108,11 +14109,15 @@ msgid "store.action.check"
 msgstr "Comprobar"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/street/SourceQuickLook.tsx
-#: app/features/store/components/street/StreetDock.tsx
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.action.details"
 msgstr "Detalles"
+
+#. Button: go into this shop, which opens the details of the source.
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.action.enter"
+msgstr "Entrar"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
@@ -14129,6 +14134,11 @@ msgstr "Instalar"
 #: app/features/store/components/store-labels.ts
 msgid "store.action.manage"
 msgstr "Ajustes"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceRow.tsx
+msgid "store.action.offline"
+msgstr "Sin conexión"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
@@ -14153,10 +14163,42 @@ msgstr "Actualizar"
 msgid "store.action.updateApp"
 msgstr "Actualizar la app"
 
+#. A noun on a small badge: this source has an update.
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceDetails.tsx
-msgid "store.details.alternatives"
-msgstr "Otras en el mismo idioma"
+#: app/features/store/components/SourceBadges.tsx
+msgid "store.badge.update"
+msgstr "Actualización"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceBadges.tsx
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.badge.verified"
+msgstr "Editor verificado"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.adult"
+msgstr "Adultos"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.no"
+msgstr "No"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.suggestive"
+msgstr "Sugerente"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.violence"
+msgstr "Violencia"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.yes"
+msgstr "Sí"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
@@ -14169,22 +14211,28 @@ msgid "store.details.missingTitle"
 msgstr "Esta fuente no está en la tienda"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceDetails.tsx
-#: app/features/store/components/street/StreetDock.tsx
+#: app/features/store/components/SourceBadges.tsx
 msgid "store.details.new"
 msgstr "Nueva"
+
+#. Heading over the notes of a source version, for example "1.2.0".
+#. js-lingui-explicit-id
+#. placeholder {0}: source.version
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.news"
+msgstr "Novedades · v{0}"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.onStreet"
 msgstr "Ver en la calle"
 
-#. Heading over the notes of a source version, for example "1.2.0".
+#. {language} is a language inside a sentence, such as "Spanish".
 #. js-lingui-explicit-id
-#. placeholder {0}: source.version
+#. placeholder {0}: language ?? ''
 #: app/features/store/components/SourceDetails.tsx
-msgid "store.details.releaseNotes"
-msgstr "Novedades de la {0}"
+msgid "store.details.others"
+msgstr "Ver otras en {0}"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetDock.tsx
@@ -14208,6 +14256,11 @@ msgstr "Dirección de la fuente"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.capabilities"
+msgstr "Capacidades"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.checksum"
 msgstr "Suma SHA-256"
 
@@ -14218,18 +14271,49 @@ msgstr "Contenido"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.desktop"
+msgstr "Escritorio"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.everywhere"
+msgstr "Web y escritorio"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.languages"
 msgstr "Idiomas"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.news"
+msgstr "Novedades"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.newSites"
+msgstr "Sitios nuevos"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.none"
 msgstr "Ninguno"
 
+#. In an update review: this row asks for nothing it did not have.
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.nothingNew"
+msgstr "Nada nuevo"
+
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.permissions"
 msgstr "Permisos"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.published"
+msgstr "Publicada"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -14242,7 +14326,7 @@ msgid "store.facts.sites"
 msgstr "Sitios a los que se conecta"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceFactsList.tsx
+#: app/features/store/components/SourceDetails.tsx
 msgid "store.facts.title"
 msgstr "Datos de la fuente"
 
@@ -14253,8 +14337,18 @@ msgstr "Ninguno · sin firma"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.verified"
+msgstr "{publisher} · firma verificada"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.version"
 msgstr "Versión"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.worksIn"
+msgstr "Funciona en"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -14265,6 +14359,12 @@ msgstr "Lo que tienes instalado sigue funcionando. Prueba de nuevo en un momento
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.failed.title"
 msgstr "La tienda no se abrió"
+
+#. Button: brings back the sources the reader chose not to see in the store.
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.foot.showHidden"
+msgstr "{count, plural, one {Mostrar # oculta} other {Mostrar # ocultas}}"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
@@ -14312,6 +14412,21 @@ msgstr "Webtoon"
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.loading"
 msgstr "Cargando la tienda"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.look.copy"
+msgstr "Copiar enlace"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.look.details"
+msgstr "Ver ficha"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.look.hide"
+msgstr "No mostrar en la tienda"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -14405,14 +14520,13 @@ msgstr "Esta fuente no se ofrece en este momento."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.installBody"
-msgstr "Una fuente es una lista de instrucciones, no un programa. Solo puede conectarse a los sitios de abajo."
+msgid "store.review.install"
+msgstr "Revisa antes de instalar"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: source.name
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.installTitle"
-msgstr "Instalar {0}"
+msgid "store.review.installBody"
+msgstr "Una fuente es una lista de instrucciones, no un programa. Solo puede conectarse a los sitios de abajo."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -14431,20 +14545,66 @@ msgstr "Comprobada. Nada cambia hasta que confirmes."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.content"
+msgstr "Tiene contenido que antes no tenía."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.domains"
+msgstr "Se conectará a un sitio nuevo."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.key"
+msgstr "Está firmada con otra clave que la versión que tienes."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.permissions"
+msgstr "Pide un permiso nuevo."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.refused"
+msgstr "La versión que tienes está en espera o bloqueada."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.web"
+msgstr "La versión nueva no funciona en la web, así que esta fuente dejaría de funcionar aquí."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.review.retry"
 msgstr "Probar de nuevo"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.updateBody"
-msgstr "Mira qué cambia antes de actualizar."
+msgid "store.review.update"
+msgstr "Revisa la actualización"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: source.name
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.updateTitle"
-msgstr "Actualizar {0}"
+msgid "store.review.updateWhy"
+msgstr "Por eso te lo preguntamos antes de actualizar."
+
+#. {day} is a short date such as "Dec 24".
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.saved.day"
+msgstr "Ves la lista guardada el {day}."
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.saved.title"
+msgstr "Sin conexión."
+
+#. {time} is a time of day such as "9:40".
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.saved.today"
+msgstr "Ves la lista guardada hoy a las {time}."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -14613,20 +14773,17 @@ msgstr "Calle de fuentes"
 msgid "store.street.more"
 msgstr "Más idiomas"
 
+#. Short button after "Spanish" and "English": all the other languages.
 #. js-lingui-explicit-id
-#: app/features/store/components/street/StreetDock.tsx
-msgid "store.street.next"
-msgstr "Tienda siguiente"
+#: app/features/store/components/use-place-names.ts
+msgid "store.street.others"
+msgstr "Otros"
 
+#. Heading over the sources in one language, for example "In Spanish".
 #. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
-msgid "store.street.offline"
-msgstr "Sin conexión, lista del {day}"
-
-#. js-lingui-explicit-id
-#: app/features/store/components/street/StreetDock.tsx
-msgid "store.street.previous"
-msgstr "Tienda anterior"
+#: app/features/store/components/use-place-names.ts
+msgid "store.street.section"
+msgstr "En {name}"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14639,25 +14796,17 @@ msgstr "La calle"
 msgid "store.street.waiting"
 msgstr "{count, plural, one {# aviso} other {# avisos}}"
 
+#. A source is drawn as a shop on a street.
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
-msgid "store.summary.installed"
-msgstr "{amount} · {installed} {installed, plural, one {instalada} other {instaladas}}"
+msgid "store.summary.shops"
+msgstr "{count, plural, one {# tienda} other {# tiendas}}"
 
+#. How many of the shops the reader has installed: "13 shops · 3 yours".
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
-msgid "store.summary.offline"
-msgstr "{amount} · sin conexión, lista del {date}"
-
-#. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
-msgid "store.summary.sources"
-msgstr "{count, plural, one {# fuente} other {# fuentes}}"
-
-#. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
-msgid "store.summary.updated"
-msgstr "{amount} · lista del {date}"
+msgid "store.summary.yours"
+msgstr "{installed, plural, one {# tuya} other {# tuyas}}"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14668,6 +14817,16 @@ msgstr "Tienda"
 #: app/features/store/use-store-actions.ts
 msgid "store.toast.answers"
 msgstr "{name} vuelve a responder"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.toast.copyFailed"
+msgstr "No se pudo copiar el enlace"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.toast.hidden"
+msgstr "{name} ya no aparece aquí"
 
 #. js-lingui-explicit-id
 #: app/features/store/use-source-review.ts
@@ -14693,6 +14852,11 @@ msgstr "Tu sesión terminó. Entra de nuevo para actualizar la lista."
 #: app/features/store/use-store-actions.ts
 msgid "store.toast.stillDown"
 msgstr "{name} sigue sin responder"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.toast.undo"
+msgstr "Deshacer"
 
 #. js-lingui-explicit-id
 #: app/features/store/use-source-review.ts

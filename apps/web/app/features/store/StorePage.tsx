@@ -1,8 +1,11 @@
 import {
+  Alert,
+  AlertDescription,
   Button,
   buttonSizes,
   buttonVariants,
   cn,
+  notify,
   PageContainer,
   PageHeader,
   useStateReducer,
@@ -11,12 +14,13 @@ import { getDefaultAppSettings, resolveContentSelection } from '@app/shared';
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { Bell, RefreshCw, Search, Store as StoreIcon } from 'lucide-react';
+import { Bell, Eye, RefreshCw, Search, Store as StoreIcon, WifiOff } from 'lucide-react';
 import { useCallback } from 'react';
 
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import { ErrorState } from '@/components/LocalizedStates.js';
 import { formatters } from '@/i18n/formatters.js';
+import { languageDisplayName } from '@/lib/language-options.js';
 import { goBackIfMarked } from '@/lib/navigation-history.js';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 
@@ -26,15 +30,15 @@ import { StoreDirectory, StoreDirectoryPlaceholder } from './components/StoreDir
 import { SourceQuickLook } from './components/street/SourceQuickLook.js';
 import { StreetKeys, StreetPlaceholder, StreetView } from './components/street/StreetView.js';
 import { StoreStatus, StoreTooNew } from './components/StoreStatus.js';
-import { saveLastStreet } from './model/last-street.js';
 import { hasStreet, selectSourceFacts, selectWaiting } from './model/store-page.js';
+import { saveStorePrefs } from './model/store-prefs.js';
 import type { StoreSource } from './model/store-source.js';
-import { selectAlternatives } from './model/streets.js';
-import { streetPlace } from './street-place.js';
+import { selectOthers } from './model/streets.js';
+import { goToShop, streetPlace, useStreetVisits } from './street-place.js';
 import { useHoldBack, useLeaveOrphanReview, useReviewEntry } from './use-review-entry.js';
 import { useSourceReview } from './use-source-review.js';
 import { useStoreActions } from './use-store-actions.js';
-import { useStore, type Store } from './use-store.js';
+import { useHiddenSources, useStore, type Store } from './use-store.js';
 
 /** The source store: every source by language, its details, and installing or updating it. */
 export function StorePage({
@@ -58,9 +62,11 @@ export function StorePage({
   const isStreet = !asList && !store.unreadable && hasStreet(store.state);
   // On a desktop the details stand beside the street, which stays usable.
   const isDocked = isDesktop && isStreet;
+  const isCovered = isDocked && sourceId !== undefined;
   const openSource = useOpenSource(sourceId !== undefined);
   const { closeDetails } = useDetailsNavigation();
-  const closeOnEscape = useEscapeBeside(isDocked && sourceId !== undefined, closeDetails);
+  const hideSource = useHideSource(store);
+  const closeOnEscape = useEscapeBeside(isCovered, closeDetails);
   return (
     <PageContainer variant={isStreet ? 'bleed' : 'wide'} ref={closeOnEscape}>
       <div
@@ -68,25 +74,23 @@ export function StorePage({
         className={cn(
           'flex flex-col',
           isStreet ? 'gap-2 pt-3 max-tablet:grow tablet:pt-4 desktop:pt-5' : 'gap-6',
-          // The panel's own width, so nothing of the street is under it. It stays for a review,
-          // which gives the details back.
-          isDocked && sourceId !== undefined && 'mr-115',
         )}
         data-testid="store-page"
         data-store-state={store.state}
       >
         {isStreet ? (
           <div className={GUTTER}>
-            <StreetHeader store={store} work={work} onOpen={openSource} />
+            <StreetHeader store={store} work={work} covered={isCovered} onOpen={openSource} />
           </div>
         ) : (
-          <StoreHeader store={store} work={work} asList={asList} />
+          <StoreHeader store={store} asList={asList} />
         )}
         <StoreContent
           store={store}
           work={work}
           asList={asList}
           sourceId={sourceId}
+          isCovered={isCovered}
           onOpen={openSource}
           onQuickLook={(source) => {
             // Open details already show more than a quick look.
@@ -104,6 +108,7 @@ export function StorePage({
         work={work}
         look={look}
         onCloseLook={() => setLook({ isOpen: false })}
+        onHide={hideSource}
       />
     </PageContainer>
   );
@@ -144,27 +149,66 @@ const GUTTER = 'page-frame';
 const contentLanguagesOf = ({ settings }: Store) =>
   (settings ?? getDefaultAppSettings()).contentLanguages;
 
-/** How many sources there are, and the date of the list when that matters. */
-function useStoreSummary({ online, catalog, fetchedAt, sources, state }: Store) {
+/** How many shops there are, how many the reader has, and the date of the list. */
+function useStoreSummary({ catalog, fetchedAt, shown, state }: Store) {
   const { t, i18n } = useLingui();
-  const count = sources.length;
-  const amount = t({
-    id: 'store.summary.sources',
-    message: plural(count, { one: '# source', other: '# sources' }),
-  });
+  const count = shown.length;
+  const installed = shown.filter((source) => source.installedVersion !== null).length;
   const date =
     fetchedAt === null || catalog === null || state === 'signed-out'
       ? null
       : formatters(i18n.locale).date.format(new Date(fetchedAt));
-  const offline =
-    date === null || online
-      ? null
-      : t({ id: 'store.summary.offline', message: `${amount} · offline, list from ${date}` });
-  const day =
-    date === null || fetchedAt === null
-      ? ''
-      : formatters(i18n.locale).day.format(new Date(fetchedAt));
-  return { amount, date, day, offline };
+  return {
+    amount: t({
+      id: 'store.summary.shops',
+      comment: 'A source is drawn as a shop on a street.',
+      message: plural(count, { one: '# shop', other: '# shops' }),
+    }),
+    mine: t({
+      id: 'store.summary.yours',
+      comment: 'How many of the shops the reader has installed: "13 shops · 3 yours".',
+      message: plural(installed, { one: '# yours', other: '# yours' }),
+    }),
+    date,
+  };
+}
+
+/** Whether two moments are on the same day where the reader is. */
+const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+
+/** What the reader is looking at without a connection, and from when. */
+function OfflineNotice({
+  store: { online, fetchedAt, readAt, catalog },
+}: Pick<StorePartProps, 'store'>) {
+  const { t, i18n } = useLingui();
+  if (online || fetchedAt === null || catalog === null) return null;
+  const saved = new Date(fetchedAt);
+  const format = formatters(i18n.locale);
+  const time = format.time.format(saved);
+  const day = format.day.format(saved);
+  return (
+    <output className="block" data-testid="store-offline">
+      <Alert density="compact">
+        <WifiOff aria-hidden="true" />
+        <AlertDescription>
+          <strong className="font-semibold">
+            {t({ id: 'store.saved.title', message: 'No connection.' })}
+          </strong>{' '}
+          {isSameDay(saved, new Date(readAt))
+            ? t({
+                id: 'store.saved.today',
+                comment: '{time} is a time of day such as "9:40".',
+                message: `You see the list saved today at ${time}.`,
+              })
+            : t({
+                id: 'store.saved.day',
+                comment: '{day} is a short date such as "Dec 24".',
+                message: `You see the list saved on ${day}.`,
+              })}
+        </AlertDescription>
+      </Alert>
+    </output>
+  );
 }
 
 function RefreshButton({
@@ -175,7 +219,7 @@ function RefreshButton({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="sm"
       disabled={!online || isRefreshing || state === 'loading' || state === 'signed-out'}
       aria-busy={isRefreshing}
@@ -188,31 +232,20 @@ function RefreshButton({
 }
 
 /** The list's header, and the one of a store without a street. */
-function StoreHeader({ store, asList, work }: StorePartProps) {
+function StoreHeader({ store, asList }: Pick<StorePartProps, 'store' | 'asList'>) {
   const { t } = useLingui();
-  const { amount, date, offline } = useStoreSummary(store);
-  const updated =
-    date === null
-      ? amount
-      : t({ id: 'store.summary.updated', message: `${amount} · list from ${date}` });
+  const { amount, mine } = useStoreSummary(store);
   return (
     <PageHeader
       title={t({ id: 'store.title', message: 'Store' })}
-      description={store.state === 'loading' ? '…' : (offline ?? updated)}
+      description={store.state === 'loading' ? '…' : `${amount} · ${mine}`}
       actions={
-        <>
-          <RefreshButton store={store} work={work} />
-          {asList && hasStreet(store.state) ? (
-            <Link
-              to="/extensions"
-              search={{}}
-              className={cn(buttonVariants.outline, buttonSizes.sm)}
-            >
-              <StoreIcon aria-hidden="true" />
-              {t({ id: 'store.view.street', message: 'Street' })}
-            </Link>
-          ) : null}
-        </>
+        asList && hasStreet(store.state) ? (
+          <Link to="/extensions" search={{}} className={cn(buttonVariants.outline, buttonSizes.sm)}>
+            <StoreIcon aria-hidden="true" />
+            {t({ id: 'store.view.street', message: 'Street' })}
+          </Link>
+        ) : undefined
       }
     />
   );
@@ -222,33 +255,34 @@ function StoreHeader({ store, asList, work }: StorePartProps) {
 function StreetHeader({
   store,
   work: { actions },
+  covered = false,
   onOpen,
-}: Pick<StorePartProps, 'store' | 'work'> & { readonly onOpen: (sourceId: string) => void }) {
+}: Pick<StorePartProps, 'store' | 'work'> & {
+  /** Its actions sit under the docked details panel and must not take focus while hidden. */
+  readonly covered?: boolean;
+  readonly onOpen: (sourceId: string) => void;
+}) {
   const { t } = useLingui();
   const isWide = useLayoutStore((layout) => layout.deviceLayout !== 'mobile');
-  const { amount, day, offline } = useStoreSummary(store);
-  const { sources, state } = store;
-  const installed = sources.filter((source) => source.installedVersion !== null).length;
-  const waiting = selectWaiting(sources);
+  const { amount, mine } = useStoreSummary(store);
+  const waiting = selectWaiting(store.shown);
   const [first] = waiting;
   const count = waiting.length;
-  const mine = t({ id: 'store.summary.installed', message: `${amount} · ${installed} installed` });
   const notices = t({
     id: 'store.street.waiting',
     comment: 'Button: sources with an update or a problem.',
     message: plural(count, { one: '# notice', other: '# notices' }),
   });
-  // A phone has no room for the count too.
-  const saved = t({ id: 'store.street.offline', message: `Offline, list from ${day}` });
   const find = t({ id: 'store.search.label', message: 'Find a source' });
-  const note = isWide ? (offline ?? mine) : offline === null ? amount : saved;
+  // A phone has no room for both.
+  const note = isWide ? `${amount} · ${mine}` : amount;
   return (
     <PageHeader
       inline
       title={t({ id: 'store.street.title', message: 'The street' })}
-      description={state === 'loading' ? '…' : note}
+      description={store.state === 'loading' ? '…' : note}
       actions={
-        <>
+        <div className="flex items-center gap-2.5" inert={covered}>
           {first === undefined ? null : (
             <Button
               type="button"
@@ -282,27 +316,36 @@ function StreetHeader({
           >
             <Search aria-hidden="true" />
           </Link>
-        </>
+        </div>
       }
     />
   );
 }
 
 /** Where the list comes from, after everything else, with the way to ask for it again. */
-function StreetFoot({ store, work }: Pick<StorePartProps, 'store' | 'work'>) {
+function StoreFoot({ store, work }: Pick<StorePartProps, 'store' | 'work'>) {
   const { t } = useLingui();
   const { date } = useStoreSummary(store);
+  const { showAll } = useHiddenSources(store);
+  const count = store.hiddenCount;
   return (
-    <div className="flex flex-col gap-4 pt-6">
-      <div className="flex flex-wrap items-center gap-3">
-        {date === null ? null : (
-          <p className="type-meta text-muted-foreground">
-            {t({ id: 'store.street.foot', message: `MangaVerse catalogue · list from ${date}` })}
-          </p>
-        )}
-        <RefreshButton store={store} work={work} />
-      </div>
-      <StreetKeys />
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-6">
+      {date === null ? null : (
+        <p className="type-meta text-muted-foreground">
+          {t({ id: 'store.street.foot', message: `MangaVerse catalogue · list from ${date}` })}
+        </p>
+      )}
+      <RefreshButton store={store} work={work} />
+      {count === 0 ? null : (
+        <Button type="button" variant="ghost" size="sm" onClick={showAll}>
+          <Eye aria-hidden="true" />
+          {t({
+            id: 'store.foot.showHidden',
+            comment: 'Button: brings back the sources the reader chose not to see in the store.',
+            message: plural(count, { one: 'Show # hidden', other: 'Show # hidden' }),
+          })}
+        </Button>
+      )}
     </div>
   );
 }
@@ -326,24 +369,72 @@ function StoreLoading({
   );
 }
 
-function StoreContent({
+interface StoreContentProps extends StorePartProps {
+  readonly sourceId: string | undefined;
+  readonly isCovered: boolean;
+  readonly onOpen: (sourceId: string) => void;
+  readonly onQuickLook: (source: StoreSource) => void;
+}
+
+/** The street, and from the tablet class the list under it. */
+function StoreStreet({
   store,
-  asList,
   sourceId,
+  isCovered,
   onOpen,
   onQuickLook,
   work,
-}: StorePartProps & {
-  readonly sourceId: string | undefined;
-  readonly onOpen: (sourceId: string) => void;
-  readonly onQuickLook: (source: StoreSource) => void;
-}) {
+  isWide,
+}: Omit<StoreContentProps, 'asList'> & { readonly isWide: boolean }) {
+  const { online, db, shown: sources } = store;
+  const contentLanguages = contentLanguagesOf(store);
+  const visit = useStreetVisits();
+  return (
+    <>
+      <StreetView
+        key={visit}
+        sources={sources}
+        contentLanguages={contentLanguages}
+        actions={work.actions}
+        offline={!online}
+        isBusy={work.isBusy}
+        openId={sourceId}
+        covered={isCovered}
+        notice={<OfflineNotice store={store} />}
+        startShop={streetPlace.getState().shopId}
+        startStreet={store.lastStreet}
+        onArrive={(shopId, street) => {
+          const moved = street !== (streetPlace.getState().street ?? store.lastStreet);
+          streetPlace.setState({ shopId, street });
+          // Only a convenience for the next visit, so a failed write is not worth a word.
+          if (moved && db !== null)
+            void saveStorePrefs(db, () => ({ lastStreet: street })).catch(() => undefined);
+        }}
+        onOpen={onOpen}
+        onQuickLook={onQuickLook}
+      />
+      {isWide ? (
+        // Beside open details, so every row of it can still be reached.
+        <div className={isCovered ? 'pr-115' : undefined}>
+          <div className={cn(GUTTER, 'pt-6 pb-8')}>
+            <StoreDirectory sources={sources} contentLanguages={contentLanguages} inColumns />
+            <StoreFoot store={store} work={work} />
+            <StreetKeys />
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function StoreContent(props: StoreContentProps) {
+  const { store, asList, work } = props;
   const { t } = useLingui();
   // A phone shows one of the two; from the tablet class the list follows the street.
   const isWide = useLayoutStore((layout) => layout.deviceLayout !== 'mobile');
-  const { actions, isBusy } = work;
-  const { state, online, db } = store;
+  const { state } = store;
   const showsStreet = hasStreet(state) && !asList;
+  const isOpen = state === 'open' || state === 'needs-app-update';
   if (store.unreadable) {
     return (
       <ErrorState
@@ -358,44 +449,23 @@ function StoreContent({
   if (state === 'loading') {
     return <StoreLoading showsStreet={showsStreet} showsList={asList || isWide} />;
   }
-  const shared = {
-    sources: store.sources,
-    contentLanguages: contentLanguagesOf(store),
-    actions,
-    offline: !online,
-    isBusy,
-  };
   return (
     <>
       {state === 'needs-app-update' ? (
         <div className={showsStreet ? GUTTER : undefined}>
-          <StoreTooNew onUpdate={() => actions.updateApp('')} />
+          <StoreTooNew onUpdate={() => work.actions.updateApp('')} />
         </div>
       ) : null}
       {showsStreet ? (
-        <StreetView
-          {...shared}
-          openId={sourceId}
-          startShop={streetPlace.getState().shopId}
-          startStreet={store.lastStreet}
-          onArrive={(shopId, street) => {
-            const moved = street !== (streetPlace.getState().street ?? store.lastStreet);
-            streetPlace.setState({ shopId, street });
-            // Only a convenience for the next visit, so a failed write is not worth a word.
-            if (moved && db !== null) void saveLastStreet(db, street).catch(() => undefined);
-          }}
-          onOpen={onOpen}
-          onQuickLook={onQuickLook}
-        />
-      ) : null}
-      {showsStreet && isWide ? (
-        <div className={cn(GUTTER, 'pt-6 pb-8')}>
-          <StoreDirectory {...shared} inColumns />
-          <StreetFoot store={store} work={work} />
+        <StoreStreet {...props} isWide={isWide} />
+      ) : (
+        <div className="flex flex-col gap-4">
+          <OfflineNotice store={store} />
+          <StoreDirectory sources={store.shown} contentLanguages={contentLanguagesOf(store)} />
+          {isOpen ? <StoreFoot store={store} work={work} /> : null}
         </div>
-      ) : null}
-      {showsStreet ? null : <StoreDirectory {...shared} />}
-      {state === 'open' || state === 'needs-app-update' ? null : (
+      )}
+      {isOpen ? null : (
         <StoreStatus state={state} canSignIn={store.canSignIn} onRetry={store.retryFirst} />
       )}
     </>
@@ -422,7 +492,6 @@ function useOpenSource(isReplacing: boolean) {
 function useDetailsNavigation() {
   const navigate = useNavigate();
   const router = useRouter();
-  const openSource = useOpenSource(true);
   const closeDetails = () => {
     if (!goBackIfMarked(router.history, 'extensions')) {
       void navigate({
@@ -434,10 +503,26 @@ function useDetailsNavigation() {
     }
   };
   const showOnStreet = (id: string) => {
-    streetPlace.setState({ shopId: id });
+    goToShop(id);
     void navigate({ to: '/extensions', search: {}, replace: true });
   };
-  return { openSource, closeDetails, showOnStreet };
+  return { closeDetails, showOnStreet };
+}
+
+/** Hides a source with a way back at once; the end of the list has one for later. */
+function useHideSource(store: Store) {
+  const { t } = useLingui();
+  const { hide, show } = useHiddenSources(store);
+  return (id: string) => {
+    const name = store.sources.find((source) => source.id === id)?.name ?? id;
+    hide(id);
+    notify.undoable({
+      key: `store-hide:${id}`,
+      message: t({ id: 'store.toast.hidden', message: `${name} is no longer shown here` }),
+      undoLabel: t({ id: 'store.toast.undo', message: 'Undo' }),
+      onUndo: () => show(id),
+    });
+  };
 }
 
 /** Says when a new source has none of the reader's languages. */
@@ -480,24 +565,30 @@ function DetailsPanel({
   readonly onSettled: (isUp: boolean) => void;
 }) {
   const { i18n } = useLingui();
-  const { openSource, closeDetails, showOnStreet } = useDetailsNavigation();
+  const { closeDetails, showOnStreet } = useDetailsNavigation();
   const { sources, state, online, catalog, installed } = store;
   const shown = sources.find((source) => source.id === sourceId) ?? null;
+  const others =
+    shown === null || shown.notRespondingSince === null
+      ? undefined
+      : selectOthers(shown, store.shown, i18n.locale);
   return (
     <SourceDetails
       open={sourceId !== undefined && state !== 'loading' && !store.unreadable && hasRoom}
       docked={isDocked}
       source={shown}
       facts={shown === null ? null : selectSourceFacts(shown, catalog, installed)}
-      alternatives={
-        shown === null || shown.notRespondingSince === null
-          ? []
-          : selectAlternatives(shown, sources, i18n.locale)
+      others={
+        others === undefined
+          ? undefined
+          : {
+              language: languageDisplayName(others.language, i18n.locale, 'inline'),
+              onSee: () => showOnStreet(others.first.id),
+            }
       }
       actions={actions}
       offline={!online}
       busy={shown !== null && isBusy(shown.id)}
-      onOpenSource={openSource}
       onShowOnStreet={
         asList && shown !== null && hasStreet(state) ? () => showOnStreet(shown.id) : undefined
       }
@@ -516,12 +607,14 @@ function StorePanels({
   review,
   look,
   onCloseLook,
+  onHide,
   work,
 }: StorePartProps & {
   readonly sourceId: string | undefined;
   readonly isDocked: boolean;
   readonly look: QuickLook;
   readonly onCloseLook: () => void;
+  readonly onHide: (sourceId: string) => void;
   readonly review: ReturnType<typeof useSourceReview>;
 }) {
   const { actions, isBusy } = work;
@@ -553,6 +646,7 @@ function StorePanels({
         offline={!online}
         busy={looked !== null && isBusy(looked.id)}
         onOpenDetails={enterSource}
+        onHide={onHide}
         onClose={onCloseLook}
         onPresence={setLookUp}
       />

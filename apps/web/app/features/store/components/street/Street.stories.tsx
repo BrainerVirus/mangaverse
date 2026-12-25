@@ -98,18 +98,21 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const next = () => screen.getByRole('button', { name: 'Next shop' });
 const heightOf = (testId: string) => screen.getByTestId(testId).getBoundingClientRect().height;
 
 /** Walking past every state moves nothing under the street. */
 export const EveryState: Story = {
   play: async () => {
     const dock = heightOf('street-dock');
-    for (let step = 1; step < EVERY_STATE.length; step += 1) {
-      await userEvent.click(next());
+    const [first] = within(screen.getByTestId('street-road')).getAllByRole('button');
+    first!.focus();
+    const seen = new Set<string | null>();
+    for (let step = 0; step < EVERY_STATE.length; step += 1) {
+      seen.add(document.activeElement!.textContent);
       await expect(heightOf('street-dock')).toBe(dock);
+      await userEvent.keyboard('{ArrowRight}');
     }
-    await expect(next()).toHaveAttribute('aria-disabled', 'true');
+    await expect(seen.size).toBe(EVERY_STATE.length);
   },
 };
 export const Dark: Story = { globals: { theme: 'dark' } };
@@ -180,6 +183,7 @@ export const QuickLook: Story = {
       offline={false}
       busy={false}
       onOpenDetails={fn()}
+      onHide={fn()}
       onClose={fn()}
       onPresence={fn()}
     />

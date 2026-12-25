@@ -242,6 +242,18 @@ async function reloadWithRefreshUnderWay(page: Page, { state }: Fixture) {
 const store = (page: Page) => page.getByTestId('store-page');
 const details = (page: Page) => page.getByTestId('source-details');
 const review = (page: Page) => page.getByTestId('source-review');
+const row = (page: Page, name: string) =>
+  page.getByRole('link', { name: new RegExp(`^${name}, `) });
+/** A row only opens the details, which have what can be done. */
+async function openRow(page: Page, name: string) {
+  await row(page, name).click();
+  await expect(details(page)).toBeVisible();
+}
+const action = (page: Page, name: string) => details(page).getByRole('button', { name });
+async function reviewKumo(page: Page) {
+  await openRow(page, 'Kumo Scans');
+  await action(page, 'Install Kumo Scans').click();
+}
 
 /** Screenshots for a review by eye, only when a folder is given. */
 async function shot(page: Page, name: string) {
@@ -279,9 +291,15 @@ test('Given the nightly store, a reader finds, installs and updates a source', a
     await expect(page.getByRole('link', { name: /^Faro Comics, .*Paused/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /^Volga Read, .*Desktop only/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /Medianoche/ })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Update the app Nube Toons' })).toBeEnabled();
-    await expect(page.getByRole('button', { name: /(Faro Comics|Volga Read)$/ })).toHaveCount(0);
+    await expect(store(page).locator('[data-source]').getByRole('button')).toHaveCount(0);
     await shot(page, 'list-1440');
+    await openRow(page, 'Nube Toons');
+    await expect(action(page, 'Update the app Nube Toons')).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await openRow(page, 'Volga Read');
+    await expect(details(page).getByRole('button', { name: /Volga Read$/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(details(page)).toBeHidden();
   });
 
   await test.step('search and filters', async () => {
@@ -296,18 +314,18 @@ test('Given the nightly store, a reader finds, installs and updates a source', a
   });
 
   await test.step('details open by link, and Back closes them', async () => {
-    const row = page.getByRole('link', { name: /^Faro Comics/ });
-    await row.focus();
+    const faro = row(page, 'Faro Comics');
+    await faro.focus();
     await page.keyboard.press('Enter');
     await expect(details(page)).toContainText('The site is moving.');
     await expect(page).toHaveURL(/source=faro/);
     await page.goBack();
     await expect(details(page)).toBeHidden();
-    await row.click();
+    await faro.click();
     await expect(details(page)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(details(page)).toBeHidden();
-    await expect(row).toBeFocused();
+    await expect(faro).toBeFocused();
     await expect(page).not.toHaveURL(/source=/);
   });
 
@@ -317,11 +335,13 @@ test('Given the nightly store, a reader finds, installs and updates a source', a
     await expect(review(page)).toBeVisible();
     for (const fact of [
       `${FAMILY}/kumo-1.0.0.json`,
-      'family',
+      'Verified publisher',
+      'family · verified signature',
       '1.0.0',
       'Spanish',
       'kumo.example.org',
       'Violence',
+      'Search',
     ]) {
       await expect(review(page)).toContainText(fact);
     }
@@ -349,13 +369,20 @@ test('Given the nightly store, a reader finds, installs and updates a source', a
       domains: ['kumo.example.org', 'images.example.org'],
     });
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    await page.getByRole('button', { name: 'Review Kumo Scans' }).click({ timeout: 20_000 });
-    await expect(review(page).getByTestId('update-additions')).toContainText('images.example.org');
+    await expect(row(page, 'Kumo Scans')).toHaveAccessibleName(/Update/, { timeout: 20_000 });
+    await openRow(page, 'Kumo Scans');
+    await action(page, 'Review Kumo Scans').click();
+    await expect(review(page).getByTestId('update-additions')).toContainText(
+      'It will connect to a new site.',
+    );
+    await expect(review(page)).toContainText('+ images.example.org');
     await expect(review(page)).toContainText('1.0.0 → 1.1.0');
     await shot(page, 'update-1440');
     await review(page).getByRole('button', { name: 'Update' }).click();
     await expect(review(page)).toBeHidden({ timeout: 20_000 });
-    await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible();
+    await expect(action(page, 'Explore Kumo Scans')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(details(page)).toBeHidden();
   });
 
   await test.step('an update that asks for nothing new is one tap', async () => {
@@ -364,11 +391,13 @@ test('Given the nightly store, a reader finds, installs and updates a source', a
       domains: ['kumo.example.org', 'images.example.org'],
     });
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    await page.getByRole('button', { name: 'Update Kumo Scans' }).click({ timeout: 20_000 });
-    await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect(row(page, 'Kumo Scans')).toHaveAccessibleName(/Update/, { timeout: 20_000 });
+    await openRow(page, 'Kumo Scans');
+    await action(page, 'Update Kumo Scans').click();
+    await expect(action(page, 'Explore Kumo Scans')).toBeVisible({ timeout: 20_000 });
     await expect(review(page)).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(details(page)).toBeHidden();
   });
 
   await test.step('its settings keep their page, and Back returns to the store', async () => {
@@ -384,15 +413,17 @@ test('Given the nightly store, a reader finds, installs and updates a source', a
   await test.step('a server that refuses keeps the saved list, offline too', async () => {
     fixture.state.answer = 'fail';
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible({
-      timeout: 30_000,
-    });
+    await expect(row(page, 'Kumo Scans')).toHaveAccessibleName(/Installed/, { timeout: 30_000 });
     await expect(page.getByText(/429|limit/i)).toHaveCount(0);
     await page.context().setOffline(true);
-    await expect(store(page).getByText(/offline, list from/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Install Librería Tinta' })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeEnabled();
+    await expect(page.getByTestId('store-offline')).toContainText(/list saved today at \d/);
     await shot(page, 'offline-1440');
+    await openRow(page, 'Librería Tinta');
+    await expect(action(page, 'Install Librería Tinta')).toBeDisabled();
+    await shot(page, 'offline-details-1440');
+    await page.keyboard.press('Escape');
+    await openRow(page, 'Kumo Scans');
+    await expect(action(page, 'Explore Kumo Scans')).toBeEnabled();
     await page.context().setOffline(false);
   });
 });
@@ -428,12 +459,13 @@ test('Given a wide window, the store fills it as a street and as a list', async 
     const use = await widthUse(page);
     expect.soft(use.spill, view).toBeLessThanOrEqual(0);
     expect.soft(use.blankRight, view).toBeLessThanOrEqual(56);
-    // The cards themselves, not only the search field above them.
-    const cards = await page
+    // Rows stay readable even on sparse streets (DESIGN.md §6: at most 800px).
+    const widths = await page
       .getByTestId('store-page')
       .locator('[data-source]')
-      .evaluateAll((all) => Math.max(...all.map((card) => card.getBoundingClientRect().right)));
-    expect.soft(1920 - cards, `${view} cards`).toBeLessThanOrEqual(56);
+      .evaluateAll((all) => all.map((item) => Math.round(item.getBoundingClientRect().width)));
+    expect.soft(widths.length, `${view} rows`).toBeGreaterThan(0);
+    expect.soft(Math.max(0, ...widths), `${view} widest row`).toBeLessThanOrEqual(800);
     await shot(page, `${view}-1920`);
   }
 });
@@ -448,7 +480,7 @@ test('Given an open review, a new list never changes what the reader confirms', 
   await isOpen(page);
   const refresh = await reloadWithRefreshUnderWay(page, fixture);
   const old = fixture.state.sources[0]!;
-  await page.getByRole('button', { name: 'Install Kumo Scans' }).click();
+  await reviewKumo(page);
   await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
 
   // The older release stays approved, so only the review itself can refuse it.
@@ -472,11 +504,10 @@ test('Given an open review, a new list never changes what the reader confirms', 
   await expect(facts).toContainText('kumo-1.1.0.json');
   await expect(facts).toContainText('images.example.org');
   await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toHaveCount(0);
   await review(page).getByRole('button', { name: 'Install' }).click();
   await expect(review(page)).toBeHidden({ timeout: 20_000 });
   // What was installed is what was on screen: there is nothing left to update.
-  await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible();
+  await expect(action(page, 'Explore Kumo Scans')).toBeVisible();
 });
 
 test('Given a source withdrawn during its review, it says so until the reader closes it', async ({
@@ -487,22 +518,26 @@ test('Given a source withdrawn during its review, it says so until the reader cl
   await page.goto('/extensions?view=list');
   await isOpen(page);
   const refresh = await reloadWithRefreshUnderWay(page, fixture);
-  await page.getByRole('button', { name: 'Install Kumo Scans' }).click();
+  await reviewKumo(page);
   await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
   fixture.withdraw();
   await refresh.answer();
   await expect(page.locator('[data-source=kumo]')).toHaveCount(0, { timeout: 20_000 });
-  await expect(review(page)).toContainText('Install Kumo Scans');
+  await expect(review(page)).toContainText('Kumo Scans');
   await expect(review(page)).toContainText('not offered right now');
   await expect(review(page).getByRole('button', { name: 'Install' })).toBeDisabled();
   await shot(page, 'review-gone');
   await review(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(review(page)).toBeHidden();
+  // The details of a source that left say so, and close as any other.
+  await expect(details(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(details(page)).toBeHidden();
   await page.getByRole('link', { name: /^Librería Tinta/ }).click();
   await expect(details(page).getByRole('button', { name: /^Install/ })).toBeVisible();
 });
 
-test('Given a review, Back closes it first, from a row and from the details', async ({
+test('Given a review, Back closes it first and gives the details back', async ({
   page,
   noServiceWorker,
 }) => {
@@ -510,15 +545,6 @@ test('Given a review, Back closes it first, from a row and from the details', as
   await page.goto('/library');
   await page.goto('/extensions?view=list');
   await isOpen(page);
-  const install = page.getByRole('button', { name: 'Install Kumo Scans' });
-
-  await install.click();
-  await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
-  await page.goBack();
-  await expect(review(page)).toBeHidden();
-  await expect(page).toHaveURL(/\/extensions(\?|$)/);
-  await expect(install).toBeVisible();
-
   await page.getByRole('link', { name: /^Kumo Scans/ }).click();
   await details(page).getByRole('button', { name: 'Install Kumo Scans' }).click();
   await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
@@ -533,12 +559,15 @@ test('Given a review, Back closes it first, from a row and from the details', as
   await expect(details(page)).toBeHidden();
   await expect(page).toHaveURL(/\/extensions(\?|$)/);
 
-  // A reload drops an open review, and Back then leaves the store at the first try.
-  await install.click();
+  // A reload drops an open review and keeps the details; Back closes them, then leaves the store.
+  await reviewKumo(page);
   await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
   await page.reload();
   await isOpen(page);
   await expect(review(page)).toBeHidden();
+  await expect(details(page)).toBeVisible();
+  await page.goBack();
+  await expect(details(page)).toBeHidden();
   await page.goBack();
   await expect(page).toHaveURL(/\/library/);
 });
@@ -565,7 +594,7 @@ test('Given a source that is ahead of the list, the reader reviews it again', as
     }),
   );
   fixture.state.sources = [{ ...rest, bundleUrl: address }, ...fixture.state.sources.slice(1)];
-  await page.getByRole('button', { name: 'Install Kumo Scans' }).click();
+  await reviewKumo(page);
   await expect(review(page)).toContainText('The list has changed', { timeout: 20_000 });
   await review(page).getByRole('button', { name: 'Review again' }).click();
   await expect(review(page).getByTestId('source-facts')).toContainText('1.1.0');
@@ -581,17 +610,17 @@ test('Given an expired list, an installed source is still from MangaVerse', asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/extensions?view=list');
   await isOpen(page);
-  await page.getByRole('button', { name: 'Install Kumo Scans' }).click();
+  await reviewKumo(page);
   await review(page).getByRole('button', { name: 'Install' }).click();
-  await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible({
-    timeout: 20_000,
-  });
+  await expect(action(page, 'Explore Kumo Scans')).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press('Escape');
+  await expect(details(page)).toBeHidden();
   fixture.state.answer = 'fail';
   await sevenHoursLater(page);
   await page.reload();
-  const row = page.locator('[data-source=kumo]');
-  await expect(row).toContainText('Needs a refresh', { timeout: 30_000 });
-  await expect(row).not.toContainText('Not from');
+  const kumo = page.locator('[data-source=kumo]');
+  await expect(kumo).toContainText('Needs a refresh', { timeout: 30_000 });
+  await expect(kumo).not.toContainText('Not from');
   await shot(page, 'expired-390');
 });
 
@@ -638,7 +667,7 @@ for (const [locale, option, label, tooNew] of [
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/extensions?view=list');
       await isOpen(page);
-      await expect(store(page).getByText(tooNew)).toBeVisible();
+      await expect(store(page).getByText(tooNew).first()).toBeVisible();
       const cut = await page
         .locator('[data-source] a, [data-source] p')
         .evaluateAll((lines) =>
@@ -684,7 +713,9 @@ for (const width of [320, 390, 834]) {
     await shot(page, `details-${width}`);
     await details(page).getByRole('button', { name: 'Install Kumo Scans' }).click();
     await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
-    await expect(review(page).getByRole('button', { name: 'Install' })).toBeInViewport();
+    await expect(review(page).getByRole('button', { name: 'Install' })).toBeInViewport({
+      ratio: 1,
+    });
     await shot(page, `review-${width}`);
   });
 }
@@ -694,6 +725,11 @@ const atShop = (page: Page, name: string) =>
   expect(dock(page).getByRole('heading', { name, exact: true })).toBeVisible();
 const shop = (page: Page, name: RegExp) =>
   page.getByTestId('street-road').getByRole('button', { name });
+/** Walks one shop on with the keyboard, as the street has no buttons for it. */
+const walkOn = async (page: Page) => {
+  const name = (await dock(page).getByRole('heading').textContent())!;
+  await shop(page, new RegExp(`^${name}`)).press('ArrowRight');
+};
 const quickLook = (page: Page) => page.getByTestId('source-quick-look');
 
 /** Every layout shift that no input explains, from the first paint on. */
@@ -728,12 +764,12 @@ for (const width of [320, 390, 834, 1440]) {
     await page.goto('/extensions');
     await isOpen(page);
     await atShop(page, 'MangaDex');
-    await expect(store(page).getByText(/^6 sources/)).toBeVisible();
+    await expect(store(page).getByText(/^6 shops/)).toBeVisible();
     await expectNoSidewaysScroll(page);
     await shot(page, `street-${width}`);
 
     const top = await dock(page).evaluate((element) => element.getBoundingClientRect());
-    await dock(page).getByRole('button', { name: 'Next shop' }).click();
+    await walkOn(page);
     await expect(dock(page).getByRole('heading', { name: 'MangaDex' })).toBeHidden();
     // The reader's own scroll, with no button.
     const road = page.getByTestId('street-road');
@@ -779,6 +815,22 @@ test('Given the street, the keyboard does all of it and Back returns to the shop
   await page.keyboard.press('Escape');
   await expect(quickLook(page)).toBeHidden();
   await expect(shop(page, /^Kumo Scans/)).toBeFocused();
+
+  // A source the reader does not want leaves the store, with a way back at once and one for later.
+  await page.keyboard.press('Space');
+  await quickLook(page).getByRole('button', { name: 'Do not show in the store' }).click();
+  await expect(shop(page, /^Kumo Scans/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(shop(page, /^Kumo Scans/)).toHaveCount(1);
+  await shop(page, /^Kumo Scans/).click({ button: 'right' });
+  await quickLook(page).getByRole('button', { name: 'Do not show in the store' }).click();
+  await expect(page.locator('[data-source=kumo]')).toHaveCount(0);
+  await page.reload();
+  await isOpen(page);
+  await expect(page.locator('[data-source=kumo]')).toHaveCount(0);
+  await store(page).getByRole('button', { name: 'Show 1 hidden' }).click();
+  await expect(page.locator('[data-source=kumo]')).toHaveCount(1);
+  await shop(page, /^Kumo Scans/).focus();
 
   await page.keyboard.press('Enter');
   await expect(details(page)).toBeVisible();
@@ -928,9 +980,7 @@ test.describe('on a short phone', () => {
       for (const name of ['MangaDex', 'Faro Comics', 'Nube Toons', 'Volga Read']) {
         while (!(await dock(page).getByRole('heading', { name, exact: true }).isVisible())) {
           const before = await dock(page).getByRole('heading').textContent();
-          await dock(page)
-            .getByRole('button', { name: 'Next shop' })
-            .evaluate((button: HTMLElement) => button.click());
+          await walkOn(page);
           await expect(dock(page).getByRole('heading')).not.toHaveText(before!);
         }
         expect(await hiddenByTheBar(page), name).toEqual([]);
@@ -957,15 +1007,14 @@ test.describe('on a short phone', () => {
 
       const scene = await boxOf(page, 'street-road');
       await page.context().setOffline(true);
-      await expect(store(page).getByText(/^Offline, list from/)).toBeVisible();
+      const notice = page.getByTestId('store-offline');
+      await expect(notice).toContainText('You see the list saved today');
       expect(await boxOf(page, 'street-dock')).toEqual(box);
       expect(await boxOf(page, 'street-road')).toEqual(scene);
       expect(await hiddenByTheBar(page)).toEqual([]);
       // The whole note is read, on the narrowest phone too.
       expect(
-        await store(page)
-          .getByText(/^Offline, list from/)
-          .evaluate((note) => note.scrollHeight - note.clientHeight),
+        await notice.evaluate((note) => note.scrollHeight - note.clientHeight),
       ).toBeLessThanOrEqual(1);
       await shot(page, `short-${size}-offline`);
       await page.context().setOffline(false);
@@ -997,7 +1046,7 @@ test.describe('on a short phone', () => {
       }
       const strip = page.locator('[data-app-notices]').getByRole('button', { name: 'Not now' });
       await expect(strip).toBeVisible();
-      await dock(page).getByRole('button', { name: 'Next shop' }).click();
+      await walkOn(page);
       await atShop(page, 'Faro Comics');
       expect(await hiddenByTheBar(page)).toEqual([]);
       await shot(page, `strip-${width}x${height}`);
@@ -1029,20 +1078,33 @@ for (const width of [1100, 1440]) {
     await expect(details(page).locator(':focus')).toHaveCount(1);
     await expect(details(page)).toBeInViewport({ ratio: 1 });
 
-    // Nothing of the street is under the panel.
+    // No shop is under the panel, and the dock's buttons, which are, have their twins in it.
     const edge = (await details(page).boundingBox())!.x;
-    for (const testId of ['street-road', 'street-dock']) {
-      const { x, width: across } = (await page.getByTestId(testId).boundingBox())!;
-      expect(x + across, testId).toBeLessThanOrEqual(edge);
-    }
+    const { x, width: across } = (await page.getByTestId('street-road').boundingBox())!;
+    expect(x + across).toBeLessThanOrEqual(edge);
+    await expect(dock(page).locator('[inert]').getByRole('button')).not.toHaveCount(0);
+    // Header buttons covered by the docked details stay unfocusable.
+    await expect(
+      store(page)
+        .locator('[data-page-header] [inert]')
+        .getByRole('link', { name: 'Find a source' }),
+    ).toHaveCount(1);
+    // Offline notice stops before the docked details panel instead of slipping underneath it.
+    await page.context().setOffline(true);
+    const offline = page.getByTestId('store-offline');
+    await expect(offline).toBeVisible();
+    const offlineBox = (await offline.boundingBox())!;
+    expect(offlineBox.x + offlineBox.width).toBeLessThanOrEqual(edge);
+    await page.context().setOffline(false);
     // Nor is anything of the narrower page cut.
-    const note = store(page).getByText(/^6 sources/);
+    const note = store(page).getByText(/^6 shops/);
     expect(await note.evaluate((line) => line.scrollHeight - line.clientHeight)).toBeLessThan(2);
     await shot(page, `docked-details-${width}`);
 
     // Walking keeps them open; another shop takes their place, and Back still closes them.
-    await dock(page).getByRole('button', { name: 'Next shop' }).click();
-    await dock(page).getByRole('button', { name: 'Next shop' }).click();
+    await shop(page, /^Faro Comics/).focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
     await atShop(page, 'Kumo Scans');
     await expect(details(page)).toContainText('Everything about kumo.');
     await shop(page, /^Kumo Scans/).focus();
@@ -1055,9 +1117,9 @@ for (const width of [1100, 1440]) {
     await page.getByRole('link', { name: /^Kumo Scans/ }).click();
     await expect(details(page)).toContainText('Everything about kumo.');
 
-    // A review from the street takes the screen alone and gives the details back.
+    // A review takes the screen alone and gives the details back.
     await atShop(page, 'Kumo Scans');
-    await dock(page).getByRole('button', { name: 'Install Kumo Scans' }).click();
+    await action(page, 'Install Kumo Scans').click();
     await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
     await expect(details(page)).toBeHidden();
     await page.goBack();
@@ -1132,17 +1194,16 @@ for (const [option, locale, arches] of [
     // Its own street, English and the rest.
     await expect(page.getByTestId('street-road').getByRole('list')).toHaveCount(arches);
     const title = dock(page).getByRole('heading');
-    const steps = dock(page).getByRole('button').filter({ hasNotText: /./ });
     const seen: string[] = [];
-    for (;;) {
+    while (seen.length < 6) {
       const name = (await title.textContent())!;
       await expect.poll(() => centredShop(page)).toBe(name);
       // It stays so: nothing that arrives later moves one without the other.
       await page.waitForTimeout(300);
       expect(await centredShop(page)).toBe(await title.textContent());
       seen.push(name);
-      if ((await steps.last().getAttribute('aria-disabled')) === 'true') break;
-      await steps.last().click();
+      if (seen.length === 6) break;
+      await walkOn(page);
       await expect(title).not.toHaveText(name);
     }
     expect(new Set(seen).size).toBe(6);
@@ -1162,16 +1223,14 @@ for (const [option, locale] of [
     const fixture = await openFixtureStore(page);
     await page.goto('/extensions?view=list');
     await isOpen(page);
-    await page.getByRole('button', { name: 'Install Kumo Scans' }).click();
+    await reviewKumo(page);
     await review(page).getByRole('button', { name: 'Install' }).click();
-    await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect(action(page, 'Explore Kumo Scans')).toBeVisible({ timeout: 20_000 });
+    await page.keyboard.press('Escape');
+    await expect(details(page)).toBeHidden();
     await fixture.publish({ version: '1.1.0', domains: ['kumo.example.org', 'more.example.org'] });
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Review Kumo Scans' })).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect(row(page, 'Kumo Scans')).toHaveAccessibleName(/Update/, { timeout: 20_000 });
     if (locale !== 'en') await speak(page, option, locale);
     await page.goto('/extensions');
     await isOpen(page);
@@ -1179,7 +1238,7 @@ for (const [option, locale] of [
     const titleTops: Record<number, number> = {};
     for (const connection of ['online', 'offline']) {
       await page.context().setOffline(connection === 'offline');
-      if (connection === 'offline') await expect(header).toContainText(/(offline|hors ligne).*\d/i);
+      if (connection === 'offline') await expect(page.getByTestId('store-offline')).toBeVisible();
       for (const width of [320, 360, 390]) {
         await page.setViewportSize({ width, height: 700 });
         await expect(header.getByRole('button')).toHaveAccessibleName(/^1 /);
@@ -1226,7 +1285,7 @@ test('Given reduced motion, the street arrives at once and the far roofs stay st
   const road = page.getByTestId('street-road');
   const before = await road.evaluate((element) => element.scrollLeft);
   const positions = await page
-    .getByRole('button', { name: 'More languages 3' })
+    .getByRole('button', { name: 'Others 3' })
     .evaluate((button: HTMLElement) => {
       button.click();
       const element = document.querySelector('[data-testid=street-road]')!;
