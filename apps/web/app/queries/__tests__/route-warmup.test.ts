@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   bound: true,
   fetchAppSettings: vi.fn<() => Promise<{ settings: { explicitContent: boolean } }>>(),
   fetchDiscoverProviders: vi.fn<() => Promise<unknown>>(),
+  loadDiscoverHomeSourcePrefs:
+    vi.fn<() => Promise<{ homeProviderId: string | null; promptSeen: boolean }>>(),
   fetchProviderSectionPreview:
     vi.fn<
       (
@@ -30,6 +32,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../lib/provider-registry.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getBindingForMangaId: () => (mocks.bound ? {} : null),
+}));
+vi.mock('@/features/search', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  loadDiscoverHomeSourcePrefs: mocks.loadDiscoverHomeSourcePrefs,
 }));
 vi.mock('@/features/settings', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -102,6 +108,10 @@ beforeEach(() => {
   mocks.bound = true;
   mocks.fetchAppSettings.mockResolvedValue({ settings: { explicitContent: false } });
   mocks.fetchDiscoverProviders.mockResolvedValue(providers);
+  mocks.loadDiscoverHomeSourcePrefs.mockResolvedValue({
+    homeProviderId: null,
+    promptSeen: false,
+  });
   mocks.fetchProviderSectionPreview.mockResolvedValue({ results: [] });
   mocks.fetchMangaDetail.mockResolvedValue(null);
   mocks.hasMangaRefreshJob.mockResolvedValue(false);
@@ -129,8 +139,19 @@ describe('the Discover loader warm-up', () => {
     expect(keys).toEqual([
       settingsQueryKeys.app(),
       discoverQueryKeys.providers(),
+      discoverQueryKeys.homeSource(),
       discoverQueryKeys.preview('mangadex', 'latest', true),
     ]);
+  });
+
+  it('Given a saved home source and no provider in the URL, Then the home source’s previews are warmed', async () => {
+    mocks.loadDiscoverHomeSourcePrefs.mockResolvedValue({
+      homeProviderId: 'other',
+      promptSeen: true,
+    });
+    await warmDiscover(client, db, {});
+    expect(mocks.fetchProviderSectionPreview).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchProviderSectionPreview.mock.calls[0]?.slice(1, 3)).toEqual(['other', 'new']);
   });
 
   it('Given a provider tab in the URL, Then that provider’s previews are warmed', async () => {

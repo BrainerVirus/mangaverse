@@ -111,4 +111,38 @@ describe('DockPicker', () => {
     await waitFor(() => expect(onSelect).toHaveBeenCalledOnce());
     expect(onValueChange).not.toHaveBeenCalled();
   });
+
+  it('Given defaultOption, Then a house toggle sits left of each option and marks home without switching or closing', () => {
+    const onSetDefault = vi.fn<(value: string) => void>();
+    const { list, onValueChange } = renderPicker({
+      defaultOption: {
+        value: 'MangaDex',
+        onSelect: onSetDefault,
+        label: (option, isDefault) =>
+          isDefault ? `${option.label} is home` : `Set ${option.label} as home`,
+      },
+    });
+    const home = list.getByRole('button', { name: 'MangaDex is home' });
+    const other = list.getByRole('button', { name: 'Set Señal as home' });
+    expect(home).toHaveAttribute('aria-pressed', 'true');
+    expect(home.querySelector('svg')).toHaveClass('fill-current');
+    expect(other).toHaveAttribute('aria-pressed', 'false');
+    expect(other.querySelector('svg')).not.toHaveClass('fill-current');
+    // The house button precedes the source button in the same row.
+    expect(home.nextElementSibling).toBe(list.getByRole('button', { name: 'MangaDex' }));
+
+    fireEvent.click(other);
+    expect(onSetDefault).toHaveBeenCalledExactlyOnceWith('Señal');
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Source' })).toBeInTheDocument();
+  });
+
+  it('keeps the open wisp behind the list panel so it never crosses over rows', () => {
+    renderPicker();
+    const dialog = screen.getByRole('dialog', { name: 'Source' });
+    const wisp = dialog.querySelector('svg[data-wisp="open"]');
+    const panel = dialog.querySelector('[data-dock-panel]');
+    expect(wisp).toHaveClass('-z-10');
+    expect(wisp?.compareDocumentPosition(panel!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
 });

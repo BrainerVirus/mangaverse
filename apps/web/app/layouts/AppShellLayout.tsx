@@ -6,6 +6,7 @@ import { TabletRail } from '../components/shell/TabletRail.js';
 import { MobileBottomNav } from '../components/shell/MobileBottomNav.js';
 import { AnimatedRouteOutlet } from '../components/shell/AnimatedRouteOutlet.js';
 import { AppNotices } from '../components/AppNotices.js';
+import { HomeSourcePromptHost } from '../components/HomeSourcePromptHost.js';
 import { AmbientBackdrop, PageHeaderAccessoryProvider } from '@app/design-system';
 import {
   ConnectivityAnnouncer,
@@ -58,6 +59,7 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
         </PageHeaderAccessoryProvider>
       </main>
       <ConnectivityAnnouncer />
+      <HomeSourcePromptHost />
       <MobileBottomNav />
     </div>
   );

@@ -966,6 +966,86 @@ describe('DiscoverPage failure surfaces', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it('Given an expanded section, Then the round chevron back sits beside the section title and the parent Discover heading is removed (#902)', () => {
+    const onBack = vi.fn<() => void>();
+    renderPage({
+      expandedSection: { providerId: 'p', sectionId: 'latest' },
+      expandedSectionState: {
+        title: 'Latest',
+        results: [MANGA],
+        isLoading: false,
+        isFetchingNextPage: false,
+        hasNextPage: false,
+      },
+      onBackFromSection: onBack,
+    });
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Latest' });
+    const back = screen.getByRole('button', { name: 'Back to discover' });
+    expect(back).toHaveAttribute('data-page-back');
+    expect(back).toHaveClass('size-11', 'rounded-full');
+    expect(back.parentElement).toContainElement(heading);
+    expect(screen.queryByRole('heading', { name: 'Discover' })).toBeNull();
+    expect(
+      screen.queryByText('Browse trending, popular, latest and more from your enabled providers.'),
+    ).toBeNull();
+
+    fireEvent.click(back);
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given two or more providers, Then the source pill offers a house toggle left of each source to set home (#903)', () => {
+    const onSetHomeProvider = vi.fn<(providerId: string) => void>();
+    const onSelectProvider = vi.fn<(providerId: string) => void>();
+    renderPage({
+      data: {
+        providers: [
+          {
+            providerId: 'mangadex',
+            providerName: 'MangaDex',
+            sections: [
+              {
+                id: 'latest',
+                title: 'Latest',
+                capability: 'discovery.latest',
+                status: 'ok',
+                results: [MANGA],
+              },
+            ],
+          },
+          {
+            providerId: 'asura',
+            providerName: 'Asura Scans',
+            sections: [
+              {
+                id: 'latest',
+                title: 'Latest',
+                capability: 'discovery.latest',
+                status: 'ok',
+                results: [MANGA],
+              },
+            ],
+          },
+        ],
+      },
+      selectedProviderId: 'mangadex',
+      homeProviderId: 'mangadex',
+      onSelectProvider,
+      onSetHomeProvider,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Source: MangaDex' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Source' }));
+    const home = dialog.getByRole('button', { name: 'MangaDex is your home source' });
+    const setAsura = dialog.getByRole('button', { name: 'Set Asura Scans as home source' });
+    expect(home).toHaveAttribute('aria-pressed', 'true');
+    expect(setAsura).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(setAsura);
+    expect(onSetHomeProvider).toHaveBeenCalledExactlyOnceWith('asura');
+    expect(onSelectProvider).not.toHaveBeenCalled();
+  });
+
   it('Given a failed next page, Then loaded results stay and load-more Retry is offered', () => {
     const onRetry = vi.fn<() => void>();
     renderPage({

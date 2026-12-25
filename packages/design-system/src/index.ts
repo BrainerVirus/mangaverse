@@ -157,7 +157,11 @@ export type { GlassProfileInput } from './lib/glass-profile.js';
 
 export { PageContainer } from './components/page-container.js';
 export { PageColumn, PageColumns } from './components/page-columns.js';
-export { PageHeader, PageHeaderAccessoryProvider } from './components/page-header.js';
+export {
+  PageHeader,
+  PageHeaderAccessoryProvider,
+  PageHeaderBackProvider,
+} from './components/page-header.js';
 
 export { EmptyState } from './components/empty-state.js';
 export { DividedList, DividedRow } from './components/divided-list.js';
@@ -194,7 +198,7 @@ export { ThemePreview } from './components/theme-preview.js';
 
 export type { PageContainerProps } from './components/page-container.js';
 export type { PageColumnsProps } from './components/page-columns.js';
-export type { PageHeaderProps } from './components/page-header.js';
+export type { PageHeaderBack, PageHeaderProps } from './components/page-header.js';
 export type { EmptyStateProps, EmptyStateType } from './components/empty-state.js';
 export type { DividedListProps, DividedRowProps } from './components/divided-list.js';
 export type { EmptyNoteProps } from './components/empty-note.js';
@@ -282,6 +286,7 @@ export {
 } from './components/ui/popover.js';
 export {
   DockPicker,
+  type DockPickerDefault,
   type DockPickerLabels,
   type DockPickerOption,
   type DockPickerProps,

@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { Badge } from './ui/badge.js';
-import { Button } from './ui/button.js';
+import { buttonSizes, buttonVariants } from './ui/button-variants.js';
 import { cn } from '../lib/cn.js';
 
 const PageHeaderAccessoryContext = React.createContext<React.ReactNode>(null);
@@ -20,6 +20,31 @@ export function PageHeaderAccessoryProvider({
   return <PageHeaderAccessoryContext value={value}>{children}</PageHeaderAccessoryContext>;
 }
 
+/** Back control placed on the title's own line for sub-pages reached from a parent hub or list. */
+export interface PageHeaderBack {
+  readonly label: string;
+  readonly onClick: () => void;
+  /** Visibility override, such as hiding the back button when a split parent rail is on screen. */
+  readonly className?: string;
+}
+
+const PageHeaderBackContext = React.createContext<PageHeaderBack | undefined>(undefined);
+
+/**
+ * Supplies a sub-page back button to the child route's own `PageHeader`, so a parent shell
+ * (such as Settings on a phone) places the round back control on the child's title line instead
+ * of stacking a separate link above it. An explicit `back` prop on `PageHeader` wins.
+ */
+export function PageHeaderBackProvider({
+  value,
+  children,
+}: {
+  readonly value: PageHeaderBack | undefined;
+  readonly children: React.ReactNode;
+}) {
+  return <PageHeaderBackContext value={value}>{children}</PageHeaderBackContext>;
+}
+
 export interface PageHeaderProps {
   title: string;
   description?: string;
@@ -30,8 +55,8 @@ export interface PageHeaderProps {
    * pushes nothing down. Pass the longest text it should hold, such as "888 results".
    */
   countReserve?: string;
-  /** A back control above the title, for the detail pages that are reached from a list. */
-  back?: { label: string; onClick: () => void };
+  /** A round chevron back control on the title's own line, for sub-pages reached from a list. */
+  back?: PageHeaderBack;
   /** Badges or other status rows that belong under the description, inside the title column. */
   meta?: React.ReactNode;
   actions?: React.ReactNode;
@@ -74,6 +99,7 @@ function ArtHeader({ title, actions, className }: PageHeaderProps) {
 }
 
 interface TitleRowProps {
+  readonly back: PageHeaderBack | undefined;
   readonly title: PageHeaderProps['title'];
   readonly count: PageHeaderProps['count'];
   readonly countLabel: PageHeaderProps['countLabel'];
@@ -101,7 +127,7 @@ function titleClassName({
   );
 }
 
-function TitleRow({ title, count, countLabel, countReserve, titleActions }: TitleRowProps) {
+function TitleRow({ back, title, count, countLabel, countReserve, titleActions }: TitleRowProps) {
   const accessory = React.use(PageHeaderAccessoryContext);
   const badge =
     count !== undefined ? (
@@ -116,9 +142,12 @@ function TitleRow({ title, count, countLabel, countReserve, titleActions }: Titl
         {count} {countLabel ?? (count === 1 ? 'item' : 'items')}
       </Badge>
     ) : null;
-  return (
+  const headingRow = (
     <div
-      className={cn('flex items-center', titleActions === undefined ? 'flex-wrap gap-3' : 'gap-2')}
+      className={cn(
+        'flex min-w-0 flex-1 items-center',
+        titleActions === undefined ? 'flex-wrap gap-3' : 'gap-2',
+      )}
     >
       <h1 className={cn(titleClassName({ title, count, countReserve, titleActions }))}>{title}</h1>
       {countReserve === undefined ? (
@@ -143,6 +172,26 @@ function TitleRow({ title, count, countLabel, countReserve, titleActions }: Titl
       )}
     </div>
   );
+  if (back === undefined) return headingRow;
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <button
+        type="button"
+        data-page-back=""
+        className={cn(
+          buttonVariants.secondary,
+          buttonSizes.title,
+          'shrink-0 rounded-full',
+          back.className,
+        )}
+        onClick={back.onClick}
+      >
+        <ChevronLeft aria-hidden="true" className="rtl:-scale-x-100" />
+        <span className="sr-only">{back.label}</span>
+      </button>
+      {headingRow}
+    </div>
+  );
 }
 
 export function PageHeader(props: PageHeaderProps) {
@@ -160,6 +209,8 @@ export function PageHeader(props: PageHeaderProps) {
     inline = false,
     className,
   } = props;
+  const contextBack = React.use(PageHeaderBackContext);
+  const resolvedBack = back ?? contextBack;
   if (overArt) return <ArtHeader {...props} />;
   if (inline) {
     return (
@@ -182,19 +233,8 @@ export function PageHeader(props: PageHeaderProps) {
     <div data-page-header className={cn('@container', className)}>
       <div className="flex flex-col gap-3 @xl:flex-row @xl:flex-wrap @xl:items-end @xl:justify-between">
         <div className={cn('flex min-w-0 flex-col gap-2', titleActions !== undefined && 'w-full')}>
-          {back ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="-ms-2 w-fit"
-              onClick={back.onClick}
-            >
-              <ArrowLeft aria-hidden />
-              {back.label}
-            </Button>
-          ) : null}
           <TitleRow
+            back={resolvedBack}
             title={title}
             count={count}
             countLabel={countLabel}

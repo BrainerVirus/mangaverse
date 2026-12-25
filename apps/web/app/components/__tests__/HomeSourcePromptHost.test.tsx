@@ -1,0 +1,150 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { activateLocale } from '@/i18n/runtime';
+
+const mocks = vi.hoisted(() => ({
+  db: { id: 'db' } as unknown,
+  dbStatus: 'ready' as string,
+  pathname: '/extensions',
+  search: {} as Record<string, unknown>,
+  providers: [] as { providerId: string; providerName: string }[],
+  prefs: { homeProviderId: null as string | null, promptSeen: false },
+  saveHome:
+    vi.fn<
+      (db: unknown, providerId: string) => Promise<{ homeProviderId: string; promptSeen: boolean }>
+    >(),
+  dismissPrompt:
+    vi.fn<
+      (
+        db: unknown,
+        current: string | null,
+      ) => Promise<{ homeProviderId: string | null; promptSeen: boolean }>
+    >(),
+  flushLocalDb: vi.fn<() => Promise<void>>(),
+}));
+
+vi.mock('@tanstack/react-router', () => ({
+  useLocation: ({
+    select,
+  }: {
+    select: (loc: { pathname: string; search: Record<string, unknown> }) => unknown;
+  }) => select({ pathname: mocks.pathname, search: mocks.search }),
+}));
+
+vi.mock('../../providers/local-db-provider.js', () => ({
+  useLocalDb: () => mocks.db,
+  useLocalDbStatus: () => mocks.dbStatus,
+}));
+
+vi.mock('../../lib/local-db.js', () => ({
+  flushLocalDb: () => mocks.flushLocalDb(),
+}));
+
+vi.mock('../../queries/discover-query-options.js', () => ({
+  discoverProvidersQueryOptions: () => ({
+    queryKey: ['discover', 'providers'],
+    queryFn: async () => mocks.providers,
+  }),
+  discoverHomeSourceQueryOptions: () => ({
+    queryKey: ['discover', 'home-source'],
+    queryFn: async () => mocks.prefs,
+  }),
+}));
+
+vi.mock('@/features/search', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    saveDiscoverHomeSource: (db: unknown, providerId: string) => mocks.saveHome(db, providerId),
+    dismissDiscoverHomeSourcePrompt: (db: unknown, current: string | null) =>
+      mocks.dismissPrompt(db, current),
+  };
+});
+
+import { HomeSourcePromptHost } from '../HomeSourcePromptHost.js';
+
+function renderHost() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        <HomeSourcePromptHost />
+      </QueryClientProvider>,
+    ),
+  };
+}
+
+beforeEach(async () => {
+  await activateLocale('en');
+  vi.clearAllMocks();
+  mocks.db = { id: 'db' };
+  mocks.dbStatus = 'ready';
+  mocks.pathname = '/extensions';
+  mocks.search = {};
+  mocks.providers = [
+    { providerId: 'mangadex', providerName: 'MangaDex' },
+    { providerId: 'asura', providerName: 'Asura Scans' },
+  ];
+  mocks.prefs = { homeProviderId: null, promptSeen: false };
+  mocks.saveHome.mockImplementation(async (_db, providerId) => {
+    mocks.prefs = { homeProviderId: providerId, promptSeen: true };
+    return { homeProviderId: providerId, promptSeen: true };
+  });
+  mocks.dismissPrompt.mockImplementation(async (_db, current) => {
+    mocks.prefs = { homeProviderId: current, promptSeen: true };
+    return { homeProviderId: current, promptSeen: true };
+  });
+  mocks.flushLocalDb.mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('HomeSourcePromptHost', () => {
+  it('stays closed when fewer than two sources exist', async () => {
+    mocks.providers = [{ providerId: 'mangadex', providerName: 'MangaDex' }];
+    renderHost();
+    await waitFor(() => expect(screen.queryByTestId('home-source-sheet')).toBeNull());
+    expect(mocks.saveHome).not.toHaveBeenCalled();
+    expect(mocks.dismissPrompt).not.toHaveBeenCalled();
+  });
+
+  it('opens once when two sources exist and saves the chosen source as home', async () => {
+    renderHost();
+    const sheet = await screen.findByTestId('home-source-sheet');
+    expect(sheet).toHaveTextContent('Which one is home?');
+    expect(sheet).toHaveTextContent('MangaDex');
+    expect(sheet).toHaveTextContent('Current');
+    expect(sheet).toHaveTextContent('Asura Scans');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Asura Scans' }));
+    await waitFor(() => expect(screen.queryByTestId('home-source-sheet')).toBeNull());
+    expect(mocks.saveHome).toHaveBeenCalledWith(mocks.db, 'asura');
+    expect(mocks.flushLocalDb).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips cleanly keeping the current source as home and never asks again', async () => {
+    renderHost();
+    await screen.findByTestId('home-source-sheet');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    await waitFor(() => expect(screen.queryByTestId('home-source-sheet')).toBeNull());
+    expect(mocks.dismissPrompt).toHaveBeenCalledWith(mocks.db, 'mangadex');
+    expect(mocks.flushLocalDb).toHaveBeenCalledTimes(1);
+  });
+
+  it('never opens once promptSeen is already true', async () => {
+    mocks.prefs = { homeProviderId: 'mangadex', promptSeen: true };
+    renderHost();
+    await waitFor(() => expect(screen.queryByTestId('home-source-sheet')).toBeNull());
+  });
+});

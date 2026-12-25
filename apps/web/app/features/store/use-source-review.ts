@@ -14,7 +14,7 @@ import { useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import type { LocalDataHandle } from '@/data/local-data-handle';
-import { searchQueryKeys } from '@/features/search';
+import { discoverQueryKeys, searchQueryKeys } from '@/features/search';
 import { installFirstPartyProviders } from '@/lib/first-party-providers.js';
 import { flushLocalDb } from '@/lib/local-db.js';
 import { createUserInitiatedFetch } from '@/lib/provider-fetch.js';
@@ -178,6 +178,7 @@ export function useSourceReview(store: Store, entry: ReviewEntry) {
   const installed = ({ name, mode }: ReviewTarget) => {
     void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
     void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
+    void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.providers() });
     notify.success(
       mode === 'install'
         ? t({ id: 'store.toast.installed', message: `${name} is installed` })

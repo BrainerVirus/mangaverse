@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, ChevronDown, Plus, Search } from 'lucide-react';
+import { Check, ChevronDown, House, Plus, Search } from 'lucide-react';
 import {
   Dialog as UiSdkDialog,
   DialogBackdrop as UiSdkDialogBackdrop,
@@ -30,11 +30,20 @@ export interface DockPickerLabels {
   readonly empty: string;
 }
 
+/** Optional house toggle left of each option to mark which one opens by default. */
+export interface DockPickerDefault {
+  readonly value: string | null;
+  readonly onSelect: (value: string) => void;
+  readonly label: (option: DockPickerOption, isDefault: boolean) => string;
+}
+
 export interface DockPickerProps {
   readonly value: string;
   readonly options: readonly DockPickerOption[];
   readonly onValueChange: (value: string) => void;
   readonly labels: DockPickerLabels;
+  /** Marks one option as the default/home choice via a house toggle left of each row. */
+  readonly defaultOption?: DockPickerDefault | undefined;
   /** A last row that leads elsewhere, such as "More in the store". It stays in view. */
   readonly action?: { readonly label: string; readonly onSelect: () => void } | undefined;
   readonly className?: string;
@@ -108,8 +117,11 @@ function wispPath(shape: WispShape, width: number, height: number) {
       spark: [width + 2, 20] as const,
     };
   }
+  // Sweep from the pill's start edge cleanly outside the panel's left and top edges so the light
+  // frames the open list without crossing over its rows at any height.
+  const panelHeight = Math.max(52, height - 58);
   return {
-    line: `M57 ${height - 36} C-15 ${height - 100} -25 27 35 -15 S${width - 115} -43 ${width - 15} -7`,
+    line: `M55 ${height - 24} C12 ${height - 18} -16 ${panelHeight + 18} -16 ${Math.max(0, panelHeight - 14)} C-16 ${Math.round(panelHeight * 0.45)} -24 -18 18 -20 S${width - 95} -40 ${width - 15} -7`,
     spark: [width - 15, -7] as const,
   };
 }
@@ -147,7 +159,10 @@ function Wisp({ shape }: { readonly shape: WispShape }) {
       ref={ref}
       aria-hidden="true"
       data-wisp={shape}
-      className="pointer-events-none absolute inset-0 size-full overflow-visible"
+      className={cn(
+        'pointer-events-none absolute inset-0 size-full overflow-visible',
+        shape === 'open' && '-z-10',
+      )}
     >
       <defs>
         <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
@@ -211,6 +226,9 @@ function PillFace({ label }: { readonly label: string }) {
 const ROW =
   'flex min-h-13 w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-start type-dock-row transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset';
 
+const HOME_BUTTON =
+  'ms-1 grid size-11 shrink-0 cursor-pointer place-items-center rounded-badge transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset';
+
 /** Up and Down walk the options (and the field under them); Tab still visits every control. */
 function walkOptions(event: React.KeyboardEvent<HTMLElement>): void {
   if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
@@ -227,10 +245,11 @@ function DockList({
   value,
   options,
   labels,
+  defaultOption,
   action,
   onPick,
   onAction,
-}: Pick<DockPickerProps, 'value' | 'options' | 'labels' | 'action'> & {
+}: Pick<DockPickerProps, 'value' | 'options' | 'labels' | 'defaultOption' | 'action'> & {
   readonly onPick: (value: string) => void;
   readonly onAction: () => void;
 }) {
@@ -256,13 +275,39 @@ function DockList({
       >
         {matches.map((option) => {
           const current = option.value === value;
+          const isDefault = defaultOption !== undefined && option.value === defaultOption.value;
           return (
-            <li key={option.value}>
+            <li
+              key={option.value}
+              className={cn(defaultOption !== undefined && 'flex items-center')}
+            >
+              {defaultOption === undefined ? null : (
+                <button
+                  type="button"
+                  data-dock-default={option.value}
+                  aria-pressed={isDefault}
+                  aria-label={defaultOption.label(option, isDefault)}
+                  className={cn(
+                    HOME_BUTTON,
+                    isDefault ? 'text-accent-text' : 'text-muted-foreground',
+                  )}
+                  onClick={() => defaultOption.onSelect(option.value)}
+                >
+                  <House
+                    aria-hidden="true"
+                    className={cn('size-4.5', isDefault && 'fill-current')}
+                  />
+                </button>
+              )}
               <button
                 type="button"
                 data-dock-option={option.value}
                 aria-current={current ? 'true' : undefined}
-                className={cn(ROW, option === first && 'bg-muted')}
+                className={cn(
+                  ROW,
+                  defaultOption !== undefined && 'min-w-0 flex-1 ps-1.5',
+                  option === first && 'bg-muted',
+                )}
                 onClick={() => onPick(option.value)}
               >
                 <Initial label={option.label} current={current} />
@@ -334,6 +379,7 @@ export function DockPicker({
   options,
   onValueChange,
   labels,
+  defaultOption,
   action,
   className,
 }: DockPickerProps) {
@@ -380,10 +426,12 @@ export function DockPicker({
         className="dock-layer group/dock z-50"
       >
         <UiSdkDialogTitle className="sr-only">{labels.name}</UiSdkDialogTitle>
+        <Wisp shape="open" />
         <DockList
           value={value}
           options={options}
           labels={labels}
+          defaultOption={defaultOption}
           action={action}
           onPick={(next) => {
             setOpen(false);
@@ -401,7 +449,6 @@ export function DockPicker({
         >
           <PillFace label={label} />
         </UiSdkDialogClose>
-        <Wisp shape="open" />
       </UiSdkDialogContent>
     </UiSdkDialog>
   );

@@ -3,6 +3,7 @@ import { createLazyFileRoute, useNavigate, useRouter } from '@tanstack/react-rou
 import {
   hashKey,
   useInfiniteQuery,
+  useMutation,
   useQueries,
   useQuery,
   useQueryClient,
@@ -24,9 +25,12 @@ import {
   DiscoverPage,
   classifySessionFailure,
   discoverQueryKeys,
+  resolveHomeProviderId,
+  saveDiscoverHomeSource,
   useProviderAccount,
   useProviderSessionPrompt,
   type DiscoverExpandedSectionState,
+  type DiscoverHomeSourcePrefs,
   type DiscoverPageData,
   type DiscoverPageFailure,
   type DiscoverSection,
@@ -52,6 +56,7 @@ import {
   PROVIDER_SECTION_PAGE_SIZE,
 } from '../queries/provider-discover.js';
 import {
+  discoverHomeSourceQueryOptions,
   discoverPreviewQueryOptions,
   discoverProvidersQueryOptions,
   discoverSettingsQueryOptions,
@@ -69,6 +74,7 @@ import { loadedChaptersQueryOptions } from '../queries/loaded-chapters.js';
 import { useStartReading } from '../queries/use-start-reading.js';
 import type { DiscoverProviderDescriptor } from '../queries/provider-discover.js';
 import { largeCoverUrl } from '../lib/large-cover-url.js';
+import { flushLocalDb } from '../lib/local-db.js';
 import { getProviderBinding } from '../lib/provider-registry.js';
 import { goBackIfMarked, readerSessionState } from '../lib/navigation-history.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
@@ -577,10 +583,23 @@ function useDiscoverSources(
     enabled: dbReady && providerEnabled,
   });
 
+  const homeSourceQuery = useQuery({
+    ...discoverHomeSourceQueryOptions(db!),
+    enabled: dbReady,
+  });
+
   const providers = providerEnabled ? (providersQuery.data ?? []) : [];
   const providersError = providersQuery.isError ? providersQuery.error : undefined;
 
-  return { dbReady, appSettingsQuery, explicitContent, providersQuery, providers, providersError };
+  return {
+    dbReady,
+    appSettingsQuery,
+    explicitContent,
+    providersQuery,
+    homeSourceQuery,
+    providers,
+    providersError,
+  };
 }
 
 /** Resolves the URL's provider, its section previews and the joined page data. */
@@ -591,14 +610,19 @@ function useDiscoverActiveProvider(
   providers: readonly DiscoverProviderDescriptor[],
   providersData: readonly DiscoverProviderDescriptor[] | undefined,
   searchProvider: string | undefined,
+  savedHomeProviderId: string | null | undefined,
+  homeSourceSettled: boolean,
   explicitContent: boolean,
   isExpandedView: boolean,
 ) {
-  // The URL is the source of truth. A stale or unknown provider falls back to
-  // the first tab, so history navigation can never desync tab and panel.
+  // The URL is the source of truth when present; otherwise Discover opens on the
+  // saved home source (falling back to the first enabled provider).
   const { i18n } = useLingui();
+  const homeProviderId = resolveHomeProviderId(providers, savedHomeProviderId);
   const activeProvider =
-    providers.find((provider) => provider.providerId === searchProvider) ?? providers[0];
+    providers.find((provider) => provider.providerId === searchProvider) ??
+    providers.find((provider) => provider.providerId === homeProviderId) ??
+    providers[0];
   const activeProviderId = activeProvider?.providerId ?? null;
   const activeSections = activeProvider?.sections ?? [];
 
@@ -613,7 +637,14 @@ function useDiscoverActiveProvider(
     ),
     // An expanded-section deep link renders only the paged grid; hidden preview
     // queries for every rail must not fire while the expanded view is active.
-    enabled: dbReady && activeProviderId !== null && providerEnabled && !isExpandedView,
+    // Without an explicit URL provider, wait for the local home-source read before
+    // firing previews so we never briefly fetch a different provider first.
+    enabled:
+      dbReady &&
+      activeProviderId !== null &&
+      providerEnabled &&
+      !isExpandedView &&
+      (searchProvider !== undefined || homeSourceSettled),
   }));
   const sectionQueries = useQueries({ queries: previews });
   const heldFailures = useHeldFailures(
@@ -680,6 +711,7 @@ function useDiscoverActiveProvider(
     : undefined;
 
   return {
+    homeProviderId,
     activeProviderId,
     activeSections,
     stageSelectionScopeKey: selectionScopeKey,
@@ -701,6 +733,7 @@ function useDiscoverFeed(
   const providerEnabled = account.providerEnabled;
   const sources = useDiscoverSources(db, dbStatus, providerEnabled);
   const {
+    homeProviderId,
     activeProviderId,
     activeSections,
     stageSelectionScopeKey,
@@ -715,6 +748,8 @@ function useDiscoverFeed(
     sources.providers,
     sources.providersQuery.data,
     searchProvider,
+    sources.homeSourceQuery.data?.homeProviderId,
+    !sources.homeSourceQuery.isLoading,
     sources.explicitContent,
     searchSection !== undefined,
   );
@@ -768,6 +803,7 @@ function useDiscoverFeed(
     scoresSettled,
     account,
     providerEnabled,
+    homeProviderId,
     activeProviderId,
     activeSections,
     sectionQueries,
@@ -867,16 +903,43 @@ function LocalizedDiscoverRoute() {
     />
   );
 
+  const setHomeSource = useMutation({
+    mutationFn: async (providerId: string) => {
+      if (db === null) return undefined;
+      const saved = await saveDiscoverHomeSource(db, providerId);
+      await flushLocalDb();
+      return saved;
+    },
+    onMutate: (providerId) => {
+      queryClient.setQueryData<DiscoverHomeSourcePrefs>(discoverQueryKeys.homeSource(), {
+        homeProviderId: providerId,
+        promptSeen: true,
+      });
+    },
+    onSuccess: (saved) => {
+      if (saved !== undefined) {
+        queryClient.setQueryData<DiscoverHomeSourcePrefs>(discoverQueryKeys.homeSource(), saved);
+      }
+      void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.homeSource() });
+    },
+  });
+
   return (
     <>
       <DiscoverPage
         data={feed.data}
         selectedProviderId={feed.activeProviderId}
+        homeProviderId={feed.homeProviderId}
         expandedSection={feed.expandedSection}
         {...(feed.expanded.state !== undefined
           ? { expandedSectionState: feed.expanded.state }
           : {})}
-        isLoading={dbStatus === 'loading' || feed.providersQuery.isLoading || feed.account.pending}
+        isLoading={
+          dbStatus === 'loading' ||
+          feed.providersQuery.isLoading ||
+          (search.provider === undefined && feed.homeSourceQuery.isLoading) ||
+          feed.account.pending
+        }
         {...(failure !== undefined ? { failure } : {})}
         {...(settingsFailure !== undefined ? { settingsFailure } : {})}
         {...(sessionPrompt !== undefined ? { sessionPrompt } : {})}
@@ -885,6 +948,9 @@ function LocalizedDiscoverRoute() {
         showProviderHint={showProviderHint}
         onSelectProvider={(providerId) => {
           void navigate({ search: { provider: providerId } });
+        }}
+        onSetHomeProvider={(providerId) => {
+          setHomeSource.mutate(providerId);
         }}
         onOpenManga={(mangaId) => navigate({ to: '/manga/$id', params: { id: mangaId } })}
         onOpenChapter={(chapterId) =>
