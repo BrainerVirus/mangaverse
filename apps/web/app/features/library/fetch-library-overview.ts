@@ -1,12 +1,16 @@
 import { formatters } from '@/i18n/formatters';
+import { activeLocale } from '@/i18n/runtime';
 import type { LocalDataHandle } from '@/data/local-data-handle';
-import type {
-  ChapterId,
-  LibraryEntry,
-  LibraryFilter,
-  LibraryShelfPredicate,
-  MangaIdentity,
-  ProviderMappingId,
+import {
+  contentSelectionLanguages,
+  getDefaultAppSettings,
+  releaseLanguageOrder,
+  type ChapterId,
+  type LibraryEntry,
+  type LibraryFilter,
+  type LibraryShelfPredicate,
+  type MangaIdentity,
+  type ProviderMappingId,
 } from '@app/shared';
 import type { LibraryItem } from './types.js';
 
@@ -115,12 +119,18 @@ export async function fetchLibraryOverview(
   db: LocalDataHandle,
   options: FetchLibraryOverviewOptions = {},
 ): Promise<LibraryOverviewData> {
-  const {
-    getLibraryChapterStats,
-    getMangaIdentities,
-    listLibraryContinueReading,
-    listLibraryRecentlyUpdated,
-  } = await import('@/data/library-repository');
+  const [
+    {
+      getLibraryChapterStats,
+      getMangaIdentities,
+      listLibraryContinueReading,
+      listLibraryRecentlyUpdated,
+    },
+    { getAppSettings },
+  ] = await Promise.all([
+    import('@/data/library-repository'),
+    import('@/data/settings-repository'),
+  ]);
   const continueLimit = options.continueLimit ?? CONTINUE_READING_LIMIT;
   const recentlyUpdatedLimit = options.recentlyUpdatedLimit ?? RECENTLY_UPDATED_LIMIT;
   const filter = options.filter;
@@ -129,12 +139,13 @@ export async function fetchLibraryOverview(
     ...(options.predicate === undefined ? {} : { predicate: options.predicate }),
   };
 
-  const [continueEntries, updatedEntries] = await Promise.all([
+  const [continueEntries, updatedEntries, settings] = await Promise.all([
     listLibraryContinueReading(db, { ...query, limit: continueLimit }),
     listLibraryRecentlyUpdated(db, {
       ...query,
       limit: Math.max(recentlyUpdatedLimit, FRESH_CANDIDATES) + continueLimit,
     }),
+    getAppSettings(db).catch(() => getDefaultAppSettings()),
   ]);
   const inProgress = new Set(continueEntries.map((entry) => entry.id));
   const freshEntries = updatedEntries.filter((entry) => !inProgress.has(entry.id));
@@ -146,12 +157,16 @@ export async function fetchLibraryOverview(
   const byId = new Map<string, LibraryEntry>();
   for (const entry of [...continueEntries, ...freshEntries]) byId.set(entry.id, entry);
   const selected = [...byId.values()];
+  const languages = releaseLanguageOrder(
+    contentSelectionLanguages(settings.contentLanguages),
+    activeLocale(),
+  );
   const [identities, stats] = await Promise.all([
     getMangaIdentities(
       db,
       selected.map((entry) => entry.mangaId),
     ),
-    getLibraryChapterStats(db, selected),
+    getLibraryChapterStats(db, selected, languages),
   ]);
   const identityById = new Map<string, MangaIdentity>(
     identities.map((identity) => [identity.id, identity]),

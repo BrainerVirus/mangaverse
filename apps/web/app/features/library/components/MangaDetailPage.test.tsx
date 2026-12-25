@@ -62,7 +62,6 @@ function makeDetail(overrides: Partial<MangaDetailData> = {}): MangaDetailData {
     },
     chapters: [],
     libraryEntry: undefined,
-    continueChapterId: undefined,
     ...overrides,
   };
 }
@@ -2020,7 +2019,6 @@ describe('MangaDetailPage offline confidence', () => {
     makeDetail({
       chapters,
       libraryEntry: inLibrary,
-      continueChapterId: toChapterId('c-1'),
     });
   const download = (
     chapterId: string,

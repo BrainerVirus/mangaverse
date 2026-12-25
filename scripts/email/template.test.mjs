@@ -10,7 +10,7 @@ import { jsoncToJson } from "../sync/supabase-config.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..", "..");
 const TEMPLATE_PATH = join(repoRoot, "supabase", "templates", "magic_link.html");
-const BUILD_SCRIPT = join(here, "build-otp-template.mjs");
+const BUILD_SCRIPT = join(here, "build-email-templates.mjs");
 const CONFIG_PATH = join(repoRoot, "supabase", "config.jsonc");
 const html = readFileSync(TEMPLATE_PATH, "utf8");
 

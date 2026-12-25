@@ -79,6 +79,8 @@ export interface SyncAuthSession {
 
 export type AuthFailureCode =
   | 'invalid-code'
+  /** The invite link was used, replaced or expired, or its account is disabled. */
+  | 'invite-gone'
   | 'not-provisioned'
   | 'rate-limited'
   | 'session-expired'
@@ -90,6 +92,11 @@ export interface AuthFailure {
   readonly code: AuthFailureCode;
   readonly message: string;
 }
+
+/** What proves who is signing in: the emailed code, or an invite link's token. */
+export type SignInProof =
+  | { readonly email: string; readonly code: string }
+  | { readonly invite: string };
 
 export interface AuthSuccess<T> {
   readonly ok: true;
@@ -369,11 +376,23 @@ export async function verifySignInCode(
     return failure('invalid-code', 'Enter your email and the code you were sent.');
   }
 
-  const response = await authRequest(config, '/auth/v1/verify', {
-    type: 'email',
-    email,
-    token: code,
-  });
+  return verifySignIn(config, { type: 'email', email, token: code }, email);
+}
+
+/** Signs in with the one-time token hash an invite link was exchanged for, on the server only. */
+export async function verifySignInToken(
+  config: SupabaseAuthConfig,
+  tokenHash: string,
+): Promise<AuthResult<SignedInAuth>> {
+  return verifySignIn(config, { type: 'email', token_hash: tokenHash }, '');
+}
+
+async function verifySignIn(
+  config: SupabaseAuthConfig,
+  payload: Record<string, string>,
+  email: string,
+): Promise<AuthResult<SignedInAuth>> {
+  const response = await authRequest(config, '/auth/v1/verify', payload);
   if (response === undefined) {
     return failure('unreachable', 'Could not reach the sync service. Check your connection.');
   }

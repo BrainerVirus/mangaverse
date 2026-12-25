@@ -6676,6 +6676,66 @@ msgid "feedback.undo"
 msgstr "撤销"
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.accept"
+msgstr "进入"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.checking"
+msgstr "正在打开你的邀请"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.failed"
+msgstr "操作未成功。请检查网络连接后重试。"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.for"
+msgstr "发给 <0>{email}</0> 的邀请"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.body"
+msgstr "它已被使用或已过期。如果你有账户，请用邮箱登录；如果没有，请索取新的邀请。"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.eyebrow"
+msgstr "邀请"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.signIn"
+msgstr "用我的邮箱登录"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.title"
+msgstr "此链接已失效"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.hint"
+msgstr "仅可使用一次，{expires}过期。"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.title"
+msgstr "你受邀加入 MangaVerse"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.unavailable.body"
+msgstr "请检查网络连接后重试。你的链接仍然有效。"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.unavailable.title"
+msgstr "未能打开你的邀请"
+
+#. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/routes/advanced.lazy.tsx
 msgid "invites.description"
@@ -6999,6 +7059,7 @@ msgid "landing.inviteBadge"
 msgstr "仅限邀请预览"
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/sync/components/SignInGate.tsx
 msgid "landing.openFailed"
 msgstr "无法打开书库以登录。"
@@ -7019,6 +7080,7 @@ msgid "landing.promise"
 msgstr "一款安静、本地优先的漫画、美漫和条漫阅读器。登录即可同步，或者直接开始阅读。"
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/sync/components/SignInGate.tsx
 msgid "landing.retry"
 msgstr "重试"
@@ -13480,6 +13542,7 @@ msgstr "无法复制"
 #: app/components/LocalizedStates.tsx
 #: app/components/StatusPages.tsx
 #: app/features/extensions/extensions-labels.ts
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/reader/reader-labels.ts
@@ -13553,36 +13616,6 @@ msgstr "盖着“已过期”印章的判子君"
 #: app/lib/status-art-labels.ts
 msgid "status.hanko.notfound"
 msgstr "盖着404印章、四处张望的判子君"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.code"
-msgstr "给我发送验证码"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.description"
-msgstr "邀请链接有效期为 7 天。请请求新的链接，或使用发送到您邮箱的验证码登录。"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.eyebrow"
-msgstr "登录"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.local"
-msgstr "不登录继续"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.otherEmail"
-msgstr "使用其他邮箱"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.title"
-msgstr "此邀请链接已过期"
 
 #. js-lingui-explicit-id
 #: app/lib/status-art-labels.ts

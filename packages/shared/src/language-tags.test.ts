@@ -4,10 +4,12 @@ import {
   contentLanguageAllowed,
   contentLanguageMatches,
   isLanguageTag,
+  languageRank,
   MAX_CONTENT_LANGUAGES,
   normalizeChapterLanguage,
   normalizeContentLanguages,
   normalizeLanguageTag,
+  releaseLanguageOrder,
   UNKNOWN_LANGUAGE_TAG,
 } from './language-tags.js';
 
@@ -136,5 +138,22 @@ describe('content language matching', () => {
   it('Given a filter list, When checking a candidate, Then any allowed tag passes', () => {
     expect(contentLanguageAllowed(['fr', 'pt'], 'pt-BR')).toBe(true);
     expect(contentLanguageAllowed(['fr', 'pt'], 'en')).toBe(false);
+  });
+});
+
+describe('releaseLanguageOrder', () => {
+  it('Given every language showing, Then the app language leads, English follows', () => {
+    expect(releaseLanguageOrder(undefined, 'en')).toEqual(['en']);
+    expect(releaseLanguageOrder(undefined, 'pt-BR')).toEqual(['pt-BR', 'pt', 'en']);
+  });
+
+  it('Given chosen languages, Then their own order stands', () => {
+    expect(releaseLanguageOrder(['ja', 'es'], 'en')).toEqual(['ja', 'es']);
+  });
+
+  it('ranks the exact tag, then its base, and unlisted languages last', () => {
+    const order = releaseLanguageOrder(undefined, 'pt-BR');
+    const ranked = ['fr', 'en-GB', 'und', 'pt-PT', 'pt-BR'].map((tag) => languageRank(tag, order));
+    expect(ranked).toEqual([3, 2, 3, 1, 0]);
   });
 });

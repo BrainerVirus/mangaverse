@@ -204,7 +204,7 @@ const SPLIT = new Set([
   'settings-shelves',
   'not-found',
   'library-empty',
-  'invite-expired',
+  'invite',
   'landing',
   'sign-in',
 ]);
@@ -304,7 +304,7 @@ test('Given a wide window, Then sign-in, setup and the reader fill it too', asyn
     for (const [name, path] of [
       ['landing', '/'],
       ['sign-in', '/?signIn=true'],
-      ['invite-expired', '/?invite=expired'],
+      ['invite', '/invite'],
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({

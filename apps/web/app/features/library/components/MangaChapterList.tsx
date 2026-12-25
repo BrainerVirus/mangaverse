@@ -108,7 +108,7 @@ export interface MangaChapterListProps {
   readonly filteredByLanguage?: boolean | undefined;
   /** Every saved chapter of the source: a row names each language its chapter is saved in. */
   readonly localChapters?: readonly Chapter[] | undefined;
-  /** The chapter languages in effect, in priority order: a row opens the first it has. */
+  /** Languages in priority order: a row opens, and is named by, the first it has. */
   readonly languageOrder?: readonly string[] | undefined;
   /** The title's language chip; absent when there is only one language or none is known yet. */
   readonly language?: ChapterLanguageChoice | undefined;

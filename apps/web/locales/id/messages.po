@@ -6676,6 +6676,66 @@ msgid "feedback.undo"
 msgstr "Urungkan"
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.accept"
+msgstr "Masuk"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.checking"
+msgstr "Membuka undanganmu"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.failed"
+msgstr "Tidak berhasil. Periksa koneksimu dan coba lagi."
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.for"
+msgstr "Undangan untuk <0>{email}</0>"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.body"
+msgstr "Tautan ini sudah dipakai atau kedaluwarsa. Jika punya akun, masuk dengan emailmu. Jika tidak, minta undangan baru."
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.eyebrow"
+msgstr "Undangan"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.signIn"
+msgstr "Masuk dengan emailku"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.title"
+msgstr "Tautan ini tidak berlaku lagi"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.hint"
+msgstr "Berlaku sekali. Kedaluwarsa pada {expires}."
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.title"
+msgstr "Kamu diundang ke MangaVerse"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.unavailable.body"
+msgstr "Periksa koneksimu dan coba lagi. Tautanmu masih berlaku."
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.unavailable.title"
+msgstr "Undanganmu tidak terbuka"
+
+#. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/routes/advanced.lazy.tsx
 msgid "invites.description"
@@ -6999,6 +7059,7 @@ msgid "landing.inviteBadge"
 msgstr "Pratinjau khusus undangan"
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/sync/components/SignInGate.tsx
 msgid "landing.openFailed"
 msgstr "Tidak dapat membuka perpustakaan untuk masuk."
@@ -7019,6 +7080,7 @@ msgid "landing.promise"
 msgstr "Pembaca yang tenang dan mengutamakan lokal untuk manga, komik, dan webtoon. Masuk untuk menyinkronkan, atau langsung mulai membaca."
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/sync/components/SignInGate.tsx
 msgid "landing.retry"
 msgstr "Coba lagi"
@@ -13480,6 +13542,7 @@ msgstr "Gagal menyalin"
 #: app/components/LocalizedStates.tsx
 #: app/components/StatusPages.tsx
 #: app/features/extensions/extensions-labels.ts
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/reader/reader-labels.ts
@@ -13553,36 +13616,6 @@ msgstr "Hanko-kun dengan cap kedaluwarsa"
 #: app/lib/status-art-labels.ts
 msgid "status.hanko.notfound"
 msgstr "Hanko-kun dengan cap 404, menengok sekitar"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.code"
-msgstr "Kirimi saya kode"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.description"
-msgstr "Tautan undangan berlaku 7 hari. Minta tautan baru, atau masuk dengan kode yang dikirim ke email Anda."
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.eyebrow"
-msgstr "Masuk"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.local"
-msgstr "Lanjutkan tanpa akun"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.otherEmail"
-msgstr "Gunakan email lain"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.title"
-msgstr "Tautan undangan ini telah kedaluwarsa"
 
 #. js-lingui-explicit-id
 #: app/lib/status-art-labels.ts

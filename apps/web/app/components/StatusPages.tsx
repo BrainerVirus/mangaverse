@@ -1,22 +1,12 @@
 import { useLingui } from '@lingui/react/macro';
 import { Link, useNavigate, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
-import {
-  BookOpen,
-  ChevronRight,
-  Compass,
-  Copy,
-  Mail,
-  RefreshCw,
-  Search,
-  UserRound,
-} from 'lucide-react';
+import { BookOpen, ChevronRight, Compass, Copy, RefreshCw, Search } from 'lucide-react';
 import { useMemo } from 'react';
 import { Button, Input, buttonSizes, buttonVariants, cn } from '@app/design-system';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
-import { accountGateRequired } from '../lib/account-gate.js';
 import { failureMessage } from '../lib/app-feedback.js';
-import { BrandLogo } from './BrandLogo.js';
+import { ChromelessWordmark } from './ChromelessWordmark.js';
 import { ThemedStatusPage } from './StatusPage.js';
 
 const ACTION_SIZE = buttonSizes.lg;
@@ -66,17 +56,6 @@ export function RootErrorPage(props: ErrorComponentProps) {
     <LocaleScope>
       <LocalizedRouteErrorPage {...props} fatal />
     </LocaleScope>
-  );
-}
-
-/** The chromeless pages' wordmark: the logo and the name, as the shell and landing draw it. */
-function ChromelessWordmark({ className }: { readonly className?: string }) {
-  return (
-    <p className={cn('flex items-center gap-2.5 text-foreground', className)}>
-      <BrandLogo />
-      {/* oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes. */}
-      <span className="type-wordmark text-xl">MangaVerse</span>
-    </p>
   );
 }
 
@@ -246,70 +225,5 @@ function LocalizedNotFoundPage() {
         </>
       }
     />
-  );
-}
-
-/**
- * Entry-flow status page for an expired invitation link (chromeless: no app shell or
- * navigation). Recovery goes back to the email-code sign-in or continues locally.
- */
-export function InviteExpiredPage() {
-  return (
-    <LocaleScope>
-      <LocalizedInviteExpiredPage />
-    </LocaleScope>
-  );
-}
-
-function LocalizedInviteExpiredPage() {
-  const { t } = useLingui();
-  return (
-    <main className="relative isolate flex min-h-dvh flex-col bg-background">
-      <header className="flex items-center gap-3 page-frame py-4">
-        <ChromelessWordmark />
-      </header>
-      <div className="flex flex-1 flex-col items-center">
-        <ThemedStatusPage
-          scene="invite"
-          focusHeading
-          eyebrow={t({ id: 'status.invite.eyebrow', message: 'Sign-in' })}
-          title={t({ id: 'status.invite.title', message: 'This invite link has expired' })}
-          description={t({
-            id: 'status.invite.description',
-            message:
-              'Invite links work for 7 days. Ask for a new one, or sign in with a code sent to your email.',
-          })}
-          actions={
-            <>
-              <Link
-                to="/"
-                search={{ signIn: true }}
-                className={cn(buttonVariants.default, ACTION_SIZE)}
-              >
-                <Mail aria-hidden />
-                {t({ id: 'status.invite.code', message: 'Email me a code' })}
-              </Link>
-              <Link
-                to="/"
-                search={{ signIn: true }}
-                className={cn(buttonVariants.outline, ACTION_SIZE)}
-              >
-                <UserRound aria-hidden />
-                {t({ id: 'status.invite.otherEmail', message: 'Use a different email' })}
-              </Link>
-            </>
-          }
-          {...(accountGateRequired()
-            ? {}
-            : {
-                tertiary: (
-                  <Link to="/onboarding" className={cn(buttonVariants.link, buttonSizes.default)}>
-                    {t({ id: 'status.invite.local', message: 'Continue without an account' })}
-                  </Link>
-                ),
-              })}
-        />
-      </div>
-    </main>
   );
 }

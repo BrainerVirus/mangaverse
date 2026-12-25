@@ -6676,6 +6676,66 @@ msgid "feedback.undo"
 msgstr "Rückgängig"
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.accept"
+msgstr "Beitreten"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.checking"
+msgstr "Deine Einladung wird geöffnet"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.failed"
+msgstr "Das hat nicht geklappt. Prüfe deine Verbindung und versuche es erneut."
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.for"
+msgstr "Einladung für <0>{email}</0>"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.body"
+msgstr "Er wurde benutzt oder ist abgelaufen. Wenn du ein Konto hast, melde dich mit deiner E-Mail an. Wenn nicht, bitte um eine neue Einladung."
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.eyebrow"
+msgstr "Einladung"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.signIn"
+msgstr "Mit meiner E-Mail anmelden"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.gone.title"
+msgstr "Dieser Link funktioniert nicht mehr"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.hint"
+msgstr "Funktioniert einmal. Läuft am {expires} ab."
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.title"
+msgstr "Du bist zu MangaVerse eingeladen"
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.unavailable.body"
+msgstr "Prüfe deine Verbindung und versuche es erneut. Dein Link funktioniert weiterhin."
+
+#. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
+msgid "invite.unavailable.title"
+msgstr "Deine Einladung wurde nicht geöffnet"
+
+#. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/routes/advanced.lazy.tsx
 msgid "invites.description"
@@ -6999,6 +7059,7 @@ msgid "landing.inviteBadge"
 msgstr "Vorschau nur mit Einladung"
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/sync/components/SignInGate.tsx
 msgid "landing.openFailed"
 msgstr "Ihre Bibliothek konnte nicht geöffnet werden, um sich anzumelden."
@@ -7019,6 +7080,7 @@ msgid "landing.promise"
 msgstr "Ein ruhiger Local-First-Reader für Mangas, Comics und Webtoons. Melde dich zum Synchronisieren an oder lies einfach los."
 
 #. js-lingui-explicit-id
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/sync/components/SignInGate.tsx
 msgid "landing.retry"
 msgstr "Versuchen Sie es erneut"
@@ -13480,6 +13542,7 @@ msgstr "Konnte nicht kopiert werden"
 #: app/components/LocalizedStates.tsx
 #: app/components/StatusPages.tsx
 #: app/features/extensions/extensions-labels.ts
+#: app/features/invite-link/InvitePage.tsx
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/reader/reader-labels.ts
@@ -13553,36 +13616,6 @@ msgstr "Hanko-kun mit dem Stempel „Abgelaufen“"
 #: app/lib/status-art-labels.ts
 msgid "status.hanko.notfound"
 msgstr "Hanko-kun mit dem Stempel 404 schaut sich um"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.code"
-msgstr "Code per E-Mail senden"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.description"
-msgstr "Einladungslinks sind 7 Tage gültig. Fordere einen neuen an oder melde dich mit einem Code per E-Mail an."
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.eyebrow"
-msgstr "Anmeldung"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.local"
-msgstr "Ohne Konto fortfahren"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.otherEmail"
-msgstr "Andere E-Mail verwenden"
-
-#. js-lingui-explicit-id
-#: app/components/StatusPages.tsx
-msgid "status.invite.title"
-msgstr "Dieser Einladungslink ist abgelaufen"
 
 #. js-lingui-explicit-id
 #: app/lib/status-art-labels.ts

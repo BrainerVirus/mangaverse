@@ -93,7 +93,6 @@ function refreshedDetail(): MangaDetailData {
     },
     chapters: [],
     libraryEntry: undefined,
-    continueChapterId: undefined,
   };
 }
 

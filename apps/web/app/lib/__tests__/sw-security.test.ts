@@ -131,4 +131,19 @@ describe('sw.js', () => {
       `${ORIGIN}/sync?email=a%40b.test`,
     );
   });
+
+  it('WEB-SW-08 an invite link is cached without its token and still opens offline', async () => {
+    let online = true;
+    const worker = loadWorker(() => {
+      if (!online) throw new TypeError('offline');
+      return new Response('invite page');
+    });
+    await worker.dispatch(`${ORIGIN}/invite#secret-token`, { navigate: true });
+    expect([...(worker.stores.get('mangaverse-shell-v1')?.keys() ?? [])]).toEqual([
+      `${ORIGIN}/invite`,
+    ]);
+    online = false;
+    const offline = await worker.dispatch(`${ORIGIN}/invite#secret-token`, { navigate: true });
+    expect(await offline?.text()).toBe('invite page');
+  });
 });

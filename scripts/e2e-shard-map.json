@@ -112,11 +112,12 @@
     },
     {
       "shard": 8,
-      "estimatedSeconds": 657.46,
+      "estimatedSeconds": 762.46,
       "files": [
         "e2e-production/app-cache-draft.spec.ts",
         "e2e-production/challenge-discover.spec.ts",
         "e2e-production/extensions-operations.spec.ts",
+        "e2e-production/invite-link.spec.ts",
         "e2e-production/language-selection.spec.ts",
         "e2e-production/library-toolbar.spec.ts",
         "e2e-production/library-unicode-title.spec.ts",
