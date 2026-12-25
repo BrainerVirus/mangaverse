@@ -389,13 +389,13 @@ for (const theme of THEMES) {
         await expect(page.getByRole('heading', { name: `No matches for “${query}”` })).toBeVisible({
           timeout: 30_000,
         });
+        // The filters stand beside it from 1280px, so at 1440 its room is a tablet's (under 896px).
         await expectPetInside(
           page,
           theme.pet,
           'noresults',
-          expectedPetWidth(viewport.width, 'compact'),
+          expectedPetWidth(viewport.width, 'compact') ?? 380,
         );
-        // The filters take the left of a wide search page, so its state has the room of a tablet.
         await expectArtContained(page, `no-results ${where}`, 'above');
         await expect(page.locator('svg[data-slot="theme-pet"]').first()).toHaveAttribute(
           'aria-hidden',

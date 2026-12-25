@@ -125,6 +125,7 @@
           "setup-step",
           "column-sticky",
           "page-frame",
+          "max-w-page",
           "page-bleed",
           "page-bleed-inset",
           "page-art-bar",

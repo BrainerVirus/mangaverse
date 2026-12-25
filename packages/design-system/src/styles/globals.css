@@ -1921,7 +1921,8 @@
 }
 
 [data-page-container="poster"],
-[data-onboarding-shell] {
+[data-onboarding-shell],
+[data-onboarding-fallback] {
   --page-gutter-desktop: 3rem;
 }
 

@@ -81,7 +81,11 @@ export function widthUse(page: Page): Promise<WidthUse> {
         '.page-frame, .landing-frame, [data-slot="status-page"][data-size="page"]',
       ),
     ]
-      .filter((element) => element.offsetWidth > 0)
+      // A settings page sits in the settings frame, beside its list: the outer frame is the page's.
+      .filter(
+        (element) =>
+          element.offsetWidth > 0 && element.parentElement!.closest('.page-frame') === null,
+      )
       .map((element) => {
         const box = element.getBoundingClientRect();
         const style = getComputedStyle(element);

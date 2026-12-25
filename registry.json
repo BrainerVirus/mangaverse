@@ -591,25 +591,6 @@
       }
     },
     {
-      "name": "cover-glow",
-      "title": "Cover Glow",
-      "description": "The detail page's decorative, blurred enlargement of the cover behind the header.",
-      "type": "registry:component",
-      "files": [
-        {
-          "path": "packages/design-system/src/components/cover-glow.tsx",
-          "type": "registry:component"
-        }
-      ],
-      "meta": {
-        "version": "fb330417",
-        "source": "https://github.com/BrainerVirus/mangaverse/blob/fb330417/packages/design-system/src/components/cover-glow.tsx",
-        "license": "MIT",
-        "licensePath": "License.md",
-        "provenance": "local"
-      }
-    },
-    {
       "name": "page-columns",
       "title": "Page Columns",
       "description": "A page's cards in one to three columns by the room the page has.",
@@ -1298,7 +1279,7 @@
     {
       "name": "kbd",
       "title": "Kbd",
-      "description": "Key or shortcut hint, platform-aware (\u2318 on Apple, Ctrl elsewhere).",
+      "description": "Key or shortcut hint, platform-aware (⌘ on Apple, Ctrl elsewhere).",
       "type": "registry:ui",
       "files": [
         {

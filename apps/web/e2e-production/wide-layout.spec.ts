@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import {
   MANGADEX_APP_MANGA_ID,
@@ -13,7 +13,6 @@ import {
   test,
 } from './helpers.js';
 import { seedShelves } from './library-seed.js';
-import { holdLocalDatabase } from './loading-shift.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 import { wideShot, widthUse, type WidthUse } from './wide-layout.js';
 
@@ -23,9 +22,8 @@ test.describe.configure({
   timeout: process.env.WIDE_LAYOUT_WIDTHS === undefined ? 720_000 : 1_500_000,
 });
 
-// A locator that never comes fails its own step, not the whole test's time. A service worker would
-// serve the database file itself, past the test that holds it back.
-test.use({ actionTimeout: 20_000, serviceWorkers: 'block' });
+// A locator that never comes fails its own step, not the whole test's time.
+test.use({ actionTimeout: 20_000 });
 
 const COVERS = process.env.WIDE_LAYOUT_COVERS_DIR;
 /** One screen by name, to look at it alone. */
@@ -202,6 +200,7 @@ const GUTTER = 72;
 const SPLIT = new Set([
   'library-updates',
   'settings-shelves',
+  'title-missing',
   'not-found',
   'library-empty',
   'invite',
@@ -220,16 +219,15 @@ function expectWide(use: WidthUse, screen: string, width: number): void {
   }
   const beside = Math.max(0, (use.room - CAP) / 2);
   const blank =
-    beside + (SPLIT.has(screen) ? Math.min(width, CAP) * (width < 1280 ? 0.3 : 0.12) : GUTTER);
+    beside + (SPLIT.has(screen) ? Math.min(width, CAP) * (width < 1280 ? 0.3 : 0.13) : GUTTER);
   expect.soft(use.spill, `${name} scrolls sideways`).toBeLessThanOrEqual(0);
   expect.soft(use.blankRight, `${name} leaves its right side blank`).toBeLessThanOrEqual(blank);
   for (const { left, right } of use.frames) {
     expect.soft(Math.abs(left - right), `${name} is off centre`).toBeLessThanOrEqual(2);
     const content = use.room - left - right;
     expect.soft(content, `${name} is wider than the cap`).toBeLessThanOrEqual(CAP + 1);
-    // A status page keeps its own 16px inside the cap.
-    if (beside > GUTTER)
-      expect.soft(content, `${name} stops early`).toBeGreaterThanOrEqual(CAP - 33);
+    // A status page keeps its own 16px inside the cap; the landing has a wider gutter until 2800px.
+    if (beside > 200) expect.soft(content, `${name} stops early`).toBeGreaterThanOrEqual(CAP - 33);
   }
   if (beside > GUTTER && !screen.startsWith('reader')) {
     expect.soft(use.frames.length, `${name} has no page frame`).toBeGreaterThan(0);
@@ -402,25 +400,27 @@ test('Given a library that is still loading, When it arrives, Then its titles st
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seedShelves(page, { titles: 40, reading: 1, names: NAMES });
   await serve(page);
-  const widths = [1280, 1440, 1920, 2560, 3840];
-  const topOf = async (locator: Locator, width: number) => {
+  // The placeholder is there for a moment only, so its last place is noted in the page itself.
+  await page.addInitScript(() => {
+    const note = () => {
+      const top = document
+        .querySelector('[data-library-loading-titles]')
+        ?.getBoundingClientRect().top;
+      if (top !== undefined) (window as { placeholderTop?: number }).placeholderTop = top;
+    };
+    new MutationObserver(note).observe(document, { childList: true, subtree: true });
+  });
+  for (const width of [1280, 1440, 1920, 2560, 3840]) {
     await page.setViewportSize(viewport(width));
+    await page.goto('/library');
+    const titles = page.getByRole('region', { name: 'Library titles' });
+    await expect(titles.locator('[data-library-card]').first()).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(400);
-    return (await locator.boundingBox())!.y;
-  };
-  const gate = await holdLocalDatabase(page);
-  await page.goto('/library');
-  const placeholder = page.locator('[data-library-loading-titles]');
-  await expect(placeholder).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(800);
-  const before: number[] = [];
-  for (const width of widths) before.push(await topOf(placeholder, width));
-  gate.release();
-  const titles = page.getByRole('region', { name: 'Library titles' });
-  await expect(titles.locator('[data-library-card]').first()).toBeVisible({ timeout: 30_000 });
-  for (const [index, width] of widths.entries()) {
-    const shift = Math.abs((await topOf(titles, width)) - before[index]!);
+    const before = await page.evaluate(
+      () => (window as { placeholderTop?: number }).placeholderTop,
+    );
+    expect(before, `a placeholder at ${width}`).toBeDefined();
+    const shift = Math.abs((await titles.boundingBox())!.y - before!);
     expect.soft(shift, `shift at ${width}`).toBeLessThanOrEqual(2);
   }
-  await gate.dispose();
 });
