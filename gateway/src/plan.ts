@@ -141,6 +141,19 @@ export function isResourcePlan(name: string): boolean {
   return !(PLAN_OPERATIONS as readonly string[]).includes(name);
 }
 
+/**
+ * Whether image bytes from `host` may use the faster image pace: only a host that serves nothing
+ * else. Metadata hosts keep one shared pace, and MangaDex limits each IP to about 5 requests a
+ * second (gateway/README.md, "Tuning note").
+ */
+export function hasImagePace(document: CompiledDocument, plan: string, host: string): boolean {
+  if (!isResourcePlan(plan) || /(^|\.)mangadex\.(org|network)$/.test(host)) return false;
+  const origin = `https://${host}`;
+  return ![...document.operations.values()].some((operation) =>
+    (operation.steps ?? [operation]).some((step) => step.origins.includes(origin)),
+  );
+}
+
 /** Image hosts version their files as `?v=<stamp>`; refusing it refuses every page (#894). */
 function isCacheBuster(plan: string, name: string, values: readonly string[]): boolean {
   return (

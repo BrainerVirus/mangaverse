@@ -28,7 +28,7 @@ test("any other query on an image is still refused", async () => {
   }
 });
 
-test("a screen of 40 covers is not held back by the metadata host pace", async () => {
+test("a screen of 40 covers on an image-only host is not held back", async () => {
   const harness = await createHarness({
     handler: image,
     env: { USER_RPM: "1000", USER_BURST: "100", HOST_RPM: "240", HOST_BURST: "12" },
@@ -41,7 +41,7 @@ test("a screen of 40 covers is not held back by the metadata host pace", async (
   assert.deepEqual(new Set(statuses), new Set([200]));
 });
 
-test("metadata keeps its own host burst", async () => {
+test("metadata keeps the usual host burst", async () => {
   const harness = await createHarness({
     handler: () =>
       new Response("{}", { status: 200, headers: { "content-type": "application/json" } }),
@@ -53,5 +53,35 @@ test("metadata keeps its own host burst", async () => {
     statuses.push((await asura(harness, url, "detail")).status);
   }
   assert.equal(statuses[11], 200);
+  assert.equal(statuses[13], 429);
+});
+
+const HOSTS = { USER_RPM: "1000", USER_BURST: "100", HOST_RPM: "240", HOST_BURST: "12" };
+
+async function statusesOf(identity, urls) {
+  const harness = await createHarness({ handler: image, env: HOSTS });
+  const statuses = [];
+  for (const url of urls) {
+    const request = targetRequest(url, harness.token, {}, identity);
+    statuses.push((await harness.gateway.handle(request)).status);
+  }
+  return statuses;
+}
+
+const fourteen = (url) => Array.from({ length: 14 }, (_, index) => url(index));
+
+test("MangaDex images keep the usual host pace", async () => {
+  const statuses = await statusesOf(
+    { operation: "cover" },
+    fourteen((index) => `https://uploads.mangadex.org/covers/m${index}/c.jpg`),
+  );
+  assert.equal(statuses[13], 429);
+});
+
+test("images on a host that also serves metadata keep the usual host pace", async () => {
+  const statuses = await statusesOf(
+    { providerId: "manhwaus", version: "1.0.0", operation: "cover" },
+    fourteen((index) => `https://manhwaus.net/thumbnail/t${index}.jpg`),
+  );
   assert.equal(statuses[13], 429);
 });

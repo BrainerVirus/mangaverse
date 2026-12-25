@@ -183,7 +183,7 @@
         "timeoutMs": 15000
       },
       "baseUrl": "https://cdn.asurascans.com/",
-      "items": "json.data.series",
+      "items": ["json.series", "json.data.series"],
       "map": {
         "mangaId": "slug",
         "title": "title",

@@ -1405,16 +1405,16 @@ function itemLimitForOperation(operation: RecipeOperationName): number {
   return RECIPE_LIMITS.items;
 }
 
-function selectJsonItems(
-  op: JsonOperation | JsonOperationV2,
+function selectJsonPath(
+  path: string,
   root: unknown,
-  maxItems: number = RECIPE_LIMITS.items,
+  maxItems: number,
 ): AppResult<readonly unknown[]> {
-  const parsed = parseJsonPath(op.items, true);
+  const parsed = parseJsonPath(path, true);
   if (!parsed.ok) {
     return err(
-      recipeError(RECIPE_ERROR_CODES.invalid, `Items path "${op.items}" is invalid.`, {
-        path: op.items,
+      recipeError(RECIPE_ERROR_CODES.invalid, `Items path "${path}" is invalid.`, {
+        path,
       }),
     );
   }
@@ -1423,7 +1423,7 @@ function selectJsonItems(
     return err(
       recipeError(
         RECIPE_ERROR_CODES.itemLimit,
-        `Items path "${op.items}" selected more than ${maxItems * 4} values.`,
+        `Items path "${path}" selected more than ${maxItems * 4} values.`,
         { limit: maxItems * 4 },
       ),
     );
@@ -1443,6 +1443,19 @@ function selectJsonItems(
     );
   }
   return ok(values);
+}
+
+function selectJsonItems(
+  op: JsonOperation | JsonOperationV2,
+  root: unknown,
+  maxItems: number = RECIPE_LIMITS.items,
+): AppResult<readonly unknown[]> {
+  let selected: AppResult<readonly unknown[]> = ok([]);
+  for (const path of typeof op.items === 'string' ? [op.items] : op.items) {
+    selected = selectJsonPath(path, root, maxItems);
+    if (!selected.ok || selected.value.length > 0) break;
+  }
+  return selected;
 }
 
 function selectHtmlItems(

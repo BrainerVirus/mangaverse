@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { loadJson, loadText } from './__tests__/support.js';
 import { runRecipeOperation } from './engine.js';
 
-/** Responses recorded from api.asurascans.com on 2026-12-25 and trimmed (#894). */
+/**
+ * Recorded from api.asurascans.com on 2026-12-25, then cut down to fewer rows and fields (#894).
+ * The details answer has come both at the top level and under `data`.
+ */
 const recipe = loadJson('../fixtures/asura/asurascans.recipe.json');
 
 function fixtureFor(url: string): string {
@@ -15,16 +18,26 @@ function fixtureFor(url: string): string {
   throw new Error(`No recorded response for ${url}`);
 }
 
-async function request(input: { readonly url: string }) {
-  const bodyText = loadText(`../fixtures/asura/${fixtureFor(input.url)}.json`);
-  return { ok: true as const, value: { status: 200, headers: {}, bodyText } };
+function answering(detail: string) {
+  return async (input: { readonly url: string }) => {
+    const name = fixtureFor(input.url);
+    const bodyText = loadText(`../fixtures/asura/${name === 'detail' ? detail : name}.json`);
+    return { ok: true as const, value: { status: 200, headers: {}, bodyText } };
+  };
 }
+
+const request = answering('detail');
 
 const mangaId = 'fated-to-be-loved-by-villains';
 
 describe('Asura Scans against its current API', () => {
-  it('reads a title from data.series, with its cover', async () => {
-    const result = await runRecipeOperation(recipe, 'detail', { mangaId }, { request });
+  it.each(['detail', 'detail-enveloped'])('reads a title from the %s answer', async (shape) => {
+    const result = await runRecipeOperation(
+      recipe,
+      'detail',
+      { mangaId },
+      { request: answering(shape) },
+    );
     if (!result.ok) throw new Error(result.error.message);
     expect(result.value.coverUrl).toMatch(/^https:\/\/cdn\.asurascans\.com\/.+\.webp$/);
   });

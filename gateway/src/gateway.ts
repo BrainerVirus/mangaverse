@@ -53,7 +53,7 @@ import {
   matchRedirect,
   validatePlanIntent,
   type CompiledOperationPlan,
-  isResourcePlan,
+  hasImagePace,
 } from './plan.ts';
 import type { CompiledPolicyEntry } from './policy-artifact.ts';
 import { policyChannel } from './policy-bundle.ts';
@@ -950,7 +950,7 @@ async function fetchUpstream(
           userId,
           entry.providerId,
           holdMs,
-          isResourcePlan(plan.name),
+          hasImagePace(entry.document, plan.name, host),
         ),
       );
     } catch (error) {
