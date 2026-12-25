@@ -310,6 +310,7 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     }
     // The pass may have failed for want of the connection that is back now.
     if (result === 'failed' && state.onlineDuringPass && retryAfterMs === 0) {
+      state.failures = 0;
       delay = afterGap(coalesceMs);
     }
     schedule(delay, 'periodic');
@@ -338,6 +339,9 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     }
     // A burst of triggers already queued one pass; do not keep resetting its timer.
     if (state.pendingKind === 'trigger') return;
+    // Failures on the old connection say nothing about this one. Counting them would let a
+    // try made before the network is usable put off the next one for up to half an hour.
+    if (cameOnline) state.failures = 0;
     schedule(afterGap(coalesceMs), 'trigger');
   };
 

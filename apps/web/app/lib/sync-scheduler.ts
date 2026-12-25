@@ -24,7 +24,7 @@ import { reportSyncPassSettled } from './sync-pass-status.js';
  * visible, the window getting the focus, an edit that has to be sent (about 2 s after it),
  * and a 5-minute periodic timer. A failed pass backs off exponentially (30 s
  * doubling to 30 min) so a down server is not hammered; a success returns to 5 minutes.
- * `online` cuts a backoff short; a `Retry-After` from the server is never cut short.
+ * `online` cuts a backoff short and starts it over; a `Retry-After` from the server is never cut short.
  * Every trigger is coalesced through one timer, and the per-scheduler running guard drops
  * an overlapping pass.
  *

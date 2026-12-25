@@ -773,8 +773,27 @@ describe('coming back online', () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(run).toHaveBeenCalledTimes(2);
     // Only once: that one failed with no new connection, so the backoff is back.
-    await vi.advanceTimersByTimeAsync(SYNC_BACKOFF_BASE_MS);
+    await vi.advanceTimersByTimeAsync(SYNC_BACKOFF_BASE_MS - 1);
     expect(run).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(3);
+    scheduler.dispose();
+  });
+
+  it('starts the backoff over, so a try made too early does not lengthen the wait', async () => {
+    const run = scriptedRun('failed', 'failed', 'failed', 'failed', 'synced');
+    const scheduler = createSyncScheduler({ run, ...DEFAULTS });
+    scheduler.start();
+    await vi.advanceTimersByTimeAsync(SYNC_BACKOFF_BASE_MS * 3);
+    expect(run).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(10_000);
+    scheduler.notifyOnline();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(run).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(SYNC_BACKOFF_BASE_MS - 1);
+    expect(run).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(5);
     scheduler.dispose();
   });
 
