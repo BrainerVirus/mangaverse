@@ -459,12 +459,13 @@ test('Given a wide window, the store fills it as a street and as a list', async 
     const use = await widthUse(page);
     expect.soft(use.spill, view).toBeLessThanOrEqual(0);
     expect.soft(use.blankRight, view).toBeLessThanOrEqual(56);
-    // The cards themselves, not only the search field above them.
-    const cards = await page
+    // Rows stay readable even on sparse streets (DESIGN.md §6: at most 800px).
+    const widths = await page
       .getByTestId('store-page')
       .locator('[data-source]')
-      .evaluateAll((all) => Math.max(...all.map((card) => card.getBoundingClientRect().right)));
-    expect.soft(1920 - cards, `${view} cards`).toBeLessThanOrEqual(56);
+      .evaluateAll((all) => all.map((item) => Math.round(item.getBoundingClientRect().width)));
+    expect.soft(widths.length, `${view} rows`).toBeGreaterThan(0);
+    expect.soft(Math.max(0, ...widths), `${view} widest row`).toBeLessThanOrEqual(800);
     await shot(page, `${view}-1920`);
   }
 });
@@ -1082,6 +1083,19 @@ for (const width of [1100, 1440]) {
     const { x, width: across } = (await page.getByTestId('street-road').boundingBox())!;
     expect(x + across).toBeLessThanOrEqual(edge);
     await expect(dock(page).locator('[inert]').getByRole('button')).not.toHaveCount(0);
+    // Header buttons covered by the docked details stay unfocusable.
+    await expect(
+      store(page)
+        .locator('[data-page-header] [inert]')
+        .getByRole('link', { name: 'Find a source' }),
+    ).toHaveCount(1);
+    // Offline notice stops before the docked details panel instead of slipping underneath it.
+    await page.context().setOffline(true);
+    const offline = page.getByTestId('store-offline');
+    await expect(offline).toBeVisible();
+    const offlineBox = (await offline.boundingBox())!;
+    expect(offlineBox.x + offlineBox.width).toBeLessThanOrEqual(edge);
+    await page.context().setOffline(false);
     // Nor is anything of the narrower page cut.
     const note = store(page).getByText(/^6 shops/);
     expect(await note.evaluate((line) => line.scrollHeight - line.clientHeight)).toBeLessThan(2);

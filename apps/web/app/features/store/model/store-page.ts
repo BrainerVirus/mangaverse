@@ -152,11 +152,14 @@ export interface SourceFacts {
 }
 
 /**
- * True only for a signature MangaVerse vouches for. MangaDex comes with the app and has none, and a
- * source withdrawn for safety is not worth a mark of trust.
+ * True only for a signature MangaVerse vouches for: a catalogue listing that is not revoked, or an
+ * installed source whose official key was verified and is neither held nor revoked.
  */
-function isVerifiedPublisher({ origin, state }: StoreSource): boolean {
-  return origin === 'catalog' && !(state.kind === 'stopped' && state.reason === 'revoked');
+function isVerifiedPublisher({ origin, state, verified }: StoreSource): boolean {
+  if (state.kind === 'stopped' && (state.reason === 'revoked' || state.reason === 'held')) {
+    return false;
+  }
+  return origin === 'catalog' && verified;
 }
 
 /** The facts a reader checks before trusting a source; never less than the review needs. */

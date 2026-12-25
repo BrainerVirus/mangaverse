@@ -3,7 +3,7 @@ import { recipeCapabilityKey } from '@app/extensions/core';
 import { describe, expect, it } from 'vitest';
 
 import { SHOP_STATES } from '../components/shop/shop-fixtures.js';
-import { BROKEN, build, buildOne, install, listing, update } from './store-fixtures.js';
+import { BROKEN, build, buildOne, install, lifecycle, listing, update } from './store-fixtures.js';
 import {
   filterSources,
   selectFilterOptions,
@@ -123,6 +123,22 @@ describe('selectSourceFacts', () => {
     };
     expect(facts(null)?.verified).toBe(false);
     expect(facts('someone-else')?.verified).toBe(false);
+    // Claiming an official publisher without an official verified lifecycle is never verified.
+    const installed = [install('kumo', { publisher: 'family' })];
+    const withLifecycle = (overrides: Parameters<typeof lifecycle>[1]) =>
+      selectSourceFacts(
+        buildOne('kumo', {
+          listings: catalog.sources,
+          installed,
+          lifecycles: [lifecycle('kumo', overrides)],
+        })!,
+        catalog,
+        installed,
+      )?.verified;
+    expect(withLifecycle({ trustClass: 'signed-unverified' })).toBe(false);
+    expect(withLifecycle({ trustClass: 'signed-trusted', decision: 'held' })).toBe(false);
+    expect(withLifecycle({ trustClass: 'signed-trusted', officialKey: false })).toBe(false);
+    expect(withLifecycle({ trustClass: 'signed-trusted', officialKey: true })).toBe(true);
     const listed = buildOne('kumo', { listings: catalog.sources })!;
     const withdrawn = { ...listed, state: { kind: 'stopped', reason: 'revoked' } } as const;
     expect(selectSourceFacts(withdrawn, catalog, [])?.verified).toBe(false);

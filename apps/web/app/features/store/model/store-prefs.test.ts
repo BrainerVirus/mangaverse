@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 
 const saved = vi.hoisted(() => new Map<string, unknown>());
+const flushLocalDb = vi.hoisted(() => vi.fn<() => Promise<void>>(() => Promise.resolve()));
 vi.mock('@/data/settings-repository', () => ({
   getAppSetting: (_db: unknown, key: string) => Promise.resolve(saved.get(key)),
   upsertAppSetting: (_db: unknown, key: string, value: unknown) => {
@@ -10,6 +11,7 @@ vi.mock('@/data/settings-repository', () => ({
     return Promise.resolve();
   },
 }));
+vi.mock('@/lib/local-db.js', () => ({ flushLocalDb }));
 
 import { loadStorePrefs, saveStorePrefs } from './store-prefs.js';
 
@@ -17,7 +19,10 @@ const KEY = 'extensions.store.prefs';
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the repository is mocked, so the handle is never used.
 const db = {} as LocalDataHandle;
 
-beforeEach(() => saved.clear());
+beforeEach(() => {
+  saved.clear();
+  flushLocalDb.mockClear();
+});
 
 describe('the store preferences', () => {
   it('come back, and one never overwrites the other', async () => {
@@ -30,6 +35,7 @@ describe('the store preferences', () => {
       hidden: ['faro', 'volga'],
       lastStreet: 'es:manga',
     });
+    expect(flushLocalDb).toHaveBeenCalledTimes(3);
   });
 
   it('keep what a newer app saved', async () => {

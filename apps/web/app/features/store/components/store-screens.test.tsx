@@ -65,6 +65,14 @@ describe('StoreDirectory', () => {
   const directory = (sources: readonly StoreSource[]) =>
     show(<StoreDirectory sources={sources} contentLanguages={{ kind: 'only', tags: ['es'] }} />);
 
+  it('keeps the multi-column grid on a sparse street so a lone row never stretches', () => {
+    directory([SHOP_STATES.available]);
+    const list = screen.getByRole('list');
+    expect(list.className).toContain('@2xl:grid-cols-2');
+    expect(list.className).toContain('@5xl:grid-cols-3');
+    expect(list.className).toContain('@7xl:grid-cols-4');
+  });
+
   it.each([
     ['available', '', 'ES · EN · Manga'],
     ['installed', 'Installed', 'ES · Manhwa'],
