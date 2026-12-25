@@ -134,6 +134,8 @@ export interface HostConsumeInput {
   readonly now: number;
   /** How long the caller will hold the request; a shorter wait is not a refusal. */
   readonly holdMs?: number;
+  /** Image bytes: their own, larger host bucket. */
+  readonly image?: boolean;
 }
 
 export interface ParkHorizon {
@@ -653,6 +655,9 @@ export function quotaCheckPark(
   return { ok: false, kind: 'endpoint_parked', retryAfterMs: parkedFor };
 }
 
+const IMAGE_RPM_FACTOR = 2;
+const IMAGE_BURST_FACTOR = 4;
+
 /**
  * One upstream host's minute bucket with a per-account share, gated by any
  * active endpoint/provider park and a bounded in-flight concurrency lease. The
@@ -684,12 +689,17 @@ export function quotaConsumeHost(
     return { ok: false, kind: 'host_rate', retryAfterMs };
   }
 
+  // One screen asks for dozens of images, as a browser does on the source's own site, so
+  // image bytes refill and burst apart from the metadata pace.
+  const bucket = input.image === true ? `${host}\u0000image` : host;
+  const hostRpm = config.hostRpm * (input.image === true ? IMAGE_RPM_FACTOR : 1);
+  const hostBurst = config.hostBurst * (input.image === true ? IMAGE_BURST_FACTOR : 1);
   const shareRpm = Math.max(
     1,
-    Math.floor((Math.max(1, config.hostRpm) * config.hostUserSharePercent) / 100),
+    Math.floor((Math.max(1, hostRpm) * config.hostUserSharePercent) / 100),
   );
-  const shareBurst = Math.max(1, Math.min(config.hostBurst, shareRpm));
-  const shareKey = `${host}\u0000${userId}`;
+  const shareBurst = Math.max(1, Math.min(hostBurst, shareRpm));
+  const shareKey = `${bucket}\u0000${userId}`;
   const sharePreview = previewToken(state.hostUserBuckets, shareKey, shareRpm, shareBurst, now);
   if (!sharePreview.ok) {
     recordRateRefusal(state, 'host_rate', sharePreview.retryAfterMs, holdMs);
@@ -697,15 +707,15 @@ export function quotaConsumeHost(
     return { ok: false, kind: 'host_rate', retryAfterMs: sharePreview.retryAfterMs };
   }
 
-  const hostPreview = previewToken(state.hostBuckets, host, config.hostRpm, config.hostBurst, now);
+  const hostPreview = previewToken(state.hostBuckets, bucket, hostRpm, hostBurst, now);
   if (!hostPreview.ok) {
     recordRateRefusal(state, 'host_rate', hostPreview.retryAfterMs, holdMs);
-    state.hostBuckets[host] = hostPreview.next;
+    state.hostBuckets[bucket] = hostPreview.next;
     return { ok: false, kind: 'host_rate', retryAfterMs: hostPreview.retryAfterMs };
   }
 
   state.hostUserBuckets[shareKey] = sharePreview.next;
-  state.hostBuckets[host] = hostPreview.next;
+  state.hostBuckets[bucket] = hostPreview.next;
   pruneBuckets(state.hostUserBuckets, now);
   pruneBuckets(state.hostBuckets, now);
 

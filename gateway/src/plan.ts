@@ -136,6 +136,34 @@ export interface CompiledDocument {
   readonly maxRedirects: number | undefined;
 }
 
+/** A plan for image bytes (`cover`, `page`) rather than for a recipe operation. */
+export function isResourcePlan(name: string): boolean {
+  return !(PLAN_OPERATIONS as readonly string[]).includes(name);
+}
+
+/**
+ * Whether image bytes from `host` may use the faster image pace: only a host that serves nothing
+ * else. Metadata hosts keep one shared pace, and MangaDex limits each IP to about 5 requests a
+ * second (gateway/README.md, "Tuning note").
+ */
+export function hasImagePace(document: CompiledDocument, plan: string, host: string): boolean {
+  if (!isResourcePlan(plan) || /(^|\.)mangadex\.(org|network)$/.test(host)) return false;
+  const origin = `https://${host}`;
+  return ![...document.operations.values()].some((operation) =>
+    (operation.steps ?? [operation]).some((step) => step.origins.includes(origin)),
+  );
+}
+
+/** Image hosts version their files as `?v=<stamp>`; refusing it refuses every page (#894). */
+function isCacheBuster(plan: string, name: string, values: readonly string[]): boolean {
+  return (
+    isResourcePlan(plan) &&
+    name === 'v' &&
+    values.length === 1 &&
+    /^[A-Za-z0-9._-]{1,64}$/.test(values[0] ?? '')
+  );
+}
+
 export interface PlanCompileError {
   readonly code: 'invalid_document' | 'invalid_operation' | 'invalid_language';
   readonly message: string;
@@ -1140,6 +1168,7 @@ function validateSinglePlanIntent(
   const names = [...url.searchParams.keys()];
   for (const name of names) {
     const grant = plan.query.get(name);
+    if (grant === undefined && isCacheBuster(plan.name, name, queryValues(url, name))) continue;
     if (grant === undefined) return denied('query', 'A query parameter is not declared.');
     const values = queryValues(url, name);
     if (
