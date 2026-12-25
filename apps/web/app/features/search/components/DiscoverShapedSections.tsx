@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import type { MessageDescriptor } from '@lingui/core';
-import { Button, cn, Skeleton } from '@app/design-system';
+import { buttonSizes, buttonVariants, cn, Skeleton } from '@app/design-system';
 import type { MangaId, MangaIdentity } from '@app/shared';
 import { discoverShape, hasSeeAllButton, GENRES_ID, sectionSpace } from './discover-shapes.js';
 import { ResultCard } from './ResultCard.js';
@@ -131,9 +131,9 @@ export function DiscoverShapedHeadingSkeleton({ sectionId }: { readonly sectionI
       {/* The room its "See all" will take, so the title wraps the same. */}
       {linked ? (
         <div aria-hidden="true" className="invisible -me-2 flex shrink-0">
-          <Button type="button" variant="ghost" size="sm" tabIndex={-1}>
+          <span className={cn(buttonVariants.ghost, buttonSizes.sm)}>
             {t({ id: 'discover.seeAll', message: 'See all' })}
-          </Button>
+          </span>
         </div>
       ) : null}
     </div>
