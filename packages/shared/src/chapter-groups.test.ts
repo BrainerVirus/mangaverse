@@ -97,6 +97,19 @@ describe('reader next and previous preference', () => {
     ).toBe('en-3');
   });
 
+  it('opens the preferred language when the current one has no neighbour, never over a nearer number', () => {
+    const chapters = [
+      current,
+      entry('a-pt', 3, { providerMappingId: 'm1', language: 'pt-BR' }),
+      entry('b-en', 3, { providerMappingId: 'm1', language: 'en-GB' }),
+      entry('c-pt', 1, { providerMappingId: 'm1', language: 'pt-BR' }),
+      entry('d-en', 0, { providerMappingId: 'm1', language: 'en' }),
+    ];
+    const options = { languageOrder: ['en'] };
+    expect(selectNextChapter(current, chapters, options)?.id).toBe('b-en');
+    expect(selectPreviousChapter(current, chapters, options)?.id).toBe('c-pt');
+  });
+
   it('uses the same preference going backwards and prefers the same mapping', () => {
     const chapters = [
       entry('other-1', 1, { providerMappingId: 'm2', language: 'es' }),

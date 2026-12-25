@@ -56,7 +56,6 @@ function detailFor(id: MangaId): MangaDetailData {
     },
     chapters: [],
     libraryEntry: undefined,
-    continueChapterId: undefined,
   };
 }
 

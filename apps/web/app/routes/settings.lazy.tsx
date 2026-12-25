@@ -25,6 +25,7 @@ import { readerSettingsQueryOptions } from '../queries/settings-query-options.js
 import { formatReaderSetting, localizeSettingsNav } from '@/features/settings';
 import { SettingsIndexPage } from '@/features/settings/components/SettingsIndexPage.js';
 import { getThemePreset, isThemePresetId } from '@/features/theme/presets.js';
+import { resolveThemeAppearance } from '@/features/theme/resolve-theme.js';
 
 export const Route = createLazyFileRoute('/settings')({
   component: SettingsRoute,
@@ -84,9 +85,10 @@ function LocalizedSettingsRoute() {
           : themeSettings.themeId;
         return {
           ...item,
-          value: themeSettings.dark
-            ? t({ id: 'settings.nav.themeDark', message: `${theme} · Dark` })
-            : t({ id: 'settings.nav.themeLight', message: `${theme} · Light` }),
+          value:
+            resolveThemeAppearance(themeSettings) === 'dark'
+              ? t({ id: 'settings.nav.themeDark', message: `${theme} · Dark` })
+              : t({ id: 'settings.nav.themeLight', message: `${theme} · Light` }),
         };
       }
       if (item.to === '/settings/app') {

@@ -75,7 +75,6 @@ const detailData: MangaDetailData = {
   },
   chapters: [],
   libraryEntry: undefined,
-  continueChapterId: undefined,
 };
 
 const otherDetailData: MangaDetailData = {

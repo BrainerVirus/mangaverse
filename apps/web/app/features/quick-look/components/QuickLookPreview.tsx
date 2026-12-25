@@ -20,6 +20,7 @@ import {
   contentSelectionLanguages,
   humanizeProviderId,
   providerDisplayName,
+  releaseLanguageOrder,
   type ChapterId,
   type LibraryEntry,
   type LibraryStatus,
@@ -32,6 +33,7 @@ import type { MangaDetailData } from '@/features/library/types.js';
 import { chaptersForMapping, chaptersInLanguages } from '@/features/library/chapter-list.js';
 import {
   chapterRows,
+  firstChapterRow,
   summarizeOfflineRows,
   type ChapterRow,
 } from '@/features/library/chapter-rows.js';
@@ -82,6 +84,7 @@ function readingMappingId(manga: MangaIdentity, detail: MangaDetailData | null) 
 function quickLookRows(
   detail: MangaDetailData | null,
   downloads: readonly ChapterDownloadState[] | undefined,
+  languageOrder: readonly string[],
 ): readonly ChapterRow[] {
   if (detail === null) return [];
   const { manga } = detail;
@@ -95,7 +98,7 @@ function quickLookRows(
   );
   return chapterRows(listed.length > 0 ? listed : detail.chapters, {
     savedChapters: detail.chapters,
-    languages,
+    languages: languageOrder,
     readStates: detail.readStates,
     downloads,
   });
@@ -481,13 +484,14 @@ function QuickLookDetails({
   onOpenChapter,
   onOpenDetails,
 }: QuickLookDetailsProps) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const entry = detail?.libraryEntry;
-  const chapters = detail?.chapters ?? [];
-  const rows = quickLookRows(detail, downloads);
+  const languageOrder = releaseLanguageOrder(detail?.chosenLanguages, i18n.locale);
+  const rows = quickLookRows(detail, downloads, languageOrder);
   const progressValue = progressPercentOf(detail, rows);
   const count = entry?.unreadCount ?? 0;
-  const continueChapterId = detail?.continueChapterId ?? chapters[0]?.id;
+  const continueChapterId =
+    entry?.lastReadChapterId ?? firstChapterRow(rows, languageOrder)?.chapter.id;
   return (
     <div className="flex flex-col gap-4">
       <QuickLookFacts manga={manga} detail={detail} sourceLabels={sourceLabels} />

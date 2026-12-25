@@ -450,8 +450,17 @@ test('Given a desktop, When the chip is used from the keyboard, Then a popover p
   await expect(chip(page)).toBeFocused();
   // All asks the source for every language, French included.
   await expect(rows(page)).toHaveCount(6);
-  await expect(rows(page).last()).toContainText('EN · ES · FR');
+  await expect(rows(page).last()).toContainText('ES · EN · FR');
   expect(feed.requested.at(-1)).toBe('');
+
+  // With every language showing, a chapter is named in and opens in the app's (#880).
+  await expect(rows(page).last()).toContainText('ES 1');
+  await page
+    .getByRole('button', { name: /^Empezar a leer/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/reader\/.*es-chapter-1/);
+  await page.goBack();
 
   await choose(page, /^Español/);
   await expect(rows(page)).toHaveCount(4);

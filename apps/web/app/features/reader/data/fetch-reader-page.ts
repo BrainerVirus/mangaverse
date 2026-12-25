@@ -8,11 +8,13 @@ import {
   listMangaTagLabels,
 } from '@/data/reader-repository';
 import { getAppSettings, getTitleReaderSettingsLayers } from '@/data/settings-repository';
+import { activeLocale } from '@/i18n/runtime';
 import { loadProviderSettings } from '@app/extensions';
 import {
   chapterLanguageAllowed,
   getDefaultAppSettings,
   normalizeChapterLanguage,
+  releaseLanguageOrder,
   resolveContentSelection,
   selectNextChapter,
   selectPreviousChapter,
@@ -162,7 +164,7 @@ export async function fetchReaderPage(
     pages: readerChapter.pages,
   });
   const appSettings = await getAppSettings(db).catch(() => getDefaultAppSettings());
-  const { sourceExtension, eligibleChapters } = resolveSourceChapters({
+  const { sourceExtension, resolution, eligibleChapters } = resolveSourceChapters({
     chapters,
     providerId: String(chapter.providerId ?? ''),
     installed,
@@ -170,8 +172,9 @@ export async function fetchReaderPage(
     override: await loadSourceSelection(db, chapter.providerId),
     title: identity?.chapterSelection,
   });
-  const nextChapter = selectNextChapter(chapter, eligibleChapters);
-  const previousChapter = selectPreviousChapter(chapter, eligibleChapters);
+  const languageOrder = releaseLanguageOrder(resolution.languages, activeLocale());
+  const nextChapter = selectNextChapter(chapter, eligibleChapters, { languageOrder });
+  const previousChapter = selectPreviousChapter(chapter, eligibleChapters, { languageOrder });
   const sourceName = sourceExtension?.manifest.name;
   const language = normalizeChapterLanguage(chapter.language);
 

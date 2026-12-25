@@ -1,4 +1,4 @@
-import { normalizeChapterLanguage } from './language-tags.js';
+import { languageRank, normalizeChapterLanguage } from './language-tags.js';
 
 /**
  * UI-independent grouping and reading navigation (proposal §5). A group key is
@@ -79,6 +79,8 @@ export type ChapterDirection = 'next' | 'previous';
 export interface ChapterNavigationOptions {
   /** Restricts candidates to currently eligible releases (for example language-selected). */
   readonly isEligible?: (chapter: ChapterGroupEntry) => boolean;
+  /** Which release of a number opens when the current language has none, first choice first. */
+  readonly languageOrder?: readonly string[];
 }
 
 function compareId(left: string, right: string): number {
@@ -89,16 +91,19 @@ function nearestDistinctNumber<T extends ChapterGroupEntry>(
   current: T,
   candidates: readonly T[],
   direction: ChapterDirection,
+  languageOrder: readonly string[],
 ): T | undefined {
   const next = direction === 'next';
+  const rankOf = (chapter: T) =>
+    languageRank(normalizeChapterLanguage(chapter.language), languageOrder);
   const ahead = candidates.filter((candidate) =>
     next ? candidate.index > current.index : candidate.index < current.index,
   );
   if (ahead.length === 0) return undefined;
   const ordered = [...ahead].sort((left, right) =>
     next
-      ? left.index - right.index || compareId(left.id, right.id)
-      : right.index - left.index || compareId(right.id, left.id),
+      ? left.index - right.index || rankOf(left) - rankOf(right) || compareId(left.id, right.id)
+      : right.index - left.index || rankOf(left) - rankOf(right) || compareId(right.id, left.id),
   );
   return ordered[0];
 }
@@ -133,7 +138,7 @@ export function selectAdjacentChapter<T extends ChapterGroupEntry>(
     (candidate) => (candidate.providerMappingId ?? '') === (current.providerMappingId ?? ''),
   );
   const pool = sameMapping.length > 0 ? sameMapping : languagePool;
-  return nearestDistinctNumber(current, pool, direction);
+  return nearestDistinctNumber(current, pool, direction, options.languageOrder ?? []);
 }
 
 export function selectNextChapter<T extends ChapterGroupEntry>(
