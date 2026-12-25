@@ -38,6 +38,7 @@ All notable changes to this project are documented here. The format follows
 - Screen readers now say a title once on its card, instead of again when the cover loads.
 - on phones, the search field now takes the full width, with Filters and Save search on a row below it, and the pinned bar no longer lets covers show through (#839).
 - A cover that cannot load now shows a lettered card and returns by itself.
+- on Discover, tapping "Read ch. 1" on another title, or leaving the page, no longer waits for the title tapped before. Titles whose source has no chapters are asked for again after five minutes, not on every swipe (#869).
 - on phones, moving focus to a control near the bottom of the screen now scrolls it clear of the navigation bar.
 - a theme picked while the app was still loading is no longer replaced by the old one.
 - a mouse-wheel zoom is kept when a page finishes loading or the window resizes.

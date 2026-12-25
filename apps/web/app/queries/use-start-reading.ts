@@ -7,12 +7,13 @@ import type { LocalDataHandle } from '@/data/local-data-handle';
 import { fetchStartChapter } from '@/features/library';
 import { readerSessionState } from '../lib/navigation-history.js';
 import { stopLoadedChapters } from './loaded-chapters.js';
-import { mangaDetailRefreshQueryOptions } from './manga-detail-refresh.js';
+import { mangaDetailRefreshQueryOptions, stopMangaDetailRefresh } from './manga-detail-refresh.js';
 
 /**
  * Opens a title in the reader from a page that only knows its name and cover: at the chapter last
  * read, else the first. A title never opened has no chapters here yet, so its source is asked
  * once. When that gives none, its own page opens instead: that page says why, and offers Retry.
+ * A later tap, or leaving the page, gives the attempt up and stops its request.
  */
 export function useStartReading(db: LocalDataHandle | null): {
   readonly startingMangaId: MangaId | undefined;
@@ -21,7 +22,7 @@ export function useStartReading(db: LocalDataHandle | null): {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
-  const latest = useRef<symbol>(undefined);
+  const giveUpLatest = useRef<() => void>(undefined);
   const [startingMangaId, setStarting] = useStateReducer<MangaId | undefined, MangaId | undefined>(
     (_, next) => next,
     undefined,
@@ -29,14 +30,33 @@ export function useStartReading(db: LocalDataHandle | null): {
 
   const startReading = (mangaId: MangaId) => {
     if (db === null) return;
-    const attempt = Symbol('start-reading');
-    latest.current = attempt;
+    giveUpLatest.current?.();
     const from = router.latestLocation.href;
+    let current = true;
+    const end = () => {
+      current = false;
+      stopListening();
+      giveUpLatest.current = undefined;
+      setStarting(undefined);
+    };
+    const giveUp = () => {
+      end();
+      void stopMangaDetailRefresh(queryClient, mangaId);
+    };
+    const stopListening = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
+      if (toLocation.href === from) return;
+      const own = router.buildLocation({ to: '/manga/$id', params: { id: mangaId } });
+      // The title's own page takes over the request on its way.
+      if (toLocation.pathname === own.pathname) end();
+      else giveUp();
+    });
+    giveUpLatest.current = giveUp;
     setStarting(mangaId);
     const find = async () => {
       const saved = await fetchStartChapter(db, mangaId);
       if (saved !== undefined) return saved;
       await stopLoadedChapters(queryClient, mangaId);
+      if (!current) return undefined;
       await queryClient.fetchQuery({
         ...mangaDetailRefreshQueryOptions(db, queryClient, mangaId),
         staleTime: 0,
@@ -47,9 +67,8 @@ export function useStartReading(db: LocalDataHandle | null): {
       .catch(() => undefined)
       .then((chapter) => {
         // A later tap, or a reader who went somewhere else meanwhile, wins.
-        if (latest.current !== attempt) return undefined;
-        setStarting(undefined);
-        if (router.latestLocation.href !== from) return undefined;
+        if (!current) return undefined;
+        end();
         if (chapter === undefined) {
           return navigate({ to: '/manga/$id', params: { id: mangaId } });
         }
