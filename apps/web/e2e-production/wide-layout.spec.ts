@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import {
   MANGADEX_APP_MANGA_ID,
@@ -13,22 +13,28 @@ import {
   test,
 } from './helpers.js';
 import { seedShelves } from './library-seed.js';
+import { holdLocalDatabase } from './loading-shift.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 import { wideShot, widthUse, type WidthUse } from './wide-layout.js';
 
-// #840, "B · Fluid": every screen fills a wide window, and its lines of text stay readable.
+// #840, "B · Fluid": every screen fills a wide window up to the content cap, stays centred past it, and
+// its lines of text stay readable.
 test.describe.configure({
-  timeout: process.env.WIDE_LAYOUT_WIDTHS === undefined ? 240_000 : 1_500_000,
+  timeout: process.env.WIDE_LAYOUT_WIDTHS === undefined ? 720_000 : 1_500_000,
 });
+
+// A locator that never comes fails its own step, not the whole test's time. A service worker would
+// serve the database file itself, past the test that holds it back.
+test.use({ actionTimeout: 20_000, serviceWorkers: 'block' });
 
 const COVERS = process.env.WIDE_LAYOUT_COVERS_DIR;
 /** One screen by name, to look at it alone. */
 const ONLY = process.env.WIDE_LAYOUT_ONLY?.split(',');
-const WIDTHS = (process.env.WIDE_LAYOUT_WIDTHS ?? '1920').split(',').map(Number);
+const WIDTHS = (process.env.WIDE_LAYOUT_WIDTHS ?? '1920,2560,3840').split(',').map(Number);
 const HEIGHTS: Readonly<Record<number, number>> = { 390: 844, 834: 1112, 1280: 800, 1440: 900 };
 const viewport = (width: number) => ({
   width,
-  height: HEIGHTS[width] ?? (width > 2000 ? 1440 : 1080),
+  height: HEIGHTS[width] ?? (width > 3000 ? 2160 : width > 2000 ? 1440 : 1080),
 });
 
 const NAMES = [
@@ -49,6 +55,8 @@ const NAMES = [
   'Nine Tailed Notary',
   'Winter Arcade',
 ] as const;
+/** Enough for the title page's list to be windowed. */
+const CHAPTERS = 60;
 const uuid = (index: number) => `e2e0${String(index).padStart(4, '0')}-0000-4000-8000-000000000000`;
 
 /** Twenty titles for every list, chapters for the first nine and a picture for every cover. */
@@ -90,6 +98,26 @@ async function serve(page: Page): Promise<void> {
       }),
     }),
   );
+  const feed = JSON.parse(readFileSync(`${fixturesDir}/feed.json`, 'utf8')) as {
+    data: { attributes: object }[];
+  };
+  const chapters = Array.from({ length: CHAPTERS }, (_, index) => ({
+    ...feed.data[0]!,
+    id: `c4a9${String(index).padStart(4, '0')}-0000-4000-8000-000000000000`,
+    attributes: {
+      ...feed.data[0]!.attributes,
+      chapter: String(CHAPTERS - index),
+      title: '',
+      publishAt: new Date(Date.UTC(2026, 10, 30) - index * 7 * 86_400_000).toISOString(),
+    },
+  }));
+  await routeMangaDex(page, 'feed', (route, target) => {
+    const { searchParams } = new URL(target);
+    const limit = Number(searchParams.get('limit') ?? 100);
+    const offset = Number(searchParams.get('offset') ?? 0);
+    const data = chapters.slice(offset, offset + limit);
+    return route.fulfill({ json: { ...feed, data, total: CHAPTERS, limit, offset } });
+  });
   await serveCovers(page);
 }
 
@@ -115,6 +143,8 @@ interface Screen {
   readonly path: string;
   /** What is on the page once it has loaded. */
   readonly ready: string;
+  /** A tab to open first. */
+  readonly tab?: string;
 }
 
 /** Every address of the app that opens inside the shell. */
@@ -135,7 +165,6 @@ const SCREENS: readonly Screen[] = [
   { name: 'library-no-results', path: '/library?q=zzzz', ready: 'main svg' },
   { name: 'library-updates', path: '/library/updates', ready: 'main h1' },
   { name: 'library-activity', path: '/library/activity', ready: 'main h1' },
-  { name: 'title', path: `/manga/${MANGADEX_APP_MANGA_ID}`, ready: 'main h1' },
   { name: 'title-missing', path: '/manga/not-a-real-id', ready: 'main h1, main h2' },
   { name: 'search-empty', path: '/search', ready: 'main h1' },
   { name: 'search-results', path: '/search?q=quiet', ready: '[data-manga-card]' },
@@ -159,6 +188,14 @@ const SCREENS: readonly Screen[] = [
   { name: 'not-found', path: '/this/does/not/exist', ready: 'main h1' },
 ];
 
+/** Looked at without a seeded library, whose copy of the title has no chapters. */
+const TITLE_SCREENS: readonly Screen[] = [
+  { name: 'title', ready: 'ol[aria-label="Chapters"] li' },
+  { name: 'title-about', ready: 'main h1', tab: 'About' },
+  { name: 'title-sources', ready: 'main h1', tab: 'Sources' },
+  { name: 'title-related', ready: 'main h1', tab: 'Related' },
+].map((screen) => ({ ...screen, path: `/manga/${MANGADEX_APP_MANGA_ID}` }));
+
 /** The page gutter (two of them in the settings split view) and a card's own shadow. */
 const GUTTER = 72;
 /** Pages with the art on the left and a few words on the right: the words need not reach the edge. */
@@ -172,6 +209,8 @@ const SPLIT = new Set([
   'sign-in',
 ]);
 const LINE = 120;
+/** `--container-page`: the widest a page's content gets. */
+const CAP = 2400;
 
 function expectWide(use: WidthUse, screen: string, width: number): void {
   const name = `${screen} at ${width}`;
@@ -179,10 +218,63 @@ function expectWide(use: WidthUse, screen: string, width: number): void {
     console.log(JSON.stringify({ name, ...use }));
     return;
   }
-  const blank = SPLIT.has(screen) ? width * 0.3 : GUTTER;
+  const beside = Math.max(0, (use.room - CAP) / 2);
+  const blank =
+    beside + (SPLIT.has(screen) ? Math.min(width, CAP) * (width < 1280 ? 0.3 : 0.12) : GUTTER);
   expect.soft(use.spill, `${name} scrolls sideways`).toBeLessThanOrEqual(0);
   expect.soft(use.blankRight, `${name} leaves its right side blank`).toBeLessThanOrEqual(blank);
+  for (const { left, right } of use.frames) {
+    expect.soft(Math.abs(left - right), `${name} is off centre`).toBeLessThanOrEqual(2);
+    const content = use.room - left - right;
+    expect.soft(content, `${name} is wider than the cap`).toBeLessThanOrEqual(CAP + 1);
+    // A status page keeps its own 16px inside the cap.
+    if (beside > GUTTER)
+      expect.soft(content, `${name} stops early`).toBeGreaterThanOrEqual(CAP - 33);
+  }
+  if (beside > GUTTER && !screen.startsWith('reader')) {
+    expect.soft(use.frames.length, `${name} has no page frame`).toBeGreaterThan(0);
+  }
   expect.soft(use.longestLine, `${name} has a line too long to read`).toBeLessThanOrEqual(LINE);
+}
+
+/** The widest empty stretch between a chapter's text and its buttons, and the rows in one line. */
+function chapterRows(page: Page): Promise<{ gap: number; perLine: number }> {
+  return page.locator('ol[aria-label="Chapters"]').evaluate((list) => {
+    const rows = [...list.querySelectorAll('li')];
+    const gaps = rows.map((row) => {
+      const [open, ...others] = [...row.querySelectorAll('button')].filter(
+        (button) => getComputedStyle(button).opacity !== '0',
+      );
+      const range = document.createRange();
+      range.selectNodeContents(open!);
+      const text = Math.max(
+        ...[...range.getClientRects()].filter(({ width }) => width > 1).map(({ right }) => right),
+      );
+      const next = Math.min(...others.map((button) => button.getBoundingClientRect().left));
+      return next - text;
+    });
+    const tops = rows.map((row) => Math.round(row.getBoundingClientRect().top));
+    return { gap: Math.max(...gaps), perLine: tops.filter((top) => top === tops[0]).length };
+  });
+}
+
+async function visit(page: Page, screen: Screen, width: number): Promise<void> {
+  await test.step(`${screen.name} at ${width}`, async () => {
+    await page.goto(screen.path);
+    await expect
+      .soft(page.locator(screen.ready).filter({ visible: true }).first())
+      .toBeVisible({ timeout: 20_000 });
+    await expect.soft(page.locator('main [aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 });
+    if (screen.tab !== undefined) await page.getByRole('tab', { name: screen.tab }).click();
+    await page.waitForTimeout(400);
+    expectWide(await widthUse(page), screen.name, width);
+    if (screen.name === 'title' && width >= 1280) {
+      const { gap, perLine } = await chapterRows(page);
+      expect.soft(perLine, `chapters side by side at ${width}`).toBeGreaterThanOrEqual(2);
+      expect.soft(gap, `blank inside a chapter row at ${width}`).toBeLessThanOrEqual(460);
+    }
+    await wideShot(page, screen.name);
+  });
 }
 
 test('Given a wide window, Then every screen in the shell fills it and keeps its lines readable', async ({
@@ -196,18 +288,7 @@ test('Given a wide window, Then every screen in the shell fills it and keeps its
   for (const width of WIDTHS) {
     await page.setViewportSize(viewport(width));
     for (const screen of SCREENS.filter(({ name }) => ONLY?.includes(name) ?? true)) {
-      await test.step(`${screen.name} at ${width}`, async () => {
-        await page.goto(screen.path);
-        await expect
-          .soft(page.locator(screen.ready).filter({ visible: true }).first())
-          .toBeVisible({ timeout: 20_000 });
-        await expect
-          .soft(page.locator('main [aria-busy="true"]'))
-          .toHaveCount(0, { timeout: 20_000 });
-        await page.waitForTimeout(400);
-        expectWide(await widthUse(page), screen.name, width);
-        await wideShot(page, screen.name);
-      });
+      await visit(page, screen, width);
     }
   }
 });
@@ -253,6 +334,10 @@ test('Given a wide window, Then sign-in, setup and the reader fill it too', asyn
     expectWide(await widthUse(page), 'library-empty', width);
     await wideShot(page, 'library-empty');
   }
+  for (const width of WIDTHS) {
+    await page.setViewportSize(viewport(width));
+    for (const screen of TITLE_SCREENS) await visit(page, screen, width);
+  }
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
   await page
     .getByRole('button', { name: /^(Start reading|Read)/ })
@@ -264,4 +349,78 @@ test('Given a wide window, Then sign-in, setup and the reader fill it too', asyn
     await page.setViewportSize(viewport(width));
     await wideShot(page, 'reader');
   }
+});
+
+test('Given the longest genre names, Then no tile breaks one in the middle of a word', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await serve(page);
+  for (const [option, code] of [
+    ['German', 'de'],
+    ['French', 'fr'],
+  ] as const) {
+    await page.goto('/settings/app');
+    await page.locator('#app-locale, [role="combobox"]').first().click();
+    await page
+      .getByRole('option')
+      .filter({
+        hasText: new RegExp(`${option}|${code === 'de' ? 'Deutsch|Französisch' : 'Französisch'}`),
+      })
+      .first()
+      .click();
+    await expect(page.locator('html')).toHaveAttribute('lang', code);
+    await page.goto('/discover');
+    const tiles = page.getByTestId('discover-genres').getByRole('button');
+    await expect(tiles.first()).toBeVisible({ timeout: 30_000 });
+    for (const width of [390, 834, 1280, 1440, 1700, 1920, 2360, 2560, 2760, 3200]) {
+      await page.setViewportSize(viewport(width));
+      const broken = await tiles.evaluateAll((buttons) =>
+        buttons.flatMap((button) => {
+          const style = getComputedStyle(button);
+          const room =
+            button.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          if (room <= 0) return [];
+          const pen = document.createElement('canvas').getContext('2d')!;
+          pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          return (button.textContent ?? '')
+            .split(/[\s-]+/)
+            .filter((word) => pen.measureText(word).width > room);
+        }),
+      );
+      expect.soft(broken, `${code} at ${width}`).toEqual([]);
+    }
+  }
+});
+
+test('Given a library that is still loading, When it arrives, Then its titles stay where their placeholders were', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedShelves(page, { titles: 40, reading: 1, names: NAMES });
+  await serve(page);
+  const widths = [1280, 1440, 1920, 2560, 3840];
+  const topOf = async (locator: Locator, width: number) => {
+    await page.setViewportSize(viewport(width));
+    await page.waitForTimeout(400);
+    return (await locator.boundingBox())!.y;
+  };
+  const gate = await holdLocalDatabase(page);
+  await page.goto('/library');
+  const placeholder = page.locator('[data-library-loading-titles]');
+  await expect(placeholder).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(800);
+  const before: number[] = [];
+  for (const width of widths) before.push(await topOf(placeholder, width));
+  gate.release();
+  const titles = page.getByRole('region', { name: 'Library titles' });
+  await expect(titles.locator('[data-library-card]').first()).toBeVisible({ timeout: 30_000 });
+  for (const [index, width] of widths.entries()) {
+    const shift = Math.abs((await topOf(titles, width)) - before[index]!);
+    expect.soft(shift, `shift at ${width}`).toBeLessThanOrEqual(2);
+  }
+  await gate.dispose();
 });

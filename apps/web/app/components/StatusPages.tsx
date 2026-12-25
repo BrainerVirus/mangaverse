@@ -265,7 +265,7 @@ function LocalizedInviteExpiredPage() {
   const { t } = useLingui();
   return (
     <main className="relative isolate flex min-h-dvh flex-col bg-background">
-      <header className="flex items-center gap-3 px-4 py-4 sm:px-8">
+      <header className="flex items-center gap-3 page-frame py-4">
         <ChromelessWordmark />
       </header>
       <div className="flex flex-1 flex-col items-center">

@@ -1750,11 +1750,6 @@ msgstr "Belum dibaca"
 msgid "detail.factsLabel"
 msgstr "Fakta manga"
 
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.favorited"
-msgstr "Difavoritkan"
-
 #. Button over a shortened description that shows all of it.
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1813,11 +1808,6 @@ msgstr "Pengaturan penyedia"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.readerSettings"
 msgstr "Pengaturan pembaca"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.menu.share"
-msgstr "Bagikan"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx

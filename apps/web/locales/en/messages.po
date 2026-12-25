@@ -1750,11 +1750,6 @@ msgstr "Unread"
 msgid "detail.factsLabel"
 msgstr "Manga facts"
 
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.favorited"
-msgstr "Favorited"
-
 #. Button over a shortened description that shows all of it.
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1813,11 +1808,6 @@ msgstr "Provider settings"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.readerSettings"
 msgstr "Reader settings"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.menu.share"
-msgstr "Share"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx

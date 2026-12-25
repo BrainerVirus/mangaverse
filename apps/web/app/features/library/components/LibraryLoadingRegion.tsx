@@ -161,7 +161,15 @@ function LibraryLoadingRegionContent({ layout }: LibraryLoadingRegionProps) {
           <NextShelfSkeleton />
         </div>
       </div>
-      <TitlesSkeleton layout={layout} />
+      <div className="flex flex-col gap-3">
+        <div aria-hidden className="flex items-center type-heading">
+          {'\u00a0'}
+          <Skeleton className="h-4 w-24" />
+        </div>
+        <div data-library-loading-titles="">
+          <TitlesSkeleton layout={layout} />
+        </div>
+      </div>
     </div>
   );
 }

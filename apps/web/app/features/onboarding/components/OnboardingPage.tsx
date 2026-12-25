@@ -1171,7 +1171,7 @@ function LocalizedOnboardingPage({
         ref={sectionRef}
         aria-label={t({ id: 'setup.title', message: `Onboarding` })}
         onKeyDown={handleKeyDown}
-        className="@container relative mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-8 sm:px-6 sm:pb-10 desktop:max-w-none desktop:px-12"
+        className="@container relative mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 page-frame pb-8 sm:pb-10 desktop:max-w-none"
       >
         <OnboardingMasthead />
         <nav aria-label={t({ id: 'setup.steps', message: `Onboarding steps` })} className="sr-only">
@@ -1301,7 +1301,7 @@ function LocalizedOnboardingPage({
             />
           ))}
         </div>
-        <div className="mx-auto flex min-h-16.5 w-full max-w-2xl items-center justify-between gap-2.5 px-4 py-2.5 sm:min-h-17 sm:px-6 sm:py-3 desktop:max-w-none desktop:px-12">
+        <div className="mx-auto flex min-h-16.5 w-full max-w-2xl items-center justify-between gap-2.5 page-frame py-2.5 sm:min-h-17 sm:py-3 desktop:max-w-none">
           <div className="flex min-w-0 flex-1 justify-start">{back}</div>
           <div
             className={cn(

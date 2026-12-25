@@ -1750,11 +1750,6 @@ msgstr "未読"
 msgid "detail.factsLabel"
 msgstr "漫画の情報"
 
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.favorited"
-msgstr "お気に入り登録済み"
-
 #. Button over a shortened description that shows all of it.
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1813,11 +1808,6 @@ msgstr "プロバイダー設定"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.readerSettings"
 msgstr "リーダー設定"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.menu.share"
-msgstr "共有"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx

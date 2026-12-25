@@ -95,8 +95,6 @@ export interface ThemePresetDefinition {
   readonly font?: ThemeDisplayFont;
   /** Theme pet id; classic/custom themes fall back to Sumi. */
   readonly pet?: ThemePetId;
-  /** Whether detail pages paint the cover glow halo behind the cover. */
-  readonly coverGlow?: boolean;
   /** Tokens the seeds cannot express, pinned per appearance on top of the legacy overrides. */
   readonly overrides?: {
     readonly light?: ThemeOverrides;
@@ -300,17 +298,6 @@ const MANGA_DISPLAY_FONTS: Readonly<Record<MangaThemeId, ThemeDisplayFont>> = {
   },
 };
 
-/** Opaque/flat themes keep covers quiet; frosted themes show the soft halo. */
-const MANGA_COVER_GLOW: Readonly<Record<MangaThemeId, boolean>> = {
-  'hanko-pop': false,
-  'sumi-tone': false,
-  'sumi-glass': true,
-  gekiga: false,
-  'shojo-bloom': true,
-  'neon-yatai': true,
-  'mecha-draft': true,
-};
-
 /** The default pet for classic and custom themes (family lead). */
 export const DEFAULT_THEME_PET: ThemePetId = FALLBACK_THEME_PET_ID;
 
@@ -336,7 +323,6 @@ function mangaTheme(input: {
     material: { light: boardMaterial(input.light), dark: boardMaterial(input.dark) },
     font: MANGA_DISPLAY_FONTS[input.id],
     pet: THEME_PET_BY_THEME[input.id],
-    coverGlow: MANGA_COVER_GLOW[input.id],
   };
 }
 
@@ -1085,8 +1071,4 @@ export function resolveThemeDisplayFont(presetId: string): ThemeDisplayFont {
 
 export function resolveThemePresetPet(presetId: string): ThemePetId {
   return PRESET_BY_ID.get(presetId as ThemePresetId)?.pet ?? DEFAULT_THEME_PET;
-}
-
-export function resolveThemeCoverGlow(presetId: string): boolean {
-  return PRESET_BY_ID.get(presetId as ThemePresetId)?.coverGlow === true;
 }

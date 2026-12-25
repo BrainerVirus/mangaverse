@@ -397,7 +397,10 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
       <div className="pointer-events-auto absolute inset-x-0 top-0 safe-area-x safe-area-top">
         <div data-testid="reader-chrome-plate-top" className="relative isolate">
           <StagePlate alignTop />
-          <div data-reader-chrome-row="top" className="flex items-center gap-2 py-1.5">
+          <div
+            data-reader-chrome-row="top"
+            className="mx-auto flex w-full max-w-page items-center gap-2 py-1.5"
+          >
             {/*
           The round hidden-chrome exit takes the title's corner in the same commit that hides the
           chrome: the title goes at once instead of fading with the bar, so the two never paint
@@ -510,7 +513,10 @@ function SplitPlateRail(props: SplitPlateChromeProps) {
     }
   }, [currentPage, totalPages, onPageChange, onChapterEnd]);
   return (
-    <div data-reader-chrome-row="rail" className="flex items-center gap-1">
+    <div
+      data-reader-chrome-row="rail"
+      className="mx-auto flex w-full max-w-page items-center gap-1"
+    >
       <StageIconButton
         label={copy.previousChapter}
         action="prevChapter"

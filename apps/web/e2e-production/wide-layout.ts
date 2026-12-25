@@ -34,6 +34,10 @@ export interface WidthUse {
   readonly longestLine: number;
   /** What the page scrolls sideways. */
   readonly spill: number;
+  /** How far the page's content is from each side of the room beside the sidebar. */
+  readonly frames: readonly { readonly left: number; readonly right: number }[];
+  /** The room beside the sidebar. */
+  readonly room: number;
 }
 
 /**
@@ -72,7 +76,23 @@ export function widthUse(page: Page): Promise<WidthUse> {
         }
       }
     }
+    const frames = [
+      ...main.querySelectorAll<HTMLElement>(
+        '.page-frame, .landing-frame, [data-slot="status-page"][data-size="page"]',
+      ),
+    ]
+      .filter((element) => element.offsetWidth > 0)
+      .map((element) => {
+        const box = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return {
+          left: Math.round(box.left + parseFloat(style.paddingLeft) - frame.left),
+          right: Math.round(right - box.right + parseFloat(style.paddingRight)),
+        };
+      });
     return {
+      frames,
+      room: main.clientWidth,
       blankRight: Math.round(right - reach),
       longestLine: Math.round(longestLine),
       spill: Math.max(

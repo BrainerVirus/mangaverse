@@ -1750,11 +1750,6 @@ msgstr "Sin leer"
 msgid "detail.factsLabel"
 msgstr "Datos del manga"
 
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.favorited"
-msgstr "En favoritos"
-
 #. Button over a shortened description that shows all of it.
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1813,11 +1808,6 @@ msgstr "Ajustes del proveedor"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.readerSettings"
 msgstr "Ajustes del lector"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
-msgid "detail.menu.share"
-msgstr "Compartir"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx

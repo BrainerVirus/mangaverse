@@ -44,7 +44,11 @@ const CHART_ROW =
 const WALL_GRID =
   'grid grid-cols-4 gap-1 tablet:grid-cols-8 @min-[1400px]:grid-cols-10 @min-[2000px]:grid-cols-14';
 const GENRE_GRID =
-  'grid grid-cols-2 gap-2 tablet:grid-cols-3 desktop:grid-cols-6 @min-[1400px]:grid-cols-8 @min-[2000px]:grid-cols-12';
+  'grid grid-cols-2 gap-2 tablet:grid-cols-3 desktop:grid-cols-6 @min-[1400px]:grid-cols-8 @min-[2400px]:grid-cols-12';
+/** The longest genre names need 180px of tile, so all twelve wait for a page that has it. */
+function genreClass(index: number): string {
+  return index < GENRE_COUNTS[2] ? placeClass(index, GENRE_COUNTS) : 'hidden @min-[2400px]:block';
+}
 
 /** What the page calls its shaped sections: by what they are for, not by how a source sorts. */
 const SHAPED_TITLES: Readonly<Record<string, MessageDescriptor>> = {
@@ -270,7 +274,7 @@ export function DiscoverGenres({
       <div className="@container">
         <ul data-testid="discover-genres" className={GENRE_GRID}>
           {genres.slice(0, GENRE_COUNTS[3]).map((genre, index) => (
-            <li key={genre.id} className={placeClass(index, GENRE_COUNTS)}>
+            <li key={genre.id} className={genreClass(index)}>
               <button
                 type="button"
                 className={cn(
@@ -279,7 +283,7 @@ export function DiscoverGenres({
                 )}
                 onClick={() => onOpenGenre(genre.id)}
               >
-                <span className="relative wrap-anywhere">{genre.title}</span>
+                <span className="relative min-w-0 break-words">{genre.title}</span>
               </button>
             </li>
           ))}
@@ -335,7 +339,7 @@ export function DiscoverShapedSkeleton({ sectionId }: { readonly sectionId: stri
         <div className="@container">
           <div className={GENRE_GRID}>
             {placeholders(GENRE_COUNTS).map((place, index) => (
-              <div key={place} className={placeClass(index, GENRE_COUNTS)}>
+              <div key={place} className={genreClass(index)}>
                 <div className="genre-tile" />
               </div>
             ))}

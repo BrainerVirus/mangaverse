@@ -83,7 +83,7 @@ const artCover = (): Buffer =>
 async function openTitle(page: Page): Promise<void> {
   await page.goto(MANGA_PATH);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('[data-detail-cover] img')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-detail-cover] img').first()).toBeVisible({ timeout: 30_000 });
   await waitForPingQuiet(page);
 }
 
@@ -226,7 +226,6 @@ test('@webkit Given tabs below the fold, When one jump takes them past the top e
   await serveCover(page, artCover());
   await page.setViewportSize({ width: 320, height: 568 });
   await openTitle(page);
-  // In the library, so the wide sizes below have their reading facts too.
   await page.getByRole('button', { name: 'Add to library' }).click();
   await waitForPingQuiet(page);
 
@@ -251,14 +250,11 @@ test('@webkit Given tabs below the fold, When one jump takes them past the top e
     await scrollMain(page, 900);
     await expect(tabsBar, label).toHaveAttribute('data-stuck', '');
     await expect(page.locator('[data-detail-stuck-surface]'), label).toHaveCSS('opacity', '1');
-    const phone = viewport.width < 600;
-    expect((await box(tabsBar)).y, label).toBeCloseTo(phone ? TOP_BAR : 0, 0);
-    if (phone) {
-      await expect(page.locator('[data-detail-top-bar]'), label).toHaveAttribute(
-        'data-collapsed',
-        '',
-      );
-    }
+    expect((await box(tabsBar)).y, label).toBeCloseTo(TOP_BAR, 0);
+    await expect(page.locator('[data-detail-top-bar]'), label).toHaveAttribute(
+      'data-collapsed',
+      '',
+    );
     await shot(page, `jump-${label}`);
 
     await scrollMain(page, 0);
@@ -266,7 +262,7 @@ test('@webkit Given tabs below the fold, When one jump takes them past the top e
   }
 });
 
-test('@webkit Given a phone turned to landscape and back, When the page scrolls under the title bar, Then the tabs and the reading action still follow its edge', async ({
+test('@webkit Given a phone-sized window made wide and narrow again, When the page scrolls under the title bar, Then the tabs and the reading action still follow its edge', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -280,13 +276,14 @@ test('@webkit Given a phone turned to landscape and back, When the page scrolls 
   const tabsBar = page.locator('[data-detail-tabs-bar]');
   const controls = page.locator('[data-detail-controls-slot] > *');
   await expect(controls).toHaveCount(0);
-  await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
+  // Tall enough for the controls to stick; a phone in landscape is not (480px).
+  await page.setViewportSize({ width: PHONE.height, height: PHONE.height });
   await expect(controls).not.toHaveCount(0);
   await page.setViewportSize(PHONE);
   await expect(controls).toHaveCount(0);
   await scrollMain(page, 0);
 
-  // Both stop 20px below the screen's top, so under the 56px bar. A landscape observer
+  // Both stop 20px below the screen's top, so under the 56px bar. A wide observer
   // left behind watches the screen's top instead, and would call them visible there.
   const action = await box(primaryAction(page));
   const stickyAction = page.locator('[data-detail-sticky-cta]');
@@ -343,7 +340,7 @@ test('Given a slow source and a slower cover, When the title and its art arrive,
   await expect(page.locator('[data-detail-cover] img')).toHaveCount(0);
 
   showCover();
-  await expect(page.locator('[data-detail-cover] img')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-detail-cover] img').first()).toBeVisible({ timeout: 30_000 });
   await waitForPingQuiet(page);
   expect(await places()).toEqual(skeleton);
   expect(await box(tabs)).toEqual(withoutArt);
@@ -472,7 +469,7 @@ test('Given the saved-downloads read is slow or fails, Then the saved title does
       await page.goto(MANGA_PATH);
       // The read never answers here, so a title that waits for it never shows.
       await expect(page.getByRole('heading', { level: 1 }), label).toBeVisible({ timeout: 10_000 });
-      await expect(page.locator('[data-detail-cover] img')).toBeVisible();
+      await expect(page.locator('[data-detail-cover] img').first()).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-downloads-read', 'held');
       await waitForPingQuiet(page);
       await expect(badge).toHaveCount(0);
@@ -486,9 +483,6 @@ test('Given the saved-downloads read is slow or fails, Then the saved title does
 
       await downloads.release();
       await expect(badge, label).toBeVisible();
-      if (width >= 600) {
-        await expect(page.locator('[data-detail-facts]')).toContainText('1 of 1 chapter offline');
-      }
       await page.waitForTimeout(300);
       expect.soft(await places(), label).toEqual(before);
       expect.soft((await readShifts(page)).slice(shifts), label).toEqual([]);
@@ -557,7 +551,7 @@ test('Given a failed download in German, When the saved downloads land late, The
     await page.setViewportSize({ width, height: 844 });
     await page.goto(MANGA_PATH);
     await expect(rows).toHaveCount(2, { timeout: 30_000 });
-    await expect(page.locator('[data-detail-cover] img')).toBeVisible();
+    await expect(page.locator('[data-detail-cover] img').first()).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-downloads-read', 'held');
     await waitForPingQuiet(page);
     await expect(row.getByText(/fehlgeschlagen/i)).toHaveCount(0);
@@ -732,7 +726,7 @@ test('@webkit Given Spanish at 320, 360 and 390px, Then the header never widens 
   }
 });
 
-test('Given 600px and wider, Then the cover is an object beside the title, not art behind it', async ({
+test('Given 600px and wider, Then the art takes the right four fifths behind the title and fades to the left', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -747,11 +741,14 @@ test('Given 600px and wider, Then the cover is an object beside the title, not a
     await openTitle(page);
     const cover = await box(page.locator('[data-detail-cover]'));
     const heading = await box(page.locator('h1'));
-    expect(cover.width).toBeLessThanOrEqual(300.5);
-    expect(cover.height / cover.width).toBeCloseTo(1.5, 1);
-    expect(heading.x).toBeGreaterThanOrEqual(cover.x + cover.width);
-    await expect(page.locator('[data-detail-art-fade]')).toBeHidden();
-    await expect(page.locator('[data-detail-top-surface]')).toBeHidden();
+    const main = await box(page.locator('main'));
+    const label = `${viewport.width}px`;
+    expect(cover.y, label).toBe(0);
+    expect(Math.abs(cover.width - main.width * 0.8), label).toBeLessThanOrEqual(20);
+    expect(Math.abs(cover.x + cover.width - viewport.width), label).toBeLessThanOrEqual(16);
+    expect(heading.x, label).toBeLessThan(cover.x);
+    expect(heading.y + heading.height, label).toBeLessThanOrEqual(cover.y + cover.height);
+    await expect(page.locator('[data-detail-art-fade]'), label).toBeVisible();
     await shot(page, `wide-${viewport.width}`);
   }
 });

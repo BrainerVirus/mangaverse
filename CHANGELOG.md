@@ -9,7 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- Every screen now uses the whole window: settings, storage, backup and diagnostics put their cards in columns, Discover and the library show more titles in a row, setup, empty and error pages stand side by side, and the reader's bottom bar is as wide as the top one. Phones stay as they were (#840).
+- Every screen now uses the whole window: settings, storage, backup and diagnostics put their cards in columns, Discover and the library show more titles in a row, setup, empty and error pages stand side by side, and the reader's bottom bar is as wide as the top one. On very large screens the content stops at 2400px and stays centred. Phones stay as they were (#840).
+- A title page looks the same at every size: the cover is art behind the title, Back, Share and the menu sit on it, and wide windows list chapters in two to four columns. Favorite is in the title's menu, and your reading progress is in its About tab (#840).
 - Discover offers twelve MangaDex genres on wide windows, up from six (#840).
 - a change made on one device is now sent about two seconds later instead of within five minutes, and going back to the window picks up what changed on your other devices (#764).
 - The test site is at nightly.mangaverse.moe, with its own accounts, sync and gateway, and its sign-in emails come from noreply@mangaverse.moe (#862).

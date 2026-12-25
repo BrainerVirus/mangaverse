@@ -144,7 +144,7 @@ function LocalizedLandingPage() {
         className="texture-hero pointer-events-none absolute inset-x-0 top-0 h-75 mask-b-from-30%"
       />
       <div ref={stackRef} className="relative flex flex-1 flex-col">
-        <header className="relative flex items-center px-4 py-4 tablet:px-8 tablet:py-5">
+        <header className="relative flex items-center page-frame py-4 tablet:py-5">
           <span className="inline-flex items-center gap-2.5">
             <BrandLogo />
             <span data-wordmark className="text-lg leading-none text-foreground">

@@ -27,9 +27,10 @@ const VIEWPORTS = [
   { width: 1440, height: 900 },
 ] as const;
 
-function expectedPetWidth(viewportWidth: number, _size: 'page' | 'compact'): number {
-  // Empty states and status pages share the 280/340/380 art sizes from the approved book.
-  if (viewportWidth >= 1100) return 380;
+/** Undefined where the art fills its half of a wide page instead (DESIGN.md §6). */
+function expectedPetWidth(viewportWidth: number, _size: 'page' | 'compact'): number | undefined {
+  // Empty states and status pages share the 280/340 art sizes from the approved book.
+  if (viewportWidth >= 1280) return undefined;
   if (viewportWidth >= 600) return 340;
   return 280;
 }
@@ -38,7 +39,7 @@ async function expectPetInside(
   page: Page,
   petId: string,
   scene: string,
-  expectedWidth: number,
+  expectedWidth: number | undefined,
 ): Promise<void> {
   const pet = page.locator('svg[data-slot="theme-pet"]').first();
   await expect(pet).toBeVisible({ timeout: 30_000 });
@@ -66,7 +67,11 @@ async function expectPetInside(
   });
   expect(geometry.eyesInside).toBe(true);
   expect(geometry.figInside).toBe(true);
-  expect(Math.round(geometry.width), `${scene} pet box width`).toBe(expectedWidth);
+  if (expectedWidth === undefined) {
+    expect(geometry.width, `${scene} pet box width`).toBeGreaterThan(380);
+  } else {
+    expect(Math.round(geometry.width), `${scene} pet box width`).toBe(expectedWidth);
+  }
   expect(geometry.width).toBeLessThanOrEqual(geometry.viewport);
   expect(geometry.size).not.toBeNull();
 }

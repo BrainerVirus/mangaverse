@@ -106,9 +106,9 @@ for (const [name, viewport] of [
     await shoot(page, `title-${name}-failed`);
 
     down = false;
-    await expect(art.locator('img[data-cover-url]')).toBeVisible({ timeout: 40_000 });
+    await expect(art.locator('img[data-cover-url]').first()).toBeVisible({ timeout: 40_000 });
     expect(await art.boundingBox()).toEqual(before);
-    expect(await art.locator('img').boundingBox()).toEqual(await initial.boundingBox());
+    expect(await art.locator('img').first().boundingBox()).toEqual(await initial.boundingBox());
     expect(sumShifts(await readShifts(page))).toBe(moved);
   });
 }

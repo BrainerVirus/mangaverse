@@ -10,8 +10,9 @@ export interface PageContainerProps {
 
 /**
  * The one page frame: every app route's content sits in it, so a title's left edge and the outer
- * padding match across routes. It has no widest size: a page uses the whole window at every width
- * (DESIGN.md §6), and what needs a short line limits the line, not the page. `wide` is for grids and
+ * padding match across routes. A page uses the whole window until its content is 2400px wide
+ * (`--container-page`, DESIGN.md §6); past that the content stays centred, and only art and
+ * backgrounds run on (`page-bleed`). What needs a short line limits the line, not the page. `wide` is for grids and
  * lists; `poster` is `wide` with a 48px desktop gutter, for a page a full-width poster opens
  * (§7.4.1); `read` is for settings, forms and status, whose cards go in `PageColumns`. `bleed` is for
  * a page whose art goes from edge to edge: it has no padding of its own, the page keeps the same
@@ -26,8 +27,7 @@ export function PageContainer({ variant = 'wide', className, children, ref }: Pa
         'w-full',
         variant === 'bleed'
           ? 'max-tablet:flex max-tablet:grow max-tablet:flex-col'
-          : 'px-4 py-4 tablet:px-6 tablet:py-6 desktop:py-8',
-        variant !== 'bleed' && (variant === 'poster' ? 'desktop:px-12' : 'desktop:px-8'),
+          : 'page-frame py-4 tablet:py-6 desktop:py-8',
         className,
       )}
     >

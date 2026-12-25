@@ -1,5 +1,6 @@
 import { useRef, type RefObject } from 'react';
 import { useVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
+import { useContainerWidth } from './use-container-width.js';
 import { useScrollMargin } from './use-scroll-margin.js';
 import { useScrollParent } from './use-scroll-parent.js';
 
@@ -18,6 +19,10 @@ function shouldVirtualizeChapters(rowCount: number): boolean {
 }
 
 export interface ChapterVirtualizer {
+  /** Attach to the element that holds the list, there before the list and as wide as it is. */
+  readonly regionRef: RefObject<HTMLElement | null>;
+  /** How many chapters stand side by side in one line of the list. */
+  readonly columns: number;
   /** Attach to the list element in both the plain and the windowed path. */
   readonly containerRef: RefObject<HTMLOListElement | null>;
   /** True once a scroll parent is known and the row count crosses the threshold. */
@@ -25,10 +30,21 @@ export interface ChapterVirtualizer {
   /** Offset of the list inside its scroll parent; subtract it from row start. */
   readonly scrollMargin: number;
   readonly totalSize: number;
+  /** The lines in the window; each holds `columns` chapters. */
   readonly rows: readonly VirtualItem[];
   readonly measureRow: (node: Element | null) => void;
   /** Scroll a row into the window so the caller can move focus to it. */
   readonly scrollToRow: (index: number) => void;
+}
+
+/** The narrowest a chapter's column gets once there is more than one: 448px. */
+const CHAPTER_COLUMN_MIN_PX = 448;
+const CHAPTER_COLUMNS_MAX = 4;
+
+/** One column on a phone or tablet, two from 896px of list, up to four; never more than chapters. */
+function chapterColumns(width: number, rowCount: number): number {
+  const fitting = Math.floor(width / CHAPTER_COLUMN_MIN_PX);
+  return Math.max(1, Math.min(fitting, CHAPTER_COLUMNS_MAX, rowCount));
 }
 
 /**
@@ -38,14 +54,17 @@ export interface ChapterVirtualizer {
  * through unmounted rows with `scrollToRow`.
  */
 export function useChapterVirtualizer(rowCount: number): ChapterVirtualizer {
+  const regionRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLOListElement>(null);
+  const columns = chapterColumns(useContainerWidth(regionRef), rowCount);
+  const lineCount = Math.ceil(rowCount / columns);
   const { scrollParent } = useScrollParent(containerRef);
   const scrollMargin = useScrollMargin(containerRef, scrollParent);
   const isVirtualized = scrollParent !== null && shouldVirtualizeChapters(rowCount);
 
   // oxlint-disable-next-line react/incompatible-library, react-hooks-js/incompatible-library -- TanStack Virtual returns imperative measure/getVirtualItems closures; skipping compiler memoization of this list is the intended, documented behaviour (ruling recorded)
   const virtualizer = useVirtualizer({
-    count: rowCount,
+    count: lineCount,
     getScrollElement: () => scrollParent,
     estimateSize: () => CHAPTER_ROW_ESTIMATE_PX,
     overscan: 8,
@@ -54,6 +73,8 @@ export function useChapterVirtualizer(rowCount: number): ChapterVirtualizer {
   });
 
   return {
+    regionRef,
+    columns,
     containerRef,
     isVirtualized,
     scrollMargin,
@@ -65,8 +86,8 @@ export function useChapterVirtualizer(rowCount: number): ChapterVirtualizer {
       // outside the window lands one list-offset short. Scroll the absolute
       // position instead; chapter rows are uniform, so the average is exact.
       const size = virtualizer.getTotalSize();
-      const rowHeight = rowCount > 0 ? size / rowCount : CHAPTER_ROW_ESTIMATE_PX;
-      virtualizer.scrollToOffset(scrollMargin + index * rowHeight);
+      const lineHeight = lineCount > 0 ? size / lineCount : CHAPTER_ROW_ESTIMATE_PX;
+      virtualizer.scrollToOffset(scrollMargin + Math.floor(index / columns) * lineHeight);
     },
   };
 }
