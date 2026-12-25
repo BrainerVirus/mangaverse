@@ -46,8 +46,7 @@ test("the tour page is self-contained and carries all seven themes", () => {
     const fonts = [...css.matchAll(/url\("?\.\/fonts\/([^")]+)"?\)/g)].map(([, name]) => name);
     assert.deepEqual(fonts.sort(), readdirSync(join(out, "fonts")).sort());
     assert.doesNotMatch(css + read("tour.js"), /https?:/);
-    for (const { name } of Object.values(palettes("light")))
-      assert.ok(read("tour.js").includes(name));
+    for (const { name } of Object.values(palettes("light"))) assert.ok(read("tour.js").includes(name));
   } finally {
     rmSync(out, { recursive: true });
   }

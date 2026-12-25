@@ -8,11 +8,7 @@ import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const source = resolve(import.meta.dirname, "../apps/web/e2e-production");
-const env = {
-  SUPABASE_URL: "http://a.test",
-  SUPABASE_ANON_KEY: "anon",
-  GATEWAY_URL: "http://b.test",
-};
+const env = { SUPABASE_URL: "http://a.test", SUPABASE_ANON_KEY: "anon", GATEWAY_URL: "http://b.test" };
 
 // A server that, like the real one, survives errors on its closed output pipe and ignores SIGHUP.
 const SERVER = `
@@ -95,30 +91,24 @@ const posix = { skip: process.platform === "win32" };
 const killRunner = ({ runner }) => process.kill(runner, "SIGKILL");
 
 test("a killed run leaves no server", posix, () =>
-  leavesNothing({ extra: { NAME_RUNNER: "1" }, end: killRunner }),
-);
+  leavesNothing({ extra: { NAME_RUNNER: "1" }, end: killRunner }));
 
 test("a killed run leaves no server when a shell stays between them", posix, () =>
-  leavesNothing({ extra: { NAME_RUNNER: "1" }, end: killRunner, tail: "; true" }),
-);
+  leavesNothing({ extra: { NAME_RUNNER: "1" }, end: killRunner, tail: "; true" }));
 
 test("a killed run leaves no server started by a custom command", posix, () =>
   leavesNothing({
     extra: { NAME_RUNNER: "1", E2E_WEB_SERVER_COMMAND: "node .output/server/index.mjs; true" },
     end: killRunner,
-  }),
-);
+  }));
 
 // Unnamed, the wrapper can only watch its direct parent. `exec` makes that the runner: some shells
 // (dash on Linux) otherwise stay in between and outlive it.
 test("a killed run that did not name itself leaves no server it started directly", posix, () =>
-  leavesNothing({ end: killRunner, head: "exec " }),
-);
+  leavesNothing({ end: killRunner, head: "exec " }));
 
 test("a killed wrapper leaves no server", posix, () =>
-  leavesNothing({ end: ({ wrapper }) => process.kill(wrapper, "SIGKILL") }),
-);
+  leavesNothing({ end: ({ wrapper }) => process.kill(wrapper, "SIGKILL") }));
 
 test("a terminated wrapper leaves no server", posix, () =>
-  leavesNothing({ end: ({ wrapper }) => process.kill(wrapper, "SIGTERM") }),
-);
+  leavesNothing({ end: ({ wrapper }) => process.kill(wrapper, "SIGTERM") }));
