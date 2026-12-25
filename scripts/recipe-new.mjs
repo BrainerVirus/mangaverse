@@ -18,7 +18,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-import { validateRecipeDocument } from "../packages/extensions-sdk/dist/index.js";
+import {
+  normalizeRecipeDomain,
+  validateRecipeDocument,
+} from "../packages/extensions-sdk/dist/index.js";
 import { readImageHeader } from "../packages/extensions-sdk/dist/image-header.js";
 import {
   createRecipeTestGate,
@@ -126,12 +129,20 @@ function createAsk(send, waitForTurn, agent) {
 /** Exact hosts, or every host next to it when the name is numbered, like `cdn2.example.com`. */
 export function declareHosts(origin, urls) {
   const site = new URL(origin).hostname;
-  const hosts = new Set(urls.map((url) => new URL(url).hostname));
-  hosts.delete(site);
-  const declared = [...hosts].map((host) => {
+  const hosts = new Set();
+  for (const url of urls) {
+    if (typeof url !== "string" || !URL.canParse(url)) continue;
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") continue;
+    if (parsed.hostname && parsed.hostname !== site) hosts.add(parsed.hostname);
+  }
+  const declared = [];
+  for (const host of hosts) {
     const [first, ...rest] = host.split(".");
-    return /\d$/.test(first) && rest.length >= 2 ? `*.${rest.join(".")}` : host;
-  });
+    const wildcard = /\d$/.test(first) && rest.length >= 2 ? `*.${rest.join(".")}` : undefined;
+    const picked = wildcard !== undefined && normalizeRecipeDomain(wildcard).ok ? wildcard : host;
+    if (normalizeRecipeDomain(picked).ok) declared.push(picked);
+  }
   return [site, ...new Set(declared)];
 }
 

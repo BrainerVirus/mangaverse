@@ -29,8 +29,8 @@ const PICTURES = [
   {
     name: 'webp extended',
     format: 'webp',
-    length: 248,
-    edges: 'UklGRvAAAABXRUJQVlA4IOQAAAAwCQCdASpaAEYAP83g7W8/tbIqpXZp6/A5iUAaxsJfEAAAAAA=',
+    length: 40,
+    edges: 'UklGRiAAAABXRUJQVlA4WAoAAAAAAAAAWQAARQAAAAAAAAAAAAAAAA==',
   },
   {
     name: 'webp lossless',

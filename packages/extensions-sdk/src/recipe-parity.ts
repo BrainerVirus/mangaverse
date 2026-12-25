@@ -198,8 +198,8 @@ export async function runRecipeParity(
   const checkImages = async (
     kind: RecipeParityImageRequest['kind'],
     images: readonly { readonly url: string; readonly referer?: string | undefined }[],
-  ): Promise<Verdict> => {
-    if (images.length === 0) return bad('No picture to download.');
+  ): Promise<{ readonly verdict: Verdict; readonly unreachable?: boolean }> => {
+    if (images.length === 0) return { verdict: bad('No picture to download.') };
     const sizes: string[] = [];
     const bodies = new Set<string>();
     for (const { url, referer } of images) {
@@ -219,28 +219,31 @@ export async function runRecipeParity(
         },
         waitForTurn,
       );
-      if (!answer.ok) return bad(`${url} did not download: ${answer.error.message}`);
+      if (!answer.ok) return { verdict: bad(`${url} did not download: ${answer.error.message}`) };
       const { status, body } = answer.value;
       if (status === 429 || status >= 500) {
-        return bad(`${url} answered HTTP ${status}: the site is busy. Run it again later.`);
+        return {
+          verdict: bad(`${url} answered HTTP ${status}: the site is busy. Run it again later.`),
+          unreachable: true,
+        };
       }
       if (status !== 200) {
         const hint = referer === undefined ? ' It may need `imageReferer`.' : '';
-        return bad(`${url} answered HTTP ${status}.${status === 403 ? hint : ''}`);
+        return { verdict: bad(`${url} answered HTTP ${status}.${status === 403 ? hint : ''}`) };
       }
       const image = readImageHeader(body);
-      if (image === null) return bad(`${url} is not a picture the app can show.`);
-      if (!image.isComplete) return bad(`${url} is cut short.`);
+      if (image === null) return { verdict: bad(`${url} is not a picture the app can show.`) };
+      if (!image.isComplete) return { verdict: bad(`${url} is cut short.`) };
       if (Math.min(image.width, image.height) < SMALLEST_SIDE) {
-        return bad(`${url} is only ${image.width}×${image.height}.`);
+        return { verdict: bad(`${url} is only ${image.width}×${image.height}.`) };
       }
       sizes.push(`${image.format} ${image.width}×${image.height}`);
       bodies.add(`${body.byteLength}:${body.subarray(0, 4_096).join()}`);
     }
     if (images.length > 1 && bodies.size === 1) {
-      return bad('Every picture is the same one, so the site may be refusing them.');
+      return { verdict: bad('Every picture is the same one, so the site may be refusing them.') };
     }
-    return good(`Downloaded ${sizes.join(', ')}.`);
+    return { verdict: good(`Downloaded ${sizes.join(', ')}.`) };
   };
 
   const test = await run();
@@ -276,26 +279,26 @@ export async function runRecipeParity(
         ? good(`${list.operations[0]?.count ?? 0} titles.`)
         : bad(problem?.message ?? 'The list did not load.'),
     );
+    if (list.outcome === 'site-unreachable') return { outcome: 'site-unreachable', test, checks };
   }
 
   const covers = texts(titles, 'coverUrl').slice(0, 2);
-  add(
-    'covers',
-    await checkImages(
-      'cover',
-      covers.map((url) => ({ url, referer: coverReferer(recipe) })),
-    ),
+  const coverResult = await checkImages(
+    'cover',
+    covers.map((url) => ({ url, referer: coverReferer(recipe) })),
   );
-  add(
-    'pages',
-    await checkImages(
-      'page',
-      pick(pages).map((page) => ({
-        url: text(page, 'imageUrl') ?? '',
-        referer: text(page, 'referer'),
-      })),
-    ),
+  add('covers', coverResult.verdict);
+  if (coverResult.unreachable === true) return { outcome: 'site-unreachable', test, checks };
+
+  const pageResult = await checkImages(
+    'page',
+    pick(pages).map((page) => ({
+      url: text(page, 'imageUrl') ?? '',
+      referer: text(page, 'referer'),
+    })),
   );
+  add('pages', pageResult.verdict);
+  if (pageResult.unreachable === true) return { outcome: 'site-unreachable', test, checks };
 
   const titleIds = texts(titles, 'providerMangaId');
   const chapterIds = texts(chapters, 'id');

@@ -164,10 +164,31 @@ describe('runRecipeParity', () => {
     });
   });
 
-  it('says a busy site is busy', async () => {
-    const { failed } = await parity({ image: () => 429 });
-    expect(failed[0]?.message).toMatch(/busy/);
-  });
+  it.each([429, 503])(
+    'stops immediately with site-unreachable when a cover answers HTTP %i',
+    async (status) => {
+      const { report, images, failed } = await parity({ image: () => status });
+      expect(report.outcome).toBe('site-unreachable');
+      expect(failed.map(({ name }) => name)).toEqual(['covers']);
+      expect(failed[0]?.message).toMatch(/busy/);
+      expect(images).toHaveLength(1);
+    },
+  );
+
+  it.each([429, 502])(
+    'stops immediately with site-unreachable when a page answers HTTP %i',
+    async (status) => {
+      let seen = 0;
+      const { report, images, failed } = await parity({
+        image: ({ kind }) => (kind === 'page' ? status : png(800, 1_200, ++seen)),
+      });
+      expect(report.outcome).toBe('site-unreachable');
+      expect(failed.map(({ name }) => name)).toEqual(['pages']);
+      expect(failed[0]?.message).toMatch(/busy/);
+      // Two covers plus the first failing page only.
+      expect(images).toHaveLength(3);
+    },
+  );
 
   it('fails without the lists Discover needs', async () => {
     const recipe = document();

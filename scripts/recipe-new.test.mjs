@@ -240,16 +240,69 @@ test("a draft that does not work is kept and fails", async () => {
   assert.equal((await read("site.recipe.json")).id, "site");
 });
 
-test("declares numbered picture hosts together", () => {
+test("declares numbered picture hosts together without invalid wildcards", () => {
   assert.deepEqual(
     declareHosts(SITE, [
       `${SITE}/a`,
       "https://i1.cdn.example/a",
       "https://i2.cdn.example/b",
       "https://img.other.example/c",
+      "https://d1.cloudfront.net/d.png",
+      "https://cdn1.co.uk/e.png",
+      "javascript:void(0)",
+      "blob:https://site.example/f",
     ]),
-    ["site.example", "*.cdn.example", "img.other.example"],
+    ["site.example", "*.cdn.example", "img.other.example", "d1.cloudfront.net", "cdn1.co.uk"],
   );
+});
+
+test("yiimadara matches list links by segments without a regex, same-origin only", async () => {
+  for (const prefix of ["[bad", "(a+)+$"]) {
+    const cards = NUMBERS.map(
+      (id) => `<div class="page-item-detail"><div class="item-thumb">
+        <img src="javascript:void(0)" data-src="/covers/${id}.png"></div>
+        <h3 class="item-title"><a href="/${prefix}/m${id}/">Title ${id}</a></h3></div>`,
+    ).join("");
+    const encoded = encodeURI(prefix);
+    const site = {
+      "GET /": pageOf(
+        `<a href="https://other.example/${prefix}s/">Off-site</a>` +
+          `<a href="http://[::1">Broken</a>` +
+          `<a href="/${prefix}s/">All</a>${cards}`,
+      ),
+      "GET /search/": pageOf(cards),
+      [`GET /${encoded}s/page/1/`]: pageOf(cards),
+      [`GET /${encoded}/m1/`]: pageOf(
+        `<div class="post-title"><h1>Title 1</h1></div><div class="summary_image"><img src="/covers/1.png"></div>
+        <ul class="row-content-chapter">${[2, 1]
+          .map(
+            (
+              id,
+            ) => `<li><a class="chapter-name" href="/${prefix}/m1/chapter-${id}/">Chapter ${id}</a>
+            <span class="chapter-time">2026-12-0${id}</span></li>`,
+          )
+          .join("")}</ul>`,
+        `<link rel="canonical" href="${SITE}/${prefix}/m1/">`,
+      ),
+      [`GET /${encoded}/m1/chapter-1/`]: pageOf(
+        `<div class="read-content">${NUMBERS.map((id) => `<img data-src="${CDN}/${id}.png">`).join("")}</div>`,
+      ),
+    };
+    const { code, output } = await draft(site);
+    // Must not crash with SyntaxError or ReDoS; exits cleanly (0 or 1).
+    assert.ok(code === 0 || code === 1, output);
+    assert.doesNotMatch(output, /SyntaxError/);
+  }
+});
+
+test("mangabox stops cleanly when the chapter list is not valid JSON", async () => {
+  const site = {
+    ...mangaboxSite(),
+    "GET /api/manga/m1/chapters": "<html><body>not json</body></html>",
+  };
+  const { code, output } = await draft(site);
+  assert.equal(code, 1);
+  assert.match(output, /chapter data/);
 });
 
 test("picks colours only from a real colour", () => {

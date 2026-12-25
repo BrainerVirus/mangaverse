@@ -45,8 +45,21 @@ const picture = (selector, attr) => ({
 });
 
 const segmentsOf = (url) => new URL(url).pathname.split("/").filter(Boolean);
-const isPicture = (value, base) =>
-  value !== undefined && !value.trim().startsWith("data:") && URL.canParse(value.trim(), base);
+const isPicture = (value, base) => {
+  if (value === undefined) return false;
+  const trimmed = value.trim();
+  if (!URL.canParse(trimmed, base)) return false;
+  const { protocol } = new URL(trimmed, base);
+  return protocol === "https:" || protocol === "http:";
+};
+
+function readJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new SiteStop("The site answered with chapter data that cannot be read.");
+  }
+}
 
 /** The attribute most of the pictures use, and the hosts they come from. */
 function readPictures(images, base, what) {
@@ -68,7 +81,9 @@ function firstSeries(root, cards, link, base) {
     .querySelectorAll(cards)
     .map((card) => card.querySelector(link)?.getAttribute("href"))
     .filter((href) => href !== undefined && URL.canParse(href, base))
-    .map((href) => new URL(href, base).href);
+    .map((href) => new URL(href, base))
+    .filter((target) => target.origin === base)
+    .map((target) => target.href);
   const prefixOf = (url) => segmentsOf(url).slice(0, -1).join("/");
   const counts = new Map();
   for (const url of links) counts.set(prefixOf(url), (counts.get(prefixOf(url)) ?? 0) + 1);
@@ -118,8 +133,11 @@ const madara = {
     const list = isInPage ? detail : readHtml(await ask(chaptersUrl, { method: "POST" }));
     // The last one of the list: the newest can be locked.
     const chapter = list.querySelectorAll("li.wp-manga-chapter a[href]").at(-1);
-    if (chapter === undefined) throw new SiteStop("The series page lists no chapters.");
-    const reader = readHtml(await ask(new URL(chapter.getAttribute("href"), origin).href));
+    const chapterHref = chapter?.getAttribute("href");
+    if (chapterHref === undefined || !URL.canParse(chapterHref, origin)) {
+      throw new SiteStop("The series page lists no chapters.");
+    }
+    const reader = readHtml(await ask(new URL(chapterHref, origin).href));
     const pages = readPictures(
       reader.querySelectorAll(".reading-content img.wp-manga-chapter-img"),
       origin,
@@ -217,20 +235,32 @@ const yiimadara = {
     );
     const detail = readHtml(await ask(series.url));
     const chapter = detail.querySelectorAll(".row-content-chapter a.chapter-name").at(-1);
-    if (chapter === undefined) throw new SiteStop("The series page lists no chapters.");
-    const reader = readHtml(await ask(new URL(chapter.getAttribute("href"), origin).href));
+    const chapterHref = chapter?.getAttribute("href");
+    if (chapterHref === undefined || !URL.canParse(chapterHref, origin)) {
+      throw new SiteStop("The series page lists no chapters.");
+    }
+    const reader = readHtml(await ask(new URL(chapterHref, origin).href));
     const pages = readPictures(reader.querySelectorAll(".read-content img"), origin, "chapter");
-    const listPath = readHtml(await ask(`${origin}/`))
+    const prefixSegments = segmentsOf(series.url).slice(0, -1);
+    const wantedList = [...prefixSegments.slice(0, -1), `${prefixSegments.at(-1)}s`];
+    const listSegments = readHtml(await ask(`${origin}/`))
       .querySelectorAll("a[href]")
       .map((link) => link.getAttribute("href"))
-      .find((href) => new RegExp(`/${series.prefix}s/?$`).test(href));
+      .filter((href) => href !== undefined && URL.canParse(href, origin))
+      .map((href) => new URL(href, origin))
+      .filter((target) => target.origin === origin)
+      .map((target) => segmentsOf(target.href))
+      .find(
+        (segments) =>
+          segments.length >= wantedList.length &&
+          wantedList.every(
+            (part, index) => segments[segments.length - wantedList.length + index] === part,
+          ),
+      );
     return {
       settings: {
         seriesPath: series.prefix,
-        listPath:
-          listPath === undefined
-            ? `${series.prefix}s`
-            : segmentsOf(new URL(listPath, origin)).join("/"),
+        listPath: listSegments === undefined ? `${series.prefix}s` : listSegments.join("/"),
         coverAttr: covers.attr,
         pageAttr: pages.attr,
       },
@@ -292,7 +322,7 @@ const mangabox = {
     const search = readHtml(await ask(`${origin}/search?q=one&page=1`));
     const series = firstSeries(search, cards, "h3 > a", origin);
     const covers = readPictures(search.querySelectorAll(`${cards} img`), origin, "cover");
-    const listed = JSON.parse(
+    const listed = readJson(
       await ask(`${origin}/api/manga/${segmentsOf(series.url).at(-1)}/chapters?limit=100&offset=0`),
     );
     const slug = listed?.data?.chapters?.at(-1)?.chapter_slug;
