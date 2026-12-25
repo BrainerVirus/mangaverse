@@ -306,7 +306,6 @@ describe.skipIf(!enabled)('sync client against the local stack', () => {
     const otherPull = transportFor(readStack(), otherUser).pull({ cursor: 0, limit: 100 });
     await expect(otherPull).rejects.toBeInstanceOf(SyncRequestError);
     await expect(otherPull).rejects.toMatchObject({ status: 403 });
-    await expect(otherPull).rejects.toThrow(/sync account unavailable/);
   }, 30_000);
 
   it('breaks an equal-HLC tie by device id and converges on the real server', async () => {

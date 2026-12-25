@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const testsDir = join(repoRoot, "supabase", "tests");
+const migrationsDir = join(repoRoot, "supabase", "migrations");
 
 function fail(message) {
   console.error(`\nFAIL: ${message}`);
@@ -47,6 +48,16 @@ function findDatabaseContainer() {
   return names[0];
 }
 
+/** The migrations before a version, or from it on, for tests that upgrade existing data. */
+function migrations(side, version) {
+  const files = readdirSync(migrationsDir)
+    .filter((name) => name.endsWith(".sql"))
+    .filter((name) => name.slice(0, 14) < version === (side === "before"))
+    .sort();
+  if (files.length === 0) throw new Error(`no migrations ${side} ${version}`);
+  return files.map((name) => readFileSync(join(migrationsDir, name), "utf8")).join("\n");
+}
+
 function runSqlTests(container) {
   const files = readdirSync(testsDir)
     .filter((name) => name.endsWith(".sql"))
@@ -58,7 +69,10 @@ function runSqlTests(container) {
   }
 
   for (const file of files) {
-    const sql = readFileSync(join(testsDir, file), "utf8");
+    const sql = readFileSync(join(testsDir, file), "utf8").replace(
+      /^--! migrations (before|from) (\d{14})$/gm,
+      (_line, side, version) => migrations(side, version),
+    );
     const result = spawnSync(
       "docker",
       [
