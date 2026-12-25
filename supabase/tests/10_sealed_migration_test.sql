@@ -46,13 +46,12 @@ select pg_temp.act_as('22222222-2222-4222-8222-222222222222');
 select sync.register_session('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'marker laptop', 'macos') \gset
 select pg_temp.old_push(1, 0) \gset
 reset role;
-update sync.session_access set last_seen_at = '2026-11-30 23:59:59+00';
 
 create temp table before_upgrade as
   select 'account ' || to_jsonb(a)::text as line from sync.accounts a
   union all select 'record ' || to_jsonb(r)::text from sync.records r
   union all select 'field ' || to_jsonb(f)::text from sync.setting_fields f
-  union all select 'session ' || user_id || session_id || device_id || registered_at from sync.session_access;
+  union all select 'session ' || to_jsonb(s)::text from sync.session_access s;
 grant select on before_upgrade to authenticated;
 select is((select count(*) from before_upgrade), 10::bigint, 'the fixture holds every kind of row');
 
@@ -63,18 +62,9 @@ select set_eq(
   $$select 'account ' || to_jsonb(a)::text from sync.accounts a
     union all select 'record ' || to_jsonb(r)::text from sync.records r
     union all select 'field ' || to_jsonb(f)::text from sync.setting_fields f
-    union all select 'session ' || user_id || session_id || device_id || registered_at from sync.session_access$$,
+    union all select 'session ' || to_jsonb(s)::text from sync.session_access s$$,
   $$select line from before_upgrade$$,
   'the upgrade changes no account, row or session'
-);
-select is(
-  (select array_agg(distinct last_seen_at) from sync.session_access), array['2026-11-30'::date],
-  'last seen is cut to its UTC day'
-);
-select is_empty(
-  $$select 1 from sync.devices d where to_jsonb(d)::text like '%marker%'
-    union all select 1 from sync.session_access s where to_jsonb(s)::text like '%marker%'$$,
-  'the device names are gone'
 );
 
 -- Before the move an installed app notices nothing.

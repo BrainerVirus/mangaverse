@@ -89,16 +89,6 @@ select ok(
   'C never sees A'
 );
 
--- Installed apps still send a name and a platform; neither is stored or returned (#764).
-select ok(
-  not (sync.list_sessions()::text ~ 'Phone A|Laptop B|label|platform'),
-  'device names and platforms are not kept'
-);
-select ok(
-  (sync.list_sessions() -> 'sessions' -> 0 ->> 'last_seen_at') ~ '^\d{4}-\d{2}-\d{2}$',
-  'last seen is a day, not a moment'
-);
-
 -- No direct DML on the protected tables from a valid session.
 set local request.jwt.claims =
   '{"sub":"a1a1a1a1-0000-4000-8000-000000000001","role":"authenticated","session_id":"sess-a-0001"}';
@@ -199,7 +189,7 @@ select is(
 );
 select is(
   sync.register_session('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null, 'ios') ->> 'status',
-  'active', 'A heartbeat (register without label) keeps the binding'
+  'active', 'A heartbeat (register without label) keeps the binding and label'
 );
 select throws_ok(
   $$select sync.register_session('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Laptop B', 'macos')$$,

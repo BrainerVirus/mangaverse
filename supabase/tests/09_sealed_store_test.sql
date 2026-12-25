@@ -64,14 +64,14 @@ select set_eq(
   $$values
     ('accounts: created_at generation updated_at user_id'),
     ('catalogs: channel envelope published_at revision'),
-    ('devices: cursor device_id last_seen user_id'),
+    ('devices: cursor device_id label last_seen platform user_id'),
     ('invites: code_hash created_at created_by expires_at id used_at used_by'),
     ('key_slots: credential_id expires_at key_no kind slot_id user_id wrapped'),
     ('records: collection deleted deleted_at device_id hlc payload record_key server_seq updated_at user_id'),
     ('retired_keys: delete_after key_no user_id write_hash'),
     ('sealed_accounts: key_no last_key_no sealed_at user_id write_hash'),
     ('sealed_records: body deleted deleted_on device_id hlc key_no server_seq tag user_id'),
-    ('session_access: device_id last_seen_at registered_at revoked_at revoked_by session_id user_id'),
+    ('session_access: device_id label last_seen_at platform registered_at revoked_at revoked_by session_id user_id'),
     ('session_cutover: required singleton updated_at'),
     ('session_revocations: actor_session_id device_id id revoked_at revoked_by session_id user_id'),
     ('setting_fields: collection device_id field hlc record_key server_seq updated_at user_id value'),
@@ -90,7 +90,7 @@ select is_empty(
     where p.pronamespace = 'sync'::regnamespace
       and p.proname in ('from_base64', 'lock_my_account', 'hash_write_proof', 'assert_write_proof',
                         'install_key', 'retire_current_key', 'delete_sealed_copy',
-                        'refuse_sealed_account')
+                        'refuse_sealed_account', 'restart_waiting_copies')
       and has_function_privilege(r.rolname, p.oid, 'execute')$$,
   'no client role can call an internal helper'
 );
@@ -385,8 +385,20 @@ select is(
   '[2, 1]'::jsonb, 'the old recovery slot is still offered'
 );
 select is(
-  pg_temp.push(pg_temp.sealed('one', 9000, 'z'), 2, 'a2') -> 'rejected' -> 0 ->> 'reason',
-  'stale', 'the new key cannot overwrite a row of the waiting copy'
+  jsonb_array_length(pg_temp.push(pg_temp.sealed('one', 1, 'z'), 2, 'a2') -> 'accepted'), 1,
+  'a newer row under another key does not block the same tag'
+);
+select lives_ok(
+  $$select pg_temp.push(pg_temp.sealed('one', 9000, 'z'), 2, 'a2')$$, 'and it can be updated'
+);
+select is(
+  (select hlc from sync.sealed_records
+   where key_no = 1 and tag = extensions.digest('tag one', 'sha256')),
+  '0000000000002000-000000', 'without changing the row of the waiting copy'
+);
+select throws_ok(
+  $$delete from sync.accounts where user_id = '11111111-1111-4111-8111-111111111111'$$,
+  '42501', null, 'a mailbox alone cannot remove the account to keep the key holder from cancelling'
 );
 select lives_ok($$select pg_temp.push(pg_temp.sealed('new'), 2, 'a2')$$, 'the new copy takes rows');
 select lives_ok(
@@ -488,8 +500,18 @@ select ok(
   'the purge is scheduled'
 );
 
--- Disabling and enabling an account keeps its key.
+-- Disabling and enabling an account keeps its key, and pauses the 7 days.
+set local role authenticated;
+select pg_temp.act_as(2);
+select lives_ok(
+  $$select sync.start_over(2, pg_temp.hash('b2'), pg_temp.slot(2), pg_temp.wrapped('n'))$$,
+  'someone starts B over'
+);
+reset role;
+update sync.retired_keys set delete_after = now() - interval '1 day'
+where user_id = '22222222-2222-4222-8222-222222222222';
 delete from sync.accounts where user_id = '22222222-2222-4222-8222-222222222222';
+select sync.purge_sealed();
 set local role authenticated;
 select pg_temp.act_as(2);
 select throws_ok($$select sync.pull_sealed(1)$$, '42501', null, 'a disabled account cannot pull');
@@ -499,7 +521,14 @@ select throws_ok(
 select is((select count(*) from sync.sealed_records), 0::bigint, 'or read its rows directly');
 reset role;
 insert into sync.accounts (user_id) values ('22222222-2222-4222-8222-222222222222');
+select sync.purge_sealed();
+select is(
+  (select delete_after from sync.retired_keys
+   where user_id = '22222222-2222-4222-8222-222222222222'),
+  now() + interval '7 days', 'the waiting copy survived, with a full 7 days again'
+);
 set local role authenticated;
+select lives_ok($$select sync.cancel_start_over(pg_temp.proof('b1'))$$, 'so B can still cancel');
 select is(
   jsonb_array_length(sync.pull_sealed(1) -> 'rows'), 1, 'after enabling, the key still opens the data'
 );

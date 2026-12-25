@@ -90,7 +90,8 @@ create table sync.sealed_records (
   key_no     integer not null,
   body       bytea not null,
   server_seq bigint not null,
-  primary key (user_id, tag),
+  -- With the key number, so a row of one key can never block or replace a row of another.
+  primary key (user_id, key_no, tag),
   constraint sealed_records_user_seq_key unique (user_id, server_seq),
   constraint sealed_records_tag_size check (octet_length(tag) = 32),
   constraint sealed_records_hlc_format check (hlc ~ '^[0-9]{16}-[0-9]{6}$'),
@@ -123,6 +124,11 @@ alter table sync.sealed_records force row level security;
 
 revoke all on table sync.sealed_accounts, sync.retired_keys, sync.key_slots, sync.sealed_records
   from public, anon, authenticated, service_role;
+
+-- Only the owner removes an account row. A mailbox alone could otherwise start over, delete
+-- the row, and so keep the key holder from cancelling until the old copy is gone.
+drop policy accounts_delete_own on sync.accounts;
+revoke delete on table sync.accounts from authenticated;
 
 -- Reading your own rows is all a client may do directly; the subselects run once per query.
 grant select on table sync.key_slots, sync.sealed_records to authenticated;
@@ -649,16 +655,14 @@ begin
       case when (v_item ->> 'deleted')::boolean then (now() at time zone 'utc')::date end,
       p_key_no, v_body, nextval('sync.server_seq')
     )
-    on conflict (user_id, tag) do update
+    on conflict (user_id, key_no, tag) do update
       set hlc = excluded.hlc,
           device_id = excluded.device_id,
           deleted = excluded.deleted,
           deleted_on = excluded.deleted_on,
           body = excluded.body,
           server_seq = excluded.server_seq
-      -- Never a row of a waiting copy: someone who started over could otherwise overwrite it.
-      where s.key_no = excluded.key_no
-        and (excluded.hlc, excluded.device_id) > (s.hlc, s.device_id)
+      where (excluded.hlc, excluded.device_id) > (s.hlc, s.device_id)
     returning server_seq into v_server_seq;
 
     if v_server_seq is null then
@@ -978,6 +982,27 @@ $$;
 comment on function sync.purge_deleted_user() is
   'AFTER DELETE trigger on auth.users: removes marker, readable and encrypted rows, keys, devices and session bindings. Revocation history is kept.';
 
+-- Nobody can cancel a start-over while the account is disabled, so its waiting copies are not
+-- purged meanwhile, and enabling it starts their 7 days again.
+create function sync.restart_waiting_copies()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update sync.retired_keys set delete_after = now() + interval '7 days'
+  where user_id = new.user_id;
+  return new;
+end;
+$$;
+
+revoke all on function sync.restart_waiting_copies() from public, anon, authenticated, service_role;
+
+create trigger accounts_restart_waiting_copies
+  after insert on sync.accounts
+  for each row execute function sync.restart_waiting_copies();
+
 create function sync.purge_sealed()
 returns void
 language plpgsql
@@ -988,7 +1013,10 @@ declare
   v_retired sync.retired_keys%rowtype;
 begin
   for v_retired in
-    delete from sync.retired_keys where delete_after <= now() returning *
+    delete from sync.retired_keys r
+    where r.delete_after <= now()
+      and exists (select 1 from sync.accounts a where a.user_id = r.user_id)
+    returning r.*
   loop
     perform sync.delete_sealed_copy(v_retired.user_id, v_retired.key_no);
   end loop;
@@ -999,7 +1027,7 @@ end;
 $$;
 
 comment on function sync.purge_sealed() is
-  'Maintenance, hourly by pg_cron: deletes copies whose 7 days are over, used-up transfer slots and deletion marks older than 180 days.';
+  'Maintenance, hourly by pg_cron: deletes copies whose 7 days are over (not of disabled accounts), used-up transfer slots and deletion marks older than 180 days.';
 
 revoke all on function sync.purge_sealed() from public, anon, authenticated, service_role;
 grant execute on function sync.purge_sealed() to service_role;

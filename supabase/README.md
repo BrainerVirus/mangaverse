@@ -31,7 +31,7 @@ RPCs stay in `sync` and are exposed through PostgREST.
 | ---------------------------------------- | -------------------------------------------------------------------------------------- |
 | `sync.records`                           | One row per synced record: stable `record_key`, HLC, tombstone, payload, `server_seq`. |
 | `sync.setting_fields`                    | Per-field merge for `app_settings`/`provider_settings` (shareable keys only).          |
-| `sync.devices`                           | Per-account cursor and last-seen day; never synced.                                    |
+| `sync.devices`                           | Per-account cursor and last-seen time; never synced.                                   |
 | `sync.accounts`                          | One row per provisioned user; `generation` guards a pending outbox.                    |
 | `sync.invites`                           | Dormant: the old invite-code flow. Kept for now; the client never calls it.            |
 | `sync.catalogs`                          | Signed source catalogues by channel and revision; reached only through the two RPCs.   |
@@ -51,8 +51,8 @@ hosted project schedule it with `pg_cron` (the function comment has the exact re
 ## Access model
 
 Every table has RLS enabled **and forced**; the owner policies scope rows to
-`user_id = auth.uid()`. `sync.accounts` keeps select/update/delete policies and is
-service-role-only on insert; `sync.invites` policies use `created_by = auth.uid()` and
+`user_id = auth.uid()`. `sync.accounts` keeps select/update policies and is
+service-role-only on insert and delete; `sync.invites` policies use `created_by = auth.uid()` and
 authenticated clients get SELECT only: invite minting and redemption go through
 security-definer functions. `anon` gets no schema usage or table privileges.
 
@@ -78,8 +78,8 @@ account columns, but not on `generation`, and `sync.delete_my_data()` is its onl
 | `sync.redeem_invite(p_code text)`                         | authenticated       | Dormant. Validates hash, expiry and one use; creates `sync.accounts`; returns `{ invite_id, generation }`.                                                                                       |
 | `sync.mint_invite(p_created_by uuid, p_expires_in)`       | service role / psql | Dormant. Returns a plaintext invite code once and stores only its hash.                                                                                                                          |
 | `sync.purge_tombstones(p_retention interval)`             | service role / psql | Deletes tombstones older than 180 days (default).                                                                                                                                                |
-| `sync.register_session(p_device_id, p_label, p_platform)` | authenticated       | Registers/heartbeats the caller's verified session bound to one device. Ignores the label and platform. Checks marker + revocation deny-list even at registration.                               |
-| `sync.list_sessions()`                                    | authenticated       | Lists only the caller's sessions (status, last-seen day, opaque `session_ref`). A revoked caller is refused.                                                                                     |
+| `sync.register_session(p_device_id, p_label, p_platform)` | authenticated       | Registers/heartbeats the caller's verified session bound to one device. Checks marker + revocation deny-list even at registration.                                                               |
+| `sync.list_sessions()`                                    | authenticated       | Lists only the caller's sessions (bounded label/platform/last-seen/status, opaque `session_ref`). A revoked caller is refused.                                                                   |
 | `sync.revoke_session(p_session_id text)`                  | authenticated       | Revokes one of the caller's sessions by opaque reference; writes immutable history with server time. Idempotent.                                                                                 |
 | `sync.session_state()`                                    | authenticated       | `{ status, required }` for the caller's own verified session — the broker/gateway read. Revoked is definitive; outages must fail closed.                                                         |
 | `sync.set_session_access_required(p_required)`            | service role        | Flips the S5 cutover flag (see below).                                                                                                                                                           |
@@ -134,7 +134,7 @@ every account has moved. The row and key formats are in [`08-sync.md`](../docs/o
 | `sync.sealed_records`  | Keyed tag, clock, device id, deleted flag and day, key number, padded ciphertext, `server_seq`. Nothing else.   |
 | `sync.key_slots`       | The account key, wrapped once per way of opening it.                                                            |
 | `sync.sealed_accounts` | Current and highest key number, hash of the write proof, day the account moved. Survives disabling the account. |
-| `sync.retired_keys`    | Encrypted copies that wait 7 days to be deleted.                                                                |
+| `sync.retired_keys`    | Encrypted copies that wait 7 days to be deleted. Paused while the account is disabled.                          |
 
 A signed-in user can read their own rows and slots. Every write goes through a function, and all but `create_key` and
 `start_over` ask for the **write proof**, which only a device with the key can make. So access to someone's mailbox is not
