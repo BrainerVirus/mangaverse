@@ -2,7 +2,8 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import type { ChapterId, LibraryEntry, LibraryEntryId, ProviderMappingId } from '@app/shared';
 import { toChapterId, toProviderMappingId } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
-import { titleLanguageFilter } from '../library-unread.js';
+import { getLibraryUnreadCounts } from '../library-unread.js';
+import { titleLanguageFilter } from '../title-languages.js';
 import { readIdChunks } from '../read-id-chunks.js';
 import { withTransaction } from '../transactions.js';
 import {
@@ -73,7 +74,7 @@ function newestByIndex(rows: readonly ChapterRow[]): ChapterRow | undefined {
 
 /**
  * Live chapter stats for library entries, one grouped read instead of a query
- * per title. `unreadCount` counts chapters without a completed read state;
+ * per title. Counts are in chapters, not releases (`getLibraryUnreadCounts`);
  * `lastReadAt` is the progress event time, so metadata edits cannot reorder
  * "continue reading".
  */
@@ -108,7 +109,6 @@ export async function getLibraryChapterStats(
       db
         .select({
           chapterId: chapterReadState.chapterId,
-          completed: chapterReadState.completed,
           readPercent: chapterReadState.readPercent,
           lastPageIndex: chapterReadState.lastPageIndex,
           updatedAt: chapterReadState.updatedAt,
@@ -146,6 +146,7 @@ export async function getLibraryChapterStats(
     ).map((row) => [row.id, row]),
   );
 
+  const counts = getLibraryUnreadCounts(db, entries);
   const chaptersByMangaId = new Map<string, ChapterRow[]>();
   for (const row of chapterRows) {
     const list = chaptersByMangaId.get(row.mangaId);
@@ -176,9 +177,8 @@ export async function getLibraryChapterStats(
     }, '');
 
     stats.set(entry.id, {
-      chapterCount: rows.length,
-      unreadCount: rows.filter((row) => readStateByChapterId.get(row.id)?.completed !== true)
-        .length,
+      chapterCount: counts.get(entry.id)?.chapterCount ?? 0,
+      unreadCount: counts.get(entry.id)?.unreadCount ?? 0,
       ...(latest === undefined ? {} : { latestChapter: toChapterRef(latest) }),
       ...(lastReadChapter === undefined ? {} : { lastReadChapter: toChapterRef(lastReadChapter) }),
       ...(readAt === '' ? {} : { lastReadAt: readAt }),
@@ -215,7 +215,7 @@ export async function recomputeLibraryUnreadCounts(
   entries: readonly LibraryEntry[],
   afterWrite?: (tx: AppDrizzleDb) => void,
 ): Promise<Map<LibraryEntryId, number>> {
-  const stats = await getLibraryChapterStats(db, entries);
+  const stats = getLibraryUnreadCounts(db, entries);
   const unread = new Map(
     entries.map((entry) => {
       const value = stats.get(entry.id);

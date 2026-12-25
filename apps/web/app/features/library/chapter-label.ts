@@ -1,7 +1,7 @@
 import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { formatters } from '@/i18n/formatters';
-import { chapterTitleParts } from './chapter-rows.js';
+import { chapterTitleParts } from '@app/shared';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;

@@ -33,7 +33,11 @@ import { readIdChunks } from '../read-id-chunks.js';
 import { withTransaction } from '../transactions.js';
 import { enqueueRecordDelete, enqueueRecordUpsert } from '../sync/local-state.js';
 import { categoryPayload, libraryEntryPayload, membershipPayload } from '../sync/payloads.js';
-import { getLibraryUnreadCounts } from '../library-unread.js';
+import {
+  getLibraryUnreadCounts,
+  isInTitleLanguages,
+  unreadInEveryRelease,
+} from '../library-unread.js';
 import { recomputeLibraryUnreadCounts } from './library-activity.js';
 import {
   libraryEntryFilter,
@@ -244,7 +248,7 @@ async function withLiveUnread(
   entries: readonly LibraryEntry[],
 ): Promise<LibraryEntry[]> {
   if (entries.length === 0) return [];
-  const live = await getLibraryUnreadCounts(db, entries);
+  const live = getLibraryUnreadCounts(db, entries);
   return entries.map((entry) => {
     const stats = live.get(entry.id);
     return stats === undefined ||
@@ -459,32 +463,32 @@ function latestChapterIdSql(): SQL {
 }
 
 /**
- * Whether the effective mapping (or every mapping when it has none) still has a chapter
- * without a completed read state. `EXISTS` stops at the first unread chapter, so the
- * overview can keep its live "unread" semantics without counting every title's chapters.
+ * Whether the title has an unread chapter by the badge's rule: on its effective mapping, or on
+ * every one when that has none, in the languages it is read in. `EXISTS` stops at the first unread
+ * chapter, so the overview need not count every title's chapters.
  */
 function hasUnreadChapterSql(): SQL {
   const effective = effectiveMappingId();
-  const scopedUnread = sql`EXISTS (
-    SELECT 1 FROM chapters c
-    LEFT JOIN chapter_read_state read ON read.chapter_id = c.id
-    WHERE c.manga_id = ${libraryEntries.mangaId}
-      AND c.provider_mapping_id = ${effective}
-      AND (read.completed IS NULL OR read.completed = 0)
-  )`;
-  const anyUnread = sql`EXISTS (
-    SELECT 1 FROM chapters c
-    LEFT JOIN chapter_read_state read ON read.chapter_id = c.id
-    WHERE c.manga_id = ${libraryEntries.mangaId}
-      AND (read.completed IS NULL OR read.completed = 0)
-  )`;
+  const inLanguages = isInTitleLanguages(sql`c.language`);
   return sql`CASE
     WHEN EXISTS (
       SELECT 1 FROM chapters c
       WHERE c.manga_id = ${libraryEntries.mangaId}
         AND c.provider_mapping_id = ${effective}
-    ) THEN ${scopedUnread}
-    ELSE ${anyUnread}
+        AND ${inLanguages}
+    ) THEN EXISTS (
+      SELECT 1 FROM chapters c
+      WHERE c.manga_id = ${libraryEntries.mangaId}
+        AND c.provider_mapping_id = ${effective}
+        AND ${inLanguages}
+        AND ${unreadInEveryRelease()}
+    )
+    ELSE EXISTS (
+      SELECT 1 FROM chapters c
+      WHERE c.manga_id = ${libraryEntries.mangaId}
+        AND ${inLanguages}
+        AND ${unreadInEveryRelease()}
+    )
   END`;
 }
 

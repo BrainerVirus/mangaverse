@@ -3,6 +3,7 @@ import type { AppResult } from '@app/shared';
 import {
   createAppError,
   chapterReadStateKey,
+  chapterRowKeyer,
   err,
   ok,
   toChapterId,
@@ -206,38 +207,29 @@ export async function refreshLibraryUnreadCountForChapter(
   );
 }
 
+interface CompletionTarget {
+  readonly id: ChapterId;
+  readonly mangaId: MangaId;
+  readonly providerMappingId: ProviderMappingId;
+}
+
 /**
- * Explicit mark read/unread from the reader. The upsert is guarded by timestamp,
+ * Explicit mark read/unread for one release. The upsert is guarded by timestamp,
  * so this wins over an older progress write, while a newer progress write still
  * wins over it.
  */
-export async function setChapterCompleted(
+async function writeCompletion(
   db: AppDrizzleDb,
-  chapterId: ChapterId,
+  chapter: CompletionTarget,
   completed: boolean,
-): Promise<AppResult<void>> {
-  const chapter = db
-    .select({
-      id: chapters.id,
-      mangaId: chapters.mangaId,
-      providerMappingId: chapters.providerMappingId,
-    })
-    .from(chapters)
-    .where(eq(chapters.id, chapterId))
-    .get();
-  if (chapter === undefined) {
-    return err(
-      createAppError({ code: 'db.read_state.chapter_missing', message: 'Chapter does not exist.' }),
-    );
-  }
-
+): Promise<void> {
   const pageCount =
     db
       .select({ count: sql<number>`count(*)` })
       .from(chapterPages)
-      .where(eq(chapterPages.chapterId, chapterId))
+      .where(eq(chapterPages.chapterId, chapter.id))
       .get()?.count ?? 0;
-  const existing = await getChapterReadState(db, chapterId);
+  const existing = await getChapterReadState(db, chapter.id);
   const now = new Date().toISOString();
   // The upsert guard only accepts an equal-timestamp write when completion or
   // progress moves forward, so marking a chapter unread in the same millisecond
@@ -248,26 +240,94 @@ export async function setChapterCompleted(
     Number.isFinite(existingMs) && existingMs >= Date.parse(now)
       ? new Date(existingMs + 1).toISOString()
       : now;
-  const lastPageIndex = completed ? Math.max(0, pageCount - 1) : 0;
 
   await upsertChapterReadState(db, {
-    chapterId,
-    mangaId: toMangaId(chapter.mangaId),
-    providerMappingId: toProviderMappingId(chapter.providerMappingId),
+    chapterId: chapter.id,
+    mangaId: chapter.mangaId,
+    providerMappingId: chapter.providerMappingId,
     progress: {
       completed,
-      lastPageIndex,
+      lastPageIndex: completed ? Math.max(0, pageCount - 1) : 0,
       readPercent: completed ? 100 : 0,
       startedAt: existing?.progress.startedAt ?? now,
       updatedAt,
     },
   });
+}
 
-  await refreshLibraryUnreadCount(
-    db,
-    toMangaId(chapter.mangaId),
-    toProviderMappingId(chapter.providerMappingId),
-  );
+/** The other releases of a chapter that were read, in any language: its row is read while one is. */
+function otherReadReleases(
+  db: AppDrizzleDb,
+  chapter: CompletionTarget & { readonly index: number },
+): ChapterId[] {
+  const sameNumber = db
+    .select({
+      id: chapters.id,
+      title: chapters.title,
+      index: chapters.chapterIndex,
+      volume: chapters.volume,
+      language: chapters.language,
+      completed: chapterReadState.completed,
+    })
+    .from(chapters)
+    .leftJoin(chapterReadState, eq(chapterReadState.chapterId, chapters.id))
+    .where(
+      and(
+        eq(chapters.mangaId, chapter.mangaId),
+        eq(chapters.providerMappingId, chapter.providerMappingId),
+        eq(chapters.chapterIndex, chapter.index),
+      ),
+    )
+    .all()
+    .map(({ id, volume, ...row }) => ({
+      ...row,
+      id: toChapterId(id),
+      ...(volume === null || volume === '' ? {} : { volume }),
+    }));
+  const keyOf = chapterRowKeyer(sameNumber);
+  const own = sameNumber.find(({ id }) => id === chapter.id);
+  if (own === undefined) return [];
+  return sameNumber
+    .filter((row) => row !== own && row.completed === true && keyOf(row) === keyOf(own))
+    .map(({ id }) => id);
+}
+
+/**
+ * Marks a chapter read or unread, from the reader or the title page. Reading one release reads the
+ * chapter, so marking it unread clears every release that was read, whatever its language.
+ */
+export async function setChapterCompleted(
+  db: AppDrizzleDb,
+  chapterId: ChapterId,
+  completed: boolean,
+): Promise<AppResult<void>> {
+  const row = db
+    .select({
+      mangaId: chapters.mangaId,
+      providerMappingId: chapters.providerMappingId,
+      index: chapters.chapterIndex,
+    })
+    .from(chapters)
+    .where(eq(chapters.id, chapterId))
+    .get();
+  if (row === undefined) {
+    return err(
+      createAppError({ code: 'db.read_state.chapter_missing', message: 'Chapter does not exist.' }),
+    );
+  }
+  const chapter = {
+    id: chapterId,
+    mangaId: toMangaId(row.mangaId),
+    providerMappingId: toProviderMappingId(row.providerMappingId),
+    index: row.index,
+  };
+
+  const others = completed ? [] : otherReadReleases(db, chapter);
+  for (const id of [chapterId, ...others]) {
+    // oxlint-disable-next-line react-doctor/async-await-in-loop -- one row per release against the browser-SQLite runtime; parallel writes would contend for the same write lock
+    await writeCompletion(db, { ...chapter, id }, completed);
+  }
+  await refreshLibraryUnreadCount(db, chapter.mangaId, chapter.providerMappingId);
   return ok(undefined);
 }
 

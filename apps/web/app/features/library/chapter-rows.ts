@@ -1,4 +1,7 @@
 import {
+  chapterNumberKey,
+  chapterRowKeyer,
+  isNumberedChapter,
   normalizeChapterLanguage,
   UNKNOWN_LANGUAGE_TAG,
   type Chapter,
@@ -12,27 +15,6 @@ import {
 } from '@/features/downloads/offline-summary.js';
 import { chaptersInLanguages } from './chapter-list.js';
 
-/** "Vol. 2 Ch. 12 - The Door", "Chapter 12", "Capítulo 12: La puerta": the number, then the name. */
-const NUMBERED_TITLE =
-  /^(?:vol(?:umen?)?\.?\s*\d+(?:\.\d+)?[\s,:-]*)?(?:ch(?:ap(?:ter|itre)?)?|cap(?:[ií]tulo|itolo)?|kap(?:itel)?|ep(?:isod(?:e|io))?|bab)\.?\s*#?(\d+(?:\.\d+)?)(?:(?:\s+[-–—]\s+|\s*:\s*|\s+)(.*))?$/iu;
-
-export interface ChapterTitleParts {
-  /** As the source writes it ("10.5"); absent when the title names no number. */
-  readonly number?: string;
-  readonly name?: string;
-}
-
-/** Splits a stored chapter title, which is English or the source's own words, into number and name. */
-export function chapterTitleParts(title: string): ChapterTitleParts {
-  const trimmed = title.trim();
-  const match = NUMBERED_TITLE.exec(trimmed);
-  if (match === null) return { name: trimmed };
-  const number = match[1]!;
-  const name = match[2]?.trim() ?? '';
-  // Some sources repeat the number as the name ("Ch. 5 - Chapter 5").
-  return name === '' || NUMBERED_TITLE.exec(name)?.[1] === number ? { number } : { number, name };
-}
-
 /** One line of the chapter list: a chapter, whatever languages and releases it exists in. */
 export interface ChapterRow {
   /** Stays the same when the release the row opens changes. */
@@ -45,6 +27,7 @@ export interface ChapterRow {
   readonly others: readonly Chapter[];
   /** The languages the chapter is saved in, the chosen ones first; empty when none is known. */
   readonly languages: readonly string[];
+  /** Read once any saved release is, whatever languages are being shown. */
   readonly isRead: boolean;
   /** Every download of the listed releases, the one the row shows first. */
   readonly downloads: readonly ChapterDownloadState[];
@@ -57,33 +40,6 @@ export interface ChapterRowsInput {
   readonly languages?: readonly string[] | undefined;
   readonly readStates?: readonly ChapterReadState[] | undefined;
   readonly downloads?: readonly ChapterDownloadState[] | undefined;
-}
-
-/** The volumes one chapter number needs told apart: only when one language has it in several. */
-function numberKeyer(chapters: readonly Chapter[]): (chapter: Chapter) => string {
-  const volumes = new Map<string, Set<string>>();
-  for (const chapter of chapters) {
-    if (chapter.volume === undefined) continue;
-    const key = `${numberKey(chapter)}|${normalizeChapterLanguage(chapter.language)}`;
-    volumes.set(key, (volumes.get(key) ?? new Set()).add(chapter.volume));
-  }
-  const restarting = new Set(
-    [...volumes].filter(([, set]) => set.size > 1).map(([key]) => key.slice(0, key.indexOf('|'))),
-  );
-  return (chapter) => {
-    // A chapter with no number of its own only borrows its place in the list, so it never merges.
-    if (!isNumbered(chapter)) return chapter.id;
-    const key = numberKey(chapter);
-    return restarting.has(key) ? `${key}|${chapter.volume ?? ''}` : key;
-  };
-}
-
-function isNumbered(chapter: Chapter): boolean {
-  return Number(chapterTitleParts(chapter.title).number) === chapter.index;
-}
-
-function numberKey(chapter: Chapter): string {
-  return `${chapter.providerMappingId ?? ''}#${chapter.index}`;
 }
 
 function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
@@ -132,7 +88,7 @@ function shownRank(download: ChapterDownloadState): number {
 export function chapterRowCounter(
   saved: readonly Chapter[],
 ): (languages?: readonly string[]) => number {
-  const keyOf = numberKeyer(saved);
+  const keyOf = chapterRowKeyer(saved);
   return (languages) => new Set(chaptersInLanguages(saved, languages).map(keyOf)).size;
 }
 
@@ -157,11 +113,11 @@ export function chapterRows(
 ): readonly ChapterRow[] {
   const listed = new Set(chapters.map((chapter) => chapter.id));
   const saved = [...chapters, ...savedChapters.filter((chapter) => !listed.has(chapter.id))];
-  const keyOf = numberKeyer(saved);
+  const keyOf = chapterRowKeyer(saved);
   const savedByKey = groupBy(saved, keyOf);
   const unnumbered = groupBy(
-    saved.filter((chapter) => !isNumbered(chapter)),
-    numberKey,
+    saved.filter((chapter) => !isNumberedChapter(chapter.title, chapter.index)),
+    chapterNumberKey,
   );
   const downloadOf = new Map(downloads.map((entry) => [entry.chapterId, entry]));
   const started = new Map<ChapterId, boolean>(
@@ -183,9 +139,9 @@ export function chapterRows(
       .filter((tag) => tag !== UNKNOWN_LANGUAGE_TAG)
       .sort((a, b) => languageRank(a, languages) - languageRank(b, languages) || (a < b ? -1 : 1));
     // Never one row, but the same place in another language is still one tap away.
-    const alternates = isNumbered(chapter!)
+    const alternates = isNumberedChapter(chapter!.title, chapter!.index)
       ? group
-      : (unnumbered.get(numberKey(chapter!)) ?? []).filter(
+      : (unnumbered.get(chapterNumberKey(chapter!)) ?? []).filter(
           (entry) =>
             normalizeChapterLanguage(entry.language) !==
             normalizeChapterLanguage(chapter!.language),
@@ -196,7 +152,7 @@ export function chapterRows(
       releases,
       others: otherReleases(chapter!, alternates),
       languages: tags,
-      isRead: releases.some((release) => started.get(release.id) === true),
+      isRead: group.some((release) => started.get(release.id) === true),
       downloads: releases
         .flatMap((release) => downloadOf.get(release.id) ?? [])
         .sort(
