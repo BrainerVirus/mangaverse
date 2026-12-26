@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, inArray, isNull, like, ne, notInArray, or, type SQL } from 'drizzle-orm';
 import type { AppError, AppResult } from '@app/shared';
 import {
+  contentLanguageAllowed,
   createAppError,
   err,
   normalizeChapterLanguage,
@@ -23,6 +24,11 @@ import {
 import type { AppDrizzleDb } from '../adapter.js';
 import { readIdChunks } from '../read-id-chunks.js';
 import { chapterPages, chapters, mangaProviderMappings } from '../schema.js';
+import {
+  resolveChapterLanguageForProviderSync,
+  singleLanguageByMappingForManga,
+  singleLanguageForProviderSync,
+} from '../single-language-chapters.js';
 import { withTransaction } from '../transactions.js';
 
 function newId(): string {
@@ -74,7 +80,11 @@ function chapterKeyByRelease(
     .get();
 }
 
-type MappingRow = { readonly id: string; readonly mangaId: string };
+type MappingRow = {
+  readonly id: string;
+  readonly mangaId: string;
+  readonly providerId: string;
+};
 
 function updateChapterRowSync(
   db: AppDrizzleDb,
@@ -122,7 +132,11 @@ function resolveMappingSync(
     return mappingCache.get(providerMappingId);
   }
   const mapping = db
-    .select({ id: mangaProviderMappings.id, mangaId: mangaProviderMappings.mangaId })
+    .select({
+      id: mangaProviderMappings.id,
+      mangaId: mangaProviderMappings.mangaId,
+      providerId: mangaProviderMappings.providerId,
+    })
     .from(mangaProviderMappings)
     .where(eq(mangaProviderMappings.id, providerMappingId))
     .get();
@@ -135,6 +149,7 @@ function upsertChapterMetadataSync(
   input: ChapterMetadataInput,
   now: string,
   mappingCache?: Map<ProviderMappingId, MappingRow | undefined>,
+  providerLangCache?: Map<string, string | undefined>,
 ): AppResult<{ readonly chapterId: ChapterId; readonly created: boolean }> {
   const mapping = resolveMappingSync(db, input.providerMappingId, mappingCache);
   if (mapping === undefined) {
@@ -155,7 +170,15 @@ function upsertChapterMetadataSync(
   }
 
   const releaseId = cleanReleaseId(input.releaseId ?? input.providerChapterId);
-  const language = normalizeChapterLanguage(input.language);
+  const normalizedLanguage = normalizeChapterLanguage(input.language);
+  const language =
+    normalizedLanguage === UNKNOWN_LANGUAGE_TAG
+      ? (singleLanguageForProviderSync(
+          db,
+          input.providerId ?? mapping.providerId,
+          providerLangCache,
+        ) ?? normalizedLanguage)
+      : normalizedLanguage;
 
   if (releaseId !== undefined) {
     const byRelease = chapterKeyByRelease(db, input.providerMappingId, releaseId);
@@ -359,9 +382,16 @@ export async function upsertChaptersBatch(
       withTransaction(db, (tx) => {
         const now = new Date().toISOString();
         const mappingCache = new Map<ProviderMappingId, MappingRow | undefined>();
+        const providerLangCache = new Map<string, string | undefined>();
         const chapterIds: ChapterId[] = [];
         for (const input of inputs) {
-          const metadata = upsertChapterMetadataSync(tx, input, now, mappingCache);
+          const metadata = upsertChapterMetadataSync(
+            tx,
+            input,
+            now,
+            mappingCache,
+            providerLangCache,
+          );
           if (!metadata.ok) {
             throw new BatchChapterRollback(metadata.error);
           }
@@ -477,7 +507,7 @@ export async function listChapterHeadersForMapping(
   db: AppDrizzleDb,
   providerMappingId: ProviderMappingId,
 ): Promise<ChapterHeader[]> {
-  return db
+  const rows = db
     .select({
       id: chapters.id,
       index: chapters.chapterIndex,
@@ -485,26 +515,41 @@ export async function listChapterHeadersForMapping(
       publishedAt: chapters.publishedAt,
       releaseId: chapters.releaseId,
       language: chapters.language,
+      providerId: chapters.providerId,
     })
     .from(chapters)
     .where(eq(chapters.providerMappingId, providerMappingId))
-    .all()
-    .map((row) => ({
-      id: toChapterId(row.id),
-      index: row.index,
-      title: row.title,
-      language: row.language,
-      ...(row.releaseId !== null && row.releaseId !== '' ? { releaseId: row.releaseId } : {}),
-      ...(row.publishedAt !== null && row.publishedAt !== undefined && row.publishedAt !== ''
-        ? { publishedAt: row.publishedAt }
-        : {}),
-    }));
+    .all();
+  const hasUnknown = rows.some((row) => row.language === UNKNOWN_LANGUAGE_TAG);
+  const providerLangCache = hasUnknown ? new Map<string, string | undefined>() : undefined;
+  const mappingProviderCache = hasUnknown ? new Map<string, string | undefined>() : undefined;
+  return rows.map((row) => ({
+    id: toChapterId(row.id),
+    index: row.index,
+    title: row.title,
+    language: hasUnknown
+      ? resolveChapterLanguageForProviderSync(
+          db,
+          row.language,
+          row.providerId,
+          providerMappingId,
+          providerLangCache,
+          mappingProviderCache,
+        )
+      : row.language,
+    ...(row.releaseId !== null && row.releaseId !== '' ? { releaseId: row.releaseId } : {}),
+    ...(row.publishedAt !== null && row.publishedAt !== undefined && row.publishedAt !== ''
+      ? { publishedAt: row.publishedAt }
+      : {}),
+  }));
 }
 
-export async function getChapter(
+function getChapterSync(
   db: AppDrizzleDb,
   chapterId: ChapterId,
-): Promise<Chapter | undefined> {
+  providerLangCache?: Map<string, string | undefined>,
+  mappingProviderCache?: Map<string, string | undefined>,
+): Chapter | undefined {
   const row = db.select().from(chapters).where(eq(chapters.id, chapterId)).get();
   if (row === undefined) return undefined;
 
@@ -538,11 +583,20 @@ export async function getChapter(
       : {}),
   }));
 
+  const language = resolveChapterLanguageForProviderSync(
+    db,
+    row.language,
+    row.providerId,
+    row.providerMappingId,
+    providerLangCache,
+    mappingProviderCache,
+  );
+
   const chapter: Chapter = {
     id: toChapterId(row.id),
     mangaId: toMangaId(row.mangaId),
     providerMappingId: toProviderMappingId(row.providerMappingId),
-    language: row.language,
+    language,
     title: row.title,
     index: row.chapterIndex,
     pages: chapterPagesOut,
@@ -574,11 +628,21 @@ export async function getChapter(
   return chapter;
 }
 
+export async function getChapter(
+  db: AppDrizzleDb,
+  chapterId: ChapterId,
+): Promise<Chapter | undefined> {
+  return getChapterSync(db, chapterId);
+}
+
 export async function listChaptersForManga(db: AppDrizzleDb, mangaId: MangaId): Promise<Chapter[]> {
   const rows = db.select().from(chapters).where(eq(chapters.mangaId, mangaId)).all();
   const sorted = [...rows].sort((a, b) => a.chapterIndex - b.chapterIndex);
-  const loaded = await Promise.all(sorted.map((row) => getChapter(db, toChapterId(row.id))));
-  return loaded.filter((c): c is Chapter => c !== undefined);
+  const providerLangCache = new Map<string, string | undefined>();
+  const mappingProviderCache = new Map<string, string | undefined>();
+  return sorted
+    .map((row) => getChapterSync(db, toChapterId(row.id), providerLangCache, mappingProviderCache))
+    .filter((c): c is Chapter => c !== undefined);
 }
 
 /**
@@ -831,24 +895,31 @@ const chapterRowColumns = {
   language: chapters.language,
 };
 
-function toChapterRow(row: {
-  id: string;
-  mangaId: string;
-  providerMappingId: string;
-  index: number;
-  title: string;
-  volume: string | null;
-  publishedAt: string | null;
-  releaseId: string | null;
-  language: string;
-}): ChapterRow {
+function toChapterRow(
+  row: {
+    id: string;
+    mangaId: string;
+    providerMappingId: string;
+    index: number;
+    title: string;
+    volume: string | null;
+    publishedAt: string | null;
+    releaseId: string | null;
+    language: string;
+  },
+  fallbackLanguage?: string,
+): ChapterRow {
+  const language =
+    row.language === UNKNOWN_LANGUAGE_TAG && fallbackLanguage !== undefined
+      ? fallbackLanguage
+      : row.language;
   return {
     id: toChapterId(row.id),
     mangaId: toMangaId(row.mangaId),
     providerMappingId: toProviderMappingId(row.providerMappingId),
     index: row.index,
     title: row.title,
-    language: row.language,
+    language,
     ...(row.releaseId !== null && row.releaseId !== '' ? { releaseId: row.releaseId } : {}),
     ...(row.volume !== null && row.volume !== '' ? { volume: row.volume } : {}),
     ...(row.publishedAt !== null && row.publishedAt !== '' ? { publishedAt: row.publishedAt } : {}),
@@ -870,6 +941,7 @@ export async function listChapterWindow(
   const languages =
     request.languages === undefined ? undefined : normalizeContentLanguages(request.languages);
   if (languages !== undefined && languages.length === 0) return [];
+  const singleLangByMapping = singleLanguageByMappingForManga(db, mangaId, providerMappingId);
   const conditions: SQL[] = [eq(chapters.mangaId, mangaId)];
   if (providerMappingId !== undefined) {
     conditions.push(eq(chapters.providerMappingId, providerMappingId));
@@ -886,12 +958,34 @@ export async function listChapterWindow(
   }
   if (exactIndex !== undefined) conditions.push(eq(chapters.chapterIndex, exactIndex));
   if (languages !== undefined) {
+    const allSingleLangMappings = [...singleLangByMapping.keys()];
+    const matchingSingleLangMappings = [...singleLangByMapping]
+      .filter(([, lang]) => contentLanguageAllowed(languages, lang))
+      .map(([id]) => id);
     // Same rule as `contentLanguageMatches`: a base tag covers its script/region
     // variants (`pt` finds `pt-BR`), a specific tag only itself, and `und` only itself.
-    const matches = languages.map((tag) => {
-      if (tag === UNKNOWN_LANGUAGE_TAG || tag.includes('-')) return eq(chapters.language, tag);
+    // Cached `'und'` rows from a single-language installed provider inherit that provider's
+    // single declared language so they match it immediately and do not surface as `'und'`.
+    const matches: (SQL | undefined)[] = languages.map((tag) => {
+      if (tag === UNKNOWN_LANGUAGE_TAG) {
+        return allSingleLangMappings.length > 0
+          ? and(
+              eq(chapters.language, UNKNOWN_LANGUAGE_TAG),
+              notInArray(chapters.providerMappingId, allSingleLangMappings),
+            )
+          : eq(chapters.language, UNKNOWN_LANGUAGE_TAG);
+      }
+      if (tag.includes('-')) return eq(chapters.language, tag);
       return or(eq(chapters.language, tag), like(chapters.language, `${tag}-%`));
     });
+    if (matchingSingleLangMappings.length > 0) {
+      matches.push(
+        and(
+          eq(chapters.language, UNKNOWN_LANGUAGE_TAG),
+          inArray(chapters.providerMappingId, matchingSingleLangMappings),
+        ),
+      );
+    }
     const languageCondition = matches.length === 1 ? matches[0] : or(...matches);
     if (languageCondition !== undefined) conditions.push(languageCondition);
   }
@@ -902,7 +996,7 @@ export async function listChapterWindow(
     .orderBy(asc(chapters.chapterIndex), asc(chapters.id))
     .limit(limit)
     .all()
-    .map(toChapterRow);
+    .map((row) => toChapterRow(row, singleLangByMapping.get(row.providerMappingId)));
 }
 
 /** The rows for chapters a window already holds, to apply a change broadcast. */
@@ -910,7 +1004,26 @@ export async function getChapterRows(
   db: AppDrizzleDb,
   chapterIds: readonly ChapterId[],
 ): Promise<ChapterRow[]> {
-  return readIdChunks(chapterIds, (chunk) =>
+  const rows = readIdChunks(chapterIds, (chunk) =>
     db.select(chapterRowColumns).from(chapters).where(inArray(chapters.id, chunk)).all(),
-  ).map(toChapterRow);
+  );
+  const hasUnknown = rows.some((row) => row.language === UNKNOWN_LANGUAGE_TAG);
+  if (!hasUnknown) return rows.map((row) => toChapterRow(row));
+  const providerLangCache = new Map<string, string | undefined>();
+  const mappingProviderCache = new Map<string, string | undefined>();
+  return rows.map((row) =>
+    toChapterRow(
+      row,
+      row.language === UNKNOWN_LANGUAGE_TAG
+        ? resolveChapterLanguageForProviderSync(
+            db,
+            row.language,
+            undefined,
+            row.providerMappingId,
+            providerLangCache,
+            mappingProviderCache,
+          )
+        : undefined,
+    ),
+  );
 }

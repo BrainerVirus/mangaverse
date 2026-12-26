@@ -4,14 +4,21 @@ import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/prom
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { buildKit, writeKit } from "./build.mjs";
 import * as health from "./source-health.mjs";
 
 const DAY_MS = 86_400_000;
 const FILE = "demo.recipe.json";
-const SECRETS = ["203.0.113.7", "s3cr3t", "Just a moment", "https://demo.site"];
+const SECRETS = [
+  "203.0.113.7",
+  "s3cr3t",
+  "gw-bearer-secret",
+  "signin-password-secret",
+  "Just a moment",
+  "https://demo.site",
+];
 const examples = new URL("../../packages/extensions-sdk/src/recipe/examples/", import.meta.url);
 
 /** Stands in for `gh api`: the issues live in a file, and every write is logged. */
@@ -48,10 +55,16 @@ console.log(JSON.stringify(reply));
 const FAKE_COMMAND = `
 import { readFileSync, writeFileSync } from "node:fs";
 writeFileSync("arguments.json", JSON.stringify(process.argv.slice(2)));
+writeFileSync("child-env.json", JSON.stringify({
+  hasGatewayToken: Boolean(process.env.MANGAVERSE_GATEWAY_TOKEN),
+  hasSignin: Boolean(process.env.MANGAVERSE_GATEWAY_SIGNIN),
+  hasGhToken: Boolean(process.env.GH_TOKEN),
+}));
 if (process.env.GH_TOKEN) throw new Error("the test command must not get the token");
+if (process.env.MANGAVERSE_GATEWAY_SIGNIN) throw new Error("the test command must not get raw sign-in credentials");
 const { exitCode, crash, hang, ...report } = JSON.parse(readFileSync("answer.json", "utf8"));
 if (hang) await new Promise((resolve) => setTimeout(resolve, 600_000));
-console.error("https://demo.site/?token=s3cr3t 203.0.113.7");
+console.error("https://demo.site/?token=s3cr3t 203.0.113.7 gw-bearer-secret");
 if (crash) throw new Error("https://demo.site/?token=s3cr3t");
 console.log(JSON.stringify({ exitCode, ...report }));
 process.exitCode = exitCode;
@@ -141,16 +154,19 @@ async function createRepository({ commitDaysAgo = 1 } = {}) {
     return { status, output: stdout + stderr };
   };
   /** The second half of a daily run, on the results that the first half left. */
-  const report = async (checked = { output: "" }) => {
+  const report = async (checked = { output: "" }, { dryRun = false } = {}) => {
     const store = await readStore();
     await writeStore({ ...store, writes: [] });
-    const reported = step(["report", "out/results.json", "out/state.json"], {
-      FAKE_GH_STORE: inside("store.json"),
-      GH_TOKEN: "s3cr3t",
-      GITHUB_REPOSITORY: "owner/repo",
-      GITHUB_RUN_ID: "42",
-      HEALTH_ASSIGNEE: "owner",
-    });
+    const reported = step(
+      ["report", "out/results.json", "out/state.json", ...(dryRun ? ["--dry-run"] : [])],
+      {
+        FAKE_GH_STORE: inside("store.json"),
+        GH_TOKEN: "s3cr3t",
+        GITHUB_REPOSITORY: "owner/repo",
+        GITHUB_RUN_ID: "42",
+        HEALTH_ASSIGNEE: "owner",
+      },
+    );
     const { issues, writes } = await readStore();
     const output = checked.output + reported.output;
     for (const secret of SECRETS) {
@@ -160,11 +176,11 @@ async function createRepository({ commitDaysAgo = 1 } = {}) {
     return { code: reported.status, output, issues, writes };
   };
   /** One daily run. Returns its log, its exit code and what it wrote to GitHub. */
-  const day = async (reply) => {
+  const day = async (reply, { checkArgs = [], checkEnv = {}, dryRun = false } = {}) => {
     await writeFile(inside("answer.json"), JSON.stringify(reply));
-    const checked = step(["check", "out/results.json"], {});
+    const checked = step(["check", "out/results.json", ...checkArgs], checkEnv);
     assert.equal(checked.status, 0, checked.output);
-    return report(checked);
+    return report(checked, { dryRun });
   };
   /** Closes or reopens an issue as a person would. */
   const byHand = async (number, change) => {
@@ -191,6 +207,7 @@ async function createRepository({ commitDaysAgo = 1 } = {}) {
   return {
     cwd,
     inside,
+    step,
     day,
     report,
     byHand,
@@ -498,10 +515,270 @@ test("the bundled command runs alone and matches the exit codes", async () => {
   assert.ok(
     !kit["scripts/recipe-test.mjs"].includes(fileURLToPath(new URL("../../", import.meta.url))),
   );
+
+  // Verify the bundled standalone script also runs --image --gateway cleanly via fetchThroughGateway.
+  const bundled = await import(pathToFileURL(path.join(cwd, "scripts/recipe-test.mjs")).href);
+  const catalogHtml = await readFile(
+    new URL("../../packages/extensions-sdk/src/recipe/fixtures/html/catalog.html", import.meta.url),
+  );
+  const pngBytes = new Uint8Array(64);
+  pngBytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const view = new DataView(pngBytes.buffer);
+  view.setUint32(16, 800);
+  view.setUint32(20, 1200);
+  pngBytes.set(new TextEncoder().encode("IEND"), 56);
+  const prevToken = process.env.MANGAVERSE_GATEWAY_TOKEN;
+  process.env.MANGAVERSE_GATEWAY_TOKEN = "gw-bearer-secret";
+  try {
+    const ops = [];
+    const lines = [];
+    const exitCode = await bundled.main(
+      [recipe, "--query", "one", "--image", "--gateway", "https://gateway.example.com", "--json"],
+      {
+        print: (line) => lines.push(line),
+        printError: () => undefined,
+        transport: {
+          paceMs: 0,
+          fetchImpl: async (_url, init) => {
+            const op = init.body.get("operation");
+            ops.push(op);
+            return op === "page"
+              ? new Response(pngBytes, { headers: { "content-type": "image/png" } })
+              : new Response(catalogHtml, { headers: { "content-type": "text/html" } });
+          },
+        },
+      },
+    );
+    assert.equal(exitCode, 0);
+    assert.deepEqual(ops, ["search", "detail", "chapters", "pages", "page"]);
+    const parsed = JSON.parse(lines.join("\n"));
+    assert.equal(parsed.via, "gateway");
+    assert.equal(parsed.outcome, "pass");
+  } finally {
+    if (prevToken === undefined) delete process.env.MANGAVERSE_GATEWAY_TOKEN;
+    else process.env.MANGAVERSE_GATEWAY_TOKEN = prevToken;
+  }
 });
 
-test("the workflow can only write issues, pins its actions and uses no secrets", () => {
+test("gateway checks pass --gateway and --image, classify refusals vs unreachable, and recover", async () => {
+  const { day, inside } = await createRepository();
+  const gw = {
+    checkArgs: ["--gateway=nightly"],
+    checkEnv: { MANGAVERSE_GATEWAY_TOKEN: "gw-bearer-secret" },
+  };
+
+  const healthy = await day(PASS, gw);
+  assert.equal(healthy.code, 0);
+  assert.deepEqual(healthy.writes, []);
+  const args = JSON.parse(await readFile(inside("arguments.json"), "utf8"));
+  assert.deepEqual(args, [
+    `recipes/${FILE}`,
+    "--json",
+    "--gateway=https://gateway-nightly.mangaverse.moe",
+    "--image",
+  ]);
+  const childEnv = JSON.parse(await readFile(inside("child-env.json"), "utf8"));
+  assert.deepEqual(childEnv, { hasGatewayToken: true, hasSignin: false, hasGhToken: false });
+
+  const refused = answer(1, {
+    operation: "pages",
+    code: "gateway.plan_denied",
+    message: "The gateway answered plan_denied for https://demo.site",
+  });
+  assert.deepEqual((await day(refused, gw)).writes, []);
+  const opened = await day(refused, gw);
+  assert.equal(opened.code, 0);
+  assert.equal(opened.issues.length, 1);
+  assert.equal(opened.issues[0].title, "demo: refused by the web gateway");
+  assert.match(opened.issues[0].body, /\*\*Gateway refusal\.\*\*/);
+  assert.match(opened.issues[0].body, /via web gateway/);
+  assert.match(opened.issues[0].body, /pages: gateway\.plan_denied/);
+  assert.match(opened.issues[0].body, /--image --gateway nightly/);
+  assert.match(opened.issues[0].body, /https:\/\/github\.com\/owner\/repo\/actions\/runs\/42/);
+  assert.deepEqual((await day(refused, gw)).writes, []);
+
+  const recovered = await day(PASS, gw);
+  assert.equal(recovered.issues[0].state, "closed");
+  assert.equal(recovered.issues[0].state_reason, "completed");
+  assert.match(recovered.writes.at(-1).input.body, /passes again/);
+
+  const gatewayUnreachable = answer(2, {
+    operation: "pages",
+    code: "gateway.upstream_timeout",
+    message: "timeout https://demo.site",
+  });
+  await day(gatewayUnreachable, gw);
+  const unreachableIssue = await day(gatewayUnreachable, gw);
+  assert.equal(unreachableIssue.issues.length, 2);
+  assert.equal(
+    unreachableIssue.issues[1].title,
+    "demo: the site cannot be reached through the web gateway",
+  );
+  assert.match(unreachableIssue.issues[1].body, /web readers are affected/);
+  assert.match(unreachableIssue.issues[1].body, /pages: gateway\.upstream_timeout/);
+});
+
+test("page image parity failures are reported safely without leaking URLs", async () => {
+  const { day } = await createRepository();
+  const gw = {
+    checkArgs: ["--gateway=nightly"],
+    checkEnv: { MANGAVERSE_GATEWAY_TOKEN: "gw-bearer-secret" },
+  };
+  const brokenImage = {
+    ...PASS,
+    exitCode: 1,
+    checks: [
+      {
+        name: "pages",
+        status: "failed",
+        message: "https://demo.site/p1.png answered HTTP 403.",
+        code: "extensions.sdk.request.http_error",
+        httpStatus: 403,
+      },
+    ],
+  };
+  await day(brokenImage, gw);
+  const { issues } = await day(brokenImage, gw);
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].title, "demo: the recipe needs a fix");
+  assert.match(issues[0].body, /page image: the site answered HTTP 403/);
+  assert.ok(!issues[0].body.includes("https://demo.site"));
+});
+
+test("gateway auth and infra failures fail the run without blaming any source", async () => {
+  const { day } = await createRepository();
+  const gw = {
+    checkArgs: ["--gateway=nightly"],
+    checkEnv: { MANGAVERSE_GATEWAY_TOKEN: "gw-bearer-secret" },
+  };
+  for (const code of [
+    "gateway.unauthenticated",
+    "gateway.budget_reached",
+    "gateway.session_revoked",
+  ]) {
+    const authFail = answer(2, { operation: "search", code, message: "refused" });
+    const run = await day(authFail, gw);
+    assert.equal(run.code, 1);
+    assert.deepEqual(run.writes, []);
+    assert.equal(run.issues.length, 0);
+    assert.match(
+      run.output,
+      new RegExp(`the check itself failed \\(${code.replace(".", "\\.")}\\)`),
+    );
+  }
+});
+
+test("missing gateway token fails clearly before running any recipe", async () => {
+  const { step } = await createRepository();
+  const missing = step(["check", "out/results.json", "--gateway=nightly"], {});
+  assert.equal(missing.status, 1);
+  assert.match(missing.output, /MANGAVERSE_GATEWAY_TOKEN/);
+  assert.match(missing.output, /MANGAVERSE_GATEWAY_SIGNIN/);
+
+  const badUrl = step(["check", "out/results.json", "--gateway=http://insecure.example"], {
+    MANGAVERSE_GATEWAY_TOKEN: "gw-bearer-secret",
+  });
+  assert.equal(badUrl.status, 1);
+  assert.match(badUrl.output, /https:\/\//);
+});
+
+test("per-recipe gateway: false and --gateway=direct run without gateway secrets", async () => {
+  const { day, inside } = await createRepository();
+  const directFlag = await day(PASS, { checkArgs: ["--gateway=direct"], checkEnv: {} });
+  assert.equal(directFlag.code, 0);
+  assert.deepEqual(JSON.parse(await readFile(inside("arguments.json"), "utf8")), [
+    `recipes/${FILE}`,
+    "--json",
+  ]);
+
+  await writeFile(inside("source-health.json"), JSON.stringify({ [FILE]: { gateway: false } }));
+  const optedOut = await day(PASS, { checkArgs: ["--gateway=nightly"], checkEnv: {} });
+  assert.equal(optedOut.code, 0);
+  assert.deepEqual(JSON.parse(await readFile(inside("arguments.json"), "utf8")), [
+    `recipes/${FILE}`,
+    "--json",
+  ]);
+});
+
+test("report --dry-run logs planned actions without writing issues or state", async () => {
+  const { day, inside } = await createRepository();
+  await day(BROKEN);
+  const beforeState = await readFile(inside("out/state.json"), "utf8");
+  const dry = await day(BROKEN, { dryRun: true });
+  assert.equal(dry.code, 0);
+  assert.deepEqual(dry.writes, []);
+  assert.equal(dry.issues.length, 0);
+  assert.match(dry.output, /\[dry-run\] would open issue/);
+  assert.equal(await readFile(inside("out/state.json"), "utf8"), beforeState);
+});
+
+test("resolveGatewaySession signs in an invited test account, registers session, and logs out", async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url: String(url), method: init.method, headers: init.headers, body: init.body });
+    if (String(url).includes("/auth/v1/token")) {
+      return Response.json({ access_token: "minted-jwt-token" });
+    }
+    if (String(url).includes("/rest/v1/rpc/register_session")) {
+      return Response.json({ ok: true });
+    }
+    if (String(url).includes("/auth/v1/logout")) {
+      return new Response(null, { status: 204 });
+    }
+    return new Response("not found", { status: 404 });
+  };
+  const session = await health.resolveGatewaySession({
+    env: {
+      MANGAVERSE_GATEWAY_SIGNIN: JSON.stringify({
+        url: "https://auth.example.com",
+        anonKey: "anon-key",
+        email: "health@example.com",
+        password: "signin-password-secret",
+      }),
+    },
+    fetchImpl,
+  });
+  assert.equal(session.token, "minted-jwt-token");
+  await session.close();
+  assert.deepEqual(
+    calls.map((c) => new URL(c.url).pathname),
+    ["/auth/v1/token", "/rest/v1/rpc/register_session", "/auth/v1/logout"],
+  );
+
+  // Bad sign-in JSON or failed HTTP status never leaks credentials.
+  await assert.rejects(
+    () =>
+      health.resolveGatewaySession({
+        env: { MANGAVERSE_GATEWAY_SIGNIN: '{"password":"signin-password-secret"}' },
+        fetchImpl,
+      }),
+    (err) => err instanceof health.HealthError && !err.message.includes("signin-password-secret"),
+  );
+  await assert.rejects(
+    () =>
+      health.resolveGatewaySession({
+        env: {
+          MANGAVERSE_GATEWAY_SIGNIN: JSON.stringify({
+            url: "https://auth.example.com",
+            anonKey: "anon-key",
+            email: "health@example.com",
+            password: "signin-password-secret",
+          }),
+        },
+        fetchImpl: async () => new Response("unauthorized", { status: 401 }),
+      }),
+    (err) =>
+      err instanceof health.HealthError &&
+      /HTTP 401/.test(err.message) &&
+      !err.message.includes("signin-password-secret"),
+  );
+});
+
+test("the workflow can only write issues, never runs on PRs, pins actions and isolates secrets", () => {
   const workflow = kit[".github/workflows/source-health.yml"];
+  assert.doesNotMatch(workflow, /pull_request/);
+  assert.match(workflow, /^\s+schedule:/m);
+  assert.match(workflow, /^\s+workflow_dispatch:/m);
   const granted = [...workflow.matchAll(/^\s+([a-z-]+): (?:read|write)$/gm)].map(([line]) =>
     line.trim(),
   );
@@ -510,7 +787,17 @@ test("the workflow can only write issues, pins its actions and uses no secrets",
   const uses = workflow.match(/uses: .*/g);
   assert.equal(uses.length, 4);
   for (const line of uses) assert.match(line, /^uses: actions\/[\w/-]+@[0-9a-f]{40} # v\d/);
-  assert.doesNotMatch(workflow, /secrets\./);
-  // Only the step that writes issues has the token.
-  assert.equal(workflow.match(/github\.token/g).length, 1);
+
+  // Strip YAML comments and verify strict secret/token isolation between check and report steps.
+  const uncommented = workflow.replace(/^\s*#.*$/gm, "");
+  const checkStep = uncommented.slice(
+    uncommented.indexOf("- name: Test each source"),
+    uncommented.indexOf("- name: Update issues"),
+  );
+  const reportStep = uncommented.slice(uncommented.indexOf("- name: Update issues"));
+  assert.match(checkStep, /secrets\.MANGAVERSE_GATEWAY_TOKEN/);
+  assert.match(checkStep, /secrets\.MANGAVERSE_GATEWAY_SIGNIN/);
+  assert.doesNotMatch(checkStep, /github\.token/);
+  assert.doesNotMatch(reportStep, /secrets\./);
+  assert.equal(uncommented.match(/github\.token/g).length, 1);
 });

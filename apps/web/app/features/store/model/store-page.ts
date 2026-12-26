@@ -210,3 +210,14 @@ export function selectSourceFacts(
     platforms: null,
   };
 }
+
+/** The source an outside link means: its address is one the store or an installed source has. */
+export function findLinkedSource(
+  recipeUrl: string,
+  catalog: Pick<VerifiedSourceCatalog, 'sources'> | null,
+  installed: readonly ExtensionInstallMetadata[],
+): string | null {
+  const listed = catalog?.sources.find(({ bundleUrl }) => bundleUrl === recipeUrl);
+  const own = installed.find(({ manifestUrl }) => manifestUrl === recipeUrl);
+  return listed?.id ?? (own === undefined ? null : String(own.id));
+}

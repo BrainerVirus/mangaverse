@@ -325,7 +325,7 @@ describe('recipe provider edge branches', () => {
     });
     const provider = providerFor(recipe, port);
     const mangaId = toProviderMangaId('m1');
-    expect(await provider.getChapters!(ctx, mangaId)).toEqual([chapter]);
+    expect(await provider.getChapters!(ctx, mangaId)).toEqual([{ ...chapter, language: 'en' }]);
     expect(await provider.getDetails!(ctx, mangaId)).toMatchObject({ providerMangaId: 'm1' });
     expect(await provider.getPages!(ctx, mangaId, 'c1')).toEqual([
       { index: 0, imageUrl: 'https://img.example/1.png' },

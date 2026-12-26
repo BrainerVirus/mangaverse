@@ -361,9 +361,7 @@ describe('/library/updates source health actions', () => {
     });
     expect(button).toBeDisabled();
     expect(
-      screen.getByText(
-        'No other provider is installed and enabled. Add one in Extensions, then choose another source.',
-      ),
+      screen.getByText('No other source is installed and on. Add one, then choose another source.'),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Manage providers' }));
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/extensions' });

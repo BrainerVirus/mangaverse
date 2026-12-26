@@ -10,6 +10,7 @@ import {
 import { recountStoredUnreadOnce } from './library-unread.js';
 import { mergeUncommittedProgress } from './merge-uncommitted-progress.js';
 import type { PersistedBytesStore } from './persisted-bytes-store.js';
+import { backfillSingleLanguageChapters } from './single-language-chapters.js';
 
 export interface PersistentDatabaseMigrations {
   readonly journal: BundledMigrationJournal;
@@ -247,6 +248,9 @@ export async function openPersistentDatabase(
     await initializeAuth(session.db, input.authStore);
     if (legacy) await session.flush();
   }
-  if (openedStoredSnapshot) recountStoredUnreadOnce(session.db);
+  if (openedStoredSnapshot) {
+    backfillSingleLanguageChapters(session.db);
+    recountStoredUnreadOnce(session.db);
+  }
   return session;
 }

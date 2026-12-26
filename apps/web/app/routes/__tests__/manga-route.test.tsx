@@ -577,6 +577,40 @@ describe('/manga/$id route', () => {
       expect(language()).toBeUndefined();
     });
 
+    it('Given cached und chapters from a single-language source and an active English filter, Then chapters list as English without showing Unknown (#912)', async () => {
+      mocks.appSettings = { settings: { contentLanguages: { kind: 'only', tags: ['en'] } } };
+      const base = makeData();
+      mocks.detail = {
+        ...base,
+        chapters: base.chapters.map((chapter) => ({ ...chapter, language: 'und' })),
+      };
+      mocks.chapterWindow = {
+        rows: [
+          {
+            id: toChapterId('ch-1'),
+            mangaId: MANGA_ID,
+            providerMappingId: MAPPING_A,
+            index: 1,
+            title: 'Chapter 1',
+            language: 'und',
+          },
+        ],
+        isLoading: false,
+        isError: false,
+      };
+
+      renderRoute();
+      await waitFor(() => expect(mocks.captured?.chapterWindow).toBeDefined());
+      expect(language()).toBeUndefined();
+      const capturedData = mocks.captured?.data as MangaDetailData | null | undefined;
+      expect(capturedData?.chapters.map((ch) => ch.language)).toEqual(['en']);
+      const capturedWindow = mocks.captured?.chapterWindow as
+        | { chapters: readonly { language?: string }[]; availableLanguages?: readonly string[] }
+        | undefined;
+      expect(capturedWindow?.chapters.map((ch) => ch.language)).toEqual(['en']);
+      expect(capturedWindow?.availableLanguages).toEqual(['en']);
+    });
+
     it('Given a title in one language of a source with three, Then there is no language choice', async () => {
       mixedSource(undefined, ['en']);
       renderRoute();
