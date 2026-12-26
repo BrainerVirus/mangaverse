@@ -10,6 +10,8 @@ import {
   normalizeContentLanguages,
   normalizeLanguageTag,
   releaseLanguageOrder,
+  resolveChapterLanguage,
+  singleDeclaredLanguage,
   UNKNOWN_LANGUAGE_TAG,
 } from './language-tags.js';
 
@@ -155,5 +157,47 @@ describe('releaseLanguageOrder', () => {
     const order = releaseLanguageOrder(undefined, 'pt-BR');
     const ranked = ['fr', 'en-GB', 'und', 'pt-PT', 'pt-BR'].map((tag) => languageRank(tag, order));
     expect(ranked).toEqual([3, 2, 3, 1, 0]);
+  });
+});
+
+describe('singleDeclaredLanguage', () => {
+  it('returns the canonical tag only when exactly one non-unknown language is declared', () => {
+    expect(singleDeclaredLanguage(['en'])).toBe('en');
+    expect(singleDeclaredLanguage(['es'])).toBe('es');
+    expect(singleDeclaredLanguage(['EN', 'en'])).toBe('en');
+    expect(singleDeclaredLanguage(['pt-br'])).toBe('pt-BR');
+    expect(singleDeclaredLanguage(['en', 'es'])).toBeUndefined();
+    expect(singleDeclaredLanguage(['en', 'und'])).toBeUndefined();
+    expect(singleDeclaredLanguage(['und'])).toBeUndefined();
+    expect(singleDeclaredLanguage([])).toBeUndefined();
+    expect(singleDeclaredLanguage(undefined)).toBeUndefined();
+    expect(singleDeclaredLanguage(['not a tag'])).toBeUndefined();
+  });
+});
+
+describe('resolveChapterLanguage', () => {
+  it('inherits the single declared language when chapter language is missing or unknown', () => {
+    expect(resolveChapterLanguage(undefined, { declaredLanguages: ['en'] })).toBe('en');
+    expect(resolveChapterLanguage('', { declaredLanguages: ['es'] })).toBe('es');
+    expect(resolveChapterLanguage('und', { declaredLanguages: ['en'] })).toBe('en');
+    expect(resolveChapterLanguage('unknown', { declaredLanguages: ['pt-br'] })).toBe('pt-BR');
+  });
+
+  it('preserves an explicit canonical chapter language over the single-language fallback', () => {
+    expect(resolveChapterLanguage('es', { declaredLanguages: ['en'] })).toBe('es');
+    expect(
+      resolveChapterLanguage('es-la', {
+        aliases: { 'es-la': 'es-419' },
+        declaredLanguages: ['en'],
+      }),
+    ).toBe('es-419');
+  });
+
+  it('keeps unknown for multi-language or undeclared sources', () => {
+    expect(resolveChapterLanguage(undefined, { declaredLanguages: ['en', 'es'] })).toBe('und');
+    expect(resolveChapterLanguage('und', { declaredLanguages: ['en', 'es'] })).toBe('und');
+    expect(resolveChapterLanguage(undefined, { declaredLanguages: ['und'] })).toBe('und');
+    expect(resolveChapterLanguage(undefined, { declaredLanguages: [] })).toBe('und');
+    expect(resolveChapterLanguage(undefined)).toBe('und');
   });
 });

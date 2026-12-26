@@ -42,6 +42,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- single-language sources whose chapter feeds omit a per-chapter language field (such as Asura Scans, ManhwaUS, MangaGoku and ApollComics) now infer their single declared language instead of marking chapters as unknown (`und`), and already-cached `und` chapters from single-language sources list immediately under the source's language and heal in SQLite without guessing for multi-language sources (#912).
 - Images from sources that keep them on their own host load faster once the gateway is updated, and failed source requests are logged with their HTTP status.
 - with content languages set to All, Start reading, the next chapter, quick look and chapter titles now use the app's language when a chapter has it, then English, instead of whichever language came first (#880).
 - the Theme row in Settings now names the color mode on screen when the mode is System (#881).

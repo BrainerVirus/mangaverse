@@ -8,6 +8,8 @@ import {
 import type { LibraryUpdateProvider, LibraryUpdateProviderResolver } from '@/features/library';
 import {
   hasProviderCapability,
+  resolveChapterLanguage,
+  singleDeclaredLanguage,
   toProviderMangaId,
   type ExtensionInstallMetadata,
   type ProviderManifest,
@@ -116,17 +118,26 @@ export function createLibraryUpdateProviderResolver(
             toProviderMangaId(providerMangaId),
           );
           noteProviderSuccess(db, String(providerId), answer);
-          return chapters.map((chapter) => ({
-            id: chapter.id,
-            // Without it a new chapter is stored as unknown and hidden by a language choice.
-            ...(chapter.language === undefined ? {} : { language: chapter.language }),
-            // Keep the binding's app chapter id so a chapter first discovered by an
-            // update check opens in the reader like one listed on the title page.
-            appChapterId: binding.toChapter(providerMangaId, chapter).id,
-            title: chapter.title,
-            index: chapter.index,
-            ...(chapter.publishedAt === undefined ? {} : { publishedAt: chapter.publishedAt }),
-          }));
+          const fallbackLanguage = singleDeclaredLanguage(entry.manifest.languages);
+          return chapters.map((chapter) => {
+            const language =
+              chapter.language !== undefined
+                ? resolveChapterLanguage(chapter.language, {
+                    declaredLanguages: entry.manifest.languages,
+                  })
+                : fallbackLanguage;
+            return {
+              id: chapter.id,
+              // Without it a new chapter is stored as unknown and hidden by a language choice.
+              ...(language === undefined ? {} : { language }),
+              // Keep the binding's app chapter id so a chapter first discovered by an
+              // update check opens in the reader like one listed on the title page.
+              appChapterId: binding.toChapter(providerMangaId, chapter).id,
+              title: chapter.title,
+              index: chapter.index,
+              ...(chapter.publishedAt === undefined ? {} : { publishedAt: chapter.publishedAt }),
+            };
+          });
         } catch (error) {
           const failure = {
             providerId: String(providerId),

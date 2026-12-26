@@ -840,7 +840,7 @@ describe('recipe engine HTML branches', () => {
     );
     expect(chaptersOk.result.ok).toBe(true);
     if (!chaptersOk.result.ok) throw new Error('expected HTML chapters success');
-    expect(chaptersOk.result.value).toEqual([{ id: 'c1', title: 'One', index: 1 }]);
+    expect(chaptersOk.result.value).toEqual([{ id: 'c1', title: 'One', index: 1, language: 'en' }]);
     expectCode(
       (
         await run(

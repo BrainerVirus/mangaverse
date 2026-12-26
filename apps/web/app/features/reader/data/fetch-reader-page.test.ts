@@ -318,4 +318,79 @@ describe('fetchReaderPage', () => {
     expect(picker.canFetch).toBe(false);
     expect(fromEnglish?.chapterLanguage).toBe('en');
   });
+
+  it('Given cached und chapters from a single-language source, Then reader navigation and picker resolve them under that language (#912)', async () => {
+    const { db } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Asura Reader',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('asura'),
+      providerMangaId: 'asura-1',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const { mangaId, mappingId } = created.value;
+
+    await upsertChapterWithPages(db, {
+      chapterId: toChapterId('asura-ch-1'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'asura',
+      providerChapterId: '1',
+      releaseId: 'asura-rel-1',
+      language: 'und',
+      title: 'Chapter 1',
+      index: 1,
+      pages: [],
+    });
+    await upsertChapterWithPages(db, {
+      chapterId: toChapterId('asura-ch-2'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'asura',
+      providerChapterId: '2',
+      releaseId: 'asura-rel-2',
+      language: 'und',
+      title: 'Chapter 2',
+      index: 2,
+      pages: [],
+    });
+    await upsertInstalledExtension(db, {
+      id: toExtensionInstallId('asura'),
+      manifest: {
+        id: toProviderId('asura'),
+        name: 'Asura Scans',
+        version: '1.0.0',
+        source: { url: 'https://asurascans.com' },
+        compatibility: { platforms: ['desktop', 'web'] },
+        network: { domains: ['asurascans.com'] },
+        capabilities: { 'metadata.chapters': true },
+        permissions: ['network.http'],
+        languages: ['en'],
+        contentFlags: { nsfw: false, suggestive: false, violence: false },
+        checksum: 'b'.repeat(64),
+      },
+      sourceUrl: 'https://asurascans.com',
+      installedVersion: '1.0.0',
+      enabled: true,
+      installedAt: '2026-12-26T00:00:00.000Z',
+      state: 'installed',
+      health: 'ok',
+      warnings: [],
+    });
+    await upsertAppSettings(db, {
+      ...getDefaultAppSettings(),
+      contentLanguages: { kind: 'only', tags: ['en'] },
+    });
+
+    const page = await fetchReaderPage(db, toChapterId('asura-ch-1'));
+    expect(page?.chapterLanguage).toBe('en');
+    expect(page?.nextChapterId).toBe(toChapterId('asura-ch-2'));
+
+    const picker = await fetchReaderChapters(db, { mangaId, providerId: 'asura' });
+    expect(picker.chapters.map((chapter) => [chapter.id, chapter.language])).toEqual([
+      ['asura-ch-1', 'en'],
+      ['asura-ch-2', 'en'],
+    ]);
+  });
 });

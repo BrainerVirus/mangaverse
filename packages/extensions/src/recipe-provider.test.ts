@@ -351,4 +351,39 @@ describe('createRecipeProvider', () => {
     });
     expect(run).not.toHaveBeenCalled();
   });
+
+  it('normalizes missing or und chapter languages to the manifest language for single-language providers only (#912)', async () => {
+    const parsed = chaptersRecipe();
+    const { port } = runtime(() =>
+      ok({
+        items: [
+          { id: 'c1', releaseId: 'c1', title: 'One', index: 1 },
+          { id: 'c2', releaseId: 'c2', language: 'und', title: 'Two', index: 2 },
+          { id: 'c3', releaseId: 'c3', language: 'es', title: 'Three', index: 3 },
+        ],
+        complete: true,
+      }),
+    );
+    const singleLang = createRecipeProvider(parsed, {
+      manifest: { ...recipeToManifest(parsed, { checksum: 'digest' }), languages: ['en'] },
+      digest: 'digest',
+      runtime: port,
+    });
+    const singleResult = await singleLang.getChapters!(
+      { manifest: singleLang.manifest, providerId: 'chapters-recipe' },
+      'remote-1' as never,
+    );
+    expect(singleResult.map((item) => item.language)).toEqual(['en', 'en', 'es']);
+
+    const multiLang = createRecipeProvider(parsed, {
+      manifest: { ...recipeToManifest(parsed, { checksum: 'digest' }), languages: ['en', 'es'] },
+      digest: 'digest',
+      runtime: port,
+    });
+    const multiResult = await multiLang.getChapters!(
+      { manifest: multiLang.manifest, providerId: 'chapters-recipe' },
+      'remote-1' as never,
+    );
+    expect(multiResult.map((item) => item.language)).toEqual([undefined, 'und', 'es']);
+  });
 });

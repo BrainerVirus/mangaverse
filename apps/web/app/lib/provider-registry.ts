@@ -391,8 +391,10 @@ export async function registerInstalledRecipeProviders(
     const digest = entry.checksum;
     if (digest === undefined) continue;
     const providerId = String(entry.manifest.id);
-    const identity = createRecipeIdentityMapping(providerId, entry.sourceUrl);
     const manifest = entry.manifest;
+    const identity = createRecipeIdentityMapping(providerId, entry.sourceUrl, {
+      languages: manifest.languages,
+    });
     const revision = ++bindingRevision;
     const state = { manifest: JSON.stringify(manifest), checksum: digest, revision };
     recipeBindingStates.set(providerId, state);
