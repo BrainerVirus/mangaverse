@@ -602,6 +602,44 @@ describe('invite links', () => {
     expect(resumed.status).toBe(200);
   });
 
+  it('ignores spoofed CF-Connecting-IP on Vercel headers and rate-limits before reading the JSON body', async () => {
+    const open = { status: 'open', email: 'guest@example.test', expiresAt: '2026-12-31T10:00:00Z' };
+    const config = project({ peek: open });
+    const inviteRateLimiter = createInviteRateLimiter({
+      maxRequests: 2,
+      globalMaxRequests: 20,
+      trustedIpHeaders: ['x-vercel-forwarded-for', 'x-real-ip'],
+    });
+    const sendSpoofed = (spoofedCfIp: string, body: string) =>
+      broker(
+        new Request(`${origin}/api/auth/invite`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-MangaVerse-CSRF': '1',
+            Origin: origin,
+            'x-vercel-forwarded-for': '203.0.113.55',
+            'cf-connecting-ip': spoofedCfIp,
+          },
+          body,
+        }),
+        config,
+        { inviteRateLimiter },
+      );
+
+    expect(
+      (await sendSpoofed('198.51.100.1', JSON.stringify({ slot, invite: token }))).status,
+    ).toBe(200);
+    expect(
+      (await sendSpoofed('198.51.100.2', JSON.stringify({ slot, invite: token }))).status,
+    ).toBe(200);
+    // Third request from the same Vercel IP with a rotated CF-Connecting-IP and invalid JSON
+    // must be rejected with 429 BEFORE request.json() parsing (not 400).
+    const blocked = await sendSpoofed('198.51.100.3', '{not-json');
+    expect(blocked.status).toBe(429);
+    expect(config.calls).toHaveLength(2);
+  });
+
   it('propagates 429 and Retry-After when the accounts Edge Function rate-limits a lookup', async () => {
     const inviteRateLimiter = createInviteRateLimiter();
     const response = await broker(

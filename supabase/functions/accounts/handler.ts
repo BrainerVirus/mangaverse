@@ -68,6 +68,7 @@ interface InviteRateLimitOptions {
   readonly globalMaxRequests?: number;
   readonly windowMs?: number;
   readonly maxEntries?: number;
+  readonly trustedIpHeaders?: readonly string[];
   readonly now?: () => number;
 }
 
@@ -81,17 +82,18 @@ const DEFAULT_INVITE_GLOBAL_MAX_REQUESTS = 100;
 const DEFAULT_INVITE_WINDOW_MS = 60_000;
 const DEFAULT_INVITE_MAX_ENTRIES = 2_048;
 
-function clientAddress(request: Request): string {
-  for (const name of [
-    'cf-connecting-ip',
-    'x-vercel-forwarded-for',
-    'x-real-ip',
-    'x-forwarded-for',
-  ]) {
+const DEFAULT_ACCOUNTS_IP_HEADERS = ['cf-connecting-ip', 'x-real-ip', 'x-forwarded-for'] as const;
+
+function clientAddress(request: Request, trustedIpHeaders: readonly string[]): string {
+  for (const name of trustedIpHeaders) {
     const value = request.headers.get(name);
     if (value !== null) {
-      const first = value.split(',')[0]?.trim().toLowerCase();
-      if (first) return first;
+      const parts = value
+        .split(',')
+        .map((part) => part.trim().toLowerCase())
+        .filter((part) => part.length > 0);
+      const last = parts.at(-1);
+      if (last !== undefined) return last;
     }
   }
   return 'unknown';
@@ -130,6 +132,7 @@ export function createInviteRateLimiter(options: InviteRateLimitOptions = {}): I
   );
   const windowMs = Math.max(1_000, options.windowMs ?? DEFAULT_INVITE_WINDOW_MS);
   const maxEntries = Math.max(1, options.maxEntries ?? DEFAULT_INVITE_MAX_ENTRIES);
+  const trustedIpHeaders = options.trustedIpHeaders ?? DEFAULT_ACCOUNTS_IP_HEADERS;
   const now = options.now ?? (() => Date.now());
   const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
     byte.toString(16).padStart(2, '0'),
@@ -141,7 +144,7 @@ export function createInviteRateLimiter(options: InviteRateLimitOptions = {}): I
   async function clientKey(request: Request): Promise<string> {
     const digest = await crypto.subtle.digest(
       'SHA-256',
-      encoder.encode(`${salt}:${clientAddress(request)}`),
+      encoder.encode(`${salt}:${clientAddress(request, trustedIpHeaders)}`),
     );
     return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
       '',

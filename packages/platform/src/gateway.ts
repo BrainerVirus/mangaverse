@@ -132,21 +132,18 @@ export async function fetchThroughGateway(
     });
     pendingProbe.set(endpoint.origin, probe);
 
-    const response = await fetchImpl(endpoint, { ...init, method: 'POST', body: fields }).then(
-      async (res) => {
-        const refused = await refusesPost(res);
-        gatewayMethod.set(endpoint.origin, refused ? 'get' : 'post');
-        pendingProbe.delete(endpoint.origin);
-        settleProbe();
-        return { refused, res };
-      },
-      (error: unknown) => {
-        pendingProbe.delete(endpoint.origin);
-        settleProbe();
-        throw error;
-      },
-    );
-    if (!response.refused) return response.res;
+    let refused = false;
+    let res: Response;
+    try {
+      res = await fetchImpl(endpoint, { ...init, method: 'POST', body: fields });
+      refused = await refusesPost(res);
+      gatewayMethod.set(endpoint.origin, refused ? 'get' : 'post');
+    } finally {
+      pendingProbe.delete(endpoint.origin);
+      settleProbe();
+    }
+    if (!refused) return res;
+    await res.body?.cancel().catch(() => undefined);
     const legacy = new URL(endpoint);
     legacy.search = fields.toString();
     return fetchImpl(legacy, { ...init, method: 'GET' });

@@ -155,4 +155,23 @@ describe('fetchThroughGateway', () => {
     expect((await first).status).toBe(200);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
+
+  it('clears pendingProbe if fetchImpl throws synchronously and cancels refused 405 bodies', async () => {
+    let calls = 0;
+    let refusedResponse: Response | undefined;
+    const fetchImpl = vi.fn<FetchFn>((_input, init) => {
+      calls += 1;
+      if (calls === 1) throw new Error('sync boom');
+      if (init?.method === 'POST') {
+        refusedResponse = methodNotAllowed();
+        return Promise.resolve(refusedResponse);
+      }
+      return Promise.resolve(new Response('{"ok":true}'));
+    });
+
+    await expect(send('https://sync-throw.example', fetchImpl)).rejects.toThrow('sync boom');
+    const second = await send('https://sync-throw.example', fetchImpl);
+    expect(second.status).toBe(200);
+    expect(refusedResponse?.bodyUsed).toBe(true);
+  });
 });

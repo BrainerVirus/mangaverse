@@ -287,4 +287,25 @@ test("the public invite lookup rate-limits rapid bursts with 429 and Retry-After
   }
   assert.equal(globalOk, 12);
   assert.equal(global429, 18);
+
+  const spoofLimiter = createInviteRateLimiter({
+    maxRequests: 2,
+    globalMaxRequests: 20,
+    now: () => clock,
+  });
+  for (let i = 0; i < 3; i += 1) {
+    const reply = await call(
+      backend,
+      "/accounts/invite",
+      { action: "peek", token },
+      {
+        headers: {
+          "x-vercel-forwarded-for": `198.51.100.${i + 1}`,
+          "x-forwarded-for": `192.0.2.${i + 1}, 203.0.113.88`,
+        },
+        inviteRateLimiter: spoofLimiter,
+      },
+    );
+    assert.equal(reply.status, i < 2 ? 200 : 429);
+  }
 });

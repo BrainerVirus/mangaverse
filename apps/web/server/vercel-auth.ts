@@ -1,4 +1,4 @@
-import { broker } from './auth-broker.js';
+import { broker, createInviteRateLimiter } from './auth-broker.js';
 
 /**
  * Vercel Node-function adapter for the `/api/auth/*` broker (overhaul/10-web.md W2).
@@ -14,6 +14,9 @@ export interface VercelAuthEnv {
 }
 
 const noStore = { 'Cache-Control': 'private, no-store' } as const;
+const vercelInviteRateLimiter = createInviteRateLimiter({
+  trustedIpHeaders: ['x-vercel-forwarded-for', 'x-real-ip'],
+});
 
 /**
  * The broker compares `Origin` with the request origin. Behind the Vercel proxy the
@@ -40,7 +43,9 @@ export async function handleVercelAuth(request: Request, env: VercelAuthEnv): Pr
   const anonKey = env.SUPABASE_ANON_KEY?.trim();
   if (!url || !anonKey) return new Response(null, { status: 503, headers: noStore });
   return publicRequest(request)
-    .then((forwarded) => broker(forwarded, { url, anonKey }))
+    .then((forwarded) =>
+      broker(forwarded, { url, anonKey }, { inviteRateLimiter: vercelInviteRateLimiter }),
+    )
     .catch(() => new Response(null, { status: 503, headers: noStore }));
 }
 

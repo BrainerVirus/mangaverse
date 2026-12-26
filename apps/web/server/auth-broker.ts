@@ -38,6 +38,7 @@ interface InviteRateLimitOptions {
   readonly globalMaxRequests?: number;
   readonly windowMs?: number;
   readonly maxEntries?: number;
+  readonly trustedIpHeaders?: readonly string[];
   readonly now?: () => number;
 }
 
@@ -55,17 +56,18 @@ const DEFAULT_BROKER_INVITE_GLOBAL_MAX_REQUESTS = 60;
 const DEFAULT_BROKER_INVITE_WINDOW_MS = 60_000;
 const DEFAULT_BROKER_INVITE_MAX_ENTRIES = 2_048;
 
-function clientAddress(request: Request): string {
-  for (const name of [
-    'cf-connecting-ip',
-    'x-vercel-forwarded-for',
-    'x-real-ip',
-    'x-forwarded-for',
-  ]) {
+const DEFAULT_BROKER_IP_HEADERS = ['x-vercel-forwarded-for', 'x-real-ip'] as const;
+
+function clientAddress(request: Request, trustedIpHeaders: readonly string[]): string {
+  for (const name of trustedIpHeaders) {
     const value = request.headers.get(name);
     if (value !== null) {
-      const first = value.split(',')[0]?.trim().toLowerCase();
-      if (first) return first;
+      const parts = value
+        .split(',')
+        .map((part) => part.trim().toLowerCase())
+        .filter((part) => part.length > 0);
+      const last = parts.at(-1);
+      if (last !== undefined) return last;
     }
   }
   return 'unknown';
@@ -105,6 +107,7 @@ export function createInviteRateLimiter(options: InviteRateLimitOptions = {}): I
   );
   const windowMs = Math.max(1_000, options.windowMs ?? DEFAULT_BROKER_INVITE_WINDOW_MS);
   const maxEntries = Math.max(1, options.maxEntries ?? DEFAULT_BROKER_INVITE_MAX_ENTRIES);
+  const trustedIpHeaders = options.trustedIpHeaders ?? DEFAULT_BROKER_IP_HEADERS;
   const now = options.now ?? (() => Date.now());
   const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
     byte.toString(16).padStart(2, '0'),
@@ -116,7 +119,7 @@ export function createInviteRateLimiter(options: InviteRateLimitOptions = {}): I
   async function clientKey(request: Request): Promise<string> {
     const digest = await crypto.subtle.digest(
       'SHA-256',
-      encoder.encode(`${salt}:${clientAddress(request)}`),
+      encoder.encode(`${salt}:${clientAddress(request, trustedIpHeaders)}`),
     );
     return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
       '',
@@ -229,6 +232,15 @@ export async function broker(
     request.headers.get('Content-Type') !== 'application/json'
   )
     return reply(null, 403);
+  const replyRateLimited = (retryAfterSeconds: number) => {
+    headers.set('Retry-After', String(retryAfterSeconds));
+    return reply(rateLimited, 429);
+  };
+  const inviteLimiter = options?.inviteRateLimiter ?? defaultInviteRateLimiter;
+  if (url.pathname === '/api/auth/invite' || url.pathname === '/api/auth/redeem') {
+    const limit = await inviteLimiter.take(request);
+    if (!limit.allowed) return replyRateLimited(limit.retryAfterSeconds);
+  }
   const parsed = mutation.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply(null, 400);
   const { slot, email, code, invite } = parsed.data;
@@ -274,15 +286,8 @@ export async function broker(
       ? issue(signed.value.session, signed.value.generation, crypto.randomUUID())
       : reply(signed);
   }
-  const replyRateLimited = (retryAfterSeconds: number) => {
-    headers.set('Retry-After', String(retryAfterSeconds));
-    return reply(rateLimited, 429);
-  };
-  const inviteLimiter = options?.inviteRateLimiter ?? defaultInviteRateLimiter;
   // Looking does not use the link: mail scanners open links, so only `redeem` does.
   if (url.pathname === '/api/auth/invite' && invite) {
-    const limit = await inviteLimiter.take(request);
-    if (!limit.allowed) return replyRateLimited(limit.retryAfterSeconds);
     const answer = await askInvite(config, 'peek', invite);
     if (answer === null) return reply(null, 503);
     if ('rateLimited' in answer) return replyRateLimited(answer.retryAfterSeconds);
@@ -290,8 +295,6 @@ export async function broker(
     return reply({ ok: true, value: { email: answer.email, expiresAt: answer.expiresAt } });
   }
   if (url.pathname === '/api/auth/redeem' && invite && !cookies.length) {
-    const limit = await inviteLimiter.take(request);
-    if (!limit.allowed) return replyRateLimited(limit.retryAfterSeconds);
     const answer = await askInvite(config, 'redeem', invite);
     if (answer === null) return reply(null, 503);
     if ('rateLimited' in answer) return replyRateLimited(answer.retryAfterSeconds);
