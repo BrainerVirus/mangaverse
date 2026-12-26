@@ -52,6 +52,7 @@ export {
   upsertDownload,
   upsertInstalledExtension,
   upsertMangaIdentity,
+  upsertProviderSettingsRecord,
   upsertReaderSettings,
   upsertThemeSettings,
   upsertTitleReaderSettings,

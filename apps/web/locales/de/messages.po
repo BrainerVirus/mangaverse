@@ -7609,6 +7609,7 @@ msgstr "{title} weiterlesen"
 #. Library shelf heading and button: the title in progress.
 #. Library shelf heading and button: the title in progress.
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/ContinueCard.tsx
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.continueReading"
@@ -8504,6 +8505,7 @@ msgstr "{count} ungelesen"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/library-membership.ts
+#: app/features/card-actions/use-manga-card-actions.tsx
 #: app/queries/library-mutation-options.ts
 #: app/routes/library.lazy.tsx
 msgid "library.updateError"
@@ -8838,6 +8840,16 @@ msgstr "Kapitel {chapter}"
 msgid "mangaCard.libraryHeart"
 msgstr "In der Bibliothek speichern: {title}"
 
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.markAsRead"
+msgstr "Als gelesen markieren"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.markedAsRead"
+msgstr "Als gelesen markiert"
+
 #. Overflow button accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8873,6 +8885,7 @@ msgstr "Open Source"
 msgid "mangaCard.openTitle"
 msgstr "Titel öffnen"
 
+#. Short tile label under a download icon; downloads the next unread chapter.
 #. Short tile label under a download icon; downloads the next unread chapter.
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -8919,6 +8932,11 @@ msgstr "{0} Lesefortschritt"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "mangaCard.removeFromLibrary"
 msgstr "Aus der Bibliothek entfernen"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.share"
+msgstr "Teilen"
 
 #. Current reading status in the card menu; the label and status name are interpolated.
 #. js-lingui-explicit-id
@@ -15561,6 +15579,11 @@ msgstr "Synchronisierungsstatus"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.stopped"
 msgstr "Die Synchronisierung wurde gestoppt"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.storageFull"
+msgstr "Der Cloud-Speicher Ihres Kontos ist voll. Lokales Lesen und Speichern funktionieren weiterhin. Löschen Sie Synchronisierungsdaten oder entfernen Sie Einträge, um Platz zu schaffen."
 
 #. Counts of records sent to and received from the account.
 #. js-lingui-explicit-id

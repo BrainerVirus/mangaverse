@@ -214,4 +214,14 @@ describe('theme editor', () => {
     expect(alert?.textContent).toContain('database is locked');
     expect(alert?.textContent).not.toContain('Could not save the theme');
   });
+
+  it('Given the header actions, Then they render inside PageHeader so phone descriptions are never squeezed (#871)', () => {
+    const editor = renderEditor({ isSaved: false });
+    const header = editor.container.querySelector('[data-page-header]');
+    expect(header).not.toBeNull();
+    expect(header?.className).not.toContain('flex-1');
+    expect(buttonByText(header!, 'Cancel')).toBeDefined();
+    expect(buttonByText(header!, 'Duplicate')).toBeDefined();
+    expect(buttonByText(header!, 'Save theme')).toBeDefined();
+  });
 });

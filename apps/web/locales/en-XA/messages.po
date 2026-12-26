@@ -7609,6 +7609,7 @@ msgstr ""
 #. Library shelf heading and button: the title in progress.
 #. Library shelf heading and button: the title in progress.
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/ContinueCard.tsx
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.continueReading"
@@ -8504,6 +8505,7 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/library-membership.ts
+#: app/features/card-actions/use-manga-card-actions.tsx
 #: app/queries/library-mutation-options.ts
 #: app/routes/library.lazy.tsx
 msgid "library.updateError"
@@ -8838,6 +8840,16 @@ msgstr ""
 msgid "mangaCard.libraryHeart"
 msgstr ""
 
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.markAsRead"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.markedAsRead"
+msgstr ""
+
 #. Overflow button accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8873,6 +8885,7 @@ msgstr ""
 msgid "mangaCard.openTitle"
 msgstr ""
 
+#. Short tile label under a download icon; downloads the next unread chapter.
 #. Short tile label under a download icon; downloads the next unread chapter.
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -8918,6 +8931,11 @@ msgstr ""
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "mangaCard.removeFromLibrary"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.share"
 msgstr ""
 
 #. Current reading status in the card menu; the label and status name are interpolated.
@@ -15560,6 +15578,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.stopped"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.storageFull"
 msgstr ""
 
 #. Counts of records sent to and received from the account.

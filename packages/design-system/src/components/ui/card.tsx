@@ -1,20 +1,27 @@
 import * as React from 'react';
 import { cn } from '@design-system/lib/cn.js';
 
+interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** A quieter 1px hairline outline without elevation shadow (e.g. the library Continue panel). */
+  readonly quiet?: boolean | undefined;
+}
+
 /**
  * DESIGN.md §2.6: the card wears the theme's own edge (`--edge` at `--edge-width`) and its first
  * elevation step, so Hanko Pop draws a 3px ink frame with a hard offset, Sumi a 1.5px ink rule and
  * the soft themes a quiet line with a soft shadow. A consumer's border colour or width still wins.
  */
-const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
+const Card = React.forwardRef<HTMLDivElement, CardProps>(
+  ({ className, quiet = false, ...props }, ref) => (
     <div
       ref={ref}
       className={
         // `border` stays outside the merge: it is the card's stable hook (`.rounded-box.border`)
         // and the merge would drop it for the edge width, which sorts after it and wins.
         `border ${cn(
-          'rounded-box border-(length:--edge-width) border-edge bg-card text-card-foreground shadow-sm',
+          quiet
+            ? 'rounded-box border-border bg-card text-card-foreground'
+            : 'rounded-box border-(length:--edge-width) border-edge bg-card text-card-foreground shadow-sm',
           className,
         )}`
       }

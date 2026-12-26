@@ -1,4 +1,9 @@
-import { resolveReadingRecapTimeZone, type ProviderId } from '@app/shared';
+import {
+  languageRank,
+  normalizeChapterLanguage,
+  resolveReadingRecapTimeZone,
+  type ProviderId,
+} from '@app/shared';
 import type { ReleaseEventListItem } from './release-events.js';
 import type { LibraryUpdateItem } from './update-queue.js';
 
@@ -161,20 +166,29 @@ export function formatReleaseEventTime(
 
 /**
  * "Read next new": the earliest-detected unseen active event (FIFO backlog),
- * with same-check ties broken by the lowest chapter index and then event id.
+ * with same-check ties broken by the lowest chapter index, then language
+ * preference (when provided), and finally event id.
  * Returns undefined when no unseen active event remains.
  */
 export function selectNextNewEvent(
   events: readonly ReleaseEventListItem[],
+  languages: readonly string[] = [],
 ): ReleaseEventListItem | undefined {
   const candidates = events.filter(
     (event) => event.seenAt === undefined && event.dismissedAt === undefined,
   );
+  const rankOf = (event: ReleaseEventListItem) =>
+    languageRank(normalizeChapterLanguage(event.chapterLanguage), languages);
   candidates.sort((left, right) => {
     const leftTime = Date.parse(left.detectedAt);
     const rightTime = Date.parse(right.detectedAt);
     if (leftTime !== rightTime) return leftTime - rightTime;
     if (left.chapterIndex !== right.chapterIndex) return left.chapterIndex - right.chapterIndex;
+    if (languages.length > 0) {
+      const leftRank = rankOf(left);
+      const rightRank = rankOf(right);
+      if (leftRank !== rightRank) return leftRank - rightRank;
+    }
     return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
   });
   return candidates[0];
