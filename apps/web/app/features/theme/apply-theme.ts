@@ -16,7 +16,7 @@ import {
   resolveThemeTexture,
   THEME_MATERIAL_VARIABLES,
 } from './material.js';
-import { writeThemePaintSnapshot } from './paint-snapshot.js';
+import { writeThemeBrandSnapshot, writeThemePaintSnapshot } from './paint-snapshot.js';
 import { resolveThemeAppearance, resolveThemePet } from './resolve-theme.js';
 import { applyTabIcon } from './tab-icon.js';
 import { applyThemeColorMeta } from './theme-color.js';
@@ -75,7 +75,8 @@ function paintThemeOnRoot(
   const displayFont = resolveThemeDisplayFont(settings.themeId);
   root.dataset.displayFont = displayFont.id;
   root.dataset.displayGlow = displayFont.glow ? 'on' : 'off';
-  root.dataset.pet = resolveThemePet(settings);
+  const pet = resolveThemePet(settings);
+  root.dataset.pet = pet;
   // Status pages read these from the document, so the root crash page (outside every provider)
   // wears the chosen illustration style and animation concept too.
   root.dataset.statusStyle = resolveStatusStyle(settings.statusStyle);
@@ -99,16 +100,24 @@ function paintThemeOnRoot(
   );
 
   const brand = resolveBrandColors(settings.themeId, appearance);
+  const brandRadius = `${brand.radius}px`;
   root.style.setProperty('--brand-tile', brand.tile);
   root.style.setProperty('--brand-ink', brand.ink);
   root.style.setProperty('--brand-paper', brand.paper);
-  root.style.setProperty('--brand-radius', `${brand.radius}px`);
+  root.style.setProperty('--brand-radius', brandRadius);
 
   void writeThemePaintSnapshot({
     appearance,
     background: cssVariables['--background'],
     foreground: cssVariables['--foreground'],
     edgeWidth: materialVariables['--edge-width'],
+  });
+  void writeThemeBrandSnapshot({
+    pet,
+    tile: brand.tile,
+    ink: brand.ink,
+    paper: brand.paper,
+    radius: brandRadius,
   });
 
   if (typeof document !== 'undefined' && root === document.documentElement) {

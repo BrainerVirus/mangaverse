@@ -1,3 +1,5 @@
+import type { ThemePetId } from '@app/shared';
+
 /**
  * The few values the first paint needs from the saved theme, kept in localStorage so a
  * blocking script in the document head (`public/theme-boot.js`) can paint them before the
@@ -18,12 +20,25 @@ export interface ThemePaintSnapshot {
   readonly edgeWidth?: string | undefined;
 }
 
+export interface ThemeBrandSnapshot {
+  readonly pet: ThemePetId;
+  readonly tile: string;
+  readonly ink: string;
+  readonly paper: string;
+  readonly radius: string;
+}
+
 export const THEME_PAINT_SNAPSHOT_KEY = 'mangaverse.theme.paint';
+export const THEME_BRAND_SNAPSHOT_KEY = 'mangaverse.theme.brand';
 
 export function serializeThemePaintSnapshot(snapshot: ThemePaintSnapshot): string {
   const fields = [snapshot.appearance, snapshot.background, snapshot.foreground];
   if (snapshot.edgeWidth !== undefined) fields.push(snapshot.edgeWidth);
   return fields.join('|');
+}
+
+export function serializeThemeBrandSnapshot(snapshot: ThemeBrandSnapshot): string {
+  return [snapshot.pet, snapshot.tile, snapshot.ink, snapshot.paper, snapshot.radius].join('|');
 }
 
 /**
@@ -37,6 +52,21 @@ export function writeThemePaintSnapshot(snapshot: ThemePaintSnapshot): Promise<v
   return Promise.resolve()
     .then(() =>
       window.localStorage.setItem(THEME_PAINT_SNAPSHOT_KEY, serializeThemePaintSnapshot(snapshot)),
+    )
+    .catch(() => undefined);
+}
+
+/**
+ * Persists the active logo pet and brand colours for `public/theme-boot.js` so the
+ * prerendered landing logo paints with the saved theme before hydration (#800).
+ */
+export function writeThemeBrandSnapshot(snapshot: ThemeBrandSnapshot): Promise<void> {
+  if (typeof window === 'undefined') {
+    return Promise.resolve();
+  }
+  return Promise.resolve()
+    .then(() =>
+      window.localStorage.setItem(THEME_BRAND_SNAPSHOT_KEY, serializeThemeBrandSnapshot(snapshot)),
     )
     .catch(() => undefined);
 }

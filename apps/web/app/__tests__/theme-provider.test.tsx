@@ -8,7 +8,7 @@ import {
   getBuiltInThemeDefinition,
   themeQueryKeys,
 } from '@/features/theme';
-import type { ThemeDefinition } from '@app/shared';
+import type { ThemeDefinition, ThemeSettings } from '@app/shared';
 import {
   THEME_PAINT_SNAPSHOT_KEY,
   serializeThemePaintSnapshot,
@@ -18,14 +18,9 @@ import { ThemeSettingsBridge } from '../providers/theme-settings-bridge.js';
 
 const mocks = vi.hoisted(() => ({
   fetchThemeDefinitions: vi.fn<() => Promise<readonly ThemeDefinition[]>>(),
-  fetchThemeSettings: vi.fn<() => Promise<{ settings: { themeId: string; dark: boolean } }>>(),
+  fetchThemeSettings: vi.fn<() => Promise<{ settings: ThemeSettings }>>(),
   saveThemeSettings:
-    vi.fn<
-      (
-        db: unknown,
-        settings: { themeId: string; dark: boolean },
-      ) => Promise<{ ok: true; value: undefined }>
-    >(),
+    vi.fn<(db: unknown, settings: ThemeSettings) => Promise<{ ok: true; value: undefined }>>(),
   flushLocalDb: vi.fn<() => Promise<void>>(),
   applyThemeToRoot:
     vi.fn<(element: HTMLElement, settings: unknown, definition?: unknown) => void>(),
@@ -469,6 +464,9 @@ describe('ThemeProvider stored settings', () => {
 
   it('Given a theme change, When saved, Then it flushes the local snapshot before settling and rapid toggles still commit the last choice', async () => {
     const events: string[] = [];
+    mocks.fetchThemeSettings.mockResolvedValue({
+      settings: { themeId: 'hanko-pop', dark: false },
+    });
     mocks.saveThemeSettings.mockImplementation(async (_db, next) => {
       events.push(`save:${String(next.dark)}`);
       return { ok: true, value: undefined };
@@ -527,6 +525,201 @@ describe('ThemeProvider stored settings', () => {
       dark: false,
     });
     expect(container.querySelector('[data-testid="theme-probe"]')?.textContent).toBe('false');
+  });
+
+  it('Given missing or stale browser storage, When an early pick happens before DB hydration, Then only changed fields merge into the stored row (#835)', async () => {
+    let stored: ThemeSettings = {
+      themeId: 'sakura',
+      dark: false,
+      appearance: 'system',
+      pet: 'momo',
+      statusStyle: 'broken-koma',
+      statusAnimation: 'still-blink',
+    };
+    localStorage.setItem('themeId', 'sumi-tone');
+    localStorage.setItem('dark', 'false');
+    localStorage.setItem('theme-pet', 'sumi');
+    mocks.dbState.status = 'loading';
+    mocks.fetchThemeSettings.mockImplementation(async () => ({ settings: stored }));
+    mocks.saveThemeSettings.mockImplementation(async (_db, next) => {
+      stored = next;
+      return { ok: true, value: undefined };
+    });
+
+    const queryClient = createTestQueryClient();
+    function EarlyPickProbe() {
+      const { settings, setTheme } = useTheme();
+      return (
+        <>
+          <output data-testid="early-probe">
+            {`${settings.themeId}|${String(settings.dark)}|${settings.appearance ?? 'none'}|${settings.pet ?? 'auto'}|${settings.statusStyle ?? 'default'}`}
+          </output>
+          <button type="button" data-testid="early-dark" onClick={() => setTheme('dark')}>
+            Dark
+          </button>
+        </>
+      );
+    }
+
+    const renderTree = () =>
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <ThemeSettingsBridge />
+            <EarlyPickProbe />
+          </ThemeProvider>
+        </QueryClientProvider>,
+      );
+
+    await act(async () => {
+      renderTree();
+    });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="early-dark"]')?.click();
+    });
+    expect(mocks.saveThemeSettings).not.toHaveBeenCalled();
+
+    mocks.dbState.status = 'ready';
+    await act(async () => {
+      renderTree();
+    });
+
+    await vi.waitFor(() => {
+      expect(mocks.saveThemeSettings).toHaveBeenCalledTimes(1);
+    });
+    // Stored themeId, pet, statusStyle and statusAnimation are preserved; only dark (and
+    // clearing appearance: 'system') is applied from the early toggle.
+    expect(stored).toEqual({
+      themeId: 'sakura',
+      dark: true,
+      pet: 'momo',
+      statusStyle: 'broken-koma',
+      statusAnimation: 'still-blink',
+    });
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-testid="early-probe"]')?.textContent).toBe(
+        'sakura|true|none|momo|broken-koma',
+      );
+    });
+  });
+
+  it('Given a ready DB whose settings query is still in flight, When an early pet pick happens with empty browser storage, Then stored themeId is preserved (#835)', async () => {
+    let stored: ThemeSettings = {
+      themeId: 'neon-yatai',
+      dark: true,
+      pet: 'kiko',
+    };
+    mocks.fetchThemeSettings.mockImplementation(async () => ({ settings: stored }));
+    mocks.saveThemeSettings.mockImplementation(async (_db, next) => {
+      stored = next;
+      return { ok: true, value: undefined };
+    });
+
+    function PetPickProbe() {
+      const { settings, setThemeSettings } = useTheme();
+      return (
+        <>
+          <output data-testid="pet-probe">
+            {`${settings.themeId}|${String(settings.dark)}|${settings.pet ?? 'auto'}`}
+          </output>
+          <button
+            type="button"
+            data-testid="pick-pet"
+            onClick={() => setThemeSettings({ ...settings, pet: 'kiri' })}
+          >
+            Kiri
+          </button>
+        </>
+      );
+    }
+
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={createTestQueryClient()}>
+          <ThemeProvider>
+            <ThemeSettingsBridge />
+            <PetPickProbe />
+          </ThemeProvider>
+        </QueryClientProvider>,
+      );
+      container.querySelector<HTMLButtonElement>('[data-testid="pick-pet"]')?.click();
+    });
+
+    await vi.waitFor(() => {
+      expect(mocks.saveThemeSettings).toHaveBeenCalledTimes(1);
+    });
+    expect(stored).toEqual({
+      themeId: 'neon-yatai',
+      dark: true,
+      pet: 'kiri',
+    });
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-testid="pet-probe"]')?.textContent).toBe(
+        'neon-yatai|true|kiri',
+      );
+    });
+  });
+
+  it('Given an already hydrated theme, When a synced or restored row arrives with no local save pending, Then it applies live and subsequent picks build on it (#835)', async () => {
+    let stored: ThemeSettings = { themeId: 'hanko-pop', dark: false, pet: 'pon' };
+    mocks.fetchThemeSettings.mockImplementation(async () => ({ settings: stored }));
+    mocks.saveThemeSettings.mockImplementation(async (_db, next) => {
+      stored = next;
+      return { ok: true, value: undefined };
+    });
+    const queryClient = createTestQueryClient();
+
+    function SyncProbe() {
+      const { settings, setTheme } = useTheme();
+      return (
+        <>
+          <output data-testid="sync-probe">
+            {`${settings.themeId}|${String(settings.dark)}|${settings.pet ?? 'auto'}`}
+          </output>
+          <button type="button" data-testid="toggle-dark" onClick={() => setTheme('dark')}>
+            Dark
+          </button>
+        </>
+      );
+    }
+
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <ThemeSettingsBridge />
+            <SyncProbe />
+          </ThemeProvider>
+        </QueryClientProvider>,
+      );
+    });
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-testid="sync-probe"]')?.textContent).toBe(
+        'hanko-pop|false|pon',
+      );
+    });
+
+    // A sync pull or backup restore writes a newer theme row and invalidates settings.
+    stored = { themeId: 'gekiga', dark: false, pet: 'onimaru' };
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: themeQueryKeys.settings() });
+    });
+
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-testid="sync-probe"]')?.textContent).toBe(
+        'gekiga|false|onimaru',
+      );
+    });
+    expect(document.documentElement.dataset.pet).toBe('onimaru');
+
+    // A follow-up pick builds on the synced theme instead of reverting to the pre-sync state.
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="toggle-dark"]')?.click();
+    });
+    await vi.waitFor(() => {
+      expect(mocks.saveThemeSettings).toHaveBeenCalledTimes(1);
+    });
+    expect(stored).toEqual({ themeId: 'gekiga', dark: true, pet: 'onimaru' });
   });
 
   it('Given an unknown stored id, Then the default settings apply and storage is normalised', async () => {

@@ -12,7 +12,7 @@
 // beside the app bundle instead of after the lazy face CSS parses (a late face swaps in under
 // the first heading and moves it). Same-origin only, so `font-src 'self'` covers it.
 new Promise(function (resolve) {
-  resolve(paint());
+  resolve((paint(), paintBrand()));
 
   function isCanvasColor(value) {
     // Reject contextual values: the snapshot has to stand on its own before hydration.
@@ -57,11 +57,42 @@ new Promise(function (resolve) {
     if (parts.length === 4) root.style.setProperty("--edge-width", edgeWidth);
     // The installed app's status bar. Browsers use the first theme-color meta, so this goes in
     // front of the static default; `app/features/theme/theme-color.ts` updates it later.
-    var meta = document.createElement("meta");
-    meta.id = "app-theme-color";
-    meta.name = "theme-color";
-    meta.content = background;
-    document.head.prepend(meta);
+    if (document.head && typeof document.createElement === "function") {
+      var meta = document.createElement("meta");
+      meta.id = "app-theme-color";
+      meta.name = "theme-color";
+      meta.content = background;
+      document.head.prepend(meta);
+    }
+  }
+
+  // Restores the saved theme's logo pet and brand colours before first paint so the
+  // prerendered landing mark does not flash the default pet before hydration (#800).
+  function paintBrand() {
+    var raw = localStorage.getItem("mangaverse.theme.brand");
+    if (typeof raw !== "string") return;
+    var parts = raw.split("|");
+    if (parts.length !== 5) return;
+    var pet = parts[0];
+    var tile = parts[1];
+    var ink = parts[2];
+    var paper = parts[3];
+    var radius = parts[4];
+    if (
+      !/^(?:sumi|pon|kiri|onimaru|momo|kon|kiko)$/.test(pet) ||
+      !isCanvasColor(tile) ||
+      !isCanvasColor(ink) ||
+      !isCanvasColor(paper) ||
+      !isEdgeWidth(radius)
+    ) {
+      return;
+    }
+    var root = document.documentElement;
+    if (root.dataset) root.dataset.pet = pet;
+    root.style.setProperty("--brand-tile", tile);
+    root.style.setProperty("--brand-ink", ink);
+    root.style.setProperty("--brand-paper", paper);
+    root.style.setProperty("--brand-radius", radius);
   }
 }).catch(function () {});
 

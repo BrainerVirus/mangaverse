@@ -22,7 +22,75 @@ import { loadDisplayFont } from '@app/design-system/fonts';
 import type { ThemeDefinition, ThemeSettings } from '@app/shared';
 
 type Theme = 'light' | 'dark';
-type ThemeSettingsPersistence = (settings: ThemeSettings) => void;
+
+export interface ThemeSettingsPatch {
+  themeId?: string;
+  dark?: boolean;
+  appearance?: ThemeSettings['appearance'];
+  pet?: ThemeSettings['pet'];
+  statusStyle?: ThemeSettings['statusStyle'];
+  statusAnimation?: ThemeSettings['statusAnimation'];
+}
+
+type ThemeSettingsPersistence = (settings: ThemeSettings, patch: ThemeSettingsPatch) => void;
+
+function areThemeSettingsEqual(a: ThemeSettings, b: ThemeSettings): boolean {
+  return (
+    a.themeId === b.themeId &&
+    a.dark === b.dark &&
+    a.appearance === b.appearance &&
+    a.pet === b.pet &&
+    a.statusStyle === b.statusStyle &&
+    a.statusAnimation === b.statusAnimation
+  );
+}
+
+function diffThemeSettings(previous: ThemeSettings, next: ThemeSettings): ThemeSettingsPatch {
+  const patch: ThemeSettingsPatch = {};
+  if (next.themeId !== previous.themeId) patch.themeId = next.themeId;
+  if (next.dark !== previous.dark) patch.dark = next.dark;
+  if (next.appearance !== previous.appearance) patch.appearance = next.appearance;
+  if (next.pet !== previous.pet) patch.pet = next.pet;
+  if (next.statusStyle !== previous.statusStyle) patch.statusStyle = next.statusStyle;
+  if (next.statusAnimation !== previous.statusAnimation) {
+    patch.statusAnimation = next.statusAnimation;
+  }
+  return patch;
+}
+
+export function mergeThemeSettingsPatch(
+  existing: ThemeSettingsPatch | null,
+  incoming: ThemeSettingsPatch,
+): ThemeSettingsPatch {
+  if (existing === null) return { ...incoming };
+  return { ...existing, ...incoming };
+}
+
+export function applyThemeSettingsPatch(
+  base: ThemeSettings,
+  patch: ThemeSettingsPatch,
+): ThemeSettings {
+  const nextThemeId =
+    'themeId' in patch && patch.themeId !== undefined ? patch.themeId : base.themeId;
+  const clearingAppearance = 'appearance' in patch && patch.appearance === undefined;
+  const resolvedThemeId =
+    clearingAppearance && 'dark' in patch && nextThemeId === 'system'
+      ? DEFAULT_THEME_ID
+      : nextThemeId;
+  const nextAppearance = 'appearance' in patch ? patch.appearance : base.appearance;
+  const nextPet = 'pet' in patch ? patch.pet : base.pet;
+  const nextStatusStyle = 'statusStyle' in patch ? patch.statusStyle : base.statusStyle;
+  const nextStatusAnimation =
+    'statusAnimation' in patch ? patch.statusAnimation : base.statusAnimation;
+  return {
+    themeId: resolvedThemeId,
+    dark: 'dark' in patch && patch.dark !== undefined ? patch.dark : base.dark,
+    ...(nextAppearance !== undefined ? { appearance: nextAppearance } : {}),
+    ...(nextPet !== undefined ? { pet: nextPet } : {}),
+    ...(nextStatusStyle !== undefined ? { statusStyle: nextStatusStyle } : {}),
+    ...(nextStatusAnimation !== undefined ? { statusAnimation: nextStatusAnimation } : {}),
+  };
+}
 
 interface ThemeContextValue {
   theme: Theme;
@@ -184,6 +252,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     undefined,
   );
   const systemDark = useSyncExternalStore(subscribeSystemDark, getSystemDarkSnapshot, () => false);
+  const settingsRef = useRef<ThemeSettings>(settings);
   const hydratedRef = useRef(false);
   // The first effect pass still holds the default settings; when stored settings
   // exist it must not repaint the boot snapshot with default colours.
@@ -236,6 +305,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const stored = readStoredThemeSettings();
     if (stored !== null && !hydratedRef.current) {
       skipDefaultApplyRef.current = true;
+      settingsRef.current = stored;
       setSettings(stored);
     }
   }, []);
@@ -270,36 +340,59 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     persistThemeLocally(settings);
   }, [appliedTheme, awaitingDefinition, settings, theme]);
 
-  const updateSettings = (nextSettings: ThemeSettings) => {
-    // A choice is newer than any stored row still on its way: a late hydration must not undo it.
+  const updateSettings = useCallback(
+    (nextSettings: ThemeSettings, explicitPatch?: ThemeSettingsPatch) => {
+      const patch = explicitPatch ?? diffThemeSettings(settingsRef.current, nextSettings);
+      // Mark hydrated so the mount-only localStorage read does not overwrite this pick.
+      hydratedRef.current = true;
+      settingsRef.current = nextSettings;
+      setSettings(nextSettings);
+      persistRef.current?.(nextSettings, patch);
+    },
+    [],
+  );
+
+  const hydrateThemeSettings = useCallback((nextSettings: ThemeSettings) => {
     hydratedRef.current = true;
+    if (areThemeSettingsEqual(settingsRef.current, nextSettings)) {
+      return;
+    }
+    settingsRef.current = nextSettings;
     setSettings(nextSettings);
-    persistRef.current?.(nextSettings);
-  };
+  }, []);
+
+  const registerThemeSettingsPersistence = useCallback(
+    (persist: ThemeSettingsPersistence | null) => {
+      persistRef.current = persist;
+    },
+    [],
+  );
 
   const value = useMemo<ThemeContextValue>(
     () => ({
       theme,
       setTheme: (nextTheme) => {
-        const { appearance: _appearance, ...rest } = settings;
-        updateSettings({
-          ...rest,
-          themeId: settings.themeId === 'system' ? DEFAULT_THEME_ID : settings.themeId,
-          dark: nextTheme === 'dark',
-        });
+        const current = settingsRef.current;
+        const { appearance: _appearance, ...rest } = current;
+        const nextDark = nextTheme === 'dark';
+        const explicitPatch: ThemeSettingsPatch = {
+          dark: nextDark,
+          appearance: undefined,
+          ...(current.themeId === 'system' ? { themeId: DEFAULT_THEME_ID } : {}),
+        };
+        updateSettings(
+          {
+            ...rest,
+            themeId: current.themeId === 'system' ? DEFAULT_THEME_ID : current.themeId,
+            dark: nextDark,
+          },
+          explicitPatch,
+        );
       },
       settings,
       setThemeSettings: updateSettings,
-      hydrateThemeSettings: (nextSettings) => {
-        if (hydratedRef.current) {
-          return;
-        }
-        hydratedRef.current = true;
-        setSettings(nextSettings);
-      },
-      registerThemeSettingsPersistence: (persist) => {
-        persistRef.current = persist;
-      },
+      hydrateThemeSettings,
+      registerThemeSettingsPersistence,
       isSaving,
       setThemeSaving,
       hydrateThemeDefinitions,
@@ -313,10 +406,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       appliedTheme.definition,
       definitions,
       hydrateThemeDefinitions,
+      hydrateThemeSettings,
       isSaving,
+      registerThemeSettingsPersistence,
       settings,
       theme,
       themeNotice,
+      updateSettings,
     ],
   );
 

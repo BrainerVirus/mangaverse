@@ -1145,14 +1145,15 @@ eyes and the book never move. Only the head and the colours change.
   `scripts/brand/brand.test.mjs` fails when an SVG is stale.
 - **In the app:** `BrandLogo` (24, 32 or 36px) wears the active theme's pet (or the pinned one) and
   paints `--brand-tile`, `--brand-ink`, `--brand-paper` and `--brand-radius`, which the theme layer
-  sets per theme. Classic and custom themes wear the brand version. The logo is decorative; the
-  name beside it keeps the theme's display face.
+  sets per theme and `theme-boot.js` restores before first paint. Classic and custom themes wear the
+  brand version. The logo is decorative; the name beside it keeps the theme's display face.
 - **Browser tab:** the icon keeps Sumi and takes the applied theme's light colours, one per theme.
   It changes only when a theme is applied, with no timer or animation. `theme-boot.js` restores it
   while the page loads. Safari may show a change only after a reload.
-- **Small sizes:** up to 32px the pupils and page lines are dropped, and the mark fills more of the
-  tile. Icons that a platform crops (maskable, Apple touch) are opaque, square and inside the 80%
-  safe circle.
+- **Small sizes (icon files):** for 16–32px icon files (such as the browser tab icon and small
+  `.ico` entries), the pupils and page lines are dropped and the mark fills more of the tile; the
+  in-app `BrandLogo` keeps pupils and page lines at 24 and 32px. Icons that a platform crops
+  (maskable, Apple touch) are opaque, square and inside the 80% safe circle.
 
 ## 8. Source registry and proof
 
