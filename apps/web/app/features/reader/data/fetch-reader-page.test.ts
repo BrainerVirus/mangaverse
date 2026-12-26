@@ -310,7 +310,13 @@ describe('fetchReaderPage', () => {
     expect(fromEnglish?.previousChapterId).toBeUndefined();
 
     // The picker lists what Next walks through, and still counts every saved language.
+    await upsertChapterReadState(db, {
+      chapterId: toChapterId('ch-en-2'),
+      mangaId,
+      progress: { completed: true, readPercent: 100, lastPageIndex: 1 },
+    });
     const picker = await fetchReaderChapters(db, { mangaId, providerId: 'prov-a' });
+    expect(picker.readIds).toEqual(new Set(['ch-en-2']));
     expect(picker.chapters.map((chapter) => chapter.id)).toEqual(['ch-en-2', 'ch-en-4']);
     expect(picker.saved).toHaveLength(4);
     expect(picker.title).toEqual({ kind: 'only', tags: ['en'] });

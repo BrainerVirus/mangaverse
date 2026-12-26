@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The reader opens a chapter wheel at the current chapter. Scroll or drag to browse, then tap a chapter or press Enter to open it (#893).
 - invites are now a link: open it, press Come in and you are signed in, with no code to type. It works once and for 7 days, only until the first sign-in, and the owner can email it or send it by hand (#764).
 
 ### Changed
