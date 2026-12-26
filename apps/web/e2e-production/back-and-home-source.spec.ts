@@ -90,17 +90,47 @@ async function openFixtureStoreWithDiscoverSource(page: Page) {
   await openOnboarding(page);
   await finishOnboarding(page);
 
+  const isTeardownError = (error: unknown): boolean =>
+    page.isClosed() ||
+    (error instanceof Error &&
+      /target (page|closed)|has been (closed|disposed)/i.test(error.message));
+
   await page.route(/\.js(\?|$)/, async (route) => {
-    const response = await route.fetch({
-      headers: { ...route.request().headers(), connection: 'close' },
+    if (page.isClosed()) {
+      await route.abort('failed').catch(() => {});
+      return;
+    }
+    const response = await route
+      .fetch({
+        headers: { ...route.request().headers(), connection: 'close' },
+      })
+      .catch((error: unknown) => {
+        if (isTeardownError(error)) return null;
+        throw error;
+      });
+    if (response === null || page.isClosed()) {
+      await route.abort('failed').catch(() => {});
+      return;
+    }
+    const textBody = await response.text().catch((error: unknown) => {
+      if (isTeardownError(error)) return null;
+      throw error;
     });
-    const textBody = await response.text();
-    await route.fulfill({
-      response,
-      body: textBody
-        .replaceAll('mangaverse-channel:stable', 'mangaverse-channel:nightly')
-        .replaceAll('PgdXCloJAkB03iFke1Lnb6M2sGE39Ztt9gAvi6GE4Po', catalogKey.key.publicKey),
-    });
+    if (textBody === null || page.isClosed()) {
+      await route.abort('failed').catch(() => {});
+      return;
+    }
+    await route
+      .fulfill({
+        response,
+        body: textBody
+          .replaceAll('mangaverse-channel:stable', 'mangaverse-channel:nightly')
+          .replaceAll('PgdXCloJAkB03iFke1Lnb6M2sGE39Ztt9gAvi6GE4Po', catalogKey.key.publicKey),
+      })
+      .catch((error: unknown) => {
+        if (isTeardownError(error)) return;
+        throw error;
+      });
   });
 
   await page.route(url, (route) =>
