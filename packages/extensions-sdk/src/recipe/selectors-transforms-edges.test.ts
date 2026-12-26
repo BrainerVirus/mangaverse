@@ -289,4 +289,12 @@ describe('transform branch edges', () => {
     expect(result.elements).toHaveLength(1);
     expect(result.elements[0]?.getAttribute('src')).toBe('a.jpg');
   });
+
+  it('preserves sibling combinators and :nth-child on top-level HTML fragments', () => {
+    const fragment = parseHtml('<div>a</div><div>b</div>');
+    expect(select(fragment, 'div + div').elements.map((el) => el.text)).toEqual(['b']);
+    expect(select(fragment, 'div ~ div').elements.map((el) => el.text)).toEqual(['b']);
+    expect(select(fragment, 'div:nth-child(1)').elements.map((el) => el.text)).toEqual(['a']);
+    expect(select(fragment, 'div:nth-child(2)').elements.map((el) => el.text)).toEqual(['b']);
+  });
 });

@@ -74,15 +74,6 @@ export interface CreateRecipeProviderOptions {
 /** Bounded continuation passes one provider call may follow; each pass has its own engine budget. */
 const MAX_CHAPTER_FEED_PASSES = 5;
 
-function pagesDeclaresMangaId(recipe: Recipe): boolean {
-  const op = recipe.operations['pages'];
-  if (op === undefined) return false;
-  if ('steps' in op && op.steps !== undefined) {
-    return op.steps.some((step) => 'mangaId' in step.params);
-  }
-  return op.request !== undefined && 'mangaId' in op.request.params;
-}
-
 function runtimeContext(ctx: ProviderContext, continuation?: string): RecipeRuntimeRunContext {
   return {
     ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
@@ -266,7 +257,7 @@ export function createRecipeProvider(
             chapterId,
           ): Promise<readonly ProviderPage[]> =>
             invoke('pages', ctx, {
-              ...(pagesDeclaresMangaId(recipe) ? { mangaId: String(mangaId) } : {}),
+              ...(declares('pages', 'mangaId') ? { mangaId: String(mangaId) } : {}),
               chapterId: String(chapterId),
             }),
         }
