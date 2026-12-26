@@ -17,6 +17,7 @@ import {
   type RecipeOperation,
   type RecipeOperationName,
   type RecipeOperationStepPlan,
+  type RecipeTransportSurface,
 } from './recipe/index.js';
 
 /**
@@ -81,6 +82,8 @@ export interface RecipeTestOperationReport {
   readonly count: number;
   /** The first results, as the app would receive them. */
   readonly results: readonly unknown[];
+  /** Why a list was cut short, in the engine's words. */
+  readonly incomplete?: string;
   readonly problems: readonly RecipeTestProblem[];
 }
 
@@ -97,6 +100,12 @@ export interface RecipeTestOptions {
   readonly query?: string;
   /** Test only this operation; the steps it needs run first. */
   readonly operation?: RecipeOperationName;
+  /** Shares one pace with other runs, instead of `paceMs`. */
+  readonly gate?: RequestGate;
+  /** How many results of each operation the report keeps. */
+  readonly sampleSize?: number;
+  /** What the run may send: `web` has no POST, like the web gateway. */
+  readonly surface?: RecipeTransportSurface;
   /** `0` turns pacing off, for recorded responses. */
   readonly paceMs?: number;
   readonly now?: () => number;
@@ -253,23 +262,37 @@ function textField(item: unknown, field: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+/** One request per `paceMs`, whatever asks for it. */
+export function createRecipeTestGate(options: {
+  readonly paceMs?: number;
+  readonly now?: () => number;
+  readonly sleep?: (delayMs: number, signal?: AbortSignal) => Promise<void>;
+}): RequestGate {
+  const { paceMs = RECIPE_TEST_PACE_MS, ...rest } = options;
+  return createRequestGate({ defaultRequestsPerMinute: 1, windowMs: paceMs, ...rest });
+}
+
+/** Waits for a turn as long as a site may ask for one. */
+export const waitForRecipeTestTurn = (gate: RequestGate): Promise<void> =>
+  gate.acquire({ maxWaitMs: MAX_RETRY_AFTER_MS });
+
 export async function runRecipeTest(
   recipe: Recipe,
   options: RecipeTestOptions,
 ): Promise<RecipeTestReport> {
   const now = options.now ?? Date.now;
   const paceMs = options.paceMs ?? RECIPE_TEST_PACE_MS;
-  const gate: RequestGate | undefined =
-    paceMs > 0
-      ? createRequestGate({
-          defaultRequestsPerMinute: 1,
-          windowMs: paceMs,
+  const gate =
+    options.gate ??
+    (paceMs > 0
+      ? createRecipeTestGate({
+          paceMs,
           now,
           ...(options.sleep !== undefined ? { sleep: options.sleep } : {}),
         })
-      : undefined;
+      : undefined);
   const waitForTurn = async (): Promise<void> => {
-    await gate?.acquire({ maxWaitMs: MAX_RETRY_AFTER_MS });
+    if (gate !== undefined) await waitForRecipeTestTurn(gate);
   };
 
   const requests: RecipeTestRequestReport[] = [];
@@ -341,7 +364,7 @@ export async function runRecipeTest(
           ...(input.headers !== undefined ? { headers: input.headers } : {}),
           ...(body !== undefined ? { body } : {}),
         },
-        { surface: 'desktop', stepIndex },
+        { surface: options.surface ?? 'desktop', stepIndex },
       );
       if (!intent.ok) {
         const { code, message } = intent.error;
@@ -520,7 +543,8 @@ export async function runRecipeTest(
       operation,
       ok: problems.every((problem) => problem.severity !== 'error'),
       count: items.length,
-      results: items.slice(0, SAMPLE_SIZE),
+      results: items.slice(0, options.sampleSize ?? SAMPLE_SIZE),
+      ...(incomplete !== undefined ? { incomplete } : {}),
       problems,
     };
   };
