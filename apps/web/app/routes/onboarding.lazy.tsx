@@ -24,6 +24,8 @@ import {
   settingsQueryKeys,
   writeReaderSettings,
 } from '@/features/settings';
+import { getAppSettings, seedContentLanguages } from '@/data/settings-repository';
+import { defaultContentLanguage } from '@/i18n/locale.js';
 import { getDefaultReaderSettings, type AppSettings, type ReaderSettings } from '@app/shared';
 import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
 import { LocaleScope } from '@/i18n/LocaleScope';
@@ -66,8 +68,14 @@ function OnboardingRoute() {
   const onboardingQuery = useQuery({
     queryKey: onboardingQueryKeys.state(),
     queryFn: async () => {
-      const state = await fetchOnboardingState(db!);
-      return resolveOnboardingEntryState(state);
+      const state = resolveOnboardingEntryState(await fetchOnboardingState(db!));
+      if (!isOnboardingFinished(state)) {
+        // A new profile reads in the app's language until it chooses otherwise (#896).
+        const { locale } = await getAppSettings(db!);
+        await seedContentLanguages(db!, [defaultContentLanguage(locale, navigator.languages)]);
+        await queryClient.invalidateQueries({ queryKey: settingsQueryKeys.app() });
+      }
+      return state;
     },
     enabled: dbStatus === 'ready' && db !== null,
     staleTime: Infinity,

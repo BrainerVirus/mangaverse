@@ -2,6 +2,7 @@
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
 import type { CoverCacheContextValue } from '@app/cache';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
+import { ReaderPageColor } from './ReaderPageColor.js';
 import type { PageFitInput } from '../core/page-fit.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import { readerStageTone } from '../stage-tone.js';
@@ -100,6 +101,7 @@ export function ReaderStage({
       onPointerUp={onPointerUp}
       data-testid="reader-surface"
     >
+      <ReaderPageColor color={data.settings.backgroundColor} />
       {isScrollMode ? (
         <ReaderScrollLayer
           data={data}

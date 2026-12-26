@@ -1,5 +1,6 @@
 /* oxlint-disable shadcn/no-inline-styles -- the stage colour is the reader's own setting, a runtime value that cannot be a static class. */
 import { withLabelDefaults } from '../ui/label-defaults.js';
+import { ReaderPageColor } from './ReaderPageColor.js';
 import type { CSSProperties } from 'react';
 import {
   ReaderBackPill,
@@ -105,6 +106,7 @@ export function ReaderPendingStage({
       data-stage-tone={backgroundColor === undefined ? 'dark' : readerStageTone(backgroundColor)}
       aria-busy="true"
     >
+      <ReaderPageColor color={backgroundColor ?? '#000000'} />
       {session === null ? null : <PendingPages session={session} reducedMotion={reducedMotion} />}
       {session?.chrome.deckPinned ? (
         // Laid out but never painted: its measured height is the one the loaded deck will take.

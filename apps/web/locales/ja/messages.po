@@ -10975,11 +10975,6 @@ msgid "reader.transition.title"
 msgstr "チャプター完了"
 
 #. js-lingui-explicit-id
-#: app/features/reader/reader-labels.ts
-msgid "reader.view.showTapZones"
-msgstr "タップ領域を表示"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
 msgid "readerSettings.auto"
 msgstr "自動"

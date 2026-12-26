@@ -409,3 +409,110 @@ test('Given every theme, light and dark, Then the page keeps its width and its c
     }
   }
 });
+
+for (const [device, width, height] of [
+  ['phone', 390, 844],
+  ['tablet', 834, 1112],
+  ['desktop', 1440, 900],
+] as const) {
+  test(`Given a ${device}, When the finished wall's See all is used, Then the list loads to its end and Back returns to the same place (#895)`, async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    await serve(page);
+    // Every list is 70 titles long, served in the pages the app asks for.
+    await routeMangaDex(page, 'search', async (route, target) => {
+      const params = new URL(target).searchParams;
+      const offset = Number(params.get('offset') ?? 0);
+      const limit = Number(params.get('limit') ?? 20);
+      const base = JSON.parse(readFileSync(`${fixturesDir}/search.json`, 'utf8')) as {
+        data: { attributes: object }[];
+      };
+      const data = Array.from({ length: 70 }, (_, index) => ({
+        ...base.data[0]!,
+        id: `e2e0${String(index).padStart(4, '0')}-0000-4000-8000-000000000000`,
+        attributes: {
+          ...base.data[0]!.attributes,
+          status: 'completed',
+          altTitles: [],
+          title: { en: `Rhythm ${index}` },
+        },
+      })).slice(offset, offset + limit);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...base, data, offset, limit, total: 70 }),
+      });
+    });
+    await openDiscover(page);
+    const seeAll = page.getByTestId('discover-section-finished-see-all');
+    await seeAll.scrollIntoViewIfNeeded();
+    await expect(seeAll).toHaveText('See all');
+    await page.screenshot({ path: testInfo.outputPath(`wall-${device}.png`) });
+    const before = (await settledBox(seeAll)).y;
+    await seeAll.click();
+
+    const cards = page.locator('main [data-manga-card]');
+    await expect(cards.first()).toBeVisible();
+    const first = await settledBox(cards.first());
+    await expect(async () => {
+      // The grid recycles its rows, so the page is scrolled, not the last card in the DOM.
+      await page.locator('main').evaluate((main) => (main.scrollTop = main.scrollHeight));
+      await expect(page.getByRole('button', { name: 'Rhythm 69', exact: true })).toBeVisible({
+        timeout: 500,
+      });
+    }).toPass({ timeout: 30_000 });
+    await page.locator('main').evaluate((main) => (main.scrollTop = 0));
+    await expect.poll(async () => (await settledBox(cards.first())).width).toBe(first.width);
+    await page.screenshot({ path: testInfo.outputPath(`list-${device}.png`) });
+
+    await page.goBack();
+    await expect.poll(async () => Math.abs((await settledBox(seeAll)).y - before)).toBeLessThan(4);
+  });
+}
+
+test.describe('floating source button (#900)', () => {
+  test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true });
+
+  test(
+    'Given posters scrolled under the floating source button, Then it paints over their hearts',
+    { tag: '@webkit' },
+    async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
+      await serve(page);
+      await openDiscover(page);
+      // A rail's edge fade and a query container happen to hold the layers in on some engines and
+      // not on others (or with no fade to draw), so the cards are judged without them.
+      await page.addStyleTag({
+        content: '* { mask-image: none !important; container-type: normal !important; }',
+      });
+      const dock = page.locator('[data-discover-source] button').first();
+      const hearts = page.getByRole('button', { name: /^Save to library/ });
+      let covered = 0;
+      for (const heart of await hearts.all()) {
+        // Scroll the heart behind the button, then ask who is on top where they meet.
+        await heart.evaluate((element) => {
+          const main = document.querySelector('main')!;
+          const source = document.querySelector('[data-discover-source] button')!;
+          main.scrollTop +=
+            element.getBoundingClientRect().top - source.getBoundingClientRect().top;
+        });
+        const [a, b] = [await heart.boundingBox(), await dock.boundingBox()];
+        if (a === null || b === null) continue;
+        const x = (Math.max(a.x, b.x) + Math.min(a.x + a.width, b.x + b.width)) / 2;
+        const y = (Math.max(a.y, b.y) + Math.min(a.y + a.height, b.y + b.height)) / 2;
+        if (x < b.x || x > b.x + b.width || y < b.y || y > b.y + b.height) continue;
+        covered += 1;
+        expect(
+          await dock.evaluate(
+            (button, point) => button.contains(document.elementFromPoint(point.x, point.y)),
+            { x, y },
+          ),
+        ).toBe(true);
+        if (covered === 1) await page.screenshot({ path: testInfo.outputPath('dock.png') });
+      }
+      expect(covered).toBeGreaterThan(0);
+    },
+  );
+});

@@ -10975,11 +10975,6 @@ msgid "reader.transition.title"
 msgstr "Chapitre terminé"
 
 #. js-lingui-explicit-id
-#: app/features/reader/reader-labels.ts
-msgid "reader.view.showTapZones"
-msgstr "Afficher les zones tactiles"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
 msgid "readerSettings.auto"
 msgstr "Automatique"

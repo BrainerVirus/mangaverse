@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   saveAppSettings: vi.fn<(...args: never[]) => Promise<unknown>>(),
   writeReaderSettings: vi.fn<(...args: never[]) => Promise<void>>(),
   fetchProviderUiInfo: vi.fn<() => Promise<unknown>>(),
+  seedContentLanguages: vi.fn<(db: unknown, tags: readonly string[]) => Promise<void>>(),
   flushLocalDb: vi.fn<() => Promise<void>>(),
   invalidateProviderContentQueries: vi.fn<(...args: any[]) => any>(),
   hasDesktopBridge: vi.fn<() => boolean>(),
@@ -91,6 +92,11 @@ vi.mock('@/features/settings', async (importOriginal) => {
     writeReaderSettings: mocks.writeReaderSettings,
   };
 });
+
+vi.mock('@/data/settings-repository', () => ({
+  getAppSettings: () => Promise.resolve({ locale: 'system' }),
+  seedContentLanguages: mocks.seedContentLanguages,
+}));
 
 vi.mock('@/features/theme', async (importOriginal) => {
   const actual = await importOriginal<typeof ThemeModule>();
@@ -191,6 +197,24 @@ afterEach(() => {
 });
 
 describe('/onboarding route', () => {
+  it('Given a new profile, When setup opens, Then it starts with the device language alone', async () => {
+    renderRoute();
+    await waitFor(() => expect(mocks.captured?.state).toBeDefined());
+    expect(mocks.seedContentLanguages).toHaveBeenCalledWith(mocks.db, ['en']);
+  });
+
+  it('Given a finished profile, When setup opens, Then its chapter languages are left alone', async () => {
+    mocks.fetchOnboardingState.mockResolvedValue({
+      status: 'completed',
+      currentStep: 'ready',
+      completedSteps: ['welcome', 'appearance', 'reading', 'languages', 'sources', 'ready'],
+      completedAt: '2026-05-23T00:00:00.000Z',
+    });
+    renderRoute();
+    await waitFor(() => expect(screen.getByTestId('navigate')).toBeInTheDocument());
+    expect(mocks.seedContentLanguages).not.toHaveBeenCalled();
+  });
+
   it('passes resolved state and settings to the page with entry started', async () => {
     renderRoute();
     await waitFor(() => expect(mocks.captured?.state).toBeDefined());

@@ -5,7 +5,6 @@ import {
   showReaderControls,
   switchToSpanish,
   test,
-  throughViewSheet,
 } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
@@ -55,19 +54,7 @@ test('Given a phone width, the reader deck has 44px targets and one settings she
   const trigger = toolbar.getByRole('button', { name: 'Settings', exact: true });
   await trigger.focus();
   await page.keyboard.press('Enter');
-  // The gear opens the short View sheet: two rows, the second on to the full settings.
-  const view = page.getByRole('dialog', { name: 'View' });
-  await expect(view.locator('[data-slot="sheet-handle"]')).toBeVisible();
-  await expect(view.getByRole('button').and(page.locator(':not([aria-label])'))).toHaveText([
-    'Show tap zones',
-    'Settings',
-  ]);
-  await expect(view).toHaveCSS('opacity', '1');
-  expect((await settledBox(view)).height).toBeLessThan(200);
-  await page.screenshot({ path: testInfo.outputPath('compact-reader-view.png') });
-  await view.getByRole('button', { name: 'Settings', exact: true }).focus();
-  await page.keyboard.press('Enter');
-  await expect(view).toHaveCount(0);
+  // The gear opens the settings themselves, with no page or tap zone step before them.
   const dialog = page.getByRole('dialog', { name: 'Reader settings' });
   await expect(dialog.getByRole('radio', { name: 'This title' })).toBeFocused();
   await expect(dialog.getByRole('button', { name: 'Show tap zones' })).toHaveCount(0);
@@ -77,12 +64,6 @@ test('Given a phone width, the reader deck has 44px targets and one settings she
   await page.screenshot({ path: testInfo.outputPath('compact-reader-overflow.png') });
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(trigger).toBeFocused();
-  // It starts on the View sheet again, and closing that hands focus back too.
-  await page.keyboard.press('Enter');
-  await expect(view).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(view).toHaveCount(0);
   await expect(trigger).toBeFocused();
 });
 
@@ -131,7 +112,6 @@ test('Given Spanish at 393x852, When the quick settings open, Then the reading m
   const toolbar = page.getByRole('toolbar', { name: 'Controles del lector' });
   await expect(toolbar).toBeVisible();
   await toolbar.getByRole('button', { name: 'Ajustes', exact: true }).click();
-  await throughViewSheet(page);
   const sheet = page.getByRole('dialog', { name: 'Ajustes del lector' });
   await expect(sheet).toBeVisible();
   const modeGroup = sheet.getByRole('radiogroup', { name: 'Modo de lectura' });
@@ -150,3 +130,39 @@ test('Given Spanish at 393x852, When the quick settings open, Then the reading m
   }
   await page.screenshot({ path: testInfo.outputPath('spanish-reading-mode.png') });
 });
+
+for (const [device, viewport] of [
+  ['phone', { width: 393, height: 852 }],
+  ['tablet', { width: 834, height: 1112 }],
+  ['desktop', { width: 1440, height: 900 }],
+] as const) {
+  test(`Given a ${device}, When settings open on a light and a dark background, Then the sheet keeps the reader's colors (#892)`, async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+    await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
+    await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await showReaderControls(page);
+    const settings = page.getByRole('button', { name: 'Settings', exact: true });
+    await settings.click();
+    const dialog = page.getByRole('dialog', { name: 'Reader settings' });
+    const surface = dialog.locator('[data-sheet-surface="reader"]');
+    const background = () => surface.evaluate((el) => getComputedStyle(el).backgroundColor);
+    for (const name of ['Black', 'Stage', 'Graphite', 'Paper', 'White']) {
+      await dialog
+        .getByTestId('reader-background-swatches')
+        .getByText(name, { exact: true })
+        .click();
+      await expect(dialog.getByRole('radio', { name, exact: true })).toBeChecked();
+      // The stage fill, translucent or solid as the engine resolves the glass.
+      expect(await background()).toMatch(/^rgba?\(16, 16, 18/);
+    }
+    await dialog.getByRole('radio', { name: 'White', exact: true }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath(`settings-${device}-white.png`) });
+  });
+}

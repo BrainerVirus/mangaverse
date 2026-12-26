@@ -173,6 +173,7 @@ export const revokeSyncSessionByRef = /* @__PURE__ */ route('revokeSyncSessionBy
 export const rewriteCacheBlobKeys = /* @__PURE__ */ route('rewriteCacheBlobKeys');
 export const rollbackProviderMigration = /* @__PURE__ */ route('rollbackProviderMigration');
 export const runSyncPass = /* @__PURE__ */ route('runSyncPass');
+export const seedContentLanguages = /* @__PURE__ */ route('seedContentLanguages');
 export const setChapterCompleted = /* @__PURE__ */ route('setChapterCompleted');
 export const setDefaultProviderMapping = /* @__PURE__ */ route('setDefaultProviderMapping');
 export const setLibraryCategoryPinned = /* @__PURE__ */ route('setLibraryCategoryPinned');
@@ -362,6 +363,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'rewriteCacheBlobKeys',
   'rollbackProviderMigration',
   'runSyncPass',
+  'seedContentLanguages',
   'setChapterCompleted',
   'setDefaultProviderMapping',
   'setLibraryCategoryPinned',
