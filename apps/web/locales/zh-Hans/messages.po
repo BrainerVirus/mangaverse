@@ -1433,6 +1433,11 @@ msgstr "前往发现"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
+msgid "command.goHistory"
+msgstr "阅读历史"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
 msgid "command.goLibrary"
 msgstr "前往书库"
 
@@ -1440,6 +1445,16 @@ msgstr "前往书库"
 #: app/components/shell/CommandPalette.tsx
 msgid "command.goSearch"
 msgstr "前往搜索"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "command.incognitoDisable"
+msgstr "关闭无痕模式"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "command.incognitoEnable"
+msgstr "开启无痕模式"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: item.manga.canonicalTitle
@@ -6716,6 +6731,299 @@ msgid "feedback.undo"
 msgstr "撤销"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.back"
+msgstr "书架"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.bulkActions"
+msgstr "历史操作"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: item.chapterIndex
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.chapterFallback"
+msgstr "第 {0} 话"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.chapterUntitled"
+msgstr "章节"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.30d"
+msgstr "清除最近 30 天"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.7d"
+msgstr "清除最近 7 天"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.all"
+msgstr "清除所有历史…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.hour"
+msgstr "清除最近 1 小时"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.menuDescription"
+msgstr "按时间范围删除阅读历史条目。章节进度和书架不受影响。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.menuLabel"
+msgstr "清除阅读历史"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.today"
+msgstr "清除今天"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.trigger"
+msgstr "清除"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.cancel"
+msgstr "保留历史"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.confirm"
+msgstr "清除所有历史"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.description"
+msgstr "这将删除本地阅读历史中的所有条目。您的章节进度和书架条目将保持不变。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.pending"
+msgstr "正在清除…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.title"
+msgstr "清除所有阅读历史？"
+
+#. js-lingui-explicit-id
+#: app/routes/library_.history.lazy.tsx
+msgid "history.clearedAllSuccess"
+msgstr "已清除阅读历史。"
+
+#. js-lingui-explicit-id
+#: app/routes/library_.history.lazy.tsx
+msgid "history.clearedNoneSuccess"
+msgstr "该时间范围内没有匹配的历史条目。"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: result.deleted
+#: app/routes/library_.history.lazy.tsx
+msgid "history.clearedPeriodSuccess"
+msgstr "{0, plural, one {已清除 # 条历史记录。} other {已清除 # 条历史记录。}}"
+
+#. js-lingui-explicit-id
+#: app/routes/library_.history.lazy.tsx
+msgid "history.clearError"
+msgstr "无法清除阅读历史。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearSearch"
+msgstr "清除筛选"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearSelection"
+msgstr "清除选择"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.day.today"
+msgstr "今天"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.day.yesterday"
+msgstr "昨天"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: result.deleted
+#: app/routes/library_.history.lazy.tsx
+msgid "history.deletedSuccess"
+msgstr "{0, plural, one {已移除 # 条历史记录。} other {已移除 # 条历史记录。}}"
+
+#. js-lingui-explicit-id
+#: app/routes/library_.history.lazy.tsx
+msgid "history.deleteError"
+msgstr "无法移除阅读历史。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.deleteSelected"
+msgstr "删除所选"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.description"
+msgstr "您在此设备上读过的章节，按最新优先排列。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.doneSelecting"
+msgstr "完成"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.emptyDescription"
+msgstr "除非开启无痕模式，否则您打开的章节都会按时间顺序显示在这里。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.emptyFilteredDescription"
+msgstr "没有已读章节匹配该标题筛选。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.emptyFilteredTitle"
+msgstr "没有匹配的历史记录"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.emptyTitle"
+msgstr "暂无阅读历史"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.incognito.active"
+msgstr "已开启"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.incognito.activeDescription"
+msgstr "本次会话已暂停记录。您打开的章节不会更新阅读历史或进度。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.incognito.description"
+msgstr "在本次会话阅读时暂停记录阅读历史和章节进度。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.incognito.label"
+msgstr "无痕模式"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.loadErrorMessage"
+msgstr "本地阅读历史加载失败，请稍后重试。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.loadErrorTitle"
+msgstr "无法加载阅读历史"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.loadingMore"
+msgstr "正在加载…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.loadMore"
+msgstr "加载更多"
+
+#. Remove history entry accessible name; chapter title then manga title.
+#. js-lingui-explicit-id
+#. placeholder {0}: item.mangaTitle
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.row.deleteAria"
+msgstr "从历史中移除 {0} 的 {chapterLabel}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.row.resume"
+msgstr "继续阅读"
+
+#. Resume button accessible name; chapter title then manga title.
+#. js-lingui-explicit-id
+#. placeholder {0}: item.mangaTitle
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.row.resumeAria"
+msgstr "继续阅读 {0} 的 {chapterLabel}"
+
+#. Checkbox accessible name; manga title then chapter title.
+#. js-lingui-explicit-id
+#. placeholder {0}: item.mangaTitle
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.row.selectAria"
+msgstr "选择 {0}，{chapterLabel}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.searchAria"
+msgstr "按标题筛选阅读历史"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.searchPlaceholder"
+msgstr "按标题筛选…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.select"
+msgstr "选择"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectAll"
+msgstr "全选"
+
+#. Select-all checkbox accessible name with loaded entry count.
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectAllAria"
+msgstr "全选已加载的 {loadedCount} 条历史记录"
+
+#. Count of selected reading history entries.
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectedCount"
+msgstr "{selectedCount, plural, one {# 项已选} other {# 项已选}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectionActions"
+msgstr "已选历史操作"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectionToolbar"
+msgstr "历史选择"
+
+#. Loaded count out of total reading history entries.
+#. js-lingui-explicit-id
+#. placeholder {0}: items.length
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.showingCount"
+msgstr "显示 {0} / {total}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.title"
+msgstr "阅读历史"
+
+#. js-lingui-explicit-id
 #: app/features/invite-link/InvitePage.tsx
 msgid "invite.accept"
 msgstr "进入"
@@ -7165,6 +7473,7 @@ msgstr "已启用 {activeFilterCount} 项"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryPage.tsx
+#: app/features/library/components/ReadingHistoryPage.tsx
 msgid "library.activity"
 msgstr "活动"
 
@@ -7464,6 +7773,12 @@ msgstr "查找分类"
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.findCategoryPlaceholder"
 msgstr "查找分类…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.history"
+msgstr "历史"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -10472,6 +10787,21 @@ msgstr "取消"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.incognitoMode"
+msgstr "无痕模式"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.incognitoOff"
+msgstr "关"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.incognitoOn"
+msgstr "开"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.markPreviousRead"
 msgstr "将之前的章节标为已读"
 
@@ -10484,6 +10814,11 @@ msgstr "将章节标为已读"
 #: app/features/reader/reader-labels.ts
 msgid "reader.actions.markUnread"
 msgstr "将章节标为未读"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.privacyGroup"
+msgstr "隐私"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10696,6 +11031,11 @@ msgstr "此章节尚未保存在本地。请重新连接并重试。"
 #: app/features/reader/reader-labels.ts
 msgid "reader.gate.offline.title"
 msgstr "当前处于离线状态"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.incognito.active"
+msgstr "无痕"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10912,6 +11252,16 @@ msgstr "界面"
 #: app/features/reader/reader-labels.ts
 msgid "reader.shortcuts.group.navigation"
 msgstr "导航"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.status.incognitoDisabled"
+msgstr "无痕模式已关闭 — 正在记录阅读历史"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.status.incognitoEnabled"
+msgstr "无痕模式已开启 — 已暂停记录进度和历史"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

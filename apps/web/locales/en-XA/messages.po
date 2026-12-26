@@ -1433,12 +1433,27 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
+msgid "command.goHistory"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
 msgid "command.goLibrary"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
 msgid "command.goSearch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "command.incognitoDisable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "command.incognitoEnable"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -6716,6 +6731,299 @@ msgid "feedback.undo"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.back"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.bulkActions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: item.chapterIndex
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.chapterFallback"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.chapterUntitled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.30d"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.7d"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.all"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.hour"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.menuDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.menuLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.today"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.trigger"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.cancel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.confirm"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.pending"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/library_.history.lazy.tsx
+msgid "history.clearedAllSuccess"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/library_.history.lazy.tsx
+msgid "history.clearedNoneSuccess"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: result.deleted
+#: app/routes/library_.history.lazy.tsx
+msgid "history.clearedPeriodSuccess"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/library_.history.lazy.tsx
+msgid "history.clearError"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearSearch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearSelection"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.day.today"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.day.yesterday"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: result.deleted
+#: app/routes/library_.history.lazy.tsx
+msgid "history.deletedSuccess"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/library_.history.lazy.tsx
+msgid "history.deleteError"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.deleteSelected"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.doneSelecting"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.emptyDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.emptyFilteredDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.emptyFilteredTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.emptyTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.incognito.active"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.incognito.activeDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.incognito.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.incognito.label"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.loadErrorMessage"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.loadErrorTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.loadingMore"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.loadMore"
+msgstr ""
+
+#. Remove history entry accessible name; chapter title then manga title.
+#. js-lingui-explicit-id
+#. placeholder {0}: item.mangaTitle
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.row.deleteAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.row.resume"
+msgstr ""
+
+#. Resume button accessible name; chapter title then manga title.
+#. js-lingui-explicit-id
+#. placeholder {0}: item.mangaTitle
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.row.resumeAria"
+msgstr ""
+
+#. Checkbox accessible name; manga title then chapter title.
+#. js-lingui-explicit-id
+#. placeholder {0}: item.mangaTitle
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.row.selectAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.searchAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.searchPlaceholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.select"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectAll"
+msgstr ""
+
+#. Select-all checkbox accessible name with loaded entry count.
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectAllAria"
+msgstr ""
+
+#. Count of selected reading history entries.
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectedCount"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectionActions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectionToolbar"
+msgstr ""
+
+#. Loaded count out of total reading history entries.
+#. js-lingui-explicit-id
+#. placeholder {0}: items.length
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.showingCount"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.title"
+msgstr ""
+
+#. js-lingui-explicit-id
 #: app/features/invite-link/InvitePage.tsx
 msgid "invite.accept"
 msgstr ""
@@ -7165,6 +7473,7 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryPage.tsx
+#: app/features/library/components/ReadingHistoryPage.tsx
 msgid "library.activity"
 msgstr ""
 
@@ -7463,6 +7772,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.findCategoryPlaceholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.history"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10472,6 +10787,21 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.incognitoMode"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.incognitoOff"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.incognitoOn"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.markPreviousRead"
 msgstr ""
 
@@ -10483,6 +10813,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.actions.markUnread"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.privacyGroup"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10699,6 +11034,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.incognito.active"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.offline.and"
 msgstr ""
 
@@ -10911,6 +11251,16 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.shortcuts.group.navigation"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.status.incognitoDisabled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.status.incognitoEnabled"
 msgstr ""
 
 #. js-lingui-explicit-id

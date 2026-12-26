@@ -24,6 +24,7 @@ export * from './library.js';
 export * from './library-shelves.js';
 export * from './library-views.js';
 export * from './reading-recap.js';
+export * from './reading-history.js';
 export * from './release-channel.js';
 export * from './release-events.js';
 export * from './extension-install.js';

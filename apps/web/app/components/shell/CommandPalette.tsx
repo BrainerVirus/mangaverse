@@ -25,6 +25,7 @@ import {
   useReducedMotion,
 } from '@app/design-system/motion';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore';
+import { useIncognitoStore } from '@/stores/useIncognitoStore';
 import { useLayoutStore } from '@/stores/useLayoutStore';
 import { useShortcutsHelpStore } from '@/stores/useShortcutsHelpStore';
 import {
@@ -84,6 +85,7 @@ function FooterHint({ keys, label }: { readonly keys: readonly string[]; readonl
 const COMMAND_LABELS = {
   goDiscover: msg({ id: 'command.goDiscover', message: 'Go to Discover' }),
   goLibrary: msg({ id: 'command.goLibrary', message: 'Go to Library' }),
+  goHistory: msg({ id: 'command.goHistory', message: 'Reading history' }),
   goSearch: msg({ id: 'command.goSearch', message: 'Go to Search' }),
   settings: msg({ id: 'settings.hub', message: 'Settings' }),
   appSettings: msg({ id: 'settings.title', message: 'App settings' }),
@@ -98,6 +100,8 @@ const COMMAND_LABELS = {
   extensions: sourcesPlaceName(),
   toggleSidebar: msg({ id: 'nav.toggleSidebar', message: 'Toggle Sidebar' }),
   toggleTheme: msg({ id: 'command.toggleTheme', message: 'Toggle Theme' }),
+  incognitoEnable: msg({ id: 'command.incognitoEnable', message: 'Turn on Incognito mode' }),
+  incognitoDisable: msg({ id: 'command.incognitoDisable', message: 'Turn off Incognito mode' }),
   checkUpdates: msg({ id: 'palette.checkUpdates', message: 'Check for updates' }),
   checkingUpdates: msg({ id: 'palette.updatesRunning', message: 'Checking for updates…' }),
   shortcutsHelp: msg({ id: 'palette.shortcutsHelp', message: 'Keyboard shortcuts' }),
@@ -111,6 +115,8 @@ interface BuiltInCommandOptions {
 function useBuiltInCommands({ updatesRunning, onCheckUpdates }: BuiltInCommandOptions) {
   const navigate = useNavigate();
   const toggleSidebar = useLayoutStore((s) => s.toggleSidebar);
+  const incognito = useIncognitoStore((s) => s.enabled);
+  const toggleIncognito = useIncognitoStore((s) => s.toggle);
   const { theme, setTheme } = useTheme();
   const { i18n } = useLingui();
 
@@ -235,6 +241,20 @@ function useBuiltInCommands({ updatesRunning, onCheckUpdates }: BuiltInCommandOp
         handler: () => setTheme(theme === 'light' ? 'dark' : 'light'),
       },
       {
+        id: 'nav-history',
+        label: label(COMMAND_LABELS.goHistory),
+        section: 'App',
+        keywords: ['history', 'reading', 'recent', 'chronological', 'incognito'],
+        handler: () => navigate({ to: '/library/history' } as const),
+      },
+      {
+        id: 'toggle-incognito',
+        label: label(incognito ? COMMAND_LABELS.incognitoDisable : COMMAND_LABELS.incognitoEnable),
+        section: 'App',
+        keywords: ['incognito', 'private', 'history', 'pause', 'reading'],
+        handler: () => toggleIncognito(),
+      },
+      {
         id: 'check-updates',
         label: label(COMMAND_LABELS.checkUpdates),
         section: 'App',
@@ -257,7 +277,17 @@ function useBuiltInCommands({ updatesRunning, onCheckUpdates }: BuiltInCommandOp
     return () => {
       for (const command of commands) registry.unregister(command.id);
     };
-  }, [navigate, toggleSidebar, theme, setTheme, i18n, updatesRunning, onCheckUpdates]);
+  }, [
+    navigate,
+    toggleSidebar,
+    incognito,
+    toggleIncognito,
+    theme,
+    setTheme,
+    i18n,
+    updatesRunning,
+    onCheckUpdates,
+  ]);
 }
 
 function PaletteCommandRow({ command }: { readonly command: PaletteCommand }) {

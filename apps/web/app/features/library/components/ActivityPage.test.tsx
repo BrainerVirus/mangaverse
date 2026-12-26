@@ -254,6 +254,14 @@ describe('ActivityPage states', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetryRecap).toHaveBeenCalledTimes(1);
   });
+
+  it('links to Reading history when onOpenHistory is provided', async () => {
+    const user = userEvent.setup();
+    const onOpenHistory = vi.fn<() => void>();
+    setup({ onOpenHistory });
+    await user.click(screen.getByRole('button', { name: 'History' }));
+    expect(onOpenHistory).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('ActivityPage Spanish probe', () => {

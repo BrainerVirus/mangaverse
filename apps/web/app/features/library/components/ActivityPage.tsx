@@ -1,6 +1,6 @@
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { Sparkles, ShieldCheck } from 'lucide-react';
+import { History, Sparkles, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
   Badge,
@@ -35,18 +35,28 @@ export interface ActivityPageProps {
   readonly recap: ReadingRecapStats | undefined;
   readonly recapStatus: ActivityRecapStatus;
   readonly onRetryRecap?: () => void;
+  readonly onOpenHistory?: () => void;
   readonly onBack: () => void;
 }
 
 function ActivityFrame({
   children,
+  onOpenHistory,
   onBack,
 }: {
   readonly children: ReactNode;
+  readonly onOpenHistory?: (() => void) | undefined;
   readonly onBack: () => void;
 }) {
   const { t } = useLingui();
   const title = t({ id: 'activity.title', message: 'Activity' });
+  const actions =
+    onOpenHistory === undefined ? undefined : (
+      <Button type="button" variant="outline" size="sm" onClick={onOpenHistory}>
+        <History aria-hidden />
+        {t({ id: 'library.history', message: 'History' })}
+      </Button>
+    );
   return (
     <PageContainer variant="read">
       <section aria-label={title} className="flex flex-col gap-6">
@@ -60,6 +70,7 @@ function ActivityFrame({
             label: t({ id: 'activity.back', message: 'Library' }),
             onClick: onBack,
           }}
+          {...(actions === undefined ? {} : { actions })}
         />
         {children}
       </section>
@@ -353,19 +364,20 @@ export function ActivityPage({
   recap,
   recapStatus,
   onRetryRecap,
+  onOpenHistory,
   onBack,
 }: ActivityPageProps) {
   const { t } = useLingui();
   if (settingsLoading) {
     return (
-      <ActivityFrame onBack={onBack}>
+      <ActivityFrame onOpenHistory={onOpenHistory} onBack={onBack}>
         <LoadingState type="sections" count={2} />
       </ActivityFrame>
     );
   }
   if (settingsError) {
     return (
-      <ActivityFrame onBack={onBack}>
+      <ActivityFrame onOpenHistory={onOpenHistory} onBack={onBack}>
         <ErrorState
           title={t({
             id: 'activity.settingsErrorTitle',
@@ -382,13 +394,13 @@ export function ActivityPage({
   }
   if (!enabled) {
     return (
-      <ActivityFrame onBack={onBack}>
+      <ActivityFrame onOpenHistory={onOpenHistory} onBack={onBack}>
         <OptInCard toggling={toggling} onSetEnabled={onSetEnabled} />
       </ActivityFrame>
     );
   }
   return (
-    <ActivityFrame onBack={onBack}>
+    <ActivityFrame onOpenHistory={onOpenHistory} onBack={onBack}>
       <EnabledRecap
         period={period}
         onPeriodChange={onPeriodChange}

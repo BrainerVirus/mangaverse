@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { LIBRARY_PAGE_MAX, validateLibraryShelfPredicate } from '@app/shared';
+import {
+  LIBRARY_PAGE_MAX,
+  READING_HISTORY_CLEAR_PERIODS,
+  validateLibraryShelfPredicate,
+} from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 import type { ProcedureName } from '../procedure-names.js';
 import * as sources from '../procedure-sources.js';
@@ -665,10 +669,36 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   listChapterReadStates: z.tuple([]),
   listChapterReadStatesForManga: z.tuple([id]),
   appendReadingHistory: z.tuple([
-    z.object({ mangaId: id, chapterId: id, providerMappingId: id.optional() }),
+    z.object({
+      mangaId: id,
+      chapterId: id,
+      providerMappingId: id.optional(),
+      readAt: text.optional(),
+    }),
   ]),
   listRecentReadingHistory: z.tuple([count]),
   listReadingHistory: z.tuple([]),
+  queryReadingHistory: z.union([
+    z.tuple([]),
+    z.tuple([
+      z
+        .object({
+          query: text.optional(),
+          timeZone: text.optional(),
+          limit: count.optional(),
+          offset: count.optional(),
+        })
+        .optional(),
+    ]),
+  ]),
+  deleteReadingHistoryEntries: z.tuple([ids]),
+  clearReadingHistory: z.tuple([
+    z.object({
+      period: z.enum(READING_HISTORY_CLEAR_PERIODS),
+      timeZone: text.optional(),
+      now: text.optional(),
+    }),
+  ]),
 
   // search history
   appendSearchHistory: z.tuple([z.object({ query: text, providerId: text.optional() })]),

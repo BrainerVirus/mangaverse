@@ -311,6 +311,8 @@ describe('/library route branches', () => {
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/extensions' });
     (props.onOpenActivity as () => void)();
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library/activity' });
+    (props.onOpenHistory as () => void)();
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library/history' });
     expect(props.onRetry).toBeUndefined();
   });
 

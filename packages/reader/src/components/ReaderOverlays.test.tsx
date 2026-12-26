@@ -142,6 +142,38 @@ describe('ReaderOverlays (Split Plates)', () => {
     expect(screen.getByRole('button', { name: 'More reader controls' })).toBeInTheDocument();
   });
 
+  it('Given Incognito controls, Then chrome shows the Incognito badge when active and chapter actions toggle it', async () => {
+    const user = userEvent.setup();
+    const onToggleIncognito = vi.fn<() => void>();
+    const onChapterActionsOpenChange = vi.fn<(open: boolean) => void>();
+    const { rerender } = render(
+      overlays({
+        chapterActionsOpen: true,
+        incognito: false,
+        onToggleIncognito,
+        onChapterActionsOpenChange,
+      }),
+    );
+
+    expect(screen.queryByTestId('reader-incognito-metadata')).toBeNull();
+    const toggle = screen.getByTestId('reader-incognito-toggle');
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await user.click(toggle);
+    expect(onToggleIncognito).toHaveBeenCalledTimes(1);
+    expect(onChapterActionsOpenChange).toHaveBeenCalledWith(false);
+
+    rerender(
+      overlays({
+        chapterActionsOpen: true,
+        incognito: true,
+        onToggleIncognito,
+        onChapterActionsOpenChange,
+      }),
+    );
+    expect(screen.getByTestId('reader-incognito-metadata')).toHaveTextContent('Incognito');
+    expect(screen.getByTestId('reader-incognito-toggle')).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('Given the end of a chapter with a next one, Then the card shows the eyebrow, next title, meta, a white primary and two outlined actions', () => {
     render(
       overlays({

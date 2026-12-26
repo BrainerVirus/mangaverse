@@ -114,6 +114,8 @@ export interface ReaderScreenLabels
   readonly markedUnread: string;
   readonly previousMarkedRead: string;
   readonly updateReadStateFailed: string;
+  readonly incognitoEnabled: string;
+  readonly incognitoDisabled: string;
   readonly pagedDirectionRtl: string;
   readonly pagedDirectionLtr: string;
   readonly layoutStartsPaged: (direction: string) => string;
@@ -155,6 +157,8 @@ export const DEFAULT_READER_SCREEN_LABELS: ReaderScreenLabels = {
   markedUnread: 'Chapter marked unread',
   previousMarkedRead: 'Previous chapters marked read',
   updateReadStateFailed: 'Could not update read state. Try again.',
+  incognitoEnabled: 'Incognito on — progress and history paused',
+  incognitoDisabled: 'Incognito off — recording reading history',
   pagedDirectionRtl: 'right to left',
   pagedDirectionLtr: 'left to right',
   layoutStartsPaged: (direction) =>
@@ -384,6 +388,9 @@ export interface ReaderScreenProps {
   /** Persists the current chapter's read/unread state; resolves once durable. */
   onMarkRead?: ((completed: boolean) => void | Promise<void>) | undefined;
   onMarkPreviousRead?: (() => void | Promise<void>) | undefined;
+  /** Session-only private reading mode (pauses progress and history writes). */
+  incognito?: boolean | undefined;
+  onToggleIncognito?: (() => void) | undefined;
   /** A page's natural size once its image decodes, from the paged layer or the strip. */
   onPageMeasured?: ((measurement: ReaderPageMeasurement) => void) | undefined;
   /** Called once near the end of a chapter (~75%) so the host can warm N+1. */
@@ -543,6 +550,8 @@ function ReaderReadyView({
   onNextChapter,
   onMarkRead,
   onMarkPreviousRead,
+  incognito = false,
+  onToggleIncognito,
   onPageMeasured,
   onWarmNextChapter,
   renderChapterPicker,
@@ -790,11 +799,32 @@ function ReaderReadyView({
         nextChapter={data.nextChapter}
         onMarkRead={onMarkRead === undefined ? undefined : handleMarkRead}
         onMarkPreviousRead={onMarkPreviousRead === undefined ? undefined : handleMarkPreviousRead}
+        incognito={incognito}
+        onToggleIncognito={createIncognitoToggleHandler(
+          incognito,
+          onToggleIncognito,
+          showStatus,
+          copy,
+        )}
         labels={copy}
       />
       {chapterPicker.element}
     </>
   );
+}
+
+/** Wraps the host's Incognito toggle with a quiet reader status announcement. */
+function createIncognitoToggleHandler(
+  incognito: boolean,
+  onToggleIncognito: (() => void) | undefined,
+  showStatus: (message: string, options?: ReaderStatusShowOptions) => void,
+  copy: Pick<ReaderScreenLabels, 'incognitoEnabled' | 'incognitoDisabled'>,
+): (() => void) | undefined {
+  if (onToggleIncognito === undefined) return undefined;
+  return () => {
+    onToggleIncognito();
+    showStatus(incognito ? copy.incognitoDisabled : copy.incognitoEnabled);
+  };
 }
 
 /** Marks chapters read or unread and says how it went. */

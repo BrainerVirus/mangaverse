@@ -22,6 +22,7 @@ import themeStatusStyleMigrationSql from '@app/db/migrations/0018_theme_status_s
 import chapterPageRefererMigrationSql from '@app/db/migrations/0019_chapter_page_referer.sql?raw';
 import mangaChapterSelectionMigrationSql from '@app/db/migrations/0020_manga_chapter_selection.sql?raw';
 import mappingAvailableLanguagesMigrationSql from '@app/db/migrations/0021_mapping_available_languages.sql?raw';
+import readingHistoryIndexesMigrationSql from '@app/db/migrations/0022_reading_history_indexes.sql?raw';
 import migrationJournal from '@app/db/migrations/meta/_journal.json';
 
 const INITIAL_MIGRATION_HASH = '975ad6e194cffda2f81ec7effd5535768834630dc7df0145821e717bb5b624ea';
@@ -65,6 +66,8 @@ const MANGA_CHAPTER_SELECTION_MIGRATION_HASH =
   'dc35a5181237e13f452091bc8d1df6f5f1a597733af5f46876c5b28ba783e2f7';
 const MAPPING_AVAILABLE_LANGUAGES_MIGRATION_HASH =
   'a661af028f04b9ea67c94ba1c58f42d43bd9fd2b1716107cb12b47ff0e398218';
+const READING_HISTORY_INDEXES_MIGRATION_HASH =
+  '9b2dec8249d778668379df0e2e1cb2220e35d1490093354d3ade9be6f5218af4';
 
 export const BUNDLED_MIGRATIONS: {
   readonly journal: BundledMigrationJournal;
@@ -165,6 +168,11 @@ export const BUNDLED_MIGRATIONS: {
       tag: '0021_mapping_available_languages',
       sql: mappingAvailableLanguagesMigrationSql,
       hash: MAPPING_AVAILABLE_LANGUAGES_MIGRATION_HASH,
+    },
+    {
+      tag: '0022_reading_history_indexes',
+      sql: readingHistoryIndexesMigrationSql,
+      hash: READING_HISTORY_INDEXES_MIGRATION_HASH,
     },
   ],
 };

@@ -419,6 +419,7 @@ function LibraryRouteContent({
         onViewStateChange={updateViewState}
         onOpenManga={openManga}
         onOpenUpdates={() => void navigate({ to: '/library/updates' })}
+        onOpenHistory={() => void navigate({ to: '/library/history' })}
         onOpenActivity={() => void navigate({ to: '/library/activity' })}
         onCardAction={(manga, action, entry) => cardActions.runAction(manga, action, entry)}
         onOpenChapter={openChapter}

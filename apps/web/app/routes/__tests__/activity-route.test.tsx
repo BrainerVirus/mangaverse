@@ -216,6 +216,9 @@ describe('/library/activity route', () => {
     );
     expect(screen.getByText('8')).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: 'History' }));
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library/history' });
+
     await user.click(screen.getByRole('button', { name: 'Library' }));
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library' });
   });

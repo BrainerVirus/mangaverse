@@ -32,6 +32,7 @@ export const changeReaderSettings = /* @__PURE__ */ route('changeReaderSettings'
 export const clearAllCacheEntries = /* @__PURE__ */ route('clearAllCacheEntries');
 export const clearExtensionLogs = /* @__PURE__ */ route('clearExtensionLogs');
 export const clearIdentityMergeMetadata = /* @__PURE__ */ route('clearIdentityMergeMetadata');
+export const clearReadingHistory = /* @__PURE__ */ route('clearReadingHistory');
 export const clearReleaseBaselinesForManga = /* @__PURE__ */ route('clearReleaseBaselinesForManga');
 export const clearReleaseBaselinesForMapping = /* @__PURE__ */ route(
   'clearReleaseBaselinesForMapping',
@@ -53,6 +54,7 @@ export const deleteCacheEntry = /* @__PURE__ */ route('deleteCacheEntry');
 export const deleteInstalledExtension = /* @__PURE__ */ route('deleteInstalledExtension');
 export const deleteLibraryCategory = /* @__PURE__ */ route('deleteLibraryCategory');
 export const deleteLibraryView = /* @__PURE__ */ route('deleteLibraryView');
+export const deleteReadingHistoryEntries = /* @__PURE__ */ route('deleteReadingHistoryEntries');
 export const deleteSyncData = /* @__PURE__ */ route('deleteSyncData');
 export const deleteThemeDefinition = /* @__PURE__ */ route('deleteThemeDefinition');
 export const dismissReleaseEvent = /* @__PURE__ */ route('dismissReleaseEvent');
@@ -144,6 +146,7 @@ export const previewMergeMangaIdentities = /* @__PURE__ */ route('previewMergeMa
 export const previewProviderMigration = /* @__PURE__ */ route('previewProviderMigration');
 export const previewUnmergeProviderMapping = /* @__PURE__ */ route('previewUnmergeProviderMapping');
 export const pruneReleaseEvents = /* @__PURE__ */ route('pruneReleaseEvents');
+export const queryReadingHistory = /* @__PURE__ */ route('queryReadingHistory');
 export const readSyncGatewayAccess = /* @__PURE__ */ route('readSyncGatewayAccess');
 export const recomputeLibraryUnreadCounts = /* @__PURE__ */ route('recomputeLibraryUnreadCounts');
 export const recordMigrationHistory = /* @__PURE__ */ route('recordMigrationHistory');
@@ -236,6 +239,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'clearAllCacheEntries',
   'clearExtensionLogs',
   'clearIdentityMergeMetadata',
+  'clearReadingHistory',
   'clearReleaseBaselinesForManga',
   'clearReleaseBaselinesForMapping',
   'clearSearchHistory',
@@ -253,6 +257,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'deleteInstalledExtension',
   'deleteLibraryCategory',
   'deleteLibraryView',
+  'deleteReadingHistoryEntries',
   'deleteSyncData',
   'deleteThemeDefinition',
   'dismissReleaseEvent',
@@ -340,6 +345,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'previewProviderMigration',
   'previewUnmergeProviderMapping',
   'pruneReleaseEvents',
+  'queryReadingHistory',
   'readSyncGatewayAccess',
   'recomputeLibraryUnreadCounts',
   'recordMigrationHistory',
