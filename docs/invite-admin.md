@@ -72,6 +72,10 @@ The token is the only credential, so there is no owner check.
   opened again.
 - The link stops working at the account's first sign-in, however that happened: after that it would
   be a second way into somebody's account.
+- Both the web broker (`/api/auth/invite`, `/api/auth/redeem`) and `/accounts/invite` enforce a
+  bounded per-IP and global token-bucket rate limit (salted SHA-256 client key; no raw IP is stored
+  or logged). Rapid bursts receive `429` with `Retry-After` before calling the Edge Function or
+  database.
 
 ### CLI: `scripts/sync/manage-invites.mjs`
 

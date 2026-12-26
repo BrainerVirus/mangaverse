@@ -49,6 +49,143 @@ function inviteLinks(
   });
 }
 
+export interface AccountsHandlerDeps extends InviteAdminHandlerDeps {
+  /** Overrides the isolate's default per-IP/global invite rate limiter (tests). */
+  readonly inviteRateLimiter?: InviteRateLimiter | undefined;
+}
+
+interface InviteRateLimitDecision {
+  readonly allowed: boolean;
+  readonly retryAfterSeconds: number;
+}
+
+interface InviteRateLimiter {
+  take(request: Request): Promise<InviteRateLimitDecision>;
+}
+
+interface InviteRateLimitOptions {
+  readonly maxRequests?: number;
+  readonly globalMaxRequests?: number;
+  readonly windowMs?: number;
+  readonly maxEntries?: number;
+  readonly now?: () => number;
+}
+
+interface Bucket {
+  tokens: number;
+  updatedAt: number;
+}
+
+const DEFAULT_INVITE_MAX_REQUESTS = 20;
+const DEFAULT_INVITE_GLOBAL_MAX_REQUESTS = 100;
+const DEFAULT_INVITE_WINDOW_MS = 60_000;
+const DEFAULT_INVITE_MAX_ENTRIES = 2_048;
+
+function clientAddress(request: Request): string {
+  for (const name of [
+    'cf-connecting-ip',
+    'x-vercel-forwarded-for',
+    'x-real-ip',
+    'x-forwarded-for',
+  ]) {
+    const value = request.headers.get(name);
+    if (value !== null) {
+      const first = value.split(',')[0]?.trim().toLowerCase();
+      if (first) return first;
+    }
+  }
+  return 'unknown';
+}
+
+function previewBucket(
+  existing: Bucket | undefined,
+  capacity: number,
+  windowMs: number,
+  nowMs: number,
+): { readonly ok: boolean; readonly retryAfterSeconds: number; readonly next: Bucket } {
+  const refillPerMs = capacity / windowMs;
+  const bucket = existing ?? { tokens: capacity, updatedAt: nowMs };
+  const elapsed = Math.max(0, nowMs - bucket.updatedAt);
+  const tokens = Math.min(capacity, bucket.tokens + elapsed * refillPerMs);
+  if (tokens >= 1) {
+    return { ok: true, retryAfterSeconds: 0, next: { tokens: tokens - 1, updatedAt: nowMs } };
+  }
+  const waitMs = Math.ceil((1 - tokens) / refillPerMs);
+  return {
+    ok: false,
+    retryAfterSeconds: Math.max(1, Math.ceil(waitMs / 1000)),
+    next: { tokens, updatedAt: nowMs },
+  };
+}
+
+/**
+ * Bounded per-client + global token bucket for `POST /accounts/invite`. Client addresses are
+ * hashed with an isolate-local random salt so raw IPs are never stored in memory or logged.
+ */
+export function createInviteRateLimiter(options: InviteRateLimitOptions = {}): InviteRateLimiter {
+  const maxRequests = Math.max(1, options.maxRequests ?? DEFAULT_INVITE_MAX_REQUESTS);
+  const globalMaxRequests = Math.max(
+    maxRequests,
+    options.globalMaxRequests ?? DEFAULT_INVITE_GLOBAL_MAX_REQUESTS,
+  );
+  const windowMs = Math.max(1_000, options.windowMs ?? DEFAULT_INVITE_WINDOW_MS);
+  const maxEntries = Math.max(1, options.maxEntries ?? DEFAULT_INVITE_MAX_ENTRIES);
+  const now = options.now ?? (() => Date.now());
+  const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+  const encoder = new TextEncoder();
+  const clients = new Map<string, Bucket>();
+  let globalBucket: Bucket | undefined;
+
+  async function clientKey(request: Request): Promise<string> {
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      encoder.encode(`${salt}:${clientAddress(request)}`),
+    );
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
+      '',
+    );
+  }
+
+  function prune(nowMs: number): void {
+    if (clients.size < maxEntries) return;
+    for (const [key, entry] of clients) {
+      if (nowMs - entry.updatedAt >= windowMs) clients.delete(key);
+    }
+    while (clients.size >= maxEntries) {
+      const oldest = clients.keys().next().value;
+      if (oldest === undefined) break;
+      clients.delete(oldest);
+    }
+  }
+
+  return {
+    async take(request) {
+      const key = await clientKey(request);
+      const nowMs = now();
+      const clientDecision = previewBucket(clients.get(key), maxRequests, windowMs, nowMs);
+      if (!clientDecision.ok) {
+        clients.delete(key);
+        clients.set(key, clientDecision.next);
+        return { allowed: false, retryAfterSeconds: clientDecision.retryAfterSeconds };
+      }
+      const globalDecision = previewBucket(globalBucket, globalMaxRequests, windowMs, nowMs);
+      if (!globalDecision.ok) {
+        globalBucket = globalDecision.next;
+        return { allowed: false, retryAfterSeconds: globalDecision.retryAfterSeconds };
+      }
+      if (!clients.has(key)) prune(nowMs);
+      clients.delete(key);
+      clients.set(key, clientDecision.next);
+      globalBucket = globalDecision.next;
+      return { allowed: true, retryAfterSeconds: 0 };
+    },
+  };
+}
+
+const defaultInviteRateLimiter = createInviteRateLimiter();
+
 /**
  * `POST /accounts/invite` with `{ action: 'peek' | 'redeem', token }`. The link's token is the
  * only credential. Every link that opens nothing gets the same `{ status: 'gone' }`.
@@ -56,8 +193,15 @@ function inviteLinks(
 async function handleInviteLinkRequest(
   request: Request,
   links: Links | undefined,
+  rateLimiter: InviteRateLimiter,
 ): Promise<Response> {
   if (request.method !== 'POST' || links === undefined) return notFound();
+  const limit = await rateLimiter.take(request);
+  if (!limit.allowed) {
+    const response = json(429, { error: 'rate_limited' });
+    response.headers.set('Retry-After', String(limit.retryAfterSeconds));
+    return response;
+  }
   const body = await readJsonBody(request);
   if (body === null || typeof body.token !== 'string')
     return json(400, { error: 'invalid_request' });
@@ -98,7 +242,7 @@ function allowedOrigin(request: Request, siteUrl: string | undefined): string | 
 export async function handleAccountsRequest(
   request: Request,
   env: AccountsEnv,
-  deps: InviteAdminHandlerDeps,
+  deps: AccountsHandlerDeps,
 ): Promise<Response> {
   const origin = allowedOrigin(request, env.SITE_URL);
   if (request.method === 'OPTIONS' && origin !== null) {
@@ -120,7 +264,11 @@ export async function handleAccountsRequest(
   ]);
   const links = inviteLinks(env, serviceKey, deps.fetchImpl);
   if (new URL(request.url).pathname.endsWith('/accounts/invite'))
-    return handleInviteLinkRequest(request, links);
+    return handleInviteLinkRequest(
+      request,
+      links,
+      deps.inviteRateLimiter ?? defaultInviteRateLimiter,
+    );
   const response = await handleInviteAdminRequest(
     request,
     { ...env, SUPABASE_ANON_KEY: anonKey, SUPABASE_SERVICE_ROLE_KEY: serviceKey },

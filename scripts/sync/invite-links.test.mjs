@@ -7,7 +7,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 
-import { handleAccountsRequest } from "../../supabase/functions/accounts/handler.ts";
+import {
+  createInviteRateLimiter,
+  handleAccountsRequest,
+} from "../../supabase/functions/accounts/handler.ts";
 import {
   ANON_KEY,
   API,
@@ -24,14 +27,21 @@ import { runCli } from "./manage-invites.mjs";
 const SITE = "https://reader.example.test";
 const GUEST = "guest@example.test";
 
-async function call(backend, path, body, { token, env = {} } = {}) {
+async function call(
+  backend,
+  path,
+  body,
+  { token, env = {}, headers = {}, inviteRateLimiter } = {},
+) {
   const logs = [];
+  const limiter = inviteRateLimiter ?? (backend.inviteRateLimiter ??= createInviteRateLimiter());
   const response = await handleAccountsRequest(
     new Request(`https://proj.supabase.co/functions/v1${path}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
       },
       body: JSON.stringify(body),
     }),
@@ -49,9 +59,15 @@ async function call(backend, path, body, { token, env = {} } = {}) {
       fetchImpl: backend.fetchImpl,
       log: (line) => logs.push(line),
       randomSecret: () => RANDOM_SECRET,
+      inviteRateLimiter: limiter,
     },
   );
-  return { status: response.status, body: await response.json(), logs: logs.join("\n") };
+  return {
+    status: response.status,
+    headers: response.headers,
+    body: await response.json(),
+    logs: logs.join("\n"),
+  };
 }
 
 const owner = (backend, body, env) =>
@@ -194,4 +210,85 @@ test("the CLI prints a link only when asked", async () => {
   };
   assert.doesNotMatch(await run("invite", "--email", GUEST), /\/invite#/);
   assert.match(await run("resend", "--email", GUEST, "--show-link"), /\/invite#[\w-]{43}/);
+});
+
+test("the public invite lookup rate-limits rapid bursts with 429 and Retry-After without logging IPs", async () => {
+  const backend = fakeBackend();
+  const token = tokenOf(await owner(backend, { action: "invite", email: GUEST }));
+  let clock = 1_700_000_000_000;
+  const inviteRateLimiter = createInviteRateLimiter({ now: () => clock });
+  const ip = "203.0.113.42";
+  backend.requests.length = 0;
+
+  let accepted = 0;
+  let limited = 0;
+  for (let i = 0; i < 120; i += 1) {
+    const reply = await call(
+      backend,
+      "/accounts/invite",
+      { action: "peek", token },
+      { headers: { "cf-connecting-ip": ip }, inviteRateLimiter },
+    );
+    assert.equal(reply.logs.includes(ip), false, "raw IP is never logged");
+    assert.equal(JSON.stringify(reply.body).includes(ip), false, "raw IP is never returned");
+    if (reply.status === 200) {
+      accepted += 1;
+    } else {
+      assert.equal(reply.status, 429);
+      assert.deepEqual(reply.body, { error: "rate_limited" });
+      assert.equal(reply.headers.get("cache-control"), "no-store");
+      const retryAfter = Number(reply.headers.get("retry-after"));
+      assert.ok(Number.isInteger(retryAfter) && retryAfter >= 1);
+      limited += 1;
+    }
+  }
+  assert.equal(accepted, 20);
+  assert.equal(limited, 100);
+  // Only the 20 accepted requests touched the database / GoTrue (2 upstream calls each).
+  assert.equal(backend.requests.length, 40);
+
+  // Another client IP is unaffected by the first IP's burst.
+  const other = await call(
+    backend,
+    "/accounts/invite",
+    { action: "peek", token },
+    { headers: { "cf-connecting-ip": "198.51.100.7" }, inviteRateLimiter },
+  );
+  assert.equal(other.status, 200);
+
+  // Refills after advancing the clock.
+  clock += 5_000;
+  const resumed = await call(
+    backend,
+    "/accounts/invite",
+    { action: "peek", token },
+    { headers: { "cf-connecting-ip": ip }, inviteRateLimiter },
+  );
+  assert.equal(resumed.status, 200);
+
+  // Global per-isolate ceiling caps distributed/spoofed IP floods too.
+  let globalClock = 1_700_000_000_000;
+  const globalLimiter = createInviteRateLimiter({
+    maxRequests: 5,
+    globalMaxRequests: 12,
+    maxEntries: 8,
+    now: () => globalClock,
+  });
+  let globalOk = 0;
+  let global429 = 0;
+  for (let i = 0; i < 30; i += 1) {
+    const reply = await call(
+      backend,
+      "/accounts/invite",
+      { action: "peek", token },
+      { headers: { "x-forwarded-for": `198.51.100.${i + 1}` }, inviteRateLimiter: globalLimiter },
+    );
+    if (reply.status === 200) globalOk += 1;
+    else {
+      assert.equal(reply.status, 429);
+      global429 += 1;
+    }
+  }
+  assert.equal(globalOk, 12);
+  assert.equal(global429, 18);
 });
