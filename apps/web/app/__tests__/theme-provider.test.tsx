@@ -803,4 +803,120 @@ describe('ThemeProvider stored settings', () => {
       expect(mocks.applyThemeToRoot).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('OS light/dark switch reactivity', () => {
+    it('Given appearance is system, When the device switches between light and dark, Then theme consumers and root styles redraw immediately', async () => {
+      let darkMatches = false;
+      const listeners = new Set<() => void>();
+      const originalMatchMedia = window.matchMedia;
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: vi.fn<(query: string) => MediaQueryList>(
+          (query: string) =>
+            ({
+              matches: query === '(prefers-color-scheme: dark)' ? darkMatches : false,
+              media: query,
+              onchange: null,
+              addEventListener: (_event: string, listener: () => void) => {
+                listeners.add(listener);
+              },
+              removeEventListener: (_event: string, listener: () => void) => {
+                listeners.delete(listener);
+              },
+              addListener: () => undefined,
+              removeListener: () => undefined,
+              dispatchEvent: () => true,
+            }) as unknown as MediaQueryList,
+        ),
+      });
+
+      const localContainer = document.createElement('div');
+      document.body.appendChild(localContainer);
+      const localRoot = createRoot(localContainer);
+
+      try {
+        function Probe() {
+          const { theme, settings, setThemeSettings } = useTheme();
+          return (
+            <div>
+              <output data-testid="mode">{theme}</output>
+              <button
+                type="button"
+                data-testid="set-system"
+                onClick={() =>
+                  setThemeSettings({ ...settings, themeId: 'hanko-pop', appearance: 'system' })
+                }
+              >
+                System
+              </button>
+              <button
+                type="button"
+                data-testid="set-light"
+                onClick={() =>
+                  setThemeSettings({
+                    ...settings,
+                    themeId: 'hanko-pop',
+                    appearance: 'light',
+                    dark: false,
+                  })
+                }
+              >
+                Light
+              </button>
+            </div>
+          );
+        }
+
+        await act(async () => {
+          localRoot.render(
+            <ThemeProvider>
+              <Probe />
+            </ThemeProvider>,
+          );
+        });
+        await act(async () => {
+          localContainer.querySelector<HTMLButtonElement>('[data-testid="set-system"]')?.click();
+        });
+        expect(localContainer.querySelector('[data-testid="mode"]')?.textContent).toBe('light');
+        expect(document.documentElement.classList.contains('light')).toBe(true);
+
+        // Device switches to dark mode.
+        await act(async () => {
+          darkMatches = true;
+          for (const listener of listeners) listener();
+        });
+        expect(localContainer.querySelector('[data-testid="mode"]')?.textContent).toBe('dark');
+        expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+        // Device switches back to light mode.
+        await act(async () => {
+          darkMatches = false;
+          for (const listener of listeners) listener();
+        });
+        expect(localContainer.querySelector('[data-testid="mode"]')?.textContent).toBe('light');
+        expect(document.documentElement.classList.contains('light')).toBe(true);
+
+        // With an explicit light appearance, an OS switch does not flip the consumer.
+        await act(async () => {
+          localContainer.querySelector<HTMLButtonElement>('[data-testid="set-light"]')?.click();
+        });
+        await act(async () => {
+          darkMatches = true;
+          for (const listener of listeners) listener();
+        });
+        expect(localContainer.querySelector('[data-testid="mode"]')?.textContent).toBe('light');
+      } finally {
+        act(() => {
+          localRoot.unmount();
+        });
+        localContainer.remove();
+        Object.defineProperty(window, 'matchMedia', {
+          configurable: true,
+          writable: true,
+          value: originalMatchMedia,
+        });
+      }
+    });
+  });
 });

@@ -34,6 +34,7 @@ import {
   anyActionPending,
   buildMigrationHandoff,
   chapterHydrationQueryKey,
+  chapterLanguageOptions,
   canHydrateChapters,
   canLoadRelated,
   categoriesChangeHandler,
@@ -53,6 +54,7 @@ import {
   runCoverAction,
   runProviderAction,
   sourceLoadError,
+  withProviderChapterLanguages,
 } from '../manga-detail-route-helpers.js';
 
 const MANGA_ID = toMangaId('manga-1');
@@ -772,5 +774,63 @@ describe('detail content selection', () => {
       languages: ['und'],
       available: ['en', 'ja', 'und'],
     });
+  });
+
+  it('Given cached und chapters from a single-language source, Then they resolve to its language while multi-language und rows stay unknown (#912)', () => {
+    const singleMapping = {
+      id: toProviderMappingId('map-asura'),
+      mangaId: MANGA_ID,
+      providerId: toProviderId('asurascans'),
+      providerMangaId: 'remote-asura',
+      createdAt: '2026-01-01T00:00:00Z',
+    } as MangaProviderMapping;
+    const multiMapping = {
+      id: toProviderMappingId('map-md'),
+      mangaId: MANGA_ID,
+      providerId: toProviderId('mangadex'),
+      providerMangaId: 'remote-md',
+      createdAt: '2026-01-01T00:00:00Z',
+    } as MangaProviderMapping;
+    const chapters = [
+      { ...chapterFor(singleMapping, 'asura-1', 1), language: 'und' },
+      { ...chapterFor(singleMapping, 'asura-2', 2), language: 'und' },
+      { ...chapterFor(multiMapping, 'md-1', 1), language: 'und' },
+    ];
+    const providers: ProviderUiInfo[] = [
+      { ...provider, id: 'asurascans', languages: ['en'] },
+      { ...provider, id: 'mangadex', languages: ['en', 'es'] },
+    ];
+
+    const resolved = withProviderChapterLanguages(
+      chapters,
+      [singleMapping, multiMapping],
+      providers,
+    );
+    expect(resolved.map((ch) => [ch.id, ch.language])).toEqual([
+      ['asura-1', 'en'],
+      ['asura-2', 'en'],
+      ['md-1', 'und'],
+    ]);
+
+    expect(localChapterLanguagesFor(chapters, singleMapping.id, ['en'])).toEqual(['en']);
+    expect(localChapterLanguagesFor(chapters, multiMapping.id, ['en', 'es'])).toEqual(['und']);
+    expect(
+      chapterLanguageOptions({
+        chapters,
+        mappingId: singleMapping.id,
+        available: undefined,
+        canFetch: false,
+        providerLanguages: ['en'],
+      }),
+    ).toEqual([{ tag: 'en', count: 2 }]);
+    expect(
+      chapterLanguageOptions({
+        chapters,
+        mappingId: multiMapping.id,
+        available: undefined,
+        canFetch: false,
+        providerLanguages: ['en', 'es'],
+      }),
+    ).toEqual([{ tag: 'und', count: 1 }]);
   });
 });

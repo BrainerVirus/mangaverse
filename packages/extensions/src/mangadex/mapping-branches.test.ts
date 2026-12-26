@@ -27,6 +27,7 @@ describe('MangaDex mapping branch behavior', () => {
     expect(toSearchItem(entity, ['es', 'es-la'])).toEqual({
       providerMangaId: 'manga-1',
       title: 'Español',
+      description: 'Historia',
     });
     expect(toDetails(entity, ['es-la'])).toMatchObject({
       providerMangaId: 'manga-1',
@@ -36,6 +37,7 @@ describe('MangaDex mapping branch behavior', () => {
     expect(toSearchItem(entity, ['es-419'])).toEqual({
       providerMangaId: 'manga-1',
       title: 'Latino',
+      description: 'Historia',
     });
     expect(toDetails(entity, ['es-419']).description).toBe('Historia');
     expect(toSearchItem(entity, ['fr']).title).toBe('English');

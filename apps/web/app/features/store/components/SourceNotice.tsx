@@ -1,4 +1,5 @@
-import { Alert, AlertDescription, AlertTitle } from '@app/design-system';
+import { Alert, AlertDescription } from '@app/design-system';
+import { Monitor, TriangleAlert } from 'lucide-react';
 
 import type { StoreSource } from '../model/store-source.js';
 import { useShopCopy } from './shop/use-shop-copy.js';
@@ -9,10 +10,16 @@ export function SourceNotice({ source }: { readonly source: StoreSource }) {
   const copy = useShopCopy(source);
   const text = useSourceNotice(source);
   if (text === null) return null;
+  const Icon = source.state.kind === 'desktop-only' ? Monitor : TriangleAlert;
   return (
-    <Alert density="compact">
-      <AlertTitle>{copy.sign ?? copy.install}</AlertTitle>
-      <AlertDescription>{text}</AlertDescription>
+    <Alert
+      density="compact"
+      variant={source.notRespondingSince === null ? 'default' : 'destructive'}
+    >
+      <Icon aria-hidden="true" />
+      <AlertDescription>
+        <strong className="font-semibold">{copy.sign ?? copy.install}.</strong> {text}
+      </AlertDescription>
     </Alert>
   );
 }

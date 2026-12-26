@@ -116,6 +116,7 @@ export {
   RECIPE_DEFAULT_RATE_LIMIT_RPM,
   buildRecipeUpdateDiff,
   canonicalRecipeJson,
+  recipeCapabilityKey,
   recipeChecksum,
   recipeToManifest,
 } from './recipe-manifest.js';

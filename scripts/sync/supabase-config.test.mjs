@@ -44,3 +44,26 @@ test("returns undefined when the subject is missing, empty or the file is malfor
   );
   assert.equal(magicLinkSubject('{ "auth": '), undefined);
 });
+
+test("sealed account byte limit migration enforces SG009 under the account lock", () => {
+  const migration = readFileSync(
+    join(repoRoot, "supabase", "migrations", "20261226160000_sealed_account_limit.sql"),
+    "utf8",
+  );
+  assert.match(migration, /create table sync\.sealed_limits\b/i);
+  assert.match(migration, /alter table sync\.sealed_limits enable row level security/i);
+  assert.match(migration, /alter table sync\.sealed_limits force row level security/i);
+  assert.match(migration, /create function sync\.set_sealed_account_byte_limit\(/i);
+  assert.match(migration, /grant execute on function sync\.set_sealed_account_byte_limit\(bigint\) to service_role/i);
+  assert.match(migration, /create or replace function sync\.push_sealed\(/i);
+  assert.match(migration, /sync\.lock_my_account\(\)/i);
+  assert.match(migration, /errcode = 'SG009'/);
+  assert.match(migration, /v_used_bytes > v_limit and v_used_bytes > v_start_bytes/);
+
+  const pgTap = readFileSync(
+    join(repoRoot, "supabase", "tests", "09_sealed_store_test.sql"),
+    "utf8",
+  );
+  assert.match(pgTap, /'sealed_limits: account_byte_limit singleton updated_at'/);
+  assert.match(pgTap, /'SG009'/);
+});

@@ -35,10 +35,14 @@ const actions: StoreActions = {
 const FACTS: SourceFacts = {
   address: 'https://family.example/signed/libreria-tinta-1.1.0.json',
   publisher: 'family',
+  verified: true,
   permissions: ['network.http', 'storage.local'],
   domains: ['tinta.example', 'images.tinta.example'],
+  capabilities: ['discovery.search', 'discovery.latest', 'metadata.details', 'metadata.pages'],
   contentFlags: { nsfw: false, suggestive: true, violence: false },
   checksum: '3b1f'.repeat(16),
+  publishedAt: '2026-12-01T12:00:00Z',
+  platforms: ['desktop', 'web'],
 };
 const UPDATE = {
   providerId: 'hoshi',
@@ -76,13 +80,7 @@ function Directory({ count }: { readonly count?: number }) {
         );
   return (
     <Routed>
-      <StoreDirectory
-        sources={sources}
-        contentLanguages={{ kind: 'only', tags: ['es', 'en'] }}
-        actions={actions}
-        offline={false}
-        isBusy={() => false}
-      />
+      <StoreDirectory sources={sources} contentLanguages={{ kind: 'only', tags: ['es', 'en'] }} />
     </Routed>
   );
 }
@@ -111,16 +109,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Every state in one list; all rows keep one height. */
+/** Every state in one list. A badge that does not fit beside its name goes under it. */
 export const List: Story = {
   render: () => <Directory />,
   play: async ({ canvasElement }) => {
     await within(canvasElement).findAllByRole('link');
-    const heights = [...canvasElement.querySelectorAll('[data-source]')].map(
-      (row) => row.getBoundingClientRect().height,
-    );
-    await expect(heights).toHaveLength(SOURCES.length);
-    await expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.1);
+    const rows = [...canvasElement.querySelectorAll('[data-source]')];
+    await expect(rows).toHaveLength(SOURCES.length);
+    await expect(rows.filter((row) => row.scrollWidth > row.clientWidth)).toEqual([]);
   },
 };
 export const ListDark: Story = { ...List, globals: { theme: 'dark' } };
@@ -166,11 +162,10 @@ const details = (source: (typeof SOURCES)[number]): Story => ({
       docked={false}
       source={source}
       facts={FACTS}
-      alternatives={source.notRespondingSince === null ? [] : [SHOP_STATES.available]}
+      others={source.notRespondingSince === null ? undefined : { language: 'English', onSee: fn() }}
       actions={actions}
       offline={false}
       busy={false}
-      onOpenSource={fn()}
       onClose={fn()}
       onSettled={fn()}
     />

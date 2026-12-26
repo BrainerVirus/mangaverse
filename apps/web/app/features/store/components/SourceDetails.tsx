@@ -1,5 +1,4 @@
 import {
-  Badge,
   Button,
   cn,
   Sheet,
@@ -19,13 +18,12 @@ import type { SourceFacts } from '../model/store-page.js';
 import type { StoreSource } from '../model/store-source.js';
 import { ShopDrawing } from './shop/Shop.js';
 import { useShopCopy } from './shop/use-shop-copy.js';
-import { SourceContentFlags, SourceFactsList } from './SourceFactsList.js';
+import { SourceBadges } from './SourceBadges.js';
+import { CatalogueFacts, SourceContentFlags, SourceFactsList } from './SourceFactsList.js';
 import { SourceNotice } from './SourceNotice.js';
 import { SourceActionButton } from './SourceRow.js';
 import { Moon, Pavement } from './street/StreetScene.js';
 import { ACTION_LABELS } from './store-labels.js';
-
-const MAX_ALTERNATIVES = 3;
 
 export interface SourceDetailsProps {
   readonly open: boolean;
@@ -34,12 +32,11 @@ export interface SourceDetailsProps {
   /** `null` for a link to a source this store does not have. */
   readonly source: StoreSource | null;
   readonly facts: SourceFacts | null;
-  /** Other sources to read from while this one does not respond. */
-  readonly alternatives: readonly StoreSource[];
+  /** Goes to other sources in the same language, while this one does not respond. */
+  readonly others?: { readonly language: string; readonly onSee: () => void } | undefined;
   readonly actions: StoreActions;
   readonly offline: boolean;
   readonly busy: boolean;
-  readonly onOpenSource: (sourceId: string) => void;
   /** Goes to its shop; only from the list, where the street is not on screen. */
   readonly onShowOnStreet?: (() => void) | undefined;
   readonly onClose: () => void;
@@ -69,7 +66,7 @@ export function SourceDetails({
       <SheetContent
         side="right"
         layout="fixed"
-        closeOnArt={source !== null}
+        closeOnArt={source === null ? false : 'start'}
         className="w-full max-w-full tablet:max-w-107.5 desktop:max-w-115"
         data-testid="source-details"
       >
@@ -96,11 +93,10 @@ export function SourceDetails({
 function Loaded({
   source,
   facts,
-  alternatives,
+  others,
   actions,
   offline,
   busy,
-  onOpenSource,
   onShowOnStreet,
   docked,
 }: Omit<SourceDetailsProps, 'open' | 'onClose' | 'onSettled' | 'source'> & {
@@ -108,7 +104,7 @@ function Loaded({
 }) {
   const { t } = useLingui();
   const copy = useShopCopy(source);
-  const hasFooter = hasActions(source, offline);
+  const hasFooter = hasActions(source, offline) || others !== undefined;
   return (
     <>
       <SheetBody tabIndex={0} className={cn('-mx-6 -mt-6', !hasFooter && '-mb-6')}>
@@ -121,20 +117,21 @@ function Loaded({
               {[copy.languages, copy.kind].filter((part) => part !== null).join(' · ')}
             </SheetDescription>
           </SheetHeader>
-          <Badges source={source} />
+          <div className="-mt-2 flex flex-wrap gap-1.5 empty:hidden">
+            <SourceBadges source={source} verified={facts?.verified === true} />
+          </div>
           <SourceNotice source={source} />
-          <Alternatives sources={alternatives} onOpenSource={onOpenSource} />
           {(source.description ?? source.pitch) === null ? null : (
             <p className="type-body">{source.description ?? source.pitch}</p>
           )}
           {facts === null ? null : <SourceContentFlags facts={facts} />}
           {source.releaseNotes === null ? null : (
             <section className="flex flex-col gap-1">
-              <h3 className="type-label">
+              <h3 className="type-label font-semibold">
                 {t({
-                  id: 'store.details.releaseNotes',
+                  id: 'store.details.news',
                   comment: 'Heading over the notes of a source version, for example "1.2.0".',
-                  message: `What is new in ${source.version}`,
+                  message: `What is new · v${source.version}`,
                 })}
               </h3>
               <p className="type-body text-muted-foreground">{source.releaseNotes}</p>
@@ -152,11 +149,20 @@ function Loaded({
               {t({ id: 'store.details.onStreet', message: 'See it on the street' })}
             </Button>
           )}
-          {facts === null ? null : <SourceFactsList source={source} facts={facts} />}
+          {facts === null ? null : (
+            <section className="flex flex-col gap-3">
+              <h3 className="type-label font-semibold">
+                {t({ id: 'store.facts.title', message: 'About the source' })}
+              </h3>
+              <SourceFactsList source={source} facts={facts}>
+                <CatalogueFacts source={source} facts={facts} />
+              </SourceFactsList>
+            </section>
+          )}
         </div>
       </SheetBody>
       {hasFooter ? (
-        <Actions source={source} actions={actions} offline={offline} busy={busy} />
+        <Actions source={source} actions={actions} offline={offline} busy={busy} others={others} />
       ) : null}
     </>
   );
@@ -169,65 +175,13 @@ function Stage({ source }: { readonly source: StoreSource }) {
       aria-hidden="true"
       className="@container-size relative flex street-stage-height shrink-0 items-end justify-center overflow-hidden bg-linear-to-b from-background to-muted pb-6.5"
     >
-      <Moon />
       <div className="relative street-stage-shop">
         <ShopDrawing source={source} />
       </div>
+      {/* In front, as in the drawing: here the shop is what the reader came to see up close. */}
+      <Moon />
       <Pavement />
     </div>
-  );
-}
-
-function Badges({ source }: { readonly source: StoreSource }) {
-  const { t } = useLingui();
-  const copy = useShopCopy(source);
-  const badges = [
-    copy.sign ?? (source.installedVersion === null ? null : copy.install),
-    copy.plaque,
-    source.isNew ? t({ id: 'store.details.new', message: 'New' }) : null,
-    source.adult && source.origin !== 'bundled' ? '18+' : null,
-  ].filter((badge) => badge !== null);
-  if (badges.length === 0) return null;
-  return (
-    <div className="flex flex-wrap gap-2">
-      {badges.map((badge) => (
-        <Badge key={badge} size="meta" variant="soft">
-          {badge}
-        </Badge>
-      ))}
-    </div>
-  );
-}
-
-function Alternatives({
-  sources,
-  onOpenSource,
-}: {
-  readonly sources: readonly StoreSource[];
-  readonly onOpenSource: (sourceId: string) => void;
-}) {
-  const { t } = useLingui();
-  if (sources.length === 0) return null;
-  return (
-    <section className="flex flex-col gap-2">
-      <h3 className="type-label">
-        {t({ id: 'store.details.alternatives', message: 'Others in the same language' })}
-      </h3>
-      <ul className="flex flex-wrap gap-2">
-        {sources.slice(0, MAX_ALTERNATIVES).map((other) => (
-          <li key={other.id}>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onOpenSource(other.id)}
-            >
-              {other.name}
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -241,10 +195,14 @@ function Actions({
   actions,
   offline,
   busy,
-}: Pick<SourceDetailsProps, 'actions' | 'offline' | 'busy'> & { readonly source: StoreSource }) {
-  const { i18n } = useLingui();
+  others,
+}: Pick<SourceDetailsProps, 'actions' | 'offline' | 'busy' | 'others'> & {
+  readonly source: StoreSource;
+}) {
+  const { t, i18n } = useLingui();
+  const language = others?.language;
   return (
-    <SheetFooter>
+    <SheetFooter className="flex-row flex-wrap">
       {canManage(source) ? (
         <Button type="button" variant="outline" onClick={() => actions.manage(source.id)}>
           {i18n._(ACTION_LABELS.manage)}
@@ -255,6 +213,15 @@ function Actions({
           <SourceActionButton source={source} actions={actions} offline={offline} busy={busy} />
         </div>
       ) : null}
+      {others === undefined ? null : (
+        <Button type="button" variant="outline" className="flex-1" onClick={others.onSee}>
+          {t({
+            id: 'store.details.others',
+            comment: '{language} is a language inside a sentence, such as "Spanish".',
+            message: `See others in ${language ?? ''}`,
+          })}
+        </Button>
+      )}
     </SheetFooter>
   );
 }

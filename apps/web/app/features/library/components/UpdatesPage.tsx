@@ -17,6 +17,7 @@ import { activeLocale } from '@/i18n/runtime';
 import {
   humanizeProviderId,
   providerDisplayName,
+  releaseLanguageOrder,
   resolveReadingRecapTimeZone,
   type ProviderId,
 } from '@app/shared';
@@ -38,6 +39,8 @@ export interface UpdatesPageProps {
   readonly unseenCount: number;
   readonly updates: LibraryUpdatesControl;
   readonly providerLabels?: Readonly<Record<string, string>> | undefined;
+  /** Preferred content languages in priority order; falls back to the active app locale. */
+  readonly preferredLanguages?: readonly string[] | undefined;
   /** Clock override for deterministic day grouping in tests. */
   readonly now?: Date | string | undefined;
   readonly timeZone?: string | undefined;
@@ -471,6 +474,7 @@ function LocalizedUpdatesPage({
   unseenCount,
   updates,
   providerLabels,
+  preferredLanguages,
   now,
   timeZone,
   busy = false,
@@ -488,7 +492,7 @@ function LocalizedUpdatesPage({
   const listRef = useRef<HTMLDivElement>(null);
   const locale = activeLocale();
   const resolvedZone = resolveReadingRecapTimeZone(timeZone);
-  const nextNew = selectNextNewEvent(events);
+  const nextNew = selectNextNewEvent(events, releaseLanguageOrder(preferredLanguages, locale));
 
   const focusAfterChange = (eventId: string, orderedIds: readonly string[]) => {
     const index = orderedIds.indexOf(eventId);

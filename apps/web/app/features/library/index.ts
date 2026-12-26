@@ -30,6 +30,7 @@ export { MangaRelatedTitles } from './components/MangaRelatedTitles.js';
 export {
   chaptersForMapping,
   chaptersInLanguages,
+  readChapterIdsInAnyRelease,
   filterChapters,
   nextUnreadChapter,
   readChapterIds,
@@ -130,6 +131,7 @@ export {
   addMangaToLibrary,
   applyLibraryOrganizationAction,
   markPreviousChaptersRead,
+  markTitleChaptersRead,
   removeMangaFromLibrary,
   setChapterRead,
   setMangaFavorite,

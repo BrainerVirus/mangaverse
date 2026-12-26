@@ -8,7 +8,8 @@
  *   disabled-hosts      hosts/wildcards (existing takedown)
  *   disabled-providers  providerId, providerId@version or providerId#digest
  *   disabled-routes     the same tokens with `:operation`
- *   disabled-users      Supabase user ids (`sub`)
+ *   disabled-users      legacy list of Supabase user ids (`sub`)
+ *   disabled-user:<sub> atomic per-user key (truthy disables that account)
  *   disabled-sessions   `sub:session_id` pairs
  *
  * A successful read is reused for `KILL_SWITCH_CACHE_MS` (30 s) to stay inside
@@ -42,9 +43,17 @@ export interface KillSwitchState {
   readonly available: boolean;
 }
 
+export interface UserKillDecision {
+  /** False only before any successful read for this user; the gateway then fails closed. */
+  readonly available: boolean;
+  readonly disabled: boolean;
+}
+
 export interface KillSwitch {
   /** Reads every list once per cache window and keeps the last good snapshot. */
   read(): Promise<KillSwitchState>;
+  /** Reads the atomic per-user key (`disabled-user:<userId>`) once per cache window. */
+  readUserDisabled(userId: string): Promise<UserKillDecision>;
   isHostDisabled(state: KillSwitchState, host: string): boolean;
   isUserDisabled(state: KillSwitchState, userId: string): boolean;
   isSessionDisabled(state: KillSwitchState, userId: string, sessionId: string | undefined): boolean;
@@ -115,6 +124,9 @@ function parseGatewayDisabled(raw: string | null): boolean {
 
 /** How long one successful KV read is reused by this isolate. */
 export const KILL_SWITCH_CACHE_MS = 30_000;
+/** Prefix for atomic per-user revocation keys (`disabled-user:<sub_lowercase>`). */
+export const DISABLED_USER_KEY_PREFIX = 'disabled-user:';
+const MAX_USER_CACHE_ENTRIES = 1_000;
 
 function providerKeys(
   providerId: string,
@@ -162,6 +174,44 @@ export function createKillSwitch(
   /** When `lastGood` was last read successfully; a failed read never refreshes it. */
   let readAt: number | null = null;
   let readInflight: Promise<KillSwitchState> | null = null;
+  const userCache = new Map<string, { readonly disabled: boolean; readonly readAt: number }>();
+  const userInflight = new Map<string, Promise<UserKillDecision>>();
+
+  function pruneUserCache(currentTime: number): void {
+    if (userCache.size < MAX_USER_CACHE_ENTRIES) return;
+    for (const [key, entry] of userCache) {
+      if (currentTime - entry.readAt >= KILL_SWITCH_CACHE_MS) userCache.delete(key);
+    }
+    while (userCache.size >= MAX_USER_CACHE_ENTRIES) {
+      const oldest = userCache.keys().next().value;
+      if (oldest === undefined) break;
+      userCache.delete(oldest);
+    }
+  }
+
+  async function loadUserDisabled(normalizedUserId: string): Promise<UserKillDecision> {
+    const kv = env.GATEWAY_KV;
+    const previous = userCache.get(normalizedUserId);
+    if (kv === undefined) {
+      return previous !== undefined
+        ? { available: true, disabled: previous.disabled }
+        : { available: false, disabled: false };
+    }
+    const startedAt = now();
+    try {
+      const raw = await kv.get(`${DISABLED_USER_KEY_PREFIX}${normalizedUserId}`);
+      const disabled = parseGatewayDisabled(raw);
+      pruneUserCache(startedAt);
+      userCache.delete(normalizedUserId);
+      userCache.set(normalizedUserId, { disabled, readAt: startedAt });
+      return { available: true, disabled };
+    } catch {
+      // Keep the last known decision on a KV blip; fail closed on a cold miss.
+      return previous !== undefined
+        ? { available: true, disabled: previous.disabled }
+        : { available: false, disabled: false };
+    }
+  }
 
   async function load(): Promise<KillSwitchState> {
     const kv = env.GATEWAY_KV;
@@ -199,6 +249,20 @@ export function createKillSwitch(
         readInflight = null;
       });
       return readInflight;
+    },
+    readUserDisabled(userId) {
+      const normalized = userId.trim().toLowerCase();
+      const cached = userCache.get(normalized);
+      if (cached !== undefined && now() - cached.readAt < KILL_SWITCH_CACHE_MS) {
+        return Promise.resolve({ available: true, disabled: cached.disabled });
+      }
+      const inflight = userInflight.get(normalized);
+      if (inflight !== undefined) return inflight;
+      const promise = loadUserDisabled(normalized).finally(() => {
+        userInflight.delete(normalized);
+      });
+      userInflight.set(normalized, promise);
+      return promise;
     },
     isHostDisabled(state, host) {
       return hostMatches(state.disabledHosts, host);

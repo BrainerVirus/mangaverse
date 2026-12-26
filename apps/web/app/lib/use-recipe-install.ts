@@ -12,7 +12,7 @@ import {
 import { msg } from '@lingui/core/macro';
 import { useMutation, type QueryClient } from '@tanstack/react-query';
 import { i18n } from '@/i18n/runtime';
-import { searchQueryKeys } from '@/features/search';
+import { discoverQueryKeys, searchQueryKeys } from '@/features/search';
 import { actionFailureMessage } from './app-feedback.js';
 import { flushLocalDb } from './local-db.js';
 import { createUserInitiatedFetch } from './provider-fetch.js';
@@ -116,6 +116,7 @@ export function useRecipeInstall(
       if (db !== null) void syncProviderNetworkAllowlistReported(db);
       void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
+      void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.providers() });
       close();
     },
   });

@@ -163,14 +163,16 @@
     },
     {
       "shard": 11,
-      "estimatedSeconds": 507.96,
+      "estimatedSeconds": 552.96,
       "files": [
+        "e2e-production/back-and-home-source.spec.ts",
         "e2e-production/challenge-shell.spec.ts",
         "e2e-production/glass-chrome.spec.ts",
         "e2e-production/identity-merge.spec.ts",
         "e2e-production/image-codec.spec.ts",
         "e2e-production/inputs-round2.spec.ts",
         "e2e-production/landing-redesign.spec.ts",
+        "e2e-production/reader-chapter-wheel.spec.ts",
         "e2e-production/reader-stress.spec.ts",
         "e2e-production/shell-navigation.spec.ts"
       ]

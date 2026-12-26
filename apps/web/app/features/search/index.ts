@@ -22,6 +22,14 @@ export { mergeSearchPageData, type MergeSearchPageOptions } from './merge-search
 export { recordSearchQuery } from './record-search-query.js';
 export { searchQueryKeys, discoverQueryKeys } from './query-keys.js';
 export {
+  DEFAULT_DISCOVER_HOME_SOURCE_PREFS,
+  dismissDiscoverHomeSourcePrompt,
+  loadDiscoverHomeSourcePrefs,
+  resolveHomeProviderId,
+  saveDiscoverHomeSource,
+  type DiscoverHomeSourcePrefs,
+} from './discover-home-source.js';
+export {
   classifySessionFailure,
   isSessionExpiredError,
   resolveSessionPrompt,

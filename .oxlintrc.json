@@ -91,6 +91,7 @@
           "street-near-roofs",
           "street-stage-height",
           "street-stage-shop",
+          "street-look-shop",
           "poster-clip",
           "poster-fade",
           "poster-disc",
@@ -118,6 +119,7 @@
           "type-news",
           "type-count",
           "cover-frame",
+          "cover-grid-inset",
           "cover-frame-clip",
           "genre-tile",
           "row-cover",
@@ -636,6 +638,14 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "files": [
+        "**/apps/web/app/features/reader/components/ChapterWheel.tsx"
+      ],
+      "rules": {
+        "shadcn/no-inline-styles": ["error", { "allow": ["height", "top", "transform", "opacity"] }]
       }
     },
     {

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { X } from 'lucide-react';
+import { ChevronLeft, X } from 'lucide-react';
 import { cn } from '@design-system/lib/cn.js';
 import { GlassPanel } from '../glass-panel.js';
 import { OverlayTexture } from './dialog.js';
@@ -366,9 +366,10 @@ interface SheetContentProps extends Omit<
   layout?: 'scroll' | 'fixed';
   /**
    * The close button sits over artwork: it gets the solid poster disc instead of bare ink, and the
-   * art takes the place of a bottom sheet's handle.
+   * art takes the place of a bottom sheet's handle. `start` puts it at the other side, where a full
+   * screen panel has its way back, with an arrow on a phone.
    */
-  closeOnArt?: boolean;
+  closeOnArt?: boolean | 'start';
   /** `false` leaves opening and closing to the caller's own motion instead of the CSS slide. */
   slide?: boolean;
 }
@@ -500,7 +501,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
                   className="mx-auto -mb-2.5 h-1 w-9 shrink-0 rounded-badge bg-edge/60"
                 />
               )}
-              <SheetBottomContext value={!closeOnArt}>{children}</SheetBottomContext>
+              <SheetBottomContext value={closeOnArt === false}>{children}</SheetBottomContext>
               <div aria-hidden="true" className="safe-area-bottom -mt-4" />
             </div>
           ) : (
@@ -530,12 +531,14 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
                   surface === 'glass' && 'text-foreground',
                   // Centred on the title row under the handle.
                   bottomSheet && !closeOnArt && 'top-4.5 size-11 text-foreground [&_svg]:size-6',
-                  closeOnArt &&
+                  closeOnArt !== false &&
                     'poster-disc text-stage-foreground hover:poster-disc hover:text-stage-foreground',
+                  closeOnArt === 'start' && 'top-3 right-auto left-3 size-11 rounded-full',
                 )}
                 aria-label={closeLabel}
               >
-                <X />
+                {closeOnArt === 'start' ? <ChevronLeft className="tablet:hidden" /> : null}
+                <X {...(closeOnArt === 'start' ? { className: 'max-tablet:hidden' } : {})} />
               </BehaviorSheetClose>
             </div>
           )}

@@ -1,5 +1,5 @@
 import { useCallback, useRef, type KeyboardEvent } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Store } from 'lucide-react';
 import { useLingui } from '@lingui/react/macro';
 import {
   Alert,
@@ -62,6 +62,7 @@ import type { OnboardingState, OnboardingStepId } from '../types.js';
 import { AppearanceTile } from './AppearanceTile.js';
 import { WelcomeStep } from './WelcomeStep.js';
 import { OnboardingMasthead, OnboardingStepLabel, useStepLabels } from './OnboardingChrome.js';
+import { isStoreOn } from '@/lib/store-gate.js';
 
 interface OnboardingInstalledSource {
   readonly id: string;
@@ -69,6 +70,9 @@ interface OnboardingInstalledSource {
   readonly languages: readonly string[];
   readonly enabled?: boolean | undefined;
 }
+
+/** Where the wizard can end. */
+export type OnboardingTarget = '/library' | '/discover' | '/extensions';
 
 export interface OnboardingPageProps {
   readonly state: OnboardingState | undefined;
@@ -92,7 +96,7 @@ export interface OnboardingPageProps {
   /** Ready summary: jump back to a step to edit it. */
   onEditStep?: ((step: OnboardingStepId) => void) | undefined;
   /** Ready: persist completion (flushed) then navigate to the target with replace. */
-  onFinish: (target: '/library' | '/discover') => void;
+  onFinish: (target: OnboardingTarget) => void;
 }
 
 type HeadingRef = (node: HTMLHeadingElement | null) => void;
@@ -683,8 +687,8 @@ function SourcesStep({
           </AlertTitle>
           <AlertDescription>
             {t({
-              id: 'setup.sourcesEmptyBody',
-              message: `You can still continue and enable or add sources later in Extensions.`,
+              id: 'setup.sourcesLater',
+              message: `You can still continue and add sources later.`,
             })}
           </AlertDescription>
         </Alert>
@@ -724,7 +728,20 @@ function SourcesStep({
         </div>
       )}
 
-      {isDesktop ? (
+      {isStoreOn() ? (
+        <Alert>
+          <Store aria-hidden="true" />
+          <AlertTitle>
+            {t({ id: 'setup.storeTitle', message: `There are more in the store` })}
+          </AlertTitle>
+          <AlertDescription>
+            {t({
+              id: 'setup.storeBody',
+              message: `It is a street of shops, one for each source, sorted by language. You can visit it at the end.`,
+            })}
+          </AlertDescription>
+        </Alert>
+      ) : isDesktop ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Button type="button" variant="outline" onClick={onAddSource}>
             {t({ id: 'setup.addCommunitySource', message: `Add a community source…` })}
@@ -802,6 +819,29 @@ function TapZoneDiagram({
   );
 }
 
+function VisitStoreButton({
+  onVisit,
+  disabled = false,
+}: {
+  onVisit: (() => void) | undefined;
+  disabled?: boolean;
+}) {
+  const { t } = useLingui();
+  if (onVisit === undefined) return null;
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className="self-start"
+      disabled={disabled}
+      onClick={onVisit}
+    >
+      <Store aria-hidden="true" />
+      {t({ id: 'setup.visitStore', message: `Find more sources in the store` })}
+    </Button>
+  );
+}
+
 function ReadyStep({
   headingRef,
   themeSettings,
@@ -809,6 +849,8 @@ function ReadyStep({
   appSettings,
   installedSources,
   onEditStep,
+  onVisitStore,
+  disabled = false,
 }: {
   headingRef: HeadingRef;
   themeSettings: ThemeSettings;
@@ -816,6 +858,8 @@ function ReadyStep({
   appSettings: AppSettings;
   installedSources: readonly OnboardingInstalledSource[] | undefined;
   onEditStep?: ((step: OnboardingStepId) => void) | undefined;
+  onVisitStore?: (() => void) | undefined;
+  disabled?: boolean;
 }) {
   const { t, i18n } = useLingui();
   const localeOptions = languageOptionsFor(i18n.locale);
@@ -927,6 +971,8 @@ function ReadyStep({
           {edit('sources', t({ id: 'setup.step.sources', message: `Sources` }))}
         </DividedRow>
       </DividedList>
+
+      <VisitStoreButton onVisit={onVisitStore} disabled={disabled} />
 
       <div className="flex items-center gap-4" data-tap-zones>
         <TapZoneDiagram zones={zones} rightToLeft={rightToLeft} />
@@ -1263,7 +1309,9 @@ function LocalizedOnboardingPage({
                 readerSettings={readerSettings}
                 appSettings={appSettings}
                 installedSources={installedSources}
+                disabled={isSaving}
                 onEditStep={onEditStep}
+                onVisitStore={isStoreOn() ? () => onFinish('/extensions') : undefined}
               />
             ) : null}
           </div>

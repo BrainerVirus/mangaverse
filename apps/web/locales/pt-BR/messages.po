@@ -1093,16 +1093,19 @@ msgstr "Capítulo {number}"
 
 #. Chapter row press button accessible name; chapter title follows.
 #. js-lingui-explicit-id
+#. placeholder {0}: activeChapter.title
 #. placeholder {0}: chapter.title
 #. placeholder {0}: chapterLabel(chapter.title, i18n)
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.open"
 msgstr "Abra {0}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.read"
 msgstr "Leia"
 
@@ -1144,6 +1147,7 @@ msgstr "Classificar capítulos"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "Capítulos"
@@ -1157,6 +1161,7 @@ msgstr "Classificar e baixar"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.unread"
 msgstr "Não lido"
 
@@ -2132,6 +2137,7 @@ msgid "detail.removeFavorite"
 msgstr "Remover favorito"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
 #: app/lib/share-title.ts
 msgid "detail.share.copied"
 msgstr "Link copiado"
@@ -2633,8 +2639,7 @@ msgid "discover.backToDiscover"
 msgstr "Voltar para descobrir"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/SearchPage.tsx
+#: app/lib/store-gate.ts
 msgid "discover.browseProviders"
 msgstr "Procure fornecedores"
 
@@ -2725,6 +2730,40 @@ msgstr "Cotidiano"
 #: app/queries/provider-discover.ts
 msgid "discover.genre.sports"
 msgstr "Esportes"
+
+#. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.current"
+msgstr "Atual"
+
+#. Accessible name of the filled house icon on the home source row.
+#. js-lingui-explicit-id
+#. placeholder {0}: option.label
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.homeSource.isHome"
+msgstr "{0} é sua fonte principal"
+
+#. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.promptDescription"
+msgstr "Escolha qual fonte o Descobrir abre primeiro. Você pode mudar a qualquer momento no botão de fonte no Descobrir."
+
+#. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.promptTitle"
+msgstr "Qual é a fonte principal?"
+
+#. Accessible name of the outline house icon on another source row.
+#. js-lingui-explicit-id
+#. placeholder {0}: option.label
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.homeSource.setHome"
+msgstr "Definir {0} como fonte principal"
+
+#. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.skip"
+msgstr "Pular"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -2910,6 +2949,7 @@ msgstr "Esta seção não pôde ser carregada. Tente novamente em alguns instant
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/search/components/DiscoverPage.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.seeAll"
 msgstr "Ver tudo"
 
@@ -7347,6 +7387,7 @@ msgstr "Continuar lendo {title}"
 #. Library shelf heading and button: the title in progress.
 #. Library shelf heading and button: the title in progress.
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/ContinueCard.tsx
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.continueReading"
@@ -8242,6 +8283,7 @@ msgstr "{count} não lido"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/library-membership.ts
+#: app/features/card-actions/use-manga-card-actions.tsx
 #: app/queries/library-mutation-options.ts
 #: app/routes/library.lazy.tsx
 msgid "library.updateError"
@@ -8576,6 +8618,16 @@ msgstr "Capítulo {chapter}"
 msgid "mangaCard.libraryHeart"
 msgstr "Salvar na biblioteca: {title}"
 
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.markAsRead"
+msgstr "Marcar como lido"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.markedAsRead"
+msgstr "Marcado como lido"
+
 #. Overflow button accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8611,6 +8663,7 @@ msgstr "Código aberto"
 msgid "mangaCard.openTitle"
 msgstr "Título aberto"
 
+#. Short tile label under a download icon; downloads the next unread chapter.
 #. Short tile label under a download icon; downloads the next unread chapter.
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -8657,6 +8710,11 @@ msgstr "Progresso da leitura {0}"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "mangaCard.removeFromLibrary"
 msgstr "Remover da biblioteca"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.share"
+msgstr "Compartilhar"
 
 #. Current reading status in the card menu; the label and status name are interpolated.
 #. js-lingui-explicit-id
@@ -10780,6 +10838,7 @@ msgid "reader.settings.currentChoice"
 msgstr "Escolha atual: {choice}"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ChapterWheel.tsx
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.done"
 msgstr "Concluir"
@@ -12475,9 +12534,7 @@ msgid "settings.nav.diagnosticsHint"
 msgstr "Verificações de integridade e solução de problemas"
 
 #. js-lingui-explicit-id
-#: app/components/shell/CommandPalette.tsx
-#: app/components/shell/nav-items.ts
-#: app/features/settings/nav-sections.ts
+#: app/lib/store-gate.ts
 msgid "settings.nav.extensions"
 msgstr "Extensões"
 
@@ -13044,13 +13101,13 @@ msgstr "Mais fontes no app para desktop"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesEmptyBody"
-msgstr "Você pode continuar e ativar ou adicionar fontes depois em Extensões."
+msgid "setup.sourcesEmptyTitle"
+msgstr "Nenhuma fonte ativada ainda"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesEmptyTitle"
-msgstr "Nenhuma fonte ativada ainda"
+msgid "setup.sourcesLater"
+msgstr "Você pode continuar e adicionar fontes depois."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13112,6 +13169,16 @@ msgstr "Etapas de integração"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.storeBody"
+msgstr "É uma rua com uma loja para cada fonte, organizada por idioma. Você pode visitá-la no final."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.storeTitle"
+msgstr "Há mais na loja"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.summary"
 msgstr "Resumo da configuração"
 
@@ -13155,6 +13222,11 @@ msgstr "Tema"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.title"
 msgstr "Integração"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.visitStore"
+msgstr "Encontrar mais fontes na loja"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13400,9 +13472,13 @@ msgstr "Gerenciar provedores"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
-#: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.noAlternate"
 msgstr "Nenhum outro provedor está instalado e ativado. Adicione um em Extensões e depois escolha outra fonte."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.onlySource"
+msgstr "Não há outra fonte instalada e ativa. Adicione uma e depois escolha outra fonte."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14103,11 +14179,15 @@ msgid "store.action.check"
 msgstr "Verificar"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/street/SourceQuickLook.tsx
-#: app/features/store/components/street/StreetDock.tsx
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.action.details"
 msgstr "Detalhes"
+
+#. Button: go into this shop, which opens the details of the source.
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.action.enter"
+msgstr "Entrar"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
@@ -14124,6 +14204,11 @@ msgstr "Instalar"
 #: app/features/store/components/store-labels.ts
 msgid "store.action.manage"
 msgstr "Ajustes"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceRow.tsx
+msgid "store.action.offline"
+msgstr "Sem conexão"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
@@ -14148,10 +14233,42 @@ msgstr "Atualizar"
 msgid "store.action.updateApp"
 msgstr "Atualizar o app"
 
+#. A noun on a small badge: this source has an update.
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceDetails.tsx
-msgid "store.details.alternatives"
-msgstr "Outras no mesmo idioma"
+#: app/features/store/components/SourceBadges.tsx
+msgid "store.badge.update"
+msgstr "Atualização"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceBadges.tsx
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.badge.verified"
+msgstr "Editor verificado"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.adult"
+msgstr "Adulto"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.no"
+msgstr "Não"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.suggestive"
+msgstr "Sugestivo"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.violence"
+msgstr "Violência"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.yes"
+msgstr "Sim"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
@@ -14164,22 +14281,28 @@ msgid "store.details.missingTitle"
 msgstr "Esta fonte não está na loja"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceDetails.tsx
-#: app/features/store/components/street/StreetDock.tsx
+#: app/features/store/components/SourceBadges.tsx
 msgid "store.details.new"
 msgstr "Nova"
+
+#. Heading over the notes of a source version, for example "1.2.0".
+#. js-lingui-explicit-id
+#. placeholder {0}: source.version
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.news"
+msgstr "Novidades · v{0}"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.onStreet"
 msgstr "Ver na rua"
 
-#. Heading over the notes of a source version, for example "1.2.0".
+#. {language} is a language inside a sentence, such as "Spanish".
 #. js-lingui-explicit-id
-#. placeholder {0}: source.version
+#. placeholder {0}: language ?? ''
 #: app/features/store/components/SourceDetails.tsx
-msgid "store.details.releaseNotes"
-msgstr "Novidades da {0}"
+msgid "store.details.others"
+msgstr "Ver outras em {0}"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetDock.tsx
@@ -14203,6 +14326,11 @@ msgstr "Endereço da fonte"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.capabilities"
+msgstr "Recursos"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.checksum"
 msgstr "Soma SHA-256"
 
@@ -14213,18 +14341,49 @@ msgstr "Conteúdo"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.desktop"
+msgstr "Computador"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.everywhere"
+msgstr "Web e computador"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.languages"
 msgstr "Idiomas"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.news"
+msgstr "Novidades"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.newSites"
+msgstr "Sites novos"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.none"
 msgstr "Nenhum"
 
+#. In an update review: this row asks for nothing it did not have.
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.nothingNew"
+msgstr "Nada novo"
+
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.permissions"
 msgstr "Permissões"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.published"
+msgstr "Publicada em"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -14237,7 +14396,7 @@ msgid "store.facts.sites"
 msgstr "Sites aos quais se conecta"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceFactsList.tsx
+#: app/features/store/components/SourceDetails.tsx
 msgid "store.facts.title"
 msgstr "Sobre a fonte"
 
@@ -14248,8 +14407,18 @@ msgstr "Nenhum · sem assinatura"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.verified"
+msgstr "{publisher} · assinatura verificada"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.version"
 msgstr "Versão"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.worksIn"
+msgstr "Funciona em"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -14260,6 +14429,12 @@ msgstr "O que você instalou continua funcionando. Tente de novo em instantes."
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.failed.title"
 msgstr "A loja não abriu"
+
+#. Button: brings back the sources the reader chose not to see in the store.
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.foot.showHidden"
+msgstr "{count, plural, one {Mostrar # oculta} other {Mostrar # ocultas}}"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
@@ -14303,10 +14478,35 @@ msgid "store.kind.webtoon"
 msgstr "Webtoon"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+msgid "store.link.body"
+msgstr "O link é de uma fonte que o MangaVerse não oferece. Nada foi instalado nem alterado."
+
+#. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+msgid "store.link.title"
+msgstr "Esta fonte não está na loja"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.loading"
 msgstr "Carregando a loja"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.look.copy"
+msgstr "Copiar link"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.look.details"
+msgstr "Ver detalhes"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.look.hide"
+msgstr "Não mostrar na loja"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -14364,6 +14564,12 @@ msgid "store.offline.title"
 msgstr "Você está offline"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+#: app/lib/store-gate.ts
+msgid "store.open"
+msgstr "Abrir a loja"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.quickLook.title"
 msgstr "Espiada"
@@ -14400,14 +14606,13 @@ msgstr "Esta fonte não está disponível no momento."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.installBody"
-msgstr "Uma fonte é uma lista de instruções, não um programa. Ela só pode se conectar aos sites abaixo."
+msgid "store.review.install"
+msgstr "Revise antes de instalar"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: source.name
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.installTitle"
-msgstr "Instalar {0}"
+msgid "store.review.installBody"
+msgstr "Uma fonte é uma lista de instruções, não um programa. Ela só pode se conectar aos sites abaixo."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -14426,20 +14631,66 @@ msgstr "Verificada. Nada muda até você confirmar."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.content"
+msgstr "Tem conteúdo que antes não tinha."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.domains"
+msgstr "Vai se conectar a um site novo."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.key"
+msgstr "Está assinada com outra chave, diferente da versão que você tem."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.permissions"
+msgstr "Pede uma permissão nova."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.refused"
+msgstr "A versão que você tem está em espera ou bloqueada."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.web"
+msgstr "A versão nova não funciona na web, então esta fonte pararia de funcionar aqui."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.review.retry"
 msgstr "Tentar de novo"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.updateBody"
-msgstr "Veja o que muda antes de atualizar."
+msgid "store.review.update"
+msgstr "Revise a atualização"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: source.name
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.updateTitle"
-msgstr "Atualizar {0}"
+msgid "store.review.updateWhy"
+msgstr "Por isso perguntamos antes de atualizar."
+
+#. {day} is a short date such as "Dec 24".
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.saved.day"
+msgstr "Você vê a lista salva em {day}."
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.saved.title"
+msgstr "Sem conexão."
+
+#. {time} is a time of day such as "9:40".
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.saved.today"
+msgstr "Você vê a lista salva hoje às {time}."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -14608,20 +14859,17 @@ msgstr "Rua das fontes"
 msgid "store.street.more"
 msgstr "Mais idiomas"
 
+#. Short button after "Spanish" and "English": all the other languages.
 #. js-lingui-explicit-id
-#: app/features/store/components/street/StreetDock.tsx
-msgid "store.street.next"
-msgstr "Próxima loja"
+#: app/features/store/components/use-place-names.ts
+msgid "store.street.others"
+msgstr "Outros"
 
+#. Heading over the sources in one language, for example "In Spanish".
 #. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
-msgid "store.street.offline"
-msgstr "Offline, lista de {day}"
-
-#. js-lingui-explicit-id
-#: app/features/store/components/street/StreetDock.tsx
-msgid "store.street.previous"
-msgstr "Loja anterior"
+#: app/features/store/components/use-place-names.ts
+msgid "store.street.section"
+msgstr "Em {name}"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14634,28 +14882,21 @@ msgstr "A rua"
 msgid "store.street.waiting"
 msgstr "{count, plural, one {# aviso} other {# avisos}}"
 
+#. A source is drawn as a shop on a street.
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
-msgid "store.summary.installed"
-msgstr "{amount} · {installed} {installed, plural, one {instalada} other {instaladas}}"
+msgid "store.summary.shops"
+msgstr "{count, plural, one {# loja} other {# lojas}}"
+
+#. How many of the shops the reader has installed: "13 shops · 3 yours".
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.yours"
+msgstr "{installed, plural, one {# sua} other {# suas}}"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
-msgid "store.summary.offline"
-msgstr "{amount} · offline, lista de {date}"
-
-#. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
-msgid "store.summary.sources"
-msgstr "{count, plural, one {# fonte} other {# fontes}}"
-
-#. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
-msgid "store.summary.updated"
-msgstr "{amount} · lista de {date}"
-
-#. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
+#: app/lib/store-gate.ts
 msgid "store.title"
 msgstr "Loja"
 
@@ -14663,6 +14904,16 @@ msgstr "Loja"
 #: app/features/store/use-store-actions.ts
 msgid "store.toast.answers"
 msgstr "{name} voltou a responder"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.toast.copyFailed"
+msgstr "Não foi possível copiar o link"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.toast.hidden"
+msgstr "{name} não aparece mais aqui"
 
 #. js-lingui-explicit-id
 #: app/features/store/use-source-review.ts
@@ -14690,6 +14941,11 @@ msgid "store.toast.stillDown"
 msgstr "{name} ainda não responde"
 
 #. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.toast.undo"
+msgstr "Desfazer"
+
+#. js-lingui-explicit-id
 #: app/features/store/use-source-review.ts
 msgid "store.toast.updated"
 msgstr "{name} está em dia"
@@ -14715,11 +14971,13 @@ msgid "store.tooNew.title"
 msgstr "A loja precisa de um MangaVerse mais recente"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.body"
 msgstr "Os dados salvos neste dispositivo não abriram. Recarregue o app para tentar de novo."
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.title"
 msgstr "Não foi possível ler a loja"
@@ -15112,6 +15370,11 @@ msgstr "Status de sincronização"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.stopped"
 msgstr "Sincronização interrompida"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.storageFull"
+msgstr "O armazenamento em nuvem da sua conta está cheio. A leitura e o salvamento locais continuam funcionando. Exclua os dados de sincronização ou remova itens para liberar espaço."
 
 #. Counts of records sent to and received from the account.
 #. js-lingui-explicit-id

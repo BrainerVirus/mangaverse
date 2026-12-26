@@ -553,7 +553,9 @@ function consumeOuterNode(state: MatchState): boolean {
 
 function parentElement(element: HTMLElement): HTMLElement | null {
   const parent = element.parentNode;
-  if (parent === null || parent.nodeType !== NodeType.ELEMENT_NODE) return null;
+  if (parent === null || parent.nodeType !== NodeType.ELEMENT_NODE || parent.tagName === null) {
+    return null;
+  }
   return parent;
 }
 
@@ -568,7 +570,11 @@ function elementChildren(element: HTMLElement): readonly HTMLElement[] {
 function siblingInfoFor(element: HTMLElement, state: MatchState): SiblingInfo | undefined {
   const cached = state.siblings.get(element);
   if (cached !== undefined) return cached;
-  const parent = parentElement(element);
+  // Allow the synthetic document root container (tagName === null) so top-level
+  // fragment elements still enumerate their siblings for +, ~ and :nth-child().
+  const rawParent = element.parentNode;
+  const parent =
+    rawParent !== null && rawParent.nodeType === NodeType.ELEMENT_NODE ? rawParent : null;
   if (parent === null) {
     const info: SiblingInfo = { elements: [element], index: 0 };
     state.siblings.set(element, info);

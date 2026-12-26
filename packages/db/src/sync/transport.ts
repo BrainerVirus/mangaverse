@@ -53,6 +53,21 @@ export class SyncPushTooLargeError extends SyncRequestError {
   }
 }
 
+/**
+ * The account reached its encrypted cloud storage limit (SQLSTATE SG009, #879).
+ * Local reading and saving are unaffected; the session stays signed in, no outbox row
+ * is acknowledged, and deletions or smaller replacements are still accepted.
+ */
+export class SyncStorageFullError extends SyncRequestError {
+  readonly limitBytes: number | undefined;
+
+  constructor(path: string, status: number, detail: string, limitBytes?: number) {
+    super(path, status, detail, 'SG009');
+    this.name = 'SyncStorageFullError';
+    this.limitBytes = limitBytes;
+  }
+}
+
 interface ErrorBody {
   readonly code: string;
   readonly details?: unknown;
@@ -76,16 +91,16 @@ async function readError(response: Response): Promise<ErrorBody | undefined> {
   };
 }
 
-function pushGenerationMismatch(error: ErrorBody | undefined): number | undefined {
-  if (
-    error?.code !== 'SG001' ||
-    typeof error.details !== 'string' ||
-    !/^\d+$/.test(error.details)
-  ) {
+function parseDetailInteger(error: ErrorBody | undefined): number | undefined {
+  if (typeof error?.details !== 'string' || !/^\d+$/.test(error.details)) {
     return undefined;
   }
-  const generation = Number(error.details);
-  return Number.isSafeInteger(generation) ? generation : undefined;
+  const value = Number(error.details);
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
+function pushGenerationMismatch(error: ErrorBody | undefined): number | undefined {
+  return error?.code === 'SG001' ? parseDetailInteger(error) : undefined;
 }
 
 function makeHeaders(config: SupabaseSyncConfig, profile: string): HeadersInit {
@@ -117,6 +132,14 @@ async function request<T>(
     const refusal = await readError(response);
     if (refusal?.code === 'SG002') {
       throw new SyncPushTooLargeError(path, response.status, 'Push exceeds 8 MiB.');
+    }
+    if (refusal?.code === 'SG009') {
+      throw new SyncStorageFullError(
+        path,
+        response.status,
+        'Account cloud storage is full.',
+        parseDetailInteger(refusal),
+      );
     }
     const generation = pushGenerationMismatch(refusal);
     const detail = 'Request refused.';

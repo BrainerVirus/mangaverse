@@ -376,3 +376,27 @@ describe('Dialog behavior', () => {
     expect(onOpenChange.mock.calls[0]).toEqual([false]);
   });
 });
+
+describe('DialogContent without a surface', () => {
+  it('floats its children with no panel and closes from the keyboard', async () => {
+    const user = userEvent.setup();
+    render(
+      <Dialog>
+        <DialogTrigger render={<Button />}>Look</DialogTrigger>
+        <DialogContent surface="none">
+          <DialogTitle>Kumo Scans</DialogTitle>
+          <button type="button">Inside action</button>
+        </DialogContent>
+      </Dialog>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Look' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Kumo Scans' });
+    expect(dialog.querySelector('[data-glass-tier]')).toBeNull();
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    // Out of sight until the focus reaches it.
+    expect(close).toHaveClass('sr-only', 'focus-visible:not-sr-only');
+    close.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});

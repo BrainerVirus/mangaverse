@@ -18,6 +18,151 @@ const mutation = z.strictObject({
 const attributes = '; Path=/; HttpOnly; Secure; SameSite=Strict';
 const gone = { ok: false, code: 'invite-gone', message: 'This invite link no longer works.' };
 const denied = { ok: false, code: 'session-expired', message: 'Sign in again.' };
+const rateLimited = {
+  ok: false,
+  code: 'rate-limited',
+  message: 'Too many requests. Try again shortly.',
+};
+
+interface InviteRateLimitDecision {
+  readonly allowed: boolean;
+  readonly retryAfterSeconds: number;
+}
+
+interface InviteRateLimiter {
+  take(request: Request): Promise<InviteRateLimitDecision>;
+}
+
+interface InviteRateLimitOptions {
+  readonly maxRequests?: number;
+  readonly globalMaxRequests?: number;
+  readonly windowMs?: number;
+  readonly maxEntries?: number;
+  readonly trustedIpHeaders?: readonly string[];
+  readonly now?: () => number;
+}
+
+interface BrokerOptions {
+  readonly inviteRateLimiter?: InviteRateLimiter | undefined;
+}
+
+interface Bucket {
+  tokens: number;
+  updatedAt: number;
+}
+
+const DEFAULT_BROKER_INVITE_MAX_REQUESTS = 15;
+const DEFAULT_BROKER_INVITE_GLOBAL_MAX_REQUESTS = 60;
+const DEFAULT_BROKER_INVITE_WINDOW_MS = 60_000;
+const DEFAULT_BROKER_INVITE_MAX_ENTRIES = 2_048;
+
+const DEFAULT_BROKER_IP_HEADERS = ['x-vercel-forwarded-for', 'x-real-ip'] as const;
+
+function clientAddress(request: Request, trustedIpHeaders: readonly string[]): string {
+  for (const name of trustedIpHeaders) {
+    const value = request.headers.get(name);
+    if (value !== null) {
+      const parts = value
+        .split(',')
+        .map((part) => part.trim().toLowerCase())
+        .filter((part) => part.length > 0);
+      const last = parts.at(-1);
+      if (last !== undefined) return last;
+    }
+  }
+  return 'unknown';
+}
+
+function previewBucket(
+  existing: Bucket | undefined,
+  capacity: number,
+  windowMs: number,
+  nowMs: number,
+): { readonly ok: boolean; readonly retryAfterSeconds: number; readonly next: Bucket } {
+  const refillPerMs = capacity / windowMs;
+  const bucket = existing ?? { tokens: capacity, updatedAt: nowMs };
+  const elapsed = Math.max(0, nowMs - bucket.updatedAt);
+  const tokens = Math.min(capacity, bucket.tokens + elapsed * refillPerMs);
+  if (tokens >= 1) {
+    return { ok: true, retryAfterSeconds: 0, next: { tokens: tokens - 1, updatedAt: nowMs } };
+  }
+  const waitMs = Math.ceil((1 - tokens) / refillPerMs);
+  return {
+    ok: false,
+    retryAfterSeconds: Math.max(1, Math.ceil(waitMs / 1000)),
+    next: { tokens, updatedAt: nowMs },
+  };
+}
+
+/**
+ * Bounded per-client + global token bucket for `/api/auth/invite` and `/api/auth/redeem`.
+ * Client addresses are hashed with an isolate-local random salt so raw IPs are never stored
+ * in memory or logged, and rejected bursts never invoke the Supabase Edge Function.
+ */
+export function createInviteRateLimiter(options: InviteRateLimitOptions = {}): InviteRateLimiter {
+  const maxRequests = Math.max(1, options.maxRequests ?? DEFAULT_BROKER_INVITE_MAX_REQUESTS);
+  const globalMaxRequests = Math.max(
+    maxRequests,
+    options.globalMaxRequests ?? DEFAULT_BROKER_INVITE_GLOBAL_MAX_REQUESTS,
+  );
+  const windowMs = Math.max(1_000, options.windowMs ?? DEFAULT_BROKER_INVITE_WINDOW_MS);
+  const maxEntries = Math.max(1, options.maxEntries ?? DEFAULT_BROKER_INVITE_MAX_ENTRIES);
+  const trustedIpHeaders = options.trustedIpHeaders ?? DEFAULT_BROKER_IP_HEADERS;
+  const now = options.now ?? (() => Date.now());
+  const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+  const encoder = new TextEncoder();
+  const clients = new Map<string, Bucket>();
+  let globalBucket: Bucket | undefined;
+
+  async function clientKey(request: Request): Promise<string> {
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      encoder.encode(`${salt}:${clientAddress(request, trustedIpHeaders)}`),
+    );
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
+      '',
+    );
+  }
+
+  function prune(nowMs: number): void {
+    if (clients.size < maxEntries) return;
+    for (const [key, entry] of clients) {
+      if (nowMs - entry.updatedAt >= windowMs) clients.delete(key);
+    }
+    while (clients.size >= maxEntries) {
+      const oldest = clients.keys().next().value;
+      if (oldest === undefined) break;
+      clients.delete(oldest);
+    }
+  }
+
+  return {
+    async take(request) {
+      const key = await clientKey(request);
+      const nowMs = now();
+      const clientDecision = previewBucket(clients.get(key), maxRequests, windowMs, nowMs);
+      if (!clientDecision.ok) {
+        clients.delete(key);
+        clients.set(key, clientDecision.next);
+        return { allowed: false, retryAfterSeconds: clientDecision.retryAfterSeconds };
+      }
+      const globalDecision = previewBucket(globalBucket, globalMaxRequests, windowMs, nowMs);
+      if (!globalDecision.ok) {
+        globalBucket = globalDecision.next;
+        return { allowed: false, retryAfterSeconds: globalDecision.retryAfterSeconds };
+      }
+      if (!clients.has(key)) prune(nowMs);
+      clients.delete(key);
+      clients.set(key, clientDecision.next);
+      globalBucket = globalDecision.next;
+      return { allowed: true, retryAfterSeconds: 0 };
+    },
+  };
+}
+
+const defaultInviteRateLimiter = createInviteRateLimiter();
 
 const inviteAnswer = z.union([
   z.object({ status: z.literal('gone') }),
@@ -25,8 +170,23 @@ const inviteAnswer = z.union([
   z.object({ status: z.literal('open'), tokenHash: z.string().min(1) }),
 ]);
 
+type AskInviteResult =
+  | z.infer<typeof inviteAnswer>
+  | { readonly rateLimited: true; readonly retryAfterSeconds: number }
+  | null;
+
+function retryAfterFrom(header: string | null): number {
+  const parsed = Number(header?.trim());
+  if (Number.isFinite(parsed) && parsed >= 1) return Math.min(3_600, Math.ceil(parsed));
+  return 60;
+}
+
 /** Asks the `accounts` function about an invite link; `null` when it cannot answer. */
-async function askInvite(config: SupabaseAuthConfig, action: 'peek' | 'redeem', token: string) {
+async function askInvite(
+  config: SupabaseAuthConfig,
+  action: 'peek' | 'redeem',
+  token: string,
+): Promise<AskInviteResult> {
   const response = await (config.fetchImpl ?? fetch)(`${config.url}/functions/v1/accounts/invite`, {
     method: 'POST',
     credentials: 'omit',
@@ -35,6 +195,13 @@ async function askInvite(config: SupabaseAuthConfig, action: 'peek' | 'redeem', 
     headers: { apikey: config.anonKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({ action, token }),
   }).catch(() => null);
+  if (response?.status === 429) {
+    await response.body?.cancel().catch(() => undefined);
+    return {
+      rateLimited: true,
+      retryAfterSeconds: retryAfterFrom(response.headers.get('retry-after')),
+    };
+  }
   if (!response?.ok) return null;
   return inviteAnswer.safeParse(await response.json().catch(() => null)).data ?? null;
 }
@@ -47,7 +214,11 @@ async function commitment(nonce: string) {
 /** Only the configured project's auth endpoint ever sees refresh material.
  * A sequence in the cookie name makes late rotations harmless; a new OTP
  * has its own random namespace. Never mirror upstream headers or bodies. */
-export async function broker(request: Request, config: SupabaseAuthConfig): Promise<Response> {
+export async function broker(
+  request: Request,
+  config: SupabaseAuthConfig,
+  options?: BrokerOptions,
+): Promise<Response> {
   const url = new URL(request.url);
   const headers = new Headers({
     'Cache-Control': 'private, no-store',
@@ -61,6 +232,15 @@ export async function broker(request: Request, config: SupabaseAuthConfig): Prom
     request.headers.get('Content-Type') !== 'application/json'
   )
     return reply(null, 403);
+  const replyRateLimited = (retryAfterSeconds: number) => {
+    headers.set('Retry-After', String(retryAfterSeconds));
+    return reply(rateLimited, 429);
+  };
+  const inviteLimiter = options?.inviteRateLimiter ?? defaultInviteRateLimiter;
+  if (url.pathname === '/api/auth/invite' || url.pathname === '/api/auth/redeem') {
+    const limit = await inviteLimiter.take(request);
+    if (!limit.allowed) return replyRateLimited(limit.retryAfterSeconds);
+  }
   const parsed = mutation.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply(null, 400);
   const { slot, email, code, invite } = parsed.data;
@@ -110,12 +290,14 @@ export async function broker(request: Request, config: SupabaseAuthConfig): Prom
   if (url.pathname === '/api/auth/invite' && invite) {
     const answer = await askInvite(config, 'peek', invite);
     if (answer === null) return reply(null, 503);
+    if ('rateLimited' in answer) return replyRateLimited(answer.retryAfterSeconds);
     if (!('email' in answer)) return reply(gone);
     return reply({ ok: true, value: { email: answer.email, expiresAt: answer.expiresAt } });
   }
   if (url.pathname === '/api/auth/redeem' && invite && !cookies.length) {
     const answer = await askInvite(config, 'redeem', invite);
     if (answer === null) return reply(null, 503);
+    if ('rateLimited' in answer) return replyRateLimited(answer.retryAfterSeconds);
     if (!('tokenHash' in answer)) return reply(gone);
     const signed = await verifySignInToken(config, answer.tokenHash);
     return signed.ok

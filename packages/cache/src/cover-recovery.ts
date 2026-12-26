@@ -21,6 +21,8 @@ const COVERS_PER_CHECK = 3;
 export interface CoverRetryResult {
   /** The cover loaded, or the host sent an image this device cannot show. */
   readonly answered: boolean;
+  /** Stop retrying this cover without treating the host as recovered (e.g. device storage full). */
+  readonly giveUp?: boolean | undefined;
   /** The host's own retry horizon, when it refused for a rate limit. */
   readonly retryAfterMs?: number | undefined;
 }
@@ -85,8 +87,10 @@ async function check(name: string, host: HostRecovery): Promise<void> {
     // The cover may have left the screen since the check began.
     if (!host.waiting.delete(retry)) return false;
     host.waiting.add(retry);
-    const { answered, retryAfterMs } = await retry();
-    if (answered) host.waiting.delete(retry);
+    const { answered, giveUp, retryAfterMs } = await Promise.resolve()
+      .then(() => retry())
+      .catch((): CoverRetryResult => ({ answered: false }));
+    if (answered || giveUp === true) host.waiting.delete(retry);
     if (retryAfterMs !== undefined) {
       host.notBefore = Math.max(host.notBefore, Date.now() + retryAfterMs);
     }

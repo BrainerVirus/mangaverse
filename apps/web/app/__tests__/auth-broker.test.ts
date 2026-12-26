@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { broker } from '../../server/auth-broker.js';
+import { broker, createInviteRateLimiter } from '../../server/auth-broker.js';
 import { browserAuthStore } from '../lib/browser-data-host/auth-store.js';
 import worker from '../../server/pages-worker.js';
 
@@ -554,5 +554,109 @@ describe('invite links', () => {
     expect(result).toMatchObject({ ok: true, value: { session: { refreshToken: '' } } });
     expect(send).toHaveBeenCalledWith('redeem', expect.any(String), { invite: token });
     expect((await h.persist()).active).toBeNull();
+  });
+
+  it('rate-limits rapid bursts on /api/auth/invite before invoking the Edge Function', async () => {
+    const open = { status: 'open', email: 'guest@example.test', expiresAt: '2026-12-31T10:00:00Z' };
+    const config = project({ peek: open });
+    let clock = 1_700_000_000_000;
+    const inviteRateLimiter = createInviteRateLimiter({ now: () => clock });
+    const withIp = (ip: string) =>
+      new Request(`${origin}/api/auth/invite`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-MangaVerse-CSRF': '1',
+          Origin: origin,
+          'x-vercel-forwarded-for': ip,
+        },
+        body: JSON.stringify({ slot, invite: token }),
+      });
+
+    const replies: { status: number; retryAfter: string | null; body: unknown }[] = [];
+    for (let i = 0; i < 120; i += 1) {
+      const response = await broker(withIp('203.0.113.99'), config, { inviteRateLimiter });
+      replies.push({
+        status: response.status,
+        retryAfter: response.headers.get('retry-after'),
+        body: await response.json(),
+      });
+    }
+    const accepted = replies.filter((r) => r.status === 200);
+    const limited = replies.filter((r) => r.status === 429);
+    expect(accepted).toHaveLength(15);
+    expect(limited).toHaveLength(105);
+    expect(config.calls).toHaveLength(15);
+    for (const item of limited) {
+      const retryAfter = Number(item.retryAfter);
+      expect(Number.isInteger(retryAfter) && retryAfter >= 1).toBe(true);
+      expect(item.body).toMatchObject({ ok: false, code: 'rate-limited' });
+      expect(JSON.stringify(item.body)).not.toContain('203.0.113.99');
+    }
+
+    const other = await broker(withIp('198.51.100.12'), config, { inviteRateLimiter });
+    expect(other.status).toBe(200);
+
+    clock += 5_000;
+    const resumed = await broker(withIp('203.0.113.99'), config, { inviteRateLimiter });
+    expect(resumed.status).toBe(200);
+  });
+
+  it('ignores spoofed CF-Connecting-IP on Vercel headers and rate-limits before reading the JSON body', async () => {
+    const open = { status: 'open', email: 'guest@example.test', expiresAt: '2026-12-31T10:00:00Z' };
+    const config = project({ peek: open });
+    const inviteRateLimiter = createInviteRateLimiter({
+      maxRequests: 2,
+      globalMaxRequests: 20,
+      trustedIpHeaders: ['x-vercel-forwarded-for', 'x-real-ip'],
+    });
+    const sendSpoofed = (spoofedCfIp: string, body: string) =>
+      broker(
+        new Request(`${origin}/api/auth/invite`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-MangaVerse-CSRF': '1',
+            Origin: origin,
+            'x-vercel-forwarded-for': '203.0.113.55',
+            'cf-connecting-ip': spoofedCfIp,
+          },
+          body,
+        }),
+        config,
+        { inviteRateLimiter },
+      );
+
+    expect(
+      (await sendSpoofed('198.51.100.1', JSON.stringify({ slot, invite: token }))).status,
+    ).toBe(200);
+    expect(
+      (await sendSpoofed('198.51.100.2', JSON.stringify({ slot, invite: token }))).status,
+    ).toBe(200);
+    // Third request from the same Vercel IP with a rotated CF-Connecting-IP and invalid JSON
+    // must be rejected with 429 BEFORE request.json() parsing (not 400).
+    const blocked = await sendSpoofed('198.51.100.3', '{not-json');
+    expect(blocked.status).toBe(429);
+    expect(config.calls).toHaveLength(2);
+  });
+
+  it('propagates 429 and Retry-After when the accounts Edge Function rate-limits a lookup', async () => {
+    const inviteRateLimiter = createInviteRateLimiter();
+    const response = await broker(
+      post('invite'),
+      {
+        url: 'https://proj.supabase.co',
+        anonKey: 'anon',
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ error: 'rate_limited' }), {
+            status: 429,
+            headers: { 'Content-Type': 'application/json', 'Retry-After': '42' },
+          }),
+      },
+      { inviteRateLimiter },
+    );
+    expect(response.status).toBe(429);
+    expect(response.headers.get('retry-after')).toBe('42');
+    expect(await response.json()).toMatchObject({ ok: false, code: 'rate-limited' });
   });
 });

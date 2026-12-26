@@ -109,6 +109,8 @@ export interface InstallLifecycle {
   readonly webRefusal: AppError | null;
   readonly providerId: string;
   readonly trustClass: InstallTrustClass;
+  /** Whether the verified signing key is an active official MangaVerse publisher key. */
+  readonly officialKey: boolean;
   readonly revokedBy: InstallRevocationReason | null;
   /** The user's current explicit decision; a decision on a different digest is ignored. */
   readonly decision: InstallDecision['kind'] | null;
@@ -263,6 +265,10 @@ export function classifyInstall(
   const revokedBy = revocationFor(entry, provenance, context.trustState, official.trustRoot);
   const base = baseTrustClass(entry, provenance, context.trustState, official);
   const trustClass: InstallTrustClass = revokedBy !== null ? 'revoked' : base;
+  const officialKey =
+    trustClass === 'signed-trusted' &&
+    provenance !== undefined &&
+    isOfficialKey(provenance, official);
   const stored = context.lifecycle.decisions[providerId];
   // A hold lasts until a verified reinstall or uninstall, whatever the digest;
   // a decline covers only the digest the user saw, so a changed row asks again.
@@ -295,6 +301,7 @@ export function classifyInstall(
     webRefusal: isRecipe && webGateway === undefined ? webRefusal(entry, context.sources) : null,
     providerId,
     trustClass,
+    officialKey,
     revokedBy,
     decision,
     needsDecision: unverified && decision === null,

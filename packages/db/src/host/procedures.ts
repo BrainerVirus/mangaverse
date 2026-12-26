@@ -63,6 +63,7 @@ const libraryEntry = z
     categoryIds: ids,
     status: libraryStatus,
     unreadCount: count,
+    chapterCount: count.optional(),
     lastReadChapterId: id.optional(),
     activeProviderMappingId: id.optional(),
     progressPercent: count.optional(),
@@ -494,7 +495,11 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   unmergeProviderMapping: z.tuple([z.object({ mangaId: id, mappingId: id })]),
 
   // library activity
-  getLibraryChapterStats: z.tuple([z.array(libraryEntry), z.array(text).optional()]),
+  getLibraryChapterStats: z.tuple([
+    z.array(libraryEntry),
+    z.array(text).optional(),
+    z.record(id, z.array(text)).optional(),
+  ]),
   recomputeLibraryUnreadCounts: z.tuple([z.array(libraryEntry)]),
   getLibraryEntryUnreadCount: z.tuple([libraryEntry]),
 

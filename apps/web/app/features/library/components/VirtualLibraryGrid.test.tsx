@@ -98,6 +98,7 @@ vi.mock('@/components/manga/manga-card.js', () => ({
     onShiftClick,
     unreadCount,
     sourceLabel,
+    numbers,
     pressButtonProps,
   }: {
     manga: { canonicalTitle: string };
@@ -105,6 +106,7 @@ vi.mock('@/components/manga/manga-card.js', () => ({
     onShiftClick?: () => void;
     unreadCount?: number;
     sourceLabel?: string;
+    numbers?: { chapterCount?: number };
     pressButtonProps?: {
       tabIndex?: number;
       'data-roving-index'?: number;
@@ -141,6 +143,7 @@ vi.mock('@/components/manga/manga-card.js', () => ({
         >
           {manga.canonicalTitle}
           {unreadCount !== undefined && unreadCount > 0 ? <span>{unreadCount} unread</span> : null}
+          {numbers?.chapterCount !== undefined ? <span>{numbers.chapterCount} ch.</span> : null}
         </button>
         {sourceLabel !== undefined ? <p>{sourceLabel}</p> : null}
       </>
@@ -201,14 +204,22 @@ describe('VirtualLibraryGrid', () => {
 
   it('lays the grid out in the design system’s wall columns', () => {
     useLayoutStore.setState({ deviceLayout: 'mobile' });
+    const item = createItem('1', 'Title 1');
+    const withChapters: LibraryItem = {
+      ...item,
+      entry: { ...item.entry, chapterCount: 42 },
+    };
     render(
       <VirtualLibraryGrid
-        items={createItems(10)}
+        items={[withChapters, ...createItems(9)]}
         layout="grid"
         onOpenManga={vi.fn<(mangaId: string) => void>()}
       />,
     );
-    expect(screen.getByRole('region', { name: 'Library titles' })).toHaveClass('cover-grid-wall');
+    const region = screen.getByRole('region', { name: 'Library titles' });
+    expect(region).toHaveClass('cover-grid-wall');
+    expect(region.parentElement).toHaveClass('cover-grid-inset');
+    expect(screen.getByText('42 ch.')).toBeInTheDocument();
   });
 
   it('renders a non-virtual fallback grid before layout metrics are ready', () => {

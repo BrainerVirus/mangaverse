@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useLayoutStore, detectDeviceLayout } from '../stores/useLayoutStore.js';
 import { useSidebarToggleHotkey } from '../components/shell/use-sidebar-toggle-hotkey.js';
 import { DesktopSidebar } from '../components/shell/DesktopSidebar.js';
@@ -11,12 +11,25 @@ import {
   ConnectivityAnnouncer,
   ConnectivityChip,
 } from '../components/connectivity/ConnectivityChip.js';
+import { useLocalDbStatus } from '../providers/local-db-provider.js';
 
 // One stable element: the chip subscribes to connectivity itself, so the provider value never changes.
 const CONNECTIVITY_CHIP = <ConnectivityChip />;
 
+/**
+ * The one-time Discover home-source sheet loads only after the local database
+ * opens, keeping its sheet engine and Discover provider queries out of the
+ * initial shell entry chunk.
+ */
+const LazyHomeSourcePromptHost = lazy(() =>
+  import('../components/HomeSourcePromptHost.js').then((module) => ({
+    default: module.HomeSourcePromptHost,
+  })),
+);
+
 export function AppShellLayout({ children }: { children: React.ReactNode }) {
   const setDeviceLayout = useLayoutStore((s) => s.setDeviceLayout);
+  const dbStatus = useLocalDbStatus();
   useSidebarToggleHotkey();
 
   // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-viewport: the device layout is detected from the browser's viewport on mount and on resize; window is an external system and the initial read must happen after hydration to match the server markup.
@@ -58,6 +71,11 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
         </PageHeaderAccessoryProvider>
       </main>
       <ConnectivityAnnouncer />
+      {dbStatus === 'ready' ? (
+        <Suspense fallback={null}>
+          <LazyHomeSourcePromptHost />
+        </Suspense>
+      ) : null}
       <MobileBottomNav />
     </div>
   );

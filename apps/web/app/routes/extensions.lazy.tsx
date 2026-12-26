@@ -31,9 +31,9 @@ import {
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { getDefaultAppSettings, resolveContentSelection } from '@app/shared';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
-import { searchQueryKeys } from '@/features/search';
+import { discoverQueryKeys, searchQueryKeys } from '@/features/search';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
-import { currentAppChannel } from '../lib/app-channel.js';
+import { isStoreOn } from '../lib/store-gate.js';
 import { StorePage } from '../features/store/index.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { actionFailureMessage } from '../lib/app-feedback.js';
@@ -225,6 +225,7 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
       reset();
       void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
+      void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.providers() });
     },
     onError: (cause) => {
       setError(
@@ -319,6 +320,7 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
       if (db !== null) void syncProviderNetworkAllowlistReported(db);
       void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
+      void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.providers() });
     },
     onError: (cause) => {
       setError(
@@ -708,16 +710,13 @@ function useProviderEnabledToggle(
       setPendingProviderId(undefined);
       void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
+      void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.providers() });
     },
   });
 }
 
 function ExtensionsRoute() {
-  return (
-    <LocaleScope>
-      {currentAppChannel() === 'nightly' ? <StoreRoute /> : <LocalizedExtensionsRoute />}
-    </LocaleScope>
-  );
+  return <LocaleScope>{isStoreOn() ? <StoreRoute /> : <LocalizedExtensionsRoute />}</LocaleScope>;
 }
 
 /**
@@ -833,6 +832,7 @@ function LocalizedExtensionsRoute() {
       if (db !== null) void syncProviderNetworkAllowlistReported(db);
       void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
+      void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.providers() });
       void navigate({ search: {} });
     },
     onError: (error: Error) => {

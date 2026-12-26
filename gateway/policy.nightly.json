@@ -1,0 +1,934 @@
+{
+  "policyVersion": 1,
+  "revision": 4,
+  "minimumClientVersion": 2,
+  "bundleKeys": ["mangaverse-gateway-official-v2"],
+  "publisherKeys": [
+    {
+      "keyId": "mangaverse-slice13-reference",
+      "publisherId": "mangaverse",
+      "algorithm": "Ed25519",
+      "publicKey": "wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k",
+      "status": "active"
+    },
+    {
+      "keyId": "mangaverse-gateway-official-v2",
+      "publisherId": "mangaverse",
+      "algorithm": "Ed25519",
+      "publicKey": "odwc45S0S30tm8b71JtkyKJzhdFsII3St4o3zxQSQy4",
+      "status": "active"
+    }
+  ],
+  "revokedKeys": [],
+  "revokedDigests": [],
+  "entries": [
+    {
+      "providerId": "mangadex",
+      "version": "0.1.3",
+      "revision": 2,
+      "digest": "4d1d3f9aa076eecff65158166453b52faf1a84c52b5cc5b48270244bbe99913d",
+      "publisherId": "mangaverse",
+      "keyId": "mangaverse-gateway-official-v2",
+      "signature": "-aKD7LYmhyFrBzWaVDnJosggwVy9Uy4Qg1cUJ4bRceiQ8iW-3qbXGGMR17t65-AVog715t-slUZLb1I5rLy6Dg",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "mangadex",
+        "name": "MangaDex web gateway descriptor",
+        "version": "0.1.3",
+        "source": "https://mangadex.org",
+        "domains": ["api.mangadex.org", "uploads.mangadex.org", "*.mangadex.network"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": true,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": ["search", "detail", "chapters", "pages"],
+        "operations": {
+          "search": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "steps": [
+              {
+                "method": "GET",
+                "url": "https://api.mangadex.org/manga?limit={limit}&offset={offset}&title={title}&includes[]=cover_art&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic&availableTranslatedLanguage[]={language}&includedTags[]={includedTag}&excludedTags[]={excludedTag}&order[latestUploadedChapter]=desc&order[followedCount]=desc&order[createdAt]=desc&order[rating]=desc&createdAtSince={createdAtSince}",
+                "params": {
+                  "limit": {
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "type": "integer"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "language": {
+                    "type": "string"
+                  },
+                  "includedTag": {
+                    "type": "string"
+                  },
+                  "excludedTag": {
+                    "type": "string"
+                  },
+                  "createdAtSince": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "method": "GET",
+                "url": "https://api.mangadex.org/statistics/manga?manga[]={mangaId}",
+                "params": {
+                  "mangaId": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "method": "GET",
+                "url": "https://api.mangadex.org/chapter?limit={limit}&order[readableAt]=desc&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic",
+                "params": {
+                  "limit": {
+                    "type": "integer"
+                  }
+                }
+              }
+            ]
+          },
+          "detail": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.mangadex.org/manga/{mangaId}?includes[]=cover_art&includes[]=author&includes[]=artist",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.mangadex.org/manga/{mangaId}/feed?limit={limit}&offset={offset}&order[chapter]=asc&translatedLanguage[]={translatedLanguage}",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                },
+                "translatedLanguage": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.mangadex.org/at-home/server/{chapterId}",
+              "params": {
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://uploads.mangadex.org"],
+            "pathTemplates": ["/covers/{id}/{file}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": ["https://uploads.mangadex.org", "https://*.mangadex.network"],
+            "pathTemplates": ["/data/{hash}/{file}", "/data-saver/{hash}/{file}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "redirects": [
+          {
+            "from": "api.mangadex.org",
+            "to": "https://uploads.mangadex.org",
+            "pathTemplates": [
+              "/covers/{id}/{file}",
+              "/data/{hash}/{file}",
+              "/data-saver/{hash}/{file}"
+            ],
+            "contentTypes": ["image/*"]
+          }
+        ],
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 10000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "manhwaus",
+      "version": "1.0.0",
+      "revision": 1,
+      "digest": "c1efd46b6559fa6af09298cb4211bb1247a2060406c0b0f0898e02669f2b897c",
+      "publisherId": "mangaverse",
+      "keyId": "mangaverse-gateway-official-v2",
+      "signature": "weqMEBd2M09HVsb85CiZxVH_NZ6FFOuSbNGps6d3icDs-Ejzc4WyPVFkyJnVWNUHqEWyFU7kiFe_Sf_CsqCKCw",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "manhwaus",
+        "name": "Manhwaus web gateway descriptor",
+        "version": "1.0.0",
+        "source": "https://manhwaus.net",
+        "domains": ["manhwaus.net", "*.manhwaus.net"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": true,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": ["search", "browseLatest", "browsePopular", "detail", "chapters", "pages"],
+        "operations": {
+          "search": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/search/?s={query}",
+              "params": {
+                "query": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/webtoons/page/{page}/?orderby=latest",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/webtoons/page/{page}/?orderby=trending",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/webtoon/{mangaId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/webtoon/{mangaId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/webtoon/{mangaId}/{chapterId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://manhwaus.net", "https://*.manhwaus.net"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": ["https://manhwaus.net", "https://*.manhwaus.net"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 15000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "asurascans",
+      "version": "1.0.0",
+      "revision": 1,
+      "digest": "cdfb2d8c9546bf0800b42abfcea5388090601db777ae4a6d548e8051ee7ec3fc",
+      "publisherId": "mangaverse",
+      "keyId": "mangaverse-gateway-official-v2",
+      "signature": "q-0RAKUc_0uTwvU_8CN9AsrevNQ4I9w7W8UNYsAqq8RroNOV8y6ZCtmAHNUsaNmtvlN5DetjvyHclUgmJqQMDA",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "asurascans",
+        "name": "Asura Scans web gateway descriptor",
+        "version": "1.0.0",
+        "source": "https://asurascans.com",
+        "domains": ["asurascans.com", "api.asurascans.com", "cdn.asurascans.com"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": false,
+          "suggestive": false,
+          "violence": true
+        },
+        "capabilities": ["search", "browseLatest", "browsePopular", "detail", "chapters", "pages"],
+        "operations": {
+          "search": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/search?q={query}&limit={limit}&offset={offset}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "query": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series?limit={limit}&offset={offset}&sort=latest",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series?limit={limit}&offset={offset}&sort=popular",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series/{mangaId}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series/{mangaId}/chapters?limit={limit}&offset={offset}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://asurascans.com/comics/{mangaId}/chapter/{chapterId}",
+              "headers": {
+                "accept": "text/html,application/xhtml+xml"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://cdn.asurascans.com", "https://asurascans.com"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": ["https://cdn.asurascans.com", "https://asurascans.com"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "apollcomics",
+      "version": "1.0.0",
+      "revision": 1,
+      "digest": "cd4d294fc57dd073cffb7157c5dafac70393ed034817e93e8acfe673455183cb",
+      "publisherId": "mangaverse",
+      "keyId": "mangaverse-gateway-official-v2",
+      "signature": "dalAA2arBDcm4RDWydwq94_H8ygag0fH7hyegiYsT7HZV75CZA8atFwPA_SAzVJnKI8OIL87wu8wMkgQCuH3AA",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "apollcomics",
+        "name": "ApollComics web gateway descriptor",
+        "version": "1.0.0",
+        "source": "https://apollcomics.es",
+        "domains": [
+          "apollcomics.es",
+          "*.apollcomics.es",
+          "*.apollcomics.com",
+          "*.apollshort.xyz",
+          "*.vermanhwa.com"
+        ],
+        "languages": ["es"],
+        "contentFlags": {
+          "nsfw": true,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": ["search", "browseLatest", "browsePopular", "detail", "chapters", "pages"],
+        "operations": {
+          "search": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/page/{page}/?s={query}&post_type=wp-manga",
+              "params": {
+                "page": {
+                  "type": "integer"
+                },
+                "query": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/page/{page}/?s=&post_type=wp-manga&m_orderby=latest",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/page/{page}/?s=&post_type=wp-manga&m_orderby=views",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/manga/{mangaId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/manga/{mangaId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/manga/{mangaId}/{chapterId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": [
+              "https://apollcomics.es",
+              "https://*.apollcomics.es",
+              "https://*.apollcomics.com",
+              "https://*.apollshort.xyz",
+              "https://*.vermanhwa.com"
+            ],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": [
+              "https://apollcomics.es",
+              "https://*.apollcomics.es",
+              "https://*.apollcomics.com",
+              "https://*.apollshort.xyz",
+              "https://*.vermanhwa.com"
+            ],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 15000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "mangagoku",
+      "version": "1.0.0",
+      "revision": 1,
+      "digest": "b4732296238cfc5111acde0ebced19457dfe8f0c839627adae80ae51db09edff",
+      "publisherId": "mangaverse",
+      "keyId": "mangaverse-gateway-official-v2",
+      "signature": "bphjODgFImcJu9IHfXhYiCSFCj_L6T3qc0ARtPKeCz4Evv43L_IxfYgAufBzDtkGIDaPdY1o26tC8VfCcQWvDA",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "mangagoku",
+        "name": "MangaGoku web gateway descriptor",
+        "version": "1.0.0",
+        "source": "https://www.mangagoku.com",
+        "imageReferer": "origin",
+        "domains": ["www.mangagoku.com", "*.2xstorage.com", "*.waitst.com"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": true,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": ["search", "browseLatest", "browsePopular", "detail", "chapters", "pages"],
+        "operations": {
+          "search": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/search?q={query}&page={page}",
+              "headers": {
+                "accept": "text/html,application/xhtml+xml"
+              },
+              "params": {
+                "query": {
+                  "type": "string"
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/manga-list/latest-manga?page={page}",
+              "headers": {
+                "accept": "text/html,application/xhtml+xml"
+              },
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/manga-list/hot-manga?page={page}",
+              "headers": {
+                "accept": "text/html,application/xhtml+xml"
+              },
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/manga/{mangaId}",
+              "headers": {
+                "accept": "text/html,application/xhtml+xml"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/api/manga/{mangaId}/chapters?limit={limit}&offset={offset}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/manga/{mangaId}/{chapterId}",
+              "headers": {
+                "accept": "text/html,application/xhtml+xml"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": [
+              "https://www.mangagoku.com",
+              "https://*.2xstorage.com",
+              "https://*.waitst.com"
+            ],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"],
+            "imageReferer": "origin"
+          },
+          "page": {
+            "origins": [
+              "https://www.mangagoku.com",
+              "https://*.2xstorage.com",
+              "https://*.waitst.com"
+            ],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"],
+            "imageReferer": "origin"
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "asurascans",
+      "version": "1.1.0",
+      "revision": 2,
+      "digest": "99fdc8c3076db5d3517b02d272a25831a2306d4f0be6ff112831a1abe45ae0b1",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "asurascans",
+        "name": "Asura Scans web gateway descriptor",
+        "version": "1.1.0",
+        "source": "https://asurascans.com",
+        "domains": ["asurascans.com", "api.asurascans.com", "cdn.asurascans.com"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": false,
+          "suggestive": false,
+          "violence": true
+        },
+        "capabilities": ["search", "browseLatest", "browsePopular", "detail", "chapters", "pages"],
+        "operations": {
+          "search": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/search?q={query}&limit={limit}&offset={offset}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "query": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series/{mangaId}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series/{mangaId}/chapters?limit={limit}&offset={offset}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series/{mangaId}/chapters/{chapterId}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series?limit={limit}&offset={offset}&sort=latest",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series?limit={limit}&offset={offset}&sort=popular",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://cdn.asurascans.com", "https://asurascans.com"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": ["https://cdn.asurascans.com", "https://asurascans.com"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    }
+  ]
+}

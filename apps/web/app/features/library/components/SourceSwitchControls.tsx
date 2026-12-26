@@ -1,5 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { Button } from '@app/design-system';
+import { isStoreOn, sourcesPlaceAction } from '@/lib/store-gate.js';
 
 export interface ChooseAnotherSourceButtonProps {
   readonly title: string;
@@ -42,19 +43,20 @@ export interface NoAlternateSourceHintProps {
 
 /** Honest next step when no other provider is installed and enabled to switch to. */
 export function NoAlternateSourceHint({ id, onManageProviders }: NoAlternateSourceHintProps) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   return (
     <div className="flex flex-wrap items-center gap-2">
       <p id={id} className="text-sm text-muted-foreground">
         {t({
-          id: 'sourceHealth.noAlternate',
-          message:
-            'No other provider is installed and enabled. Add one in Extensions, then choose another source.',
+          id: 'sourceHealth.onlySource',
+          message: 'No other source is installed and on. Add one, then choose another source.',
         })}
       </p>
       {onManageProviders === undefined ? null : (
         <Button type="button" size="sm" variant="outline" onClick={onManageProviders}>
-          {t({ id: 'sourceHealth.manageProviders', message: 'Manage providers' })}
+          {isStoreOn()
+            ? i18n._(sourcesPlaceAction())
+            : t({ id: 'sourceHealth.manageProviders', message: 'Manage providers' })}
         </Button>
       )}
     </div>

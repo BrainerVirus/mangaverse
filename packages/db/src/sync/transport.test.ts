@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   createSupabaseSyncTransport,
+  createSyncCaller,
   SyncPushTooLargeError,
   SyncRequestError,
+  SyncStorageFullError,
 } from './transport.js';
 
 const CONFIG = { restUrl: 'http://sync.test/rest/v1', anonKey: 'anon', accessToken: 'token' };
@@ -50,6 +52,65 @@ describe('Supabase sync transport', () => {
     });
   });
 
+  it('maps SG009 to a typed storage-full error with the limit from DETAIL', async () => {
+    const transport = createSupabaseSyncTransport({
+      ...CONFIG,
+      fetchImpl: respond(400, {
+        code: 'SG009',
+        message: 'encrypted account storage limit exceeded',
+        details: '33554432',
+      }),
+    });
+    const push = transport.push({ records: [], generation: 0 });
+    await expect(push).rejects.toBeInstanceOf(SyncStorageFullError);
+    await expect(push).rejects.toMatchObject({
+      name: 'SyncStorageFullError',
+      status: 400,
+      limitBytes: 33_554_432,
+    });
+  });
+
+  it('maps SG009 without numeric DETAIL to SyncStorageFullError with undefined limitBytes', async () => {
+    const transport = createSupabaseSyncTransport({
+      ...CONFIG,
+      fetchImpl: respond(400, {
+        code: 'SG009',
+        message: 'encrypted account storage limit exceeded',
+      }),
+    });
+    const push = transport.push({ records: [], generation: 0 });
+    await expect(push).rejects.toBeInstanceOf(SyncStorageFullError);
+    await expect(push).rejects.toMatchObject({
+      name: 'SyncStorageFullError',
+      status: 400,
+      limitBytes: undefined,
+    });
+  });
+
+  it('maps SG009 on push_sealed to SyncStorageFullError with code and limitBytes', async () => {
+    const call = createSyncCaller({
+      ...CONFIG,
+      fetchImpl: respond(400, {
+        code: 'SG009',
+        message: 'encrypted account storage limit exceeded',
+        details: '33554432',
+      }),
+    });
+    const push = call('push_sealed', {
+      p_rows: [],
+      p_generation: 0,
+      p_key_no: 1,
+      p_write_proof: 'proof',
+    });
+    await expect(push).rejects.toBeInstanceOf(SyncStorageFullError);
+    await expect(push).rejects.toMatchObject({
+      name: 'SyncStorageFullError',
+      status: 400,
+      code: 'SG009',
+      limitBytes: 33_554_432,
+    });
+  });
+
   it('leaves every other push failure as a generic request error', async () => {
     const transport = createSupabaseSyncTransport({
       ...CONFIG,
@@ -58,5 +119,6 @@ describe('Supabase sync transport', () => {
     const push = transport.push({ records: [], generation: 0 });
     await expect(push).rejects.toBeInstanceOf(SyncRequestError);
     await expect(push).rejects.not.toBeInstanceOf(SyncPushTooLargeError);
+    await expect(push).rejects.not.toBeInstanceOf(SyncStorageFullError);
   });
 });

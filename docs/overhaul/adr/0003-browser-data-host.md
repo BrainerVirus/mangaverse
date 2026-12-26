@@ -58,8 +58,8 @@ parks as `waiting`, the shell shows an "Update now" notice, and the reader surfa
 that notice, so a chapter is not swapped mid-read. A page that has loaded once can reload
 offline; `/library` works because its navigation response and client assets are cached.
 A browser replaces a worker only once it has answered every request it took, so on an accepted
-update the new worker asks the old one to end the open requests of the page that accepted and of
-pages that are gone (#870).
+update the new worker asks the old one to end the open requests of the page that accepted, of its
+own dedicated Workers (#875), and of pages that are gone (#870).
 
 **5. Pages are OPFS files where the browser can write them.** Download/read pages go through
 `PlatformAdapter.blobStorage`; the web adapter now prefers an OPFS directory

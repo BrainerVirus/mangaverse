@@ -134,6 +134,7 @@ every account has moved. The row and key formats are in [`08-sync.md`](../docs/o
 | `sync.sealed_records`  | Keyed tag, clock, device id, deleted flag and day, key number, padded ciphertext, `server_seq`. Nothing else.   |
 | `sync.key_slots`       | The account key, wrapped once per way of opening it.                                                            |
 | `sync.sealed_accounts` | Current and highest key number, hash of the write proof, day the account moved. Survives disabling the account. |
+| `sync.sealed_limits`   | Owner-tunable per-account byte limit (`account_byte_limit`, default 32 MiB). Updated via `set_sealed_account_byte_limit()`. |
 | `sync.retired_keys`    | Encrypted copies that wait 7 days to be deleted. Paused while the account is disabled.                          |
 
 A signed-in user can read their own rows and slots. Every write goes through a function, and all but `create_key` and
@@ -145,21 +146,23 @@ enough to damage their data. Bytes travel as base64.
 | `key_state()`                                                                 | Current key number, whether the account moved, key slots, waiting copies.                                                |
 | `create_key(p_key_no, p_write_hash, p_recovery_slot_id, p_recovery_wrapped)`  | The first key, with its recovery slot, in one step. Of two devices that race, one gets `SG004`.                          |
 | `put_key_slot(p_write_proof, …)`, `delete_key_slot(p_write_proof, p_slot_id)` | A new recovery slot replaces the old one. A transfer slot lasts 5 minutes.                                               |
-| `push_sealed(p_rows, p_generation, p_key_no, p_write_proof)`                  | Same merge and limits as `push`. A clock over 5 minutes ahead is refused as `clock_ahead`, because it cannot be changed. |
+| `push_sealed(p_rows, p_generation, p_key_no, p_write_proof)`                  | Same merge and batch limits as `push`, plus the per-account byte limit across current and waiting copies (`SG009`; deletions and non-increasing replacements still work when full). A clock over 5 minutes ahead is refused as `clock_ahead`, because it cannot be changed. |
 | `pull_sealed(p_key_no, p_cursor, p_limit)`                                    | Rows of the current key. A page also ends at about 8 MiB.                                                                |
 | `start_over(…)`                                                               | A new key without the old one. The old copy waits 7 days.                                                                |
 | `cancel_start_over(p_write_proof)`                                            | Makes a waiting copy current again; the one it replaces waits 7 days in turn.                                            |
 | `change_key(p_write_proof, …)`                                                | A new key, and the old copy is deleted at once. The device downloads everything first and uploads it again after.        |
 | `finish_sealing(p_write_proof, p_last_seq)`                                   | Deletes the readable rows and closes the readable tables for the account.                                                |
 | `purge_sealed()`                                                              | Hourly, by `pg_cron`: waiting copies after 7 days, expired transfer slots, deletion marks after 180 days.                |
+| `set_sealed_account_byte_limit(p_limit)`                                      | Service role only: sets the per-account byte limit (default 32 MiB) after measuring real accounts with `sync.usage`.     |
 
-| SQLSTATE | Meaning                                                                     |
-| -------- | --------------------------------------------------------------------------- |
-| `SG004`  | Not the current key, or not the next key number. Read `key_state()` again.  |
-| `SG005`  | Write proof refused.                                                        |
-| `SG006`  | The account moved; this app must be updated. Raised by the readable tables. |
-| `SG007`  | An old app wrote after `p_last_seq` (`details` has the newest revision).    |
-| `SG008`  | More than 5 waiting copies or 20 key slots.                                 |
+| SQLSTATE | Meaning                                                                                       |
+| -------- | --------------------------------------------------------------------------------------------- |
+| `SG004`  | Not the current key, or not the next key number. Read `key_state()` again.                    |
+| `SG005`  | Write proof refused.                                                                          |
+| `SG006`  | The account moved; this app must be updated. Raised by the readable tables.                   |
+| `SG007`  | An old app wrote after `p_last_seq` (`details` has the newest revision).                      |
+| `SG008`  | More than 5 waiting copies or 20 key slots.                                                   |
+| `SG009`  | Account encrypted storage limit exceeded (`details` has the byte limit). Local use continues. |
 
 The migration creates the `pg_cron` extension and the `sync-purge-sealed` job.
 

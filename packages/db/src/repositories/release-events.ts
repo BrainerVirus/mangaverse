@@ -29,6 +29,7 @@ export interface ReleaseEventListItem extends ReleaseEventRecord {
   readonly mangaTitle: string;
   readonly chapterTitle: string;
   readonly chapterIndex: number;
+  readonly chapterLanguage?: string;
 }
 
 export interface RecordReleaseEventsInput {
@@ -294,6 +295,7 @@ export async function listActiveReleaseEvents(db: AppDrizzleDb): Promise<Release
       mangaTitle: mangaIdentities.canonicalTitle,
       chapterTitle: chapters.title,
       chapterIndex: chapters.chapterIndex,
+      chapterLanguage: chapters.language,
       chapterProviderId: chapters.providerId,
     })
     .from(releaseEvents)
@@ -319,6 +321,9 @@ export async function listActiveReleaseEvents(db: AppDrizzleDb): Promise<Release
       mangaTitle: row.mangaTitle,
       chapterTitle: row.chapterTitle,
       chapterIndex: row.chapterIndex,
+      ...(row.chapterLanguage !== null && row.chapterLanguage !== ''
+        ? { chapterLanguage: row.chapterLanguage }
+        : {}),
     };
   });
 }

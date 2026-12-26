@@ -51,6 +51,8 @@ export interface StoreSource {
   readonly id: string;
   readonly name: string;
   readonly origin: StoreOrigin;
+  /** MangaVerse vouches for the publisher and its signature was checked. */
+  readonly verified: boolean;
   /** `null` when the catalogue does not describe the source. */
   readonly kind: CatalogSource['kind'] | null;
   /** Canonical language tags. */
@@ -216,12 +218,22 @@ function fromInstall(
   input: StoreInput,
 ): StoreSource {
   const { manifest } = entry;
-  const status = input.statuses[String(entry.id)];
+  const id = String(entry.id);
+  const status = input.statuses[id];
+  const lifecycle = input.lifecycles.get(id);
+  const verified =
+    origin === 'catalog' &&
+    lifecycle !== undefined &&
+    lifecycle.trustClass === 'signed-trusted' &&
+    lifecycle.officialKey &&
+    lifecycle.decision !== 'held' &&
+    !lifecycle.heldByDefault;
   return {
     ...describe(listing, input.locale),
-    id: String(entry.id),
+    id,
     name: listing?.name ?? manifest.name,
     origin,
+    verified,
     languages: normalizeDeclaredLanguages(listing?.descriptor.languages ?? manifest.languages),
     adult: manifest.contentFlags.nsfw || listing?.descriptor.contentFlags.nsfw === true,
     draft: listing?.status === 'draft',
@@ -239,6 +251,7 @@ function fromListing(listing: VerifiedCatalogSource, input: StoreInput): StoreSo
     id: listing.id,
     name: listing.name,
     origin: 'catalog',
+    verified: true,
     languages: normalizeDeclaredLanguages(listing.descriptor.languages),
     adult: listing.descriptor.contentFlags.nsfw,
     draft: listing.status === 'draft',
@@ -264,6 +277,7 @@ function fromBundled(
     id: String(manifest.id),
     name: manifest.name,
     origin: 'bundled',
+    verified: false,
     languages: normalizeDeclaredLanguages(manifest.languages),
     adult: manifest.contentFlags.nsfw,
     draft: false,

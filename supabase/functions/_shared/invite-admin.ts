@@ -85,10 +85,14 @@ export class InviteAdminError extends Error {
   }
 }
 
-/** The gateway's KV `disabled-users` list. Optional: without it, revocation is marker-only. */
+/** The gateway's KV disabled-user entries (`disabled-user:<id>` plus legacy `disabled-users`). Optional: without it, revocation is marker-only. */
 export interface RevocationStore {
   read(): Promise<readonly string[]>;
   write(userIds: readonly string[]): Promise<void>;
+  /** Atomically marks one user id disabled without rewriting a shared list. */
+  add?(userId: string): Promise<void>;
+  /** Atomically removes one user id from disabled entries. */
+  remove?(userId: string): Promise<void>;
 }
 
 /** One audit line per mutating or listing operation: ids and outcomes only, no email or secret. */
@@ -416,22 +420,56 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
     return { codeRequest: send ? await requestCode(email) : 'skipped' };
   }
 
+  let revocationQueue: Promise<void> = Promise.resolve();
+
+  function serializedRevocation<T>(run: () => Promise<T>): Promise<T> {
+    const next = revocationQueue.then(run);
+    revocationQueue = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
+
   async function setGatewayListed(userId: string, listed: boolean): Promise<GatewayListOutcome> {
     if (deps.revocations === undefined) return 'not_configured';
     const store = deps.revocations;
-    const current = await store.read().catch(() => {
-      throw new InviteAdminError('upstream', 'gateway disabled-users read failed');
-    });
-    const ids = new Set(current.map((id) => id.trim().toLowerCase()).filter((id) => id !== ''));
-    const had = ids.has(userId);
-    if (listed) ids.add(userId);
-    else ids.delete(userId);
-    if (had !== listed) {
-      await store.write([...ids].sort()).catch(() => {
-        throw new InviteAdminError('upstream', 'gateway disabled-users write failed');
+    const normalized = userId.trim().toLowerCase();
+    if (listed && store.add !== undefined) {
+      await store.add(normalized).catch((error: unknown) => {
+        throw error instanceof InviteAdminError
+          ? error
+          : new InviteAdminError('upstream', 'gateway disabled-users write failed');
       });
+      return 'listed';
     }
-    return listed ? 'listed' : 'unlisted';
+    if (!listed && store.remove !== undefined) {
+      await store.remove(normalized).catch((error: unknown) => {
+        throw error instanceof InviteAdminError
+          ? error
+          : new InviteAdminError('upstream', 'gateway disabled-users write failed');
+      });
+      return 'unlisted';
+    }
+    return serializedRevocation(async () => {
+      const current = await store.read().catch((error: unknown) => {
+        throw error instanceof InviteAdminError
+          ? error
+          : new InviteAdminError('upstream', 'gateway disabled-users read failed');
+      });
+      const ids = new Set(current.map((id) => id.trim().toLowerCase()).filter((id) => id !== ''));
+      const had = ids.has(normalized);
+      if (listed) ids.add(normalized);
+      else ids.delete(normalized);
+      if (had !== listed) {
+        await store.write([...ids].sort()).catch((error: unknown) => {
+          throw error instanceof InviteAdminError
+            ? error
+            : new InviteAdminError('upstream', 'gateway disabled-users write failed');
+        });
+      }
+      return listed ? 'listed' : 'unlisted';
+    });
   }
 
   function refuseSelf(userId: string): void {
@@ -497,8 +535,10 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
             readMarkers(),
             deps.revocations === undefined
               ? Promise.resolve(null)
-              : deps.revocations.read().catch(() => {
-                  throw new InviteAdminError('upstream', 'gateway disabled-users read failed');
+              : deps.revocations.read().catch((error: unknown) => {
+                  throw error instanceof InviteAdminError
+                    ? error
+                    : new InviteAdminError('upstream', 'gateway disabled-users read failed');
                 }),
           ]);
           const markerIds = new Set(markers.map((row) => row.user_id.toLowerCase()));
@@ -749,50 +789,130 @@ const ERROR_STATUS: Record<InviteAdminErrorCode, number> = {
   upstream: 502,
 };
 
-/** The gateway's `disabled-users` KV key through the Cloudflare API (token scoped to KV). */
+const DISABLED_USER_KEY_PREFIX = 'disabled-user:';
+const DISABLED_USER_ENTRY_SHAPE = /^[a-z0-9._-]+$/;
+
+function malformedDisabledUsers(): InviteAdminError {
+  return new InviteAdminError('upstream', 'gateway disabled-users list is malformed');
+}
+
+/**
+ * The gateway's KV disabled-user entries through the Cloudflare API (token scoped to KV).
+ * Writes use atomic per-user keys (`disabled-user:<userId>`) so simultaneous disable/enable
+ * calls never lose an entry; reads and removals also honor the legacy `disabled-users` list
+ * and fail closed if that list is malformed.
+ */
 export function cloudflareRevocationStore(config: {
   readonly accountId: string;
   readonly apiToken: string;
   readonly namespaceId: string;
   readonly fetchImpl: typeof fetch;
 }): RevocationStore {
-  const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(config.accountId)}/storage/kv/namespaces/${encodeURIComponent(config.namespaceId)}/values/disabled-users`;
+  const base = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(config.accountId)}/storage/kv/namespaces/${encodeURIComponent(config.namespaceId)}`;
+  const legacyUrl = `${base}/values/disabled-users`;
+  const userUrl = (userId: string) =>
+    `${base}/values/${encodeURIComponent(`${DISABLED_USER_KEY_PREFIX}${userId}`)}`;
   const auth = { Authorization: `Bearer ${config.apiToken}` };
+
+  async function readLegacy(): Promise<string[]> {
+    const response = await config.fetchImpl(legacyUrl, { headers: auth });
+    if (response.status === 404) return [];
+    if (!response.ok) throw new Error(`kv read failed (${response.status})`);
+    return parseDisabledUsers(await response.text());
+  }
+
+  async function writeLegacy(userIds: readonly string[]): Promise<void> {
+    const response = await config.fetchImpl(legacyUrl, {
+      method: 'PUT',
+      headers: { ...auth, 'Content-Type': 'text/plain' },
+      body: JSON.stringify(userIds),
+    });
+    if (!response.ok) throw new Error(`kv write failed (${response.status})`);
+  }
+
+  async function listPerUserKeys(cursor?: string, ids: string[] = []): Promise<string[]> {
+    const query = new URLSearchParams({ prefix: DISABLED_USER_KEY_PREFIX });
+    if (cursor !== undefined && cursor !== '') query.set('cursor', cursor);
+    const response = await config.fetchImpl(`${base}/keys?${query.toString()}`, { headers: auth });
+    if (!response.ok) throw new Error(`kv list failed (${response.status})`);
+    const body = await readJson(response);
+    if (!isRecord(body) || body.success === false || !Array.isArray(body.result)) {
+      throw new Error('kv list malformed');
+    }
+    for (const entry of body.result) {
+      if (!isRecord(entry) || typeof entry.name !== 'string') continue;
+      if (!entry.name.startsWith(DISABLED_USER_KEY_PREFIX)) continue;
+      const id = entry.name.slice(DISABLED_USER_KEY_PREFIX.length).trim().toLowerCase();
+      if (id !== '') ids.push(id);
+    }
+    const nextCursor =
+      isRecord(body.result_info) && typeof body.result_info.cursor === 'string'
+        ? body.result_info.cursor
+        : '';
+    if (nextCursor !== '' && ids.length < 100_000) {
+      return listPerUserKeys(nextCursor, ids);
+    }
+    return ids;
+  }
+
   return {
     async read() {
-      const response = await config.fetchImpl(url, { headers: auth });
-      if (response.status === 404) return [];
-      if (!response.ok) throw new Error(`kv read failed (${response.status})`);
-      return parseDisabledUsers(await response.text());
+      const [legacy, perUser] = await Promise.all([readLegacy(), listPerUserKeys()]);
+      return [...new Set([...legacy, ...perUser])].sort();
     },
     async write(userIds) {
-      const response = await config.fetchImpl(url, {
+      await writeLegacy(userIds);
+    },
+    async add(userId) {
+      const normalized = userId.trim().toLowerCase();
+      const response = await config.fetchImpl(userUrl(normalized), {
         method: 'PUT',
         headers: { ...auth, 'Content-Type': 'text/plain' },
-        body: JSON.stringify(userIds),
+        body: '1',
       });
       if (!response.ok) throw new Error(`kv write failed (${response.status})`);
+    },
+    async remove(userId) {
+      const normalized = userId.trim().toLowerCase();
+      const legacy = await readLegacy();
+      const del = await config.fetchImpl(userUrl(normalized), {
+        method: 'DELETE',
+        headers: auth,
+      });
+      if (!del.ok && del.status !== 404) throw new Error(`kv write failed (${del.status})`);
+      if (legacy.includes(normalized)) {
+        await writeLegacy(legacy.filter((id) => id !== normalized).sort());
+      }
     },
   };
 }
 
-/** Same parsing as the gateway (`gateway/src/kill-switch.ts`): a JSON array or a newline list. */
+/** Same formats as the gateway (`gateway/src/kill-switch.ts`): a JSON array or a newline/comma list. Fails closed on malformed input so callers never overwrite earlier blocks. */
 export async function parseDisabledUsers(raw: string): Promise<string[]> {
   const text = raw.trim();
   if (text === '') return [];
   if (text.startsWith('[')) {
     const parsed = await parseJsonText(text);
-    return Array.isArray(parsed)
-      ? parsed
-          .filter((item): item is string => typeof item === 'string')
-          .map((id) => id.trim().toLowerCase())
-          .filter(Boolean)
-      : [];
+    if (!Array.isArray(parsed)) throw malformedDisabledUsers();
+    const ids: string[] = [];
+    for (const item of parsed) {
+      if (typeof item !== 'string') throw malformedDisabledUsers();
+      const normalized = item.trim().toLowerCase();
+      if (normalized === '' || !DISABLED_USER_ENTRY_SHAPE.test(normalized)) {
+        throw malformedDisabledUsers();
+      }
+      ids.push(normalized);
+    }
+    return ids;
   }
-  return text
-    .split('\n')
-    .map((id) => id.trim().toLowerCase())
-    .filter(Boolean);
+  const ids: string[] = [];
+  for (const rawEntry of text.split(/[\n,]/)) {
+    const normalized = rawEntry.trim().toLowerCase();
+    if (normalized === '') continue;
+    if (!DISABLED_USER_ENTRY_SHAPE.test(normalized)) throw malformedDisabledUsers();
+    ids.push(normalized);
+  }
+  return ids;
 }
 
 /** Asks GoTrue who the bearer is; any failure is "not the owner". */

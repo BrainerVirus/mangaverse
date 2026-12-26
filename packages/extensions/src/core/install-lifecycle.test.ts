@@ -607,6 +607,7 @@ describe('explicit cutover flows on a real database', () => {
     expect(stored?.manifest.signature).toBeDefined();
     expect(await lifecycleOf(db, 'edge-recipe', root)).toMatchObject({
       trustClass: 'signed-trusted',
+      officialKey: true,
       decision: null,
       heldByDefault: false,
       refusal: null,
@@ -634,6 +635,7 @@ describe('explicit cutover flows on a real database', () => {
     // S13 pin continuity: a first-use signed install runs until the user holds it.
     expect(await lifecycleOf(db, 'edge-recipe')).toMatchObject({
       trustClass: 'signed-unverified',
+      officialKey: false,
       heldByDefault: false,
       refusal: null,
       needsDecision: true,
@@ -642,7 +644,10 @@ describe('explicit cutover flows on a real database', () => {
     if (review.authenticity.status !== 'verified') throw new Error('expected verified');
     const trusted = await trustCustomPublisherKey(db, { key: review.authenticity.keyTrust });
     expect(trusted.ok).toBe(true);
-    expect((await lifecycleOf(db, 'edge-recipe'))?.trustClass).toBe('signed-trusted');
+    expect(await lifecycleOf(db, 'edge-recipe')).toMatchObject({
+      trustClass: 'signed-trusted',
+      officialKey: false,
+    });
   });
 
   it('refuses a substituted or unsigned reinstall review', async () => {

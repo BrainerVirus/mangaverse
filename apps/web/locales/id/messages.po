@@ -1093,16 +1093,19 @@ msgstr "Bab {number}"
 
 #. Chapter row press button accessible name; chapter title follows.
 #. js-lingui-explicit-id
+#. placeholder {0}: activeChapter.title
 #. placeholder {0}: chapter.title
 #. placeholder {0}: chapterLabel(chapter.title, i18n)
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.open"
 msgstr "Buka {0}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.read"
 msgstr "Dibaca"
 
@@ -1144,6 +1147,7 @@ msgstr "Urutkan bab"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "Bab"
@@ -1157,6 +1161,7 @@ msgstr "Urutkan dan unduh"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.unread"
 msgstr "Belum dibaca"
 
@@ -2132,6 +2137,7 @@ msgid "detail.removeFavorite"
 msgstr "Hapus favorit"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
 #: app/lib/share-title.ts
 msgid "detail.share.copied"
 msgstr "Tautan disalin"
@@ -2633,8 +2639,7 @@ msgid "discover.backToDiscover"
 msgstr "Kembali ke Jelajahi"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/SearchPage.tsx
+#: app/lib/store-gate.ts
 msgid "discover.browseProviders"
 msgstr "Jelajahi penyedia"
 
@@ -2725,6 +2730,40 @@ msgstr "Keseharian"
 #: app/queries/provider-discover.ts
 msgid "discover.genre.sports"
 msgstr "Olahraga"
+
+#. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.current"
+msgstr "Saat ini"
+
+#. Accessible name of the filled house icon on the home source row.
+#. js-lingui-explicit-id
+#. placeholder {0}: option.label
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.homeSource.isHome"
+msgstr "{0} adalah sumber utama Anda"
+
+#. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.promptDescription"
+msgstr "Pilih sumber yang dibuka Jelajah terlebih dahulu. Anda dapat mengubahnya kapan saja dari tombol sumber di Jelajah."
+
+#. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.promptTitle"
+msgstr "Mana sumber utamanya?"
+
+#. Accessible name of the outline house icon on another source row.
+#. js-lingui-explicit-id
+#. placeholder {0}: option.label
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.homeSource.setHome"
+msgstr "Jadikan {0} sumber utama"
+
+#. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.skip"
+msgstr "Lewati"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -2910,6 +2949,7 @@ msgstr "Bagian ini tidak dapat dimuat. Coba lagi sebentar lagi."
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/search/components/DiscoverPage.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.seeAll"
 msgstr "Lihat semua"
 
@@ -7347,6 +7387,7 @@ msgstr "Lanjutkan membaca {title}"
 #. Library shelf heading and button: the title in progress.
 #. Library shelf heading and button: the title in progress.
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/ContinueCard.tsx
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.continueReading"
@@ -8242,6 +8283,7 @@ msgstr "{count} belum dibaca"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/library-membership.ts
+#: app/features/card-actions/use-manga-card-actions.tsx
 #: app/queries/library-mutation-options.ts
 #: app/routes/library.lazy.tsx
 msgid "library.updateError"
@@ -8576,6 +8618,16 @@ msgstr "Bab {chapter}"
 msgid "mangaCard.libraryHeart"
 msgstr "Simpan ke perpustakaan: {title}"
 
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.markAsRead"
+msgstr "Tandai sudah dibaca"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.markedAsRead"
+msgstr "Ditandai sudah dibaca"
+
 #. Overflow button accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8611,6 +8663,7 @@ msgstr "Buka sumber"
 msgid "mangaCard.openTitle"
 msgstr "Buka judul"
 
+#. Short tile label under a download icon; downloads the next unread chapter.
 #. Short tile label under a download icon; downloads the next unread chapter.
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -8657,6 +8710,11 @@ msgstr "Progres baca {0}"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "mangaCard.removeFromLibrary"
 msgstr "Hapus dari perpustakaan"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.share"
+msgstr "Bagikan"
 
 #. Current reading status in the card menu; the label and status name are interpolated.
 #. js-lingui-explicit-id
@@ -10780,6 +10838,7 @@ msgid "reader.settings.currentChoice"
 msgstr "Pilihan saat ini: {choice}"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ChapterWheel.tsx
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.done"
 msgstr "Selesai"
@@ -12475,9 +12534,7 @@ msgid "settings.nav.diagnosticsHint"
 msgstr "Pemeriksaan kesehatan dan pemecahan masalah"
 
 #. js-lingui-explicit-id
-#: app/components/shell/CommandPalette.tsx
-#: app/components/shell/nav-items.ts
-#: app/features/settings/nav-sections.ts
+#: app/lib/store-gate.ts
 msgid "settings.nav.extensions"
 msgstr "Ekstensi"
 
@@ -13044,13 +13101,13 @@ msgstr "Lebih banyak sumber di aplikasi desktop"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesEmptyBody"
-msgstr "Anda tetap bisa lanjut dan mengaktifkan atau menambahkan sumber nanti di Ekstensi."
+msgid "setup.sourcesEmptyTitle"
+msgstr "Belum ada sumber yang diaktifkan"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.sourcesEmptyTitle"
-msgstr "Belum ada sumber yang diaktifkan"
+msgid "setup.sourcesLater"
+msgstr "Anda bisa melanjutkan dan menambahkan sumber nanti."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13112,6 +13169,16 @@ msgstr "Langkah penyiapan awal"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.storeBody"
+msgstr "Ini jalan dengan satu toko untuk tiap sumber, diurutkan menurut bahasa. Anda bisa mengunjunginya di akhir."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.storeTitle"
+msgstr "Ada lebih banyak di toko"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.summary"
 msgstr "Ringkasan pengaturan"
 
@@ -13155,6 +13222,11 @@ msgstr "Tema"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.title"
 msgstr "Penyiapan awal"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.visitStore"
+msgstr "Cari sumber lain di toko"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13400,9 +13472,13 @@ msgstr "Kelola penyedia"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
-#: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.noAlternate"
 msgstr "Tidak ada penyedia lain yang terpasang dan aktif. Tambahkan satu di Ekstensi, lalu pilih sumber lain."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.onlySource"
+msgstr "Tidak ada sumber lain yang terpasang dan aktif. Tambahkan satu, lalu pilih sumber lain."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14103,11 +14179,15 @@ msgid "store.action.check"
 msgstr "Periksa"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/street/SourceQuickLook.tsx
-#: app/features/store/components/street/StreetDock.tsx
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.action.details"
 msgstr "Detail"
+
+#. Button: go into this shop, which opens the details of the source.
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.action.enter"
+msgstr "Masuk"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
@@ -14124,6 +14204,11 @@ msgstr "Pasang"
 #: app/features/store/components/store-labels.ts
 msgid "store.action.manage"
 msgstr "Pengaturan"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceRow.tsx
+msgid "store.action.offline"
+msgstr "Tidak ada koneksi"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
@@ -14148,10 +14233,42 @@ msgstr "Perbarui"
 msgid "store.action.updateApp"
 msgstr "Perbarui aplikasi"
 
+#. A noun on a small badge: this source has an update.
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceDetails.tsx
-msgid "store.details.alternatives"
-msgstr "Lainnya dalam bahasa yang sama"
+#: app/features/store/components/SourceBadges.tsx
+msgid "store.badge.update"
+msgstr "Pembaruan"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceBadges.tsx
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.badge.verified"
+msgstr "Penerbit terverifikasi"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.adult"
+msgstr "Dewasa"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.no"
+msgstr "Tidak"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.suggestive"
+msgstr "Sugestif"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.violence"
+msgstr "Kekerasan"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.content.yes"
+msgstr "Ya"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
@@ -14164,22 +14281,28 @@ msgid "store.details.missingTitle"
 msgstr "Sumber ini tidak ada di toko"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceDetails.tsx
-#: app/features/store/components/street/StreetDock.tsx
+#: app/features/store/components/SourceBadges.tsx
 msgid "store.details.new"
 msgstr "Baru"
+
+#. Heading over the notes of a source version, for example "1.2.0".
+#. js-lingui-explicit-id
+#. placeholder {0}: source.version
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.news"
+msgstr "Yang baru · v{0}"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.onStreet"
 msgstr "Lihat di jalan"
 
-#. Heading over the notes of a source version, for example "1.2.0".
+#. {language} is a language inside a sentence, such as "Spanish".
 #. js-lingui-explicit-id
-#. placeholder {0}: source.version
+#. placeholder {0}: language ?? ''
 #: app/features/store/components/SourceDetails.tsx
-msgid "store.details.releaseNotes"
-msgstr "Yang baru di {0}"
+msgid "store.details.others"
+msgstr "Lihat yang lain dalam {0}"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetDock.tsx
@@ -14203,6 +14326,11 @@ msgstr "Alamat sumber"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.capabilities"
+msgstr "Kemampuan"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.checksum"
 msgstr "Checksum SHA-256"
 
@@ -14213,18 +14341,49 @@ msgstr "Konten"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.desktop"
+msgstr "Desktop"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.everywhere"
+msgstr "Web dan desktop"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.languages"
 msgstr "Bahasa"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.news"
+msgstr "Yang baru"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.newSites"
+msgstr "Situs baru"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.none"
 msgstr "Tidak ada"
 
+#. In an update review: this row asks for nothing it did not have.
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.nothingNew"
+msgstr "Tidak ada yang baru"
+
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.permissions"
 msgstr "Izin"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.published"
+msgstr "Diterbitkan"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -14237,7 +14396,7 @@ msgid "store.facts.sites"
 msgstr "Situs yang dihubungi"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceFactsList.tsx
+#: app/features/store/components/SourceDetails.tsx
 msgid "store.facts.title"
 msgstr "Tentang sumber"
 
@@ -14248,8 +14407,18 @@ msgstr "Tidak ada · tanpa tanda tangan"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.verified"
+msgstr "{publisher} · tanda tangan terverifikasi"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
 msgid "store.facts.version"
 msgstr "Versi"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.worksIn"
+msgstr "Berfungsi di"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -14260,6 +14429,12 @@ msgstr "Yang sudah kamu pasang tetap berfungsi. Coba lagi sebentar lagi."
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.failed.title"
 msgstr "Toko tidak terbuka"
+
+#. Button: brings back the sources the reader chose not to see in the store.
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.foot.showHidden"
+msgstr "{count, plural, other {Tampilkan # yang disembunyikan}}"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
@@ -14303,10 +14478,35 @@ msgid "store.kind.webtoon"
 msgstr "Webtoon"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+msgid "store.link.body"
+msgstr "Tautan ini untuk sumber yang tidak ditawarkan MangaVerse. Tidak ada yang dipasang atau diubah."
+
+#. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+msgid "store.link.title"
+msgstr "Sumber ini tidak ada di toko"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.loading"
 msgstr "Memuat toko"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.look.copy"
+msgstr "Salin tautan"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.look.details"
+msgstr "Lihat detail"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.look.hide"
+msgstr "Jangan tampilkan di toko"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -14364,6 +14564,12 @@ msgid "store.offline.title"
 msgstr "Kamu sedang offline"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
+#: app/lib/store-gate.ts
+msgid "store.open"
+msgstr "Buka toko"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.quickLook.title"
 msgstr "Lihat sekilas"
@@ -14400,14 +14606,13 @@ msgstr "Sumber ini sedang tidak ditawarkan."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.installBody"
-msgstr "Sumber adalah daftar petunjuk, bukan program. Sumber hanya bisa terhubung ke situs di bawah."
+msgid "store.review.install"
+msgstr "Tinjau sebelum memasang"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: source.name
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.installTitle"
-msgstr "Pasang {0}"
+msgid "store.review.installBody"
+msgstr "Sumber adalah daftar petunjuk, bukan program. Sumber hanya bisa terhubung ke situs di bawah."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -14426,20 +14631,66 @@ msgstr "Sudah diperiksa. Tidak ada yang berubah sampai kamu mengonfirmasi."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.content"
+msgstr "Ada konten yang sebelumnya tidak ada."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.domains"
+msgstr "Akan terhubung ke situs baru."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.key"
+msgstr "Ditandatangani dengan kunci yang berbeda dari versi Anda."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.permissions"
+msgstr "Meminta izin baru."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.refused"
+msgstr "Versi Anda sedang ditahan atau diblokir."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.reason.web"
+msgstr "Versi baru tidak berfungsi di web, jadi sumber ini akan berhenti di sini."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.review.retry"
 msgstr "Coba lagi"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.updateBody"
-msgstr "Lihat apa yang berubah sebelum memperbarui."
+msgid "store.review.update"
+msgstr "Tinjau pembaruan"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: source.name
 #: app/features/store/components/SourceReviewDialog.tsx
-msgid "store.review.updateTitle"
-msgstr "Perbarui {0}"
+msgid "store.review.updateWhy"
+msgstr "Karena itu kami bertanya sebelum memperbarui."
+
+#. {day} is a short date such as "Dec 24".
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.saved.day"
+msgstr "Anda melihat daftar yang disimpan pada {day}."
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.saved.title"
+msgstr "Tidak ada koneksi."
+
+#. {time} is a time of day such as "9:40".
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.saved.today"
+msgstr "Anda melihat daftar yang disimpan hari ini pukul {time}."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -14608,20 +14859,17 @@ msgstr "Jalan sumber"
 msgid "store.street.more"
 msgstr "Bahasa lainnya"
 
+#. Short button after "Spanish" and "English": all the other languages.
 #. js-lingui-explicit-id
-#: app/features/store/components/street/StreetDock.tsx
-msgid "store.street.next"
-msgstr "Toko berikutnya"
+#: app/features/store/components/use-place-names.ts
+msgid "store.street.others"
+msgstr "Lainnya"
 
+#. Heading over the sources in one language, for example "In Spanish".
 #. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
-msgid "store.street.offline"
-msgstr "Offline, daftar dari {day}"
-
-#. js-lingui-explicit-id
-#: app/features/store/components/street/StreetDock.tsx
-msgid "store.street.previous"
-msgstr "Toko sebelumnya"
+#: app/features/store/components/use-place-names.ts
+msgid "store.street.section"
+msgstr "Dalam {name}"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14634,28 +14882,21 @@ msgstr "Jalan"
 msgid "store.street.waiting"
 msgstr "{count, plural, one {# info} other {# info}}"
 
+#. A source is drawn as a shop on a street.
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
-msgid "store.summary.installed"
-msgstr "{amount} · {installed} terpasang"
+msgid "store.summary.shops"
+msgstr "{count, plural, one {# toko} other {# toko}}"
+
+#. How many of the shops the reader has installed: "13 shops · 3 yours".
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.yours"
+msgstr "{installed, plural, one {# milik Anda} other {# milik Anda}}"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
-msgid "store.summary.offline"
-msgstr "{amount} · offline, daftar dari {date}"
-
-#. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
-msgid "store.summary.sources"
-msgstr "{count, plural, one {# sumber} other {# sumber}}"
-
-#. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
-msgid "store.summary.updated"
-msgstr "{amount} · daftar dari {date}"
-
-#. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
+#: app/lib/store-gate.ts
 msgid "store.title"
 msgstr "Toko"
 
@@ -14663,6 +14904,16 @@ msgstr "Toko"
 #: app/features/store/use-store-actions.ts
 msgid "store.toast.answers"
 msgstr "{name} merespons lagi"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+msgid "store.toast.copyFailed"
+msgstr "Tautan tidak dapat disalin"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.toast.hidden"
+msgstr "{name} tidak lagi ditampilkan di sini"
 
 #. js-lingui-explicit-id
 #: app/features/store/use-source-review.ts
@@ -14690,6 +14941,11 @@ msgid "store.toast.stillDown"
 msgstr "{name} masih belum merespons"
 
 #. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.toast.undo"
+msgstr "Urungkan"
+
+#. js-lingui-explicit-id
 #: app/features/store/use-source-review.ts
 msgid "store.toast.updated"
 msgstr "{name} sudah versi terbaru"
@@ -14715,11 +14971,13 @@ msgid "store.tooNew.title"
 msgstr "Toko memerlukan MangaVerse yang lebih baru"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.body"
 msgstr "Data tersimpan di perangkat ini tidak terbuka. Muat ulang aplikasi untuk mencoba lagi."
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.title"
 msgstr "Toko tidak dapat dibaca"
@@ -15112,6 +15370,11 @@ msgstr "Status sinkronisasi"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.stopped"
 msgstr "Sinkronisasi berhenti"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.storageFull"
+msgstr "Penyimpanan cloud akun Anda penuh. Membaca dan menyimpan secara lokal tetap berfungsi. Hapus data sinkronisasi atau hapus item untuk mengosongkan ruang."
 
 #. Counts of records sent to and received from the account.
 #. js-lingui-explicit-id

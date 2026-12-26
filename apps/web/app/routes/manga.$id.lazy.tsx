@@ -104,6 +104,7 @@ import {
   runCoverAction,
   runProviderAction,
   sourceLoadError,
+  withProviderChapterLanguages,
 } from '../queries/manga-detail-route-helpers.js';
 import { saveFeedback } from '../lib/feedback.js';
 import { readerSessionState } from '../lib/navigation-history.js';
@@ -166,6 +167,8 @@ function chapterWindowPropsFor(
   localChapters: readonly Chapter[],
   language: ChapterLanguageChoice | undefined,
   appLanguage: string,
+  mappings: readonly MangaProviderMapping[] | undefined,
+  providerInfo: readonly ProviderUiInfo[] | undefined,
 ): ChapterWindowProps | undefined {
   if (selection === undefined) return undefined;
   const filteredByLanguage = selection.selection.kind === 'only';
@@ -189,7 +192,7 @@ function chapterWindowPropsFor(
   const chapters =
     window.isLoading && window.rows.length === 0
       ? chaptersInLanguages(localChapters, selection.languages)
-      : window.rows.map(chapterRowToChapter);
+      : withProviderChapterLanguages(window.rows.map(chapterRowToChapter), mappings, providerInfo);
   const isLoading = window.isLoading && (window.rows.length > 0 || chapters.length === 0);
   return {
     chapters,
@@ -205,6 +208,7 @@ function useDetailChapterWindow(input: {
   readonly db: LocalDataHandle | null;
   readonly ready: boolean;
   readonly mangaId: MangaId;
+  readonly mappings: readonly MangaProviderMapping[] | undefined;
   readonly activeMapping: MangaProviderMapping | undefined;
   readonly activeProvider: ProviderUiInfo | undefined;
   readonly providerInfo: readonly ProviderUiInfo[] | undefined;
@@ -268,6 +272,8 @@ function useDetailChapterWindow(input: {
         localChapters,
         language,
         i18n.locale,
+        input.mappings,
+        input.providerInfo,
       ),
   };
 }
@@ -348,7 +354,13 @@ function titleLanguagesFor(
 ) {
   const available = mapping?.availableLanguages;
   return {
-    options: chapterLanguageOptions({ chapters, mappingId: mapping?.id, available, canFetch }),
+    options: chapterLanguageOptions({
+      chapters,
+      mappingId: mapping?.id,
+      available,
+      canFetch,
+      providerLanguages: provider?.languages,
+    }),
     mayHaveMore: canFetch && available === undefined && (provider?.languages.length ?? 0) > 1,
   };
 }
@@ -375,7 +387,11 @@ function useTitleChapters({
 }) {
   const chapters = data?.chapters ?? [];
   const queryClient = useQueryClient();
-  const localChapterLanguages = localChapterLanguagesFor(chapters, activeMapping?.id);
+  const localChapterLanguages = localChapterLanguagesFor(
+    chapters,
+    activeMapping?.id,
+    activeProvider?.languages,
+  );
 
   const { titleSelection, isSaving, save } = useTitleLanguage(db, mangaId, data);
   const online = useOnlineStatus();
@@ -391,6 +407,7 @@ function useTitleChapters({
       db,
       ready,
       mangaId,
+      mappings: data?.manga.providerMappings,
       activeMapping,
       activeProvider,
       providerInfo,
@@ -566,7 +583,17 @@ function useMangaDetailRouteElement() {
     return labels;
   }, [providerInfoQuery.data]);
 
-  const activeMapping = resolveActiveMapping(data);
+  const normalizedData = useMemo(() => {
+    if (data === null || data === undefined) return data;
+    const chapters = withProviderChapterLanguages(
+      data.chapters,
+      data.manga.providerMappings,
+      providerInfoQuery.data,
+    );
+    return chapters === data.chapters ? data : { ...data, chapters };
+  }, [data, providerInfoQuery.data]);
+
+  const activeMapping = resolveActiveMapping(normalizedData);
   const activeProvider = providerInfoQuery.data?.find(
     (provider) => provider.id === activeMapping?.providerId,
   );
@@ -575,7 +602,7 @@ function useMangaDetailRouteElement() {
       db,
       ready,
       mangaId,
-      data,
+      data: normalizedData,
       activeMapping,
       activeProvider,
       providerInfo: providerInfoQuery.data,
@@ -707,7 +734,7 @@ function useMangaDetailRouteElement() {
     <LibraryEntriesProvider entries={libraryEntries}>
       <MangaDetailPage
         mangaId={mangaId}
-        data={detailOrNull(data)}
+        data={detailOrNull(normalizedData)}
         isLoading={isPageLoading(dbStatus, localDetailQuery.isLoading) || awaitingFirstDetail}
         isError={isPageError(dbStatus, localDetailQuery.isError)}
         {...loadRetry}

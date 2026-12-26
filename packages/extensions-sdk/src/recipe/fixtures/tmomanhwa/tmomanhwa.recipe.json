@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 2,
+  "id": "tmomanhwa",
+  "name": "TmoManhwa",
+  "version": "1.0.0",
+  "source": "https://tmomanhwa.com",
+  "imageReferer": "origin",
+  "domains": ["tmomanhwa.com", "*.tmomanhwa.com"],
+  "languages": ["es"],
+  "contentFlags": {
+    "nsfw": true,
+    "suggestive": true,
+    "violence": true
+  },
+  "capabilities": ["search", "browseLatest", "browsePopular", "detail", "chapters", "pages"],
+  "sections": {
+    "latest": {
+      "operation": "browseLatest"
+    },
+    "popular": {
+      "operation": "browsePopular"
+    }
+  },
+  "operations": {
+    "search": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://tmomanhwa.com/search/?s={query}",
+        "params": {
+          "query": {
+            "type": "string",
+            "required": false,
+            "default": "",
+            "maxLength": 200
+          }
+        },
+        "timeoutMs": 15000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "items": ".latest-list > .latest-item",
+      "map": {
+        "mangaId": {
+          "selector": ".mm-name > a",
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 1
+          }
+        },
+        "title": {
+          "selector": ".mm-name > a > h3",
+          "transform": "strip-html"
+        },
+        "coverUrl": {
+          "selector": "img.img-latest",
+          "attr": "data-src",
+          "transform": "absolute-url"
+        }
+      }
+    },
+    "browseLatest": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://tmomanhwa.com/biblioteca/page/{page}/",
+        "params": {
+          "page": {
+            "type": "integer",
+            "min": 1,
+            "max": 10000,
+            "default": 1
+          }
+        },
+        "timeoutMs": 15000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "pagination": {
+        "mode": "page",
+        "pageParam": "page"
+      },
+      "items": ".latest-list > .latest-item",
+      "map": {
+        "mangaId": {
+          "selector": ".mm-name > a",
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 1
+          }
+        },
+        "title": {
+          "selector": ".mm-name > a > h3",
+          "transform": "strip-html"
+        },
+        "coverUrl": {
+          "selector": "img.img-latest",
+          "attr": "data-src",
+          "transform": "absolute-url"
+        }
+      }
+    },
+    "browsePopular": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://tmomanhwa.com/leer-manhwa-18/",
+        "params": {},
+        "timeoutMs": 15000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "items": ".latest-list > .latest-item",
+      "map": {
+        "mangaId": {
+          "selector": ".mm-name > a",
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 1
+          }
+        },
+        "title": {
+          "selector": ".mm-name > a > h3",
+          "transform": "strip-html"
+        },
+        "coverUrl": {
+          "selector": "img.img-latest",
+          "attr": "data-src",
+          "transform": "absolute-url"
+        }
+      }
+    },
+    "detail": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://tmomanhwa.com/manhwa/{mangaId}/",
+        "params": {
+          "mangaId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "timeoutMs": 15000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "items": "html",
+      "map": {
+        "mangaId": {
+          "selector": "link[rel=\"canonical\"]",
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 1
+          }
+        },
+        "title": {
+          "selector": "h1.main-info-title",
+          "transform": "strip-html"
+        },
+        "description": {
+          "selector": ".short-desc-content",
+          "transform": "strip-html"
+        },
+        "coverUrl": {
+          "selector": "img.img-cover",
+          "attr": "data-src",
+          "transform": "absolute-url"
+        },
+        "tags": {
+          "selector": "a[rel=\"tag\"]",
+          "transform": "trim"
+        }
+      }
+    },
+    "chapters": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://tmomanhwa.com/manhwa/{mangaId}/",
+        "params": {
+          "mangaId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "timeoutMs": 15000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "items": "ul.chapter-list > li",
+      "map": {
+        "chapterId": {
+          "selector": "a",
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 2
+          }
+        },
+        "title": {
+          "selector": ".chapter-name",
+          "transform": "trim"
+        },
+        "index": {
+          "selector": ".chapter-name",
+          "transform": {
+            "name": "split",
+            "separator": " ",
+            "index": 1
+          }
+        }
+      }
+    },
+    "pages": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://tmomanhwa.com/manhwa/{mangaId}/{chapterId}/",
+        "params": {
+          "mangaId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "chapterId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "timeoutMs": 20000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "imageReferer": "origin",
+      "items": "img.loading[data-src]",
+      "map": {
+        "imageUrl": {
+          "attr": "data-src",
+          "transform": "absolute-url"
+        }
+      }
+    }
+  }
+}

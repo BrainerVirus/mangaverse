@@ -14,15 +14,18 @@ export function readSystemPrefersDark(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-export function resolveEffectiveDark(settings: ThemeSettings): boolean {
+export function resolveEffectiveDark(
+  settings: ThemeSettings,
+  systemDark: boolean = readSystemPrefersDark(),
+): boolean {
   if (settings.appearance === 'system') {
-    return readSystemPrefersDark();
+    return systemDark;
   }
   if (settings.appearance === 'light') return false;
   if (settings.appearance === 'dark') return true;
 
   if (settings.themeId === 'system') {
-    return readSystemPrefersDark();
+    return systemDark;
   }
 
   if (settings.themeId === 'minimal-light') {
@@ -36,8 +39,11 @@ export function resolveEffectiveDark(settings: ThemeSettings): boolean {
   return settings.dark;
 }
 
-export function resolveThemeAppearance(settings: ThemeSettings): ThemeAppearance {
-  return resolveEffectiveDark(settings) ? 'dark' : 'light';
+export function resolveThemeAppearance(
+  settings: ThemeSettings,
+  systemDark?: boolean,
+): ThemeAppearance {
+  return resolveEffectiveDark(settings, systemDark) ? 'dark' : 'light';
 }
 
 /**

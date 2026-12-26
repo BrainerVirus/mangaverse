@@ -4,10 +4,17 @@ import type { StoreSource } from '../../model/store-source.js';
 const BROKEN_SINCE = '2027-02-14T12:00:00.000Z';
 
 export function shopSource(overrides: Partial<StoreSource> = {}): StoreSource {
+  const origin = overrides.origin ?? 'catalog';
+  const state = overrides.state ?? { kind: 'available' };
+  const verified =
+    overrides.verified ??
+    (origin === 'catalog' &&
+      !(state.kind === 'stopped' && (state.reason === 'revoked' || state.reason === 'held')));
   return {
     id: 'tinta',
     name: 'Librería Tinta',
-    origin: 'catalog',
+    origin,
+    verified,
     kind: 'manga',
     languages: ['es', 'en'],
     adult: false,
@@ -15,7 +22,7 @@ export function shopSource(overrides: Partial<StoreSource> = {}): StoreSource {
     isNew: false,
     version: '1.1.0',
     installedVersion: null,
-    state: { kind: 'available' },
+    state,
     notRespondingSince: null,
     pitch: null,
     description: null,

@@ -3,6 +3,7 @@ import { createLazyFileRoute, useNavigate } from '@tanstack/react-router';
 import { useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
 import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
+import { contentSelectionLanguages } from '@app/shared';
 import {
   chooseAnotherSourceSearch,
   dismissReleaseEvent,
@@ -153,6 +154,11 @@ function LocalizedUpdatesRoute() {
       events={events}
       unseenCount={events.filter((event) => event.seenAt === undefined).length}
       providerLabels={labels}
+      preferredLanguages={
+        appSettings.data === undefined
+          ? undefined
+          : contentSelectionLanguages(appSettings.data.settings.contentLanguages)
+      }
       busy={markSeen.isPending || dismiss.isPending}
       updates={{
         status: updateCheck.running ? 'running' : 'idle',

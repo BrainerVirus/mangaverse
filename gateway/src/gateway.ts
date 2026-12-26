@@ -1162,6 +1162,16 @@ async function fetchUpstream(
         };
       }
 
+      if (response.status === 405) {
+        // Never forward an upstream 405: the web client treats a 405 with
+        // `{"error":"method_not_allowed"}` as an older gateway that only accepts GET.
+        await response.body?.cancel().catch(() => undefined);
+        return {
+          kind: 'error',
+          response: json({ error: 'upstream_error', status: 405, host }, 502, ctx.cors),
+        };
+      }
+
       const declared = Number(response.headers.get('content-length') ?? Number.NaN);
       if (Number.isFinite(declared) && declared > maxBytes) {
         await response.body?.cancel().catch(() => undefined);
@@ -1448,6 +1458,14 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       killSwitch.isUserDisabled(killState, userId) ||
       killSwitch.isSessionDisabled(killState, userId, authOutcome.sessionId)
     ) {
+      return json({ error: 'not_available' }, 404, cors);
+    }
+    const userKill = await killSwitch.readUserDisabled(userId);
+    if (!userKill.available) {
+      log?.({ event: 'gateway_unavailable', reason: 'kill_switch_user_cold_failure' });
+      return json({ error: 'gateway_unavailable' }, 503, cors);
+    }
+    if (userKill.disabled) {
       return json({ error: 'not_available' }, 404, cors);
     }
 

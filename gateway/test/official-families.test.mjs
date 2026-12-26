@@ -2,9 +2,11 @@
  * G1a official-family gateway policy, policy-derived Referer, per-provider
  * User-Agent, wildcard tail resource paths, and W6 HTML/browse metadata cache.
  */
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { documentDigest } from "../src/canonical.ts";
 import { compileReviewedDocument, matchesPathTemplate } from "../src/plan.ts";
 import { createHarness, createPolicyArtifact, targetRequest, upstreamCalls } from "./harness.mjs";
 
@@ -497,4 +499,104 @@ test("G1a: untyped fallback refuses disabled operation even when a wildcard reso
   const body = await untyped.json();
   assert.equal(body.error, "route_disabled");
   assert.equal(upstreamCalls(harness.calls, "www.mangagoku.com").length, 0);
+});
+
+test("Asura Scans 1.1.0 JSON pages gateway descriptor coexists with 1.0.0 and matches the nightly draft", async () => {
+  const doc110 = JSON.parse(
+    readFileSync(
+      new URL(
+        "../../packages/extensions-sdk/src/recipe/fixtures/asura/gateway-descriptor.unsigned.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  const nightly = JSON.parse(
+    readFileSync(new URL("../policy.nightly.json", import.meta.url), "utf8"),
+  );
+  const asura100 = nightly.entries.find(
+    (entry) => entry.providerId === "asurascans" && entry.version === "1.0.0",
+  );
+  const asura110 = nightly.entries.find(
+    (entry) => entry.providerId === "asurascans" && entry.version === "1.1.0",
+  );
+  assert.ok(asura100, "nightly policy keeps Asura 1.0.0 for older builds");
+  assert.ok(asura110, "nightly policy drafts Asura 1.1.0");
+  assert.equal(asura100.revision, 1);
+  assert.equal(asura110.revision, 2);
+  const expectedDigest = await documentDigest(doc110);
+  assert.equal(asura110.digest, expectedDigest);
+  assert.equal(await documentDigest(asura110.document), expectedDigest);
+  assert.equal(compileReviewedDocument(asura110.document).ok, true);
+
+  const policy = await createPolicyArtifact([
+    {
+      providerId: "asurascans",
+      version: "1.0.0",
+      revision: 1,
+      enabled: true,
+      document: asura100.document,
+    },
+    {
+      providerId: "asurascans",
+      version: "1.1.0",
+      revision: 2,
+      enabled: true,
+      document: asura110.document,
+    },
+  ]);
+  const harness = await createHarness({
+    policy,
+    env: {
+      ...HIGH_LIMITS,
+      GATEWAY_TRUST_ROOT: JSON.stringify({ publisherKeys: policy.publisherKeys }),
+    },
+    handler: (url) => {
+      if (url.includes("api.asurascans.com"))
+        return jsonResponse({ data: { chapter: { pages: [] } } });
+      if (url.endsWith(".webp")) return imageResponse();
+      return htmlResponse("<html>ok</html>");
+    },
+  });
+
+  const apiPages = await harness.gateway.handle(
+    targetRequest(
+      "https://api.asurascans.com/api/series/solo-leveling/chapters/1",
+      harness.token,
+      {},
+      { providerId: "asurascans", version: "1.1.0", digest: expectedDigest, operation: "pages" },
+    ),
+  );
+  assert.equal(apiPages.status, 200);
+
+  const pageImage = await harness.gateway.handle(
+    targetRequest(
+      "https://cdn.asurascans.com/storage/media/1/01.webp",
+      harness.token,
+      {},
+      { providerId: "asurascans", version: "1.1.0", digest: expectedDigest, operation: "page" },
+    ),
+  );
+  assert.equal(pageImage.status, 200);
+
+  // 1.1.0 refuses the old HTML chapter URL; 1.0.0 still accepts it.
+  const htmlOn110 = await harness.gateway.handle(
+    targetRequest(
+      "https://asurascans.com/comics/solo-leveling/chapter/1",
+      harness.token,
+      {},
+      { providerId: "asurascans", version: "1.1.0", digest: expectedDigest, operation: "pages" },
+    ),
+  );
+  assert.equal(htmlOn110.status, 403);
+
+  const htmlOn100 = await harness.gateway.handle(
+    targetRequest(
+      "https://asurascans.com/comics/solo-leveling/chapter/1",
+      harness.token,
+      {},
+      { providerId: "asurascans", version: "1.0.0", digest: asura100.digest, operation: "pages" },
+    ),
+  );
+  assert.equal(htmlOn100.status, 200);
 });

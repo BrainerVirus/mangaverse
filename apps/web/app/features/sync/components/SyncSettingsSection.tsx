@@ -89,6 +89,14 @@ function syncMessage(outcome: SyncRunOutcome | undefined): string | null {
           }),
         );
   }
+  if (outcome.kind === 'failed' && outcome.code === 'storage-full') {
+    return i18n._(
+      msg({
+        id: 'sync.storageFull',
+        message: `Your account cloud storage is full. Local reading and saving still work. Delete sync data or remove items to free space.`,
+      }),
+    );
+  }
   if (outcome.kind === 'signed-out' || outcome.kind === 'failed') return outcome.message;
   return null;
 }

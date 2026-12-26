@@ -5,6 +5,7 @@ import { createSqlJsHarness } from '../../testing/sqljs-harness.js';
 import { createLibraryCategory, listLibraryCategories } from '../../repositories/library.js';
 import { syncOutbox } from '../../schema.js';
 import {
+  countPendingOutbox,
   initializeAuth,
   readAuthSession,
   writeAuthSession,
@@ -451,6 +452,42 @@ describe('a server that cannot be trusted', () => {
     expect(refused).toBe(1);
     expect(outcome).toEqual({ kind: 'stopped', reason: 'key-needed', pending: 0 });
     expect(readSyncOverview(phone.db, true).keyNeeded).toBe(true);
+  });
+
+  it('surfaces SG009 from push_sealed as storage-full without signing out or losing outbox rows', async () => {
+    const server = new FakeSealedServer();
+    const phone = await device(server, PHONE);
+    await setUp(phone);
+    addCategory(phone, 'over-limit', 'Over limit');
+    const storageFullFetch: typeof fetch = (input, init) => {
+      if (new URL(String(input)).pathname.endsWith('/push_sealed')) {
+        return Promise.resolve(
+          Response.json(
+            {
+              code: 'SG009',
+              message: 'encrypted account storage limit exceeded',
+              details: '33554432',
+            },
+            { status: 400 },
+          ),
+        );
+      }
+      return server.fetch(input, init);
+    };
+    const outcome = await runSyncPass(
+      phone.db,
+      { ...phone.config, fetchImpl: storageFullFetch },
+      phone.clock(),
+    );
+    expect(outcome).toEqual({
+      kind: 'failed',
+      code: 'storage-full',
+      message:
+        'Your account cloud storage is full. Local reading and saving still work. Delete sync data or remove items to free space.',
+    });
+    expect(readAuthSession(phone.db)).toBeDefined();
+    expect(readSyncOverview(phone.db, true).keyNeeded).toBe(false);
+    expect(countPendingOutbox(phone.db, ACCOUNT)).toBe(1);
   });
 
   it('keeps pulling past a page where no row opens', async () => {

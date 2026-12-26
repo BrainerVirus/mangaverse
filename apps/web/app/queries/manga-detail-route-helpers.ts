@@ -26,9 +26,13 @@ import {
   classifyAppError,
   normalizeChapterLanguage,
   normalizeDeclaredLanguages,
+  resolveChapterLanguage,
   resolveContentSelection,
+  singleDeclaredLanguage,
+  UNKNOWN_LANGUAGE_TAG,
   type AppSettings,
   type CategoryId,
+  type Chapter,
   type ChapterId,
   type ContentSelection,
   type ContentSelectionResolution,
@@ -231,10 +235,21 @@ export function chapterLanguageOptions(input: {
   /** What the source says about this title; undefined when it says nothing. */
   readonly available: readonly string[] | undefined;
   readonly canFetch: boolean;
+  /** Declared languages of the mapping's source, used to fall back cached `'und'` rows. */
+  readonly providerLanguages?: readonly string[] | undefined;
 }): readonly ChapterLanguageOption[] {
-  const chapters = chaptersForMapping(input.chapters, input.mappingId);
+  const fallback = singleDeclaredLanguage(input.providerLanguages);
+  const rawChapters = chaptersForMapping(input.chapters, input.mappingId);
+  const chapters =
+    fallback === undefined
+      ? rawChapters
+      : rawChapters.map((chapter) =>
+          normalizeChapterLanguage(chapter.language) === UNKNOWN_LANGUAGE_TAG
+            ? { ...chapter, language: fallback }
+            : chapter,
+        );
   const tags = normalizeDeclaredLanguages([
-    ...localChapterLanguagesFor(input.chapters, input.mappingId),
+    ...localChapterLanguagesFor(chapters, undefined),
     ...(input.canFetch ? (input.available ?? []) : []),
   ]);
   const countRows = chapterRowCounter(chapters);
@@ -368,16 +383,56 @@ export function buildMigrationHandoff(
   return { ids: [String(mangaId)], source: sourceProviderId };
 }
 
+/**
+ * Resolves cached `'und'` chapters whose provider declares exactly one canonical
+ * language to that language, leaving multi-language providers' `'und'` rows intact.
+ */
+export function withProviderChapterLanguages(
+  chapters: readonly Chapter[],
+  mappings: readonly MangaProviderMapping[] | undefined,
+  providers: readonly Pick<ProviderUiInfo, 'id' | 'languages'>[] | undefined,
+): readonly Chapter[] {
+  if (chapters.length === 0 || providers === undefined || providers.length === 0) return chapters;
+  const singleByProvider = new Map<string, string>();
+  for (const provider of providers) {
+    const single = singleDeclaredLanguage(provider.languages);
+    if (single !== undefined) singleByProvider.set(provider.id, single);
+  }
+  if (singleByProvider.size === 0) return chapters;
+  const providerByMapping = new Map<string, string>();
+  for (const mapping of mappings ?? []) {
+    providerByMapping.set(String(mapping.id), String(mapping.providerId));
+  }
+  const fallbackFor = (chapter: Chapter): string | undefined => {
+    if (normalizeChapterLanguage(chapter.language) !== UNKNOWN_LANGUAGE_TAG) return undefined;
+    const providerId =
+      chapter.providerId !== undefined
+        ? String(chapter.providerId)
+        : chapter.providerMappingId !== undefined
+          ? providerByMapping.get(String(chapter.providerMappingId))
+          : undefined;
+    return providerId === undefined ? undefined : singleByProvider.get(providerId);
+  };
+  if (!chapters.some((chapter) => fallbackFor(chapter) !== undefined)) return chapters;
+  return chapters.map((chapter) => {
+    const fallback = fallbackFor(chapter);
+    return fallback === undefined ? chapter : { ...chapter, language: fallback };
+  });
+}
+
 export function localChapterLanguagesFor(
   chapters: MangaDetailData['chapters'],
   mappingId: ProviderMappingId | undefined,
+  providerLanguages?: readonly string[],
 ): readonly string[] {
   const relevant =
     mappingId === undefined
       ? chapters
       : chapters.filter((chapter) => chapter.providerMappingId === mappingId);
   return normalizeDeclaredLanguages(
-    relevant.map((chapter) => normalizeChapterLanguage(chapter.language)),
+    relevant.map((chapter) =>
+      resolveChapterLanguage(chapter.language, { declaredLanguages: providerLanguages }),
+    ),
   );
 }
 
