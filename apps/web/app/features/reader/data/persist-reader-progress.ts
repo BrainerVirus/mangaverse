@@ -81,10 +81,17 @@ async function persistOnce(db: LocalDataHandle, event: ReaderProgressEvent): Pro
   });
 }
 
+export interface PersistReaderProgressOptions {
+  /** When true, neither chapter progress nor reading history is written. */
+  readonly incognito?: boolean;
+}
+
 export async function persistReaderProgress(
   db: LocalDataHandle,
   event: ReaderProgressEvent,
+  options?: PersistReaderProgressOptions,
 ): Promise<void> {
+  if (options?.incognito === true) return;
   const key = String(event.chapterId);
   const previous = progressChains.get(key) ?? Promise.resolve();
   const run = previous.then(() => persistOnce(db, event));

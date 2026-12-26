@@ -150,6 +150,30 @@ describe('LibraryPage', () => {
     expect(onOpenActivity).toHaveBeenCalledTimes(1);
   });
 
+  it('Given the History action callback, When it is clicked, Then it opens Library → History', async () => {
+    const user = userEvent.setup();
+    const onOpenHistory = vi.fn<() => void>();
+    render(
+      <LibraryPage
+        data={{
+          items: [createItem('one', 'Title 1')],
+          total: 1,
+          categories: [],
+          viewState: DEFAULT_LIBRARY_VIEW_STATE,
+        }}
+        isLoading={false}
+        isError={false}
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+        onOpenHistory={onOpenHistory}
+      />,
+    );
+
+    await pressInFilters(user, 'History');
+    expect(onOpenHistory).toHaveBeenCalledTimes(1);
+  });
+
   it('Given the Updates action callback, When it is clicked, Then it opens Library → Updates', async () => {
     const user = userEvent.setup();
     const onOpenUpdates = vi.fn<() => void>();

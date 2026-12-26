@@ -1,8 +1,27 @@
 export { announceUpdateResult } from './update-labels.js';
 export { LibraryPage, type LibraryPageProps } from './components/LibraryPage.js';
 export { ActivityPage, type ActivityPageProps } from './components/ActivityPage.js';
+export {
+  ReadingHistoryPage,
+  type ReadingHistoryPageProps,
+} from './components/ReadingHistoryPage.js';
 export { UpdatesPage, type UpdatesPageProps } from './components/UpdatesPage.js';
 export { fetchReadingRecap, type FetchReadingRecapInput } from './fetch-reading-recap.js';
+export {
+  clearReadingHistoryRange,
+  fetchReadingHistory,
+  formatReadingHistoryTime,
+  groupReadingHistoryByDay,
+  READING_HISTORY_PAGE_SIZE,
+  removeReadingHistoryEntries,
+  type ClearReadingHistoryInput,
+  type DeleteReadingHistoryResult,
+  type GroupReadingHistoryOptions,
+  type ReadingHistoryDayGroup,
+  type ReadingHistoryListItem,
+  type ReadingHistoryQuery,
+  type ReadingHistoryQueryResult,
+} from './reading-history.js';
 export { LibraryPaginator, type LibraryPaginatorProps } from './components/LibraryPaginator.js';
 export { LibraryToolbar, type LibraryToolbarProps } from './components/LibraryToolbar.js';
 export {

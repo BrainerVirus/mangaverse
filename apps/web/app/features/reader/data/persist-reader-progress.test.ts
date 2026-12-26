@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { getLibraryEntryForManga } from '@/data/library-repository';
+import { getLibraryEntryForManga, queryReadingHistory } from '@/data/library-repository';
 import { getChapterReadState } from '@/data/reader-repository';
 import {
   addLibraryEntry,
@@ -16,6 +16,7 @@ import {
 } from '@/data/testing-persistence';
 import { toChapterId, toChapterPageId, toProviderId, type ChapterId } from '@app/shared';
 import { buildProgressEvent } from '@app/reader/core';
+import { createReaderDataPorts } from '../index.js';
 import { persistReaderProgress } from './persist-reader-progress.js';
 
 describe('persistReaderProgress', () => {
@@ -67,6 +68,31 @@ describe('persistReaderProgress', () => {
     expect(libraryEntry?.progressPercent).toBe(100);
     // Natural completion refreshes the badge instead of waiting for a manual mark.
     expect(libraryEntry?.unreadCount).toBe(0);
+  });
+
+  it('suppresses chapter progress, library resume, and history writes while incognito is active', async () => {
+    const { db } = await createSqlJsHarness();
+    const { mangaId, chapterId } = await seedPersistentManga(db);
+    let incognito = true;
+    const ports = createReaderDataPorts(db, { isIncognito: () => incognito });
+
+    await ports.progressStore(buildProgressEvent(chapterId, mangaId, 0, 1));
+
+    expect(await getChapterReadState(db, chapterId)).toBeUndefined();
+    const entryWhileIncognito = await getLibraryEntryForManga(db, mangaId);
+    expect(entryWhileIncognito?.lastReadChapterId).toBeUndefined();
+    const historyWhileIncognito = await queryReadingHistory(db);
+    expect(historyWhileIncognito.items).toHaveLength(0);
+
+    // Turning incognito off resumes writing progress and history immediately.
+    incognito = false;
+    await ports.progressStore(buildProgressEvent(chapterId, mangaId, 0, 1));
+
+    expect((await getChapterReadState(db, chapterId))?.progress.completed).toBe(true);
+    expect((await getLibraryEntryForManga(db, mangaId))?.lastReadChapterId).toBe(chapterId);
+    const historyAfter = await queryReadingHistory(db);
+    expect(historyAfter.items).toHaveLength(1);
+    expect(historyAfter.items[0]?.chapterId).toBe(chapterId);
   });
 
   it('does not roll progress back when an older event arrives late', async () => {

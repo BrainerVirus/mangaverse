@@ -1,7 +1,8 @@
+import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import { toChapterId, toChapterPageId, toProviderId } from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
-import { readingHistory } from '../schema.js';
+import { mangaIdentities, mangaTitles, readingHistory } from '../schema.js';
 import { createMangaIdentityWithInitialMapping } from './identities.js';
 import { addProviderMapping } from './identities.js';
 import { addLibraryEntry, getLibraryEntryForManga } from './library.js';
@@ -244,14 +245,19 @@ describe('reading history data layer (#764 H1)', () => {
     const { db, raw, mangaId, ids } = await seed();
     const second = await createMangaIdentityWithInitialMapping(db, {
       canonicalTitle: 'Éclair Chronicles',
-      alternativeTitles: ['Lightning Pastry'],
-      coverImageUrl: 'https://example.com/eclair.jpg',
       status: 'ongoing',
       contentRating: 'safe',
       providerId: toProviderId('prov-b'),
       providerMangaId: 'eclair-1',
     });
     if (!second.ok) throw new Error(second.error.message);
+    db.update(mangaIdentities)
+      .set({ coverImageUrl: 'https://example.com/eclair.jpg' })
+      .where(eq(mangaIdentities.id, second.value.mangaId))
+      .run();
+    db.insert(mangaTitles)
+      .values({ id: 'alt-title-1', mangaId: second.value.mangaId, value: 'Lightning Pastry' })
+      .run();
     const eclairChapter = toChapterId('eclair-ch-1');
     await upsertChapterWithPages(db, {
       chapterId: eclairChapter,

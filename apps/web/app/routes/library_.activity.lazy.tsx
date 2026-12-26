@@ -131,6 +131,7 @@ function LocalizedActivityRoute() {
       recap={recapQuery.data}
       recapStatus={recapStatus}
       onRetryRecap={() => void recapQuery.refetch()}
+      onOpenHistory={() => void navigate({ to: '/library/history' })}
       onBack={() => void navigate({ to: '/library' })}
     />
   );

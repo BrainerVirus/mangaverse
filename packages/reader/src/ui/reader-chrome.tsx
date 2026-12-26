@@ -71,6 +71,8 @@ export interface ReaderChromeLabels extends ReaderBackPillLabels, ReaderProgress
   readonly chapterNumber: ChapterNumberLabel;
   /** Metadata wording when the open chapter is fully saved and the connection is offline. */
   readonly offlineDownloaded: string;
+  /** Quiet metadata indicator shown while Incognito mode is active. */
+  readonly incognitoActive: string;
 }
 
 export const DEFAULT_READER_CHROME_LABELS: ReaderChromeLabels = {
@@ -91,6 +93,7 @@ export const DEFAULT_READER_CHROME_LABELS: ReaderChromeLabels = {
   modes: { single: 'Single', double: 'Double', scroll: 'Strip' },
   chapterNumber: DEFAULT_CHAPTER_NUMBER_LABEL,
   offlineDownloaded: 'Downloaded · Offline',
+  incognitoActive: 'Incognito',
 };
 
 export interface ReaderChromeProps {
@@ -102,6 +105,8 @@ export interface ReaderChromeProps {
   sourceName?: string;
   /** The chapter is fully saved and the connection is offline. */
   offline?: boolean;
+  /** Private reading mode is active (progress and history paused). */
+  incognito?: boolean;
   currentPage: number;
   totalPages: number;
   /** The "3 / 20" counter in the title metadata (the phone deck counter below `md`). */
@@ -172,6 +177,7 @@ export function ReaderChrome({
   seriesTitle,
   sourceName,
   offline,
+  incognito,
   currentPage,
   totalPages,
   showPageNumber = true,
@@ -280,6 +286,7 @@ export function ReaderChrome({
             seriesTitle={seriesTitle}
             sourceName={sourceName}
             offline={offline}
+            incognito={incognito}
             showPageNumber={showPageNumber}
             mode={mode}
             onModeChange={onModeChange}
@@ -356,6 +363,7 @@ interface SplitPlateChromeProps extends RailProps, ActionProps {
   readonly seriesTitle: string | undefined;
   readonly sourceName: string | undefined;
   readonly offline: boolean | undefined;
+  readonly incognito: boolean | undefined;
   readonly showPageNumber: boolean;
   readonly mode: ReaderMode;
   readonly onModeChange: ((mode: ReaderMode) => void) | undefined;
@@ -376,6 +384,7 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
     seriesTitle,
     sourceName,
     offline,
+    incognito,
     showPageNumber,
     currentPage,
     totalPages,
@@ -412,6 +421,7 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
                 seriesTitle={seriesTitle}
                 sourceName={sourceName}
                 offline={offline}
+                incognito={incognito}
                 page={showPageNumber && visible ? `${currentPage} / ${totalPages}` : undefined}
                 onClose={onClose}
                 labels={copy}
@@ -618,11 +628,77 @@ function ReaderViewToggle({
  * series over a `Ch. N · p / total · Source` metadata line. Its name is that visible text (WCAG
  * 2.5.3) and its description says what it does. No glass of its own: it sits on the bar's plate.
  */
+function buildReaderTitleMeta({
+  chapter,
+  page,
+  sourceName,
+  offline,
+  incognito,
+  copy,
+}: {
+  readonly chapter: string | undefined;
+  readonly page: string | undefined;
+  readonly sourceName: string | undefined;
+  readonly offline: boolean | undefined;
+  readonly incognito: boolean | undefined;
+  readonly copy: Pick<ReaderChromeLabels, 'offlineDownloaded' | 'incognitoActive'>;
+}): { readonly nodes: readonly ReactNode[]; readonly summary: string } {
+  const nodes: ReactNode[] = [];
+  if (chapter !== undefined && chapter !== '') nodes.push(<span key="chapter">{chapter}</span>);
+  if (page !== undefined) {
+    nodes.push(
+      <span key="page" data-testid="reader-page-number">
+        {page}
+      </span>,
+    );
+  }
+  if (sourceName) {
+    nodes.push(
+      <span key="source" data-testid="reader-source" title={sourceName} className="truncate">
+        {sourceName}
+      </span>,
+    );
+  }
+  if (offline) {
+    nodes.push(
+      <span
+        key="offline"
+        data-testid="reader-offline-metadata"
+        className="shrink-0 whitespace-nowrap"
+      >
+        {copy.offlineDownloaded}
+      </span>,
+    );
+  }
+  if (incognito) {
+    nodes.push(
+      <span
+        key="incognito"
+        data-testid="reader-incognito-metadata"
+        className="shrink-0 whitespace-nowrap"
+      >
+        {copy.incognitoActive}
+      </span>,
+    );
+  }
+  const summary = [
+    chapter,
+    page,
+    sourceName,
+    offline ? copy.offlineDownloaded : undefined,
+    incognito ? copy.incognitoActive : undefined,
+  ]
+    .filter((part) => part !== undefined && part !== '')
+    .join(' · ');
+  return { nodes, summary };
+}
+
 function ReaderTitleControl({
   chapterTitle,
   seriesTitle,
   sourceName,
   offline,
+  incognito,
   page,
   onClose,
   labels: copy,
@@ -631,6 +707,7 @@ function ReaderTitleControl({
   readonly seriesTitle: string | undefined;
   readonly sourceName: string | undefined;
   readonly offline: boolean | undefined;
+  readonly incognito: boolean | undefined;
   readonly page: string | undefined;
   readonly onClose: (() => void) | undefined;
   readonly labels: ReaderChromeLabels;
@@ -641,33 +718,14 @@ function ReaderTitleControl({
   const chapter = hasSeries
     ? (chapterNumberLabel(chapterTitle, copy.chapterNumber) ?? chapterTitle)
     : undefined;
-  const meta: ReactNode[] = [];
-  if (chapter !== undefined && chapter !== '') meta.push(<span key="chapter">{chapter}</span>);
-  if (page !== undefined) {
-    meta.push(
-      <span key="page" data-testid="reader-page-number">
-        {page}
-      </span>,
-    );
-  }
-  if (sourceName) {
-    meta.push(
-      <span key="source" data-testid="reader-source" title={sourceName} className="truncate">
-        {sourceName}
-      </span>,
-    );
-  }
-  if (offline) {
-    meta.push(
-      <span
-        key="offline"
-        data-testid="reader-offline-metadata"
-        className="shrink-0 whitespace-nowrap"
-      >
-        {copy.offlineDownloaded}
-      </span>,
-    );
-  }
+  const { nodes: meta, summary } = buildReaderTitleMeta({
+    chapter,
+    page,
+    sourceName,
+    offline,
+    incognito,
+    copy,
+  });
   const text = (
     <span className="flex min-w-0 flex-col text-left">
       {heading ? (
@@ -693,14 +751,7 @@ function ReaderTitleControl({
     return <div className="flex h-11 min-w-0 items-center px-2">{text}</div>;
   }
   // The name is the visible text, read as the two lines show it (WCAG 2.5.3).
-  const name = [
-    heading,
-    [chapter, page, sourceName, offline ? copy.offlineDownloaded : undefined]
-      .filter((part) => part !== undefined && part !== '')
-      .join(' · '),
-  ]
-    .filter((part) => part !== undefined && part !== '')
-    .join(' ');
+  const name = [heading, summary].filter((part) => part !== undefined && part !== '').join(' ');
   return (
     <>
       <button

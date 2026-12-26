@@ -15,6 +15,7 @@ import { flushSync } from 'react-dom';
 import {
   Activity,
   CheckSquare,
+  History,
   Compass,
   Funnel,
   MoreHorizontal,
@@ -100,6 +101,8 @@ export interface LibraryPageProps {
   onOpenUpdates?: () => void;
   /** Opens Library → Activity, the local-only reading recap. */
   onOpenActivity?: () => void;
+  /** Opens Library → History, the chronological reading history. */
+  onOpenHistory?: () => void;
   /** Card overflow actions; omitted leaves them inert. */
   onCardAction?: (manga: MangaIdentity, action: string, entry?: LibraryEntry) => void;
   /** Retained for host wiring; the first-run empty library's outward paths are Discover and restore. */
@@ -178,17 +181,19 @@ function isSolo(input: {
   );
 }
 
-/** Selecting titles, Library → Updates and Library → Activity, at the end of the filter sheet. */
+/** Selecting titles, Library → Updates, History and Activity, at the end of the filter sheet. */
 function SheetPageActions({
   updateActions,
   showSelect,
   onOpenUpdates,
+  onOpenHistory,
   onOpenActivity,
   onToggleSelection,
 }: {
   readonly updateActions: ReactNode;
   readonly showSelect: boolean;
   readonly onOpenUpdates: (() => void) | undefined;
+  readonly onOpenHistory: (() => void) | undefined;
   readonly onOpenActivity: (() => void) | undefined;
   readonly onToggleSelection: () => void;
 }) {
@@ -209,6 +214,12 @@ function SheetPageActions({
             {t({ id: 'library.updates.title', message: 'Updates' })}
           </Button>
         )}
+        {onOpenHistory === undefined ? null : (
+          <Button type="button" variant="ghost" size="sm" onClick={onOpenHistory}>
+            <History aria-hidden />
+            {t({ id: 'library.history', message: 'History' })}
+          </Button>
+        )}
         {onOpenActivity === undefined ? null : (
           <Button type="button" variant="ghost" size="sm" onClick={onOpenActivity}>
             <Activity aria-hidden />
@@ -220,12 +231,14 @@ function SheetPageActions({
   );
 }
 
-/** Library → Updates and Library → Activity while there is no filter sheet to hold them. */
+/** Library → Updates, History and Activity while there is no filter sheet to hold them. */
 function EmptyLibraryMenu({
   onOpenUpdates,
+  onOpenHistory,
   onOpenActivity,
 }: {
   readonly onOpenUpdates: (() => void) | undefined;
+  readonly onOpenHistory: (() => void) | undefined;
   readonly onOpenActivity: (() => void) | undefined;
 }) {
   const { t } = useLingui();
@@ -238,6 +251,15 @@ function EmptyLibraryMenu({
             value: 'updates',
             label: t({ id: 'library.updates.title', message: 'Updates' }),
             icon: <RefreshCw aria-hidden className="size-4" />,
+          },
+        ]),
+    ...(onOpenHistory === undefined
+      ? []
+      : [
+          {
+            value: 'history',
+            label: t({ id: 'library.history', message: 'History' }),
+            icon: <History aria-hidden className="size-4" />,
           },
         ]),
     ...(onOpenActivity === undefined
@@ -260,6 +282,7 @@ function EmptyLibraryMenu({
         align="end"
         onAction={(value) => {
           if (value === 'updates') onOpenUpdates?.();
+          else if (value === 'history') onOpenHistory?.();
           else onOpenActivity?.();
         }}
         trigger={
@@ -993,6 +1016,7 @@ function LibraryPageHeading({
   activeFilterCount,
   onToggleSearch,
   onOpenUpdates,
+  onOpenHistory,
   onOpenActivity,
   checkButton,
 }: {
@@ -1002,6 +1026,7 @@ function LibraryPageHeading({
   readonly activeFilterCount: number;
   readonly onToggleSearch: () => void;
   readonly onOpenUpdates: (() => void) | undefined;
+  readonly onOpenHistory: (() => void) | undefined;
   readonly onOpenActivity: (() => void) | undefined;
 }) {
   const { t } = useLingui();
@@ -1017,7 +1042,11 @@ function LibraryPageHeading({
             checkButton={checkButton}
           />
         ) : (
-          <EmptyLibraryMenu onOpenUpdates={onOpenUpdates} onOpenActivity={onOpenActivity} />
+          <EmptyLibraryMenu
+            onOpenUpdates={onOpenUpdates}
+            onOpenHistory={onOpenHistory}
+            onOpenActivity={onOpenActivity}
+          />
         )
       }
     />
@@ -1094,6 +1123,7 @@ function LocalizedLibraryPage({
   onViewStateChange,
   onOpenManga,
   onOpenUpdates,
+  onOpenHistory,
   onOpenActivity,
   onCardAction,
   onGoDiscover,
@@ -1211,6 +1241,7 @@ function LocalizedLibraryPage({
             activeFilterCount={countActiveFilters(viewState)}
             onToggleSearch={toggleSearch}
             onOpenUpdates={onOpenUpdates}
+            onOpenHistory={onOpenHistory}
             onOpenActivity={onOpenActivity}
             checkButton={refresh.checkButton}
           />
@@ -1238,6 +1269,7 @@ function LocalizedLibraryPage({
                 updateActions={refresh.sheetActions}
                 showSelect={itemCount > 0 && !isLoading && !selection.selectionMode}
                 onOpenUpdates={onOpenUpdates}
+                onOpenHistory={onOpenHistory}
                 onOpenActivity={onOpenActivity}
                 onToggleSelection={() => {
                   chrome.onFiltersOpenChange(false);

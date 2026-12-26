@@ -43,6 +43,7 @@ import { useScopedCoalescedSettingsWrite } from '../lib/use-coalesced-settings-w
 import { useReaderPageShape } from '../lib/use-reader-page-shape.js';
 import { getBindingForChapterId, getRefusalForChapterId } from '../lib/provider-registry.js';
 import { useLayoutStore } from '../stores/useLayoutStore.js';
+import { useIncognitoStore } from '../stores/useIncognitoStore.js';
 import { ensureProviderChapterPages } from '../queries/provider-query-options.js';
 import { createReaderPageLocatorRefresh } from '../lib/page-locator-refresh.js';
 import { goBackIfMarked } from '../lib/navigation-history.js';
@@ -123,7 +124,15 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
   const chapterId = toChapterId(chapterIdParam);
   const queryClient = useQueryClient();
   const db = useLocalDb();
-  const ports = useMemo(() => (db === null ? null : createReaderDataPorts(db)), [db]);
+  const ports = useMemo(
+    () =>
+      db === null
+        ? null
+        : createReaderDataPorts(db, { isIncognito: () => useIncognitoStore.getState().enabled }),
+    [db],
+  );
+  const incognito = useIncognitoStore((s) => s.enabled);
+  const toggleIncognito = useIncognitoStore((s) => s.toggle);
   const locatorRefresh = useMemo(
     () => (db === null ? null : createReaderPageLocatorRefresh(db)),
     [db],
@@ -242,7 +251,7 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
   const markedLibraryStale = useRef(false);
   const handlePersistProgress = useCallback(
     (event: ReaderProgressEvent) => {
-      if (ports === null) return;
+      if (ports === null || useIncognitoStore.getState().enabled) return;
       void ports.progressStore(event).then(
         () => {
           // `refetchType: 'none'` marks stale without pulling the library back
@@ -346,6 +355,8 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
           isHydrationError={isHydrationError}
           chromeVisible={readerChromeVisible}
           onToggleChrome={toggleReaderChrome}
+          incognito={incognito}
+          onToggleIncognito={toggleIncognito}
           onPersistProgress={handlePersistProgress}
           onChangeSettings={handleChangeSettings}
           onResetTitleSettings={handleResetTitleSettings}

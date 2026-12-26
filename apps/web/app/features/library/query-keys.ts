@@ -29,6 +29,9 @@ export const libraryQueryKeys = {
   recapAll: () => [...libraryQueryKeys.all, 'recap'] as const,
   recap: (period: ReadingRecapPeriod, timeZone: string) =>
     [...libraryQueryKeys.recapAll(), period, timeZone] as const,
+  historyAll: () => [...libraryQueryKeys.all, 'history'] as const,
+  history: (query: string, timeZone: string) =>
+    [...libraryQueryKeys.historyAll(), query, timeZone] as const,
   updateReport: () => [...libraryQueryKeys.all, 'update-report'] as const,
   releaseEventsAll: () => [...libraryQueryKeys.all, 'release-events'] as const,
   activeReleaseEvents: () => [...libraryQueryKeys.releaseEventsAll(), 'active'] as const,
