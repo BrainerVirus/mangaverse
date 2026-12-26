@@ -257,7 +257,7 @@ export function createRecipeProvider(
             chapterId,
           ): Promise<readonly ProviderPage[]> =>
             invoke('pages', ctx, {
-              mangaId: String(mangaId),
+              ...(declares('pages', 'mangaId') ? { mangaId: String(mangaId) } : {}),
               chapterId: String(chapterId),
             }),
         }

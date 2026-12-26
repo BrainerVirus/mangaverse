@@ -1,0 +1,269 @@
+{
+  "schemaVersion": 2,
+  "id": "mangapill",
+  "name": "MangaPill",
+  "version": "1.0.0",
+  "source": "https://mangapill.com",
+  "imageReferer": "origin",
+  "domains": ["mangapill.com", "cdn.readdetectiveconan.com"],
+  "languages": ["en"],
+  "contentFlags": {
+    "nsfw": false,
+    "suggestive": true,
+    "violence": true
+  },
+  "capabilities": ["search", "browseLatest", "browsePopular", "detail", "chapters", "pages"],
+  "sections": {
+    "latest": {
+      "operation": "browseLatest"
+    },
+    "popular": {
+      "operation": "browsePopular"
+    }
+  },
+  "operations": {
+    "search": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://mangapill.com/search?q={query}&page={page}",
+        "params": {
+          "query": {
+            "type": "string",
+            "required": false,
+            "default": "",
+            "maxLength": 200
+          },
+          "page": {
+            "type": "integer",
+            "min": 1,
+            "max": 10000,
+            "default": 1
+          }
+        },
+        "timeoutMs": 15000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "pagination": {
+        "mode": "page",
+        "pageParam": "page"
+      },
+      "items": "div.grid > div:has(a[href^=\"/manga/\"])",
+      "map": {
+        "mangaId": {
+          "selector": "a[href^=\"/manga/\"]",
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 1
+          }
+        },
+        "title": {
+          "selector": "div.font-black",
+          "transform": "strip-html"
+        },
+        "coverUrl": {
+          "selector": "img",
+          "attr": "data-src",
+          "transform": {
+            "name": "split",
+            "separator": "?",
+            "index": 0
+          }
+        }
+      }
+    },
+    "browseLatest": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://mangapill.com/mangas/new",
+        "params": {},
+        "timeoutMs": 15000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "items": "div.grid > div:has(a[href^=\"/manga/\"])",
+      "map": {
+        "mangaId": {
+          "selector": "a[href^=\"/manga/\"]",
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 1
+          }
+        },
+        "title": {
+          "selector": "div.font-black",
+          "transform": "strip-html"
+        },
+        "coverUrl": {
+          "selector": "img",
+          "attr": "data-src",
+          "transform": {
+            "name": "split",
+            "separator": "?",
+            "index": 0
+          }
+        }
+      }
+    },
+    "browsePopular": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://mangapill.com/",
+        "params": {},
+        "timeoutMs": 15000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "items": "div.my-3.grid > div:has(a[href^=\"/manga/\"])",
+      "map": {
+        "mangaId": {
+          "selector": "a[href^=\"/manga/\"]",
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 1
+          }
+        },
+        "title": {
+          "selector": "div.font-black",
+          "transform": "strip-html"
+        },
+        "coverUrl": {
+          "selector": "img",
+          "attr": "data-src",
+          "transform": {
+            "name": "split",
+            "separator": "?",
+            "index": 0
+          }
+        }
+      }
+    },
+    "detail": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://mangapill.com/manga/{mangaId}",
+        "params": {
+          "mangaId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "timeoutMs": 15000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "items": "html",
+      "map": {
+        "mangaId": {
+          "selector": "link[rel=\"canonical\"]",
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 1
+          }
+        },
+        "title": {
+          "selector": "h1",
+          "transform": "strip-html"
+        },
+        "description": {
+          "selector": "p.text-sm.text--secondary",
+          "transform": "strip-html"
+        },
+        "coverUrl": {
+          "selector": "img[data-src*=\"file/mangapill\"]",
+          "attr": "data-src",
+          "transform": {
+            "name": "split",
+            "separator": "?",
+            "index": 0
+          }
+        },
+        "tags": {
+          "selector": "a[href^=\"/search?genre=\"]",
+          "transform": "trim"
+        }
+      }
+    },
+    "chapters": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://mangapill.com/manga/{mangaId}",
+        "params": {
+          "mangaId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "timeoutMs": 15000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "items": "#chapters a[href^=\"/chapters/\"]",
+      "map": {
+        "chapterId": {
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 1
+          }
+        },
+        "title": {
+          "transform": "trim"
+        },
+        "index": {
+          "transform": {
+            "name": "split",
+            "separator": " ",
+            "index": 1
+          }
+        }
+      }
+    },
+    "pages": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://mangapill.com/chapters/{chapterId}",
+        "params": {
+          "chapterId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "timeoutMs": 20000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "imageReferer": "origin",
+      "items": "img.js-page",
+      "map": {
+        "imageUrl": {
+          "attr": "data-src",
+          "transform": {
+            "name": "split",
+            "separator": "?",
+            "index": 0
+          }
+        }
+      }
+    }
+  }
+}
