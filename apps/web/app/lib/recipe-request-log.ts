@@ -4,6 +4,12 @@ import { redactSecrets } from '@app/shared';
 
 export const REQUEST_LOG_CAP = 50;
 const TEXT_CAP = 4 * 1024;
+const REDACT_WINDOW = TEXT_CAP * 2;
+
+/** Copies a sliced preview so V8 can collect a larger backing buffer. */
+function detachString(text: string): string {
+  return new TextDecoder().decode(new TextEncoder().encode(text));
+}
 
 interface LogEntryBase {
   readonly id: number;
@@ -55,9 +61,11 @@ export function redactUrl(raw: string): string {
 }
 
 export function redactBody(text: string): string {
-  return redactSecrets(
-    text.replace(NAMED_THEN_VALUE, '$1[redacted]').replace(VALUE_THEN_NAMED, '$1[redacted]$2'),
-  ).slice(0, TEXT_CAP);
+  const sample = text.length > REDACT_WINDOW ? detachString(text.slice(0, REDACT_WINDOW)) : text;
+  const redacted = redactSecrets(
+    sample.replace(NAMED_THEN_VALUE, '$1[redacted]').replace(VALUE_THEN_NAMED, '$1[redacted]$2'),
+  );
+  return redacted.length > TEXT_CAP ? detachString(redacted.slice(0, TEXT_CAP)) : redacted;
 }
 
 const EMPTY: readonly RecipeLogEntry[] = [];
