@@ -164,7 +164,7 @@ test.describe('phone reader', () => {
     const opener = toolbar(page).getByRole('button', { name: 'Capítulos e idioma' });
     await opener.click();
     const sheet = page.getByRole('dialog', { name: 'Capítulos e idioma' });
-    const chapters = sheet.getByRole('list', { name: 'Capítulos' }).getByRole('button');
+    const chapters = sheet.getByRole('listbox', { name: 'Capítulos' }).getByRole('option');
     await expect(chapters).toHaveCount(7);
     await expect(sheet.locator('[aria-current="true"]')).toContainText('ES 1');
     // The saved languages leave room for the chapters; the source's others are one tap away.

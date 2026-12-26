@@ -171,6 +171,7 @@
         "e2e-production/image-codec.spec.ts",
         "e2e-production/inputs-round2.spec.ts",
         "e2e-production/landing-redesign.spec.ts",
+        "e2e-production/reader-chapter-wheel.spec.ts",
         "e2e-production/reader-stress.spec.ts",
         "e2e-production/shell-navigation.spec.ts"
       ]

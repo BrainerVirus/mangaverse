@@ -1,10 +1,10 @@
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { Check, ChevronDown, LoaderCircle } from 'lucide-react';
-import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { ChevronDown, LoaderCircle } from 'lucide-react';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { SheetContent } from '@/components/LocalizedChrome';
-import { useChapterLanguageName, useChapterVirtualizer } from '@/features/library';
+import { useChapterLanguageName } from '@/features/library';
+import { ChapterWheel } from './ChapterWheel.js';
 import {
   cn,
   Sheet,
@@ -18,13 +18,7 @@ import {
 } from '@app/design-system';
 import type { ReaderPageData } from '@app/reader/core';
 import type { ReaderChapterPickerSlot } from '@app/reader/react';
-import {
-  ALL_CONTENT_LANGUAGES,
-  normalizeChapterLanguage,
-  type Chapter,
-  type ChapterId,
-  type ContentSelection,
-} from '@app/shared';
+import { ALL_CONTENT_LANGUAGES, type ChapterId, type ContentSelection } from '@app/shared';
 import { useReaderChapters } from '../hooks/use-reader-chapters.js';
 
 /** The reader's chapter list and the title's chapter language, on the stage (DESIGN.md §7.6). */
@@ -104,16 +98,26 @@ export function ReaderChapterPicker({
             ) : null}
             {list === undefined ? null : (
               <SheetSection title={t({ id: 'chapters.title', message: 'Chapters' })}>
-                <ChapterRows
-                  // A new language is a new list: it opens at its own nearest place.
-                  key={list.chapters[0]?.id ?? 'none'}
-                  chapters={list.chapters}
-                  current={data.chapterId}
-                  onOpenChapter={(chapterId) => {
-                    slot.onOpenChange(false);
-                    if (chapterId !== data.chapterId) onOpenChapter(chapterId);
-                  }}
-                />
+                {list.chapters.length === 0 ? (
+                  <p className="type-meta text-stage-muted-foreground">
+                    {t({
+                      id: 'reader.chapters.noneInLanguage',
+                      message: 'No saved chapters in this language.',
+                    })}
+                  </p>
+                ) : (
+                  <ChapterWheel
+                    // A new language or chapter is a new wheel: it opens centered on its chapter.
+                    key={`${JSON.stringify(list.selection)}:${data.chapterId}`}
+                    readIds={list.readIds}
+                    chapters={list.chapters}
+                    current={data.chapterId}
+                    onOpenChapter={(chapterId) => {
+                      slot.onOpenChange(false);
+                      if (chapterId !== data.chapterId) onOpenChapter(chapterId);
+                    }}
+                  />
+                )}
               </SheetSection>
             )}
           </div>
@@ -242,97 +246,5 @@ function LanguageChip({
         </>
       )}
     </button>
-  );
-}
-
-function ChapterRows({
-  chapters,
-  current,
-  onOpenChapter,
-}: {
-  readonly chapters: readonly Chapter[];
-  readonly current: ChapterId;
-  readonly onOpenChapter: (chapterId: ChapterId) => void;
-}) {
-  const { t } = useLingui();
-  const nameOf = useChapterLanguageName();
-  const { containerRef, isVirtualized, rows, scrollMargin, scrollToRow, totalSize, measureRow } =
-    useChapterVirtualizer(chapters.length);
-  const currentIndex = chapters.findIndex((chapter) => chapter.id === current);
-  const placedRef = useRef(false);
-  const languages = new Set(chapters.map((chapter) => normalizeChapterLanguage(chapter.language)));
-
-  // The open chapter is in view when the list appears; scrolling is the reader's after that.
-  useLayoutEffect(() => {
-    if (!isVirtualized || placedRef.current || currentIndex < 0) return;
-    placedRef.current = true;
-    scrollToRow(Math.max(0, currentIndex - 2));
-  }, [currentIndex, isVirtualized, scrollToRow]);
-
-  if (chapters.length === 0) {
-    return (
-      <p className="type-meta text-stage-muted-foreground">
-        {t({
-          id: 'reader.chapters.noneInLanguage',
-          message: 'No saved chapters in this language.',
-        })}
-      </p>
-    );
-  }
-
-  const row = (chapter: Chapter, placement?: { index: number; style: CSSProperties }) => {
-    const isCurrent = chapter.id === current;
-    return (
-      <li
-        key={chapter.id}
-        {...(placement === undefined
-          ? {}
-          : { ref: measureRow, 'data-index': placement.index, style: placement.style })}
-      >
-        <button
-          type="button"
-          aria-current={isCurrent ? 'true' : undefined}
-          onClick={() => onOpenChapter(chapter.id)}
-          className={cn(
-            'flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-2 text-start text-sm font-medium text-stage-foreground hover:bg-stage-foreground/10 outline-none focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-inset',
-            isCurrent && 'bg-stage-tile',
-          )}
-        >
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="wrap-break-word">{chapter.title}</span>
-            {languages.size > 1 ? (
-              <span className="type-meta text-stage-muted-foreground">
-                {nameOf(normalizeChapterLanguage(chapter.language))}
-              </span>
-            ) : null}
-          </span>
-          {isCurrent ? <Check aria-hidden className="size-4 shrink-0" /> : null}
-        </button>
-      </li>
-    );
-  };
-
-  return (
-    <ol
-      ref={containerRef}
-      aria-label={t({ id: 'chapters.title', message: 'Chapters' })}
-      className={cn('flex flex-col', isVirtualized && 'relative')}
-      {...(isVirtualized ? { style: { height: totalSize } } : {})}
-    >
-      {isVirtualized
-        ? rows.map((item) =>
-            row(chapters[item.index]!, {
-              index: item.index,
-              style: {
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                width: '100%',
-                transform: `translateY(${item.start - scrollMargin}px)`,
-              },
-            }),
-          )
-        : chapters.map((chapter) => row(chapter))}
-    </ol>
   );
 }

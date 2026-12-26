@@ -640,6 +640,14 @@
     },
     {
       "files": [
+        "**/apps/web/app/features/reader/components/ChapterWheel.tsx"
+      ],
+      "rules": {
+        "shadcn/no-inline-styles": ["error", { "allow": ["height", "top", "transform", "opacity"] }]
+      }
+    },
+    {
+      "files": [
         "**/apps/web/app/features/library/components/MangaChapterList.test.tsx",
         "**/apps/web/app/features/library/components/VirtualLibraryGrid.test.tsx",
         "**/apps/web/app/features/search/components/VirtualSearchGrid.test.tsx"

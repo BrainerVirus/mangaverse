@@ -1,4 +1,6 @@
 import type { LocalDataHandle } from '@/data/local-data-handle';
+import { listChapterReadStatesForManga } from '@/data/manga-detail-repository';
+import { readChapterIdsInAnyRelease } from '@/features/library';
 import {
   getChapter,
   getChapterReadState,
@@ -79,6 +81,7 @@ function resolveSourceChapters(input: {
 }
 
 export interface ReaderChapterList {
+  readonly readIds: ReadonlySet<ChapterId>;
   /** The chapters in the title's language, in reading order. */
   readonly chapters: readonly Chapter[];
   /** Every chapter this source has saved, in any language. */
@@ -97,12 +100,13 @@ export async function fetchReaderChapters(
   db: LocalDataHandle,
   input: { readonly mangaId: MangaId; readonly providerId: string },
 ): Promise<ReaderChapterList> {
-  const [chapters, installed, identity, appSettings, override] = await Promise.all([
+  const [chapters, installed, identity, appSettings, override, readStates] = await Promise.all([
     listChaptersForManga(db, input.mangaId),
     listInstalledExtensions(db),
     getMangaIdentity(db, input.mangaId),
     getAppSettings(db),
     loadSourceSelection(db, toProviderId(input.providerId)),
+    listChapterReadStatesForManga(db, input.mangaId),
   ]);
   const title = identity?.chapterSelection;
   const { sourceChapters, sourceExtension, resolution, eligibleChapters } = resolveSourceChapters({
@@ -118,6 +122,7 @@ export async function fetchReaderChapters(
       (left, right) => left.index - right.index || left.id.localeCompare(right.id),
     ),
     saved: sourceChapters,
+    readIds: readChapterIdsInAnyRelease(chapters, readStates),
     mapping: identity?.providerMappings.find(
       (mapping) => String(mapping.providerId) === input.providerId,
     ),
