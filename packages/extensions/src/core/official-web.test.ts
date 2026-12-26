@@ -1,8 +1,13 @@
 import { createSqlJsHarness } from '@app/db/testing';
+import { parseRecipeDocument } from '@app/extensions-sdk';
 import { describe, expect, it } from 'vitest';
 import { toExtensionInstallId, toProviderId, type ProviderManifest } from '@app/shared';
 
-import { createSignedTestKey } from './__tests__/signed-fixture.js';
+import {
+  buildSignedDescriptor,
+  createSignedTestKey,
+  recipeEdgeDocument,
+} from './__tests__/signed-fixture.js';
 import { refreshSourceCatalog, sealSourceCatalog } from './catalog/index.js';
 import { loadSourceTrust, type SourceTrust } from './catalog/trust.js';
 import { OFFICIAL_CATALOG_TRUST_ROOT } from './catalog-trust.js';
@@ -56,7 +61,18 @@ const OFFICIAL_CASES = [
   },
 ] as const;
 
-function makeEntry(item: (typeof OFFICIAL_CASES)[number]) {
+interface OfficialCase {
+  readonly id: string;
+  readonly version: string;
+  readonly publisherId: string;
+  readonly keyId: string;
+  readonly fingerprint: string;
+  readonly digest: string;
+  readonly signature: string;
+  readonly plan: string;
+}
+
+function makeEntry(item: OfficialCase) {
   const manifest: ProviderManifest = {
     id: toProviderId(item.id),
     name: item.id,
@@ -80,7 +96,10 @@ function makeEntry(item: (typeof OFFICIAL_CASES)[number]) {
 }
 
 /** What the app reads from a signed catalogue with these raw entries. */
-async function trustFrom(sources: readonly unknown[]): Promise<SourceTrust> {
+async function trustFrom(
+  sources: readonly unknown[],
+  publisherKeys: readonly unknown[] = [],
+): Promise<SourceTrust> {
   const { db } = await createSqlJsHarness();
   const key = await createSignedTestKey('catalog');
   const keys = {
@@ -95,7 +114,7 @@ async function trustFrom(sources: readonly unknown[]): Promise<SourceTrust> {
       revision: 1,
       issuedAt: '2026-01-01T00:00:00Z',
       keyId: key.keyId,
-      publisherKeys: [],
+      publisherKeys,
       revokedKeys: [],
       revokedDigests: [],
       sources,
@@ -202,6 +221,77 @@ describe('officialWebGateway', () => {
       expect(await approve(copy([item.digest]), copy([item.digest]))).toEqual(pinned);
       expect(await approve(copy([item.digest]), copy([]))).toBeUndefined();
       expect(await approve(copy([]), copy([item.digest]))).toBeUndefined();
+    });
+
+    it('approves both 1.0.0 and 1.1.0 with distinct gateway versions from the catalogue', async () => {
+      const publisherKey = await createSignedTestKey('asura-test-key', 'asura-test-publisher');
+      const fpResult = await publisherKeyFingerprint(publisherKey.keyRecord);
+      if (!fpResult.ok) throw new Error(fpResult.error.message);
+      const parsed100 = parseRecipeDocument(
+        JSON.stringify(recipeEdgeDocument({ id: 'asurascans', version: '1.0.0' })),
+      );
+      const parsed110 = parseRecipeDocument(
+        JSON.stringify(recipeEdgeDocument({ id: 'asurascans', version: '1.1.0' })),
+      );
+      if (!parsed100.ok || !parsed110.ok) throw new Error('test recipe failed to parse');
+      const desc100 = await buildSignedDescriptor(publisherKey, parsed100.value, { revision: 1 });
+      const desc110 = await buildSignedDescriptor(publisherKey, parsed110.value, {
+        revision: 2,
+        minHostVersion: '0.2.2',
+      });
+      const plan100 = 'a'.repeat(64);
+      const plan110 = 'b'.repeat(64);
+      const trust = await trustFrom(
+        [
+          {
+            id: 'asurascans',
+            name: 'Asura Scans',
+            kind: 'manhwa',
+            pitch: { en: 'Action manhwa', es: 'Manhwa de acción' },
+            description: { en: 'Action manhwa.', es: 'Manhwa de acción.' },
+            releaseNotes: { en: '1.1.0', es: '1.1.0' },
+            publishedAt: '2026-12-20T00:00:00Z',
+            updatedAt: '2026-12-26T00:00:00Z',
+            status: 'available',
+            platforms: ['desktop', 'web'],
+            bundleUrl: 'https://catalog.example/signed/asurascans.json',
+            descriptor: desc110,
+            webReleases: [
+              { recipeDigest: desc100.digest, gatewayVersion: '1.0.0', gatewayDigest: plan100 },
+              { recipeDigest: desc110.digest, gatewayVersion: '1.1.0', gatewayDigest: plan110 },
+            ],
+          },
+        ],
+        [publisherKey.keyRecord],
+      );
+
+      for (const [desc, version, plan] of [
+        [desc100, '1.0.0', plan100],
+        [desc110, '1.1.0', plan110],
+      ] as const) {
+        const entry = makeEntry({
+          id: 'asurascans',
+          version,
+          publisherId: publisherKey.publisherId,
+          keyId: publisherKey.keyId,
+          fingerprint: fpResult.value,
+          digest: desc.digest,
+          signature: desc.signature,
+          plan,
+        });
+        expect(
+          officialWebGateway(
+            entry,
+            {
+              publisherId: publisherKey.publisherId,
+              keyId: publisherKey.keyId,
+              digest: desc.digest,
+              fingerprint: fpResult.value,
+            },
+            trust,
+          ),
+        ).toEqual({ required: true, version, digest: plan });
+      }
     });
   });
 

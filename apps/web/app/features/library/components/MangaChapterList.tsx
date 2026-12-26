@@ -878,17 +878,20 @@ function languageNoticeFor(input: {
   readonly mappingChapterCount: number;
   /** The empty list comes from this title's own choice, not from settings. */
   readonly chosenForTitle: boolean;
+  readonly canChoose: boolean;
   readonly i18n: I18n;
 }): LanguageNotice | undefined {
   const show =
     input.contentNoMatch !== undefined ||
     (input.filteredByLanguage &&
-      input.localChapterCount > 0 &&
+      // Nothing saved at all still says why, when the source publishes in several languages.
+      (input.localChapterCount > 0 || (input.availableLanguages?.length ?? 0) > 0) &&
       input.mappingChapterCount === 0 &&
       !input.isLoading &&
       input.loadError === undefined);
   if (!show) return undefined;
-  if (input.chosenForTitle) {
+  // With the language button there, the way out is that button, not settings.
+  if (input.chosenForTitle || (input.canChoose && input.localChapterCount === 0)) {
     return {
       summary: input.i18n._(
         msg({
@@ -1327,6 +1330,7 @@ function LocalizedMangaChapterList({
     loadError,
     mappingChapterCount: mappingChapters.length,
     chosenForTitle: language?.title !== undefined,
+    canChoose: language !== undefined,
     i18n,
   });
   const {

@@ -5,7 +5,9 @@ import {
   err,
   normalizeLanguageTag,
   ok,
+  singleDeclaredLanguage,
   toProviderMangaId,
+  UNKNOWN_LANGUAGE_TAG,
 } from '@app/shared';
 import { type HTMLElement } from 'node-html-parser';
 
@@ -859,6 +861,7 @@ function normalizeChapter(
   mapper: ItemMapper,
   index: number,
   languageAliases: Readonly<Record<string, string>> | undefined,
+  defaultLanguage: string | undefined,
 ): AppResult<ProviderChapter> {
   const chapterId = requiredText(mapper, 'chapterId', index);
   if (!chapterId.ok) return chapterId;
@@ -873,10 +876,14 @@ function normalizeChapter(
   if (!language.ok) return language;
   const releaseId = mapper.scalar('releaseId');
   if (!releaseId.ok) return releaseId;
-  const normalizedLanguage =
+  const mappedLanguage =
     language.value === undefined
       ? undefined
       : normalizeLanguageTag(language.value, languageAliases);
+  const normalizedLanguage =
+    mappedLanguage === undefined || mappedLanguage === UNKNOWN_LANGUAGE_TAG
+      ? (defaultLanguage ?? mappedLanguage)
+      : mappedLanguage;
   const normalizedRelease =
     releaseId.value === undefined ? undefined : templateText(releaseId.value)?.trim();
   if (normalizedRelease !== undefined && normalizedRelease.length > RECIPE_LIMITS.releaseIdLength) {
@@ -1699,6 +1706,7 @@ async function runJsonOperation(
   }
 
   if (operation === 'chapters') {
+    const defaultLanguage = singleDeclaredLanguage(recipe.languages);
     const mapped: ProviderChapter[] = [];
     for (let index = 0; index < items.length; index += 1) {
       if (now() > deadline) return timeLimited();
@@ -1706,6 +1714,7 @@ async function runJsonOperation(
         createJsonMapper(op, items[index], context),
         index,
         recipe.languageAliases,
+        defaultLanguage,
       );
       if (!result.ok) return result;
       mapped.push(result.value);
@@ -1804,12 +1813,18 @@ function runHtmlOperation(
   }
 
   if (operation === 'chapters') {
+    const defaultLanguage = singleDeclaredLanguage(recipe.languages);
     const mapped: ProviderChapter[] = [];
     for (let index = 0; index < items.length; index += 1) {
       if (now() > deadline) return timeLimited();
       const element = items[index];
       if (element === undefined) continue;
-      const result = normalizeChapter(mapperFor(element), index, recipe.languageAliases);
+      const result = normalizeChapter(
+        mapperFor(element),
+        index,
+        recipe.languageAliases,
+        defaultLanguage,
+      );
       if (!result.ok) return result;
       mapped.push(result.value);
     }
@@ -2596,6 +2611,7 @@ function mapJsonChapterPage(
     baseUrl: op.baseUrl ?? requestUrl,
     contextValues: contextValues.value,
   };
+  const defaultLanguage = singleDeclaredLanguage(recipe.languages);
   const managed: ProviderChapter[] = [];
   for (let index = 0; index < selection.value.length; index += 1) {
     if (now() > deadline) return timeLimited();
@@ -2603,6 +2619,7 @@ function mapJsonChapterPage(
       createJsonMapper(op, selection.value[index], context),
       index,
       recipe.languageAliases,
+      defaultLanguage,
     );
     if (!mapped.ok) return mapped;
     managed.push(mapped.value);
@@ -2640,6 +2657,7 @@ function mapHtmlChapterPage(
   const selection = selectHtmlItems(op, parsed.value, true, RECIPE_LIMITS.chaptersItems);
   if (!selection.ok) return selection;
   const baseUrl = op.baseUrl ?? requestUrl;
+  const defaultLanguage = singleDeclaredLanguage(recipe.languages);
   const managed: ProviderChapter[] = [];
   for (let index = 0; index < selection.value.length; index += 1) {
     if (now() > deadline) return timeLimited();
@@ -2649,6 +2667,7 @@ function mapHtmlChapterPage(
       createHtmlMapper(op, element, baseUrl, true),
       index,
       recipe.languageAliases,
+      defaultLanguage,
     );
     if (!mapped.ok) return mapped;
     managed.push(mapped.value);

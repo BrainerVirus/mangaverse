@@ -1,10 +1,5 @@
-import {
-  createLazyFileRoute,
-  Link,
-  Outlet,
-  useChildMatches,
-  useNavigate,
-} from '@tanstack/react-router';
+import { createLazyFileRoute, Outlet, useChildMatches, useNavigate } from '@tanstack/react-router';
+import { PageHeaderBackProvider } from '@app/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import type { MessageDescriptor } from '@lingui/core';
@@ -127,15 +122,15 @@ function LocalizedSettingsRoute() {
         sections={sections}
         currentPath={childPathname}
         detail={
-          <div className="flex min-w-0 flex-col gap-3">
-            <Link
-              to="/settings"
-              className="inline-flex min-h-11 w-fit items-center text-sm text-foreground underline underline-offset-4 @settings-split/settings:hidden"
-            >
-              {t({ id: 'settings.all', message: `All settings` })}
-            </Link>
+          <PageHeaderBackProvider
+            value={{
+              label: t({ id: 'settings.all', message: `All settings` }),
+              onClick: () => void navigate({ to: '/settings' }),
+              className: '@settings-split/settings:hidden',
+            }}
+          >
             <Outlet />
-          </div>
+          </PageHeaderBackProvider>
         }
         onNavigate={(to) => void navigate({ to })}
       />

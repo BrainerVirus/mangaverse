@@ -1,5 +1,5 @@
 import { createLazyFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLingui } from '@lingui/react/macro';
 import {
   declineUnverifiedProvider,
@@ -19,7 +19,7 @@ import { LocalizedProviderDetailPage } from '@/features/extensions';
 import { chooseAnotherSourceSearch } from '@/features/library';
 import { useProviderAffectedTitlesState } from '../queries/provider-affected-titles.js';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
-import { searchQueryKeys } from '@/features/search';
+import { discoverQueryKeys, searchQueryKeys } from '@/features/search';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { actionFailureMessage } from '../lib/app-feedback.js';
@@ -45,6 +45,12 @@ function canProbeNetwork(data: ProviderDetailData | null | undefined): boolean {
     hasProviderCapability(data.provider.manifest, 'discovery.search') &&
     getProviderBinding(String(data.provider.id))?.createProvider().search !== undefined
   );
+}
+
+function invalidateProviderLists(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
+  void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
+  void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.providers() });
 }
 
 export const Route = createLazyFileRoute('/extensions/$providerId')({
@@ -155,8 +161,7 @@ function ProviderDetailRouteContent() {
       await refreshRecipeProviderBindings(db);
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
-      void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
+      invalidateProviderLists(queryClient);
     },
   });
 
@@ -217,8 +222,7 @@ function ProviderDetailRouteContent() {
       await refreshRecipeProviderBindings(db);
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
-      void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
+      invalidateProviderLists(queryClient);
     },
   });
 
@@ -292,8 +296,7 @@ function ProviderDetailRouteContent() {
       });
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
-      void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
+      invalidateProviderLists(queryClient);
       void navigate({ to: '/extensions' });
     },
   });

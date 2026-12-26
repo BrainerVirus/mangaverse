@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
+import { entryBudget } from './entry-budget.js';
 import { webLingui } from './lingui-plugin.js';
 import { nitro } from 'nitro/vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
@@ -145,6 +146,6 @@ export default defineConfig({
             ],
           },
     ),
-    ...(staticShell ? [staticShellBuildExit()] : []),
+    ...(staticShell ? [staticShellBuildExit()] : [entryBudget()]),
   ],
 });

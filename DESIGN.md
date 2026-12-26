@@ -754,8 +754,8 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   | Genres       | six flat `genre-tile` plates, two columns, one tone each | page        | 8px           | 44px        |
   | Finished     | wall: four columns, two rows of bare covers              | page        | 4px           | 28px        |
   | Any other    | the usual rail of covers, after the shaped ones          | page        | 12px          | 32px        |
-  - A shape shows a fixed number of titles and its full list holds the rest: "See all" on the news,
-    and the heading itself (`type-shelf`, 44px target) on the chart and the wall. The rail alone loads
+  - A shape shows a fixed number of titles and its full list holds the rest: "See all" on the news
+    and the wall (#895), and the heading itself (`type-shelf`, 44px target) on the chart. The rail alone loads
     more in place. Its loading frame is the same box, and a short answer keeps the empty slots, so no
     heading moves.
   - Wider screens show more, by the room the page has. The loading frame and the loaded section hold
@@ -787,12 +787,15 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
 - "More in the store" is written in `--accent-text`: `--progress-fill` where it reads at 4.5:1, else
   the same hue at the nearest lightness that does.
 - The list opens upward (280px, 52px rows, 10px above the pill) over a dimmed page. The current choice
-  has a filled initial and a check. "More in the store" is the last row and never scrolls away.
+  has a filled initial and a check. When more than one choice exists, an optional house toggle left of
+  each option marks which one opens by default (filled = home). "More in the store" is the last row
+  and never scrolls away.
 - **Above five choices** a search field joins at the bottom and the list scrolls above it. A mouse
   focuses it on open; touch waits for a tap, and the list then moves above the keyboard. Enter takes
   the first match, which is marked.
-- **Motion:** a wisp of light is drawn once around the list as it rises (`dock-rise`, `wisp-draw`),
-  then rests. Reduced motion is one plain fade; a cheap glass profile drops the wisp's blurred halo.
+- **Motion:** a wisp of light is drawn once behind and around the outside of the list as it rises
+  (`dock-rise`, `wisp-draw`), then rests, never crossing over the list items. Reduced motion is one
+  plain fade; a cheap glass profile drops the wisp's blurred halo.
 - Modal like a sheet: focus stays inside, Escape and a press outside close it, focus returns.
 
 ### 7.5. Redesign primitives and theme pets
@@ -1076,10 +1079,10 @@ looping animation or ScrollTrigger to the reading surface.
   fills; swatch tiles are positioned so keyboard focus scrolls them into view. On phones it is a
   bottom sheet; from `md` up it is an inset right-hand sheet. The full Reader Settings page stays
   app-themed.
-- **View sheet (phones):** the deck's gear opens a short app-themed bottom sheet (§7.4) titled View
-  with two rows, Show tap zones and Settings, and no description: the rows say it all. Settings turns the same sheet to the quick settings
-  above and moves focus to the scope; closing either returns focus to the gear, and the gear always
-  opens on View. It fades like every reader sheet.
+- **Settings open directly:** the reader's gear (phone deck and top plate) opens the quick
+  settings above at every width, on the stage tier whatever the reader background or app theme;
+  focus moves to the scope and closing returns it to the gear. There is no View page before it and
+  no tap zone action: the zones are drawn by the first-open hint only (#892).
 - Phones (below `md`) get the thumb deck: one 24px-radius stage plate at the bottom, safe inset
   kept, and nothing at the top. Row one is the series over `Ch. N · LANGUAGE`, then chapters,
   settings and exit; row two is the filmstrip; row three is previous chapter, the page count and
@@ -1093,14 +1096,14 @@ looping animation or ScrollTrigger to the reading surface.
   above the deck's measured height and the tap zones end there. The loading stage measures the same
   height, so the page does not move when it loads. Mouse page-turn buttons and the view toggle stay
   at `md` up.
-- Every action has one place. Phones have no More menu: Show tap zones is on the View sheet; Maximize
+- Every action has one place. Phones have no More menu: Maximize
   and the chapter actions are sections of the full settings sheet, which hides its Keyboard section there. The floating
   round exit shows only while the chrome is hidden, at every width. It and the hidden page count add
   the device's safe-area insets to their offsets.
 - The tap hint draws the zones from the same `calculateTapZones` result that hit testing reads,
   never from a second drawing. It takes no pointers, so the first tap both acts and dismisses it; it
   otherwise leaves after 4 seconds, and waits while a dialog is open. It shows once per reading
-  mode, direction and layout, and again on request from settings. Each word (Previous, Next,
+  mode, direction and layout. Each word (Previous, Next,
   Controls) appears once, on the lowest zone; the strip shows one caption instead. Every tap layout
   keeps a zone that opens the controls.
 - Limit motion to cheap chrome show/hide, explicit feedback, settings and safe paged transitions.

@@ -676,16 +676,30 @@ the desktop app's transport, with its declared-domain and private-address checks
 `pnpm recipe:health-kit <repository>` copies `recipe:test` into a recipe repository as one
 file, with a daily GitHub workflow around it. The sources are in `scripts/recipe-health/`.
 
+- By default the workflow checks every web-enabled recipe through the nightly web gateway
+  (`--gateway="$MANGAVERSE_GATEWAY_URL"`, defaulting to `nightly`, with `--image` to run
+  `search`, `detail`, `chapters`, `pages` and download one page image — ~5 requests per source).
+  Desktop-only repositories can set the `MANGAVERSE_GATEWAY_URL` repository variable to `direct`,
+  or opt out individual recipes in `source-health.json` with `"gateway": false`.
+- Gateway checks need a dedicated invited test account stored as the `MANGAVERSE_GATEWAY_SIGNIN`
+  Actions secret (`{"url","anonKey","email","password"}`), or a short-lived bearer token in
+  `MANGAVERSE_GATEWAY_TOKEN`. Only the check step receives gateway credentials, and only the
+  reporting step receives `github.token`.
 - Two failed runs in a row open one issue, assigned to the repository owner. A failure that
   changes, and every seventh day of the same failure, adds a comment. A pass closes the issue.
-- Exit 1 and exit 2 have different titles and texts. The check runs from GitHub's servers,
-  so a site that blocks them reads as unreachable while readers may be fine. Closing the
-  issue as not planned mutes that kind of failure for that source until it is reopened.
-- The search text is `one`. A repository can set another per recipe in `source-health.json`:
-  `{ "demo.recipe.json": { "query": "a title" } }`. Use it when the default finds nothing or
-  finds a title whose chapters are paid, which reads as "pages: no results found".
+- Exit 1 (recipe problem or gateway policy refusal) and exit 2 (site unreachable or blocked) have
+  different titles and texts. Closing the issue as not planned mutes that kind of failure for that
+  source until it is reopened.
+- The search text is `one`. A repository can set per-recipe options in `source-health.json`:
+  `{ "demo.recipe.json": { "query": "a title", "gateway": false, "gatewayVersion": "1.0.0", "gatewayDigest": "<sha256>" } }`.
+  Use `query` when the default finds nothing or finds a title whose chapters are paid, which reads
+  as "pages: no results found".
 - Issues and logs hold operation names, HTTP statuses, error codes and field names only.
-- If the test command itself fails, the workflow run fails and no issue is opened.
+- If the test command itself fails, or the gateway returns an auth/budget/infrastructure error
+  (`gateway.unauthenticated`, `gateway.budget_reached`, etc.), the workflow run fails and no
+  source issue is opened.
+- `source-health.mjs report ... --dry-run` prints planned issue actions without writing to GitHub
+  or updating `state.json`.
 - One source gets 15 minutes and all sources together 70. A source left over is not tested, its
   issue stays as it is and the workflow run fails. Another source is first every day.
 - GitHub stops scheduled workflows after 60 days without a commit. After 45 days the check

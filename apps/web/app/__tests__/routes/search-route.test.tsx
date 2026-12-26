@@ -328,6 +328,15 @@ describe('/search route', () => {
 
   it('Given rapid typing, Then only the settled term reaches provider search', async () => {
     mocks.fetchProviderSearchIdentities.mockResolvedValue([]);
+    // Wait for initial provider list and selection scopes (which dynamically load
+    // local DB procedures on first call) to settle before freezing timers.
+    await vi.waitFor(() => {
+      expect(
+        queryClient
+          .getQueriesData({ queryKey: ['provider-selection', 'search'] })
+          .some(([, data]) => Array.isArray(data) && data.length > 0),
+      ).toBe(true);
+    });
     // Fake timers make the pre-elapse assertion deterministic: a real 250ms
     // timer can fire during a CPU stall before the assertion runs.
     vi.useFakeTimers();

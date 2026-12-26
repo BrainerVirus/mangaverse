@@ -340,11 +340,11 @@ for (const viewport of VIEWPORTS) {
     await expect(page.locator('[data-onboarding-step-label]')).toHaveText(
       'Step 4 of 6 · Languages',
     );
-    await expect(page.getByRole('radio', { name: /All languages/ })).toHaveAttribute(
+    // Setup starts with the app's language alone (#896).
+    await expect(page.getByRole('radio', { name: /Only these languages/ })).toHaveAttribute(
       'aria-checked',
       'true',
     );
-    await page.getByRole('radio', { name: /Only these languages/ }).click();
     const languageInput = page.getByRole('combobox', { name: 'Add a language' });
     await languageInput.click();
     await languageInput.fill('Jap');

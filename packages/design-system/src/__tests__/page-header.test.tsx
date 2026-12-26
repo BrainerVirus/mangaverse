@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import {
   PageHeader,
   PageHeaderAccessoryProvider,
+  PageHeaderBackProvider,
   type PageHeaderProps,
 } from '../components/page-header.js';
 
@@ -72,7 +73,7 @@ describe('PageHeader', () => {
     expect(screen.getByRole('heading', { level: 1 })).not.toHaveClass('flex-1');
   });
 
-  it('renders a back control above the title and a meta row under the description', async () => {
+  it('renders a round chevron back control on the same line as the title and a meta row under the description', async () => {
     const user = userEvent.setup();
     const onBack = vi.fn<() => void>();
     renderHeader({
@@ -81,10 +82,44 @@ describe('PageHeader', () => {
     });
 
     const back = screen.getByRole('button', { name: 'Back to library' });
+    const heading = screen.getByRole('heading', { level: 1 });
     expect(back).toBeVisible();
+    expect(back).toHaveAttribute('data-page-back');
+    expect(back).toHaveClass('size-11', 'rounded-full');
+    // The round chevron sits in the same flex row as the heading rather than stacked above it.
+    expect(back.parentElement).toContainElement(heading);
     expect(screen.getByText('In library')).toBeVisible();
     await user.click(back);
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('inherits a back control from PageHeaderBackProvider and lets an explicit prop override it', async () => {
+    const user = userEvent.setup();
+    const onInherited = vi.fn<() => void>();
+    const onExplicit = vi.fn<() => void>();
+    const { rerender } = render(
+      <PageHeaderBackProvider
+        value={{ label: 'All settings', onClick: onInherited, className: 'tablet:hidden' }}
+      >
+        <PageHeader title="App settings" />
+      </PageHeaderBackProvider>,
+    );
+
+    const inherited = screen.getByRole('button', { name: 'All settings' });
+    expect(inherited).toHaveClass('size-11', 'rounded-full', 'tablet:hidden');
+    await user.click(inherited);
+    expect(onInherited).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <PageHeaderBackProvider value={{ label: 'All settings', onClick: onInherited }}>
+        <PageHeader title="Reader" back={{ label: 'Back to chapter', onClick: onExplicit }} />
+      </PageHeaderBackProvider>,
+    );
+
+    expect(screen.queryByRole('button', { name: 'All settings' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Back to chapter' }));
+    expect(onExplicit).toHaveBeenCalledTimes(1);
+    expect(onInherited).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the container contract and logical layout in RTL', () => {

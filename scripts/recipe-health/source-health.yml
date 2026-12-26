@@ -1,6 +1,16 @@
 # Generated from MangaVerse scripts/recipe-health. Change it there, not here.
 #
-# Tests every recipe against its real site once a day and keeps one issue per broken source.
+# Tests every recipe through the web gateway once a day (search, details, chapters, pages and one
+# page image) and keeps one issue per broken source. Never runs on pull requests so a site outage
+# cannot block PR CI.
+#
+# Required Actions secret for gateway checks (available only to the check step):
+#   MANGAVERSE_GATEWAY_SIGNIN  JSON credentials of a dedicated invited test account:
+#                              {"url":"https://<project>.supabase.co","anonKey":"...","email":"...","password":"..."}
+#   (or MANGAVERSE_GATEWAY_TOKEN for a short-lived bearer token).
+# Optional repository variable:
+#   MANGAVERSE_GATEWAY_URL     Gateway URL, "nightly" (default), or "direct" for desktop-only repos.
+#
 # GitHub turns this schedule off after 60 days without a commit. The check opens an issue after
 # 45 days, so it cannot stop unnoticed. A commit on main keeps it running.
 name: Source health
@@ -8,6 +18,11 @@ on:
   schedule:
     - cron: "37 9 * * *"
   workflow_dispatch:
+    inputs:
+      gateway:
+        description: "Gateway URL, 'nightly' (default), or 'direct'"
+        required: false
+        type: string
 permissions: {}
 concurrency:
   group: source-health
@@ -36,9 +51,15 @@ jobs:
           path: .source-health/state.json
           key: source-health-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: source-health-
-      # This step talks to the sites, so it gets no token.
+      # This step talks to the gateway and sites, so it gets only the gateway sign-in secret and
+      # never the GitHub token.
       - name: Test each source
-        run: node scripts/source-health.mjs check .source-health/results.json
+        env:
+          MANGAVERSE_GATEWAY_TOKEN: ${{ secrets.MANGAVERSE_GATEWAY_TOKEN }}
+          MANGAVERSE_GATEWAY_SIGNIN: ${{ secrets.MANGAVERSE_GATEWAY_SIGNIN }}
+          MANGAVERSE_GATEWAY_URL: ${{ inputs.gateway || vars.MANGAVERSE_GATEWAY_URL || 'nightly' }}
+        run: node scripts/source-health.mjs check .source-health/results.json --gateway="$MANGAVERSE_GATEWAY_URL"
+      # This step updates GitHub issues, so it gets only the GitHub token and never the gateway secret.
       - name: Update issues
         env:
           GH_TOKEN: ${{ github.token }}

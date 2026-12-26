@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { LibraryEntryId } from '@app/shared';
 import type { LibraryUpdateReport } from '@/features/library';
+import { libraryQueryKeys } from '@/features/library/query-keys.js';
 
 /**
  * One library update check shared by the library digest and the command palette.
@@ -52,10 +53,7 @@ interface RunLibraryUpdateCheckInput {
 }
 
 function invalidateLibraryQueries(queryClient: QueryClient): void {
-  void import('@/features/library').then(
-    ({ libraryQueryKeys }) => queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all }),
-    () => undefined,
-  );
+  void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all });
 }
 
 /** Starts the explicit check; a second call while one runs returns the same result promise. */
@@ -68,7 +66,10 @@ function runLibraryUpdateCheck(
   let latest: LibraryUpdateReport | undefined = snapshot.report;
   publish({ running: true, ...(latest === undefined ? {} : { report: latest }) });
 
-  const task = Promise.all([import('@/features/library'), import('./library-update-provider.js')])
+  const task = Promise.all([
+    import('@/features/library/update-queue.js'),
+    import('./library-update-provider.js'),
+  ])
     .then(([{ runLibraryUpdateQueue }, { createLibraryUpdateProviderResolver }]) =>
       runLibraryUpdateQueue(input.db, {
         resolveProvider: createLibraryUpdateProviderResolver(input.db, input.explicitContent),
@@ -112,7 +113,7 @@ async function clearLibraryUpdateCheckReport(
 ): Promise<void> {
   if (db === null) return;
   publish(snapshot.running ? { running: true } : { running: false });
-  const { clearLibraryUpdateReport, libraryQueryKeys } = await import('@/features/library');
+  const { clearLibraryUpdateReport } = await import('@/features/library/update-queue.js');
   await clearLibraryUpdateReport(db);
   queryClient.removeQueries({ queryKey: libraryQueryKeys.updateReport() });
 }

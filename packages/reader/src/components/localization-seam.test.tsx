@@ -362,7 +362,6 @@ describe('reader component label props', () => {
         chapterLanguage={undefined}
         onOpenChapters={undefined}
         chaptersButtonRef={{ current: null }}
-        onShowTapZones={() => {}}
         onModeChange={() => {}}
         onOpenSettings={() => {}}
         onOpenChapterActions={() => {}}

@@ -6,7 +6,9 @@ import {
   toGamut,
   wcagContrast,
   type Color,
-} from 'culori';
+} from 'culori/fn';
+// Registers the CSS Color 4 spaces only; the full `culori` entry adds a dozen no stylesheet names.
+import 'culori/css';
 
 const toRgbColor = converter('rgb');
 const toOklchColor = converter('oklch');
