@@ -1,5 +1,10 @@
 import type { ProviderManifest } from '@app/shared';
-import { contentSelectionNoMatchError } from '@app/shared';
+import {
+  contentSelectionNoMatchError,
+  normalizeChapterLanguage,
+  singleDeclaredLanguage,
+  UNKNOWN_LANGUAGE_TAG,
+} from '@app/shared';
 import type {
   ProviderChapter,
   ProviderContext,
@@ -118,6 +123,8 @@ export function createRecipeProvider(
     return result.value;
   };
 
+  const defaultLanguage = singleDeclaredLanguage(options.manifest.languages);
+
   /**
    * A v2 paged feed is consumed across bounded continuations, deduplicated by
    * release. An explicit pass cap or a repeated continuation is a typed error,
@@ -134,7 +141,13 @@ export function createRecipeProvider(
     const collect = (items: readonly ProviderChapter[]): void => {
       for (const chapter of items) {
         const key = chapter.releaseId ?? chapter.id;
-        if (!byRelease.has(key)) byRelease.set(key, chapter);
+        if (byRelease.has(key)) continue;
+        const normalized =
+          defaultLanguage !== undefined &&
+          normalizeChapterLanguage(chapter.language) === UNKNOWN_LANGUAGE_TAG
+            ? { ...chapter, language: defaultLanguage }
+            : chapter;
+        byRelease.set(key, normalized);
       }
     };
     for (let pass = 0; pass < MAX_CHAPTER_FEED_PASSES; pass += 1) {

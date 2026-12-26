@@ -163,6 +163,39 @@ export function normalizeDeclaredLanguages(raw: readonly unknown[]): string[] {
 }
 
 /**
+ * The one canonical non-unknown language a source declares when it declares
+ * exactly one; `undefined` for multi-language sources, empty declarations, or
+ * sources whose only declared language is `und`.
+ */
+export function singleDeclaredLanguage(
+  declared: readonly unknown[] | undefined,
+): string | undefined {
+  if (declared === undefined) return undefined;
+  const languages = normalizeDeclaredLanguages(declared);
+  if (languages.length !== 1) return undefined;
+  const [only] = languages;
+  return only === undefined || only === UNKNOWN_LANGUAGE_TAG ? undefined : only;
+}
+
+/**
+ * Resolves a chapter's language against a single-language source fallback:
+ * keeps any explicit canonical non-`und` chapter language, and inherits the
+ * source's single declared language when the chapter's language is absent or
+ * `und`. Multi-language sources leave missing/`und` chapters as `und`.
+ */
+export function resolveChapterLanguage(
+  raw: unknown,
+  options: {
+    readonly aliases?: LanguageAliases | undefined;
+    readonly declaredLanguages?: readonly unknown[] | undefined;
+  } = {},
+): string {
+  const normalized = normalizeChapterLanguage(raw, options.aliases);
+  if (normalized !== UNKNOWN_LANGUAGE_TAG) return normalized;
+  return singleDeclaredLanguage(options.declaredLanguages) ?? UNKNOWN_LANGUAGE_TAG;
+}
+
+/**
  * A filter tag matches itself and its script/region variants (`pt` matches
  * `pt-BR`), never a different base language. A specific tag (`pt-BR`) matches
  * only itself. `und` matches only `und`, so unknown sources are not hidden by an

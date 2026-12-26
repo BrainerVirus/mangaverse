@@ -17,9 +17,11 @@ import {
   getDefaultAppSettings,
   normalizeChapterLanguage,
   releaseLanguageOrder,
+  resolveChapterLanguage,
   resolveContentSelection,
   selectNextChapter,
   selectPreviousChapter,
+  singleDeclaredLanguage,
   toProviderId,
   UNKNOWN_LANGUAGE_TAG,
   type Chapter,
@@ -54,12 +56,18 @@ function resolveSourceChapters(input: {
   readonly override: ProviderContentSelection | undefined;
   readonly title: ContentSelection | undefined;
 }) {
-  const sourceChapters = input.chapters.filter(
-    (item) => String(item.providerId ?? '') === input.providerId,
-  );
   const sourceExtension = input.installed.find(
     (extension) => String(extension.manifest.id) === input.providerId,
   );
+  const singleLanguage = singleDeclaredLanguage(sourceExtension?.manifest.languages);
+  const sourceChapters = input.chapters
+    .filter((item) => String(item.providerId ?? '') === input.providerId)
+    .map((item) =>
+      singleLanguage !== undefined &&
+      normalizeChapterLanguage(item.language) === UNKNOWN_LANGUAGE_TAG
+        ? { ...item, language: singleLanguage }
+        : item,
+    );
   const resolution = resolveContentSelection({
     app: input.app,
     override: input.override,
@@ -178,10 +186,16 @@ export async function fetchReaderPage(
     title: identity?.chapterSelection,
   });
   const languageOrder = releaseLanguageOrder(resolution.languages, activeLocale());
-  const nextChapter = selectNextChapter(chapter, eligibleChapters, { languageOrder });
-  const previousChapter = selectPreviousChapter(chapter, eligibleChapters, { languageOrder });
+  const language = resolveChapterLanguage(chapter.language, {
+    declaredLanguages: sourceExtension?.manifest.languages,
+  });
+  const effectiveChapter =
+    language === normalizeChapterLanguage(chapter.language) ? chapter : { ...chapter, language };
+  const nextChapter = selectNextChapter(effectiveChapter, eligibleChapters, { languageOrder });
+  const previousChapter = selectPreviousChapter(effectiveChapter, eligibleChapters, {
+    languageOrder,
+  });
   const sourceName = sourceExtension?.manifest.name;
-  const language = normalizeChapterLanguage(chapter.language);
 
   return {
     chapter: readerChapter,
