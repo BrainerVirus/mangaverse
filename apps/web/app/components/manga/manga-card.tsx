@@ -396,6 +396,35 @@ function LineText({ manga, numbers = {} }: CardTextProps) {
   );
 }
 
+function PosterRatingMeta({ rating }: { readonly rating: NonNullable<CardTextProps['rating']> }) {
+  const RatingIcon = rating.explicit ? ShieldAlert : EyeOff;
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      <RatingIcon aria-hidden="true" className="size-3 shrink-0" />
+      <span className="truncate">{rating.label}</span>
+    </span>
+  );
+}
+
+function PosterSourceStatusMeta({
+  sourceLabel,
+  statusLabel,
+}: {
+  readonly sourceLabel: string | undefined;
+  readonly statusLabel: string | undefined;
+}) {
+  if (sourceLabel === undefined && statusLabel === undefined) return null;
+  return (
+    <span className="min-w-0 truncate">
+      {sourceLabel}
+      {sourceLabel !== undefined && statusLabel !== undefined ? (
+        <span aria-hidden="true"> · </span>
+      ) : null}
+      {statusLabel !== undefined ? <span data-manga-card-status>{statusLabel}</span> : null}
+    </span>
+  );
+}
+
 /**
  * One quiet line under a poster's title: rating (glyph + word), source, status, then the numbers.
  * Never wraps. The numbers come last because a score can land late and must not push the rest.
@@ -406,36 +435,20 @@ function PosterMeta({
   statusLabel,
   numbers: info = {},
 }: Pick<CardTextProps, 'rating' | 'sourceLabel' | 'statusLabel' | 'numbers'>) {
-  const label = rating !== undefined || sourceLabel !== undefined || statusLabel !== undefined;
+  const hasSourceOrStatus = sourceLabel !== undefined || statusLabel !== undefined;
   const numbers = <PosterNumbers {...info} />;
-  if (!label) {
+  if (rating === undefined && !hasSourceOrStatus) {
     const empty = info.communityScore === undefined && info.chapterCount === undefined;
     if (empty && info.keepLine !== true) return null;
     // `min-h-lh`: the line is there before the score is, so the title stays put when it lands.
     return <span className="flex min-h-lh items-center type-meta">{numbers}</span>;
   }
-  const RatingIcon = rating?.explicit === true ? ShieldAlert : EyeOff;
   return (
     <span className="flex min-w-0 items-center gap-1.5 overflow-hidden type-meta">
-      {rating !== undefined ? (
-        <span className="flex min-w-0 items-center gap-1">
-          <RatingIcon aria-hidden="true" className="size-3 shrink-0" />
-          <span className="truncate">{rating.label}</span>
-        </span>
-      ) : null}
-      {rating !== undefined && (sourceLabel !== undefined || statusLabel !== undefined) ? (
-        <span aria-hidden="true">·</span>
-      ) : null}
+      {rating !== undefined ? <PosterRatingMeta rating={rating} /> : null}
+      {rating !== undefined && hasSourceOrStatus ? <span aria-hidden="true">·</span> : null}
       {/* One run of text, so a narrow poster cuts its end instead of every part of it. */}
-      {sourceLabel !== undefined || statusLabel !== undefined ? (
-        <span className="min-w-0 truncate">
-          {sourceLabel}
-          {sourceLabel !== undefined && statusLabel !== undefined ? (
-            <span aria-hidden="true"> · </span>
-          ) : null}
-          {statusLabel !== undefined ? <span data-manga-card-status>{statusLabel}</span> : null}
-        </span>
-      ) : null}
+      <PosterSourceStatusMeta sourceLabel={sourceLabel} statusLabel={statusLabel} />
       {numbers}
     </span>
   );
