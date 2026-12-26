@@ -1,4 +1,4 @@
-import { createLazyFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
+import { createLazyFileRoute, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLingui } from '@lingui/react/macro';
 import {
@@ -68,6 +68,8 @@ function ProviderDetailRoute() {
 function ProviderDetailRouteContent() {
   const { t } = useLingui();
   const { providerId } = Route.useParams();
+  const { install, recipe, key, reinstall } = useSearch({ from: '/extensions' });
+  const embedded = Boolean(install || recipe || key || reinstall !== undefined);
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -303,7 +305,7 @@ function ProviderDetailRouteContent() {
 
   return (
     <LocalizedProviderDetailPage
-      embedded
+      embedded={embedded}
       providerId={providerId}
       data={data}
       isLoading={dbStatus === 'loading' || isLoading}

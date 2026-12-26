@@ -156,14 +156,7 @@ const AREA_SPECS = {
   backup: ["backup-complete", "backup-restore-settings"],
   diagnostics: ["check-connection", "diagnostics"],
   migration: ["manga-detail-mappings", "mangadex-flow", "migration-flow"],
-  extensions: [
-    "extensions-audit",
-    "extensions-composition",
-    "extensions-manual-key",
-    "extensions-operations",
-    "extensions-recipes",
-    "store",
-  ],
+  extensions: ["extensions-audit", "extensions-operations", "extensions-recipes", "store"],
   store: ["store"],
   invites: ["advanced-routes", "gateway-routing"],
   // Auth/gate surfaces every route traverses. mobile-shell is already in the floor.
