@@ -335,6 +335,15 @@ function recipeHost(runtimeModule: typeof ExtensionsRuntime): RecipeRuntimeHost 
   return recipeRuntimeHost;
 }
 
+/**
+ * Loads the recipe runtime host lazily, keeping it out of the initial web bundle.
+ * Exposed through this registration seam so feature modules stay within the
+ * `@app/extensions/*` import boundary.
+ */
+export function loadRecipeRuntimeHostModule(): Promise<typeof ExtensionsRuntime> {
+  return import('@app/extensions/recipe-host');
+}
+
 /** Eligibility follows manifest compatibility, never legacy approval flags. */
 export function canRunRecipeOnThisRuntime(manifest: ProviderManifest): boolean {
   return validateManifestInstallPolicy(manifest).ok;

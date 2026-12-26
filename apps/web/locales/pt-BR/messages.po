@@ -1093,16 +1093,19 @@ msgstr "Capítulo {number}"
 
 #. Chapter row press button accessible name; chapter title follows.
 #. js-lingui-explicit-id
+#. placeholder {0}: activeChapter.title
 #. placeholder {0}: chapter.title
 #. placeholder {0}: chapterLabel(chapter.title, i18n)
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.open"
 msgstr "Abra {0}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.read"
 msgstr "Leia"
 
@@ -1144,6 +1147,7 @@ msgstr "Classificar capítulos"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "Capítulos"
@@ -1157,6 +1161,7 @@ msgstr "Classificar e baixar"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.unread"
 msgstr "Não lido"
 
@@ -2375,6 +2380,107 @@ msgid "developer.recipe.invalid"
 msgstr "Esta receita tem um problema"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.cancel"
+msgstr "Cancelar"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.chapterId"
+msgstr "ID do capítulo"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.chapterIdPlaceholder"
+msgstr "Digite um ID de capítulo desta fonte"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.failed"
+msgstr "Falha no teste ao vivo"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.fallbackError"
+msgstr "O teste ao vivo pelo gateway falhou."
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.mangaId"
+msgstr "ID do mangá"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.mangaIdPlaceholder"
+msgstr "Digite um ID de mangá desta fonte"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.op.browseLatest"
+msgstr "Explorar recentes"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.op.browsePopular"
+msgstr "Explorar populares"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.op.chapters"
+msgstr "Capítulos"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.op.detail"
+msgstr "Detalhes"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.op.pages"
+msgstr "Páginas"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.op.search"
+msgstr "Busca"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.operation"
+msgstr "Operação"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.query"
+msgstr "Termo de busca"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.requestsNote"
+msgstr "Os detalhes completos e mascarados estão em Solicitações abaixo."
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.run"
+msgstr "Executar teste ao vivo"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.running"
+msgstr "Executando teste ao vivo…"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: outcome.count
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.succeeded"
+msgstr "{0, plural, one {# item retornado} other {# itens retornados}}"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.title"
+msgstr "Testar pelo gateway nightly"
+
+#. js-lingui-explicit-id
 #: app/features/developer/LocalRecipe.tsx
 msgid "developer.recipe.title"
 msgstr "Sua própria receita"
@@ -2387,7 +2493,7 @@ msgstr "A receita é válida"
 #. js-lingui-explicit-id
 #: app/features/developer/LocalRecipe.tsx
 msgid "developer.recipe.web"
-msgstr "Escolha um arquivo de receita para verificar se ela é válida. Para ler com ela, use o app para computador."
+msgstr "Escolha um arquivo de receita para verificá-lo e executar solicitações de teste ao vivo pelo gateway nightly para sites permitidos. Para instalar e ler com ela, use o app para computador."
 
 #. js-lingui-explicit-id
 #: app/features/developer/DeveloperPage.tsx
@@ -10936,6 +11042,7 @@ msgid "reader.settings.currentChoice"
 msgstr "Escolha atual: {choice}"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ChapterWheel.tsx
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.done"
 msgstr "Concluir"
@@ -15069,11 +15176,13 @@ msgid "store.tooNew.title"
 msgstr "A loja precisa de um MangaVerse mais recente"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.body"
 msgstr "Os dados salvos neste dispositivo não abriram. Recarregue o app para tentar de novo."
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.title"
 msgstr "Não foi possível ler a loja"
