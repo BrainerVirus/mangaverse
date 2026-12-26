@@ -118,6 +118,32 @@ describe('UploadPreviewDialog', () => {
     expect(onChoose).toHaveBeenCalledWith('upload');
   });
 
+  it('shows the desktop privacy notice when isDesktop is true and hides it when false', () => {
+    const { rerender } = render(
+      <UploadPreviewDialog
+        pending={PENDING}
+        isSubmitting={false}
+        error={null}
+        isDesktop
+        onCancel={() => {}}
+        onChoose={() => {}}
+      />,
+    );
+    expect(screen.getByText(/The project owner can read what syncs/)).toBeVisible();
+
+    rerender(
+      <UploadPreviewDialog
+        pending={PENDING}
+        isSubmitting={false}
+        error={null}
+        isDesktop={false}
+        onCancel={() => {}}
+        onChoose={() => {}}
+      />,
+    );
+    expect(screen.queryByText(/The project owner can read what syncs/)).toBeNull();
+  });
+
   it('wraps a very long account email in the description, never in a footer button label', () => {
     render(
       <UploadPreviewDialog

@@ -14952,6 +14952,11 @@ msgstr "Essas linhas serão adicionadas a {email}."
 msgid "sync.cleanupFailed"
 msgstr "Não foi possível concluir a saída. Uma chave de sincronização pode ter ficado neste dispositivo."
 
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "Não foi possível concluir a exclusão dos dados de sincronização. Uma chave de sincronização pode ter ficado neste dispositivo."
+
 msgid "sync.preview.body"
 msgstr "Essas linhas serão adicionadas ao {email}. As imagens da página e o histórico de leitura permanecem neste dispositivo. O proprietário do projeto pode ler o que é sincronizado."
 

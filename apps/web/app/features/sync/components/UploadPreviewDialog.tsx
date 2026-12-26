@@ -22,6 +22,8 @@ export interface UploadPreviewDialogProps {
   readonly pending: PendingSignIn;
   readonly isSubmitting: boolean;
   readonly error: string | null;
+  /** Explanatory sync notices are desktop-only; on web an account and syncing are assumed. */
+  readonly isDesktop?: boolean;
   onCancel: () => void;
   onChoose: (choice: SignInChoice) => void;
 }
@@ -71,6 +73,7 @@ function LocalizedUploadPreviewDialog({
   pending,
   isSubmitting,
   error,
+  isDesktop = hasDesktopBridge(),
   onCancel,
   onChoose,
 }: UploadPreviewDialogProps) {
@@ -101,7 +104,7 @@ function LocalizedUploadPreviewDialog({
                   id: 'sync.preview.other',
                   message: `This device was last used with ${previous}. Sync state is per account, so choose what happens to the library on this device.`,
                 })
-              : hasDesktopBridge()
+              : isDesktop
                 ? t({
                     id: 'sync.preview.body',
                     message: `These rows will be added to ${email}. Page images and reading history stay on this device. The project owner can read what syncs.`,

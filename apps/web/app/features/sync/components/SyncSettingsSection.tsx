@@ -219,12 +219,23 @@ function LocalizedSyncSettingsSection({
       .finally(refresh);
   };
 
+  const deleteCleanupFailed = t({
+    id: 'sync.deleteCleanupFailed',
+    message: `Could not finish deleting sync data. A sync key may still be on this device.`,
+  });
+
   const syncMutation = useMutation({
     mutationFn: () => runSyncNow(db, config!),
     onSettled: refresh,
   });
   const deleteMutation = useMutation({
     mutationFn: () => deleteMySyncData(db, config!),
+    onError: (deleteError) => {
+      feedback.onFailure(deleteError, {
+        source: 'sync.delete',
+        feedback: { surface: 'toast', message: deleteCleanupFailed },
+      });
+    },
     onSettled: (result) => {
       if (result?.kind === 'deleted') dispatchConfirm(null);
       refresh();
@@ -275,7 +286,10 @@ function LocalizedSyncSettingsSection({
           isDesktop={isDesktop}
           onSyncNow={() => syncMutation.mutate()}
           onSignOut={() => endSession(signOut)}
-          onDelete={() => dispatchConfirm('delete')}
+          onDelete={() => {
+            deleteMutation.reset();
+            dispatchConfirm('delete');
+          }}
           onRemove={() => dispatchConfirm('remove')}
           onUploadAgain={() => uploadAgainMutation.mutate()}
         />
@@ -298,6 +312,7 @@ function LocalizedSyncSettingsSection({
           pending={pending}
           isSubmitting={isCompleting}
           error={completeError}
+          isDesktop={isDesktop}
           onCancel={flow.cancelPreview}
           onChoose={flow.choose}
         />
@@ -306,7 +321,13 @@ function LocalizedSyncSettingsSection({
       <SyncDeleteDialog
         open={confirm === 'delete'}
         isDeleting={deleteMutation.isPending}
-        error={deleteMutation.data?.kind === 'error' ? deleteMutation.data.message : null}
+        error={
+          deleteMutation.data?.kind === 'error'
+            ? deleteMutation.data.message
+            : deleteMutation.isError
+              ? deleteCleanupFailed
+              : null
+        }
         onCancel={() => dispatchConfirm(null)}
         onConfirm={() => deleteMutation.mutate()}
       />

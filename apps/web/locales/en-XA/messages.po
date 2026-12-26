@@ -14952,6 +14952,11 @@ msgstr ""
 msgid "sync.cleanupFailed"
 msgstr ""
 
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr ""
+
 msgid "sync.preview.body"
 msgstr ""
 

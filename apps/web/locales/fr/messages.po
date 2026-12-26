@@ -14952,6 +14952,11 @@ msgstr "Ces lignes seront ajoutées à {email}."
 msgid "sync.cleanupFailed"
 msgstr "Impossible de terminer la déconnexion. Une clé de synchronisation peut encore se trouver sur cet appareil."
 
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "Impossible de terminer la suppression des données de synchronisation. Une clé de synchronisation peut encore se trouver sur cet appareil."
+
 msgid "sync.preview.body"
 msgstr "Ces lignes seront ajoutées à {email}. Les images de page et l’historique de lecture restent sur cet appareil. Le propriétaire du projet peut lire ce qui est synchronisé."
 

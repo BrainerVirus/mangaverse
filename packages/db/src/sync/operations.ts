@@ -497,16 +497,36 @@ export async function completeSyncSignIn(
     return { kind: 'error', message: 'That sign-in expired. Request a new code and try again.' };
   }
 
+  // Taking over from another account signs that one out here. Remove its key before switching
+  // the active session; if clearing fails, keep the preview so the user can retry.
+  if (pending.mode === 'second-account' && pending.previousAccountId !== null) {
+    const attempt = attempts.get(db);
+    const keyCleared = await forgetKey(db, pending.previousAccountId).then(
+      () => true,
+      () => false,
+    );
+    if (!keyCleared) {
+      if (attempts.get(db) === attempt && !pendingSignIns.has(db)) {
+        pendingSignIns.set(db, pending);
+      } else {
+        await retirePreview(db, pending.auth);
+      }
+      return {
+        kind: 'error',
+        message: 'Could not remove the previous account’s sync key from this device. Try again.',
+      };
+    }
+    if (attempts.get(db) !== attempt) {
+      await retirePreview(db, pending.auth);
+      return { kind: 'error', message: 'The sync session changed.' };
+    }
+  }
+
   const upload = choice === 'upload';
   if (!(await persistSession(db, { ...pending.auth, uploadLocalData: upload }, now, true)))
     return { kind: 'error', message: 'The sync session changed.' };
   if (choice === 'remove-previous' && pending.previousAccountId !== null) {
     clearAccountSyncData(db, pending.previousAccountId);
-  }
-
-  // Taking over from another account signs that one out here.
-  if (pending.mode === 'second-account' && pending.previousAccountId !== null) {
-    await forgetKey(db, pending.previousAccountId).catch(() => undefined);
   }
 
   const deviceId = getOrCreateDeviceId(db);
@@ -751,12 +771,26 @@ export async function deleteSyncData(
   const result = attempt.value;
   if (result instanceof Error) return { kind: 'error', message: result.message };
   const { generation, keyed } = result;
+  const sealed = keyed || readSyncState(db, session.accountId).sealed === true;
   // The key went with the encrypted copy it opened, whether or not sealing had finished.
-  if (keyed || readSyncState(db, session.accountId).sealed === true) {
-    await forgetKey(db, session.accountId);
+  // Always finalize local state first so a failed key-store clear never leaves stale
+  // generation, cursorOf, keyNeeded or deviceNames behind.
+  if (sealed) {
     writeSyncState(db, session.accountId, { cursorOf: '', keyNeeded: true, deviceNames: {} }, now);
   }
   setSyncSession(db, { ...session, expectedGeneration: generation }, now);
+  if (sealed) {
+    const keyCleared = await forgetKey(db, session.accountId).then(
+      () => true,
+      () => false,
+    );
+    if (!keyCleared) {
+      return {
+        kind: 'error',
+        message: 'Your sync data was deleted, but this device could not remove its sync key.',
+      };
+    }
+  }
   return { kind: 'deleted', generation };
 }
 

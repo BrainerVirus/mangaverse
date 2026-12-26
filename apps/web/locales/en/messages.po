@@ -14952,6 +14952,11 @@ msgstr "These rows will be added to {email}."
 msgid "sync.cleanupFailed"
 msgstr "Could not finish signing out. A sync key may still be on this device."
 
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "Could not finish deleting sync data. A sync key may still be on this device."
+
 msgid "sync.preview.body"
 msgstr "These rows will be added to {email}. Page images and reading history stay on this device. The project owner can read what syncs."
 

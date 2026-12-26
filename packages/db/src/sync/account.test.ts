@@ -166,6 +166,22 @@ describe('clearAccountSyncData', () => {
     expect(state.cursorOf).toBeUndefined();
     expect(state.deviceNames).toBeUndefined();
   });
+
+  it('keeps downgrade watermarks separate from state writes and never lowers them', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const { nextHlc } = await import('./local-state.js');
+    writeSyncState(db, ACCOUNT_A, { sealed: true, lastKeyNo: 3 }, 1_000);
+    nextHlc(db, ACCOUNT_A, 2_000);
+    writeSyncState(db, ACCOUNT_A, { sealed: false, lastKeyNo: 1 }, 3_000);
+
+    const state = readSyncState(db, ACCOUNT_A);
+    expect(state.sealed).toBe(true);
+    expect(state.lastKeyNo).toBe(3);
+
+    const sealRow = raw.exec(`SELECT value_json FROM sync_state WHERE key = 'seal:${ACCOUNT_A}'`)[0]
+      ?.values[0]?.[0];
+    expect(JSON.parse(String(sealRow))).toEqual({ sealed: true, lastKeyNo: 3 });
+  });
 });
 
 function storeFor(

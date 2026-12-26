@@ -8,6 +8,7 @@ import {
   initializeAuth,
   readAuthSession,
   writeAuthSession,
+  writeKnownAccount,
   writeSessionLabel,
 } from '../account.js';
 import { createSyncEngine } from '../engine.js';
@@ -19,6 +20,8 @@ import {
   writeSyncState,
 } from '../local-state.js';
 import {
+  beginSyncSignIn,
+  completeSyncSignIn,
   deleteSyncData,
   listSyncSessions,
   openSyncKey,
@@ -41,7 +44,7 @@ const DAY = 86_400_000;
 async function device(
   server: FakeSealedServer,
   deviceId: string,
-  options: { clock?: number } = {},
+  options: { clock?: number; failClear?: () => boolean } = {},
 ) {
   const { db } = await createSqlJsHarness();
   const secrets = new Map<string, string>();
@@ -50,7 +53,10 @@ async function device(
     keys: textKeyStore({
       read: async (id) => secrets.get(id) ?? null,
       save: async (id, text) => Boolean(secrets.set(id, text)),
-      clear: async (id) => void secrets.delete(id),
+      clear: async (id) => {
+        if (options.failClear?.()) throw new Error('vault locked');
+        secrets.delete(id);
+      },
     }),
     read: async () => 'refresh',
     save: async () => true,
@@ -517,5 +523,110 @@ describe('a server that cannot be trusted', () => {
     server.keyNo = server.lastKeyNo = 2;
     expect(await phone.sync()).toMatchObject({ kind: 'stopped', reason: 'key-needed' });
     expect(phone.secrets.size).toBe(1);
+  });
+
+  it('finalizes local state and reports a cleanup error when forgetting the key fails on delete', async () => {
+    const server = new FakeSealedServer();
+    let failClear = false;
+    const phone = await device(server, PHONE, { failClear: () => failClear });
+    await setUp(phone);
+    await renameSyncSession(phone.db, phone.config, 'Pocket', phone.clock());
+    addCategory(phone, 'secret', 'Secret');
+    expect(await phone.sync()).toMatchObject({ kind: 'synced', pending: 0 });
+    expect(readSyncState(phone.db, ACCOUNT).cursorOf).not.toBe('');
+
+    failClear = true;
+    const outcome = await deleteSyncData(phone.db, phone.config, phone.clock());
+    expect(outcome).toEqual({
+      kind: 'error',
+      message: expect.stringContaining('sync key'),
+    });
+    expect(server.keyNo).toBeNull();
+    // Local bookkeeping must be finalized even when key deletion fails.
+    expect(getSyncSession(phone.db)?.expectedGeneration).toBe(1);
+    expect(readSyncState(phone.db, ACCOUNT)).toMatchObject({
+      generation: 1,
+      cursor: 0,
+      cursorOf: '',
+      keyNeeded: true,
+      deviceNames: {},
+    });
+    addCategory(phone, 'after-delete', 'After');
+    expect(await phone.sync()).toEqual({ kind: 'stopped', reason: 'key-needed', pending: 1 });
+    expect(server.sent('push')).toBe(0);
+  });
+
+  it('surfaces an error and keeps the preview retryable when removing the previous account key fails on takeover', async () => {
+    const OTHER_ACCOUNT = '22222222-2222-4222-8222-222222222222';
+    const server = new FakeSealedServer();
+    let failClear = false;
+    const phone = await device(server, PHONE, { failClear: () => failClear });
+    await setUp(phone);
+    writeKnownAccount(
+      phone.db,
+      { accountId: ACCOUNT, email: 'reader@example.test', deviceId: PHONE },
+      phone.clock(),
+    );
+    expect(phone.secrets.has(ACCOUNT)).toBe(true);
+
+    const nextAccess = `e30.${Buffer.from('{"session_id":"s2"}').toString('base64url')}.x`;
+    const authFetch: typeof fetch = (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/auth/v1/verify')) {
+        return Promise.resolve(
+          Response.json({
+            access_token: nextAccess,
+            refresh_token: 'refresh-2',
+            expires_in: 3600,
+            user: { id: OTHER_ACCOUNT, email: 'other@example.test' },
+          }),
+        );
+      }
+      if (url.pathname.endsWith('/rest/v1/rpc/session_state')) {
+        return Promise.resolve(Response.json({ status: 'active', required: false }));
+      }
+      if (url.pathname.endsWith('/rest/v1/accounts')) {
+        return Promise.resolve(Response.json([{ generation: server.generation }]));
+      }
+      return server.fetch(input, init);
+    };
+    const takeoverConfig = { ...phone.config, fetchImpl: authFetch };
+    const started = await beginSyncSignIn(phone.db, takeoverConfig, {
+      email: 'other@example.test',
+      code: '123456',
+    });
+    expect(started.kind).toBe('ready');
+    if (started.kind !== 'ready') throw new Error(started.kind);
+    expect(started.pending.mode).toBe('second-account');
+    expect(started.pending.previousAccountId).toBe(ACCOUNT);
+
+    failClear = true;
+    const firstTry = await completeSyncSignIn(
+      phone.db,
+      takeoverConfig,
+      'keep',
+      phone.clock(),
+      started.pending.previewId,
+    );
+    expect(firstTry).toEqual({
+      kind: 'error',
+      message: expect.stringContaining('sync key'),
+    });
+    // The active account has not switched while the previous key is still present.
+    expect(getSyncSession(phone.db)?.accountId).toBe(ACCOUNT);
+    expect(phone.secrets.has(ACCOUNT)).toBe(true);
+
+    // Retrying with the same preview succeeds once key removal works.
+    failClear = false;
+    const retry = await completeSyncSignIn(
+      phone.db,
+      takeoverConfig,
+      'keep',
+      phone.clock(),
+      started.pending.previewId,
+    );
+    expect(retry.kind).toBe('signed-in');
+    expect(phone.secrets.has(ACCOUNT)).toBe(false);
+    expect(getSyncSession(phone.db)?.accountId).toBe(OTHER_ACCOUNT);
   });
 });

@@ -14952,6 +14952,11 @@ msgstr "Estas filas se añadirán a {email}."
 msgid "sync.cleanupFailed"
 msgstr "No se pudo completar el cierre de sesión. Puede que aún haya una clave de sincronización en este dispositivo."
 
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "No se pudo completar la eliminación de los datos de sincronización. Puede que aún haya una clave de sincronización en este dispositivo."
+
 msgid "sync.preview.body"
 msgstr "Estas filas se añadirán a {email}. Las imágenes de las páginas y el historial de lectura se quedan en este dispositivo. La persona responsable del proyecto puede leer los datos que se sincronizan."
 

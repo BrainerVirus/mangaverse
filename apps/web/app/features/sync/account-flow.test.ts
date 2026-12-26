@@ -269,20 +269,20 @@ describe('account onboarding', () => {
     const db = await login(config, { email: 'a@test' });
     await saveOnboardingState(db, completeOnboarding(getDefaultOnboardingState()));
     await runSyncNow(db, config, NOW);
-    signOut(db);
+    await signOut(db);
 
     // Account B on the same device does not inherit A's local or remote completion.
     await login(config, { db, email: 'b@test' });
     expect(await fetchOnboardingState(db)).toEqual(getDefaultOnboardingState());
     await saveOnboardingState(db, completeOnboarding(getDefaultOnboardingState()));
     await runSyncNow(db, config, NOW);
-    signOut(db);
+    await signOut(db);
 
     // A returns and keeps its own completion; each account's completion lives remotely
     // for a fresh browser as well.
     await login(config, { db, email: 'a@test' });
     expect((await fetchOnboardingState(db)).status).toBe('completed');
-    signOut(db);
+    await signOut(db);
 
     const freshA = await login(config, { email: 'a@test' });
     expect((await fetchOnboardingState(freshA)).status).toBe('completed');
@@ -498,7 +498,7 @@ describe('account bookkeeping isolation', () => {
       NOW,
     );
     seedAccountAState(harness);
-    signOut(harness.db);
+    await signOut(harness.db);
 
     const second = fakeSupabase();
     const started = await startSignIn(
@@ -575,7 +575,7 @@ describe('account bookkeeping isolation', () => {
       NOW,
     );
     seedAccountAState(harness);
-    signOut(harness.db);
+    await signOut(harness.db);
 
     const second = fakeSupabase();
     const started = await startSignIn(
@@ -623,7 +623,7 @@ describe('sign-out and local removal', () => {
     enqueueRecordUpsert(harness.db, 'categories', 'cat-held', { id: 'cat-held' }, NOW);
     expect(countPendingOutbox(harness.db, USER_A)).toBe(1);
 
-    signOut(harness.db);
+    await signOut(harness.db);
 
     expect(readAuthSession(harness.db)).toBeUndefined();
     expect(currentSyncSession(harness.db)).toBeUndefined();
@@ -640,7 +640,7 @@ describe('sign-out and local removal', () => {
     await completeSignIn(harness.db, { ...CONFIG, fetchImpl }, result.pending, 'keep', NOW);
     enqueueRecordUpsert(harness.db, 'categories', 'cat-held', { id: 'cat-held' }, NOW);
 
-    removeLocalSyncData(harness.db);
+    await removeLocalSyncData(harness.db);
 
     expect(countPendingOutbox(harness.db, USER_A)).toBe(0);
     expect(readAuthSession(harness.db)).toBeUndefined();

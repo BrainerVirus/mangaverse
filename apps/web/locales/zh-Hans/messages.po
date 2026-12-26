@@ -14952,6 +14952,11 @@ msgstr "这些行将添加到 {email}。"
 msgid "sync.cleanupFailed"
 msgstr "无法完成退出登录。此设备上可能仍有同步密钥。"
 
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "无法完成同步数据的删除。此设备上可能仍有同步密钥。"
+
 msgid "sync.preview.body"
 msgstr "这些行将添加到 {email}。页面图片和阅读历史保留在此设备上。项目所有者可以读取同步的内容。"
 

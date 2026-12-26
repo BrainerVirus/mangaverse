@@ -23,6 +23,19 @@ function stateKey(accountId: string): string {
   return `state:${accountId}`;
 }
 
+/**
+ * Downgrade-protection watermarks (`sealed`, `lastKeyNo`) live in their own row so high-frequency
+ * `nextHlc` writes to `state:<account>` on a stale tab cannot overwrite them in snapshot merges.
+ */
+function watermarkKey(accountId: string): string {
+  return `seal:${accountId}`;
+}
+
+interface SealWatermark {
+  readonly sealed?: boolean;
+  readonly lastKeyNo?: number;
+}
+
 function nowIso(now: number): string {
   return new Date(now).toISOString();
 }
@@ -62,8 +75,47 @@ const EMPTY_STATE: SyncStateRow = {
   lastSyncedAt: null,
 };
 
+function mergeWatermark(
+  base: SealWatermark | undefined,
+  watermark: SealWatermark | undefined,
+): SealWatermark {
+  const sealed = base?.sealed === true || watermark?.sealed === true;
+  const lastKeyNo = Math.max(base?.lastKeyNo ?? 0, watermark?.lastKeyNo ?? 0);
+  return {
+    ...(sealed ? { sealed: true } : {}),
+    ...(lastKeyNo > 0 ? { lastKeyNo } : {}),
+  };
+}
+
+function stripWatermark(state: SyncStateRow): SyncStateRow {
+  const { sealed: _sealed, lastKeyNo: _lastKeyNo, ...rest } = state;
+  return rest;
+}
+
+function watermarkEquals(left: SealWatermark | undefined, right: SealWatermark): boolean {
+  return (left?.sealed === true) === (right.sealed === true) && left?.lastKeyNo === right.lastKeyNo;
+}
+
+function persistWatermark(
+  db: AppDrizzleDb,
+  accountId: string,
+  watermark: SealWatermark,
+  stored: SealWatermark | undefined,
+  now: number,
+): void {
+  if (
+    (watermark.sealed === true || watermark.lastKeyNo !== undefined) &&
+    !watermarkEquals(stored, watermark)
+  ) {
+    writeValue(db, watermarkKey(accountId), watermark, now);
+  }
+}
+
 export function readSyncState(db: AppDrizzleDb, accountId: string): SyncStateRow {
-  return readValue<SyncStateRow>(db, stateKey(accountId)) ?? EMPTY_STATE;
+  const base = readValue<SyncStateRow>(db, stateKey(accountId)) ?? EMPTY_STATE;
+  const watermark = mergeWatermark(base, readValue<SealWatermark>(db, watermarkKey(accountId)));
+  if (watermark.sealed !== true && watermark.lastKeyNo === undefined) return base;
+  return { ...base, ...watermark };
 }
 
 export function writeSyncState(
@@ -72,9 +124,14 @@ export function writeSyncState(
   patch: Partial<SyncStateRow>,
   now = Date.now(),
 ): SyncStateRow {
-  const next: SyncStateRow = { ...readSyncState(db, accountId), ...patch };
-  writeValue(db, stateKey(accountId), next, now);
-  return next;
+  const base = readValue<SyncStateRow>(db, stateKey(accountId)) ?? EMPTY_STATE;
+  const stored = readValue<SealWatermark>(db, watermarkKey(accountId));
+  const watermark = mergeWatermark(mergeWatermark(base, stored), patch);
+  persistWatermark(db, accountId, watermark, stored, now);
+  const { sealed: _ps, lastKeyNo: _pk, ...statePatch } = patch;
+  const nextBase: SyncStateRow = { ...stripWatermark(base), ...statePatch };
+  writeValue(db, stateKey(accountId), nextBase, now);
+  return { ...nextBase, ...watermark };
 }
 
 /**
@@ -85,18 +142,10 @@ export function writeSyncState(
 export function resetSyncState(db: AppDrizzleDb, accountId: string, now = Date.now()): void {
   const key = stateKey(accountId);
   const previous = readValue<SyncStateRow>(db, key);
-  const sealed = previous?.sealed === true;
-  const lastKeyNo = previous?.lastKeyNo;
-  if (!sealed && (lastKeyNo === undefined || lastKeyNo <= 0)) {
-    db.delete(syncState).where(eq(syncState.key, key)).run();
-    return;
-  }
-  const kept: SyncStateRow = {
-    ...EMPTY_STATE,
-    ...(sealed ? { sealed: true } : {}),
-    ...(lastKeyNo !== undefined && lastKeyNo > 0 ? { lastKeyNo } : {}),
-  };
-  writeValue(db, key, kept, now);
+  const stored = readValue<SealWatermark>(db, watermarkKey(accountId));
+  const migrated = mergeWatermark(previous, stored);
+  persistWatermark(db, accountId, migrated, stored, now);
+  db.delete(syncState).where(eq(syncState.key, key)).run();
 }
 
 /**
@@ -116,11 +165,14 @@ export function nextHlc(
   accountId: string,
   now = Date.now(),
 ): { readonly hlc: string; readonly state: SyncStateRow } {
-  const state = readSyncState(db, accountId);
-  const clock = advanceHlc(state.clock, calibratedNowMs(now, state.serverOffsetMs));
-  const next: SyncStateRow = { ...state, clock: clock.hlc };
-  writeValue(db, stateKey(accountId), next, now);
-  return { hlc: clock.hlc, state: next };
+  const base = readValue<SyncStateRow>(db, stateKey(accountId)) ?? EMPTY_STATE;
+  const stored = readValue<SealWatermark>(db, watermarkKey(accountId));
+  const watermark = mergeWatermark(base, stored);
+  persistWatermark(db, accountId, watermark, stored, now);
+  const clock = advanceHlc(base.clock, calibratedNowMs(now, base.serverOffsetMs));
+  const nextBase = { ...stripWatermark(base), clock: clock.hlc };
+  writeValue(db, stateKey(accountId), nextBase, now);
+  return { hlc: clock.hlc, state: { ...nextBase, ...watermark } };
 }
 
 /**

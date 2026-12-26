@@ -1279,6 +1279,28 @@ describe('sync engine push and pull edge paths', () => {
     expect(synced.cursor).toBe(0);
   });
 
+  it('does not rewind the cursor when an empty pull page returns a lower cursor', async () => {
+    const harness = await createSqlJsHarness();
+    device(harness, 'dev-a');
+    const { writeSyncState } = await import('./local-state.js');
+    writeSyncState(harness.db, ACCOUNT, { cursor: 5 }, Date.now());
+    const synced = await createSyncEngine({
+      db: harness.db,
+      transport: stubTransport({
+        pull: async () => ({
+          cursor: 2,
+          has_more: false,
+          records: [],
+          setting_fields: [],
+          server_time: new Date().toISOString(),
+        }),
+      }),
+      session: { accountId: ACCOUNT, deviceId: 'dev-a', expectedGeneration: 0 },
+    }).syncNow();
+    expect(synced.cursor).toBe(5);
+    expect(readSyncState(harness.db, ACCOUNT).cursor).toBe(5);
+  });
+
   it('treats acknowledged rows missing locally as in sync without queueing deletes', async () => {
     const harness = await createSqlJsHarness();
     device(harness, 'dev-a');

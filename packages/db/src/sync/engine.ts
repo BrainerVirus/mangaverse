@@ -436,7 +436,9 @@ export class SyncEngine {
       const page = await this.transport.pull({ cursor: state.cursor, limit: this.pullLimit });
       this.captureServerTime(page.server_time, now);
       if (page.records.length === 0 && page.setting_fields.length === 0) {
-        writeSyncState(this.db, this.session.accountId, { cursor: page.cursor }, now);
+        if (page.cursor > state.cursor) {
+          writeSyncState(this.db, this.session.accountId, { cursor: page.cursor }, now);
+        }
         if (!page.has_more || page.cursor <= state.cursor) break;
         continue;
       }

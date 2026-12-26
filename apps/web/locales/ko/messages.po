@@ -14952,6 +14952,11 @@ msgstr "이 행들이 {email}에 추가됩니다."
 msgid "sync.cleanupFailed"
 msgstr "로그아웃을 완료하지 못했습니다. 이 기기에 동기화 키가 남아 있을 수 있습니다."
 
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "동기화 데이터 삭제를 완료하지 못했습니다. 이 기기에 동기화 키가 남아 있을 수 있습니다."
+
 msgid "sync.preview.body"
 msgstr "이 행들이 {email}에 추가됩니다. 페이지 이미지와 읽기 기록은 이 기기에 유지됩니다. 프로젝트 소유자는 동기화되는 내용을 읽을 수 있습니다."
 

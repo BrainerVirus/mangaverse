@@ -510,6 +510,28 @@ describe('SyncSettingsSection delete and remove dialogs', () => {
     expect(screen.getByRole('alertdialog')).toBeVisible();
   });
 
+  it('a rejected delete surfaces a cleanup failure and keeps the dialog open with an error', async () => {
+    mocks.deleteMySyncData.mockRejectedValue(new Error('key store failed'));
+    renderSection();
+    await screen.findByRole('button', { name: 'Sync now' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete my sync data…' }));
+    await screen.findByRole('alertdialog');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete sync data' }));
+
+    await waitFor(() =>
+      expect(mocks.onFailure).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          source: 'sync.delete',
+          feedback: expect.objectContaining({ surface: 'toast' }),
+        }),
+      ),
+    );
+    expect(screen.getByRole('alertdialog')).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(/sync key/i);
+  });
+
   it('cancelling the delete dialog deletes nothing', async () => {
     renderSection();
     await screen.findByRole('button', { name: 'Sync now' });
