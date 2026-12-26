@@ -55,6 +55,16 @@ describe('Shop', () => {
     expect(pet(renderShop(SHOP_STATES[state]).shop) !== null).toBe(open);
   });
 
+  it('marks an uninstalled bundled source as closed and not installed', () => {
+    const { shop } = renderShop({
+      ...SHOP_STATES.bundled,
+      installedVersion: null,
+      state: { kind: 'available' },
+    });
+    expect(pet(shop)).toBeNull();
+    expect(shop).toHaveAccessibleName(expect.stringContaining('Sin instalar'));
+  });
+
   it('shows since when a source does not respond, also behind an update', () => {
     const { shop } = renderShop(SHOP_STATES.updateWhileBroken);
     const signs = painted(shop);

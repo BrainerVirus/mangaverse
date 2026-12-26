@@ -64,7 +64,7 @@ describe('Spanish batch 6 render probes', () => {
     expect(within(nav).getByRole('link', { name: 'Descubrir' })).toBeVisible();
     expect(within(nav).getByRole('link', { name: 'Biblioteca' })).toBeVisible();
     expect(within(nav).getByRole('link', { name: 'Buscar' })).toBeVisible();
-    expect(within(nav).getByRole('link', { name: 'Extensiones' })).toBeVisible();
+    expect(within(nav).getByRole('link', { name: 'Tienda' })).toBeVisible();
     expect(within(nav).getByRole('link', { name: 'Ajustes' })).toBeVisible();
     expect(within(nav).getByRole('list', { name: 'Explorar' })).toBeVisible();
     expect(within(nav).getByRole('list', { name: 'Gestionar' })).toBeVisible();

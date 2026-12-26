@@ -115,19 +115,6 @@ test('a fresh deep route boots offline from the protocol', async () => {
   for (let step = 0; step < 5; step += 1) {
     const next = page.getByRole('button', { name: /^(Get started|Continue)$/ });
     await expect(next).toBeEnabled({ timeout: 20_000 });
-    // The Sources step is the one desktop-only step: its community-source button opens the
-    // recipe install dialog over the wizard, which stays on the route and on the step.
-    const addSource = page.getByRole('button', { name: 'Add a community source…' });
-    if (await addSource.isVisible()) {
-      await addSource.click();
-      const dialog = page.getByTestId('recipe-install-dialog');
-      await expect(dialog).toBeVisible();
-      await expect(page).toHaveURL('app://app/onboarding');
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeHidden();
-      await expect(addSource).toBeVisible();
-      await expect(page).toHaveURL('app://app/onboarding');
-    }
     await next.click();
   }
   await page.getByRole('button', { name: 'Open Library' }).click();

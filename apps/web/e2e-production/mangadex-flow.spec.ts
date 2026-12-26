@@ -11,14 +11,18 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-test('Given a fresh production install, When opening Extensions, Then MangaDex is installed and enabled', async ({
+test('Given a fresh production install, When opening the store, Then MangaDex is installed and enabled', async ({
   page,
   quickOnboarding,
 }) => {
-  await page.goto('/extensions');
-  await expect(page.getByText('MangaDex').first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Enabled').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Disable' })).toBeVisible();
+  await page.goto('/extensions?view=list');
+  await expect(page.getByRole('link', { name: /^MangaDex, .*Installed/ })).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.goto('/extensions/mangadex');
+  await expect(page.getByRole('button', { name: 'Disable provider', exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
 });
 
 test('Given the search page, When a query runs through the provider, Then results render with cached covers', async ({
@@ -143,7 +147,7 @@ test('Given a disabled provider, When searching, Then no provider request is mad
   quickOnboarding,
   mockMangaDex,
 }) => {
-  await page.goto('/extensions');
+  await page.goto('/extensions/mangadex');
   const disableButton = page.getByRole('button', { name: 'Disable provider', exact: true });
   await expect(disableButton).toBeVisible({ timeout: 20_000 });
   await disableButton.click();

@@ -279,7 +279,11 @@ function StreetHeader({
   return (
     <PageHeader
       inline
-      title={t({ id: 'store.street.title', message: 'The street' })}
+      title={
+        store.state === 'loading'
+          ? t({ id: 'store.title', message: 'Store' })
+          : t({ id: 'store.street.title', message: 'The street' })
+      }
       description={store.state === 'loading' ? '…' : note}
       actions={
         <div className="flex items-center gap-2.5" inert={covered}>

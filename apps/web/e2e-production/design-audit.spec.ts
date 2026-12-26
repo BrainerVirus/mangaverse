@@ -27,7 +27,7 @@ const ROUTES = [
   { path: '/backup', heading: 'Backup & Restore' },
   { path: '/storage', heading: 'Storage' },
   { path: '/advanced/diagnostics', heading: 'Diagnostics' },
-  { path: '/extensions', heading: 'Extensions' },
+  { path: '/extensions', heading: 'Store' },
   { path: '/search', heading: 'Search' },
   { path: '/discover', heading: 'Discover' },
   { path: '/library', heading: 'Library' },

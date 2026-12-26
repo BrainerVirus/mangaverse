@@ -41,7 +41,7 @@ export function selectShopLook(source: StoreSource): ShopLook {
   const { state, origin } = source;
   const sign = selectSign(source);
   return {
-    open: sign === null && (state.kind !== 'available' || origin === 'bundled'),
+    open: sign === null && state.kind !== 'available',
     shuttered: sign === 'paused' || sign === 'not-responding',
     sign,
     parcel:
