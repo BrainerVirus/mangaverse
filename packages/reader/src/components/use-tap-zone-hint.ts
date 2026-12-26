@@ -40,7 +40,6 @@ export function useTapZoneHint({
     setState({ key, phase: memory !== undefined && !memory.isSeen(key) ? 'shown' : 'hidden' });
   }
 
-  const show = useCallback(() => setState({ key, phase: 'shown' }), [key, setState]);
   const dismiss = useCallback(
     () => setState({ key, phase: reducedMotion ? 'hidden' : 'leaving' }),
     [key, reducedMotion, setState],
@@ -50,5 +49,5 @@ export function useTapZoneHint({
     if (key !== null) memory?.markSeen(key);
   }, [key, memory]);
 
-  return { phase: key === state.key ? state.phase : 'hidden', show, dismiss, remove, markSeen };
+  return { phase: key === state.key ? state.phase : 'hidden', dismiss, remove, markSeen };
 }

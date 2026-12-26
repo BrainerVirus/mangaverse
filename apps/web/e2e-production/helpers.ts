@@ -80,20 +80,6 @@ export async function showReaderControls(page: Page): Promise<void> {
 }
 
 /**
- * After the reader's settings button: a phone opens the short View sheet first, so step through its
- * Settings row; wider screens are on the full settings already.
- */
-export async function throughViewSheet(page: Page): Promise<void> {
-  const view = page.getByRole('dialog', { name: /^(View|Vista)$/ });
-  await expect(
-    view.or(page.getByRole('dialog', { name: /^(Reader settings|Ajustes del lector)$/ })),
-  ).toBeVisible();
-  if (await view.isVisible()) {
-    await view.getByRole('button', { name: /^(Settings|Ajustes)$/ }).click();
-  }
-}
-
-/**
  * The reader's page counter, whichever surface renders it: the title metadata on
  * `md` up, the phone deck's count, or the quiet hidden-chrome count
  * (DESIGN.md §7.6). Exactly one exists at any width and chrome state, so a
@@ -244,6 +230,8 @@ export async function finishOnboarding(page: Page) {
   await expect(progress).toBeVisible({ timeout: 20_000 });
   const current = Number(await progress.getAttribute('aria-valuenow'));
   for (let step = current; step < 6; step += 1) {
+    // As in advanceOnboarding: the suite reads in every language.
+    if (step === 4) await page.getByRole('radio', { name: /All languages/ }).check();
     await clickContinue(page);
     await expect(progress).toHaveAttribute('aria-valuenow', String(step + 1));
   }
@@ -268,18 +256,23 @@ export async function openOnboarding(page: Page): Promise<void> {
   });
 }
 
-async function advanceOnboarding(page: Page) {
+async function advanceOnboarding(page: Page, languages: 'all' | 'setup-default' = 'all') {
   await openOnboarding(page);
   await clickContinue(page);
   await clickContinue(page);
   await clickContinue(page);
+  // The suite reads in every language, as its title names expect; setup itself starts narrower (#896).
+  if (languages === 'all') await page.getByRole('radio', { name: /All languages/ }).check();
   await clickContinue(page);
   await clickContinue(page);
 }
 
-async function finishOnboardingQuick(page: Page) {
+export async function finishOnboardingQuick(
+  page: Page,
+  languages: 'all' | 'setup-default' = 'all',
+) {
   await signInOnLanding(page);
-  await advanceOnboarding(page);
+  await advanceOnboarding(page, languages);
   await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
 }

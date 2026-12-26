@@ -109,11 +109,16 @@ test('Given an installed app, When the reader moves between routes and goes offl
   expect(context.pages()).toHaveLength(1);
 
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  const colors = page.locator('meta[name="theme-color"]');
+  await expect(colors).toHaveCount(2);
+  const appColor = await themeColor(page);
   await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click({ force: true });
   await expect(page).toHaveURL(/\/reader\//);
   expect(context.pages()).toHaveLength(1);
-  // The boot script and hydration leave one live tag in front of the static default.
-  await expect(page.locator('meta[name="theme-color"]')).toHaveCount(2);
+  // The URL changes before the reader mounts its override ahead of the two app tags.
+  await expect(colors).toHaveCount(3);
+  await expect(colors.first()).toHaveAttribute('content', '#000000');
+  await expect(colors.nth(1)).toHaveAttribute('content', appColor!);
 
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   const cached = await page.evaluate(async () => {

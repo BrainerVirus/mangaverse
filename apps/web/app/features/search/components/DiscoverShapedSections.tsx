@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import type { MessageDescriptor } from '@lingui/core';
-import { cn, Skeleton } from '@app/design-system';
+import { buttonSizes, buttonVariants, cn, Skeleton } from '@app/design-system';
 import type { MangaId, MangaIdentity } from '@app/shared';
-import { discoverShape, GENRES_ID, sectionSpace } from './discover-shapes.js';
+import { discoverShape, hasSeeAllButton, GENRES_ID, sectionSpace } from './discover-shapes.js';
 import { ResultCard } from './ResultCard.js';
 
 /**
@@ -78,8 +78,8 @@ function emptySlots(
 }
 
 /**
- * A shaped section's heading. Only the news has a "See all" button; the other headings open their
- * full list themselves, on a target taller than the line of text.
+ * A shaped section's heading. The news and the finished wall have a "See all" button; the other
+ * headings open their full list themselves, on a target taller than the line of text.
  */
 export function DiscoverShapedHeading({
   sectionId,
@@ -93,11 +93,11 @@ export function DiscoverShapedHeading({
   const { i18n } = useLingui();
   const descriptor = SHAPED_TITLES[sectionId];
   const title = descriptor === undefined ? '' : i18n._(descriptor);
-  const news = discoverShape(sectionId) === 'news';
+  const linked = hasSeeAllButton(sectionId);
   return (
-    <div className={cn('flex items-center justify-between gap-2', news && 'min-h-11')}>
+    <div className={cn('flex items-center justify-between gap-2', linked && 'min-h-11')}>
       <h2 id={`discover-section-${sectionId}`} className="type-shelf min-w-0 wrap-anywhere">
-        {news || onSeeAll === undefined ? (
+        {linked || onSeeAll === undefined ? (
           title
         ) : (
           <button
@@ -110,7 +110,7 @@ export function DiscoverShapedHeading({
           </button>
         )}
       </h2>
-      {action}
+      {action ?? (linked ? <SeeAllPlaceholder /> : null)}
     </div>
   );
 }
@@ -120,12 +120,26 @@ export function DiscoverShapedHeadingSkeleton({ sectionId }: { readonly sectionI
   const { i18n } = useLingui();
   const descriptor = SHAPED_TITLES[sectionId];
   if (descriptor === undefined) return null;
+  const linked = hasSeeAllButton(sectionId);
   return (
-    <div className={cn('flex items-center', discoverShape(sectionId) === 'news' && 'min-h-11')}>
+    <div className={cn('flex items-center justify-between gap-2', linked && 'min-h-11')}>
       <span className="type-shelf min-w-0 animate-pulse wrap-anywhere motion-reduce:animate-none">
         <span className="rounded-control box-decoration-clone bg-muted text-transparent">
           {i18n._(descriptor)}
         </span>
+      </span>
+      {/* The room its "See all" will take, so the title wraps the same. */}
+      {linked ? <SeeAllPlaceholder /> : null}
+    </div>
+  );
+}
+
+function SeeAllPlaceholder() {
+  const { t } = useLingui();
+  return (
+    <div aria-hidden="true" className="invisible -me-2 flex shrink-0">
+      <span className={cn(buttonVariants.ghost, buttonSizes.sm)}>
+        {t({ id: 'discover.seeAll', message: 'See all' })}
       </span>
     </div>
   );

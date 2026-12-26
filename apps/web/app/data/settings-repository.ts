@@ -5,6 +5,7 @@ export {
   getAppSetting,
   getAppSettings,
   getReaderSettings,
+  seedContentLanguages,
   getTitleReaderSettingsLayers,
   upsertAppSetting,
   upsertAppSettings,

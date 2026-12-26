@@ -693,6 +693,7 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   getThemeSettings: z.tuple([]),
   upsertThemeSettings: z.tuple([object]),
   getAppSettings: z.tuple([]),
+  seedContentLanguages: z.tuple([z.array(z.string())]),
   upsertAppSettings: z.tuple([object]),
   getAppSetting: z.tuple([text]),
   upsertAppSetting: z.tuple([text, z.unknown()]),

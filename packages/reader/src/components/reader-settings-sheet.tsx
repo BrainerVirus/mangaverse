@@ -1,6 +1,5 @@
 /* oxlint-disable shadcn/no-inline-styles -- the custom swatch previews the saved colour, a runtime CSS value that cannot be a static class. */
 import { useId, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { flushSync } from 'react-dom';
 import { withLabelDefaults } from '../ui/label-defaults.js';
 import {
   ArrowDown,
@@ -33,10 +32,7 @@ import {
   SheetHeader,
   SheetTitle,
   Slider,
-  GearIcon,
-  TapIcon,
   cn,
-  sheetRowClass,
   useStateReducer,
 } from '@app/design-system';
 import { fadeIn, fadeOut, useGsapContext, useReducedMotion } from '@app/design-system/motion';
@@ -71,7 +67,6 @@ export interface ReaderSettingsSheetLabels {
   /** The phone's short sheet: its title and its two rows. */
   readonly view: string;
   /** Draws the tap zones over the page again. */
-  readonly showTapZones: string;
   readonly settings: string;
   readonly readingMode: string;
   readonly pageLayout: string;
@@ -116,7 +111,6 @@ export const DEFAULT_READER_SETTINGS_SHEET_LABELS: ReaderSettingsSheetLabels = {
   close: 'Close',
   settingsTitle: 'Reader settings',
   view: 'View',
-  showTapZones: 'Show tap zones',
   settings: 'Settings',
   readingMode: READER_SETTING_PRESENTATION.readingMode.label,
   pageLayout: READER_SETTING_PRESENTATION.pageLayout.label,
@@ -209,11 +203,6 @@ export interface ReaderSettingsSheetProps {
   moreSettingsLink?: ReactNode;
   /** The reader's own sections (view tools, a phone's chapter actions), after the settings. */
   extraSections?: ReactNode;
-  /**
-   * Draws the tap zones over the page; the host closes the sheet. With it, a phone's sheet opens on
-   * the short View page, whose Settings row turns the same sheet to the full settings.
-   */
-  onShowTapZones?: (() => void) | undefined;
   /** Opens the `?` shortcuts help; the sheet closes first (top-layer stacking). */
   onOpenShortcuts?: (() => void) | undefined;
   /** The series being read, named in the title scope's help. */
@@ -407,10 +396,9 @@ function BackgroundSwatches({
   );
 }
 
-/** The checked option of the first group: where focus lands when the full settings show. */
+/** The checked option of the first group: where focus lands when the settings open. */
 const FIRST_CHOICE = '[data-slot="segmented-control-item"][data-checked]';
 
-/** Mounted while open, so a phone's sheet starts on its View page every time. */
 export function ReaderSettingsSheet({ open, ...props }: ReaderSettingsSheetProps) {
   return open ? <OpenReaderSettingsSheet {...props} /> : null;
 }
@@ -424,7 +412,6 @@ function OpenReaderSettingsSheet({
   settingsButtonRef,
   moreSettingsLink,
   extraSections,
-  onShowTapZones,
   onOpenShortcuts,
   seriesTitle,
   stripMode = false,
@@ -437,13 +424,6 @@ function OpenReaderSettingsSheet({
   const closeRequestedRef = useRef(false);
   const reducedMotion = useReducedMotion();
   const side = phoneLayout ? 'bottom' : 'right';
-  const [full, setFull] = useStateReducer<boolean, boolean>((_current, next) => next, false);
-  const viewPage = phoneLayout && onShowTapZones !== undefined && !full;
-  const showFullSettings = () => {
-    // The pressed row leaves with its page, so focus moves on to the new page's first choice.
-    flushSync(() => setFull(true));
-    sheetRef.current?.querySelector<HTMLElement>(FIRST_CHOICE)?.focus();
-  };
   useGsapContext(sheetRef, () => {
     if (sheetRef.current === null) return;
     fadeIn(sheetRef.current, { reducedMotion });
@@ -475,11 +455,11 @@ function OpenReaderSettingsSheet({
         ref={sheetRef}
         side={side}
         layout="fixed"
-        aria-label={viewPage ? copy.view : copy.settingsTitle}
+        aria-label={copy.settingsTitle}
         closeLabel={copy.close}
-        surface={viewPage ? 'default' : 'reader'}
+        surface="reader"
         slide={false}
-        {...(viewPage ? {} : { initialFocus: FIRST_CHOICE })}
+        initialFocus={FIRST_CHOICE}
         data-reader-settings-side={side}
         {...(phoneLayout ? {} : { className: 'max-w-md' })}
         // A sheet control's pointer release must never reach a reader surface
@@ -491,43 +471,21 @@ function OpenReaderSettingsSheet({
           settingsButtonRef?.current?.focus();
         }}
       >
-        {viewPage ? (
-          <>
-            <SheetHeader>
-              <SheetTitle>{copy.view}</SheetTitle>
-            </SheetHeader>
-            <div className="flex flex-col divide-y divide-border">
-              <div>
-                <button type="button" className={sheetRowClass} onClick={onShowTapZones}>
-                  <TapIcon aria-hidden="true" />
-                  {copy.showTapZones}
-                </button>
-              </div>
-              <div>
-                <button type="button" className={sheetRowClass} onClick={showFullSettings}>
-                  <GearIcon aria-hidden="true" />
-                  {copy.settings}
-                </button>
-              </div>
-            </div>
-          </>
-        ) : (
-          <QuickSettings
-            settings={settings}
-            globalSettings={globalSettings ?? settings}
-            onChangeSettings={onChangeSettings}
-            onResetTitleSettings={onResetTitleSettings}
-            moreSettingsLink={moreSettingsLink}
-            extraSections={extraSections}
-            onOpenShortcuts={onOpenShortcuts}
-            onDone={() => handleOpenChange(false)}
-            seriesTitle={seriesTitle}
-            stripMode={stripMode}
-            shortcuts={shortcuts}
-            grabHandle={phoneLayout}
-            labels={copy}
-          />
-        )}
+        <QuickSettings
+          settings={settings}
+          globalSettings={globalSettings ?? settings}
+          onChangeSettings={onChangeSettings}
+          onResetTitleSettings={onResetTitleSettings}
+          moreSettingsLink={moreSettingsLink}
+          extraSections={extraSections}
+          onOpenShortcuts={onOpenShortcuts}
+          onDone={() => handleOpenChange(false)}
+          seriesTitle={seriesTitle}
+          stripMode={stripMode}
+          shortcuts={shortcuts}
+          grabHandle={phoneLayout}
+          labels={copy}
+        />
       </SheetContent>
     </Sheet>
   );
