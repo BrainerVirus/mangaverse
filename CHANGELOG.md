@@ -9,11 +9,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The reader opens a chapter wheel at the current chapter. Scroll or drag to browse, then tap a chapter or press Enter to open it (#893).
 - invites are now a link: open it, press Come in and you are signed in, with no code to type. It works once and for 7 days, only until the first sign-in, and the owner can email it or send it by hand (#764).
 
 ### Changed
 
 - the daily source health check in recipe repositories now tests each web-enabled source through the nightly web gateway (search, details, chapters, pages and one page image), reporting gateway refusals separately from upstream outages while keeping gateway credentials isolated to the check step (#899).
+- raised the app version to `0.2.2` and drafted the nightly gateway policy for Asura Scans `1.1.0` alongside `1.0.0`, so builds that support multi-path recipes can update without breaking `0.2.1` clients (#894).
 - the web app now downloads a third less JavaScript on the first visit, keeping route code, database procedures, migrations and recipe runtime off the initial bundle (#777).
 - Every screen now uses the whole window: settings, storage, backup and diagnostics put their cards in columns, Discover and the library show more titles in a row, setup, empty and error pages stand side by side, and the reader's bottom bar is as wide as the top one. On very large screens the content stops at 2400px and stays centred. Phones stay as they were (#840).
 - A title page looks the same at every size: the cover is art behind the title, Back, Share and the menu sit on it, and wide windows list chapters in two to four columns. Favorite is in the title's menu, and your reading progress is in its About tab (#840).

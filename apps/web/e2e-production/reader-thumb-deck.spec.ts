@@ -164,7 +164,7 @@ test.describe('phone reader', () => {
     const opener = toolbar(page).getByRole('button', { name: 'Capítulos e idioma' });
     await opener.click();
     const sheet = page.getByRole('dialog', { name: 'Capítulos e idioma' });
-    const chapters = sheet.getByRole('list', { name: 'Capítulos' }).getByRole('button');
+    const chapters = sheet.getByRole('listbox', { name: 'Capítulos' }).getByRole('option');
     await expect(chapters).toHaveCount(7);
     await expect(sheet.locator('[aria-current="true"]')).toContainText('ES 1');
     // The saved languages leave room for the chapters; the source's others are one tap away.
@@ -185,7 +185,10 @@ test.describe('phone reader', () => {
     await expect(opener).toBeFocused();
 
     await opener.click();
-    await chapters.filter({ hasText: 'EN 2' }).click();
+    const enTwo = chapters.filter({ hasText: 'EN 2' });
+    await enTwo.click();
+    await expect(enTwo).toHaveAttribute('aria-selected', 'true');
+    await sheet.getByRole('button', { name: /Abrir .*EN 2/ }).click();
     await expect(page).toHaveURL(/en-chapter-2/);
     await expect(count(page)).toHaveText('1 / 37', { timeout: 30_000 });
     if (!(await toolbar(page).isVisible())) await tap(page, 0.5, 0.45);
