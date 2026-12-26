@@ -25,10 +25,8 @@ export interface SyncSessionInfo {
   /** Opaque per-session reference, as issued in the verified JWT claim. */
   readonly sessionRef: string;
   readonly deviceId: string;
-  /** User-editable bounded label; null until the user names the device. */
-  readonly label: string | null;
-  readonly platform: string;
   readonly registeredAt: string;
+  /** A day (`2026-12-24`). A server that is not updated yet sends a moment. */
   readonly lastSeenAt: string;
   readonly status: 'active' | 'revoked';
   readonly revokedAt: string | null;
@@ -44,14 +42,14 @@ export interface RegisteredSyncSession {
 
 const SESSION_REF_FORMAT = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
-/** Trims and bounds a user-entered device label to the server's 80-char rule. */
+/** Trims and bounds a user-entered device label to 80 characters. */
 export function sanitizeSessionLabel(input: string): string | undefined {
   const label = input.replace(/\s+/g, ' ').trim().slice(0, 80).trim();
   return label.length > 0 ? label : undefined;
 }
 
 /**
- * Best-effort platform tag for the bounded server enum. Runs in the browser
+ * Best-effort platform tag for the person's own device list. Runs in the browser
  * data owner and in the Electron data host alike; anything unrecognized is
  * `unknown`, never a fingerprint.
  */
@@ -148,17 +146,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function toSessionInfo(value: unknown): SyncSessionInfo | undefined {
   if (!isRecord(value)) return undefined;
-  const {
-    session_ref,
-    device_id,
-    label,
-    platform,
-    registered_at,
-    last_seen_at,
-    status,
-    revoked_at,
-    current,
-  } = value;
+  const { session_ref, device_id, registered_at, last_seen_at, status, revoked_at, current } =
+    value;
   if (
     typeof session_ref !== 'string' ||
     typeof device_id !== 'string' ||
@@ -171,8 +160,6 @@ function toSessionInfo(value: unknown): SyncSessionInfo | undefined {
   return {
     sessionRef: session_ref,
     deviceId: device_id,
-    label: typeof label === 'string' ? label : null,
-    platform: typeof platform === 'string' ? platform : 'unknown',
     registeredAt: registered_at,
     lastSeenAt: last_seen_at,
     status,
@@ -183,23 +170,18 @@ function toSessionInfo(value: unknown): SyncSessionInfo | undefined {
 
 /**
  * Registers (or heartbeats) the caller's session bound to `deviceId`.
- * A null label keeps the previously registered label; `platform` must be one
- * of the server's bounded tags (see `detectSyncPlatform`).
+ * It says nothing else about the device: the server must not know its name or platform.
  */
 export async function registerSyncSession(
   config: SupabaseAuthConfig,
   accessToken: string,
-  input: { readonly deviceId: string; readonly label?: string | null; readonly platform: string },
+  input: { readonly deviceId: string },
 ): Promise<AuthResult<RegisteredSyncSession>> {
   const result = await callSyncRpc<Record<string, unknown>>(
     config,
     accessToken,
     'register_session',
-    {
-      p_device_id: input.deviceId,
-      p_label: input.label ?? null,
-      p_platform: input.platform,
-    },
+    { p_device_id: input.deviceId },
   );
   if (!result.ok) return result;
   const body = result.value;

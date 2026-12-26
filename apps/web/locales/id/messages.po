@@ -15675,7 +15675,6 @@ msgid "sync.devices.unnamed"
 msgstr "Perangkat tanpa nama"
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
@@ -15703,7 +15702,6 @@ msgid "sync.local"
 msgstr "Perpustakaan yang ada di perangkat ini dipertahankan di luar akun. Perubahan saat masuk tetap disinkronkan."
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -15739,6 +15737,17 @@ msgstr "akun lain"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "Baris-baris ini akan ditambahkan ke {email}."
+
+msgid "sync.cleanupFailed"
+msgstr "Proses keluar gagal diselesaikan. Kunci sinkronisasi mungkin masih ada di perangkat ini."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "Penghapusan data sinkronisasi gagal diselesaikan. Kunci sinkronisasi mungkin masih ada di perangkat ini."
+
 msgid "sync.preview.body"
 msgstr "Baris-baris ini akan ditambahkan ke {email}. Gambar halaman dan riwayat baca tetap di perangkat ini. Pemilik proyek dapat membaca apa yang disinkronkan."
 
@@ -15796,6 +15805,11 @@ msgstr "Unggah perpustakaan"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy"
 msgstr "Gambar halaman dan riwayat baca tetap di perangkat ini. Pemilik proyek dapat membaca apa yang disinkronkan."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx
+msgid "sync.privacy.encrypted"
+msgstr "Gambar halaman dan riwayat baca tetap di perangkat ini. Data yang disinkronkan dienkripsi dan hanya dapat dibaca di perangkat Anda."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

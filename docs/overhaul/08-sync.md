@@ -150,7 +150,9 @@ it compactly if needed.
 
 The owner decided on 2026-12-24 that account data must be readable only by its person. Until the encrypted
 store ships, S9 still describes what the server can read. The format is in `packages/db/src/sync/sealed/` and
-the server side in [`supabase/README.md`](../../supabase/README.md#encrypted-store); the app does not use either yet.
+the server side in [`supabase/README.md`](../../supabase/README.md#encrypted-store). The app syncs an account through
+the encrypted store once it has a key. No screen makes or opens a key yet (E4) and existing rows are not moved yet
+(E5), so accounts still use the readable store.
 
 - **Account key:** 32 random bytes. HKDF-SHA-256 derives the row key, the tag key and the write proof from
   it. No key depends on a web address, a password or an email, so none of those can open or lose the data.
@@ -163,6 +165,17 @@ the server side in [`supabase/README.md`](../../supabase/README.md#encrypted-sto
 - **Recovery code:** 128 random bits and a 12-bit check, in seven groups of four. Never stored or emailed.
 - **Write proof:** the server keeps its hash and refuses changes and deletions without it. A sign-in alone can
   only start over, which keeps the old copy for 7 days for any device that still has the key.
+- **Devices:** the server no longer keeps their names or platforms, and knows the day each was last seen. In an
+  encrypted account each device shares its name as an encrypted row; before that, a device only knows its own name.
+- **Choosing the store:** a device asks `sync.key_state` before it sends anything. Once it has seen an account
+  encrypted, or a key number, it refuses a server that says otherwise.
+- **Key on a device:** the desktop vault, or on the web IndexedDB with keys no script can read. Not in the library
+  database, which is backed up and exported. An ended session keeps the key; signing out or deleting the synced
+  data removes it.
+- **Clock too far ahead:** the server cannot rewrite a sealed row, so it refuses it. The device corrects its waiting
+  edits by how far ahead it is, keeps their order, and sends them once more.
+- **Rows that do not open:** left out. The device reads the account from the start again when the app learns a newer
+  format.
 
 ## Behavior
 

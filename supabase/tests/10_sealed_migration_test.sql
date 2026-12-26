@@ -51,7 +51,7 @@ create temp table before_upgrade as
   select 'account ' || to_jsonb(a)::text as line from sync.accounts a
   union all select 'record ' || to_jsonb(r)::text from sync.records r
   union all select 'field ' || to_jsonb(f)::text from sync.setting_fields f
-  union all select 'session ' || to_jsonb(s)::text from sync.session_access s;
+  union all select 'session ' || user_id || session_id || device_id || registered_at from sync.session_access;
 grant select on before_upgrade to authenticated;
 select is((select count(*) from before_upgrade), 10::bigint, 'the fixture holds every kind of row');
 
@@ -62,7 +62,7 @@ select set_eq(
   $$select 'account ' || to_jsonb(a)::text from sync.accounts a
     union all select 'record ' || to_jsonb(r)::text from sync.records r
     union all select 'field ' || to_jsonb(f)::text from sync.setting_fields f
-    union all select 'session ' || to_jsonb(s)::text from sync.session_access s$$,
+    union all select 'session ' || user_id || session_id || device_id || registered_at from sync.session_access$$,
   $$select line from before_upgrade$$,
   'the upgrade changes no account, row or session'
 );

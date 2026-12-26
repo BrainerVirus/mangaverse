@@ -21,6 +21,8 @@ export const EMPTY_SYNC_OVERVIEW: SyncOverview = {
   pending: 0,
   hasUnsentEdits: false,
   generationStopped: false,
+  keyNeeded: false,
+  encrypted: false,
   uploadLocalData: true,
 };
 

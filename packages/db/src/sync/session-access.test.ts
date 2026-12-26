@@ -184,7 +184,7 @@ describe('verifySignInCode session gate', () => {
 });
 
 describe('register/list/revoke RPC client', () => {
-  it('registers with device/label/platform only — never a client-supplied uid or sid', async () => {
+  it('registers with the device id only — never a name, a platform or a client-supplied uid or sid', async () => {
     const { config, calls } = fakeConfig([
       [
         '/rpc/register_session',
@@ -201,8 +201,6 @@ describe('register/list/revoke RPC client', () => {
 
     const result = await registerSyncSession(config, ACCESS_A, {
       deviceId: DEVICE_A,
-      label: 'Phone A',
-      platform: 'ios',
     });
 
     expect(result.ok).toBe(true);
@@ -212,11 +210,7 @@ describe('register/list/revoke RPC client', () => {
       deviceId: DEVICE_A,
       serverTime: '2026-12-13T00:00:00.000Z',
     });
-    expect(calls[0]?.body).toEqual({
-      p_device_id: DEVICE_A,
-      p_label: 'Phone A',
-      p_platform: 'ios',
-    });
+    expect(calls[0]?.body).toEqual({ p_device_id: DEVICE_A });
   });
 
   it('refuses registration locally for a claimless token without any request', async () => {
@@ -224,8 +218,6 @@ describe('register/list/revoke RPC client', () => {
 
     const result = await registerSyncSession(config, 'access-1', {
       deviceId: DEVICE_A,
-      label: null,
-      platform: 'unknown',
     });
 
     expect(result.ok).toBe(false);
@@ -239,8 +231,6 @@ describe('register/list/revoke RPC client', () => {
 
     const result = await registerSyncSession(config, ACCESS_B, {
       deviceId: DEVICE_B,
-      label: null,
-      platform: 'macos',
     });
 
     expect(result.ok).toBe(false);
@@ -258,8 +248,6 @@ describe('register/list/revoke RPC client', () => {
               {
                 session_ref: 'sess-a-0001',
                 device_id: DEVICE_A,
-                label: 'Phone A',
-                platform: 'ios',
                 registered_at: '2026-12-13T00:00:00.000Z',
                 last_seen_at: '2026-12-13T01:00:00.000Z',
                 status: 'active',
@@ -269,8 +257,6 @@ describe('register/list/revoke RPC client', () => {
               {
                 session_ref: 'sess-b-0002',
                 device_id: DEVICE_B,
-                label: null,
-                platform: 'macos',
                 registered_at: '2026-12-13T00:00:00.000Z',
                 last_seen_at: '2026-12-12T01:00:00.000Z',
                 status: 'revoked',
@@ -297,7 +283,6 @@ describe('register/list/revoke RPC client', () => {
     expect(result.value[1]).toMatchObject({
       sessionRef: 'sess-b-0002',
       status: 'revoked',
-      label: null,
     });
   });
 
@@ -407,7 +392,6 @@ describe('session RPC error and response edges', () => {
     });
     const registered = await registerSyncSession(config, ACCESS_A, {
       deviceId: DEVICE_A,
-      platform: 'ios',
     });
     expect(registered).toEqual({
       ok: false,
@@ -441,7 +425,6 @@ describe('session RPC error and response edges', () => {
     ]);
     const result = await registerSyncSession(config, ACCESS_A, {
       deviceId: DEVICE_A,
-      platform: 'ios',
     });
     expect(result).toEqual({
       ok: false,
@@ -459,7 +442,7 @@ describe('session RPC error and response edges', () => {
     });
   });
 
-  it('drops non-object rows and defaults absent display fields', async () => {
+  it('drops non-object rows', async () => {
     const { config } = fakeConfig([
       [
         '/rpc/list_sessions',
@@ -487,8 +470,6 @@ describe('session RPC error and response edges', () => {
         {
           sessionRef: 'sess-c-0003',
           deviceId: DEVICE_B,
-          label: null,
-          platform: 'unknown',
           registeredAt: '2026-12-13T00:00:00.000Z',
           lastSeenAt: '2026-12-13T01:00:00.000Z',
           status: 'active',
