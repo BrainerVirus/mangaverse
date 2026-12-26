@@ -56,7 +56,7 @@ vi.mock('@app/db/browser', () => ({
   upsertChaptersBatch: mocks.upsertChaptersBatch,
 }));
 
-vi.mock('@/features/library', () => ({
+vi.mock('@/features/library/fetch-manga-detail.js', () => ({
   fetchMangaDetail: mocks.fetchMangaDetail,
 }));
 

@@ -3,462 +3,224 @@
 // The same names as the repositories: with a data-host handle each call runs in the host.
 import { route } from './data-host-handle.js';
 import type { ProcedureName } from './procedure-names.js';
-import * as procedures from './procedure-sources.js';
 
-export * from './procedure-sources.js';
+// Named one by one: a star re-export would tie every repository to whoever imports one call.
+export type * from './procedure-sources.js';
+export { CHAPTER_WINDOW_MAX } from './repositories/chapters.js';
+export {
+  acceptChapterReadState,
+  acceptLibraryResumeMetadata,
+} from './repositories/progress-ordering.js';
+export { themeSettingsFromRow } from './repositories/settings.js';
+export {
+  EXTENSION_LOG_RETENTION_PER_PROVIDER,
+  EXTENSION_LOG_RETENTION_GLOBAL,
+} from './repositories/extension-logs.js';
+export { DOWNLOAD_STATUSES } from './repositories/downloads.js';
+export { MIGRATION_DOWNLOAD_POLICY } from './migration/provider-migration.js';
 
-export const addLibraryEntriesToCategories = route(
-  'addLibraryEntriesToCategories',
-  procedures.addLibraryEntriesToCategories,
-);
-export const addLibraryEntry = route('addLibraryEntry', procedures.addLibraryEntry);
-export const addProviderMapping = route('addProviderMapping', procedures.addProviderMapping);
-export const appendExtensionLog = route('appendExtensionLog', procedures.appendExtensionLog);
-export const appendReadingHistory = route('appendReadingHistory', procedures.appendReadingHistory);
-export const appendSearchHistory = route('appendSearchHistory', procedures.appendSearchHistory);
-export const applyBackupRestore = route('applyBackupRestore', procedures.applyBackupRestore);
-export const applyProviderMigration = route(
-  'applyProviderMigration',
-  procedures.applyProviderMigration,
-);
-export const beginSyncSignIn = route('beginSyncSignIn', procedures.beginSyncSignIn);
-export const changeReaderSettings = route('changeReaderSettings', procedures.changeReaderSettings);
-export const clearAllCacheEntries = route('clearAllCacheEntries', procedures.clearAllCacheEntries);
-export const clearExtensionLogs = route('clearExtensionLogs', procedures.clearExtensionLogs);
-export const clearIdentityMergeMetadata = route(
-  'clearIdentityMergeMetadata',
-  procedures.clearIdentityMergeMetadata,
-);
-export const clearReleaseBaselinesForManga = route(
-  'clearReleaseBaselinesForManga',
-  procedures.clearReleaseBaselinesForManga,
-);
-export const clearReleaseBaselinesForMapping = route(
+export const addLibraryEntriesToCategories = /* @__PURE__ */ route('addLibraryEntriesToCategories');
+export const addLibraryEntry = /* @__PURE__ */ route('addLibraryEntry');
+export const addProviderMapping = /* @__PURE__ */ route('addProviderMapping');
+export const appendExtensionLog = /* @__PURE__ */ route('appendExtensionLog');
+export const appendReadingHistory = /* @__PURE__ */ route('appendReadingHistory');
+export const appendSearchHistory = /* @__PURE__ */ route('appendSearchHistory');
+export const applyBackupRestore = /* @__PURE__ */ route('applyBackupRestore');
+export const applyProviderMigration = /* @__PURE__ */ route('applyProviderMigration');
+export const beginSyncSignIn = /* @__PURE__ */ route('beginSyncSignIn');
+export const changeReaderSettings = /* @__PURE__ */ route('changeReaderSettings');
+export const clearAllCacheEntries = /* @__PURE__ */ route('clearAllCacheEntries');
+export const clearExtensionLogs = /* @__PURE__ */ route('clearExtensionLogs');
+export const clearIdentityMergeMetadata = /* @__PURE__ */ route('clearIdentityMergeMetadata');
+export const clearReleaseBaselinesForManga = /* @__PURE__ */ route('clearReleaseBaselinesForManga');
+export const clearReleaseBaselinesForMapping = /* @__PURE__ */ route(
   'clearReleaseBaselinesForMapping',
-  procedures.clearReleaseBaselinesForMapping,
 );
-export const clearSearchHistory = route('clearSearchHistory', procedures.clearSearchHistory);
-export const completeSyncSignIn = route('completeSyncSignIn', procedures.completeSyncSignIn);
-export const countExtensionLogs = route('countExtensionLogs', procedures.countExtensionLogs);
-export const countSavedSearches = route('countSavedSearches', procedures.countSavedSearches);
-export const countSearchHistory = route('countSearchHistory', procedures.countSearchHistory);
-export const countUnseenReleaseEvents = route(
-  'countUnseenReleaseEvents',
-  procedures.countUnseenReleaseEvents,
-);
-export const createLibraryCategory = route(
-  'createLibraryCategory',
-  procedures.createLibraryCategory,
-);
-export const createLibraryView = route('createLibraryView', procedures.createLibraryView);
-export const createMangaIdentityWithInitialMapping = route(
+export const clearSearchHistory = /* @__PURE__ */ route('clearSearchHistory');
+export const completeSyncSignIn = /* @__PURE__ */ route('completeSyncSignIn');
+export const countExtensionLogs = /* @__PURE__ */ route('countExtensionLogs');
+export const countSavedSearches = /* @__PURE__ */ route('countSavedSearches');
+export const countSearchHistory = /* @__PURE__ */ route('countSearchHistory');
+export const countUnseenReleaseEvents = /* @__PURE__ */ route('countUnseenReleaseEvents');
+export const createLibraryCategory = /* @__PURE__ */ route('createLibraryCategory');
+export const createLibraryView = /* @__PURE__ */ route('createLibraryView');
+export const createMangaIdentityWithInitialMapping = /* @__PURE__ */ route(
   'createMangaIdentityWithInitialMapping',
-  procedures.createMangaIdentityWithInitialMapping,
 );
-export const deleteAppSetting = route('deleteAppSetting', procedures.deleteAppSetting);
-export const deleteCacheEntries = route('deleteCacheEntries', procedures.deleteCacheEntries);
-export const deleteCacheEntry = route('deleteCacheEntry', procedures.deleteCacheEntry);
-export const deleteInstalledExtension = route(
-  'deleteInstalledExtension',
-  procedures.deleteInstalledExtension,
-);
-export const deleteLibraryCategory = route(
-  'deleteLibraryCategory',
-  procedures.deleteLibraryCategory,
-);
-export const deleteLibraryView = route('deleteLibraryView', procedures.deleteLibraryView);
-export const deleteSyncData = route('deleteSyncData', procedures.deleteSyncData);
-export const deleteThemeDefinition = route(
-  'deleteThemeDefinition',
-  procedures.deleteThemeDefinition,
-);
-export const dismissReleaseEvent = route('dismissReleaseEvent', procedures.dismissReleaseEvent);
-export const ensureReleaseBaseline = route(
-  'ensureReleaseBaseline',
-  procedures.ensureReleaseBaseline,
-);
-export const exportBackupDocumentV1 = route(
-  'exportBackupDocumentV1',
-  procedures.exportBackupDocumentV1,
-);
-export const fetchSourceCatalog = route('fetchSourceCatalog', procedures.fetchSourceCatalog);
-export const findMigrationHistoryByProviders = route(
+export const deleteAppSetting = /* @__PURE__ */ route('deleteAppSetting');
+export const deleteCacheEntries = /* @__PURE__ */ route('deleteCacheEntries');
+export const deleteCacheEntry = /* @__PURE__ */ route('deleteCacheEntry');
+export const deleteInstalledExtension = /* @__PURE__ */ route('deleteInstalledExtension');
+export const deleteLibraryCategory = /* @__PURE__ */ route('deleteLibraryCategory');
+export const deleteLibraryView = /* @__PURE__ */ route('deleteLibraryView');
+export const deleteSyncData = /* @__PURE__ */ route('deleteSyncData');
+export const deleteThemeDefinition = /* @__PURE__ */ route('deleteThemeDefinition');
+export const dismissReleaseEvent = /* @__PURE__ */ route('dismissReleaseEvent');
+export const ensureReleaseBaseline = /* @__PURE__ */ route('ensureReleaseBaseline');
+export const exportBackupDocumentV1 = /* @__PURE__ */ route('exportBackupDocumentV1');
+export const fetchSourceCatalog = /* @__PURE__ */ route('fetchSourceCatalog');
+export const findMigrationHistoryByProviders = /* @__PURE__ */ route(
   'findMigrationHistoryByProviders',
-  procedures.findMigrationHistoryByProviders,
 );
-export const getAppSetting = route('getAppSetting', procedures.getAppSetting);
-export const getAppSettings = route('getAppSettings', procedures.getAppSettings);
-export const getCacheEntryById = route('getCacheEntryById', procedures.getCacheEntryById);
-export const getCacheEntryByKey = route('getCacheEntryByKey', procedures.getCacheEntryByKey);
-export const getChapter = route('getChapter', procedures.getChapter);
-export const getChapterPageLocator = route(
-  'getChapterPageLocator',
-  procedures.getChapterPageLocator,
-);
-export const getChapterProviderMappingId = route(
-  'getChapterProviderMappingId',
-  procedures.getChapterProviderMappingId,
-);
-export const getChapterReadState = route('getChapterReadState', procedures.getChapterReadState);
-export const getChapterReadStateOrdering = route(
-  'getChapterReadStateOrdering',
-  procedures.getChapterReadStateOrdering,
-);
-export const getChapterRows = route('getChapterRows', procedures.getChapterRows);
-export const getDownload = route('getDownload', procedures.getDownload);
-export const getLibraryChapterStats = route(
-  'getLibraryChapterStats',
-  procedures.getLibraryChapterStats,
-);
-export const getLibraryEntry = route('getLibraryEntry', procedures.getLibraryEntry);
-export const getLibraryEntryForManga = route(
-  'getLibraryEntryForManga',
-  procedures.getLibraryEntryForManga,
-);
-export const getLibraryEntryUnreadCount = route(
-  'getLibraryEntryUnreadCount',
-  procedures.getLibraryEntryUnreadCount,
-);
-export const getLibraryResumeOrdering = route(
-  'getLibraryResumeOrdering',
-  procedures.getLibraryResumeOrdering,
-);
-export const getMangaIdentities = route('getMangaIdentities', procedures.getMangaIdentities);
-export const getMangaIdentity = route('getMangaIdentity', procedures.getMangaIdentity);
-export const getOnboardingCompleted = route(
-  'getOnboardingCompleted',
-  procedures.getOnboardingCompleted,
-);
-export const getProviderSettingsRecord = route(
-  'getProviderSettingsRecord',
-  procedures.getProviderSettingsRecord,
-);
-export const getReaderSettings = route('getReaderSettings', procedures.getReaderSettings);
-export const getReadingRecap = route('getReadingRecap', procedures.getReadingRecap);
-export const getReleaseBaseline = route('getReleaseBaseline', procedures.getReleaseBaseline);
-export const getSyncOverview = route('getSyncOverview', procedures.getSyncOverview);
-export const getThemeDefinition = route('getThemeDefinition', procedures.getThemeDefinition);
-export const getThemeSettings = route('getThemeSettings', procedures.getThemeSettings);
-export const getTitleReaderSettings = route(
-  'getTitleReaderSettings',
-  procedures.getTitleReaderSettings,
-);
-export const getTitleReaderSettingsLayers = route(
-  'getTitleReaderSettingsLayers',
-  procedures.getTitleReaderSettingsLayers,
-);
-export const hasCacheBlobKey = route('hasCacheBlobKey', procedures.hasCacheBlobKey);
-export const listActiveDownloads = route('listActiveDownloads', procedures.listActiveDownloads);
-export const listActiveReleaseEvents = route(
-  'listActiveReleaseEvents',
-  procedures.listActiveReleaseEvents,
-);
-export const listAllCacheEntries = route('listAllCacheEntries', procedures.listAllCacheEntries);
-export const listCacheBlobKeys = route('listCacheBlobKeys', procedures.listCacheBlobKeys);
-export const listCacheEntriesByKind = route(
-  'listCacheEntriesByKind',
-  procedures.listCacheEntriesByKind,
-);
-export const listCacheEntriesForManga = route(
-  'listCacheEntriesForManga',
-  procedures.listCacheEntriesForManga,
-);
-export const listChapterHeadersForMapping = route(
-  'listChapterHeadersForMapping',
-  procedures.listChapterHeadersForMapping,
-);
-export const listChapterReadStates = route(
-  'listChapterReadStates',
-  procedures.listChapterReadStates,
-);
-export const listChapterReadStatesForManga = route(
-  'listChapterReadStatesForManga',
-  procedures.listChapterReadStatesForManga,
-);
-export const listChapterWindow = route('listChapterWindow', procedures.listChapterWindow);
-export const listChaptersForManga = route('listChaptersForManga', procedures.listChaptersForManga);
-export const listDownloadDetails = route('listDownloadDetails', procedures.listDownloadDetails);
-export const listDownloads = route('listDownloads', procedures.listDownloads);
-export const listDownloadsForManga = route(
-  'listDownloadsForManga',
-  procedures.listDownloadsForManga,
-);
-export const listExtensionLogs = route('listExtensionLogs', procedures.listExtensionLogs);
-export const listExtensionRegistries = route(
-  'listExtensionRegistries',
-  procedures.listExtensionRegistries,
-);
-export const listIdentityMatchProfiles = route(
-  'listIdentityMatchProfiles',
-  procedures.listIdentityMatchProfiles,
-);
-export const listInstalledExtensions = route(
-  'listInstalledExtensions',
-  procedures.listInstalledExtensions,
-);
-export const listLibraryCategories = route(
-  'listLibraryCategories',
-  procedures.listLibraryCategories,
-);
-export const listLibraryContinueReading = route(
-  'listLibraryContinueReading',
-  procedures.listLibraryContinueReading,
-);
-export const listLibraryEntries = route('listLibraryEntries', procedures.listLibraryEntries);
-export const listLibraryEntryPage = route('listLibraryEntryPage', procedures.listLibraryEntryPage);
-export const listLibraryProviderIds = route(
-  'listLibraryProviderIds',
-  procedures.listLibraryProviderIds,
-);
-export const listLibraryRecentlyUpdated = route(
-  'listLibraryRecentlyUpdated',
-  procedures.listLibraryRecentlyUpdated,
-);
-export const listLibraryViews = route('listLibraryViews', procedures.listLibraryViews);
-export const listMangaIdentities = route('listMangaIdentities', procedures.listMangaIdentities);
-export const listMangaOfflineSummaries = route(
-  'listMangaOfflineSummaries',
-  procedures.listMangaOfflineSummaries,
-);
-export const listMangaTagLabels = route('listMangaTagLabels', procedures.listMangaTagLabels);
-export const listMigratableLibraryEntries = route(
-  'listMigratableLibraryEntries',
-  procedures.listMigratableLibraryEntries,
-);
-export const listMigrationHistory = route('listMigrationHistory', procedures.listMigrationHistory);
-export const listMigrationHistoryByBatch = route(
-  'listMigrationHistoryByBatch',
-  procedures.listMigrationHistoryByBatch,
-);
-export const listProviderAffectedTitles = route(
-  'listProviderAffectedTitles',
-  procedures.listProviderAffectedTitles,
-);
-export const listReadingHistory = route('listReadingHistory', procedures.listReadingHistory);
-export const listRecentReadingHistory = route(
-  'listRecentReadingHistory',
-  procedures.listRecentReadingHistory,
-);
-export const listRecentlyReadLibraryEntries = route(
+export const getAppSetting = /* @__PURE__ */ route('getAppSetting');
+export const getAppSettings = /* @__PURE__ */ route('getAppSettings');
+export const getCacheEntryById = /* @__PURE__ */ route('getCacheEntryById');
+export const getCacheEntryByKey = /* @__PURE__ */ route('getCacheEntryByKey');
+export const getChapter = /* @__PURE__ */ route('getChapter');
+export const getChapterPageLocator = /* @__PURE__ */ route('getChapterPageLocator');
+export const getChapterProviderMappingId = /* @__PURE__ */ route('getChapterProviderMappingId');
+export const getChapterReadState = /* @__PURE__ */ route('getChapterReadState');
+export const getChapterReadStateOrdering = /* @__PURE__ */ route('getChapterReadStateOrdering');
+export const getChapterRows = /* @__PURE__ */ route('getChapterRows');
+export const getDownload = /* @__PURE__ */ route('getDownload');
+export const getLibraryChapterStats = /* @__PURE__ */ route('getLibraryChapterStats');
+export const getLibraryEntry = /* @__PURE__ */ route('getLibraryEntry');
+export const getLibraryEntryForManga = /* @__PURE__ */ route('getLibraryEntryForManga');
+export const getLibraryEntryUnreadCount = /* @__PURE__ */ route('getLibraryEntryUnreadCount');
+export const getLibraryResumeOrdering = /* @__PURE__ */ route('getLibraryResumeOrdering');
+export const getMangaIdentities = /* @__PURE__ */ route('getMangaIdentities');
+export const getMangaIdentity = /* @__PURE__ */ route('getMangaIdentity');
+export const getOnboardingCompleted = /* @__PURE__ */ route('getOnboardingCompleted');
+export const getProviderSettingsRecord = /* @__PURE__ */ route('getProviderSettingsRecord');
+export const getReaderSettings = /* @__PURE__ */ route('getReaderSettings');
+export const getReadingRecap = /* @__PURE__ */ route('getReadingRecap');
+export const getReleaseBaseline = /* @__PURE__ */ route('getReleaseBaseline');
+export const getSyncOverview = /* @__PURE__ */ route('getSyncOverview');
+export const getThemeDefinition = /* @__PURE__ */ route('getThemeDefinition');
+export const getThemeSettings = /* @__PURE__ */ route('getThemeSettings');
+export const getTitleReaderSettings = /* @__PURE__ */ route('getTitleReaderSettings');
+export const getTitleReaderSettingsLayers = /* @__PURE__ */ route('getTitleReaderSettingsLayers');
+export const hasCacheBlobKey = /* @__PURE__ */ route('hasCacheBlobKey');
+export const listActiveDownloads = /* @__PURE__ */ route('listActiveDownloads');
+export const listActiveReleaseEvents = /* @__PURE__ */ route('listActiveReleaseEvents');
+export const listAllCacheEntries = /* @__PURE__ */ route('listAllCacheEntries');
+export const listCacheBlobKeys = /* @__PURE__ */ route('listCacheBlobKeys');
+export const listCacheEntriesByKind = /* @__PURE__ */ route('listCacheEntriesByKind');
+export const listCacheEntriesForManga = /* @__PURE__ */ route('listCacheEntriesForManga');
+export const listChapterHeadersForMapping = /* @__PURE__ */ route('listChapterHeadersForMapping');
+export const listChapterReadStates = /* @__PURE__ */ route('listChapterReadStates');
+export const listChapterReadStatesForManga = /* @__PURE__ */ route('listChapterReadStatesForManga');
+export const listChapterWindow = /* @__PURE__ */ route('listChapterWindow');
+export const listChaptersForManga = /* @__PURE__ */ route('listChaptersForManga');
+export const listDownloadDetails = /* @__PURE__ */ route('listDownloadDetails');
+export const listDownloads = /* @__PURE__ */ route('listDownloads');
+export const listDownloadsForManga = /* @__PURE__ */ route('listDownloadsForManga');
+export const listExtensionLogs = /* @__PURE__ */ route('listExtensionLogs');
+export const listExtensionRegistries = /* @__PURE__ */ route('listExtensionRegistries');
+export const listIdentityMatchProfiles = /* @__PURE__ */ route('listIdentityMatchProfiles');
+export const listInstalledExtensions = /* @__PURE__ */ route('listInstalledExtensions');
+export const listLibraryCategories = /* @__PURE__ */ route('listLibraryCategories');
+export const listLibraryContinueReading = /* @__PURE__ */ route('listLibraryContinueReading');
+export const listLibraryEntries = /* @__PURE__ */ route('listLibraryEntries');
+export const listLibraryEntryPage = /* @__PURE__ */ route('listLibraryEntryPage');
+export const listLibraryProviderIds = /* @__PURE__ */ route('listLibraryProviderIds');
+export const listLibraryRecentlyUpdated = /* @__PURE__ */ route('listLibraryRecentlyUpdated');
+export const listLibraryViews = /* @__PURE__ */ route('listLibraryViews');
+export const listMangaIdentities = /* @__PURE__ */ route('listMangaIdentities');
+export const listMangaOfflineSummaries = /* @__PURE__ */ route('listMangaOfflineSummaries');
+export const listMangaTagLabels = /* @__PURE__ */ route('listMangaTagLabels');
+export const listMigratableLibraryEntries = /* @__PURE__ */ route('listMigratableLibraryEntries');
+export const listMigrationHistory = /* @__PURE__ */ route('listMigrationHistory');
+export const listMigrationHistoryByBatch = /* @__PURE__ */ route('listMigrationHistoryByBatch');
+export const listProviderAffectedTitles = /* @__PURE__ */ route('listProviderAffectedTitles');
+export const listReadingHistory = /* @__PURE__ */ route('listReadingHistory');
+export const listRecentReadingHistory = /* @__PURE__ */ route('listRecentReadingHistory');
+export const listRecentlyReadLibraryEntries = /* @__PURE__ */ route(
   'listRecentlyReadLibraryEntries',
-  procedures.listRecentlyReadLibraryEntries,
 );
-export const listReleaseBaselines = route('listReleaseBaselines', procedures.listReleaseBaselines);
-export const listReleaseEvents = route('listReleaseEvents', procedures.listReleaseEvents);
-export const listSavedSearches = route('listSavedSearches', procedures.listSavedSearches);
-export const listSearchHistory = route('listSearchHistory', procedures.listSearchHistory);
-export const listSyncSessions = route('listSyncSessions', procedures.listSyncSessions);
-export const listThemeDefinitions = route('listThemeDefinitions', procedures.listThemeDefinitions);
-export const markIdentityMerged = route('markIdentityMerged', procedures.markIdentityMerged);
-export const markOnboardingCompleted = route(
-  'markOnboardingCompleted',
-  procedures.markOnboardingCompleted,
-);
-export const markPreviousChaptersCompleted = route(
-  'markPreviousChaptersCompleted',
-  procedures.markPreviousChaptersCompleted,
-);
-export const markReleaseEventsSeen = route(
-  'markReleaseEventsSeen',
-  procedures.markReleaseEventsSeen,
-);
-export const mergeMangaIdentities = route('mergeMangaIdentities', procedures.mergeMangaIdentities);
-export const previewBackupRestore = route('previewBackupRestore', procedures.previewBackupRestore);
-export const previewMergeMangaIdentities = route(
-  'previewMergeMangaIdentities',
-  procedures.previewMergeMangaIdentities,
-);
-export const previewProviderMigration = route(
-  'previewProviderMigration',
-  procedures.previewProviderMigration,
-);
-export const previewUnmergeProviderMapping = route(
-  'previewUnmergeProviderMapping',
-  procedures.previewUnmergeProviderMapping,
-);
-export const pruneReleaseEvents = route('pruneReleaseEvents', procedures.pruneReleaseEvents);
-export const readSyncGatewayAccess = route(
-  'readSyncGatewayAccess',
-  procedures.readSyncGatewayAccess,
-);
-export const recomputeLibraryUnreadCounts = route(
-  'recomputeLibraryUnreadCounts',
-  procedures.recomputeLibraryUnreadCounts,
-);
-export const recordMigrationHistory = route(
-  'recordMigrationHistory',
-  procedures.recordMigrationHistory,
-);
-export const recordReleaseEvents = route('recordReleaseEvents', procedures.recordReleaseEvents);
-export const refreshLibraryUnreadCount = route(
-  'refreshLibraryUnreadCount',
-  procedures.refreshLibraryUnreadCount,
-);
-export const refreshLibraryUnreadCountForChapter = route(
+export const listReleaseBaselines = /* @__PURE__ */ route('listReleaseBaselines');
+export const listReleaseEvents = /* @__PURE__ */ route('listReleaseEvents');
+export const listSavedSearches = /* @__PURE__ */ route('listSavedSearches');
+export const listSearchHistory = /* @__PURE__ */ route('listSearchHistory');
+export const listSyncSessions = /* @__PURE__ */ route('listSyncSessions');
+export const listThemeDefinitions = /* @__PURE__ */ route('listThemeDefinitions');
+export const markIdentityMerged = /* @__PURE__ */ route('markIdentityMerged');
+export const markOnboardingCompleted = /* @__PURE__ */ route('markOnboardingCompleted');
+export const markPreviousChaptersCompleted = /* @__PURE__ */ route('markPreviousChaptersCompleted');
+export const markReleaseEventsSeen = /* @__PURE__ */ route('markReleaseEventsSeen');
+export const mergeMangaIdentities = /* @__PURE__ */ route('mergeMangaIdentities');
+export const previewBackupRestore = /* @__PURE__ */ route('previewBackupRestore');
+export const previewMergeMangaIdentities = /* @__PURE__ */ route('previewMergeMangaIdentities');
+export const previewProviderMigration = /* @__PURE__ */ route('previewProviderMigration');
+export const previewUnmergeProviderMapping = /* @__PURE__ */ route('previewUnmergeProviderMapping');
+export const pruneReleaseEvents = /* @__PURE__ */ route('pruneReleaseEvents');
+export const readSyncGatewayAccess = /* @__PURE__ */ route('readSyncGatewayAccess');
+export const recomputeLibraryUnreadCounts = /* @__PURE__ */ route('recomputeLibraryUnreadCounts');
+export const recordMigrationHistory = /* @__PURE__ */ route('recordMigrationHistory');
+export const recordReleaseEvents = /* @__PURE__ */ route('recordReleaseEvents');
+export const refreshLibraryUnreadCount = /* @__PURE__ */ route('refreshLibraryUnreadCount');
+export const refreshLibraryUnreadCountForChapter = /* @__PURE__ */ route(
   'refreshLibraryUnreadCountForChapter',
-  procedures.refreshLibraryUnreadCountForChapter,
 );
-export const removeDownload = route('removeDownload', procedures.removeDownload);
-export const removeLibraryEntriesFromCategories = route(
+export const removeDownload = /* @__PURE__ */ route('removeDownload');
+export const removeLibraryEntriesFromCategories = /* @__PURE__ */ route(
   'removeLibraryEntriesFromCategories',
-  procedures.removeLibraryEntriesFromCategories,
 );
-export const removeLibraryEntry = route('removeLibraryEntry', procedures.removeLibraryEntry);
-export const removeLocalSyncData = route('removeLocalSyncData', procedures.removeLocalSyncData);
-export const removeSavedSearch = route('removeSavedSearch', procedures.removeSavedSearch);
-export const renameLibraryView = route('renameLibraryView', procedures.renameLibraryView);
-export const renameSyncSession = route('renameSyncSession', procedures.renameSyncSession);
-export const reorderLibraryCategories = route(
-  'reorderLibraryCategories',
-  procedures.reorderLibraryCategories,
-);
-export const replaceChapterPageLocators = route(
-  'replaceChapterPageLocators',
-  procedures.replaceChapterPageLocators,
-);
-export const requestSyncSignInCode = route(
-  'requestSyncSignInCode',
-  procedures.requestSyncSignInCode,
-);
-export const resetTitleReaderSettings = route(
-  'resetTitleReaderSettings',
-  procedures.resetTitleReaderSettings,
-);
-export const restoreLibraryEntry = route('restoreLibraryEntry', procedures.restoreLibraryEntry);
-export const restoreSyncAfterGenerationStop = route(
+export const removeLibraryEntry = /* @__PURE__ */ route('removeLibraryEntry');
+export const removeLocalSyncData = /* @__PURE__ */ route('removeLocalSyncData');
+export const removeSavedSearch = /* @__PURE__ */ route('removeSavedSearch');
+export const renameLibraryView = /* @__PURE__ */ route('renameLibraryView');
+export const renameSyncSession = /* @__PURE__ */ route('renameSyncSession');
+export const reorderLibraryCategories = /* @__PURE__ */ route('reorderLibraryCategories');
+export const replaceChapterPageLocators = /* @__PURE__ */ route('replaceChapterPageLocators');
+export const requestSyncSignInCode = /* @__PURE__ */ route('requestSyncSignInCode');
+export const resetTitleReaderSettings = /* @__PURE__ */ route('resetTitleReaderSettings');
+export const restoreLibraryEntry = /* @__PURE__ */ route('restoreLibraryEntry');
+export const restoreSyncAfterGenerationStop = /* @__PURE__ */ route(
   'restoreSyncAfterGenerationStop',
-  procedures.restoreSyncAfterGenerationStop,
 );
-export const revokeSyncSessionByRef = route(
-  'revokeSyncSessionByRef',
-  procedures.revokeSyncSessionByRef,
-);
-export const rewriteCacheBlobKeys = route('rewriteCacheBlobKeys', procedures.rewriteCacheBlobKeys);
-export const rollbackProviderMigration = route(
-  'rollbackProviderMigration',
-  procedures.rollbackProviderMigration,
-);
-export const runSyncPass = route('runSyncPass', procedures.runSyncPass);
-export const seedContentLanguages = route('seedContentLanguages', procedures.seedContentLanguages);
-export const setChapterCompleted = route('setChapterCompleted', procedures.setChapterCompleted);
-export const setDefaultProviderMapping = route(
-  'setDefaultProviderMapping',
-  procedures.setDefaultProviderMapping,
-);
-export const setLibraryCategoryPinned = route(
-  'setLibraryCategoryPinned',
-  procedures.setLibraryCategoryPinned,
-);
-export const setLibraryEntriesFavorite = route(
-  'setLibraryEntriesFavorite',
-  procedures.setLibraryEntriesFavorite,
-);
-export const setLibraryEntriesStatus = route(
-  'setLibraryEntriesStatus',
-  procedures.setLibraryEntriesStatus,
-);
-export const setLibraryEntryActiveProviderMapping = route(
+export const revokeSyncSessionByRef = /* @__PURE__ */ route('revokeSyncSessionByRef');
+export const rewriteCacheBlobKeys = /* @__PURE__ */ route('rewriteCacheBlobKeys');
+export const rollbackProviderMigration = /* @__PURE__ */ route('rollbackProviderMigration');
+export const runSyncPass = /* @__PURE__ */ route('runSyncPass');
+export const seedContentLanguages = /* @__PURE__ */ route('seedContentLanguages');
+export const setChapterCompleted = /* @__PURE__ */ route('setChapterCompleted');
+export const setDefaultProviderMapping = /* @__PURE__ */ route('setDefaultProviderMapping');
+export const setLibraryCategoryPinned = /* @__PURE__ */ route('setLibraryCategoryPinned');
+export const setLibraryEntriesFavorite = /* @__PURE__ */ route('setLibraryEntriesFavorite');
+export const setLibraryEntriesStatus = /* @__PURE__ */ route('setLibraryEntriesStatus');
+export const setLibraryEntryActiveProviderMapping = /* @__PURE__ */ route(
   'setLibraryEntryActiveProviderMapping',
-  procedures.setLibraryEntryActiveProviderMapping,
 );
-export const setLibraryEntryCategories = route(
-  'setLibraryEntryCategories',
-  procedures.setLibraryEntryCategories,
-);
-export const setLibraryEntryFavorite = route(
-  'setLibraryEntryFavorite',
-  procedures.setLibraryEntryFavorite,
-);
-export const setMangaChapterSelection = route(
-  'setMangaChapterSelection',
-  procedures.setMangaChapterSelection,
-);
-export const setMangaCoverOverride = route(
-  'setMangaCoverOverride',
-  procedures.setMangaCoverOverride,
-);
-export const setPreferredChapterSource = route(
-  'setPreferredChapterSource',
-  procedures.setPreferredChapterSource,
-);
-export const signOutSync = route('signOutSync', procedures.signOutSync);
-export const summarizeCacheStorage = route(
-  'summarizeCacheStorage',
-  procedures.summarizeCacheStorage,
-);
-export const summarizeLocalDatabase = route(
-  'summarizeLocalDatabase',
-  procedures.summarizeLocalDatabase,
-);
-export const toLibraryEntry = route('toLibraryEntry', procedures.toLibraryEntry);
-export const touchCacheEntry = route('touchCacheEntry', procedures.touchCacheEntry);
-export const unmergeProviderMapping = route(
-  'unmergeProviderMapping',
-  procedures.unmergeProviderMapping,
-);
-export const updateChapterPageDimensions = route(
-  'updateChapterPageDimensions',
-  procedures.updateChapterPageDimensions,
-);
-export const updateDownloadState = route('updateDownloadState', procedures.updateDownloadState);
-export const updateInstalledExtensionHealth = route(
+export const setLibraryEntryCategories = /* @__PURE__ */ route('setLibraryEntryCategories');
+export const setLibraryEntryFavorite = /* @__PURE__ */ route('setLibraryEntryFavorite');
+export const setMangaChapterSelection = /* @__PURE__ */ route('setMangaChapterSelection');
+export const setMangaCoverOverride = /* @__PURE__ */ route('setMangaCoverOverride');
+export const setPreferredChapterSource = /* @__PURE__ */ route('setPreferredChapterSource');
+export const signOutSync = /* @__PURE__ */ route('signOutSync');
+export const summarizeCacheStorage = /* @__PURE__ */ route('summarizeCacheStorage');
+export const summarizeLocalDatabase = /* @__PURE__ */ route('summarizeLocalDatabase');
+export const toLibraryEntry = /* @__PURE__ */ route('toLibraryEntry');
+export const touchCacheEntry = /* @__PURE__ */ route('touchCacheEntry');
+export const unmergeProviderMapping = /* @__PURE__ */ route('unmergeProviderMapping');
+export const updateChapterPageDimensions = /* @__PURE__ */ route('updateChapterPageDimensions');
+export const updateDownloadState = /* @__PURE__ */ route('updateDownloadState');
+export const updateInstalledExtensionHealth = /* @__PURE__ */ route(
   'updateInstalledExtensionHealth',
-  procedures.updateInstalledExtensionHealth,
 );
-export const updateLibraryCategory = route(
-  'updateLibraryCategory',
-  procedures.updateLibraryCategory,
-);
-export const updateLibraryEntryReadingProgress = route(
+export const updateLibraryCategory = /* @__PURE__ */ route('updateLibraryCategory');
+export const updateLibraryEntryReadingProgress = /* @__PURE__ */ route(
   'updateLibraryEntryReadingProgress',
-  procedures.updateLibraryEntryReadingProgress,
 );
-export const updateLibraryView = route('updateLibraryView', procedures.updateLibraryView);
-export const upsertAppSetting = route('upsertAppSetting', procedures.upsertAppSetting);
-export const upsertAppSettings = route('upsertAppSettings', procedures.upsertAppSettings);
-export const upsertCacheEntry = route('upsertCacheEntry', procedures.upsertCacheEntry);
-export const upsertChapterMetadata = route(
-  'upsertChapterMetadata',
-  procedures.upsertChapterMetadata,
-);
-export const upsertChapterReadState = route(
-  'upsertChapterReadState',
-  procedures.upsertChapterReadState,
-);
-export const upsertChapterWithPages = route(
-  'upsertChapterWithPages',
-  procedures.upsertChapterWithPages,
-);
-export const upsertChaptersBatch = route('upsertChaptersBatch', procedures.upsertChaptersBatch);
-export const upsertDownload = route('upsertDownload', procedures.upsertDownload);
-export const upsertExtensionRegistry = route(
-  'upsertExtensionRegistry',
-  procedures.upsertExtensionRegistry,
-);
-export const upsertInstalledExtension = route(
-  'upsertInstalledExtension',
-  procedures.upsertInstalledExtension,
-);
-export const upsertMangaIdentity = route('upsertMangaIdentity', procedures.upsertMangaIdentity);
-export const upsertProviderSettingsRecord = route(
-  'upsertProviderSettingsRecord',
-  procedures.upsertProviderSettingsRecord,
-);
-export const upsertReaderSettings = route('upsertReaderSettings', procedures.upsertReaderSettings);
-export const upsertSavedSearch = route('upsertSavedSearch', procedures.upsertSavedSearch);
-export const upsertThemeDefinition = route(
-  'upsertThemeDefinition',
-  procedures.upsertThemeDefinition,
-);
-export const upsertThemeSettings = route('upsertThemeSettings', procedures.upsertThemeSettings);
-export const upsertTitleReaderSettings = route(
-  'upsertTitleReaderSettings',
-  procedures.upsertTitleReaderSettings,
-);
-export const verifyProviderMigration = route(
-  'verifyProviderMigration',
-  procedures.verifyProviderMigration,
-);
+export const updateLibraryView = /* @__PURE__ */ route('updateLibraryView');
+export const upsertAppSetting = /* @__PURE__ */ route('upsertAppSetting');
+export const upsertAppSettings = /* @__PURE__ */ route('upsertAppSettings');
+export const upsertCacheEntry = /* @__PURE__ */ route('upsertCacheEntry');
+export const upsertChapterMetadata = /* @__PURE__ */ route('upsertChapterMetadata');
+export const upsertChapterReadState = /* @__PURE__ */ route('upsertChapterReadState');
+export const upsertChapterWithPages = /* @__PURE__ */ route('upsertChapterWithPages');
+export const upsertChaptersBatch = /* @__PURE__ */ route('upsertChaptersBatch');
+export const upsertDownload = /* @__PURE__ */ route('upsertDownload');
+export const upsertExtensionRegistry = /* @__PURE__ */ route('upsertExtensionRegistry');
+export const upsertInstalledExtension = /* @__PURE__ */ route('upsertInstalledExtension');
+export const upsertMangaIdentity = /* @__PURE__ */ route('upsertMangaIdentity');
+export const upsertProviderSettingsRecord = /* @__PURE__ */ route('upsertProviderSettingsRecord');
+export const upsertReaderSettings = /* @__PURE__ */ route('upsertReaderSettings');
+export const upsertSavedSearch = /* @__PURE__ */ route('upsertSavedSearch');
+export const upsertThemeDefinition = /* @__PURE__ */ route('upsertThemeDefinition');
+export const upsertThemeSettings = /* @__PURE__ */ route('upsertThemeSettings');
+export const upsertTitleReaderSettings = /* @__PURE__ */ route('upsertTitleReaderSettings');
+export const verifyProviderMigration = /* @__PURE__ */ route('verifyProviderMigration');
 
 export const ROUTED_PROCEDURE_NAMES = [
   'addLibraryEntriesToCategories',
