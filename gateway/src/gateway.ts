@@ -1162,6 +1162,16 @@ async function fetchUpstream(
         };
       }
 
+      if (response.status === 405) {
+        // Never forward an upstream 405: the web client treats a 405 with
+        // `{"error":"method_not_allowed"}` as an older gateway that only accepts GET.
+        await response.body?.cancel().catch(() => undefined);
+        return {
+          kind: 'error',
+          response: json({ error: 'upstream_error', status: 405, host }, 502, ctx.cors),
+        };
+      }
+
       const declared = Number(response.headers.get('content-length') ?? Number.NaN);
       if (Number.isFinite(declared) && declared > maxBytes) {
         await response.body?.cancel().catch(() => undefined);

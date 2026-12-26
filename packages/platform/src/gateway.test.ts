@@ -75,4 +75,84 @@ describe('fetchThroughGateway', () => {
     expect(await response.text()).toBe('<h1>Nope</h1>');
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
+
+  it('never downgrades a POST-capable gateway to GET if a later response is 405 method_not_allowed', async () => {
+    let calls = 0;
+    const fetchImpl = vi.fn<FetchFn>(async () => {
+      calls += 1;
+      return calls === 1 ? new Response('{"ok":true}') : methodNotAllowed();
+    });
+    expect((await send('https://post-sticky.example', fetchImpl)).status).toBe(200);
+    const second = await send('https://post-sticky.example', fetchImpl);
+    expect(second.status).toBe(405);
+    await send('https://post-sticky.example', fetchImpl);
+    expect(fetchImpl.mock.calls.map(([, init]) => init?.method)).toEqual(['POST', 'POST', 'POST']);
+    expect(fetchImpl.mock.calls.every(([input]) => new URL(String(input)).search === '')).toBe(
+      true,
+    );
+  });
+
+  it('does not treat a 405 with extra JSON fields as a legacy gateway refusal', async () => {
+    const fetchImpl = vi.fn<FetchFn>(
+      async () =>
+        new Response(JSON.stringify({ error: 'method_not_allowed', detail: 'upstream' }), {
+          status: 405,
+        }),
+    );
+    const response = await send('https://source-extra-405.example', fetchImpl);
+    expect(response.status).toBe(405);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST');
+  });
+
+  it('sends only one POST probe when concurrent requests hit an old GET-only gateway', async () => {
+    let releaseFirstPost!: () => void;
+    const firstPostGate = new Promise<void>((resolve) => {
+      releaseFirstPost = resolve;
+    });
+    const fetchImpl = vi.fn<FetchFn>(async (_input, init) => {
+      if (init?.method === 'POST') {
+        await firstPostGate;
+        return methodNotAllowed();
+      }
+      return new Response('{"ok":true}');
+    });
+
+    const p1 = send('https://old-concurrent.example', fetchImpl);
+    const p2 = send('https://old-concurrent.example', fetchImpl);
+    const p3 = send('https://old-concurrent.example', fetchImpl);
+    releaseFirstPost();
+    const responses = await Promise.all([p1, p2, p3]);
+    expect(responses.every((r) => r.status === 200)).toBe(true);
+    expect(fetchImpl.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
+    expect(fetchImpl.mock.calls.filter(([, init]) => init?.method === 'GET')).toHaveLength(3);
+  });
+
+  it('aborts a waiter cleanly if its signal fires while the initial POST probe is in flight', async () => {
+    let releaseProbe!: () => void;
+    const probeGate = new Promise<void>((resolve) => {
+      releaseProbe = resolve;
+    });
+    const fetchImpl = vi.fn<FetchFn>(async () => {
+      await probeGate;
+      return new Response('{"ok":true}');
+    });
+    const controller = new AbortController();
+    const first = send('https://abort-waiter.example', fetchImpl);
+    const waiter = fetchThroughGateway(
+      { url: 'https://abort-waiter.example', getAccessToken: () => 'session-token' },
+      {
+        providerId: 'mangadex',
+        targetUrl: TARGET,
+        accessToken: 'session-token',
+        signal: controller.signal,
+        fetchImpl,
+      },
+    );
+    controller.abort(new Error('cancelled'));
+    await expect(waiter).rejects.toThrow('cancelled');
+    releaseProbe();
+    expect((await first).status).toBe(200);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
 });

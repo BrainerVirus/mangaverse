@@ -53,8 +53,10 @@ inference. Untyped legacy requests still use the deterministic first-validate
 fallback over the provider's declared plans in order, fail closed when no plan
 matches, and report a matching disabled plan as `route_disabled`.
 
-`/fetch` responses pass the upstream status (2xx–4xx) and the safe headers
-(`content-type`, `content-length`, `cache-control`, `etag`, `last-modified`).
+`/fetch` responses pass the upstream status (2xx–4xx, except upstream 405 which is rewritten to
+`502 upstream_error` so a source cannot trigger the client's legacy GET fallback, and upstream
+429 which parks the provider) and the safe headers (`content-type`, `content-length`,
+`cache-control`, `etag`, `last-modified`).
 Errors are JSON `{ error, ... }`:
 
 | Status | `error`                                                                                                                                                        | When                                                                                                                                                                               |
@@ -102,9 +104,12 @@ The gateway must not keep a record of what anyone reads or searches for (#764).
   plus the first path segment only where the reviewed policy spells that segment out;
   where the policy has a placeholder it is the host alone. An unexpected error is logged
   as `unhandled` with its name and stack positions, without its message.
-- **Counters** are stored under a keyed hash of the account id. The key is random, lives in
-  the quota object and is replaced every UTC day, so stored counters neither name an
-  account nor link its days.
+- **Counters** are stored under a keyed hash of the account id, using a random key held in
+  the quota object and rotated each UTC day so live counters avoid raw account ids and do not
+  link across days. Because the key lives alongside the counters in Durable Object SQLite
+  (which Cloudflare can restore to any point in the last 30 days), a day's key is not
+  irreversibly gone until that 30-day window passes, and someone with both the stored state and
+  a candidate account id could still test membership within that window.
 
 Events: `quota_refused` (`source`, `scope`, `provider`, `operation`,
 `host`, `endpoint`, `retryAfterMs`), `upstream_parked` (`parkMs`, `source`,

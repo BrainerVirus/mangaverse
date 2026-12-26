@@ -43,11 +43,14 @@ export interface GatewayRequestOptions extends GatewayTargetRequest {
 }
 
 /**
- * Gateways that answered a POST with `method_not_allowed`: deployed before they accepted it.
+ * Per-origin transport mode: `'post'` once a POST returns anything other than an old gateway's
+ * `405 {"error":"method_not_allowed"}`, or `'get'` for gateways deployed before they accepted POST.
  * The website and the gateway deploy separately, so the new site can meet the old gateway.
  * Remove this and the GET form once every gateway accepts POST.
  */
-const getOnlyGateways = new Set<string>();
+const gatewayMethod = new Map<string, 'post' | 'get'>();
+/** In-flight first POST probe per origin, so concurrent startup requests send at most one POST. */
+const pendingProbe = new Map<string, Promise<void>>();
 
 async function refusesPost(response: Response): Promise<boolean> {
   if (response.status !== 405) return false;
@@ -55,12 +58,30 @@ async function refusesPost(response: Response): Promise<boolean> {
     .clone()
     .json()
     .catch(() => undefined);
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return false;
+  const keys = Object.keys(body);
   return (
-    typeof body === 'object' &&
-    body !== null &&
-    'error' in body &&
-    body.error === 'method_not_allowed'
+    keys.length === 1 &&
+    keys[0] === 'error' &&
+    (body as { error?: unknown }).error === 'method_not_allowed'
   );
+}
+
+function waitForProbe(probe: Promise<void>, signal: AbortSignal | null | undefined): Promise<void> {
+  if (signal == null) return probe;
+  if (signal.aborted) {
+    return Promise.reject(signal.reason ?? new Error('Aborted'));
+  }
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      reject(signal.reason ?? new Error('Aborted'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    void probe.finally(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    });
+  });
 }
 
 /**
@@ -88,13 +109,46 @@ export async function fetchThroughGateway(
     cache: 'no-store',
     ...(options.signal !== undefined ? { signal: options.signal } : {}),
   };
-  if (!getOnlyGateways.has(endpoint.origin)) {
-    // A form body needs no extra CORS permission, so an older gateway can still refuse it.
-    const response = await fetchImpl(endpoint, { ...init, method: 'POST', body: fields });
-    if (!(await refusesPost(response))) return response;
-    getOnlyGateways.add(endpoint.origin);
+
+  for (;;) {
+    const mode = gatewayMethod.get(endpoint.origin);
+    if (mode === 'post') {
+      return fetchImpl(endpoint, { ...init, method: 'POST', body: fields });
+    }
+    if (mode === 'get') {
+      const legacy = new URL(endpoint);
+      legacy.search = fields.toString();
+      return fetchImpl(legacy, { ...init, method: 'GET' });
+    }
+    const existingProbe = pendingProbe.get(endpoint.origin);
+    if (existingProbe !== undefined) {
+      await waitForProbe(existingProbe, options.signal);
+      continue;
+    }
+
+    let settleProbe!: () => void;
+    const probe = new Promise<void>((resolve) => {
+      settleProbe = resolve;
+    });
+    pendingProbe.set(endpoint.origin, probe);
+
+    const response = await fetchImpl(endpoint, { ...init, method: 'POST', body: fields }).then(
+      async (res) => {
+        const refused = await refusesPost(res);
+        gatewayMethod.set(endpoint.origin, refused ? 'get' : 'post');
+        pendingProbe.delete(endpoint.origin);
+        settleProbe();
+        return { refused, res };
+      },
+      (error: unknown) => {
+        pendingProbe.delete(endpoint.origin);
+        settleProbe();
+        throw error;
+      },
+    );
+    if (!response.refused) return response.res;
+    const legacy = new URL(endpoint);
+    legacy.search = fields.toString();
+    return fetchImpl(legacy, { ...init, method: 'GET' });
   }
-  const legacy = new URL(endpoint);
-  legacy.search = fields.toString();
-  return fetchImpl(legacy, { ...init, method: 'GET' });
 }
