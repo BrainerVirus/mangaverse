@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createSupabaseSyncTransport,
+  createSyncCaller,
   SyncPushTooLargeError,
   SyncRequestError,
   SyncStorageFullError,
@@ -83,6 +84,30 @@ describe('Supabase sync transport', () => {
       name: 'SyncStorageFullError',
       status: 400,
       limitBytes: undefined,
+    });
+  });
+
+  it('maps SG009 on push_sealed to SyncStorageFullError with code and limitBytes', async () => {
+    const call = createSyncCaller({
+      ...CONFIG,
+      fetchImpl: respond(400, {
+        code: 'SG009',
+        message: 'encrypted account storage limit exceeded',
+        details: '33554432',
+      }),
+    });
+    const push = call('push_sealed', {
+      p_rows: [],
+      p_generation: 0,
+      p_key_no: 1,
+      p_write_proof: 'proof',
+    });
+    await expect(push).rejects.toBeInstanceOf(SyncStorageFullError);
+    await expect(push).rejects.toMatchObject({
+      name: 'SyncStorageFullError',
+      status: 400,
+      code: 'SG009',
+      limitBytes: 33_554_432,
     });
   });
 

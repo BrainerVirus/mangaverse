@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatLastSync, uploadRows } from '../format.js';
+import { formatLastSeenDay, formatLastSync, uploadRows } from '../format.js';
 
 const NOW = Date.parse('2026-12-13T12:00:00.000Z');
 const isoSecondsAgo = (seconds: number) => new Date(NOW - seconds * 1000).toISOString();
@@ -92,5 +92,23 @@ describe('uploadRows', () => {
 
     expect(rows).toHaveLength(11);
     expect(rows.every((row) => row.count === 0)).toBe(true);
+  });
+});
+
+describe('formatLastSeenDay', () => {
+  it.each([
+    [0, 'today'],
+    [1, 'yesterday'],
+    [-1, 'today'],
+  ])('names a day %i days ago', (days, expected) => {
+    const day = new Date(NOW - days * 86_400_000).toISOString();
+    expect(formatLastSeenDay(day.slice(0, 10), NOW)).toBe(expected);
+    // A server that is not updated yet sends the moment.
+    expect(formatLastSeenDay(day, NOW)).toBe(expected);
+  });
+
+  it('shows an older day as the date it was, in any time zone', () => {
+    expect(formatLastSeenDay('2026-12-01', NOW)).toBe('Dec 1, 2026');
+    expect(formatLastSeenDay('soon', NOW)).toBe('');
   });
 });

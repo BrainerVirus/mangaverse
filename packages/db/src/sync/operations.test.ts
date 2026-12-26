@@ -25,7 +25,6 @@ import {
   signOutSync,
 } from './operations.js';
 import {
-  clearSyncSession,
   enqueueRecordUpsert,
   getSyncSession,
   setSyncSession,
@@ -686,11 +685,8 @@ describe('runSyncPass', () => {
       (request) => request.path === '/rest/v1/rpc/register_session',
     );
     expect(registration).toHaveLength(1);
-    expect(registration[0]?.body).toMatchObject({
-      p_device_id: 'device',
-      p_label: null,
-      p_platform: expect.any(String),
-    });
+    // Nothing else about the device: the server must not know its name or platform.
+    expect(registration[0]?.body).toEqual({ p_device_id: 'device' });
 
     expect(await runSyncPass(db, service.config, NOW + 60_000)).toMatchObject({ kind: 'synced' });
     expect(
@@ -709,7 +705,7 @@ describe('runSyncPass', () => {
     ).toHaveLength(2);
   });
 
-  it('sends a heartbeat from a pass after the cadence window and stores the session label', async () => {
+  it('sends a heartbeat from a pass after the cadence window', async () => {
     const service = fakeService();
     const db = await signedIn({ ...SESSION, accessToken: SESSION_TOKEN, sessionId: 'sess-a-0001' });
     await runSyncPass(db, service.config, NOW);
@@ -718,21 +714,6 @@ describe('runSyncPass', () => {
       (request) => request.path === '/rest/v1/rpc/register_session',
     );
     expect(registration).toHaveLength(2);
-
-    // Renaming registers the label and counts as a heartbeat; the next due one repeats it.
-    await renameSyncSession(db, service.config, '  My   Desk  ', NOW + 18 * 60_000);
-    await runSyncPass(db, service.config, NOW + 19 * 60_000);
-    expect(
-      service.requests.filter((request) => request.path === '/rest/v1/rpc/register_session'),
-    ).toHaveLength(3);
-    await runSyncPass(db, service.config, NOW + 34 * 60_000);
-    expect(
-      service.requests.filter((request) => request.path === '/rest/v1/rpc/register_session'),
-    ).toHaveLength(4);
-    expect(
-      service.requests.filter((request) => request.path === '/rest/v1/rpc/register_session').at(-1)
-        ?.body,
-    ).toMatchObject({ p_label: 'My Desk' });
   });
 
   it('signs out when the registration is revoked', async () => {
@@ -1063,8 +1044,6 @@ describe('session management operations', () => {
           {
             session_ref: 'sess-a-0001',
             device_id: 'device',
-            label: null,
-            platform: 'macos',
             registered_at: '2026-12-01T00:00:00.000Z',
             last_seen_at: '2026-12-15T00:00:00.000Z',
             status: 'active',
@@ -1158,49 +1137,27 @@ describe('session management operations', () => {
       message: 'Sign in first.',
     });
 
-    // Auth survives the refresh, but the active sync session is gone.
-    const serviceNoSync = fakeService();
-    const { db: dbNoSync } = await createSqlJsHarness();
-    writeAuthSession(
-      dbNoSync,
-      { ...SESSION, accessToken: SESSION_TOKEN, sessionId: 'sess-a-0001', expiresAt: NOW - 1 },
-      NOW,
-    );
-    setSyncSession(dbNoSync, { accountId: ACCOUNT, deviceId: 'device', expectedGeneration: 0 });
-    serviceNoSync.state.override = async (request) => {
-      if (request.path === '/auth/v1/token') clearSyncSession(dbNoSync);
-      return undefined;
-    };
-    expect(await renameSyncSession(dbNoSync, serviceNoSync.config, 'Desk', NOW)).toEqual({
-      kind: 'error',
-      message: 'Sign in first.',
-    });
-
+    // The account is not encrypted, so the name stays on this device.
     expect(await renameSyncSession(db, service.config, '  My   Desk  ', NOW)).toEqual({
       kind: 'done',
     });
-    const registration = service.requests
-      .filter((request) => request.path === '/rest/v1/rpc/register_session')
-      .at(-1);
-    expect(registration?.body).toMatchObject({ p_label: 'My Desk' });
-  });
-
-  it('surfaces rename registration errors and forgets on revocation', async () => {
-    const service = fakeService();
-    service.state.registerResponse = () => json(500, { message: 'boom' });
-    const db = await signedIn({ ...SESSION, accessToken: SESSION_TOKEN, sessionId: 'sess-a-0001' });
-    expect(await renameSyncSession(db, service.config, 'Desk', NOW)).toEqual({
-      kind: 'error',
-      message: expect.stringContaining('HTTP 500'),
+    expect(service.requests).toEqual([]);
+    service.state.listResponse = () =>
+      json(200, {
+        sessions: [
+          {
+            session_ref: 'sess-a-0001',
+            device_id: 'device',
+            registered_at: '2026-12-01T00:00:00.000Z',
+            last_seen_at: '2026-12-15',
+            status: 'active',
+            current: true,
+          },
+        ],
+      });
+    expect(await listSyncSessions(db, service.config, NOW)).toMatchObject({
+      sessions: [{ label: 'My Desk' }],
     });
-    expect(readAuthSession(db)).toBeDefined();
-
-    service.state.registerResponse = () => json(403, { message: 'session revoked' });
-    expect(await renameSyncSession(db, service.config, 'Desk', NOW)).toEqual({
-      kind: 'error',
-      message: 'This sync session was revoked. Sign in again.',
-    });
-    expect(readAuthSession(db)).toBeUndefined();
   });
 
   it('restores after generation stop by accepting server generation and re-uploading', async () => {

@@ -256,19 +256,77 @@ function mergeTable(table: string, base: Database | null, local: Database, remot
   const where = shape.key.map((column) => `${column} = ?`).join(' AND ');
 
   for (const [id, row] of before) {
+    if (table === 'sync_state' && isSealWatermarkKey(row.key[0])) continue;
     if (!mine.has(id)) remote.run(`DELETE FROM ${quote(table)} WHERE ${where}`, [...row.key]);
   }
 
   const changed = [...mine].filter(([id, row]) => before.get(id)?.fingerprint !== row.fingerprint);
   if (changed.length === 0) return;
   const theirs = rowsOf(remote, table, shape);
+  const valueJsonIndex = table === 'sync_state' ? shape.columns.indexOf('value_json') : -1;
   const insert = `INSERT OR REPLACE INTO ${quote(table)} (${shape.columns.map(quote).join(', ')}) VALUES (${shape.columns.map(() => '?').join(', ')})`;
   for (const [id, row] of changed) {
     const other = theirs.get(id);
     const otherChanged = other !== undefined && other.fingerprint !== before.get(id)?.fingerprint;
+    if (valueJsonIndex >= 0 && other !== undefined && isWatermarkCarrierKey(row.key[0])) {
+      const merged = mergeSyncStateWatermarks(
+        row,
+        other,
+        otherChanged && newerElsewhere(row, other, shape.updatedAt),
+        valueJsonIndex,
+      );
+      remote.run(insert, [...merged]);
+      continue;
+    }
     if (otherChanged && newerElsewhere(row, other, shape.updatedAt)) continue;
     remote.run(insert, [...row.values]);
   }
+}
+
+function isSealWatermarkKey(key: SqlValue | undefined): boolean {
+  return typeof key === 'string' && key.startsWith('seal:');
+}
+
+function isWatermarkCarrierKey(key: SqlValue | undefined): boolean {
+  return typeof key === 'string' && (key.startsWith('seal:') || key.startsWith('state:'));
+}
+
+function parseSyncStateJson(value: SqlValue | undefined): Record<string, unknown> | null {
+  if (typeof value !== 'string') return null;
+  const parsed: unknown = JSON.parse(value);
+  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)
+    : null;
+}
+
+/**
+ * Downgrade watermarks (`sealed`, `lastKeyNo`) are strictly monotonic across tabs: a stale tab's
+ * later `updated_at` (for example from `nextHlc`) must never clear `sealed` or lower `lastKeyNo`.
+ */
+function mergeSyncStateWatermarks(
+  mine: Row,
+  theirs: Row,
+  theirsWins: boolean,
+  valueJsonIndex: number,
+): readonly SqlValue[] {
+  const winner = theirsWins ? theirs : mine;
+  const mineJson = parseSyncStateJson(mine.values[valueJsonIndex]);
+  const theirsJson = parseSyncStateJson(theirs.values[valueJsonIndex]);
+  const winnerJson = theirsWins ? theirsJson : mineJson;
+  if (winnerJson === null) return winner.values;
+
+  const sealed = mineJson?.sealed === true || theirsJson?.sealed === true;
+  const mineKeyNo = typeof mineJson?.lastKeyNo === 'number' ? mineJson.lastKeyNo : 0;
+  const theirsKeyNo = typeof theirsJson?.lastKeyNo === 'number' ? theirsJson.lastKeyNo : 0;
+  const lastKeyNo = Math.max(mineKeyNo, theirsKeyNo);
+
+  const merged: Record<string, unknown> = { ...winnerJson };
+  if (sealed) merged.sealed = true;
+  if (lastKeyNo > 0) merged.lastKeyNo = lastKeyNo;
+
+  const next = [...winner.values];
+  next[valueJsonIndex] = JSON.stringify(merged);
+  return next;
 }
 
 /** Both tabs changed one row: the other tab's wins only when it is stamped later. */

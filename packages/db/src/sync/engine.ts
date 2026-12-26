@@ -1,6 +1,7 @@
 import { and, asc, eq } from 'drizzle-orm';
 import {
   adoptServerClock,
+  compareHlc,
   compareHlcOrder,
   keyParts,
   resetDecision,
@@ -27,7 +28,12 @@ import {
 } from '../schema.js';
 import { newestPendingEdit } from './account.js';
 import { applyPull, drainPending } from './apply.js';
-import { enqueueRecordUpsert, readSyncState, writeSyncState } from './local-state.js';
+import {
+  enqueueRecordUpsert,
+  readSyncState,
+  restampAheadEdits,
+  writeSyncState,
+} from './local-state.js';
 import {
   identityPayload,
   libraryEntryPayload,
@@ -277,21 +283,37 @@ export class SyncEngine {
     let pushed = 0;
     const rejected: { collection?: string; reason: string }[] = [];
     // Edits made while this pushes are newer, so they still count as unsent.
-    const triedHlc = newestPendingEdit(this.db, this.session.accountId);
+    let triedHlc = newestPendingEdit(this.db, this.session.accountId);
+    let restamped = false;
+    let verified = this.transport.verifyBeforePull !== true;
     // A bounded loop: each pass either drains rows or makes no progress and stops.
     for (let pass = 0; pass < 100; pass += 1) {
       const entries = readOutbox(this.db, this.session.accountId, this.pushChunkSize);
-      if (entries.length === 0) break;
+      if (entries.length === 0 && verified) break;
       const { input, index } = buildPushInput(entries);
-      if (input.length === 0) break;
+      if (input.length === 0 && verified) break;
       // oxlint-disable-next-line react-doctor/async-await-in-loop -- push then acknowledge, chunk by chunk
       const outcome = await this.transport.push({ records: input, generation });
       if (outcome.kind === 'generation-mismatch') {
         return { pushed, rejected, generationMismatch: outcome.generation };
       }
+      verified = true;
       const progressed = this.handlePushResult(index, outcome.result, now);
       pushed += progressed.pushed;
       rejected.push(...progressed.rejected);
+      const serverTimeMs = Date.parse(outcome.result.server_time);
+      // A sealed clock cannot be changed by the server, so edits it refuses as too far ahead
+      // get a corrected one here and go again, once.
+      if (
+        !restamped &&
+        Number.isFinite(serverTimeMs) &&
+        progressed.rejected.some(({ reason }) => reason === 'clock_ahead')
+      ) {
+        restamped = true;
+        restampAheadEdits(this.db, this.session.accountId, serverTimeMs, this.now());
+        triedHlc = newestPendingEdit(this.db, this.session.accountId);
+        continue;
+      }
       if (!progressed.progressed) break;
     }
     if (triedHlc !== null) writeSyncState(this.db, this.session.accountId, { triedHlc }, now);
@@ -395,6 +417,16 @@ export class SyncEngine {
     );
   }
 
+  /** An edit made after seeing a row must order after it, whichever clock was right. */
+  private adoptPulledClock(rows: readonly { readonly hlc: string }[], now: number): void {
+    const { clock } = readSyncState(this.db, this.session.accountId);
+    let newest = clock ?? '';
+    for (const { hlc } of rows) if (compareHlc(hlc, newest) > 0) newest = hlc;
+    if (newest !== (clock ?? '')) {
+      writeSyncState(this.db, this.session.accountId, { clock: newest }, now);
+    }
+  }
+
   private async pullAll(now: number): Promise<{ pulled: number; held: number }> {
     let pulled = 0;
     let held = 0;
@@ -404,13 +436,17 @@ export class SyncEngine {
       const page = await this.transport.pull({ cursor: state.cursor, limit: this.pullLimit });
       this.captureServerTime(page.server_time, now);
       if (page.records.length === 0 && page.setting_fields.length === 0) {
-        writeSyncState(this.db, this.session.accountId, { cursor: page.cursor }, now);
-        break;
+        if (page.cursor > state.cursor) {
+          writeSyncState(this.db, this.session.accountId, { cursor: page.cursor }, now);
+        }
+        if (!page.has_more || page.cursor <= state.cursor) break;
+        continue;
       }
       // oxlint-disable-next-line react-doctor/async-await-in-loop -- apply one page before the next
       const outcome = await applyPull(this.db, this.session, page, now);
       pulled += outcome.applied;
       held += outcome.held;
+      this.adoptPulledClock([...page.records, ...page.setting_fields], now);
       writeSyncState(this.db, this.session.accountId, { cursor: page.cursor }, now);
       if (!page.has_more) break;
       if (outcome.applied === 0 && outcome.held > 0) break; // nothing advances; retry next sync
@@ -496,8 +532,8 @@ export class SyncEngine {
       for (const record of page.records) {
         if (!record.deleted) keys.add(`${record.collection}\u0000${record.record_key}`);
       }
+      if (!page.has_more || page.cursor <= cursor) break;
       cursor = page.cursor;
-      if (!page.has_more) break;
     }
     return keys;
   }

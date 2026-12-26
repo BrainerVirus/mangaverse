@@ -31,7 +31,7 @@ export function createAuthVault(
     const path = join(directory, `auth-${key}.sealed`);
     if (action === 'clear') {
       await rm(path, { force: true });
-      return null;
+      return 'cleared';
     }
     if (
       !(await available()) ||

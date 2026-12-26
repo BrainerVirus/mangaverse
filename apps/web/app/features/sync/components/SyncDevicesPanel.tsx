@@ -11,13 +11,22 @@ import {
   type SessionInfo,
 } from '../actions.js';
 import type { SyncConfig } from '../config.js';
-import { formatLastSync } from '../format.js';
+import { formatLastSeenDay } from '../format.js';
 import { syncQueryKeys } from '../query-keys.js';
 
 export interface SyncDevicesPanelProps {
   readonly db: LocalDataHandle;
   readonly config: SyncConfig;
 }
+
+/** Product names, the same in every language. Anything else is not shown. */
+const PLATFORM_NAMES: Readonly<Record<string, string>> = {
+  ios: 'iOS',
+  android: 'Android',
+  windows: 'Windows',
+  macos: 'macOS',
+  linux: 'Linux',
+};
 
 function sessionName(session: SessionInfo, unnamed: string, thisDevice: string): string {
   if (session.label !== null && session.label.length > 0) return session.label;
@@ -167,11 +176,9 @@ function ShownSyncDevicesPanel({ db, config }: SyncDevicesPanelProps) {
                         : ''}
                     </span>
                     <span className="text-sm text-muted-foreground">
-                      {session.platform} ·{' '}
-                      {formatLastSync(session.lastSeenAt, undefined, {
-                        never: t({ id: 'sync.never', message: 'Never' }),
-                        justNow: t({ id: 'sync.justNow', message: 'Just now' }),
-                      })}{' '}
+                      {[PLATFORM_NAMES[session.platform], formatLastSeenDay(session.lastSeenAt)]
+                        .filter(Boolean)
+                        .join(' · ')}{' '}
                       ·{' '}
                       {session.status === 'active'
                         ? t({ id: 'sync.devices.active', message: `Active` })

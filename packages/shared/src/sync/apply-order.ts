@@ -28,7 +28,8 @@ const COLLECTION_RANK: Readonly<Record<SyncCollection, number>> = {
 };
 
 export function collectionRank(collection: SyncCollection): number {
-  return COLLECTION_RANK[collection];
+  // A newer app may sync a collection this one does not know. It goes last and is held.
+  return COLLECTION_RANK[collection] ?? 100;
 }
 
 export interface OrderedRecord {

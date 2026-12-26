@@ -1,14 +1,19 @@
-import { eq } from 'drizzle-orm';
+import { and, asc, eq, max } from 'drizzle-orm';
 import {
   advanceHlc,
   appSettingSyncPolicy,
   calibratedNowMs,
+  compareHlc,
+  encodeHlc,
+  HLC_MAX_AHEAD_MS,
+  parseHlc,
   providerSettingSyncPolicy,
   type SyncCollection,
   type SyncPerFieldCollection,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
-import { syncOutbox, syncState } from '../schema.js';
+import { syncAcked, syncOutbox, syncSettingState, syncState } from '../schema.js';
+import { withTransaction } from '../transactions.js';
 import type { SyncSession, SyncStateRow } from './types.js';
 
 /** The key that holds the signed-in account/device; absent when sync is not configured. */
@@ -16,6 +21,19 @@ const SESSION_KEY = 'account';
 
 function stateKey(accountId: string): string {
   return `state:${accountId}`;
+}
+
+/**
+ * Downgrade-protection watermarks (`sealed`, `lastKeyNo`) live in their own row so high-frequency
+ * `nextHlc` writes to `state:<account>` on a stale tab cannot overwrite them in snapshot merges.
+ */
+function watermarkKey(accountId: string): string {
+  return `seal:${accountId}`;
+}
+
+interface SealWatermark {
+  readonly sealed?: boolean;
+  readonly lastKeyNo?: number;
 }
 
 function nowIso(now: number): string {
@@ -57,8 +75,47 @@ const EMPTY_STATE: SyncStateRow = {
   lastSyncedAt: null,
 };
 
+function mergeWatermark(
+  base: SealWatermark | undefined,
+  watermark: SealWatermark | undefined,
+): SealWatermark {
+  const sealed = base?.sealed === true || watermark?.sealed === true;
+  const lastKeyNo = Math.max(base?.lastKeyNo ?? 0, watermark?.lastKeyNo ?? 0);
+  return {
+    ...(sealed ? { sealed: true } : {}),
+    ...(lastKeyNo > 0 ? { lastKeyNo } : {}),
+  };
+}
+
+function stripWatermark(state: SyncStateRow): SyncStateRow {
+  const { sealed: _sealed, lastKeyNo: _lastKeyNo, ...rest } = state;
+  return rest;
+}
+
+function watermarkEquals(left: SealWatermark | undefined, right: SealWatermark): boolean {
+  return (left?.sealed === true) === (right.sealed === true) && left?.lastKeyNo === right.lastKeyNo;
+}
+
+function persistWatermark(
+  db: AppDrizzleDb,
+  accountId: string,
+  watermark: SealWatermark,
+  stored: SealWatermark | undefined,
+  now: number,
+): void {
+  if (
+    (watermark.sealed === true || watermark.lastKeyNo !== undefined) &&
+    !watermarkEquals(stored, watermark)
+  ) {
+    writeValue(db, watermarkKey(accountId), watermark, now);
+  }
+}
+
 export function readSyncState(db: AppDrizzleDb, accountId: string): SyncStateRow {
-  return readValue<SyncStateRow>(db, stateKey(accountId)) ?? EMPTY_STATE;
+  const base = readValue<SyncStateRow>(db, stateKey(accountId)) ?? EMPTY_STATE;
+  const watermark = mergeWatermark(base, readValue<SealWatermark>(db, watermarkKey(accountId)));
+  if (watermark.sealed !== true && watermark.lastKeyNo === undefined) return base;
+  return { ...base, ...watermark };
 }
 
 export function writeSyncState(
@@ -67,9 +124,28 @@ export function writeSyncState(
   patch: Partial<SyncStateRow>,
   now = Date.now(),
 ): SyncStateRow {
-  const next: SyncStateRow = { ...readSyncState(db, accountId), ...patch };
-  writeValue(db, stateKey(accountId), next, now);
-  return next;
+  const base = readValue<SyncStateRow>(db, stateKey(accountId)) ?? EMPTY_STATE;
+  const stored = readValue<SealWatermark>(db, watermarkKey(accountId));
+  const watermark = mergeWatermark(mergeWatermark(base, stored), patch);
+  persistWatermark(db, accountId, watermark, stored, now);
+  const { sealed: _ps, lastKeyNo: _pk, ...statePatch } = patch;
+  const nextBase: SyncStateRow = { ...stripWatermark(base), ...statePatch };
+  writeValue(db, stateKey(accountId), nextBase, now);
+  return { ...nextBase, ...watermark };
+}
+
+/**
+ * Clears one account's sync bookkeeping (cursor, clock, device names, last sync time) while
+ * keeping the downgrade-protection watermarks (`sealed` and `lastKeyNo`), so removing local
+ * data never lets a server downgrade an encrypted account back to the readable store.
+ */
+export function resetSyncState(db: AppDrizzleDb, accountId: string, now = Date.now()): void {
+  const key = stateKey(accountId);
+  const previous = readValue<SyncStateRow>(db, key);
+  const stored = readValue<SealWatermark>(db, watermarkKey(accountId));
+  const migrated = mergeWatermark(previous, stored);
+  persistWatermark(db, accountId, migrated, stored, now);
+  db.delete(syncState).where(eq(syncState.key, key)).run();
 }
 
 /**
@@ -89,11 +165,85 @@ export function nextHlc(
   accountId: string,
   now = Date.now(),
 ): { readonly hlc: string; readonly state: SyncStateRow } {
-  const state = readSyncState(db, accountId);
-  const clock = advanceHlc(state.clock, calibratedNowMs(now, state.serverOffsetMs));
-  const next: SyncStateRow = { ...state, clock: clock.hlc };
-  writeValue(db, stateKey(accountId), next, now);
-  return { hlc: clock.hlc, state: next };
+  const base = readValue<SyncStateRow>(db, stateKey(accountId)) ?? EMPTY_STATE;
+  const stored = readValue<SealWatermark>(db, watermarkKey(accountId));
+  const watermark = mergeWatermark(base, stored);
+  persistWatermark(db, accountId, watermark, stored, now);
+  const clock = advanceHlc(base.clock, calibratedNowMs(now, base.serverOffsetMs));
+  const nextBase = { ...stripWatermark(base), clock: clock.hlc };
+  writeValue(db, stateKey(accountId), nextBase, now);
+  return { hlc: clock.hlc, state: { ...nextBase, ...watermark } };
+}
+
+/**
+ * Corrects the edits of a device whose clock is too far ahead, by what it is ahead now. An edit
+ * still orders after the version it changed, and the device clock comes back too, though never
+ * below a clock this device has already seen accepted.
+ */
+export function restampAheadEdits(
+  db: AppDrizzleDb,
+  accountId: string,
+  serverTimeMs: number,
+  localNowMs: number,
+): void {
+  const aheadMs = Math.max(0, localNowMs - serverTimeMs);
+  withTransaction(db, (tx) => {
+    const seen = [syncAcked, syncSettingState].map(
+      (table) =>
+        tx
+          .select({ hlc: max(table.hlc) })
+          .from(table)
+          .where(eq(table.accountId, accountId))
+          .get()?.hlc ?? '',
+    );
+    let clock = [encodeHlc(serverTimeMs, 0), ...seen].reduce(later);
+    const edits = tx
+      .select()
+      .from(syncOutbox)
+      .where(eq(syncOutbox.accountId, accountId))
+      .orderBy(asc(syncOutbox.hlc))
+      .all();
+    for (const edit of edits) {
+      const { wallMs, counter } = parseHlc(edit.hlc) ?? { wallMs: 0, counter: 0 };
+      let { hlc } = edit;
+      if (wallMs > serverTimeMs + HLC_MAX_AHEAD_MS) {
+        const corrected = Math.min(wallMs - aheadMs, serverTimeMs);
+        const base = knownClock(tx, accountId, edit);
+        hlc = encodeHlc(corrected, counter);
+        if (compareHlc(hlc, base) <= 0) hlc = advanceHlc(base, corrected).hlc;
+        tx.update(syncOutbox).set({ hlc }).where(eq(syncOutbox.id, edit.id)).run();
+      }
+      clock = later(clock, hlc);
+    }
+    writeSyncState(tx, accountId, { clock }, localNowMs);
+  });
+}
+
+function later(left: string, right: string): string {
+  return compareHlc(left, right) >= 0 ? left : right;
+}
+
+/** The clock of the version this device last sent or applied, or '' for a new record. */
+function knownClock(
+  db: AppDrizzleDb,
+  accountId: string,
+  edit: { readonly collection: string; readonly recordKey: string; readonly field: string | null },
+): string {
+  const table = (edit.field ?? '') === '' ? syncAcked : syncSettingState;
+  return (
+    db
+      .select({ hlc: table.hlc })
+      .from(table)
+      .where(
+        and(
+          eq(table.accountId, accountId),
+          eq(table.collection, edit.collection),
+          eq(table.recordKey, edit.recordKey),
+          eq(table.field, edit.field ?? ''),
+        ),
+      )
+      .get()?.hlc ?? ''
+  );
 }
 
 function enqueue(
