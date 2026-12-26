@@ -24,36 +24,9 @@ import {
   computeWheelWindow,
   wheelIndexAtScrollTop,
   wheelKeyboardTarget,
+  wheelScrollReducer,
   type WheelDragSample,
 } from './chapter-wheel-math.js';
-
-interface WheelScrollState {
-  readonly top: number;
-  readonly keyTarget: number | null;
-}
-
-type WheelScrollEvent =
-  | { readonly type: 'scroll'; readonly top: number }
-  | { readonly type: 'key'; readonly target: number; readonly instant: boolean }
-  | { readonly type: 'user' };
-
-function wheelScrollReducer(state: WheelScrollState, event: WheelScrollEvent): WheelScrollState {
-  if (event.type === 'user') {
-    return state.keyTarget === null ? state : { top: state.top, keyTarget: null };
-  }
-  if (event.type === 'key') {
-    return {
-      top: event.instant ? event.target * WHEEL_SLOT_HEIGHT : state.top,
-      keyTarget: event.target,
-    };
-  }
-  const reachedTarget =
-    state.keyTarget !== null && Math.abs(event.top - state.keyTarget * WHEEL_SLOT_HEIGHT) < 2;
-  return {
-    top: event.top,
-    keyTarget: reachedTarget ? null : state.keyTarget,
-  };
-}
 
 function scrollWheelTo(node: HTMLDivElement, top: number, instant: boolean) {
   if (typeof node.scrollTo === 'function') {
@@ -103,7 +76,6 @@ function useWheelDrag(
     onPointerDown(event: PointerEvent<HTMLDivElement>) {
       suppressClick.current = false;
       if (event.pointerType !== 'mouse' || event.button !== 0) return;
-      onCancelKeyboardTarget();
       event.currentTarget.focus({ preventScroll: true });
       drag.current = {
         id: event.pointerId,
@@ -120,6 +92,7 @@ function useWheelDrag(
       // Capture only after threshold travel so normal clicks reach their chapter option directly.
       if (!node.hasPointerCapture(event.pointerId)) {
         if (Math.abs(delta) < WHEEL_DRAG_THRESHOLD_PX) return;
+        onCancelKeyboardTarget();
         node.setPointerCapture(event.pointerId);
         node.dataset.dragging = 'true';
         suppressClick.current = true;
@@ -182,6 +155,7 @@ export function ChapterWheel({
   const [scrollState, dispatchScroll] = useStateReducer(wheelScrollReducer, () => ({
     top: initial * WHEEL_SLOT_HEIGHT,
     keyTarget: null,
+    targetOriginTop: null,
   }));
   const { top, keyTarget } = scrollState;
 
@@ -193,14 +167,30 @@ export function ChapterWheel({
   );
 
   const { active: windowActive, virtual, start, end, totalHeight } = computeWheelWindow(top, count);
-  const active = keyTarget ?? windowActive;
+  const active =
+    keyTarget !== null && keyTarget >= start && keyTarget < end ? keyTarget : windowActive;
   const activeChapter = chapters[active];
   const activeIsCurrent = activeChapter?.id === current;
+
+  const scrollToIndex = (node: HTMLDivElement, target: number) => {
+    const targetTop = target * WHEEL_SLOT_HEIGHT;
+    const alreadyAtTarget = Math.abs(node.scrollTop - targetTop) < 2;
+    const instant =
+      alreadyAtTarget ||
+      reduced ||
+      typeof node.scrollTo !== 'function' ||
+      Math.abs(target - windowActive) > WHEEL_OVERSCAN;
+    window.clearTimeout(settleTimerRef.current);
+    dispatchScroll({ type: 'target', target, instant, fromTop: node.scrollTop });
+    scrollWheelTo(node, targetTop, instant);
+  };
 
   const scheduleFallbackSettle = (node: HTMLDivElement) => {
     window.clearTimeout(settleTimerRef.current);
     settleTimerRef.current = window.setTimeout(() => {
       if (touchingRef.current || node.dataset.dragging === 'true') return;
+      dispatchScroll({ type: 'settle', top: node.scrollTop });
+      if (!virtual) return;
       const targetTop = wheelIndexAtScrollTop(node.scrollTop, count) * WHEEL_SLOT_HEIGHT;
       if (Math.abs(node.scrollTop - targetTop) > 0.5) {
         scrollWheelTo(node, targetTop, reduced);
@@ -208,8 +198,9 @@ export function ChapterWheel({
     }, 150);
   };
 
-  // Place the open chapter in the center band on mount, and snap virtualized lists once momentum
-  // ends (mandatory snap on virtual rows would cap a fast native flick at the overscan edge).
+  // Place the open chapter in the center band on mount, reconcile programmatic scroll targets on
+  // scrollend, and snap virtualized lists once momentum ends (mandatory snap on virtual rows would
+  // cap a fast native flick at the overscan edge).
   useLayoutEffect(() => {
     const node = viewport.current;
     if (node === null) return undefined;
@@ -217,9 +208,10 @@ export function ChapterWheel({
       placedRef.current = true;
       node.scrollTop = initial * WHEEL_SLOT_HEIGHT;
     }
-    if (!virtual) return undefined;
     const settle = () => {
       if (touchingRef.current || node.dataset.dragging === 'true') return;
+      dispatchScroll({ type: 'settle', top: node.scrollTop });
+      if (!virtual) return;
       const targetTop = wheelIndexAtScrollTop(node.scrollTop, count) * WHEEL_SLOT_HEIGHT;
       if (Math.abs(node.scrollTop - targetTop) > 0.5) {
         scrollWheelTo(node, targetTop, reduced);
@@ -230,7 +222,7 @@ export function ChapterWheel({
       node.removeEventListener('scrollend', settle);
       window.clearTimeout(settleTimerRef.current);
     };
-  }, [count, initial, reduced, virtual]);
+  }, [count, dispatchScroll, initial, reduced, virtual]);
 
   const handleTouchStart = () => {
     touchingRef.current = true;
@@ -260,7 +252,7 @@ export function ChapterWheel({
           role="listbox"
           tabIndex={0}
           aria-label={t({ id: 'chapters.title', message: 'Chapters' })}
-          aria-activedescendant={`${id}-${active}`}
+          aria-activedescendant={count > 0 ? `${id}-${active}` : undefined}
           data-chapter-wheel=""
           className={cn(
             'relative cursor-grab overflow-y-auto overscroll-contain rounded-control outline-none select-none data-dragging:cursor-grabbing data-dragging:snap-none',
@@ -276,7 +268,7 @@ export function ChapterWheel({
           onScroll={(event) => {
             const node = event.currentTarget;
             dispatchScroll({ type: 'scroll', top: node.scrollTop });
-            if (virtual && !('onscrollend' in node)) {
+            if ((virtual || keyTarget !== null) && !('onscrollend' in node)) {
               scheduleFallbackSettle(node);
             }
           }}
@@ -293,12 +285,8 @@ export function ChapterWheel({
             if (target === undefined) return;
             event.preventDefault();
             event.stopPropagation();
-            const instant =
-              reduced ||
-              typeof node.scrollTo !== 'function' ||
-              Math.abs(target - windowActive) > WHEEL_OVERSCAN;
-            dispatchScroll({ type: 'key', target, instant });
-            scrollWheelTo(node, target * WHEEL_SLOT_HEIGHT, instant);
+            if (target === active) return;
+            scrollToIndex(node, target);
           }}
         >
           <div className="relative" style={{ height: totalHeight }}>
@@ -334,7 +322,14 @@ export function ChapterWheel({
                   aria-setsize={count}
                   data-chapter-read={isRead ? 'true' : 'false'}
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => onOpenChapter(chapter.id)}
+                  onClick={() => {
+                    if (index === active) {
+                      onOpenChapter(chapter.id);
+                      return;
+                    }
+                    const node = viewport.current;
+                    if (node !== null) scrollToIndex(node, index);
+                  }}
                   className="absolute inset-x-0 flex cursor-pointer snap-center items-center rounded-control px-3 hover:bg-stage-tile"
                   style={{ top: index * WHEEL_SLOT_HEIGHT, height: WHEEL_SLOT_HEIGHT }}
                 >

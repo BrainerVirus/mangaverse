@@ -8,6 +8,7 @@ import {
   computeWheelRowProjection,
   computeWheelWindow,
   wheelKeyboardTarget,
+  wheelScrollReducer,
 } from './chapter-wheel-math.js';
 
 describe('chapter-wheel-math', () => {
@@ -112,5 +113,63 @@ describe('chapter-wheel-math', () => {
     expect(wheelKeyboardTarget('Home', 25, 50)).toBe(0);
     expect(wheelKeyboardTarget('End', 25, 50)).toBe(49);
     expect(wheelKeyboardTarget('Tab', 25, 50)).toBeUndefined();
+  });
+
+  it('Given wheel scroll state transitions, When instant, smooth, divergent, or settle events arrive, Then keyTarget never sticks', () => {
+    const start = { top: 0, keyTarget: null, targetOriginTop: null };
+
+    // Instant jump updates top directly and leaves keyTarget cleared.
+    const jumped = wheelScrollReducer(start, {
+      type: 'target',
+      target: 19,
+      instant: true,
+      fromTop: 0,
+    });
+    expect(jumped).toEqual({
+      top: 19 * WHEEL_SLOT_HEIGHT,
+      keyTarget: null,
+      targetOriginTop: null,
+    });
+
+    // Smooth target keeps keyTarget during intermediate frames and clears on arrival.
+    const smooth = wheelScrollReducer(start, {
+      type: 'target',
+      target: 4,
+      instant: false,
+      fromTop: 0,
+    });
+    expect(smooth.keyTarget).toBe(4);
+    const mid = wheelScrollReducer(smooth, { type: 'scroll', top: 2 * WHEEL_SLOT_HEIGHT });
+    expect(mid.keyTarget).toBe(4);
+    expect(mid.top).toBe(2 * WHEEL_SLOT_HEIGHT);
+
+    const arrived = wheelScrollReducer(mid, { type: 'scroll', top: 4 * WHEEL_SLOT_HEIGHT - 1 });
+    expect(arrived).toEqual({
+      top: 4 * WHEEL_SLOT_HEIGHT - 1,
+      keyTarget: null,
+      targetOriginTop: null,
+    });
+
+    // Divergent scroll outside the smooth travel corridor clears keyTarget immediately.
+    const diverged = wheelScrollReducer(mid, { type: 'scroll', top: 12 * WHEEL_SLOT_HEIGHT });
+    expect(diverged).toEqual({
+      top: 12 * WHEEL_SLOT_HEIGHT,
+      keyTarget: null,
+      targetOriginTop: null,
+    });
+
+    // Settle and user input reconcile any remaining in-flight target.
+    const settled = wheelScrollReducer(mid, { type: 'settle', top: 3 * WHEEL_SLOT_HEIGHT });
+    expect(settled).toEqual({
+      top: 3 * WHEEL_SLOT_HEIGHT,
+      keyTarget: null,
+      targetOriginTop: null,
+    });
+    const canceled = wheelScrollReducer(mid, { type: 'user' });
+    expect(canceled).toEqual({
+      top: 2 * WHEEL_SLOT_HEIGHT,
+      keyTarget: null,
+      targetOriginTop: null,
+    });
   });
 });

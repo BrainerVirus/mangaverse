@@ -28,6 +28,77 @@ export interface WheelDragSample {
   readonly t: number;
 }
 
+export interface WheelScrollState {
+  readonly top: number;
+  readonly keyTarget: number | null;
+  readonly targetOriginTop: number | null;
+}
+
+export type WheelScrollEvent =
+  | { readonly type: 'scroll'; readonly top: number }
+  | {
+      readonly type: 'target';
+      readonly target: number;
+      readonly instant: boolean;
+      readonly fromTop: number;
+    }
+  | { readonly type: 'settle'; readonly top: number }
+  | { readonly type: 'user' };
+
+/**
+ * Tracks the wheel's scroll offset alongside any in-flight programmatic smooth scroll target
+ * (from keyboard stepping or tapping a non-centered row). Instant moves, arrival within 2px,
+ * scroll settlement, explicit user input, or a divergent scroll all clear `keyTarget` so active
+ * selection, `aria-activedescendant`, and the confirm button never desync.
+ */
+export function wheelScrollReducer(
+  state: WheelScrollState,
+  event: WheelScrollEvent,
+  slotHeight: number = WHEEL_SLOT_HEIGHT,
+): WheelScrollState {
+  if (event.type === 'user') {
+    return state.keyTarget === null
+      ? state
+      : { top: state.top, keyTarget: null, targetOriginTop: null };
+  }
+  if (event.type === 'settle') {
+    if (state.keyTarget === null && state.top === event.top) return state;
+    return { top: event.top, keyTarget: null, targetOriginTop: null };
+  }
+  if (event.type === 'target') {
+    const targetTop = event.target * slotHeight;
+    if (event.instant) {
+      if (state.keyTarget === null && state.top === targetTop) return state;
+      return { top: targetTop, keyTarget: null, targetOriginTop: null };
+    }
+    return {
+      top: state.top,
+      keyTarget: event.target,
+      targetOriginTop: event.fromTop,
+    };
+  }
+  if (state.keyTarget === null) {
+    return state.top === event.top ? state : { ...state, top: event.top };
+  }
+  const targetTop = state.keyTarget * slotHeight;
+  const reachedTarget = Math.abs(event.top - targetTop) < 2;
+  if (reachedTarget) {
+    return { top: event.top, keyTarget: null, targetOriginTop: null };
+  }
+  const originTop = state.targetOriginTop ?? state.top;
+  const tolerance = slotHeight / 2;
+  const minTop = Math.min(originTop, targetTop) - tolerance;
+  const maxTop = Math.max(originTop, targetTop) + tolerance;
+  if (event.top < minTop || event.top > maxTop) {
+    return { top: event.top, keyTarget: null, targetOriginTop: null };
+  }
+  return {
+    top: event.top,
+    keyTarget: state.keyTarget,
+    targetOriginTop: state.targetOriginTop,
+  };
+}
+
 export interface WheelWindow {
   readonly active: number;
   readonly virtual: boolean;

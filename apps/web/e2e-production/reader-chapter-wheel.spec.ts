@@ -142,6 +142,18 @@ test.describe('phone chapter wheel', () => {
       await expect(doneButton).toBeInViewport();
       await page.screenshot({ path: testInfo.outputPath('phone-chapter-wheel.png') });
 
+      // Tapping a non-centered row centers it without immediately navigating away.
+      const nextOption = wheel.locator('[aria-posinset="13"]');
+      await nextOption.click();
+      await expect(sheet).toBeVisible();
+      await expect(page).toHaveURL(/wheel-ch-12(?:$|\?)/);
+      await expect(nextOption).toHaveAttribute('aria-selected', 'true');
+      const nextId = await nextOption.getAttribute('id');
+      expect(nextId).toBeTruthy();
+      await expect(wheel).toHaveAttribute('aria-activedescendant', nextId!);
+      await expect(sheet.getByRole('button', { name: /Open .*Arc 13/ })).toBeVisible();
+      await expect.poll(async () => wheel.evaluate((el) => Math.round(el.scrollTop / 48))).toBe(12);
+
       // Scroll the drum to chapter 25 and open it through the primary action button.
       await wheel.evaluate((el) => {
         el.scrollTop = 24 * 48;
@@ -228,5 +240,64 @@ test.describe('desktop chapter wheel', () => {
 
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(/wheel-ch-1(?:$|\?)/);
+  });
+
+  test('Given a chapter wheel, When tapping non-centered vs centered rows and pressing boundary keys, Then centering, opening and ARIA stay in sync', async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    await openReaderAtChapter(page, 12);
+    const sheet = await openChapterSheet(page);
+    const wheel = sheet.getByRole('listbox', { name: 'Chapters' });
+    await expect(wheel).toBeVisible();
+
+    const assertActiveMatchesMounted = async (expectedChapter: number) => {
+      const selected = wheel.locator('[aria-selected="true"]');
+      await expect(selected).toHaveAttribute('aria-posinset', String(expectedChapter));
+      const selectedId = await selected.getAttribute('id');
+      expect(selectedId).toBeTruthy();
+      await expect(wheel).toHaveAttribute('aria-activedescendant', selectedId!);
+      await expect(
+        sheet.getByRole('button', { name: new RegExp(`Open .*Arc ${expectedChapter}`) }),
+      ).toBeVisible();
+    };
+
+    // Clicking a non-centered row scrolls it into center without opening immediately.
+    const row13 = wheel.locator('[aria-posinset="13"]');
+    await row13.click();
+    await expect(sheet).toBeVisible();
+    await expect(page).toHaveURL(/wheel-ch-12(?:$|\?)/);
+    await assertActiveMatchesMounted(13);
+    await expect.poll(async () => wheel.evaluate((el) => Math.round(el.scrollTop / 48))).toBe(12);
+
+    // Keyboard boundary moves at first chapter (Home + ArrowUp/PageUp/Home) never pin selection.
+    await wheel.focus();
+    await page.keyboard.press('Home');
+    await assertActiveMatchesMounted(1);
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('PageUp');
+    await page.keyboard.press('Home');
+    await assertActiveMatchesMounted(1);
+    await page.keyboard.press('ArrowDown');
+    await assertActiveMatchesMounted(2);
+
+    // Keyboard jump to last chapter (End) + boundary keys leave subsequent scroll responsive.
+    await page.keyboard.press('End');
+    await assertActiveMatchesMounted(CHAPTER_COUNT);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('PageDown');
+    await page.keyboard.press('End');
+    await assertActiveMatchesMounted(CHAPTER_COUNT);
+
+    await wheel.evaluate((el) => {
+      el.scrollTop = 19 * 48;
+    });
+    await assertActiveMatchesMounted(20);
+
+    // Clicking the now-centered row opens that chapter.
+    await wheel.locator('[aria-posinset="20"]').click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/wheel-ch-20(?:$|\?)/);
   });
 });

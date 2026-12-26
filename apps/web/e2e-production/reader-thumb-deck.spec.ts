@@ -185,7 +185,10 @@ test.describe('phone reader', () => {
     await expect(opener).toBeFocused();
 
     await opener.click();
-    await chapters.filter({ hasText: 'EN 2' }).click();
+    const enTwo = chapters.filter({ hasText: 'EN 2' });
+    await enTwo.click();
+    await expect(enTwo).toHaveAttribute('aria-selected', 'true');
+    await sheet.getByRole('button', { name: /Abrir .*EN 2/ }).click();
     await expect(page).toHaveURL(/en-chapter-2/);
     await expect(count(page)).toHaveText('1 / 37', { timeout: 30_000 });
     if (!(await toolbar(page).isVisible())) await tap(page, 0.5, 0.45);
