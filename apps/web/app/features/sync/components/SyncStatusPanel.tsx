@@ -10,6 +10,7 @@ import {
 } from '@app/design-system';
 import type { SyncOverview } from '../status.js';
 import { formatLastSync } from '../format.js';
+import { hasDesktopBridge } from '../../diagnostics/create-app-platform-adapter.js';
 
 export interface SyncStatusPanelProps {
   readonly overview: SyncOverview;
@@ -17,6 +18,8 @@ export interface SyncStatusPanelProps {
   readonly syncFailed: boolean;
   readonly isSyncing: boolean;
   readonly isUploadingAgain: boolean;
+  /** Explanatory sync notices are desktop-only; on web an account and syncing are assumed. */
+  readonly isDesktop?: boolean;
   onSyncNow: () => void;
   onSignOut: () => void;
   onDelete: () => void;
@@ -39,6 +42,7 @@ function LocalizedSyncStatusPanel({
   syncFailed,
   isSyncing,
   isUploadingAgain,
+  isDesktop = hasDesktopBridge(),
   onSyncNow,
   onSignOut,
   onDelete,
@@ -105,7 +109,7 @@ function LocalizedSyncStatusPanel({
         </Alert>
       ) : null}
 
-      {!overview.uploadLocalData ? (
+      {isDesktop && !overview.uploadLocalData ? (
         <p className="type-body text-muted-foreground">
           {t({
             id: 'sync.local',
@@ -114,12 +118,19 @@ function LocalizedSyncStatusPanel({
         </p>
       ) : null}
 
-      <p className="type-body text-muted-foreground">
-        {t({
-          id: 'sync.privacy',
-          message: `Page images and reading history stay on this device. The project owner can read what syncs.`,
-        })}
-      </p>
+      {isDesktop ? (
+        <p className="type-body text-muted-foreground">
+          {overview.encrypted
+            ? t({
+                id: 'sync.privacy.encrypted',
+                message: `Page images and reading history stay on this device. What syncs is encrypted and can only be read on your devices.`,
+              })
+            : t({
+                id: 'sync.privacy',
+                message: `Page images and reading history stay on this device. The project owner can read what syncs.`,
+              })}
+        </p>
+      ) : null}
 
       {syncMessage !== null ? (
         <p

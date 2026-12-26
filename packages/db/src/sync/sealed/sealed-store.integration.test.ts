@@ -17,6 +17,13 @@ import {
   openKeySlot,
   sealKeySlot,
 } from './account-key.js';
+import { createSqlJsHarness } from '../../testing/sqljs-harness.js';
+import { listLibraryCategories } from '../../repositories/library.js';
+import { initializeAuth } from '../account.js';
+import { createSyncEngine } from '../engine.js';
+import { enqueueRecordUpsert, readSyncState, setSyncSession } from '../local-state.js';
+import { openAccountKey, openAccountStore, setUpAccountKey } from './encrypted-account.js';
+import { textKeyStore } from './key-store.js';
 import type { Bytes } from './primitives.js';
 import { createRecoveryCode, readRecoveryCode } from './recovery-code.js';
 import {
@@ -91,7 +98,8 @@ async function signedIn() {
     }
     return body as SyncRpc[Name]['returns'];
   }
-  return { accountId, rpc };
+  const { restUrl, anonKey } = stack;
+  return { accountId, rpc, config: { restUrl, anonKey, accessToken: `${unsigned}.${signature}` } };
 }
 
 function toWire(row: SealedRow): SealedRowWire {
@@ -217,5 +225,116 @@ describe.skipIf(!enabled)('the encrypted store on the local stack', () => {
     const retried = await push(Date.parse(ahead.server_time));
     expect(retried.accepted).toHaveLength(1);
     await expect(rpc('delete_my_data', {})).rejects.toThrow('400 SG005');
+  }, 30_000);
+
+  it('syncs two devices through the engine, names included', async () => {
+    const { accountId, config } = await signedIn();
+    const device = async () => {
+      const { db } = await createSqlJsHarness();
+      const keys = new Map<string, string>();
+      const store = {
+        read: async (id: string) => keys.get(id) ?? null,
+        save: async (id: string, text: string) => Boolean(keys.set(id, text)),
+        clear: async (id: string) => void keys.delete(id),
+      };
+      await initializeAuth(db, {
+        kind: 'desktop',
+        keys: textKeyStore(store),
+        read: async () => null,
+        save: async () => true,
+        clear: async () => undefined,
+      });
+      const session = { accountId, deviceId: crypto.randomUUID(), expectedGeneration: 0 };
+      setSyncSession(db, session);
+      const sync = async (label: string, now = Date.now()) => {
+        const opened = await openAccountStore(db, config, accountId, now);
+        if (opened.kind !== 'open') return opened.kind;
+        const { transport } = opened;
+        const engine = createSyncEngine({ db, transport, session, now: () => now });
+        const result = await engine.syncNow();
+        await opened.shareDeviceName?.(session, { label, platform: 'macos' });
+        return result;
+      };
+      return { db, session, sync };
+    };
+
+    const phone = await device();
+    const made = await setUpAccountKey(phone.db, config, accountId, Date.now());
+    if (made.kind !== 'ready') throw new Error(made.kind);
+    // Two days ahead: the server refuses the first try.
+    const ahead = Date.now() + 2 * 86_400_000;
+    const shelf = { id: 'shelf', name: 'Shelf', sortOrder: 0 };
+    enqueueRecordUpsert(phone.db, 'categories', 'shelf', shelf, ahead);
+    expect(await phone.sync('Pocket', ahead)).toMatchObject({ pushed: 1 });
+
+    const laptop = await device();
+    expect(await laptop.sync('Desk')).toBe('key-needed');
+    const opened = await openAccountKey(
+      laptop.db,
+      config,
+      accountId,
+      made.recoveryCode,
+      Date.now(),
+    );
+    expect(opened).toEqual({ kind: 'opened' });
+    expect(await laptop.sync('Desk')).toMatchObject({ rejected: [] });
+    expect((await listLibraryCategories(laptop.db)).map(({ name }) => name)).toEqual(['Shelf']);
+    expect(readSyncState(laptop.db, accountId).deviceNames).toMatchObject({
+      [phone.session.deviceId]: { label: 'Pocket', platform: 'macos' },
+    });
+  });
+
+  it('refuses SG007 downgrade and still deletes a keyed, not-yet-moved account on the real stack', async () => {
+    const person = await signedIn();
+    const { accountId, rpc, config } = person;
+    // Seed one readable row before creating the key, so finish_sealing(0) returns SG007.
+    await rpc('push', {
+      p_records: [
+        {
+          collection: 'categories',
+          record_key: 'legacy',
+          hlc: encodeHlc(Date.now(), 0),
+          device_id: crypto.randomUUID(),
+          deleted: false,
+          payload: { id: 'legacy', name: 'Legacy', sortOrder: 0 },
+        },
+      ],
+      p_generation: 0,
+    });
+
+    const { db } = await createSqlJsHarness();
+    const keys = new Map<string, string>();
+    await initializeAuth(db, {
+      kind: 'desktop',
+      keys: textKeyStore({
+        read: async (id) => keys.get(id) ?? null,
+        save: async (id, text) => Boolean(keys.set(id, text)),
+        clear: async (id) => void keys.delete(id),
+      }),
+      read: async () => null,
+      save: async () => true,
+      clear: async () => undefined,
+    });
+    const session = { accountId, deviceId: crypto.randomUUID(), expectedGeneration: 0 };
+    setSyncSession(db, session);
+    const made = await setUpAccountKey(db, config, accountId, Date.now());
+    if (made.kind !== 'ready') throw new Error(made.kind);
+
+    await expect(openAccountStore(db, config, accountId, Date.now())).rejects.toThrow(
+      /must be moved/,
+    );
+    const forDelete = await openAccountStore(db, config, accountId, Date.now(), {
+      forDelete: true,
+    });
+    if (forDelete.kind !== 'open') throw new Error(forDelete.kind);
+    const generation = await createSyncEngine({
+      db,
+      transport: forDelete.transport,
+      session,
+    }).deleteMyData();
+    expect(generation).toBe(1);
+    const state = await rpc('key_state', {});
+    expect(state.key_no).toBeNull();
+    expect(state.last_key_no).toBe(1);
   }, 30_000);
 });

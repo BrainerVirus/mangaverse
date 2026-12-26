@@ -14879,7 +14879,6 @@ msgid "sync.devices.unnamed"
 msgstr "Unbenanntes Gerät"
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
@@ -14907,7 +14906,6 @@ msgid "sync.local"
 msgstr "Die vorhandene Bibliothek dieses Geräts wurde aus dem Konto ausgeschlossen. Während der Anmeldung vorgenommene Änderungen werden weiterhin synchronisiert."
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -14943,6 +14941,17 @@ msgstr "ein anderes Konto"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "Diese Zeilen werden zu {email} hinzugefügt."
+
+msgid "sync.cleanupFailed"
+msgstr "Die Abmeldung konnte nicht abgeschlossen werden. Auf diesem Gerät ist möglicherweise noch ein Synchronisierungsschlüssel gespeichert."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "Das Löschen der Synchronisierungsdaten konnte nicht abgeschlossen werden. Auf diesem Gerät ist möglicherweise noch ein Synchronisierungsschlüssel gespeichert."
+
 msgid "sync.preview.body"
 msgstr "Diese Zeilen werden zu {email} hinzugefügt. Seitenbilder und Leseverlauf bleiben auf diesem Gerät. Der Projekteigentümer kann lesen, was synchronisiert wird."
 
@@ -15000,6 +15009,11 @@ msgstr "Bibliothek hochladen"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy"
 msgstr "Seitenbilder und Leseverlauf bleiben auf diesem Gerät. Der Projekteigentümer kann lesen, was synchronisiert wird."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx
+msgid "sync.privacy.encrypted"
+msgstr "Seitenbilder und Leseverlauf bleiben auf diesem Gerät. Was synchronisiert wird, ist verschlüsselt und nur auf deinen Geräten lesbar."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

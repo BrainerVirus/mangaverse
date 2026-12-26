@@ -14879,7 +14879,6 @@ msgid "sync.devices.unnamed"
 msgstr "名前のないデバイス"
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
@@ -14907,7 +14906,6 @@ msgid "sync.local"
 msgstr "このデバイスの既存ライブラリはアカウントから除外されました。サインイン中の変更は引き続き同期されます。"
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -14943,6 +14941,17 @@ msgstr "別のアカウント"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "これらの行が {email} に追加されます。"
+
+msgid "sync.cleanupFailed"
+msgstr "ログアウトを完了できませんでした。このデバイスに同期キーが残っている可能性があります。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "同期データの削除を完了できませんでした。このデバイスに同期キーが残っている可能性があります。"
+
 msgid "sync.preview.body"
 msgstr "これらの行が {email} に追加されます。ページ画像と閲覧履歴はこのデバイスに残ります。プロジェクト所有者は同期される内容を読めます。"
 
@@ -15000,6 +15009,11 @@ msgstr "ライブラリをアップロード"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy"
 msgstr "ページ画像と閲覧履歴はこのデバイスに残ります。プロジェクト所有者は同期される内容を読めます。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx
+msgid "sync.privacy.encrypted"
+msgstr "ページ画像と閲覧履歴はこのデバイスに残ります。同期される内容は暗号化され、あなたのデバイスでのみ読めます。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

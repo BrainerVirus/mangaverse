@@ -4,8 +4,8 @@
  * caller's access token. The same implementation runs in the web renderer and inside the
  * Electron data host; only the process holding the token differs.
  */
-import type { SyncDeleteResult, SyncPullResult, SyncPushResult, SyncRpc } from '@app/shared';
-import type { SyncTransport } from './types.js';
+import type { SyncPushResult, SyncRpc } from '@app/shared';
+import type { SyncPushOutcome, SyncTransport } from './types.js';
 
 export interface SupabaseSyncConfig {
   /** PostgREST base URL, e.g. `https://<ref>.supabase.co/rest/v1`. */
@@ -19,11 +19,14 @@ export interface SupabaseSyncConfig {
 /** A failed PostgREST call, with the status the session layer needs to sign out on a 401. */
 export class SyncRequestError extends Error {
   readonly status: number;
+  /** The SQLSTATE or PostgREST code, when the answer had one. Never any other server text. */
+  readonly code: string | undefined;
 
-  constructor(path: string, status: number, detail: string) {
+  constructor(path: string, status: number, detail: string, code?: string) {
     super(`sync request ${path} failed (${status}): ${detail}`);
     this.name = 'SyncRequestError';
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -34,7 +37,7 @@ class SyncGenerationMismatch extends SyncRequestError {
     detail: string,
     readonly generation: number,
   ) {
-    super(path, status, detail);
+    super(path, status, detail, 'SG001');
   }
 }
 
@@ -45,24 +48,25 @@ class SyncGenerationMismatch extends SyncRequestError {
  */
 export class SyncPushTooLargeError extends SyncRequestError {
   constructor(path: string, status: number, detail: string) {
-    super(path, status, detail);
+    super(path, status, detail, 'SG002');
     this.name = 'SyncPushTooLargeError';
   }
 }
 
-interface PushErrorBody {
+interface ErrorBody {
   readonly code: string;
   readonly details?: unknown;
 }
 
-async function readPushError(response: Response): Promise<PushErrorBody | undefined> {
+async function readError(response: Response): Promise<ErrorBody | undefined> {
   // PostgREST exposes SQLSTATE as `code` and DETAIL as `details`.
   const error: unknown = await response.json().catch(() => null);
   if (
     typeof error !== 'object' ||
     error === null ||
     !('code' in error) ||
-    typeof error.code !== 'string'
+    typeof error.code !== 'string' ||
+    !/^[A-Z0-9]{5,8}$/.test(error.code)
   ) {
     return undefined;
   }
@@ -72,7 +76,7 @@ async function readPushError(response: Response): Promise<PushErrorBody | undefi
   };
 }
 
-function pushGenerationMismatch(error: PushErrorBody | undefined): number | undefined {
+function pushGenerationMismatch(error: ErrorBody | undefined): number | undefined {
   if (
     error?.code !== 'SG001' ||
     typeof error.details !== 'string' ||
@@ -110,50 +114,65 @@ async function request<T>(
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {
-    const pushError = path === '/rpc/push' ? await readPushError(response.clone()) : undefined;
-    if (pushError?.code === 'SG002') {
+    const refusal = await readError(response);
+    if (refusal?.code === 'SG002') {
       throw new SyncPushTooLargeError(path, response.status, 'Push exceeds 8 MiB.');
     }
-    const generation = pushGenerationMismatch(pushError);
+    const generation = pushGenerationMismatch(refusal);
     const detail = 'Request refused.';
     if (generation !== undefined) {
       throw new SyncGenerationMismatch(path, response.status, detail, generation);
     }
-    throw new SyncRequestError(path, response.status, detail);
+    throw new SyncRequestError(path, response.status, detail, refusal?.code);
   }
   const text = await response.text();
   return (text.length === 0 ? null : JSON.parse(text)) as T;
 }
 
-/** Builds the `SyncTransport` the engine expects, over PostgREST RPCs only. */
-export function createSupabaseSyncTransport(config: SupabaseSyncConfig): SyncTransport {
-  return {
-    pull: ({ cursor, limit }) =>
-      request<SyncPullResult>(config, 'POST', '/rpc/pull', {
-        p_cursor: cursor,
-        p_limit: limit,
-      }),
-    push({ records, generation }) {
-      const args: SyncRpc['push']['args'] = { p_records: records, p_generation: generation };
-      return request<SyncPushResult>(config, 'POST', '/rpc/push', args).then(
-        (result) => ({ kind: 'merged', result }),
-        (error: unknown) => {
-          if (error instanceof SyncGenerationMismatch) {
-            return { kind: 'generation-mismatch', generation: error.generation };
-          }
-          throw error;
-        },
-      );
-    },
-    deleteMyData: () => request<SyncDeleteResult>(config, 'POST', '/rpc/delete_my_data', {}),
-    async readGeneration() {
-      const path = '/accounts?select=generation';
-      const rows = await request<{ generation: number }[]>(config, 'GET', path, undefined);
-      const account = rows[0];
-      if (account === undefined) {
-        throw new SyncRequestError(path, 403, 'sync account unavailable');
+/** Calls one function of the `sync` schema. */
+export type CallSync = <Name extends keyof SyncRpc>(
+  name: Name,
+  args: SyncRpc[Name]['args'],
+) => Promise<SyncRpc[Name]['returns']>;
+
+export function createSyncCaller(config: SupabaseSyncConfig): CallSync {
+  return (name, args) => request(config, 'POST', `/rpc/${String(name)}`, args);
+}
+
+/** Tells a refused generation, which stops the pass, from every other failed push. */
+export function pushOutcome(pushed: Promise<SyncPushResult>): Promise<SyncPushOutcome> {
+  return pushed.then(
+    (result) => ({ kind: 'merged', result }),
+    (error: unknown) => {
+      if (error instanceof SyncGenerationMismatch) {
+        return { kind: 'generation-mismatch', generation: error.generation };
       }
-      return account.generation;
+      throw error;
     },
+  );
+}
+
+export async function readGeneration(config: SupabaseSyncConfig): Promise<number> {
+  const path = '/accounts?select=generation';
+  const rows = await request<{ generation: number }[]>(config, 'GET', path, undefined);
+  const account = rows[0];
+  if (account === undefined) {
+    throw new SyncRequestError(path, 403, 'sync account unavailable');
+  }
+  return account.generation;
+}
+
+/**
+ * The readable store: the server can read what this sends. Only for an account that has not
+ * moved to the encrypted store (`sealed/sealed-transport.ts`) yet.
+ */
+export function createSupabaseSyncTransport(config: SupabaseSyncConfig): SyncTransport {
+  const call = createSyncCaller(config);
+  return {
+    pull: ({ cursor, limit }) => call('pull', { p_cursor: cursor, p_limit: limit }),
+    push: ({ records, generation }) =>
+      pushOutcome(call('push', { p_records: records, p_generation: generation })),
+    deleteMyData: () => call('delete_my_data', {}),
+    readGeneration: () => readGeneration(config),
   };
 }

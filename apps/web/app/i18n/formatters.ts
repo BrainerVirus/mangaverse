@@ -6,6 +6,8 @@ function createFormatters(locale: string) {
     date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }),
     /** Where the year does not fit and is clear anyway. */
     day: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }),
+    /** A day the server counted in UTC, without moving it to the day before. */
+    dayOfYear: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }),
     timestamp: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
     number: new Intl.NumberFormat(locale),
     hours: new Intl.NumberFormat(locale, { style: 'unit', unit: 'hour', unitDisplay: 'short' }),

@@ -14879,7 +14879,6 @@ msgid "sync.devices.unnamed"
 msgstr "Dispositivo senza nome"
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
@@ -14907,7 +14906,6 @@ msgid "sync.local"
 msgstr "La libreria esistente di questo dispositivo è stata tenuta fuori dall’account. Le modifiche apportate durante l’accesso sono ancora sincronizzate."
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -14943,6 +14941,17 @@ msgstr "un altro conto"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "Queste righe verranno aggiunte a {email}."
+
+msgid "sync.cleanupFailed"
+msgstr "Impossibile completare la disconnessione. Una chiave di sincronizzazione potrebbe essere ancora presente su questo dispositivo."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "Impossibile completare l’eliminazione dei dati di sincronizzazione. Una chiave di sincronizzazione potrebbe essere ancora presente su questo dispositivo."
+
 msgid "sync.preview.body"
 msgstr "Queste righe verranno aggiunte a {email}. Le immagini delle pagine e la cronologia delle letture rimangono su questo dispositivo. Il proprietario del progetto può leggere cosa viene sincronizzato."
 
@@ -15000,6 +15009,11 @@ msgstr "Carica libreria"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy"
 msgstr "Le immagini delle pagine e la cronologia delle letture rimangono su questo dispositivo. Il proprietario del progetto può leggere cosa viene sincronizzato."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx
+msgid "sync.privacy.encrypted"
+msgstr "Le immagini delle pagine e la cronologia delle letture rimangono su questo dispositivo. Ciò che viene sincronizzato è cifrato e si può leggere solo sui tuoi dispositivi."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

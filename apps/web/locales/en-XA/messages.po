@@ -14879,7 +14879,6 @@ msgid "sync.devices.unnamed"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
@@ -14907,7 +14906,6 @@ msgid "sync.local"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -14943,6 +14941,17 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr ""
+
+msgid "sync.cleanupFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr ""
+
 msgid "sync.preview.body"
 msgstr ""
 
@@ -14999,6 +15008,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx
+msgid "sync.privacy.encrypted"
 msgstr ""
 
 #. js-lingui-explicit-id

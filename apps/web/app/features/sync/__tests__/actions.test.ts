@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  clear: vi.fn<() => Promise<void>>(),
   runSyncPass: vi.fn<(db: unknown, config: unknown, now?: number) => Promise<unknown>>(),
   restoreSyncAfterGenerationStop: vi.fn<(db: unknown, config: unknown) => Promise<unknown>>(),
   isLocalSyncHandle: vi.fn<(db: unknown) => boolean>(() => false),
@@ -20,13 +21,13 @@ vi.mock('@/data/sync-repository', () => ({
   isLocalSyncHandle: mocks.isLocalSyncHandle,
   listSyncSessions: mocks.listSyncSessions,
   readSyncGatewayAccess: vi.fn<() => void>(),
-  removeLocalSyncDataProcedure: vi.fn<() => void>(),
+  removeLocalSyncDataProcedure: mocks.clear,
   renameSyncSession: vi.fn<() => void>(),
   requestSyncSignInCode: vi.fn<() => void>(),
   restoreSyncAfterGenerationStop: mocks.restoreSyncAfterGenerationStop,
   revokeSyncSessionByRef: vi.fn<() => void>(),
   runSyncPass: mocks.runSyncPass,
-  signOutSyncProcedure: vi.fn<() => void>(),
+  signOutSyncProcedure: mocks.clear,
 }));
 
 vi.mock('@/lib/gateway-routing', () => ({
@@ -37,7 +38,13 @@ vi.mock('@/lib/sync-session-signal', () => ({
   notifySyncSessionChanged: mocks.notifySyncSessionChanged,
 }));
 
-import { runSyncNow, settleRefusedSession, uploadAfterGenerationStop } from '../actions.js';
+import {
+  removeLocalSyncData,
+  runSyncNow,
+  settleRefusedSession,
+  signOut,
+  uploadAfterGenerationStop,
+} from '../actions.js';
 
 const DB = { handle: 'db' } as never;
 const CONFIG = { url: 'https://sync.test', anonKey: 'anon' } as never;
@@ -50,6 +57,17 @@ beforeEach(() => {
 });
 
 describe('sync actions and a session that ends', () => {
+  it.each([signOut, removeLocalSyncData])(
+    '%s reports failed key removal while closing access immediately',
+    async (action) => {
+      mocks.clear.mockRejectedValueOnce(new Error('key removal failed'));
+      const result = action(DB);
+      expect(mocks.resetGatewayAccessToken).toHaveBeenCalledOnce();
+      expect(mocks.notifySyncSessionChanged).toHaveBeenCalledWith(false);
+      await expect(result).rejects.toThrow('key removal failed');
+    },
+  );
+
   it('Given a pass that finds the session gone, When it settles, Then the gateway token is dropped and the device is told to close', async () => {
     const outcome = {
       kind: 'signed-out',

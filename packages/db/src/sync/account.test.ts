@@ -20,8 +20,10 @@ import {
 import {
   enqueueRecordUpsert,
   getSyncSession,
+  readSyncState,
   setSyncSession,
   clearSyncSession,
+  writeSyncState,
 } from './local-state.js';
 import type { SyncAuthSession } from './auth.js';
 
@@ -136,6 +138,49 @@ describe('clearAccountSyncData', () => {
     expect(cleared.outbox).toBe(1);
     expect(countPendingOutbox(db, ACCOUNT_A)).toBe(0);
     expect(countPendingOutbox(db, ACCOUNT_B)).toBe(2);
+  });
+
+  it('keeps sealed and lastKeyNo when clearing sync bookkeeping for an encrypted account', async () => {
+    const { db } = await createSqlJsHarness();
+    setSyncSession(db, { accountId: ACCOUNT_A, deviceId: 'dev', expectedGeneration: 1 });
+    enqueueRecordUpsert(db, 'categories', 'a-1', { id: 'a-1' });
+    writeSyncState(db, ACCOUNT_A, {
+      cursor: 42,
+      generation: 3,
+      lastSyncedAt: '2026-12-25T00:00:00.000Z',
+      sealed: true,
+      lastKeyNo: 2,
+      cursorOf: 'key 2, reader 1',
+      deviceNames: { dev: { label: 'Laptop', platform: 'macos' } },
+    });
+
+    clearAccountSyncData(db, ACCOUNT_A);
+
+    expect(countPendingOutbox(db, ACCOUNT_A)).toBe(0);
+    const state = readSyncState(db, ACCOUNT_A);
+    expect(state.sealed).toBe(true);
+    expect(state.lastKeyNo).toBe(2);
+    expect(state.cursor).toBe(0);
+    expect(state.generation).toBe(0);
+    expect(state.lastSyncedAt).toBeNull();
+    expect(state.cursorOf).toBeUndefined();
+    expect(state.deviceNames).toBeUndefined();
+  });
+
+  it('keeps downgrade watermarks separate from state writes and never lowers them', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const { nextHlc } = await import('./local-state.js');
+    writeSyncState(db, ACCOUNT_A, { sealed: true, lastKeyNo: 3 }, 1_000);
+    nextHlc(db, ACCOUNT_A, 2_000);
+    writeSyncState(db, ACCOUNT_A, { sealed: false, lastKeyNo: 1 }, 3_000);
+
+    const state = readSyncState(db, ACCOUNT_A);
+    expect(state.sealed).toBe(true);
+    expect(state.lastKeyNo).toBe(3);
+
+    const sealRow = raw.exec(`SELECT value_json FROM sync_state WHERE key = 'seal:${ACCOUNT_A}'`)[0]
+      ?.values[0]?.[0];
+    expect(JSON.parse(String(sealRow))).toEqual({ sealed: true, lastKeyNo: 3 });
   });
 });
 

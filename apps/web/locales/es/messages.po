@@ -14879,7 +14879,6 @@ msgid "sync.devices.unnamed"
 msgstr "Dispositivo sin nombre"
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
@@ -14907,7 +14906,6 @@ msgid "sync.local"
 msgstr "La biblioteca que ya tenías en este dispositivo no se añadió a la cuenta. Los cambios que hagas con la sesión iniciada sí se sincronizan."
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -14943,6 +14941,17 @@ msgstr "otra cuenta"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "Estas filas se añadirán a {email}."
+
+msgid "sync.cleanupFailed"
+msgstr "No se pudo completar el cierre de sesión. Puede que aún haya una clave de sincronización en este dispositivo."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "No se pudo completar la eliminación de los datos de sincronización. Puede que aún haya una clave de sincronización en este dispositivo."
+
 msgid "sync.preview.body"
 msgstr "Estas filas se añadirán a {email}. Las imágenes de las páginas y el historial de lectura se quedan en este dispositivo. La persona responsable del proyecto puede leer los datos que se sincronizan."
 
@@ -15000,6 +15009,11 @@ msgstr "Subir biblioteca"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy"
 msgstr "Las imágenes de las páginas y el historial de lectura se quedan en este dispositivo. La persona responsable del proyecto puede leer los datos que sincronices."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx
+msgid "sync.privacy.encrypted"
+msgstr "Las imágenes de las páginas y el historial de lectura se quedan en este dispositivo. Lo que se sincroniza está cifrado y solo se puede leer en tus dispositivos."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

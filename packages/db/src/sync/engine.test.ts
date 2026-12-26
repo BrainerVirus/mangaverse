@@ -1208,6 +1208,99 @@ describe('sync engine push and pull edge paths', () => {
     expect(page).toBe(2);
   });
 
+  it('keeps pulling past a page with no opened rows when has_more is true and cursor advances', async () => {
+    const harness = await createSqlJsHarness();
+    device(harness, 'dev-a');
+    let calls = 0;
+    const synced = await createSyncEngine({
+      db: harness.db,
+      transport: stubTransport({
+        pull: async ({ cursor }) => {
+          calls += 1;
+          if (cursor === 0) {
+            return {
+              cursor: 2,
+              has_more: true,
+              records: [],
+              setting_fields: [],
+              server_time: new Date().toISOString(),
+            };
+          }
+          return {
+            cursor: 3,
+            has_more: false,
+            records: [
+              {
+                collection: 'categories',
+                record_key: 'cat-after-unopened',
+                hlc: encodeHlc(9_200_000, 0),
+                device_id: 'dev-remote',
+                deleted: false,
+                deleted_at: null,
+                payload: { id: 'cat-after-unopened', name: 'After Unopened Page' },
+                updated_at: new Date().toISOString(),
+                server_seq: 3,
+              },
+            ],
+            setting_fields: [],
+            server_time: new Date().toISOString(),
+          };
+        },
+      }),
+      session: { accountId: ACCOUNT, deviceId: 'dev-a', expectedGeneration: 0 },
+    }).syncNow();
+    expect(calls).toBe(2);
+    expect(synced.pulled).toBe(1);
+    expect(synced.cursor).toBe(3);
+  });
+
+  it('stops pulling when an empty page reports has_more without advancing the cursor', async () => {
+    const harness = await createSqlJsHarness();
+    device(harness, 'dev-a');
+    let calls = 0;
+    const synced = await createSyncEngine({
+      db: harness.db,
+      transport: stubTransport({
+        pull: async ({ cursor }) => {
+          calls += 1;
+          return {
+            cursor,
+            has_more: true,
+            records: [],
+            setting_fields: [],
+            server_time: new Date().toISOString(),
+          };
+        },
+      }),
+      session: { accountId: ACCOUNT, deviceId: 'dev-a', expectedGeneration: 0 },
+    }).syncNow();
+    expect(calls).toBe(1);
+    expect(synced.pulled).toBe(0);
+    expect(synced.cursor).toBe(0);
+  });
+
+  it('does not rewind the cursor when an empty pull page returns a lower cursor', async () => {
+    const harness = await createSqlJsHarness();
+    device(harness, 'dev-a');
+    const { writeSyncState } = await import('./local-state.js');
+    writeSyncState(harness.db, ACCOUNT, { cursor: 5 }, Date.now());
+    const synced = await createSyncEngine({
+      db: harness.db,
+      transport: stubTransport({
+        pull: async () => ({
+          cursor: 2,
+          has_more: false,
+          records: [],
+          setting_fields: [],
+          server_time: new Date().toISOString(),
+        }),
+      }),
+      session: { accountId: ACCOUNT, deviceId: 'dev-a', expectedGeneration: 0 },
+    }).syncNow();
+    expect(synced.cursor).toBe(5);
+    expect(readSyncState(harness.db, ACCOUNT).cursor).toBe(5);
+  });
+
   it('treats acknowledged rows missing locally as in sync without queueing deletes', async () => {
     const harness = await createSqlJsHarness();
     device(harness, 'dev-a');

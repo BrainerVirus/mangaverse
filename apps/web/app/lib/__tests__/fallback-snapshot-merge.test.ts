@@ -264,3 +264,79 @@ describe('mergeSnapshots refusals', () => {
     expect(await bodiesOf(SQL, merged!)).toEqual(['a:local']);
   });
 });
+
+describe('mergeSnapshots sync_state downgrade watermarks', () => {
+  const SYNC_SCHEMA =
+    'CREATE TABLE sync_state (key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at TEXT NOT NULL);';
+
+  function readStateJson(bytes: Uint8Array, key: string): Record<string, unknown> | null {
+    const db = new SQL.Database(bytes);
+    const value = db.exec(`SELECT value_json FROM sync_state WHERE key = '${key}'`)[0]
+      ?.values[0]?.[0];
+    db.close();
+    return value === undefined ? null : (JSON.parse(String(value)) as Record<string, unknown>);
+  }
+
+  it('does not let a stale tab nextHlc write clobber sealed or lastKeyNo in state:<account>', async () => {
+    const base = await snapshot(
+      SQL,
+      `INSERT INTO sync_state VALUES ('state:acct-1', '{"cursor":0,"generation":0,"clock":"0001"}', '2026-01-01T00:00:00.000Z');`,
+      SYNC_SCHEMA,
+    );
+    const remote = await snapshot(
+      SQL,
+      `INSERT INTO sync_state VALUES ('state:acct-1', '{"cursor":4,"generation":0,"clock":"0001","sealed":true,"lastKeyNo":2}', '2026-01-01T00:01:00.000Z');`,
+      SYNC_SCHEMA,
+    );
+    // Stale tab advances clock at a later timestamp without sealed/lastKeyNo.
+    const local = await snapshot(
+      SQL,
+      `INSERT INTO sync_state VALUES ('state:acct-1', '{"cursor":0,"generation":0,"clock":"0002"}', '2026-01-01T00:02:00.000Z');`,
+      SYNC_SCHEMA,
+    );
+
+    const merged = await mergeSnapshots(SQL, base, local, remote);
+    expect(merged).not.toBeNull();
+    expect(readStateJson(merged!, 'state:acct-1')).toMatchObject({
+      clock: '0002',
+      sealed: true,
+      lastKeyNo: 2,
+    });
+  });
+
+  it('merges seal:<account> watermarks monotonically even when the lower tab has a newer timestamp', async () => {
+    const base = await snapshot(SQL, '', SYNC_SCHEMA);
+    const remote = await snapshot(
+      SQL,
+      `INSERT INTO sync_state VALUES ('seal:acct-1', '{"sealed":true,"lastKeyNo":3}', '2026-01-01T00:01:00.000Z');`,
+      SYNC_SCHEMA,
+    );
+    const local = await snapshot(
+      SQL,
+      `INSERT INTO sync_state VALUES ('seal:acct-1', '{"sealed":false,"lastKeyNo":1}', '2026-01-01T00:02:00.000Z');`,
+      SYNC_SCHEMA,
+    );
+
+    const merged = await mergeSnapshots(SQL, base, local, remote);
+    expect(merged).not.toBeNull();
+    expect(readStateJson(merged!, 'seal:acct-1')).toEqual({ sealed: true, lastKeyNo: 3 });
+  });
+
+  it('never deletes a seal:<account> watermark row during merge', async () => {
+    const base = await snapshot(
+      SQL,
+      `INSERT INTO sync_state VALUES ('seal:acct-1', '{"sealed":true,"lastKeyNo":1}', '2026-01-01T00:00:00.000Z');`,
+      SYNC_SCHEMA,
+    );
+    const remote = await snapshot(
+      SQL,
+      `INSERT INTO sync_state VALUES ('seal:acct-1', '{"sealed":true,"lastKeyNo":2}', '2026-01-01T00:01:00.000Z');`,
+      SYNC_SCHEMA,
+    );
+    const local = await snapshot(SQL, '', SYNC_SCHEMA);
+
+    const merged = await mergeSnapshots(SQL, base, local, remote);
+    expect(merged).not.toBeNull();
+    expect(readStateJson(merged!, 'seal:acct-1')).toEqual({ sealed: true, lastKeyNo: 2 });
+  });
+});

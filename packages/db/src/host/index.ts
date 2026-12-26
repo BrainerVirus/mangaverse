@@ -6,6 +6,7 @@ export { openNativeDatabase, NATIVE_PRAGMAS, type NativeDatabase } from './open-
 export { BACKGROUND_PROCEDURES, PROCEDURES, PROCEDURE_INPUTS } from './procedures.js';
 export type { AuthSessionStore } from '../sync/account.js';
 export { refreshAuthSession } from '../sync/auth.js';
+export { textKeyStore } from '../sync/sealed/key-store.js';
 export {
   configureSyncService,
   getSyncServiceConfig,

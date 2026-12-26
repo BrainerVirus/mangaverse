@@ -239,13 +239,12 @@ export async function deleteMySyncData(db: unknown, config: SyncConfig, now = Da
  * Signing out keeps the library and this account's outbox rows; it only drops the tokens
  * and the active session, so a later sign-in as the same account resumes where it stopped.
  */
-export function signOut(db: unknown): void {
-  void signOutSyncProcedure(db as Parameters<typeof signOutSyncProcedure>[0]).catch(
-    () => undefined,
-  );
+export function signOut(db: unknown) {
+  const clearing = signOutSyncProcedure(db as Parameters<typeof signOutSyncProcedure>[0]);
   resetGatewayAccessToken();
   // Stop the timer now; a periodic pass must not outlive the session it was scheduled for.
   notifySyncSessionChanged(false);
+  return clearing;
 }
 
 export function cancelSignIn(db: LocalDataHandle, pending: PendingSignIn) {
@@ -257,12 +256,13 @@ export function cancelSignIn(db: LocalDataHandle, pending: PendingSignIn) {
  * history for the account, then forgets the session. Library rows stay because they are
  * device data, not account rows (see the ruling in the slice report).
  */
-export function removeLocalSyncData(db: unknown): void {
-  void removeLocalSyncDataProcedure(db as Parameters<typeof removeLocalSyncDataProcedure>[0]).catch(
-    () => undefined,
+export function removeLocalSyncData(db: unknown) {
+  const clearing = removeLocalSyncDataProcedure(
+    db as Parameters<typeof removeLocalSyncDataProcedure>[0],
   );
   resetGatewayAccessToken();
   notifySyncSessionChanged(false);
+  return clearing;
 }
 
 /**

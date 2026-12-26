@@ -1,6 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
 
 import { MANGADEX_APP_MANGA_ID, routeAuthBroker, test, waitForPingQuiet } from './helpers.js';
+import { holdAccountKey, otherDevice } from './sealed-account.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -52,7 +53,11 @@ function json(route: Route, body: unknown, status = 200) {
  */
 async function fakeSupabase(
   page: Page,
-  options: { readonly expiresIn?: number; readonly userId?: string } = {},
+  options: {
+    readonly expiresIn?: number;
+    readonly userId?: string;
+    readonly accessToken?: string;
+  } = {},
 ): Promise<FakeSupabase> {
   const state: FakeSupabase = {
     requests: [],
@@ -75,7 +80,7 @@ async function fakeSupabase(
   // expiry could be exercised.
   const tokenBody = (email: unknown, expiresIn = state.expiresIn) =>
     Response.json({
-      access_token: 'e2e-access',
+      access_token: options.accessToken ?? 'e2e-access',
       refresh_token: 'e2e-refresh',
       expires_in: expiresIn,
       user: { id: state.userId, email: typeof email === 'string' ? email : EMAIL },
@@ -85,6 +90,9 @@ async function fakeSupabase(
     state.requests.push(`BROKER ${path}`);
     if (path === '/rest/v1/accounts') {
       return Response.json([{ generation: state.generation }]);
+    }
+    if (path === '/rest/v1/rpc/session_state') {
+      return Response.json({ status: 'active', required: false });
     }
     const body = JSON.parse(String(init?.body ?? '{}')) as {
       readonly email?: unknown;
@@ -293,6 +301,102 @@ test('Given a synced account, When Delete my sync data is confirmed, Then the se
   // The account is still signed in; only the synced copy is gone.
   await expect(page.getByText(EMAIL)).toBeVisible();
   await expect(page.getByText('Sync stopped')).toHaveCount(0);
+});
+
+test('Given an encrypted account, When a device that holds the key syncs, Then only sealed rows leave it and the other device shows by its name', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  const claims = Buffer.from(JSON.stringify({ session_id: 'sess-here' })).toString('base64url');
+  const supabase = await fakeSupabase(page, { accessToken: `e30.${claims}.x` });
+  // The onboarding account is not encrypted. It is signed out before the server changes, so no
+  // pass that began with the old answers can still be sending.
+  await addOneTitle(page);
+  await page.goto('/settings/app');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByLabel('Email')).toBeVisible({ timeout: 30_000 });
+
+  const other = await otherDevice(supabase.userId);
+  const PHONE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const phoneName = await other.seal(PHONE, {
+    collection: 'devices',
+    recordKey: PHONE,
+    field: '',
+    deleted: false,
+    value: { label: 'Pocket phone', platform: 'ios' },
+  });
+  const pushed: Parameters<typeof other.open>[0][] = [];
+  const sent: string[] = [];
+  const today = new Date().toISOString().slice(0, 10);
+  let here = '';
+  await page.route(
+    (url) => url.hostname === SUPABASE_HOST && url.pathname.startsWith('/rest/v1/rpc/'),
+    async (route) => {
+      if (route.request().method() === 'OPTIONS') {
+        return route.fulfill({ status: 204, headers: CORS });
+      }
+      const name = new URL(route.request().url()).pathname.split('/').at(-1);
+      const body = bodyOf(route);
+      const server_time = new Date().toISOString();
+      sent.push(`${name} ${route.request().postData()}`);
+      const session = (device_id: string, current: boolean) => ({
+        session_ref: `sess-${device_id}`,
+        device_id,
+        registered_at: server_time,
+        last_seen_at: today,
+        status: 'active',
+        revoked_at: null,
+        current,
+      });
+      switch (name) {
+        case 'session_state':
+          return json(route, { status: 'active', required: false });
+        case 'register_session':
+          here = String(body.p_device_id);
+          return json(route, { session_ref: 'sess-here', device_id: here, server_time });
+        case 'list_sessions':
+          return json(route, { sessions: [session(here, true), session(PHONE, false)] });
+        case 'key_state':
+          return json(route, { key_no: 1, last_key_no: 1, sealed: true, slots: [], waiting: [] });
+        case 'push_sealed': {
+          const rows = body.p_rows as typeof pushed;
+          pushed.push(...rows);
+          const accepted = rows.map(({ tag }, at) => ({ tag, server_seq: at + 2 }));
+          return json(route, { accepted, rejected: [], server_time });
+        }
+        case 'pull_sealed': {
+          const rows = body.p_cursor === 0 ? [{ ...phoneName, key_no: 1, server_seq: 1 }] : [];
+          return json(route, { cursor: 1, has_more: false, rows, server_time });
+        }
+        default:
+          return json(route, { code: 'SG006', message: 'refused' }, 400);
+      }
+    },
+  );
+
+  await holdAccountKey(page, supabase.userId, other.accountKey);
+  await signIn(page);
+
+  const section = page.getByRole('region', { name: 'App settings' });
+  await expect(section.getByText('Nothing waiting')).toBeVisible({ timeout: 30_000 });
+  // Explanatory sync notices are desktop-only; web omits them.
+  await expect(
+    section.getByText(/Page images and reading history stay on this device/),
+  ).toHaveCount(0);
+  await expect(section.getByText(/What syncs is encrypted/)).toHaveCount(0);
+  await expect(section.getByText(/project owner can read/)).toHaveCount(0);
+  await expect(section.getByText(/Copy library metadata and reading progress/)).toHaveCount(0);
+  await section.getByRole('button', { name: 'Show signed-in devices' }).click();
+  await expect(section.getByText('Pocket phone')).toBeVisible();
+  await expect(section.getByText('iOS · today · Active')).toBeVisible();
+
+  // The other device opens what this browser sealed; the server's copy names nothing.
+  const contents = await Promise.all(pushed.map((row) => other.open(row)));
+  expect(JSON.stringify(contents)).toContain('Kuro no Shoukanshi');
+  expect(contents.map(({ collection }) => collection)).toContain('devices');
+  expect(sent.join('\n')).not.toMatch(/Kuro|library_entries|manga_identities/);
+  expect(sent.filter((request) => /^(?:push|pull) /.test(request))).toEqual([]);
 });
 
 test('Given an account with a long address on a phone, When the upload preview opens, Then the dialog and its actions stay inside the screen', async ({

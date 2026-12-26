@@ -14879,7 +14879,6 @@ msgid "sync.devices.unnamed"
 msgstr "이름 없는 기기"
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
@@ -14907,7 +14906,6 @@ msgid "sync.local"
 msgstr "이 기기의 기존 라이브러리는 계정에서 제외되었습니다. 로그인 중 변경 사항은 계속 동기화됩니다."
 
 #. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -14943,6 +14941,17 @@ msgstr "다른 계정"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "이 행들이 {email}에 추가됩니다."
+
+msgid "sync.cleanupFailed"
+msgstr "로그아웃을 완료하지 못했습니다. 이 기기에 동기화 키가 남아 있을 수 있습니다."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "동기화 데이터 삭제를 완료하지 못했습니다. 이 기기에 동기화 키가 남아 있을 수 있습니다."
+
 msgid "sync.preview.body"
 msgstr "이 행들이 {email}에 추가됩니다. 페이지 이미지와 읽기 기록은 이 기기에 유지됩니다. 프로젝트 소유자는 동기화되는 내용을 읽을 수 있습니다."
 
@@ -15000,6 +15009,11 @@ msgstr "라이브러리 업로드"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy"
 msgstr "페이지 이미지와 읽기 기록은 이 기기에 유지됩니다. 프로젝트 소유자는 동기화되는 내용을 읽을 수 있습니다."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx
+msgid "sync.privacy.encrypted"
+msgstr "페이지 이미지와 읽기 기록은 이 기기에 유지됩니다. 동기화되는 내용은 암호화되며 내 기기에서만 읽을 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

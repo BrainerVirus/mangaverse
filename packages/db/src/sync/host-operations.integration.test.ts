@@ -44,6 +44,9 @@ afterEach(() => {
   for (const cleanup of CLEANUPS.splice(0)) cleanup();
 });
 
+/** Asked first, so an encrypted account is never sent anything readable. */
+const KEY_STATE = 'POST /rest/v1/rpc/key_state';
+
 interface StoredRecord {
   readonly collection: string;
   readonly record_key: string;
@@ -59,8 +62,8 @@ interface StoredRecord {
 interface FakeSupabase {
   readonly fetchImpl: typeof fetch;
   readonly requests: string[];
-  /** Bodies sent to register_session (heartbeat, sign-in registration and rename). */
-  readonly registrationCalls: Array<{ device_id?: unknown; label?: unknown; platform?: unknown }>;
+  /** Bodies sent to register_session. */
+  readonly registrationCalls: Array<{ p_device_id?: unknown }>;
   beforePush?: () => Promise<void>;
   /** Holds a request before it is answered, to stand for a slow network. */
   hold?: (path: string) => Promise<void> | undefined;
@@ -116,7 +119,6 @@ function fakeSupabase(): FakeSupabase {
   let seq = 0;
   let deletedAccounts = 0;
   let refreshes = 0;
-  let sessionLabel = 'Desk';
   const registrationCalls: FakeSupabase['registrationCalls'] = [];
 
   const json = (status: number, body: unknown) =>
@@ -165,19 +167,8 @@ function fakeSupabase(): FakeSupabase {
       return json(200, { status: 'active', required: false });
     }
     if (url.pathname === '/rest/v1/rpc/register_session') {
-      const args = (body ?? {}) as {
-        p_device_id?: unknown;
-        p_label?: unknown;
-        p_platform?: unknown;
-      };
-      registrationCalls.push({
-        device_id: args.p_device_id,
-        label: args.p_label,
-        platform: args.p_platform,
-      });
-      if (typeof args.p_label === 'string' && args.p_label.length > 0) {
-        sessionLabel = args.p_label;
-      }
+      const args = (body ?? {}) as { p_device_id?: unknown };
+      registrationCalls.push(args);
       if (stub.registerError === 'revoked') return json(403, { message: 'session revoked' });
       if (stub.registerError === 'unavailable') return json(503, { message: 'sync unavailable' });
       return json(200, {
@@ -198,8 +189,6 @@ function fakeSupabase(): FakeSupabase {
           {
             session_ref: 'sess-a-0001',
             device_id: 'device',
-            label: sessionLabel,
-            platform: 'macos',
             registered_at: '2026-01-01T00:00:00.000Z',
             last_seen_at: '2026-01-02T00:00:00.000Z',
             status: 'active',
@@ -209,8 +198,6 @@ function fakeSupabase(): FakeSupabase {
           {
             session_ref: 'sess-b-0002',
             device_id: 'other-device',
-            label: null,
-            platform: 'linux',
             registered_at: '2026-01-01T00:00:00.000Z',
             last_seen_at: '2026-01-01T00:00:00.000Z',
             status: 'active',
@@ -596,9 +583,12 @@ describe('sync operations in the data host', () => {
     });
     expect(await runSyncPass(b.client.handle, null)).toEqual(stopped);
     expect(supabase.requests.slice(offset)).toEqual([
+      KEY_STATE,
       'GET /rest/v1/accounts',
       'POST /rest/v1/rpc/push',
+      KEY_STATE,
       'POST /rest/v1/rpc/delete_my_data',
+      KEY_STATE,
       'GET /rest/v1/accounts',
     ]);
   }, 60_000);
@@ -640,6 +630,7 @@ describe('sync operations in the data host', () => {
     expect(failed).toEqual({ kind: 'failed', message: expect.stringContaining('8 MiB') });
     // One read of the generation and one push: SG002 is not retried.
     expect(supabase.requests.slice(offset)).toEqual([
+      KEY_STATE,
       'GET /rest/v1/accounts',
       'POST /rest/v1/rpc/push',
     ]);
@@ -788,7 +779,7 @@ describe('sync operations in the data host', () => {
       sync: { kind: 'synced', pushed: 0, pulled: 0, pending: 0 },
     });
     expect(supabase.registrationCalls).toHaveLength(1);
-    expect(supabase.registrationCalls[0]?.platform).toEqual(expect.any(String));
+    expect(supabase.registrationCalls[0]).toEqual({ p_device_id: expect.any(String) });
 
     // Inside the 15-minute window a pass is only the requests that sync.
     const beforePass = supabase.requests.length;
@@ -796,6 +787,7 @@ describe('sync operations in the data host', () => {
       kind: 'synced',
     });
     expect(supabase.requests.slice(beforePass)).toEqual([
+      KEY_STATE,
       'GET /rest/v1/accounts',
       'POST /rest/v1/rpc/pull',
     ]);
@@ -880,8 +872,9 @@ describe('sync operations in the data host', () => {
     });
     expect(retry.refreshes).toBe(refreshesBefore + 1);
     expect(retry.requests.slice(offset)).toEqual([
-      'GET /rest/v1/accounts',
+      KEY_STATE,
       'POST /auth/v1/token',
+      KEY_STATE,
       'GET /rest/v1/accounts',
       'POST /rest/v1/rpc/pull',
     ]);
@@ -933,7 +926,7 @@ describe('sync operations in the data host', () => {
       sessions: [
         expect.objectContaining({
           sessionRef: 'sess-a-0001',
-          label: 'Desk',
+          label: null,
           current: true,
           status: 'active',
         }),
@@ -948,7 +941,6 @@ describe('sync operations in the data host', () => {
     expect(await renameSyncSession(a.client.handle, null, '  My   Desk  ', NOW)).toEqual({
       kind: 'done',
     });
-    expect(supabase.registrationCalls.at(-1)).toMatchObject({ label: 'My Desk' });
     expect(await listSyncSessions(a.client.handle, null, NOW)).toMatchObject({
       kind: 'ready',
       sessions: [
@@ -1213,7 +1205,11 @@ describe('a pass that waits for the network', () => {
     expect(await listLibraryEntries(a.client.handle)).toEqual([]);
     slow.release();
     expect(await second).toEqual(await first);
-    expect(supabase.requests.slice(before)).toEqual(['GET /rest/v1/accounts', `POST ${PULL}`]);
+    expect(supabase.requests.slice(before)).toEqual([
+      KEY_STATE,
+      'GET /rest/v1/accounts',
+      `POST ${PULL}`,
+    ]);
   }, 60_000);
 
   it('drops its answer when the reader signed out meanwhile', async () => {

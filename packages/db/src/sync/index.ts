@@ -47,7 +47,6 @@ export {
   type SyncAuthSession,
 } from './auth.js';
 export type { SourceCatalogAnswer, SourceCatalogRequest } from './catalog.js';
-export type { SyncSessionInfo } from './session-access.js';
 export {
   configureSyncService,
   getSyncServiceConfig,
@@ -62,6 +61,7 @@ export {
   type SyncServiceConfig,
   type SyncServiceEnv,
   type SyncSessionActionResult,
+  type SyncSessionInfo,
   type SyncSessionsResult,
   type SyncSignInChoice,
   type SyncSignInMode,
