@@ -1,0 +1,34 @@
+{
+  "id": "weebcentral",
+  "name": "Weeb Central",
+  "kind": "manga",
+  "pitch": {
+    "en": "High-resolution English manga catalogue with official and fan releases",
+    "es": "Catálogo de manga en inglés en alta resolución con ediciones oficiales y traducciones"
+  },
+  "description": {
+    "en": "Large English manga library covering long-running shounen, seinen, and seasonal releases.\nFast search, latest updates, popularity rankings, complete chapter lists with release dates, and crisp page scans.",
+    "es": "Amplia biblioteca de manga en inglés con series clásicas, seinen y estrenos actuales.\nBúsqueda rápida, últimas actualizaciones, ranking de popularidad, listas completas de capítulos con fecha y páginas en buena calidad."
+  },
+  "releaseNotes": {
+    "en": "First web-ready GET-only v2 recipe.",
+    "es": "Primera receta v2 solo GET lista para web."
+  },
+  "palette": {
+    "sky": "#111b2b",
+    "glow": "#5b9bfb",
+    "light": "#ddeafc",
+    "mid": "#375d97",
+    "ink": "#090f19"
+  },
+  "publishedAt": "2026-12-26T00:00:00Z",
+  "updatedAt": "2026-12-26T00:00:00Z",
+  "bundleUrl": "https://brainervirus.github.io/mv-recipes-weebcentral/signed/weebcentral.json",
+  "channels": {
+    "nightly": {
+      "status": "draft",
+      "release": "1.0.0",
+      "webReleases": []
+    }
+  }
+}

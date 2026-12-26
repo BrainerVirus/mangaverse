@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 2,
+  "id": "weebcentral",
+  "name": "Weeb Central web gateway descriptor",
+  "version": "1.0.0",
+  "source": "https://weebcentral.com",
+  "imageReferer": "origin",
+  "domains": [
+    "weebcentral.com",
+    "*.compsci88.com",
+    "*.planeptune.us",
+    "*.lowee.us",
+    "*.lastation.us",
+    "*.leanbox.us",
+    "*.ndadd.us"
+  ],
+  "languages": ["en"],
+  "contentFlags": {
+    "nsfw": false,
+    "suggestive": true,
+    "violence": true
+  },
+  "capabilities": ["search", "browseLatest", "browsePopular", "detail", "chapters", "pages"],
+  "operations": {
+    "search": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://weebcentral.com/search/data?text={query}&sort=Best%20Match&order=Descending&display_mode=Full%20Display&limit={limit}&offset={offset}",
+        "params": {
+          "query": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "browseLatest": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://weebcentral.com/search/data?sort=Latest%20Updates&order=Descending&display_mode=Full%20Display&limit={limit}&offset={offset}",
+        "params": {
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "browsePopular": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://weebcentral.com/search/data?sort=Popularity&order=Descending&display_mode=Full%20Display&limit={limit}&offset={offset}",
+        "params": {
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "detail": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://weebcentral.com/series/{mangaId}",
+        "params": {
+          "mangaId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "chapters": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://weebcentral.com/series/{mangaId}/full-chapter-list",
+        "params": {
+          "mangaId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "pages": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://weebcentral.com/chapters/{chapterId}/images?is_prev=False&current_page=1&reading_style=long_strip",
+        "params": {
+          "chapterId": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "resources": {
+    "cover": {
+      "origins": ["https://*.compsci88.com"],
+      "pathTemplates": ["/{*path}"],
+      "contentTypes": ["image/*"],
+      "imageReferer": "origin"
+    },
+    "page": {
+      "origins": [
+        "https://*.compsci88.com",
+        "https://*.planeptune.us",
+        "https://*.lowee.us",
+        "https://*.lastation.us",
+        "https://*.leanbox.us",
+        "https://*.ndadd.us"
+      ],
+      "pathTemplates": ["/{*path}"],
+      "contentTypes": ["image/*"],
+      "imageReferer": "origin"
+    }
+  },
+  "limits": {
+    "maxBytes": 8388608,
+    "timeoutMs": 20000,
+    "maxRedirects": 5
+  }
+}

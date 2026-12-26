@@ -1,0 +1,34 @@
+{
+  "id": "zonatmo",
+  "name": "ZonaTMO",
+  "kind": "manga",
+  "pitch": {
+    "en": "Spanish manga, manhwa, and manhua library with community rankings",
+    "es": "Biblioteca en español de manga, manhwa y manhua con rankings de la comunidad"
+  },
+  "description": {
+    "en": "Extensive Spanish-language library covering manga, manhwa, and manhua across all genres, including 18+ titles.\nPaginated search, newest additions, popularity rankings, and WebP chapter pages.",
+    "es": "Amplia biblioteca en español con manga, manhwa y manhua de todos los géneros, incluyendo títulos +18.\nBúsqueda paginada, novedades, rankings de popularidad y páginas en WebP."
+  },
+  "releaseNotes": {
+    "en": "First web-ready GET-only v2 recipe.",
+    "es": "Primera receta v2 solo GET lista para web."
+  },
+  "palette": {
+    "sky": "#101b2e",
+    "glow": "#3b82f6",
+    "light": "#d8e6fd",
+    "mid": "#234e94",
+    "ink": "#080e19"
+  },
+  "publishedAt": "2026-12-26T00:00:00Z",
+  "updatedAt": "2026-12-26T00:00:00Z",
+  "bundleUrl": "https://brainervirus.github.io/mv-recipes-tmo/signed/zonatmo.json",
+  "channels": {
+    "nightly": {
+      "status": "draft",
+      "release": "1.0.0",
+      "webReleases": []
+    }
+  }
+}

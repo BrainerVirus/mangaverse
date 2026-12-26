@@ -386,4 +386,83 @@ describe('createRecipeProvider', () => {
     );
     expect(multiResult.map((item) => item.language)).toEqual([undefined, 'und', 'es']);
   });
+
+  it('omits mangaId when pages only declares chapterId', async () => {
+    const parsed = validateRecipeDocument({
+      schemaVersion: 2,
+      id: 'chapter-only-pages',
+      name: 'Chapter Only Pages',
+      version: '1.0.0',
+      source: 'https://example.org',
+      domains: ['example.org'],
+      languages: ['en'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      capabilities: ['pages'],
+      operations: {
+        pages: {
+          response: 'json',
+          request: {
+            method: 'GET',
+            url: 'https://example.org/chapters/{chapterId}',
+            params: { chapterId: { type: 'string', minLength: 1, maxLength: 64 } },
+          },
+          language: { mode: 'none' },
+          items: 'json.pages[]',
+          map: { imageUrl: 'url' },
+        },
+      },
+    });
+    if (!parsed.ok) throw new Error(parsed.error.message);
+
+    const { port, run } = runtime(() => ok([{ index: 0, imageUrl: 'https://example.org/1.png' }]));
+    const provider = providerFor(parsed.value, port);
+    await provider.getPages!(
+      { manifest: provider.manifest, providerId: 'chapter-only-pages' },
+      'manga-42' as never,
+      'ch-7' as never,
+    );
+
+    expect(run).toHaveBeenCalledWith('pages', { chapterId: 'ch-7' }, {});
+  });
+
+  it('forwards mangaId when pages declares both mangaId and chapterId', async () => {
+    const parsed = validateRecipeDocument({
+      schemaVersion: 2,
+      id: 'manga-and-chapter-pages',
+      name: 'Manga And Chapter Pages',
+      version: '1.0.0',
+      source: 'https://example.org',
+      domains: ['example.org'],
+      languages: ['en'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      capabilities: ['pages'],
+      operations: {
+        pages: {
+          response: 'json',
+          request: {
+            method: 'GET',
+            url: 'https://example.org/manga/{mangaId}/chapters/{chapterId}',
+            params: {
+              mangaId: { type: 'string', minLength: 1, maxLength: 64 },
+              chapterId: { type: 'string', minLength: 1, maxLength: 64 },
+            },
+          },
+          language: { mode: 'none' },
+          items: 'json.pages[]',
+          map: { imageUrl: 'url' },
+        },
+      },
+    });
+    if (!parsed.ok) throw new Error(parsed.error.message);
+
+    const { port, run } = runtime(() => ok([{ index: 0, imageUrl: 'https://example.org/1.png' }]));
+    const provider = providerFor(parsed.value, port);
+    await provider.getPages!(
+      { manifest: provider.manifest, providerId: 'manga-and-chapter-pages' },
+      'manga-42' as never,
+      'ch-7' as never,
+    );
+
+    expect(run).toHaveBeenCalledWith('pages', { mangaId: 'manga-42', chapterId: 'ch-7' }, {});
+  });
 });

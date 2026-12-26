@@ -1,0 +1,325 @@
+{
+  "schemaVersion": 2,
+  "id": "weebcentral",
+  "name": "Weeb Central",
+  "version": "1.0.0",
+  "source": "https://weebcentral.com",
+  "imageReferer": "origin",
+  "domains": [
+    "weebcentral.com",
+    "*.compsci88.com",
+    "*.planeptune.us",
+    "*.lowee.us",
+    "*.lastation.us",
+    "*.leanbox.us",
+    "*.ndadd.us"
+  ],
+  "languages": ["en"],
+  "contentFlags": {
+    "nsfw": false,
+    "suggestive": true,
+    "violence": true
+  },
+  "capabilities": ["search", "browseLatest", "browsePopular", "detail", "chapters", "pages"],
+  "sections": {
+    "latest": {
+      "operation": "browseLatest"
+    },
+    "popular": {
+      "operation": "browsePopular"
+    }
+  },
+  "operations": {
+    "search": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://weebcentral.com/search/data?text={query}&sort=Best%20Match&order=Descending&display_mode=Full%20Display&limit={limit}&offset={offset}",
+        "params": {
+          "query": {
+            "type": "string",
+            "required": false,
+            "default": "",
+            "maxLength": 200
+          },
+          "page": {
+            "type": "integer",
+            "min": 1,
+            "max": 10000,
+            "default": 1
+          },
+          "limit": {
+            "type": "integer",
+            "min": 1,
+            "max": 32,
+            "default": 20
+          },
+          "offset": {
+            "type": "integer",
+            "min": 0,
+            "default": 0
+          }
+        },
+        "timeoutMs": 15000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "pagination": {
+        "mode": "offset",
+        "pageParam": "page",
+        "limitParam": "limit",
+        "offsetParam": "offset"
+      },
+      "items": "article.bg-base-300",
+      "map": {
+        "mangaId": {
+          "selector": "a[href*=\"/series/\"]",
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 1
+          }
+        },
+        "title": {
+          "selector": "a.link-hover[href*=\"/series/\"]",
+          "transform": "strip-html"
+        },
+        "coverUrl": {
+          "selector": "img",
+          "attr": "src",
+          "transform": "absolute-url"
+        }
+      }
+    },
+    "browseLatest": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://weebcentral.com/search/data?sort=Latest%20Updates&order=Descending&display_mode=Full%20Display&limit={limit}&offset={offset}",
+        "params": {
+          "page": {
+            "type": "integer",
+            "min": 1,
+            "max": 10000,
+            "default": 1
+          },
+          "limit": {
+            "type": "integer",
+            "min": 1,
+            "max": 32,
+            "default": 20
+          },
+          "offset": {
+            "type": "integer",
+            "min": 0,
+            "default": 0
+          }
+        },
+        "timeoutMs": 15000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "pagination": {
+        "mode": "offset",
+        "pageParam": "page",
+        "limitParam": "limit",
+        "offsetParam": "offset"
+      },
+      "items": "article.bg-base-300",
+      "map": {
+        "mangaId": {
+          "selector": "a[href*=\"/series/\"]",
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 1
+          }
+        },
+        "title": {
+          "selector": "a.link-hover[href*=\"/series/\"]",
+          "transform": "strip-html"
+        },
+        "coverUrl": {
+          "selector": "img",
+          "attr": "src",
+          "transform": "absolute-url"
+        }
+      }
+    },
+    "browsePopular": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://weebcentral.com/search/data?sort=Popularity&order=Descending&display_mode=Full%20Display&limit={limit}&offset={offset}",
+        "params": {
+          "page": {
+            "type": "integer",
+            "min": 1,
+            "max": 10000,
+            "default": 1
+          },
+          "limit": {
+            "type": "integer",
+            "min": 1,
+            "max": 32,
+            "default": 20
+          },
+          "offset": {
+            "type": "integer",
+            "min": 0,
+            "default": 0
+          }
+        },
+        "timeoutMs": 15000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "pagination": {
+        "mode": "offset",
+        "pageParam": "page",
+        "limitParam": "limit",
+        "offsetParam": "offset"
+      },
+      "items": "article.bg-base-300",
+      "map": {
+        "mangaId": {
+          "selector": "a[href*=\"/series/\"]",
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 1
+          }
+        },
+        "title": {
+          "selector": "a.link-hover[href*=\"/series/\"]",
+          "transform": "strip-html"
+        },
+        "coverUrl": {
+          "selector": "img",
+          "attr": "src",
+          "transform": "absolute-url"
+        }
+      }
+    },
+    "detail": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://weebcentral.com/series/{mangaId}",
+        "params": {
+          "mangaId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "timeoutMs": 15000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "items": "html",
+      "map": {
+        "mangaId": {
+          "selector": "link[rel=\"canonical\"]",
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 1
+          }
+        },
+        "title": {
+          "selector": "h1",
+          "transform": "strip-html"
+        },
+        "description": {
+          "selector": "p.whitespace-pre-wrap",
+          "transform": "strip-html"
+        },
+        "coverUrl": {
+          "selector": "picture > img",
+          "attr": "src",
+          "transform": "absolute-url"
+        },
+        "tags": {
+          "selector": "a[href*=\"included_tag=\"]",
+          "transform": "trim"
+        }
+      }
+    },
+    "chapters": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://weebcentral.com/series/{mangaId}/full-chapter-list",
+        "params": {
+          "mangaId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "timeoutMs": 20000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "items": "a[href*=\"/chapters/\"]",
+      "map": {
+        "chapterId": {
+          "attr": "href",
+          "transform": {
+            "name": "path-segment",
+            "index": 1
+          }
+        },
+        "title": {
+          "selector": "span.grow > span:nth-child(1)",
+          "transform": "trim"
+        },
+        "index": {
+          "selector": "span.grow > span:nth-child(1)",
+          "transform": {
+            "name": "split",
+            "separator": " ",
+            "index": 1
+          }
+        },
+        "publishedAt": {
+          "selector": "time",
+          "attr": "datetime",
+          "transform": "date-iso"
+        }
+      }
+    },
+    "pages": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://weebcentral.com/chapters/{chapterId}/images?is_prev=False&current_page=1&reading_style=long_strip",
+        "params": {
+          "chapterId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "timeoutMs": 20000
+      },
+      "language": {
+        "mode": "none"
+      },
+      "imageReferer": "origin",
+      "items": "section#chapter-images > img",
+      "map": {
+        "imageUrl": {
+          "attr": "src",
+          "transform": "absolute-url"
+        }
+      }
+    }
+  }
+}

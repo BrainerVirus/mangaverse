@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 2,
+  "id": "mangapill",
+  "name": "MangaPill web gateway descriptor",
+  "version": "1.0.0",
+  "source": "https://mangapill.com",
+  "imageReferer": "origin",
+  "domains": ["mangapill.com", "cdn.readdetectiveconan.com"],
+  "languages": ["en"],
+  "contentFlags": {
+    "nsfw": false,
+    "suggestive": true,
+    "violence": true
+  },
+  "capabilities": ["search", "browseLatest", "browsePopular", "detail", "chapters", "pages"],
+  "operations": {
+    "search": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://mangapill.com/search?q={query}&page={page}",
+        "params": {
+          "query": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "browseLatest": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://mangapill.com/mangas/new"
+      }
+    },
+    "browsePopular": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://mangapill.com/"
+      }
+    },
+    "detail": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://mangapill.com/manga/{mangaId}",
+        "params": {
+          "mangaId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "chapters": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://mangapill.com/manga/{mangaId}",
+        "params": {
+          "mangaId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "pages": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://mangapill.com/chapters/{chapterId}",
+        "params": {
+          "chapterId": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "resources": {
+    "cover": {
+      "origins": ["https://cdn.readdetectiveconan.com"],
+      "pathTemplates": ["/{*path}"],
+      "contentTypes": ["image/*"],
+      "imageReferer": "origin"
+    },
+    "page": {
+      "origins": ["https://cdn.readdetectiveconan.com"],
+      "pathTemplates": ["/{*path}"],
+      "contentTypes": ["image/*"],
+      "imageReferer": "origin"
+    }
+  },
+  "redirects": [
+    {
+      "from": "mangapill.com",
+      "to": "https://mangapill.com",
+      "pathTemplates": ["/manga/{mangaId}/{slug}", "/chapters/{chapterId}/{slug}"],
+      "contentTypes": ["text/html"]
+    }
+  ],
+  "limits": {
+    "maxBytes": 8388608,
+    "timeoutMs": 20000,
+    "maxRedirects": 5
+  }
+}
