@@ -280,4 +280,13 @@ describe('transform branch edges', () => {
       });
     }
   });
+
+  it('stops descendant walks cleanly at the synthetic document root', () => {
+    const html = parseHtml(
+      '<!doctype html><html><body><section><picture><img src="a.jpg"></picture></section><img src="b.jpg"></body></html>',
+    );
+    const result = select(html, 'section picture img');
+    expect(result.elements).toHaveLength(1);
+    expect(result.elements[0]?.getAttribute('src')).toBe('a.jpg');
+  });
 });

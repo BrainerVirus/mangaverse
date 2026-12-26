@@ -612,7 +612,9 @@ export async function runRecipeTest(
         ? { query }
         : {}
       : operation === 'pages'
-        ? { mangaId, chapterId }
+        ? declaresParam(recipe, operation, 'mangaId')
+          ? { mangaId, chapterId }
+          : { chapterId }
         : { mangaId };
     // Each step needs the result of the one before it.
     // oxlint-disable-next-line eslint/no-await-in-loop

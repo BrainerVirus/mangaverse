@@ -1,0 +1,34 @@
+{
+  "id": "tmomanhwa",
+  "name": "TmoManhwa",
+  "kind": "manga",
+  "pitch": {
+    "en": "Spanish-language manhwa and webtoon library (18+)",
+    "es": "Biblioteca de manhwa y webtoon en español (+18)"
+  },
+  "description": {
+    "en": "Spanish manhwa and webtoon catalogue focused on vertical-strip series, including mature and 18+ titles.\nSearch, paginated library, featured 18+ list, and full chapters without sign-in.",
+    "es": "Catálogo de manhwa y webtoon en español orientado a lectura vertical, incluyendo obras para adultos (+18).\nBúsqueda, biblioteca paginada, destacados +18 y capítulos completos sin cuenta."
+  },
+  "releaseNotes": {
+    "en": "First web-ready GET-only v2 recipe.",
+    "es": "Primera receta v2 solo GET lista para web."
+  },
+  "palette": {
+    "sky": "#2c111a",
+    "glow": "#e11d48",
+    "light": "#fbd2db",
+    "mid": "#87112b",
+    "ink": "#17080d"
+  },
+  "publishedAt": "2026-12-26T00:00:00Z",
+  "updatedAt": "2026-12-26T00:00:00Z",
+  "bundleUrl": "https://brainervirus.github.io/mv-recipes-yiimanga/signed/tmomanhwa.json",
+  "channels": {
+    "nightly": {
+      "status": "draft",
+      "release": "1.0.0",
+      "webReleases": []
+    }
+  }
+}

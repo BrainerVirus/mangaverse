@@ -553,7 +553,9 @@ function consumeOuterNode(state: MatchState): boolean {
 
 function parentElement(element: HTMLElement): HTMLElement | null {
   const parent = element.parentNode;
-  if (parent === null || parent.nodeType !== NodeType.ELEMENT_NODE) return null;
+  if (parent === null || parent.nodeType !== NodeType.ELEMENT_NODE || parent.tagName === null) {
+    return null;
+  }
   return parent;
 }
 
