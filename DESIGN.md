@@ -772,12 +772,15 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
 - "More in the store" is written in `--accent-text`: `--progress-fill` where it reads at 4.5:1, else
   the same hue at the nearest lightness that does.
 - The list opens upward (280px, 52px rows, 10px above the pill) over a dimmed page. The current choice
-  has a filled initial and a check. "More in the store" is the last row and never scrolls away.
+  has a filled initial and a check. When more than one choice exists, an optional house toggle left of
+  each option marks which one opens by default (filled = home). "More in the store" is the last row
+  and never scrolls away.
 - **Above five choices** a search field joins at the bottom and the list scrolls above it. A mouse
   focuses it on open; touch waits for a tap, and the list then moves above the keyboard. Enter takes
   the first match, which is marked.
-- **Motion:** a wisp of light is drawn once around the list as it rises (`dock-rise`, `wisp-draw`),
-  then rests. Reduced motion is one plain fade; a cheap glass profile drops the wisp's blurred halo.
+- **Motion:** a wisp of light is drawn once behind and around the outside of the list as it rises
+  (`dock-rise`, `wisp-draw`), then rests, never crossing over the list items. Reduced motion is one
+  plain fade; a cheap glass profile drops the wisp's blurred halo.
 - Modal like a sheet: focus stays inside, Escape and a press outside close it, focus returns.
 
 ### 7.5. Redesign primitives and theme pets

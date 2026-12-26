@@ -35,6 +35,15 @@ const mocks = vi.hoisted(() => ({
   settingsResult: { settings: { explicitContent: false } } as unknown,
   settingsFn: vi.fn<() => Promise<unknown>>(),
   providersFn: vi.fn<() => Promise<unknown>>(),
+  homeSourceFn: vi.fn<() => Promise<{ homeProviderId: string | null; promptSeen: boolean }>>(),
+  saveHomeSourceFn:
+    vi.fn<
+      (
+        db: unknown,
+        providerId: string,
+      ) => Promise<{ homeProviderId: string | null; promptSeen: boolean }>
+    >(),
+  flushLocalDbFn: vi.fn<() => Promise<void>>(),
   previewFns: {} as Record<string, () => Promise<unknown>>,
   previewSpecs: [] as {
     providerId: string;
@@ -76,6 +85,8 @@ vi.mock('@/features/search', async (importOriginal) => {
   const actual = await importOriginal<typeof SearchModule>();
   return {
     ...actual,
+    saveDiscoverHomeSource: (db: unknown, providerId: string) =>
+      mocks.saveHomeSourceFn(db, providerId),
     useProviderAccount: () => mocks.account,
     useProviderSessionPrompt: () => mocks.sessionPrompt,
     DiscoverPage: (props: Record<string, unknown>) => {
@@ -84,6 +95,10 @@ vi.mock('@/features/search', async (importOriginal) => {
     },
   };
 });
+
+vi.mock('../../lib/local-db.js', () => ({
+  flushLocalDb: () => mocks.flushLocalDbFn(),
+}));
 
 vi.mock('@/features/settings', async (importOriginal) => {
   const actual = await importOriginal<typeof SettingsModule>();
@@ -118,6 +133,10 @@ vi.mock('../../queries/discover-query-options.js', () => ({
       queryFn: () => mocks.previewFns[sectionId]?.() ?? Promise.resolve({ results: [] }),
     };
   },
+  discoverHomeSourceQueryOptions: () => ({
+    queryKey: ['discover', 'home-source'],
+    queryFn: () => mocks.homeSourceFn(),
+  }),
   discoverProvidersQueryOptions: () => ({
     queryKey: ['discover-providers'],
     queryFn: () => mocks.providersFn(),
@@ -265,6 +284,12 @@ beforeEach(() => {
   mocks.settingsResult = { settings: { explicitContent: true, dnsResolver: undefined } };
   mocks.settingsFn.mockImplementation(async () => mocks.settingsResult);
   mocks.providersFn.mockResolvedValue(PROVIDERS);
+  mocks.homeSourceFn.mockResolvedValue({ homeProviderId: null, promptSeen: false });
+  mocks.saveHomeSourceFn.mockImplementation(async (_db, providerId) => ({
+    homeProviderId: providerId,
+    promptSeen: true,
+  }));
+  mocks.flushLocalDbFn.mockResolvedValue(undefined);
   mocks.previewSpecs = [];
   mocks.previewFns = {
     latest: async () => ({ results: [{ id: 'manga-1', canonicalTitle: 'One' }] }),
@@ -297,6 +322,7 @@ describe('/discover route callbacks and branches', () => {
     await waitFor(() => expect(mocks.captured?.data).toBeDefined());
     const props = mocks.captured!;
     expect(props.selectedProviderId).toBe('prov-a');
+    expect(props.homeProviderId).toBe('prov-a');
     expect(props.showProviderHint).toBe(false);
     expect(props.isLoading).toBe(false);
     expect(props.sessionPending).toBe(false);
@@ -621,6 +647,53 @@ describe('/discover route callbacks and branches', () => {
     });
     expect(latest).toHaveBeenCalledTimes(2);
     expect(section()).toMatchObject({ status: 'ok', results: [{ id: 'manga-1' }] });
+  });
+
+  it('opens on the saved home source when no provider is in the URL and persists changes (#903)', async () => {
+    mocks.providersFn.mockResolvedValue([
+      ...PROVIDERS,
+      {
+        providerId: 'prov-b',
+        providerName: 'Provider B',
+        sections: [{ id: 'latest', title: 'Latest' }],
+        selectionScopeKey: 'scope-b',
+      },
+    ]);
+    mocks.homeSourceFn.mockResolvedValue({ homeProviderId: 'prov-b', promptSeen: true });
+    renderRoute();
+
+    await waitFor(() => expect(mocks.captured?.selectedProviderId).toBe('prov-b'));
+    expect(mocks.captured?.homeProviderId).toBe('prov-b');
+
+    await act(async () => {
+      (mocks.captured!.onSetHomeProvider as (providerId: string) => void)('prov-a');
+    });
+    await waitFor(() => expect(mocks.saveHomeSourceFn).toHaveBeenCalledWith(mocks.db, 'prov-a'));
+    expect(mocks.flushLocalDbFn).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mocks.captured?.homeProviderId).toBe('prov-a'));
+  });
+
+  it('rolls back optimistic homeProviderId when saving the home source fails (#903)', async () => {
+    mocks.providersFn.mockResolvedValue([
+      ...PROVIDERS,
+      {
+        providerId: 'prov-b',
+        providerName: 'Provider B',
+        sections: [{ id: 'latest', title: 'Latest' }],
+        selectionScopeKey: 'scope-b',
+      },
+    ]);
+    mocks.homeSourceFn.mockResolvedValue({ homeProviderId: 'prov-b', promptSeen: true });
+    mocks.saveHomeSourceFn.mockRejectedValueOnce(new Error('disk full'));
+    renderRoute();
+
+    await waitFor(() => expect(mocks.captured?.homeProviderId).toBe('prov-b'));
+
+    await act(async () => {
+      (mocks.captured!.onSetHomeProvider as (providerId: string) => void)('prov-a');
+    });
+    await waitFor(() => expect(mocks.saveHomeSourceFn).toHaveBeenCalledWith(mocks.db, 'prov-a'));
+    await waitFor(() => expect(mocks.captured?.homeProviderId).toBe('prov-b'));
   });
 
   it('reports settings failure and section and page failure classifications', async () => {

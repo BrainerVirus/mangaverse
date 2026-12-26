@@ -35,9 +35,12 @@ test('Given the extensions list, When a provider opens and history moves, Then e
   await expect(providerNav(page)).toBeVisible();
   await expect(detailSummary(page)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'MangaDex', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1, name: 'Extensions' })).toHaveCount(0);
 
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === '/extensions', { timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Extensions' })).toHaveCount(1);
   await expect(detailSummary(page)).toBeVisible({ timeout: 20_000 });
   await expect(providerDetails(page)).toHaveCount(0);
 

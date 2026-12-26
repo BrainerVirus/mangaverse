@@ -2727,6 +2727,40 @@ msgid "discover.genre.sports"
 msgstr "스포츠"
 
 #. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.current"
+msgstr "현재"
+
+#. Accessible name of the filled house icon on the home source row.
+#. js-lingui-explicit-id
+#. placeholder {0}: option.label
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.homeSource.isHome"
+msgstr "{0}이(가) 기본 소스입니다"
+
+#. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.promptDescription"
+msgstr "둘러보기에서 가장 먼저 열 소스를 선택하세요. 둘러보기의 소스 버튼에서 언제든 바꿀 수 있습니다."
+
+#. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.promptTitle"
+msgstr "기본 소스를 선택할까요?"
+
+#. Accessible name of the outline house icon on another source row.
+#. js-lingui-explicit-id
+#. placeholder {0}: option.label
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.homeSource.setHome"
+msgstr "{0}을(를) 기본 소스로 설정"
+
+#. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.skip"
+msgstr "건너뛰기"
+
+#. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2910,6 +2944,7 @@ msgstr "이 섹션을 불러오지 못했습니다. 잠시 후 다시 시도하�
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/search/components/DiscoverPage.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.seeAll"
 msgstr "모두 보기"
 

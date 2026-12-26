@@ -153,6 +153,8 @@ export interface DiscoverExpandedSectionState {
 export interface DiscoverPageProps {
   readonly data: DiscoverPageData | undefined;
   readonly selectedProviderId: string | null;
+  /** The source Discover opens on by default; shown with a filled house in the source pill. */
+  readonly homeProviderId?: string | null;
   readonly expandedSection: { providerId: string; sectionId: string } | null;
   readonly expandedSectionState?: DiscoverExpandedSectionState;
   readonly isLoading: boolean;
@@ -170,6 +172,7 @@ export interface DiscoverPageProps {
   readonly sessionPending?: boolean;
   onSignIn?: () => void;
   onSelectProvider: (providerId: string) => void;
+  onSetHomeProvider?: (providerId: string) => void;
   onOpenManga: (mangaId: MangaId) => void;
   onOpenChapter?: (chapterId: ChapterId) => void;
   /** Card overflow actions (add to library, open source); omitted leaves them inert. */
@@ -728,18 +731,11 @@ function DiscoverExpandedSectionView({
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
-  const { t } = useLingui();
   const hasInitialFailure =
     state.error !== undefined && state.error.transient !== true && state.results.length === 0;
 
   return (
     <div className="flex flex-col gap-4" data-testid="discover-expanded-section">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="ghost" size="sm" onClick={onBackFromSection}>
-          {t({ id: 'discover.backToDiscover', message: 'Back to discover' })}
-        </Button>
-        <h2 className="type-heading min-w-0 break-words text-foreground">{state.title}</h2>
-      </div>
       {hasInitialFailure ? (
         <ExpandedFailure
           state={state}
@@ -1075,6 +1071,7 @@ export function DiscoverPage(props: DiscoverPageProps) {
 function LocalizedDiscoverPage({
   data,
   selectedProviderId,
+  homeProviderId,
   expandedSection,
   expandedSectionState,
   isLoading,
@@ -1085,6 +1082,7 @@ function LocalizedDiscoverPage({
   sessionPending = false,
   onSignIn,
   onSelectProvider,
+  onSetHomeProvider,
   onOpenManga,
   onOpenChapter,
   onResultAction,
@@ -1118,7 +1116,7 @@ function LocalizedDiscoverPage({
   const isExpandedView =
     expandedSection !== null &&
     expandedSectionState !== undefined &&
-    expandedSection.providerId === activeProviderId;
+    (expandedSection.providerId === activeProviderId || (isLoading && activeProviderId === null));
   const sessionGated = sessionPrompt !== undefined && onSignIn !== undefined;
 
   const totalTitles = providers.reduce(
@@ -1165,55 +1163,75 @@ function LocalizedDiscoverPage({
         <PageContainer variant={isExpandedView ? 'wide' : 'poster'}>
           <div className="flex items-start gap-6">
             <section
-              aria-label={t({ id: 'discover.title', message: 'Discover' })}
+              aria-label={
+                isExpandedView
+                  ? expandedSectionState.title
+                  : t({ id: 'discover.title', message: 'Discover' })
+              }
               className="flex min-w-0 flex-1 flex-col gap-4"
             >
-              <PageHeader
-                overArt={posterLeads}
-                actions={
-                  posterLeads && onOpenSearch !== undefined ? (
-                    <Button
-                      type="button"
-                      variant="poster"
-                      size="icon"
-                      className="size-11"
-                      aria-label={t({ id: 'nav.search', message: 'Search' })}
-                      onClick={onOpenSearch}
-                    >
-                      <Search aria-hidden />
-                    </Button>
-                  ) : null
-                }
-                title={t({ id: 'discover.title', message: 'Discover' })}
-                description={t({
-                  id: 'discover.description',
-                  message: 'Browse trending, popular, latest and more from your enabled providers.',
-                })}
-                {...(showCount
-                  ? {
-                      count: totalTitles,
-                      countLabel: t({
-                        id: 'discover.titlesLabel',
-                        comment: 'Unit beside the Discover title total.',
-                        message: 'titles',
-                      }),
-                    }
-                  : {})}
-              />
+              {isExpandedView ? (
+                <PageHeader
+                  title={expandedSectionState.title}
+                  back={{
+                    label: t({ id: 'discover.backToDiscover', message: 'Back to discover' }),
+                    onClick: onBackFromSection,
+                  }}
+                />
+              ) : (
+                <PageHeader
+                  overArt={posterLeads}
+                  actions={
+                    posterLeads && onOpenSearch !== undefined ? (
+                      <Button
+                        type="button"
+                        variant="poster"
+                        size="icon"
+                        className="size-11"
+                        aria-label={t({ id: 'nav.search', message: 'Search' })}
+                        onClick={onOpenSearch}
+                      >
+                        <Search aria-hidden />
+                      </Button>
+                    ) : null
+                  }
+                  title={t({ id: 'discover.title', message: 'Discover' })}
+                  description={t({
+                    id: 'discover.description',
+                    message:
+                      'Browse trending, popular, latest and more from your enabled providers.',
+                  })}
+                  {...(showCount
+                    ? {
+                        count: totalTitles,
+                        countLabel: t({
+                          id: 'discover.titlesLabel',
+                          comment: 'Unit beside the Discover title total.',
+                          message: 'titles',
+                        }),
+                      }
+                    : {})}
+                />
+              )}
               {sessionGated ? (
                 <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
               ) : sessionPending ? (
-                <DiscoverLoading
-                  providerName={activeProvider?.providerName}
-                  offline={offline}
-                  poster={loadingPoster}
-                  notices={null}
-                />
+                isExpandedView ? (
+                  <LoadingState type="grid" count={DISCOVER_SECTION_PAGE_SIZE} />
+                ) : (
+                  <DiscoverLoading
+                    providerName={activeProvider?.providerName}
+                    offline={offline}
+                    poster={loadingPoster}
+                    notices={null}
+                  />
+                )
               ) : (
                 <>
                   <DiscoverLoadingSurface
                     isLoading={isLoading}
                     isExpandedView={isExpandedView}
+                    hasActiveProvider={activeProvider !== undefined}
                     failure={failure}
                     providerName={activeProvider?.providerName}
                     offline={offline}
@@ -1275,7 +1293,9 @@ function LocalizedDiscoverPage({
           <DiscoverSourceDock
             providers={providers}
             activeProviderId={activeProvider.providerId}
+            homeProviderId={homeProviderId}
             onSelectProvider={onSelectProvider}
+            onSetHomeProvider={onSetHomeProvider}
             onBrowseProviders={onBrowseProviders}
           />
         ) : null}
@@ -1287,6 +1307,7 @@ function LocalizedDiscoverPage({
 function DiscoverLoadingSurface({
   isLoading,
   isExpandedView,
+  hasActiveProvider,
   failure,
   providerName,
   offline,
@@ -1297,11 +1318,17 @@ function DiscoverLoadingSurface({
   notices: ReactNode;
   isLoading: boolean;
   isExpandedView: boolean;
+  hasActiveProvider: boolean;
   failure: DiscoverPageFailure | undefined;
   providerName: string | undefined;
   offline: boolean;
 }) {
-  if (!isLoading || isExpandedView || failure !== undefined) return null;
+  if (!isLoading || failure !== undefined) return null;
+  if (isExpandedView) {
+    return hasActiveProvider ? null : (
+      <LoadingState type="grid" count={DISCOVER_SECTION_PAGE_SIZE} />
+    );
+  }
   return (
     <DiscoverLoading
       providerName={providerName}
@@ -1738,12 +1765,16 @@ function DiscoverRailSections({
 function DiscoverSourceDock({
   providers,
   activeProviderId,
+  homeProviderId,
   onSelectProvider,
+  onSetHomeProvider,
   onBrowseProviders,
 }: {
   readonly providers: readonly DiscoverProviderFeed[];
   readonly activeProviderId: string;
+  readonly homeProviderId: string | null | undefined;
   readonly onSelectProvider: (providerId: string) => void;
+  readonly onSetHomeProvider: ((providerId: string) => void) | undefined;
   readonly onBrowseProviders: (() => void) | undefined;
 }) {
   const { t } = useLingui();
@@ -1760,6 +1791,26 @@ function DiscoverSourceDock({
           label: provider.providerName,
         }))}
         onValueChange={onSelectProvider}
+        defaultOption={
+          providers.length >= 2 && onSetHomeProvider !== undefined
+            ? {
+                value: homeProviderId ?? null,
+                onSelect: onSetHomeProvider,
+                label: (option, isDefault) =>
+                  isDefault
+                    ? t({
+                        id: 'discover.homeSource.isHome',
+                        comment: 'Accessible name of the filled house icon on the home source row.',
+                        message: `${option.label} is your home source`,
+                      })
+                    : t({
+                        id: 'discover.homeSource.setHome',
+                        comment: 'Accessible name of the outline house icon on another source row.',
+                        message: `Set ${option.label} as home source`,
+                      }),
+              }
+            : undefined
+        }
         labels={{
           name: t({
             id: 'discover.source',
