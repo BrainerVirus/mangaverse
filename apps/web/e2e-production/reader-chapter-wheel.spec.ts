@@ -31,14 +31,24 @@ async function serveChapters(page: Page, count: number) {
     ) {
       throw new Error('Unexpected MangaDex feed fixture shape');
     }
-    const template = parsed.data[0] as { id: string; attributes: Record<string, unknown> };
+    const first: unknown = parsed.data[0];
+    if (
+      typeof first !== 'object' ||
+      first === null ||
+      !('attributes' in first) ||
+      typeof first.attributes !== 'object' ||
+      first.attributes === null
+    ) {
+      throw new Error('Unexpected MangaDex feed item shape');
+    }
+    const baseAttributes = first.attributes;
     const feed = {
       ...parsed,
       data: Array.from({ length: count }, (_, index) => ({
-        ...template,
+        ...first,
         id: `wheel-ch-${index + 1}`,
         attributes: {
-          ...template.attributes,
+          ...baseAttributes,
           translatedLanguage: 'en',
           chapter: String(index + 1),
           title: `Arc ${index + 1}`,
@@ -127,7 +137,9 @@ test.describe('phone chapter wheel', () => {
       expect(neighborStyle.transform).toContain('matrix3d');
       expect(neighborStyle.opacity).toBeLessThan(1);
 
-      await expect(sheet.getByRole('button', { name: 'Done', exact: true })).toBeVisible();
+      const doneButton = sheet.getByRole('button', { name: 'Done', exact: true });
+      await expect(doneButton).toBeVisible();
+      await expect(doneButton).toBeInViewport();
       await page.screenshot({ path: testInfo.outputPath('phone-chapter-wheel.png') });
 
       // Scroll the drum to chapter 25 and open it through the primary action button.
