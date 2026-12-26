@@ -573,25 +573,26 @@ describe('invite links', () => {
         body: JSON.stringify({ slot, invite: token }),
       });
 
-    let accepted = 0;
-    let limited = 0;
+    const replies: { status: number; retryAfter: string | null; body: unknown }[] = [];
     for (let i = 0; i < 120; i += 1) {
       const response = await broker(withIp('203.0.113.99'), config, { inviteRateLimiter });
-      if (response.status === 200) {
-        accepted += 1;
-      } else {
-        expect(response.status).toBe(429);
-        const retryAfter = Number(response.headers.get('retry-after'));
-        expect(Number.isInteger(retryAfter) && retryAfter >= 1).toBe(true);
-        const body = await response.json();
-        expect(body).toMatchObject({ ok: false, code: 'rate-limited' });
-        expect(JSON.stringify(body)).not.toContain('203.0.113.99');
-        limited += 1;
-      }
+      replies.push({
+        status: response.status,
+        retryAfter: response.headers.get('retry-after'),
+        body: await response.json(),
+      });
     }
-    expect(accepted).toBe(15);
-    expect(limited).toBe(105);
+    const accepted = replies.filter((r) => r.status === 200);
+    const limited = replies.filter((r) => r.status === 429);
+    expect(accepted).toHaveLength(15);
+    expect(limited).toHaveLength(105);
     expect(config.calls).toHaveLength(15);
+    for (const item of limited) {
+      const retryAfter = Number(item.retryAfter);
+      expect(Number.isInteger(retryAfter) && retryAfter >= 1).toBe(true);
+      expect(item.body).toMatchObject({ ok: false, code: 'rate-limited' });
+      expect(JSON.stringify(item.body)).not.toContain('203.0.113.99');
+    }
 
     // Another client IP is not blocked by the first IP's burst.
     const other = await broker(withIp('198.51.100.12'), config, { inviteRateLimiter });
