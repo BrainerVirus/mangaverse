@@ -45,6 +45,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Invite administration now fails closed on a malformed gateway `disabled-users` KV list instead of overwriting earlier blocks, stores per-user revocations atomically under `disabled-user:<userId>` (read by the gateway alongside the legacy list) so concurrent disable/enable changes cannot lose an entry, and reads owner and Cloudflare settings from `.env.local` in `manage-invites.mjs --hosted` (#856).
+- The web gateway now rewrites upstream `405` responses to `502` and the web client serializes and locks its initial `POST` probe so an upstream source cannot downgrade requests to the legacy `GET` query fallback; gateway docs and comments now note the 30-day Durable Object SQLite restore window (#859).
+- Public invite link lookups (`/api/auth/invite`, `/api/auth/redeem` and `/accounts/invite`) now enforce bounded per-IP and global rate limits (`429` with `Retry-After`, hashed client keys with no raw IPs stored or logged) (#883).
 - single-language sources whose chapter feeds omit a per-chapter language field (such as Asura Scans, ManhwaUS, MangaGoku and ApollComics) now infer their single declared language instead of marking chapters as unknown (`und`), and already-cached `und` chapters from single-language sources list immediately under the source's language and heal in SQLite without guessing for multi-language sources (#912).
 - Images from sources that keep them on their own host load faster once the gateway is updated, and failed source requests are logged with their HTTP status.
 - with content languages set to All, Start reading, the next chapter, quick look and chapter titles now use the app's language when a chapter has it, then English, instead of whichever language came first (#880).

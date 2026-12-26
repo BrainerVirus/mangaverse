@@ -639,10 +639,10 @@ test("the kill switch reads KV at most once per cache window, not on every reque
       200,
     );
   }
-  assert.equal(reads, 6);
+  assert.equal(reads, 7);
   harness.clock.advance(31_000);
   await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
-  assert.equal(reads, 12);
+  assert.equal(reads, 14);
 });
 
 test("a takedown written to KV applies within the cache window", async () => {

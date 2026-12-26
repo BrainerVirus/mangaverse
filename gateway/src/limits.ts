@@ -359,9 +359,12 @@ function clearAccounts(state: QuotaState): void {
 }
 
 /**
- * The name an account's counters are stored under: a keyed hash of its id. The key is random,
- * replaced every UTC day and then gone, so stored counters neither name an account nor link
- * its days.
+ * The name an account's counters are stored under: a keyed hash of its id. The key is random
+ * and rotated each UTC day so live counters avoid raw account ids and cross-day linking.
+ * Because the key lives alongside the counters in Durable Object SQLite (which Cloudflare can
+ * restore to any point in the last 30 days), a day's key is not irreversibly gone until that
+ * 30-day window passes, and anyone with the stored state plus a candidate account id could
+ * still test membership within that window.
  */
 export async function quotaAccountTag(
   state: QuotaState,

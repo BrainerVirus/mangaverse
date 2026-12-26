@@ -141,14 +141,14 @@ export function resolveConfig({ hosted, env, readLocalStatus: readStatus, readDo
       );
     }
   }
-  const accountId = pick(env, "CLOUDFLARE_ACCOUNT_ID");
-  const apiToken = pick(env, "CLOUDFLARE_API_TOKEN");
-  const namespaceId = pick(env, "GATEWAY_KV_NAMESPACE_ID");
+  const accountId = get("CLOUDFLARE_ACCOUNT_ID");
+  const apiToken = get("CLOUDFLARE_API_TOKEN");
+  const namespaceId = get("GATEWAY_KV_NAMESPACE_ID");
   return {
     apiUrl: apiUrl.replace(/\/+$/, ""),
     serviceKey,
     anonKey,
-    ownerUserId: pick(env, "INVITE_ADMIN_OWNER_USER_ID"),
+    ownerUserId: get("INVITE_ADMIN_OWNER_USER_ID"),
     siteUrl: get("SITE_URL"),
     resend: { apiKey: get("RESEND_API_KEY"), from: get("INVITE_EMAIL_FROM") },
     kv: accountId && apiToken && namespaceId ? { accountId, apiToken, namespaceId } : undefined,
