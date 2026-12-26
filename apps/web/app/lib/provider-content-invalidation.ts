@@ -32,5 +32,7 @@ export function invalidateProviderContentQueries(queryClient: QueryClient): void
   void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.all });
   void queryClient.invalidateQueries({ queryKey: migrationQueryKeys.all });
   void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.updateReport() });
+  void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.overviewAll() });
+  void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.detailAll() });
   invalidateProviderDetailQueries(queryClient);
 }

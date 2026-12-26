@@ -7696,6 +7696,7 @@ msgstr "{title} 이어서 읽기"
 #. Library shelf heading and button: the title in progress.
 #. Library shelf heading and button: the title in progress.
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/ContinueCard.tsx
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.continueReading"
@@ -8597,6 +8598,7 @@ msgstr "{count}개 읽지 않음"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/library-membership.ts
+#: app/features/card-actions/use-manga-card-actions.tsx
 #: app/queries/library-mutation-options.ts
 #: app/routes/library.lazy.tsx
 msgid "library.updateError"
@@ -8931,6 +8933,16 @@ msgstr "{chapter}화"
 msgid "mangaCard.libraryHeart"
 msgstr "라이브러리에 저장: {title}"
 
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.markAsRead"
+msgstr "읽음으로 표시"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.markedAsRead"
+msgstr "읽음으로 표시됨"
+
 #. Overflow button accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8966,6 +8978,7 @@ msgstr "소스 열기"
 msgid "mangaCard.openTitle"
 msgstr "작품 열기"
 
+#. Short tile label under a download icon; downloads the next unread chapter.
 #. Short tile label under a download icon; downloads the next unread chapter.
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -9012,6 +9025,11 @@ msgstr "{0} 읽기 진행률"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "mangaCard.removeFromLibrary"
 msgstr "라이브러리에서 제거"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.share"
+msgstr "공유"
 
 #. Current reading status in the card menu; the label and status name are interpolated.
 #. js-lingui-explicit-id
@@ -15688,6 +15706,11 @@ msgstr "동기화 상태"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.stopped"
 msgstr "동기화 중지됨"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.storageFull"
+msgstr "계정의 클라우드 저장 공간이 가득 찼습니다. 로컬 읽기 및 저장은 계속 정상 작동합니다. 동기화 데이터를 삭제하거나 항목을 정리하여 공간을 확보해 주세요."
 
 #. Counts of records sent to and received from the account.
 #. js-lingui-explicit-id

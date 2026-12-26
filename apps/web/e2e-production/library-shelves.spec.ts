@@ -185,7 +185,14 @@ test('Given a phone, When search, filters, selection and a card menu are used, T
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
 
-  // "Select titles" from the sheet, and from a card's own menu with that card selected.
+  // Covers in All saved show their chapter count and use 8px phone margins (F8, F9).
+  await expect(cards.first()).toContainText('3 ch.');
+  const firstCardBox = await cards.first().boundingBox();
+  expect(firstCardBox).not.toBeNull();
+  expect(firstCardBox!.x).toBeGreaterThanOrEqual(7);
+  expect(firstCardBox!.x).toBeLessThanOrEqual(9);
+
+  // "Select titles" from the filter sheet, and held-title plain five-row list on a saved card.
   await startLibrarySelection(page);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: 'Bulk edit' })).toHaveCount(0);
@@ -194,9 +201,26 @@ test('Given a phone, When search, filters, selection and a card menu are used, T
     .getByRole('button', { name: /^More actions for/ })
     .click();
   await shot(page, 'phone-card-menu');
-  await page.locator('[data-slot="action-menu-row"]').filter({ hasText: 'Select titles' }).click();
-  await expect(page.getByText('1 selected')).toBeVisible();
-  await page.keyboard.press('Escape');
+  const cardSheet = page.getByRole('dialog');
+  await expect(cardSheet.locator('[data-slot="action-menu-peek"]')).toHaveCount(0);
+  await expect(cardSheet.locator('[data-slot="action-menu-tile"]')).toHaveCount(0);
+  await expect(cardSheet.locator('[data-slot="action-menu-row"]')).toHaveText([
+    'Continue reading',
+    'Download',
+    'Mark as read',
+    'Share',
+    'Remove from library',
+  ]);
+  await cardSheet
+    .locator('[data-slot="action-menu-row"]')
+    .filter({ hasText: 'Mark as read' })
+    .click();
+  await expect(cardSheet).toHaveCount(0);
+  await expect(
+    page.locator('[data-sonner-toast]').filter({ hasText: 'Marked as read' }),
+  ).toBeVisible({
+    timeout: 10_000,
+  });
 
   // Starting a title opens its first unread chapter in the reader.
   await page

@@ -64,6 +64,36 @@ function isReading(client) {
  * gone (#870). So the worker in charge keeps a way to end each request that is still open. */
 const openRequests = new Set();
 
+/* A dedicated Worker (the data host, with its SQL files) makes its requests under its own client
+ * id, not its page's. The request that starts it names both: the page that creates it as
+ * `clientId` and the Worker itself as `resultingClientId`. So the worker in charge remembers who
+ * owns each Worker, and a page's release reaches its own Workers and no one else's (#875).
+ * Shared workers have no single owner and are left out. */
+const MAX_WORKER_OWNERS = 256;
+const workerOwners = new Map();
+
+function rememberWorker(event) {
+  if (event.request.destination !== "worker") return;
+  if (!event.clientId || !event.resultingClientId) return;
+  workerOwners.delete(event.resultingClientId);
+  workerOwners.set(event.resultingClientId, event.clientId);
+  if (workerOwners.size > MAX_WORKER_OWNERS) {
+    workerOwners.delete(workerOwners.keys().next().value);
+  }
+}
+
+/** Whether `clientId` is `pageId` itself, or a Worker (or a Worker's Worker) that the page started. */
+function belongsTo(clientId, pageId) {
+  const seen = new Set();
+  let current = clientId;
+  while (current && !seen.has(current)) {
+    if (current === pageId) return true;
+    seen.add(current);
+    current = workerOwners.get(current);
+  }
+  return false;
+}
+
 function respond(event, response) {
   // A navigation is left alone: a tab on its way in is not a client yet, so it would look gone.
   if (event.request.mode === "navigate") {
@@ -82,15 +112,24 @@ function respond(event, response) {
   );
 }
 
-/** Ends the requests of the page that accepted, which reloads, and of pages that are gone. */
-function releaseRequests(clientId) {
-  return Promise.all(
+/** Ends the requests of the page that accepted, which reloads, of its own Workers, and of pages that are gone. */
+async function releaseRequests(clientId) {
+  await Promise.all(
     [...openRequests].map(async (open) => {
-      if (open.clientId === clientId || (await self.clients.get(open.clientId)) === undefined) {
+      if (
+        belongsTo(open.clientId, clientId) ||
+        (await self.clients.get(open.clientId)) === undefined
+      ) {
         open.release();
       }
     }),
   );
+  // The page reloads, so the Workers it started are done with. Collect first so deleting
+  // a parent does not break the chain for a nested Worker.
+  const ownedWorkers = [...workerOwners.keys()].filter((worker) => belongsTo(worker, clientId));
+  for (const worker of ownedWorkers) {
+    workerOwners.delete(worker);
+  }
 }
 
 self.addEventListener("message", (event) => {
@@ -185,6 +224,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  rememberWorker(event);
   if (url.pathname.startsWith("/api/") || request.headers.has("authorization")) return;
 
   if (request.mode === "navigate") {

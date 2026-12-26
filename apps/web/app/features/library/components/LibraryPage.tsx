@@ -876,7 +876,7 @@ function SavedTitles({
   const { t } = useLingui();
   return (
     <div className="flex flex-col gap-3">
-      <h2 className="type-heading">
+      <h2 className="type-shelf">
         {t({
           id: 'library.allSaved',
           comment: 'Library shelf heading: every title the reader saved.',

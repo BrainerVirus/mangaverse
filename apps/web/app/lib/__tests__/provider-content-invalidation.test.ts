@@ -22,9 +22,27 @@ describe('provider content invalidation', () => {
     expect(keys).toContain(JSON.stringify({ queryKey: discoverQueryKeys.all }));
     expect(keys).toContain(JSON.stringify({ queryKey: migrationQueryKeys.all }));
     expect(keys).toContain(JSON.stringify({ queryKey: libraryQueryKeys.updateReport() }));
+    expect(keys).toContain(JSON.stringify({ queryKey: libraryQueryKeys.overviewAll() }));
+    expect(keys).toContain(JSON.stringify({ queryKey: libraryQueryKeys.detailAll() }));
     expect(keys).toContain(JSON.stringify({ queryKey: ['manga-detail-refresh'] }));
     expect(keys).toContain(JSON.stringify({ queryKey: ['manga-detail-chapters'] }));
     expect(keys).toContain(JSON.stringify({ queryKey: providerSelectionQueryKeys.all }));
+  });
+
+  it('marks cached library digest and quick look detail queries stale on content invalidation', () => {
+    const client = new QueryClient();
+    const overviewKey = libraryQueryKeys.overview({});
+    const detailKey = libraryQueryKeys.detail('manga-1' as never);
+    client.setQueryData(overviewKey, { continueReading: [], recentlyUpdated: [] });
+    client.setQueryData(detailKey, { chosenLanguages: ['en'] });
+
+    expect(client.getQueryState(overviewKey)?.isInvalidated).toBe(false);
+    expect(client.getQueryState(detailKey)?.isInvalidated).toBe(false);
+
+    invalidateProviderContentQueries(client);
+
+    expect(client.getQueryState(overviewKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(detailKey)?.isInvalidated).toBe(true);
   });
 
   it('refreshes related-title queries for every scope but leaves unrelated library caches alone', () => {

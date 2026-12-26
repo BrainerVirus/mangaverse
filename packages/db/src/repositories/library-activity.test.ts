@@ -230,4 +230,24 @@ describe('library chapter activity', () => {
     expect(outbox).toHaveLength(1);
     expect(outbox[0]?.payloadJson).toMatchObject({ unreadCount: 1 });
   });
+
+  it('orders latestChapter by per-entry languagesByEntry before falling back to global languages', async () => {
+    const { db, created, entry } = await setup();
+    for (const language of ['en', 'es', 'ja']) {
+      await upsertChapterWithPages(db, {
+        chapterId: toChapterId(`lang-${language}`),
+        mangaId: created.mangaId,
+        providerMappingId: created.mappingId,
+        releaseId: language,
+        language,
+        title: `Chapter 1 (${language})`,
+        index: 1,
+        pages: [],
+      });
+    }
+    const stats = await getLibraryChapterStats(db, [entry], ['en'], {
+      [entry.id]: ['es', 'en'],
+    });
+    expect(stats.get(entry.id)?.latestChapter?.title).toBe('Chapter 1 (es)');
+  });
 });

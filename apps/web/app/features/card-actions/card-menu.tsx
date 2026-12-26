@@ -2,6 +2,7 @@ import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import type { ActionMenuEntry } from '@app/design-system';
 import {
+  ArrowUpToLine,
   BookOpen,
   Check,
   CheckSquare,
@@ -9,6 +10,7 @@ import {
   ExternalLink,
   Eye,
   Heart,
+  Play,
   Star,
   Tags,
   Trash2,
@@ -19,6 +21,7 @@ import { LIBRARY_STATUS_ENTRIES } from '@/features/library/status-labels.js';
 /** Action values shared by every card quick-actions menu and its handler. */
 export const CARD_ACTION = {
   open: 'open',
+  continueReading: 'continue-reading',
   quickLook: 'quick-look',
   /** Starts selecting titles with this one; only the library's own grid runs it. */
   select: 'select',
@@ -28,6 +31,8 @@ export const CARD_ACTION = {
   toggleFavorite: 'toggle-favorite',
   categories: 'categories',
   downloadNextUnread: 'download-next-unread',
+  markAsRead: 'mark-as-read',
+  share: 'share',
   openSource: 'open-source',
   removeFromLibrary: 'remove-from-library',
 } as const;
@@ -195,6 +200,53 @@ export function buildCardMenuItems(i18n: I18n, input: CardMenuInput): readonly A
     { type: 'separator' },
     openSourceItem(i18n),
     { type: 'separator' },
+    {
+      value: CARD_ACTION.removeFromLibrary,
+      label: i18n._(msg({ id: 'mangaCard.removeFromLibrary', message: 'Remove from library' })),
+      icon: <Trash2 aria-hidden="true" className="size-4" />,
+      destructive: true,
+    },
+  ];
+}
+
+/**
+ * Plain five-row held-title sheet for Library (F9): Continue reading, Download, Mark as read,
+ * Share, and Remove from library, with no cover header or quick tiles.
+ */
+export function buildLibrarySheetMenuItems(
+  i18n: I18n,
+  entry: LibraryEntry,
+): readonly ActionMenuEntry[] {
+  const hasUnread = entry.unreadCount > 0;
+  return [
+    {
+      value: CARD_ACTION.continueReading,
+      label: i18n._(msg({ id: 'library.continueReading', message: 'Continue reading' })),
+      icon: <Play aria-hidden="true" className="size-4" />,
+    },
+    {
+      value: CARD_ACTION.downloadNextUnread,
+      label: i18n._(
+        msg({
+          id: 'mangaCard.quick.download',
+          comment: 'Short tile label under a download icon; downloads the next unread chapter.',
+          message: 'Download',
+        }),
+      ),
+      icon: <Download aria-hidden="true" className="size-4" />,
+      disabled: !hasUnread,
+    },
+    {
+      value: CARD_ACTION.markAsRead,
+      label: i18n._(msg({ id: 'mangaCard.markAsRead', message: 'Mark as read' })),
+      icon: <Check aria-hidden="true" className="size-4" />,
+      disabled: !hasUnread,
+    },
+    {
+      value: CARD_ACTION.share,
+      label: i18n._(msg({ id: 'mangaCard.share', message: 'Share' })),
+      icon: <ArrowUpToLine aria-hidden="true" className="size-4" />,
+    },
     {
       value: CARD_ACTION.removeFromLibrary,
       label: i18n._(msg({ id: 'mangaCard.removeFromLibrary', message: 'Remove from library' })),

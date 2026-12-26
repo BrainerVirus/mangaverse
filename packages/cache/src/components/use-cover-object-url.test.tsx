@@ -438,6 +438,32 @@ describe('useCoverObjectUrl', () => {
     vi.useRealTimers();
   });
 
+  it('Given a cover that fails on network and then hits storage-full during retry, Then it leaves the retry list', async () => {
+    vi.useFakeTimers();
+    mocks.resolve.mockReset();
+    mocks.resolve
+      .mockResolvedValueOnce({ kind: 'failed', failure: { code: 'network', message: 'offline' } })
+      .mockResolvedValue({
+        kind: 'failed',
+        failure: { code: 'storage-full', message: 'This device is out of storage.' },
+      });
+    const { adapter } = createAdapter();
+    const view = mount(
+      <CoverCacheProvider db={{ id: 'db' } as never} adapter={adapter} cacheLimitBytes={4096}>
+        <Probe remoteUrl="https://storage-full.test/cover.jpg" />
+      </CoverCacheProvider>,
+    );
+    await view.mountInitial();
+    expect(mocks.resolve).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(mocks.resolve).toHaveBeenCalledTimes(2);
+    // Once storage-full occurred on retry, no further recovery checks run for this cover.
+    await act(() => vi.advanceTimersByTimeAsync(60 * 60_000));
+    expect(mocks.resolve).toHaveBeenCalledTimes(2);
+    await view.unmount();
+    vi.useRealTimers();
+  });
+
   const db = { id: 'db' } as never;
   const wrap = (adapter: CoverCacheContextValue['adapter'], node: ReactNode) => (
     <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={4096}>

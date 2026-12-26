@@ -86,13 +86,15 @@ function GridSkeleton({
   const cellClass = (): string | undefined =>
     columns === 'row' ? coverGridRowCellClass() : undefined;
   return (
-    <div className={gridClass}>
-      {Array.from({ length: cells }).map((_, i) => {
-        const className = cellClass();
-        return (
-          <GridCell key={`${baseId}-${i}`} {...(className === undefined ? {} : { className })} />
-        );
-      })}
+    <div className="@container cover-grid-inset">
+      <div className={gridClass}>
+        {Array.from({ length: cells }).map((_, i) => {
+          const className = cellClass();
+          return (
+            <GridCell key={`${baseId}-${i}`} {...(className === undefined ? {} : { className })} />
+          );
+        })}
+      </div>
     </div>
   );
 }

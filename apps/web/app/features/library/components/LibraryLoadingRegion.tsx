@@ -18,11 +18,11 @@ export const LIBRARY_TOP =
 function FirstShelfSkeleton() {
   return (
     <div className="flex w-full min-w-0 flex-col gap-3">
-      <div aria-hidden className="flex items-center type-heading">
+      <div aria-hidden className="flex items-center type-shelf">
         {'\u00a0'}
         <Skeleton className="h-4 w-40" />
       </div>
-      <Card>
+      <Card quiet>
         <div className="flex items-center gap-3.5 p-3.5 @min-[920px]:gap-5">
           <div className="continue-cover shrink-0">
             <Skeleton className="aspect-2/3 w-full" />
@@ -42,7 +42,7 @@ function FirstShelfSkeleton() {
 function NextShelfSkeleton() {
   return (
     <div className="hidden min-w-0 flex-col gap-3 @min-[920px]:flex">
-      <div aria-hidden className="flex items-center type-heading">
+      <div aria-hidden className="flex items-center type-shelf">
         {'\u00a0'}
         <Skeleton className="h-4 w-32" />
       </div>
@@ -97,7 +97,7 @@ function RowSkeleton({ layout }: { readonly layout: 'list' | 'compact' }) {
 function TitlesSkeleton({ layout }: { readonly layout: LibraryLayoutMode }) {
   if (layout === 'grid') {
     return (
-      <div aria-hidden="true" className="@container">
+      <div aria-hidden="true" className="@container cover-grid-inset">
         <div className={WALL_GRID_CLASSES}>
           {WALL_CELLS.map((cell) => (
             <div
@@ -162,7 +162,7 @@ function LibraryLoadingRegionContent({ layout }: LibraryLoadingRegionProps) {
         </div>
       </div>
       <div className="flex flex-col gap-3">
-        <div aria-hidden className="flex items-center type-heading">
+        <div aria-hidden className="flex items-center type-shelf">
           {'\u00a0'}
           <Skeleton className="h-4 w-24" />
         </div>

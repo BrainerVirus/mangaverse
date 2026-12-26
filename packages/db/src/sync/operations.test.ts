@@ -1224,4 +1224,32 @@ describe('session management operations', () => {
     expect(getSyncSession(db)?.expectedGeneration).toBe(5);
     expect(readAuthSession(db)?.uploadLocalData).toBe(true);
   });
+
+  it('normalizes SG009 storage-full failures without signing out or losing local outbox data', async () => {
+    const service = fakeService();
+    const db = await signedIn();
+    // Queue one local edit so the pass actually invokes /rest/v1/rpc/push.
+    enqueueRecordUpsert(db, 'categories', 'cat-1', { name: 'Shonen' }, NOW);
+    service.state.override = async (request) => {
+      if (request.path === '/rest/v1/rpc/push') {
+        return json(400, {
+          code: 'SG009',
+          message: 'encrypted account storage limit exceeded',
+          details: '33554432',
+        });
+      }
+      return undefined;
+    };
+
+    const outcome = await runSyncPass(db, service.config, NOW);
+    expect(outcome).toEqual({
+      kind: 'failed',
+      code: 'storage-full',
+      message:
+        'Your account cloud storage is full. Local reading and saving still work. Delete sync data or remove items to free space.',
+    });
+    // Session stays active and the local outbox row is preserved for later sync or deletion.
+    expect(readAuthSession(db)).toBeDefined();
+    expect(countPendingOutbox(db, ACCOUNT)).toBe(1);
+  });
 });
