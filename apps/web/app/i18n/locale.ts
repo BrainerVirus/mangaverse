@@ -97,6 +97,11 @@ export function resolveLocale(selection: string, languages: readonly string[]): 
   return 'en';
 }
 
+/** The one chapter language a new profile starts with: the app's, without its region. */
+export function defaultContentLanguage(selection: string, languages: readonly string[]): string {
+  return resolveLocale(selection, languages).split('-')[0]!;
+}
+
 export function direction(locale: string) {
   return /^(ar|fa|he|ur)(-|$)/i.test(locale) ? 'rtl' : 'ltr';
 }

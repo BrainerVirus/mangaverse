@@ -339,6 +339,7 @@ export const rollbackProviderMigration = route(
   procedures.rollbackProviderMigration,
 );
 export const runSyncPass = route('runSyncPass', procedures.runSyncPass);
+export const seedContentLanguages = route('seedContentLanguages', procedures.seedContentLanguages);
 export const setChapterCompleted = route('setChapterCompleted', procedures.setChapterCompleted);
 export const setDefaultProviderMapping = route(
   'setDefaultProviderMapping',
@@ -600,6 +601,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'rewriteCacheBlobKeys',
   'rollbackProviderMigration',
   'runSyncPass',
+  'seedContentLanguages',
   'setChapterCompleted',
   'setDefaultProviderMapping',
   'setLibraryCategoryPinned',
