@@ -112,6 +112,43 @@ describe('selectNextNewEvent', () => {
     expect(selectNextNewEvent(events)?.id).toBe('same-check-ch2');
   });
 
+  it('picks between translations of the same chapter by language preference rather than event id', () => {
+    const events = [
+      event({
+        id: 'event-a',
+        detectedAt: '2026-12-15T00:00:00.000Z',
+        chapterIndex: 2,
+        chapterLanguage: 'fr',
+      }),
+      event({
+        id: 'event-b',
+        detectedAt: '2026-12-15T00:00:00.000Z',
+        chapterIndex: 2,
+        chapterLanguage: 'es',
+      }),
+      event({
+        id: 'event-c',
+        detectedAt: '2026-12-15T00:00:00.000Z',
+        chapterIndex: 2,
+        chapterLanguage: 'en',
+      }),
+    ];
+    // Without language preference, event-a wins alphabetically; with preference ['es', 'en'],
+    // the Spanish translation wins despite sorting after event-a by id.
+    expect(selectNextNewEvent(events, ['es', 'en'])?.id).toBe('event-b');
+    expect(selectNextNewEvent(events, ['ja', 'en'])?.id).toBe('event-c');
+    // When two events share the same preferred language, event id breaks the tie deterministically.
+    expect(
+      selectNextNewEvent(
+        [
+          event({ id: 'event-z', chapterIndex: 2, chapterLanguage: 'es' }),
+          event({ id: 'event-a', chapterIndex: 2, chapterLanguage: 'es' }),
+        ],
+        ['es'],
+      )?.id,
+    ).toBe('event-a');
+  });
+
   it('returns undefined when only seen or dismissed events remain, and ignores dismissed ones', () => {
     expect(
       selectNextNewEvent([

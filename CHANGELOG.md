@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Per-account byte limit on the encrypted sync store (`sync.sealed_records`, default 32 MiB, counting waiting copies) enforced inside `sync.push_sealed` with SQLSTATE `SG009`, while still permitting deletions and non-increasing replacements and keeping local reading and saving unaffected (#879).
 - Added four GET-only, web-compatible v2 source recipes (Weeb Central and MangaPill in English; TmoManhwa and ZonaTMO in Spanish) with sanitized offline replay fixtures, EN/ES nightly shop listings, unsigned web gateway descriptors, and offline replay and gateway validation tests (#804).
 - The reader opens a chapter wheel at the current chapter. Scroll or drag to browse, then tap a chapter or press Enter to open it (#893).
 - invites are now a link: open it, press Come in and you are signed in, with no code to type. It works once and for 7 days, only until the first sign-in, and the owner can email it or send it by hand (#764).
@@ -50,6 +51,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Accepting a web app update now also releases hanging requests made by the accepting page's own dedicated Web Workers (such as the data-host Worker's SQL files) without touching other tabs' Workers (#875).
+- Updates "Read next new" now breaks translation ties by language preference rather than event id; the library digest now honours per-source and per-title language choices before the app setting; changing content or app language now refreshes library digest and Quick Look caches; and the Settings theme row and sidebar label now redraw when the device switches between light and dark mode (#884).
 - Invite administration now fails closed on a malformed gateway `disabled-users` KV list instead of overwriting earlier blocks, stores per-user revocations atomically under `disabled-user:<userId>` (read by the gateway alongside the legacy list) so concurrent disable/enable changes cannot lose an entry, and reads owner and Cloudflare settings from `.env.local` in `manage-invites.mjs --hosted` (#856).
 - The web gateway now rewrites upstream `405` responses to `502` and the web client serializes and locks its initial `POST` probe so an upstream source cannot downgrade requests to the legacy `GET` query fallback; gateway docs and comments now note the 30-day Durable Object SQLite restore window (#859).
 - Public invite link lookups (`/api/auth/invite`, `/api/auth/redeem` and `/accounts/invite`) now enforce bounded per-IP and global rate limits (`429` with `Retry-After`, hashed client keys with no raw IPs stored or logged) (#883).

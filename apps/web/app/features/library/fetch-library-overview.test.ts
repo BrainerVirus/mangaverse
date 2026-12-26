@@ -10,13 +10,17 @@ import {
   setLibraryEntryActiveProviderMapping,
   setLibraryEntryCategories,
   setLibraryEntryFavorite,
+  setMangaChapterSelection,
   updateLibraryEntryReadingProgress,
   upsertChapterReadState,
   upsertChapterWithPages,
+  upsertProviderSettingsRecord,
   type AppDrizzleDb,
   createSqlJsHarness,
 } from '@/data/testing';
+import { upsertAppSettings } from '@/data/settings-repository';
 import {
+  getDefaultAppSettings,
   toChapterId,
   validateLibraryShelfPredicate,
   type LibraryEntryId,
@@ -123,6 +127,50 @@ describe('fetchLibraryOverview', () => {
     }
     const overview = await fetchLibraryOverview(db);
     expect(overview.startReading?.[0]?.latestChapter?.title).toBe('Chapter 1 - en');
+  });
+
+  it('Given a source or title language choice, Then the library digest prefers it over the app setting', async () => {
+    const { db } = await createSqlJsHarness();
+    await upsertAppSettings(db, {
+      ...getDefaultAppSettings(),
+      contentLanguages: { kind: 'only', tags: ['en'] },
+    });
+
+    const sourceChosen = await addTitle(db, 'Source Chosen');
+    const titleChosen = await addTitle(db, 'Title Chosen');
+    for (const title of [sourceChosen, titleChosen]) {
+      for (const language of ['en', 'es', 'ja']) {
+        await upsertChapterWithPages(db, {
+          chapterId: toChapterId(`${title.mangaId}-${language}`),
+          mangaId: title.mangaId,
+          providerMappingId: title.mappingId,
+          releaseId: language,
+          language,
+          title: `Chapter 1 - ${language}`,
+          index: 1,
+          pages: [],
+        });
+      }
+    }
+    await upsertProviderSettingsRecord(db, {
+      providerId: 'prov-a',
+      settings: { contentSelection: { kind: 'only', tags: ['es'] } },
+    });
+    await setMangaChapterSelection(db, titleChosen.mangaId, {
+      kind: 'only',
+      tags: ['ja', 'es'],
+    });
+    await markRead(db, sourceChosen, 0, '2026-01-02T00:00:00.000Z');
+
+    const overview = await fetchLibraryOverview(db, { continueLimit: 1, recentlyUpdatedLimit: 6 });
+    const byTitle = new Map(
+      [...overview.continueReading, ...overview.recentlyUpdated].map((item) => [
+        item.item.manga.canonicalTitle,
+        item.latestChapter?.title,
+      ]),
+    );
+    expect(byTitle.get('Source Chosen')).toBe('Chapter 1 - es');
+    expect(byTitle.get('Title Chosen')).toBe('Chapter 1 - ja');
   });
 
   it('Given never-opened titles, When the library loads, Then continue reading is empty', async () => {

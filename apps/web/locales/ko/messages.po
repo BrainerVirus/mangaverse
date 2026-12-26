@@ -1093,16 +1093,19 @@ msgstr "{number}화"
 
 #. Chapter row press button accessible name; chapter title follows.
 #. js-lingui-explicit-id
+#. placeholder {0}: activeChapter.title
 #. placeholder {0}: chapter.title
 #. placeholder {0}: chapterLabel(chapter.title, i18n)
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.open"
 msgstr "{0} 열기"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.read"
 msgstr "읽음"
 
@@ -1144,6 +1147,7 @@ msgstr "챕터 정렬"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "챕터"
@@ -1157,6 +1161,7 @@ msgstr "정렬 및 다운로드"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.unread"
 msgstr "읽지 않음"
 
@@ -10833,6 +10838,7 @@ msgid "reader.settings.currentChoice"
 msgstr "현재 선택: {choice}"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ChapterWheel.tsx
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.done"
 msgstr "완료"
@@ -14965,11 +14971,13 @@ msgid "store.tooNew.title"
 msgstr "스토어에 더 새로운 MangaVerse가 필요합니다"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.body"
 msgstr "이 기기에 저장된 데이터를 열지 못했습니다. 앱을 새로고침해 다시 시도하세요."
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.title"
 msgstr "스토어를 읽을 수 없습니다"
@@ -15348,6 +15356,11 @@ msgstr "동기화 상태"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.stopped"
 msgstr "동기화 중지됨"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.storageFull"
+msgstr "계정의 클라우드 저장 공간이 가득 찼습니다. 로컬 읽기 및 저장은 계속 정상 작동합니다. 동기화 데이터를 삭제하거나 항목을 정리하여 공간을 확보해 주세요."
 
 #. Counts of records sent to and received from the account.
 #. js-lingui-explicit-id

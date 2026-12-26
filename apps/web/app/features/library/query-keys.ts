@@ -9,16 +9,17 @@ import type {
 export const libraryQueryKeys = {
   all: ['library'] as const,
   page: (viewState: LibraryViewState) => [...libraryQueryKeys.all, 'page', viewState] as const,
-  detail: (mangaId: MangaId) => [...libraryQueryKeys.all, 'detail', mangaId] as const,
+  detailAll: () => [...libraryQueryKeys.all, 'detail'] as const,
+  detail: (mangaId: MangaId) => [...libraryQueryKeys.detailAll(), mangaId] as const,
   recent: (limit: number) => [...libraryQueryKeys.all, 'recent', limit] as const,
   titleSearch: (query: string, limit: number) =>
     [...libraryQueryKeys.all, 'title-search', query, limit] as const,
   titleTargets: (mangaIds: readonly MangaId[]) =>
     [...libraryQueryKeys.all, 'title-targets', ...mangaIds] as const,
+  overviewAll: () => [...libraryQueryKeys.all, 'overview'] as const,
   overview: (filter: LibraryFilter, predicate?: LibraryShelfPredicate) =>
     [
-      ...libraryQueryKeys.all,
-      'overview',
+      ...libraryQueryKeys.overviewAll(),
       filter,
       ...(predicate === undefined ? [] : [predicate]),
     ] as const,

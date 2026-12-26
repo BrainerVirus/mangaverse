@@ -56,6 +56,7 @@ function LocalizedSettingsAppRoute() {
   const retryLocalDb = useLocalDbRetry();
   const latestEdit = useRef<AppSettingsEdit | null>(null);
   const lastContentLanguages = useRef<ContentSelection | undefined>(undefined);
+  const lastLocale = useRef<string | undefined>(undefined);
 
   const { data, isLoading, isError } = useQuery({
     ...appSettingsQueryOptions(db!),
@@ -117,10 +118,15 @@ function LocalizedSettingsAppRoute() {
     if (lastContentLanguages.current === undefined) {
       lastContentLanguages.current = data?.settings.contentLanguages;
     }
+    if (lastLocale.current === undefined) {
+      lastLocale.current = data?.settings.locale;
+    }
     const contentLanguagesChanged =
-      lastContentLanguages.current !== undefined &&
-      !contentSelectionsEqual(lastContentLanguages.current, next.contentLanguages);
+      (lastContentLanguages.current !== undefined &&
+        !contentSelectionsEqual(lastContentLanguages.current, next.contentLanguages)) ||
+      (lastLocale.current !== undefined && lastLocale.current !== next.locale);
     lastContentLanguages.current = next.contentLanguages;
+    lastLocale.current = next.locale;
     const edit = { settings: next, field, contentLanguagesChanged };
     latestEdit.current = edit;
     // Keep the controls responsive on every edit; only the write is coalesced.

@@ -1,15 +1,18 @@
 import { formatters } from '@/i18n/formatters';
 import { activeLocale } from '@/i18n/runtime';
 import type { LocalDataHandle } from '@/data/local-data-handle';
+import { loadProviderSettings } from '@app/extensions';
 import {
   contentSelectionLanguages,
   getDefaultAppSettings,
   releaseLanguageOrder,
+  resolveContentSelection,
   type ChapterId,
   type LibraryEntry,
   type LibraryFilter,
   type LibraryShelfPredicate,
   type MangaIdentity,
+  type ProviderContentSelection,
   type ProviderMappingId,
 } from '@app/shared';
 import type { LibraryItem } from './types.js';
@@ -157,20 +160,64 @@ export async function fetchLibraryOverview(
   const byId = new Map<string, LibraryEntry>();
   for (const entry of [...continueEntries, ...freshEntries]) byId.set(entry.id, entry);
   const selected = [...byId.values()];
-  const languages = releaseLanguageOrder(
+  const locale = activeLocale();
+  const defaultLanguages = releaseLanguageOrder(
     contentSelectionLanguages(settings.contentLanguages),
-    activeLocale(),
+    locale,
   );
-  const [identities, stats] = await Promise.all([
-    getMangaIdentities(
-      db,
-      selected.map((entry) => entry.mangaId),
-    ),
-    getLibraryChapterStats(db, selected, languages),
-  ]);
+  const identities = await getMangaIdentities(
+    db,
+    selected.map((entry) => entry.mangaId),
+  );
   const identityById = new Map<string, MangaIdentity>(
     identities.map((identity) => [identity.id, identity]),
   );
+
+  // Resolve each title's active source so per-source and per-title language choices
+  // win over the global app setting (#884).
+  const providerIdForEntry = new Map<string, string>();
+  const uniqueProviderIds = new Set<string>();
+  for (const entry of selected) {
+    const manga = identityById.get(entry.mangaId);
+    if (manga === undefined) continue;
+    const mappingId =
+      entry.activeProviderMappingId ??
+      manga.preferredChapterSourceId ??
+      manga.defaultProviderMappingId;
+    const source = manga.providerMappings.find((mapping) => mapping.id === mappingId)?.providerId;
+    if (source !== undefined) {
+      const id = String(source);
+      providerIdForEntry.set(entry.id, id);
+      uniqueProviderIds.add(id);
+    }
+  }
+  const providerOverrides = new Map<string, ProviderContentSelection | undefined>(
+    await Promise.all(
+      [...uniqueProviderIds].map(
+        async (providerId) =>
+          [
+            providerId,
+            await loadProviderSettings(db, providerId).then(
+              (providerSettings) => providerSettings.contentSelection,
+              () => undefined,
+            ),
+          ] as const,
+      ),
+    ),
+  );
+  const languagesByEntry: Record<string, readonly string[]> = {};
+  for (const entry of selected) {
+    const manga = identityById.get(entry.mangaId);
+    const providerId = providerIdForEntry.get(entry.id);
+    const chosen = resolveContentSelection({
+      app: settings.contentLanguages,
+      override: providerId === undefined ? undefined : providerOverrides.get(providerId),
+      title: manga?.chapterSelection,
+    }).languages;
+    languagesByEntry[entry.id] = releaseLanguageOrder(chosen, locale);
+  }
+
+  const stats = await getLibraryChapterStats(db, selected, defaultLanguages, languagesByEntry);
 
   const itemFor = (entry: LibraryEntry): LibraryOverviewItem | undefined => {
     const manga = identityById.get(entry.mangaId);

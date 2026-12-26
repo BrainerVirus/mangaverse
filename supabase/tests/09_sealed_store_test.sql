@@ -70,6 +70,7 @@ select set_eq(
     ('records: collection deleted deleted_at device_id hlc payload record_key server_seq updated_at user_id'),
     ('retired_keys: delete_after key_no user_id write_hash'),
     ('sealed_accounts: key_no last_key_no sealed_at user_id write_hash'),
+    ('sealed_limits: account_byte_limit singleton updated_at'),
     ('sealed_records: body deleted deleted_on device_id hlc key_no server_seq tag user_id'),
     ('session_access: device_id label last_seen_at platform registered_at revoked_at revoked_by session_id user_id'),
     ('session_cutover: required singleton updated_at'),
@@ -300,6 +301,8 @@ select throws_ok(
   ('delete from sync.key_slots'),
   ('select * from sync.sealed_accounts'),
   ('update sync.sealed_accounts set write_hash = null'),
+  ('select * from sync.sealed_limits'),
+  ('update sync.sealed_limits set account_byte_limit = 999999999'),
   ('select * from sync.retired_keys')
 ) as refused(statement);
 select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
@@ -531,6 +534,131 @@ set local role authenticated;
 select lives_ok($$select sync.cancel_start_over(pg_temp.proof('b1'))$$, 'so B can still cancel');
 select is(
   jsonb_array_length(sync.pull_sealed(1) -> 'rows'), 1, 'after enabling, the key still opens the data'
+);
+
+-- Per-account encrypted storage byte limit (#879): counts waiting copies too, raises SG009
+-- on net growth over the cap, and still allows deletions and non-increasing replacements.
+set local role authenticated;
+select pg_temp.act_as(2);
+select throws_ok(
+  $$select sync.set_sealed_account_byte_limit(1024)$$, '42501', null,
+  'authenticated cannot change the account byte limit'
+);
+reset role;
+set local role service_role;
+select throws_ok(
+  $$select sync.set_sealed_account_byte_limit(128)$$, '22023', null,
+  'limit below the minimum row size is refused'
+);
+select is(
+  (sync.set_sealed_account_byte_limit(2048) ->> 'account_byte_limit')::bigint,
+  2048::bigint, 'service role can tune the account byte limit'
+);
+reset role;
+set local role authenticated;
+select pg_temp.act_as(2);
+-- B currently holds 1 row of 256 B under key 1 (total 256 B, limit 2048 B).
+-- Add a 1024 B row (total 1280 B) and a 512 B row (total 1792 B).
+select is(
+  jsonb_array_length(pg_temp.push(
+    pg_temp.sealed('quota-big', 1000, 'q',
+      jsonb_build_object('body', pg_temp.b64(pg_temp.bytes('q', 1024)))),
+    1, 'b1') -> 'accepted'),
+  1, 'a row within the account byte limit is accepted'
+);
+select is(
+  jsonb_array_length(pg_temp.push(
+    pg_temp.sealed('quota-mid', 1000, 'm',
+      jsonb_build_object('body', pg_temp.b64(pg_temp.bytes('m', 512)))),
+    1, 'b1') -> 'accepted'),
+  1, 'another row up to the limit is accepted'
+);
+-- Pushing a 512 B row would bring total to 2304 B > 2048 B -> SG009 and whole batch rolled back.
+select throws_ok(
+  $$select sync.push_sealed(
+      jsonb_build_array(
+        pg_temp.sealed('quota-fit', 1000, 'f'),
+        pg_temp.sealed('quota-over', 1000, 'o',
+          jsonb_build_object('body', pg_temp.b64(pg_temp.bytes('o', 512))))
+      ),
+      0, 1, pg_temp.proof('b1'))$$,
+  'SG009', null, 'a batch that exceeds the account byte limit is refused with SG009'
+);
+select is(
+  (select count(*) from sync.sealed_records where key_no = 1),
+  3::bigint, 'an SG009 refusal rolls back every row in the batch'
+);
+-- Fill right to the 2048 B limit with one 256 B row.
+select is(
+  jsonb_array_length(pg_temp.push(pg_temp.sealed('quota-exact', 1000, 'e'), 1, 'b1') -> 'accepted'),
+  1, 'filling exactly to the limit succeeds'
+);
+-- At the limit: inserting a brand-new row (even with deleted = true) is refused (no quota bypass).
+select throws_ok(
+  $$select pg_temp.push(pg_temp.sealed('quota-new-tombstone', 1000, 't', '{"deleted":true}'), 1, 'b1')$$,
+  'SG009', null, 'a new deletion mark cannot bypass the byte limit when full'
+);
+-- At the limit: a stale row is still rejected as stale, not SG009.
+select is(
+  pg_temp.push(pg_temp.sealed('quota-exact', 500, 'e'), 1, 'b1') -> 'rejected' -> 0 ->> 'reason',
+  'stale', 'a stale row stays stale even when the account is full'
+);
+-- At the limit: replacing an existing row with an equal-size deletion still works.
+select is(
+  jsonb_array_length(pg_temp.push(
+    pg_temp.sealed('quota-exact', 2000, 'd', '{"deleted":true}'), 1, 'b1') -> 'accepted'),
+  1, 'deleting an existing row still works when full'
+);
+-- At the limit: replacing a 1024 B row with a smaller 256 B row succeeds and frees 768 B.
+select is(
+  jsonb_array_length(pg_temp.push(
+    pg_temp.sealed('quota-big', 2000, 's'), 1, 'b1') -> 'accepted'),
+  1, 'replacing a row with a smaller payload still works when full'
+);
+-- Now total is 1280 B (768 B free), so a 512 B row fits again (total 1792 B).
+select is(
+  jsonb_array_length(pg_temp.push(
+    pg_temp.sealed('quota-after-shrink', 1000, 'a',
+      jsonb_build_object('body', pg_temp.b64(pg_temp.bytes('a', 512)))),
+    1, 'b1') -> 'accepted'),
+  1, 'shrinking freed space for a later write'
+);
+-- Waiting copies from start_over count toward the limit!
+-- B has 1792 B under key 1; starting over to key 3 leaves key 1 waiting (still 1792 B).
+select lives_ok(
+  $$select sync.start_over(3, pg_temp.hash('b3'), pg_temp.slot(30), pg_temp.wrapped('n'))$$,
+  'B starts over with a waiting copy'
+);
+select throws_ok(
+  $$select pg_temp.push(
+      pg_temp.sealed('quota-waiting', 1000, 'w',
+        jsonb_build_object('body', pg_temp.b64(pg_temp.bytes('w', 512)))),
+      3, 'b3')$$,
+  'SG009', null, 'waiting copies count toward the account byte limit'
+);
+-- Even when over the limit (e.g. limit lowered below current usage), shrinking still works.
+reset role;
+set local role service_role;
+select lives_ok($$select sync.set_sealed_account_byte_limit(512)$$, 'lower limit below current usage');
+reset role;
+set local role authenticated;
+select pg_temp.act_as(2);
+select lives_ok($$select sync.cancel_start_over(pg_temp.proof('b1'))$$, 'bring key 1 back');
+select is(
+  jsonb_array_length(pg_temp.push(
+    pg_temp.sealed('quota-mid', 2000, 'd', '{"deleted":true}'), 1, 'b1') -> 'accepted'),
+  1, 'deleting a larger row still works when already over the limit'
+);
+select throws_ok(
+  $$select pg_temp.push(pg_temp.sealed('quota-over-new', 1000, 'x'), 1, 'b1')$$,
+  'SG009', null, 'growing is still refused when over the limit'
+);
+-- Restore the default 32 MiB limit.
+reset role;
+set local role service_role;
+select is(
+  (sync.set_sealed_account_byte_limit(33554432) ->> 'account_byte_limit')::bigint,
+  33554432::bigint, 'restore default 32 MiB limit'
 );
 
 -- Deleting the user leaves nothing.
