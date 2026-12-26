@@ -1,4 +1,6 @@
 import type { LocalDataHandle } from '@/data/local-data-handle';
+import { listChapterReadStatesForManga } from '@/data/manga-detail-repository';
+import { readChapterIdsInAnyRelease } from '@/features/library';
 import {
   getChapter,
   getChapterReadState,
@@ -15,9 +17,11 @@ import {
   getDefaultAppSettings,
   normalizeChapterLanguage,
   releaseLanguageOrder,
+  resolveChapterLanguage,
   resolveContentSelection,
   selectNextChapter,
   selectPreviousChapter,
+  singleDeclaredLanguage,
   toProviderId,
   UNKNOWN_LANGUAGE_TAG,
   type Chapter,
@@ -52,12 +56,18 @@ function resolveSourceChapters(input: {
   readonly override: ProviderContentSelection | undefined;
   readonly title: ContentSelection | undefined;
 }) {
-  const sourceChapters = input.chapters.filter(
-    (item) => String(item.providerId ?? '') === input.providerId,
-  );
   const sourceExtension = input.installed.find(
     (extension) => String(extension.manifest.id) === input.providerId,
   );
+  const singleLanguage = singleDeclaredLanguage(sourceExtension?.manifest.languages);
+  const sourceChapters = input.chapters
+    .filter((item) => String(item.providerId ?? '') === input.providerId)
+    .map((item) =>
+      singleLanguage !== undefined &&
+      normalizeChapterLanguage(item.language) === UNKNOWN_LANGUAGE_TAG
+        ? { ...item, language: singleLanguage }
+        : item,
+    );
   const resolution = resolveContentSelection({
     app: input.app,
     override: input.override,
@@ -79,6 +89,7 @@ function resolveSourceChapters(input: {
 }
 
 export interface ReaderChapterList {
+  readonly readIds: ReadonlySet<ChapterId>;
   /** The chapters in the title's language, in reading order. */
   readonly chapters: readonly Chapter[];
   /** Every chapter this source has saved, in any language. */
@@ -97,12 +108,13 @@ export async function fetchReaderChapters(
   db: LocalDataHandle,
   input: { readonly mangaId: MangaId; readonly providerId: string },
 ): Promise<ReaderChapterList> {
-  const [chapters, installed, identity, appSettings, override] = await Promise.all([
+  const [chapters, installed, identity, appSettings, override, readStates] = await Promise.all([
     listChaptersForManga(db, input.mangaId),
     listInstalledExtensions(db),
     getMangaIdentity(db, input.mangaId),
     getAppSettings(db),
     loadSourceSelection(db, toProviderId(input.providerId)),
+    listChapterReadStatesForManga(db, input.mangaId),
   ]);
   const title = identity?.chapterSelection;
   const { sourceChapters, sourceExtension, resolution, eligibleChapters } = resolveSourceChapters({
@@ -118,6 +130,7 @@ export async function fetchReaderChapters(
       (left, right) => left.index - right.index || left.id.localeCompare(right.id),
     ),
     saved: sourceChapters,
+    readIds: readChapterIdsInAnyRelease(chapters, readStates),
     mapping: identity?.providerMappings.find(
       (mapping) => String(mapping.providerId) === input.providerId,
     ),
@@ -173,10 +186,16 @@ export async function fetchReaderPage(
     title: identity?.chapterSelection,
   });
   const languageOrder = releaseLanguageOrder(resolution.languages, activeLocale());
-  const nextChapter = selectNextChapter(chapter, eligibleChapters, { languageOrder });
-  const previousChapter = selectPreviousChapter(chapter, eligibleChapters, { languageOrder });
+  const language = resolveChapterLanguage(chapter.language, {
+    declaredLanguages: sourceExtension?.manifest.languages,
+  });
+  const effectiveChapter =
+    language === normalizeChapterLanguage(chapter.language) ? chapter : { ...chapter, language };
+  const nextChapter = selectNextChapter(effectiveChapter, eligibleChapters, { languageOrder });
+  const previousChapter = selectPreviousChapter(effectiveChapter, eligibleChapters, {
+    languageOrder,
+  });
   const sourceName = sourceExtension?.manifest.name;
-  const language = normalizeChapterLanguage(chapter.language);
 
   return {
     chapter: readerChapter,

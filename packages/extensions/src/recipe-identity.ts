@@ -8,7 +8,7 @@ import type {
   MangaTitle,
 } from '@app/shared';
 import {
-  normalizeChapterLanguage,
+  resolveChapterLanguage,
   toChapterId,
   toChapterPageId,
   toMangaId,
@@ -116,8 +116,10 @@ function titlesOf(details: ProviderDetails): MangaTitle[] {
 export function createRecipeIdentityMapping(
   providerId: string,
   sourceUrl: string,
+  options?: { readonly languages?: readonly string[] },
 ): RecipeIdentityMapping {
   const provider = toProviderId(providerId);
+  const declaredLanguages = options?.languages;
 
   const baseManga = (providerMangaId: string, title: string): MangaIdentity => {
     const mapping = mappingFor(providerId, providerMangaId, title, sourceUrl);
@@ -144,7 +146,7 @@ export function createRecipeIdentityMapping(
       providerId: provider,
       providerChapterId: chapter.id,
       releaseId,
-      language: normalizeChapterLanguage(chapter.language),
+      language: resolveChapterLanguage(chapter.language, { declaredLanguages }),
       title: chapter.title,
       index: chapter.index,
       ...(chapter.volume !== undefined ? { volume: chapter.volume } : {}),

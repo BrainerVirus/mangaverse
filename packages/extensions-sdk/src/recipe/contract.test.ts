@@ -189,12 +189,14 @@ describe('Comick recipe contract', () => {
         id: 'comick-chapter-1',
         title: 'The Beginning',
         index: 1,
+        language: 'en',
         publishedAt: '2024-01-02T03:04:05.000Z',
       },
       {
         id: 'comick-chapter-2',
         title: 'Bonus',
         index: 2.5,
+        language: 'en',
         publishedAt: '2024-02-03T00:00:00.000Z',
       },
     ]);
@@ -283,12 +285,14 @@ describe('HTML fixture recipe contract', () => {
         id: 'fixture-chapter-1',
         title: 'Chapter One',
         index: 1,
+        language: 'en',
         publishedAt: '2024-01-02T03:04:05.000Z',
       },
       {
         id: 'fixture-chapter-2',
         title: 'Chapter Two',
         index: 2,
+        language: 'en',
         publishedAt: '2024-02-03T00:00:00.000Z',
       },
     ]);

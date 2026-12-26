@@ -37,6 +37,7 @@ export default defineConfig({
       'app/__tests__/**/*.test.tsx',
       'app/providers/**/*.test.tsx',
       'app/features/**/*.test.{ts,tsx}',
+      'app/lib/**/*.test.{ts,tsx}',
     ],
     setupFiles: ['./test-setup.ts'],
     globals: true,

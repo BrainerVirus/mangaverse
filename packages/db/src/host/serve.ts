@@ -10,6 +10,7 @@ import {
   type DataHostStatus,
 } from '../data-host-protocol.js';
 import { recountStoredUnreadOnce } from '../library-unread.js';
+import { backfillSingleLanguageChapters } from '../single-language-chapters.js';
 import { installChangeCapture, type ChangeCapture } from './change-capture.js';
 import { importSnapshot } from './import-snapshot.js';
 import { openNativeDatabase, type NativeDatabase } from './open-native.js';
@@ -133,6 +134,7 @@ export function createDataHost(options: {
         opened.close();
         throw error;
       });
+    backfillSingleLanguageChapters(opened.db);
     recountStoredUnreadOnce(opened.db);
     capture = installChangeCapture(opened.client);
     database = opened;

@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { resolveContentSelection, toChapterId, toChapterPageId, toProviderId } from '@app/shared';
+import {
+  resolveContentSelection,
+  toChapterId,
+  toChapterPageId,
+  toExtensionInstallId,
+  toProviderId,
+} from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
+import { backfillSingleLanguageChapters } from '../single-language-chapters.js';
 import {
   getChapter,
   getChapterPageLocator,
   getChapterProviderMappingId,
   getChapterRows,
   listChapterHeadersForMapping,
+  listChaptersForManga,
   listChapterWindow,
   replaceChapterPageLocators,
   updateChapterPageDimensions,
@@ -14,6 +22,7 @@ import {
   upsertChaptersBatch,
   upsertChapterWithPages,
 } from './chapters.js';
+import { upsertInstalledExtension } from './extensions.js';
 import { createMangaIdentityWithInitialMapping } from './identities.js';
 import { listChapterReadStatesForManga, upsertChapterReadState } from './read-state.js';
 
@@ -1147,6 +1156,170 @@ describe('upsertChaptersBatch', () => {
     expect(failed.ok).toBe(false);
     expect(failed.ok ? undefined : failed.error.code).toBe('db.chapters.mapping_missing');
     expect(await getChapter(db, toChapterId('ch-should-rollback'))).toBeUndefined();
+    raw.close();
+  });
+});
+
+describe('single-language provider fallback and healing (#912)', () => {
+  async function installProvider(
+    db: Awaited<ReturnType<typeof createSqlJsHarness>>['db'],
+    id: string,
+    languages: readonly string[],
+  ) {
+    const installed = await upsertInstalledExtension(db, {
+      id: toExtensionInstallId(id),
+      manifest: {
+        id: toProviderId(id),
+        name: id,
+        version: '1.0.0',
+        source: { url: `https://${id}.example.com` },
+        compatibility: { platforms: ['desktop', 'web'] },
+        network: { domains: [`${id}.example.com`] },
+        capabilities: { 'metadata.chapters': true },
+        permissions: ['network.http'],
+        languages: [...languages],
+        contentFlags: { nsfw: false, suggestive: false, violence: false },
+        checksum: 'a'.repeat(64),
+      },
+      sourceUrl: `https://${id}.example.com`,
+      installedVersion: '1.0.0',
+      enabled: true,
+      installedAt: '2026-12-26T00:00:00.000Z',
+      state: 'installed',
+      health: 'ok',
+      warnings: [],
+    });
+    expect(installed.ok).toBe(true);
+  }
+
+  it('reads and filters already-cached und chapters under the single declared language and heals on refresh/backfill', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Asura Title',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('asurascans'),
+      providerMangaId: 'solo-asura',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const { mangaId, mappingId } = created.value;
+
+    const seeded = await upsertChaptersBatch(db, [
+      {
+        chapterId: toChapterId('asura-1'),
+        mangaId,
+        providerMappingId: mappingId,
+        providerId: 'asurascans',
+        providerChapterId: '1',
+        releaseId: 'rel-1',
+        language: 'und',
+        title: 'Chapter 1',
+        index: 1,
+      },
+      {
+        chapterId: toChapterId('asura-2'),
+        mangaId,
+        providerMappingId: mappingId,
+        providerId: 'asurascans',
+        providerChapterId: '2',
+        releaseId: 'rel-2',
+        language: 'und',
+        title: 'Chapter 2',
+        index: 2,
+      },
+    ]);
+    expect(seeded.ok).toBe(true);
+    expect(raw.exec("SELECT language FROM chapters WHERE id = 'asura-1'")[0]?.values).toEqual([
+      ['und'],
+    ]);
+
+    await installProvider(db, 'asurascans', ['en']);
+
+    const englishWindow = await listChapterWindow(db, {
+      mangaId,
+      limit: 10,
+      languages: ['en'],
+    });
+    expect(englishWindow.map((row) => [row.id, row.language])).toEqual([
+      ['asura-1', 'en'],
+      ['asura-2', 'en'],
+    ]);
+    expect(await listChapterWindow(db, { mangaId, limit: 10, languages: ['es'] })).toEqual([]);
+    expect(await listChapterWindow(db, { mangaId, limit: 10, languages: ['und'] })).toEqual([]);
+    expect((await getChapter(db, toChapterId('asura-1')))?.language).toBe('en');
+    expect((await listChaptersForManga(db, mangaId)).map((ch) => ch.language)).toEqual([
+      'en',
+      'en',
+    ]);
+    expect((await listChapterHeadersForMapping(db, mappingId)).map((h) => h.language)).toEqual([
+      'en',
+      'en',
+    ]);
+    expect((await getChapterRows(db, [toChapterId('asura-1')])).map((row) => row.language)).toEqual(
+      ['en'],
+    );
+
+    const refreshed = await upsertChapterMetadata(db, {
+      chapterId: toChapterId('asura-1'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'asurascans',
+      providerChapterId: '1',
+      releaseId: 'rel-1',
+      title: 'Chapter 1',
+      index: 1,
+    });
+    expect(refreshed.ok).toBe(true);
+    expect(raw.exec("SELECT language FROM chapters WHERE id = 'asura-1'")[0]?.values).toEqual([
+      ['en'],
+    ]);
+    expect(raw.exec("SELECT language FROM chapters WHERE id = 'asura-2'")[0]?.values).toEqual([
+      ['und'],
+    ]);
+    expect(backfillSingleLanguageChapters(db)).toBe(1);
+    expect(raw.exec("SELECT language FROM chapters WHERE id = 'asura-2'")[0]?.values).toEqual([
+      ['en'],
+    ]);
+    expect(backfillSingleLanguageChapters(db)).toBe(0);
+    raw.close();
+  });
+
+  it('keeps und chapters unknown for multi-language providers on read, upsert and backfill', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    await installProvider(db, 'mangadex', ['en', 'es']);
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Multi-lang Title',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('mangadex'),
+      providerMangaId: 'md-1',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const { mangaId, mappingId } = created.value;
+
+    const inserted = await upsertChapterMetadata(db, {
+      chapterId: toChapterId('md-und-1'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'mangadex',
+      providerChapterId: '1',
+      releaseId: 'md-rel-1',
+      title: 'Mystery Chapter',
+      index: 1,
+    });
+    expect(inserted.ok).toBe(true);
+    expect((await getChapter(db, toChapterId('md-und-1')))?.language).toBe('und');
+    expect(await listChapterWindow(db, { mangaId, limit: 10, languages: ['en'] })).toEqual([]);
+    expect(
+      (await listChapterWindow(db, { mangaId, limit: 10, languages: ['und'] })).map((r) => [
+        r.id,
+        r.language,
+      ]),
+    ).toEqual([['md-und-1', 'und']]);
+    expect(backfillSingleLanguageChapters(db)).toBe(0);
+    expect(raw.exec("SELECT language FROM chapters WHERE id = 'md-und-1'")[0]?.values).toEqual([
+      ['und'],
+    ]);
     raw.close();
   });
 });

@@ -8,6 +8,7 @@ import { useActivePet } from '@/lib/use-active-pet.js';
 
 import type { StoreSource } from '../../model/store-source.js';
 import { fitText } from './fit-text.js';
+import { languageCodes } from './shop-look.js';
 import { inkOn, type ShopPalette } from './shop-palette.js';
 
 /** Room for the tallest roof and the language sign. The placeholder shares it, so nothing moves. */
@@ -102,7 +103,7 @@ export function ShopSilhouette({ seed }: { readonly seed: number }) {
     <path
       d={`${ROOFS[roofOf(seed)]}M12 132H288V470H12z`}
       className="fill-edge stroke-edge"
-      strokeWidth="11"
+      strokeWidth="7"
       strokeLinejoin="round"
     />
   );
@@ -143,19 +144,24 @@ function Roof({ seed, palette }: SeededProps) {
   );
 }
 
-/** Walls, upper windows and the name board. */
+/**
+ * Walls, upper windows and the name board. An open shop has every light on; another one that can be
+ * used has some, always the same ones, and one that cannot has none.
+ */
 export function ShopFacade({
   seed,
   palette,
   name,
   open,
-}: SeededProps & { readonly name: string; readonly open: boolean }) {
+  dark,
+}: SeededProps & { readonly name: string; readonly open: boolean; readonly dark: boolean }) {
   const line = outline(palette);
+  const lit = (index: number) => open || (!dark && (seed >>> index) % 2 === 1);
   return (
     <>
       <Roof seed={seed} palette={palette} />
       <rect x="12" y="132" width="276" height="338" fill={palette.mid} {...line} />
-      {[47, 125, 203].map((x) => (
+      {[32, 104, 176].map((x, index) => (
         <g key={x}>
           <rect
             x={x}
@@ -163,14 +169,12 @@ export function ShopFacade({
             width="50"
             height="62"
             rx={roofOf(seed) === 1 ? 25 : 3}
-            fill={open ? palette.light : palette.ink}
+            fill={lit(index) ? palette.light : palette.ink}
             {...line}
           />
-          <path
-            d={`M${x + 25} 152v62M${x} 184h50`}
-            stroke={open ? palette.ink : palette.mid}
-            strokeWidth="3"
-          />
+          {lit(index) ? (
+            <path d={`M${x + 25} 152v62M${x} 184h50`} stroke={palette.ink} strokeWidth="3" />
+          ) : null}
         </g>
       ))}
       <rect x="18" y="232" width="264" height="52" rx="5" fill={palette.light} {...line} />
@@ -214,45 +218,151 @@ function Books({ seed, palette }: SeededProps) {
   ));
 }
 
-/** Long vertical strips, the way a webtoon is read. */
-function Strips({ palette }: PaintProps) {
+/** Every cover is drawn in this box and shown whole or cut at the top. */
+const COVER = { width: 42, height: 87 } as const;
+
+/** A sun with rays behind a wanderer: a straw hat, a topknot, a raised blade. */
+function MangaCover({ palette, index }: CoverProps) {
   const { sky, glow, mid, ink } = palette;
-  return [10, 54, 98].map((x, strip) => (
-    <g key={x} stroke={ink} strokeWidth="2">
-      {[0, 1, 2].map((panel) => (
-        <rect
-          key={panel}
-          x={x}
-          y={-14 + strip * 8 + panel * 34}
-          width="34"
-          height="30"
-          fill={[glow, mid, sky][(strip + panel) % 3]}
+  const sun = { x: [27, 15, 24][index]!, y: 34 };
+  return (
+    <>
+      <rect {...COVER} fill={sky} />
+      <path
+        d={range(12)
+          .map((ray) => {
+            const angle = (ray * Math.PI) / 6;
+            const at = (turn: number) =>
+              `${(sun.x + 90 * Math.cos(turn)).toFixed(1)} ${(sun.y + 90 * Math.sin(turn)).toFixed(1)}`;
+            return `M${sun.x} ${sun.y}L${at(angle)}L${at(angle + 0.24)}z`;
+          })
+          .join('')}
+        fill={glow}
+      />
+      <circle cx={sun.x} cy={sun.y} r="13" fill={glow} />
+      <path d="M0 87V74q12-6 22-3t20-4v20z" fill={mid} />
+      <path
+        d={
+          [
+            'M8 87q1-22 13-25-6-2-6-9l-9-2 17-10 15 9-8 3q0 7-5 9 11 5 12 25z',
+            'M4 87q2-22 14-26-6-4-4-12 1-5 5-6l-1-6 5 1 1 5q7 3 5 11-1 5-4 7 11 5 12 26z',
+            'M9 87q1-20 11-25-5-4-4-11 2-8 9-7t6 10q0 4-3 7l3 2 6-13 4 2-6 17q3 8 3 18z',
+          ][index]
+        }
+        fill={ink}
+      />
+      <path
+        d={['M33 87L41 48', 'M4 80L38 58', 'M37 52L30 8'][index]}
+        stroke={ink}
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
+    </>
+  );
+}
+
+/** A moon over long waves, the way a webtoon scrolls down. */
+function WebtoonCover({ palette, index }: CoverProps) {
+  const { sky, glow, light, mid, ink } = palette;
+  const wave = (y: number) => `M-6 ${y}q9-9 18 0t18 0 18 0V87H-6z`;
+  return (
+    <>
+      <rect {...COVER} fill={mid} />
+      <circle cx={[14, 24, 33][index]} cy={[18, 30, 12][index]} r="11" fill={light} />
+      {[44, 54, 64, 74].map((y, row) => (
+        <path
+          key={y}
+          d={wave(y - index * 4)}
+          transform={`translate(${row % 2 === 0 ? 0 : -8} 0)`}
+          fill={[glow, sky, mid, ink][row]}
         />
       ))}
-    </g>
-  ));
+    </>
+  );
 }
 
-/** Covers facing out: a sun for comics, slashes for manhwa. */
-function Covers({ palette, slashed }: PaintProps & { readonly slashed: boolean }) {
+/** Light cut in slashes behind a hooded figure. */
+function ManhwaCover({ palette, index }: CoverProps) {
   const { sky, glow, light, mid, ink } = palette;
-  return [6, 53, 100].map((x, index) => (
-    <svg key={x} x={x} y={index === 1 ? 34 : 40} width="38" height={index === 1 ? 78 : 72}>
-      <rect width="38" height="78" fill={[sky, glow, mid][index]} />
-      {slashed ? (
-        <path d="M-6 78L22 0h9L3 78zM18 78L46 0h9L27 78z" fill={light} />
-      ) : (
-        <>
-          <circle cx="19" cy="26" r="11" fill={light} />
-          <path d="M0 58l14-12 10 8 14-14v38H0z" fill={ink} />
-        </>
-      )}
-      <rect width="38" height={index === 1 ? 78 : 72} fill="none" stroke={ink} strokeWidth="4" />
-    </svg>
-  ));
+  return (
+    <>
+      <rect {...COVER} fill={index === 1 ? mid : sky} />
+      <path d="M-14 87L16 0h10L-2 87zM14 87L44 0h5L21 87z" fill={glow} />
+      <path d="M4 87L34 0h3L9 87z" fill={light} />
+      <path
+        d={
+          [
+            'M4 87q0-24 11-29-3-16 8-20 11 5 8 21 10 5 10 28z',
+            'M1 87q3-26 14-30-2-15 7-19 10 5 6 20 10 6 13 29z',
+            'M6 87q-1-22 10-28-4-16 7-21 10 6 7 21 9 6 11 28z',
+          ][index]
+        }
+        fill={ink}
+      />
+      <path d="M18 52l4 2M28 52l-4 2" stroke={light} strokeWidth="2" strokeLinecap="round" />
+    </>
+  );
 }
 
-/** The shop window, dressed for the type of source. A nested svg clips its contents. */
+/** A masked figure with a cape over the roofs of a city. */
+function ComicCover({ palette, index }: CoverProps) {
+  const { sky, glow, light, mid, ink } = palette;
+  return (
+    <>
+      <rect {...COVER} fill={[glow, mid, glow][index]} />
+      <circle cx={[30, 21, 12][index]} cy="24" r="15" fill={light} />
+      <path d="M0 87V56h7v-9h8v14h7V50h9v11h5v-7h6v33z" fill={sky} />
+      <path
+        d={
+          [
+            'M3 87q4-20 13-24a7 7 0 1 1 9 0q10 5 14 24z',
+            'M6 87q0-18 10-24a7 7 0 1 1 9 0q14 2 17 14l-6 10z',
+            'M0 74q8-9 16-11a7 7 0 1 1 9 0q9 6 10 24H8z',
+          ][index]
+        }
+        fill={ink}
+      />
+      <path d="M16.5 57h8" stroke={light} strokeWidth="2.5" />
+    </>
+  );
+}
+
+interface CoverProps extends PaintProps {
+  /** Which of the three covers of the window. */
+  readonly index: number;
+}
+
+const COVERS = {
+  manga: MangaCover,
+  webtoon: WebtoonCover,
+  manhwa: ManhwaCover,
+  comic: ComicCover,
+} as const;
+
+/** Three covers facing out, the middle one lower, each cut to its frame. */
+function Covers({ palette, kind }: PaintProps & { readonly kind: keyof typeof COVERS }) {
+  const Cover = COVERS[kind];
+  return range(3).map((index) => {
+    const drop = (index % 2) * 6;
+    return (
+      <svg
+        key={index}
+        x={4 + index * 46}
+        y={21 + drop}
+        width={COVER.width}
+        height={COVER.height - drop}
+        viewBox={`0 0 ${COVER.width} ${COVER.height - drop}`}
+      >
+        <Cover palette={palette} index={index} />
+      </svg>
+    );
+  });
+}
+
+/**
+ * The shop window: covers in the manner of the type of source, or books for a type the catalogue does
+ * not say. All of it is drawn here from the source's colours. A nested svg clips its contents.
+ */
 export function ShopWindow({
   seed,
   palette,
@@ -263,11 +373,11 @@ export function ShopWindow({
     <>
       <rect x="26" y="322" width="146" height="116" fill={palette.light} {...line} />
       <svg x="28" y="324" width="142" height="112">
-        {kind === 'webtoon' ? <Strips palette={palette} /> : null}
-        {kind === 'comic' || kind === 'manhwa' ? (
-          <Covers palette={palette} slashed={kind === 'manhwa'} />
-        ) : null}
-        {kind === 'manga' || kind === null ? <Books seed={seed} palette={palette} /> : null}
+        {kind === null ? (
+          <Books seed={seed} palette={palette} />
+        ) : (
+          <Covers palette={palette} kind={kind} />
+        )}
       </svg>
       <rect x="26" y="438" width="146" height="32" fill={palette.sky} {...line} />
     </>
@@ -366,9 +476,7 @@ export function LanguageSign({
   palette,
   languages,
 }: PaintProps & { readonly languages: readonly string[] }) {
-  const codes = [...new Set(languages.map((tag) => tag.split('-')[0] ?? tag))]
-    .filter((code) => code !== 'und')
-    .map((code) => code.toUpperCase());
+  const codes = languageCodes(languages);
   if (codes.length === 0) return null;
   const extra = codes.length - MAX_LANGUAGE_CODES;
   const rows = extra > 0 ? [...codes.slice(0, MAX_LANGUAGE_CODES), `+${extra}`] : codes;

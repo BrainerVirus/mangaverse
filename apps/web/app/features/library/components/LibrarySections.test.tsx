@@ -464,7 +464,7 @@ describe('UpdateDigest source health actions', () => {
     });
     expect(button).toBeDisabled();
     const hint = screen.getByText(
-      'No other provider is installed and enabled. Add one in Extensions, then choose another source.',
+      'No other source is installed and on. Add one, then choose another source.',
     );
     expect(button).toHaveAttribute('aria-describedby', hint.id);
     fireEvent.click(screen.getByRole('button', { name: 'Manage providers' }));
