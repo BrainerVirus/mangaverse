@@ -66,7 +66,7 @@ export function getLocalDbSession(): Promise<PersistentDatabase> {
         const [
           SQL,
           migrations,
-          { openPersistentDatabase, configureSyncService },
+          { openPersistentDatabase, configureSyncService, loadLocalProcedures },
           { createIndexedDbPersistedBytesStore },
           { createMergingSnapshotStore },
         ] = await Promise.all([
@@ -84,6 +84,7 @@ export function getLocalDbSession(): Promise<PersistentDatabase> {
           migrations,
         );
         configureSyncService(readSyncConfig());
+        await loadLocalProcedures();
         fallbackStore = store;
         return openPersistentDatabase({
           authStore: browserAuthStore(),

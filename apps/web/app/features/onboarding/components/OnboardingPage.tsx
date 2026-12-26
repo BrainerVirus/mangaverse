@@ -1228,7 +1228,7 @@ function LocalizedOnboardingPage({
           />
         ) : (
           <div
-            key={isLoadingView ? 'loading' : currentStep}
+            key={isLoadingView ? 'welcome' : currentStep}
             data-onboarding-step-content
             className={cn(
               'setup-step focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
@@ -1236,9 +1236,11 @@ function LocalizedOnboardingPage({
               stepEnterClass,
             )}
           >
-            {isLoadingView ? <WelcomeStep themeSettings={themeSettings} /> : null}
-            {!isLoadingView && currentStep === 'welcome' && themeSettings !== undefined ? (
-              <WelcomeStep themeSettings={themeSettings} headingRef={headingRef} />
+            {isLoadingView || (currentStep === 'welcome' && themeSettings !== undefined) ? (
+              <WelcomeStep
+                themeSettings={themeSettings}
+                headingRef={isLoadingView ? undefined : headingRef}
+              />
             ) : null}
             {!isLoadingView && currentStep === 'appearance' && themeSettings !== undefined ? (
               <AppearanceStep

@@ -5,7 +5,6 @@ import {
   showReaderControls,
   test,
   waitForPingQuiet,
-  throughViewSheet,
 } from './helpers.js';
 
 for (const { width, height } of [
@@ -48,7 +47,6 @@ for (const { width, height } of [
         await page.screenshot({ path: testInfo.outputPath('chrome.png') });
 
         await trigger.click();
-        await throughViewSheet(page);
         const quick = page.getByRole('dialog', { name: 'Reader settings' });
         await expect(quick.getByRole('radio', { name: 'This title', checked: true })).toBeVisible();
         await settledBox(quick);

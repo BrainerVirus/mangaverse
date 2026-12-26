@@ -47,7 +47,7 @@ vi.mock('../../lib/manga-detail-persist.js', () => ({
   persistMangaDetailToDb: async () => undefined,
   persistChapterPagesToDb: async () => undefined,
 }));
-vi.mock('@/features/library', () => ({ fetchMangaDetail: async () => null }));
+vi.mock('@/features/library/fetch-manga-detail.js', () => ({ fetchMangaDetail: async () => null }));
 
 import { fetchProviderSectionPage, fetchProviderSectionPreview } from '../provider-discover.js';
 import {

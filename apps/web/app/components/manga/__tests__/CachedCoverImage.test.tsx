@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   configureByteFetchScheduler,
   CoverCacheProvider,
   resetByteFetchScheduler,
 } from '@app/cache';
+import { loadLocalProcedures } from '@app/db';
 import { ok, type MangaIdentity } from '@app/shared';
 import { createImageCacheFixture, imageBytes } from '@/__tests__/fixtures/image-cache.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
@@ -58,6 +59,11 @@ async function flush(): Promise<void> {
     for (let index = 0; index < 12; index += 1) await Promise.resolve();
   });
 }
+
+// As the app does before it hands out a local database, so `flush` only waits for the reads.
+beforeAll(async () => {
+  await loadLocalProcedures();
+});
 
 beforeEach(() => {
   resetByteFetchScheduler();

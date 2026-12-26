@@ -499,6 +499,8 @@ Reader-safe motion is restricted to chrome opacity/position, page transition opt
 - Use `defaultPreload: 'intent'` for navigation where appropriate.
 - Keep route files thin; route files compose feature screens and loaders.
 - Code-split large feature screens and settings sections.
+- The entry (`app/client.tsx` with everything it imports statically) loads on every first visit; `apps/web/entry-budget.ts` fails the web build when it outgrows its limit. Workspace packages and `apps/web` declare `sideEffects` in `package.json`, so a barrel import brings only what it names: a module that must run for its effect alone has to be listed there.
+- `@app/db` procedures are routed by name. A window on a data host never loads the repositories or Drizzle; the sql.js fallback loads them as one chunk while it opens the database.
 
 ## React Compiler
 

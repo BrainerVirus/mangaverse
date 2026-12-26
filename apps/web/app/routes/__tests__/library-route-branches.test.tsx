@@ -74,13 +74,15 @@ vi.mock('@/features/library', async (importOriginal) => {
     useLibraryList: () => mocks.libraryList,
     editEntriesOptimistically: (...args: unknown[]) =>
       mocks.editEntriesOptimistically(...(args as never[])),
-    runLibraryUpdateQueue: (...args: unknown[]) =>
-      mocks.runLibraryUpdateQueue(...(args as never[])),
-    clearLibraryUpdateReport: (...args: unknown[]) =>
-      mocks.clearLibraryUpdateReport(...(args as never[])),
     fetchLibrarySavedViews: () => mocks.savedViewsFn(),
   };
 });
+
+vi.mock('@/features/library/update-queue.js', () => ({
+  runLibraryUpdateQueue: (...args: unknown[]) => mocks.runLibraryUpdateQueue(...(args as never[])),
+  clearLibraryUpdateReport: (...args: unknown[]) =>
+    mocks.clearLibraryUpdateReport(...(args as never[])),
+}));
 
 vi.mock('@app/extensions', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();

@@ -1,11 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import {
-  grayscalePng,
-  MANGADEX_APP_MANGA_ID,
-  showReaderControls,
-  test,
-  throughViewSheet,
-} from './helpers.js';
+import { grayscalePng, MANGADEX_APP_MANGA_ID, showReaderControls, test } from './helpers.js';
 import { routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
@@ -49,7 +43,6 @@ async function servePortraitPages(page: Page) {
 async function openSettings(page: Page) {
   await showReaderControls(page);
   await page.getByRole('button', { name: 'Settings' }).click();
-  await throughViewSheet(page);
   const dialog = page.getByRole('dialog', { name: 'Reader settings' });
   await expect(dialog).toBeVisible();
   return dialog;

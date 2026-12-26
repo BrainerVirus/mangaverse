@@ -10,7 +10,7 @@ import {
 import { prepareProtocolExtensionInstall } from '@app/extensions/core';
 import type { RecipeInstallLink } from '@app/platform';
 import { LocalizedRecipeInstallDialog } from '@/features/extensions';
-import { searchQueryKeys } from '@/features/search';
+import { discoverQueryKeys, searchQueryKeys } from '@/features/search';
 import { StoreLink } from '@/features/store/index.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { actionFailureMessage } from '../lib/app-feedback.js';
@@ -70,6 +70,7 @@ function ReviewLink({ link }: { link: RecipeInstallLink }) {
       await Promise.all([
         client.invalidateQueries({ queryKey: extensionsQueryKeys.all }),
         client.invalidateQueries({ queryKey: searchQueryKeys.providers() }),
+        client.invalidateQueries({ queryKey: discoverQueryKeys.providers() }),
       ]);
       await navigate({ to: '/extensions/$providerId', params: { providerId }, replace: true });
     },

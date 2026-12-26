@@ -656,7 +656,7 @@ describe('browser data host worker protocol edges', () => {
     const { replies, sendRaw } = await attachRaw(fakeDirectory());
     sendRaw({ id: 1, kind: 'open', snapshot: null });
     await vi.waitFor(() => expect(replies).toHaveLength(1));
-    const { PROCEDURES } = await import('@app/db/browser');
+    const { PROCEDURES } = await import('@app/db/browser/worker');
     const spec = PROCEDURES.get('fetchSourceCatalog')!;
     const network = Promise.withResolvers<unknown>();
     const run = vi.spyOn(spec, 'run').mockReturnValue(network.promise);
@@ -688,7 +688,7 @@ describe('browser data host worker protocol edges', () => {
     const { replies, sendRaw } = await attachRaw(fakeDirectory());
     sendRaw({ id: 1, kind: 'open', snapshot: null });
     await vi.waitFor(() => expect(replies).toHaveLength(1));
-    const { PROCEDURES } = await import('@app/db/browser');
+    const { PROCEDURES } = await import('@app/db/browser/worker');
     const spec = PROCEDURES.get('runSyncPass')!;
     const write = PROCEDURES.get('upsertAppSetting')!;
     const network = Promise.withResolvers<void>();

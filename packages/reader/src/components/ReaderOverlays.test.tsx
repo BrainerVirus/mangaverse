@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { defaultKeyboardShortcuts, getDefaultReaderSettings } from '@app/shared';
@@ -43,7 +43,6 @@ function overlays(overrides: Partial<ComponentProps<typeof ReaderOverlays>> = {}
     chapterLanguage: undefined,
     onOpenChapters: undefined,
     chaptersButtonRef: { current: null },
-    onShowTapZones: () => {},
     onModeChange: () => {},
     onOpenSettings: () => {},
     onOpenChapterActions: () => {},
@@ -100,30 +99,23 @@ describe('ReaderOverlays (Split Plates)', () => {
     expect(within(live).getByTestId('reader-status-pill')).toHaveTextContent('Saved');
   });
 
-  it('Given a phone, When settings open, Then the short View sheet comes first and its Settings row leads to the rest', async () => {
+  it('Given a phone, When settings open, Then they show at once on the reader surface, with no tap zone step', async () => {
     const user = userEvent.setup();
-    const onShowTapZones = vi.fn<() => void>();
     const onMarkRead = vi.fn<(completed: boolean) => void>();
     const onCloseSettings = vi.fn<() => void>();
     render(
       overlays({
         settingsOpen: true,
         phoneLayout: true,
-        onShowTapZones,
         onCloseSettings,
         onMarkRead,
         onMarkPreviousRead: () => {},
       }),
     );
-    const view = within(screen.getByRole('dialog', { name: 'View' }));
-    expect(screen.queryByRole('dialog', { name: 'Reader settings' })).toBeNull();
-    await user.click(view.getByRole('button', { name: 'Show tap zones' }));
-    expect(onShowTapZones).toHaveBeenCalledTimes(1);
-    await user.click(view.getByRole('button', { name: 'Settings' }));
-
     expect(screen.queryByRole('dialog', { name: 'View' })).toBeNull();
     const sheet = within(screen.getByRole('dialog', { name: 'Reader settings' }));
-    expect(sheet.getByRole('radio', { name: 'This title' })).toHaveFocus();
+    await waitFor(() => expect(sheet.getByRole('radio', { name: 'This title' })).toHaveFocus());
+    expect(document.querySelector('[data-sheet-surface="reader"]')).not.toBeNull();
     // Every action has one place.
     expect(sheet.queryByRole('button', { name: 'Show tap zones' })).toBeNull();
     expect(sheet.getByRole('button', { name: 'Maximize' })).toHaveClass('min-h-12');

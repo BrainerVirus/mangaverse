@@ -8,6 +8,7 @@ import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-qu
 import { createFeedback } from '../../lib/feedback.js';
 import type { ProviderContract } from '@app/extensions-sdk';
 import type * as LibraryModule from '@/features/library';
+import type * as SearchModule from '@/features/search';
 import type * as SettingsModule from '@/features/settings';
 import type { ExtensionInstallMetadata } from '@app/shared';
 import { activateLocale } from '@/i18n/runtime';
@@ -48,6 +49,14 @@ vi.mock('@/features/library', async (importOriginal) => {
   return {
     ...actual,
     fetchLibraryCardIndex: async () => ({ entriesByManga: new Map(), categories: [] }),
+  };
+});
+
+vi.mock('@/features/search', async (importOriginal) => {
+  const actual = await importOriginal<typeof SearchModule>();
+  return {
+    ...actual,
+    loadDiscoverHomeSourcePrefs: async () => actual.DEFAULT_DISCOVER_HOME_SOURCE_PREFS,
   };
 });
 

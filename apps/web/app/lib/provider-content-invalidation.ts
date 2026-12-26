@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { libraryQueryKeys } from '@/features/library';
-import { migrationQueryKeys } from '@/features/migration';
-import { discoverQueryKeys, searchQueryKeys } from '@/features/search';
+import { libraryQueryKeys } from '@/features/library/query-keys.js';
+import { migrationQueryKeys } from '@/features/migration/query-keys.js';
+import { discoverQueryKeys, searchQueryKeys } from '@/features/search/query-keys.js';
 import { providerSelectionQueryKeys } from '../queries/provider-selection-query-options.js';
 
 /**

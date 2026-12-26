@@ -53,6 +53,7 @@ vi.mock('@app/db/browser', () => ({
   openPersistentDatabase: mocks.openPersistent,
   createDataHostClient: mocks.createClient,
   configureSyncService: mocks.configureSyncService,
+  loadLocalProcedures: async () => ({}),
   cleanBrowserSnapshot: mocks.cleanBrowserSnapshot,
   DataHostError: mocks.DataHostError,
   DATA_HOST_ERROR: { importFailed: 'data-host.import_failed' },

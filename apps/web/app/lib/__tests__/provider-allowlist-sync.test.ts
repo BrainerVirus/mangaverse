@@ -74,7 +74,7 @@ vi.mock('@app/extensions/core', async (importOriginal) => {
   };
 });
 
-vi.mock('@app/extensions-sdk', async (importOriginal) => {
+vi.mock('@app/extensions-sdk/recipe/schema', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
