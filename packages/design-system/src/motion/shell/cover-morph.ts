@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import { Flip } from 'gsap/Flip';
-import { registerGsapPlugins } from '../plugins.js';
+import { registerFlip } from '../flip.js';
 import { DURATION } from '../tokens/duration.js';
 import { EASING } from '../tokens/easing.js';
 import { cappedStagger } from '../tokens/stagger.js';
@@ -57,7 +57,7 @@ export function cancelCoverMorph(): void {
 export function captureCoverFlip(element: Element): boolean {
   const id = element.getAttribute('data-flip-id');
   if (id === null || id === '' || !element.isConnected || !canMeasureFlip()) return false;
-  registerGsapPlugins();
+  registerFlip();
   cancelCoverMorph();
   pending = { id, state: Flip.getState(element), imageBroken: imageFailed(element) };
   return true;
@@ -87,7 +87,7 @@ export function playCoverMorph(
   if (reducedMotion || capture.imageBroken || imageFailed(target) || !canMeasureFlip()) {
     return null;
   }
-  registerGsapPlugins();
+  registerFlip();
   cancelCoverMorph();
   const tween = Flip.from(capture.state, {
     targets: target,

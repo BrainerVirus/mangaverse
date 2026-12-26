@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import { listExtensionRegistries, type AppDrizzleDb } from '@app/db';
 import type {
   ExtensionInstallMetadata,
   ExtensionRegistryEntry,
@@ -41,10 +41,8 @@ export async function fetchExtensionsPage(
   db: AppDrizzleDb,
   runtime: 'web' | 'desktop' = 'web',
 ): Promise<{ providers: InstalledProviderSummary[]; registries: ExtensionRegistryEntry[] }> {
-  const [
-    { listInstalledProviders, loadInstallLifecycles, toProviderTrustSummary },
-    { listExtensionRegistries },
-  ] = await Promise.all([import('./core/index.js'), import('@app/db')]);
+  const { listInstalledProviders, loadInstallLifecycles, toProviderTrustSummary } =
+    await import('./core/index.js');
   const [result, registries] = await Promise.all([
     listInstalledProviders(db),
     listExtensionRegistries(db),

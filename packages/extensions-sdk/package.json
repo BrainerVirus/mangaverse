@@ -3,6 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -50,6 +51,10 @@
     "./recipe": {
       "types": "./dist/recipe/index.d.ts",
       "default": "./dist/recipe/index.js"
+    },
+    "./recipe/schema": {
+      "types": "./dist/recipe/schema.d.ts",
+      "default": "./dist/recipe/schema.js"
     },
     "./recipe-test": {
       "types": "./dist/recipe-test.d.ts",

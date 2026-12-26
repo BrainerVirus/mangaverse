@@ -14,8 +14,8 @@ import {
   providerItemToMangaIdentity,
   toMangadexChapterPages,
 } from '@app/extensions/mangadex';
-import type { RecipeRuntimeHost } from '@app/extensions';
-import type * as ExtensionsRuntime from '@app/extensions';
+import type { RecipeRuntimeHost } from '@app/extensions/recipe-host';
+import type * as ExtensionsRuntime from '@app/extensions/recipe-host';
 import type {
   ProviderChapter,
   ProviderContract,
@@ -26,7 +26,10 @@ import type {
 import type { Recipe, RecipeOperationName } from '@app/extensions-sdk';
 import type { RequestGate } from '@app/extensions-sdk/request-gate';
 import { createRequestGate } from '@app/extensions-sdk/request-gate';
-import { desktopOnlyError, validateManifestInstallPolicy } from '@app/extensions/core';
+import {
+  desktopOnlyError,
+  validateManifestInstallPolicy,
+} from '@app/extensions/core/install-policy';
 import type { MangaDetailData } from '@/features/library';
 
 import { createProviderFetch } from './provider-fetch.js';
@@ -357,7 +360,7 @@ export async function registerInstalledRecipeProviders(
     recipeRuntimeHost?.retain([]);
     return;
   }
-  const runtime = import('@app/extensions');
+  const runtime = import('@app/extensions/recipe-host');
   const { checkInstalledRecipe } = await import('@app/extensions/core');
   const reviews = Promise.all(
     installed.map(async (entry) => {

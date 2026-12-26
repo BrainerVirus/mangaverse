@@ -382,7 +382,7 @@ describe('/onboarding route', () => {
     renderRoute();
     await waitFor(() => expect(mocks.captured?.state).toBeDefined());
     expect(mocks.captured?.isDesktop).toBe(true);
-    expect(mocks.dialogProps?.open).toBe(false);
+    await waitFor(() => expect(mocks.dialogProps?.open).toBe(false));
 
     await act(async () => {
       (mocks.captured!.onAddSource as () => void)();
