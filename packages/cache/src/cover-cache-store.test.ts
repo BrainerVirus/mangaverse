@@ -749,6 +749,27 @@ describe('cover cache store failure paths and concurrency', () => {
     expect((await getCoverCacheUsage(db)).totalCount).toBe(0);
   });
 
+  it('Given web blob storage reports storage-full, When resolving a cover, Then the storage-full failure code is preserved', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    adapter.network.fetchBytes = async () => ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
+    adapter.blobStorage.put = async () =>
+      err({ code: 'platform.storage-full', message: 'This device is out of storage.' });
+
+    const outcome = await resolveCoverObjectUrlOutcome({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'quota-exceeded',
+      remoteUrl: 'https://uploads.mangadex.org/cover.jpg',
+    });
+
+    expect(outcome).toEqual({
+      kind: 'failed',
+      failure: { code: 'storage-full', message: 'This device is out of storage.' },
+    });
+  });
+
   it('Given web cover bytes cannot be fetched, When resolving, Then nothing is stored', async () => {
     const { db } = await createSqlJsHarness();
     const adapter = createMockAdapter();

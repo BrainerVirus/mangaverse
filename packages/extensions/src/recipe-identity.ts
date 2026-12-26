@@ -162,6 +162,7 @@ export function createRecipeIdentityMapping(
         const manga = baseManga(String(item.providerMangaId), item.title);
         return {
           ...manga,
+          ...(item.description !== undefined ? { description: item.description } : {}),
           ...(item.coverUrl !== undefined ? { coverImageUrl: item.coverUrl } : {}),
           ...(item.communityScore !== undefined ? { communityScore: item.communityScore } : {}),
           ...(item.chapterCount !== undefined ? { chapterCount: item.chapterCount } : {}),

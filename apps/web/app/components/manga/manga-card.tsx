@@ -67,6 +67,10 @@ export interface MangaCardProps {
   /** Runs a card action; the library heart needs it. */
   onAction?: (action: string) => void;
   menuItems?: readonly ActionMenuEntry[];
+  /** Focused action list for the phone/touch sheet; omitted reuses `menuItems`. */
+  sheetItems?: readonly ActionMenuEntry[];
+  /** Renders the touch sheet as a plain list under the title, without the cover peek header. */
+  plainSheet?: boolean;
   showOverflow?: boolean;
   /** The card shows a library entry: saved, without the row's "In library" badge. */
   libraryItem?: boolean;
@@ -412,24 +416,26 @@ function PosterMeta({
   }
   const RatingIcon = rating?.explicit === true ? ShieldAlert : EyeOff;
   return (
-    <span className="flex min-w-0 items-center gap-1.5 type-meta">
+    <span className="flex min-w-0 items-center gap-1.5 overflow-hidden type-meta">
       {rating !== undefined ? (
-        <span className="flex shrink-0 items-center gap-1">
-          <RatingIcon aria-hidden="true" className="size-3" />
-          <span>{rating.label}</span>
+        <span className="flex min-w-0 items-center gap-1">
+          <RatingIcon aria-hidden="true" className="size-3 shrink-0" />
+          <span className="truncate">{rating.label}</span>
         </span>
       ) : null}
       {rating !== undefined && (sourceLabel !== undefined || statusLabel !== undefined) ? (
         <span aria-hidden="true">·</span>
       ) : null}
       {/* One run of text, so a narrow poster cuts its end instead of every part of it. */}
-      <span className="truncate">
-        {sourceLabel}
-        {sourceLabel !== undefined && statusLabel !== undefined ? (
-          <span aria-hidden="true"> · </span>
-        ) : null}
-        {statusLabel !== undefined ? <span data-manga-card-status>{statusLabel}</span> : null}
-      </span>
+      {sourceLabel !== undefined || statusLabel !== undefined ? (
+        <span className="min-w-0 truncate">
+          {sourceLabel}
+          {sourceLabel !== undefined && statusLabel !== undefined ? (
+            <span aria-hidden="true"> · </span>
+          ) : null}
+          {statusLabel !== undefined ? <span data-manga-card-status>{statusLabel}</span> : null}
+        </span>
+      ) : null}
       {numbers}
     </span>
   );
@@ -460,7 +466,7 @@ function PosterText({
       <span aria-hidden="true" className="poster-fade absolute inset-0" />
       <span
         data-poster-text
-        className="absolute inset-x-0 bottom-0 flex min-w-0 flex-col gap-1 p-2.5 text-stage-foreground"
+        className="absolute inset-x-0 bottom-0 flex min-w-0 flex-col gap-1 overflow-hidden p-2.5 text-stage-foreground"
       >
         <span data-manga-card-title className="line-clamp-2 type-label font-bold wrap-anywhere">
           {manga.canonicalTitle}
@@ -484,12 +490,12 @@ function PosterText({
         <span className="pointer-events-none absolute top-2 left-2 flex">
           {rail ? (
             // A small cover has room for the number only, clear of the heart.
-            <Badge as="span" size="meta">
+            <span className="type-count rounded-badge bg-primary px-1.75 py-0.5 text-primary-foreground">
               <span aria-hidden="true">{count}</span>
               <span className="sr-only">
                 {t({ id: 'library.unreadCount', message: `${count} unread` })}
               </span>
-            </Badge>
+            </span>
           ) : (
             <Badge as="span">{t({ id: 'library.unreadCount', message: `${count} unread` })}</Badge>
           )}
@@ -504,12 +510,14 @@ type MenuPlacement = Density | 'quiet';
 interface OverflowMenuProps {
   title: string;
   items: readonly ActionMenuEntry[];
+  sheetItems?: readonly ActionMenuEntry[] | undefined;
+  plainSheet?: boolean | undefined;
   onAction: (action: string) => void;
   triggerRef: React.RefObject<HTMLButtonElement | null>;
   /** `quiet` never shows on hover: a held row opens it, and keyboards and screen readers reach it. */
   placement: MenuPlacement;
   tabIndex?: number | undefined;
-  peek: ActionMenuPeek;
+  peek?: ActionMenuPeek | undefined;
 }
 
 // The open sheet is this element's descendant, so it must not inherit `sr-only`'s nowrap.
@@ -539,6 +547,8 @@ const MENU_PLACEMENT: Record<MenuPlacement, string> = {
 export function OverflowMenu({
   title,
   items,
+  sheetItems,
+  plainSheet = false,
   onAction,
   triggerRef,
   placement,
@@ -556,19 +566,22 @@ export function OverflowMenu({
       )}
     >
       <ActionMenu
-        peek={peek}
+        {...(plainSheet || peek === undefined ? {} : { peek })}
         items={items}
+        {...(sheetItems === undefined ? {} : { sheetItems })}
         onAction={onAction}
         label={t({
           id: 'mangaCard.actionsFor',
           comment: 'Accessible name of the card actions menu; title follows.',
           message: `Actions for ${title}`,
         })}
+        {...(plainSheet ? { visibleLabel: title } : {})}
         description={t({
           id: 'mangaCard.chooseAction',
           comment: 'Card actions menu description; title follows.',
           message: `Choose an action for ${title}.`,
         })}
+        hideDescription={plainSheet}
         trigger={
           <Button
             ref={triggerRef}
@@ -866,6 +879,26 @@ export function MangaCard(props: MangaCardProps) {
   );
 }
 
+function buildCardPeek(input: {
+  readonly plainSheet: boolean;
+  readonly manga: MangaIdentity;
+  readonly peekArt: React.ReactNode;
+  readonly sourceLabel: string | undefined;
+  readonly statusLabel: string | undefined;
+}): ActionMenuPeek | undefined {
+  if (input.plainSheet) return undefined;
+  const synopsis = input.manga.description?.trim();
+  const meta = [input.sourceLabel, input.statusLabel]
+    .filter((part) => part !== undefined)
+    .join(' · ');
+  return {
+    art: input.peekArt ?? <PlainCover manga={input.manga} />,
+    title: input.manga.canonicalTitle,
+    ...(meta === '' ? {} : { meta }),
+    ...(synopsis === undefined || synopsis === '' ? {} : { synopsis }),
+  };
+}
+
 function LocalizedMangaCard({
   manga,
   onClick,
@@ -881,6 +914,8 @@ function LocalizedMangaCard({
   inLibrary = false,
   onAction,
   menuItems,
+  sheetItems,
+  plainSheet = false,
   showOverflow = true,
   libraryItem = false,
   onShiftClick,
@@ -890,8 +925,6 @@ function LocalizedMangaCard({
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const rating = ratingFor(manga, i18n);
   const saved = inLibrary || libraryItem;
-  const synopsis = manga.description?.trim();
-  const peekMeta = [sourceLabel, statusLabel].filter((part) => part !== undefined).join(' · ');
   const openAction = (action: string) => {
     if (action === CARD_ACTION.open) onClick?.();
     // A caller-supplied handler owns Quick look (it knows the library entry id);
@@ -929,16 +962,13 @@ function LocalizedMangaCard({
     <OverflowMenu
       title={manga.canonicalTitle}
       items={menuItems ?? buildCardMenuItems(i18n, { inLibrary: saved })}
+      {...(sheetItems === undefined ? {} : { sheetItems })}
+      plainSheet={plainSheet}
       onAction={openAction}
       triggerRef={menuTrigger}
       placement={variant}
       tabIndex={pressButtonProps?.tabIndex}
-      peek={{
-        art: peekArt ?? <PlainCover manga={manga} />,
-        title: manga.canonicalTitle,
-        ...(peekMeta === '' ? {} : { meta: peekMeta }),
-        ...(synopsis === undefined || synopsis === '' ? {} : { synopsis }),
-      }}
+      peek={buildCardPeek({ plainSheet, manga, peekArt, sourceLabel, statusLabel })}
     />
   ) : null;
 

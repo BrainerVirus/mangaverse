@@ -122,6 +122,8 @@ export interface LibraryEntry {
   readonly categoryIds: readonly CategoryId[];
   readonly status: LibraryStatus;
   readonly unreadCount: number;
+  /** Total chapters saved for the active source, populated when reading library pages. */
+  readonly chapterCount?: number;
   readonly lastReadChapterId?: ChapterId;
   readonly activeProviderMappingId?: ProviderMappingId;
   readonly progressPercent?: number;

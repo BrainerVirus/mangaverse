@@ -251,6 +251,13 @@
    phone step's shown cells can never leak into a tablet container: each step also re-hides the
    cells past its own count, keeping CSS identical to `getCoverGridColumnCount` at every width. */
 @layer utilities {
+  /* Phone cover grids sit 8px from the screen edges (page-frame is 16px), matching their 8px gap. */
+  .cover-grid-inset {
+    @media (width < 37.5rem) {
+      margin-inline: -0.5rem;
+    }
+  }
+
   /* The library's wall: `getWallGridColumnCount` is the same rule for the virtualized rows. */
   .cover-grid-wall {
     gap: 0.5rem;

@@ -164,7 +164,7 @@ function ThemePreviewPane({ definition, dark }: { definition: ThemeDefinition; d
   );
 }
 
-function ThemeEditorHeading() {
+function ThemeEditorHeading({ actions }: { readonly actions: React.ReactNode }) {
   const { t } = useLingui();
   return (
     <PageHeader
@@ -174,7 +174,7 @@ function ThemeEditorHeading() {
         message:
           'Name the theme and preview both appearances. Nothing reaches the app shell until you save.',
       })}
-      className="min-w-0 flex-1"
+      actions={actions}
     />
   );
 }
@@ -196,18 +196,19 @@ function LocalizedThemeEditorLoading({ onCancel }: { readonly onCancel: () => vo
         aria-label={t({ id: 'theme.editor.title', message: 'Theme editor' })}
         className="flex flex-col gap-8"
       >
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <ThemeEditorHeading />
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={onCancel}>
-              {t({ id: 'theme.editor.cancel', message: 'Cancel' })}
-            </Button>
-            <Button variant="outline" disabled>
-              {t({ id: 'theme.editor.duplicate', message: 'Duplicate' })}
-            </Button>
-            <Button disabled>{t({ id: 'theme.editor.save', message: 'Save theme' })}</Button>
-          </div>
-        </header>
+        <ThemeEditorHeading
+          actions={
+            <>
+              <Button variant="outline" onClick={onCancel}>
+                {t({ id: 'theme.editor.cancel', message: 'Cancel' })}
+              </Button>
+              <Button variant="outline" disabled>
+                {t({ id: 'theme.editor.duplicate', message: 'Duplicate' })}
+              </Button>
+              <Button disabled>{t({ id: 'theme.editor.save', message: 'Save theme' })}</Button>
+            </>
+          }
+        />
         <LoadingState type="sections" count={2} />
       </section>
     </PageContainer>
@@ -247,35 +248,36 @@ function LocalizedThemeEditorPage({
         aria-label={t({ id: 'theme.editor.title', message: 'Theme editor' })}
         className="flex flex-col gap-8"
       >
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <ThemeEditorHeading />
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={onCancel} disabled={busy}>
-              {t({ id: 'theme.editor.cancel', message: 'Cancel' })}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={onDuplicate}
-              disabled={busy}
-              aria-label={t({ id: 'theme.editor.duplicateLabel', message: `Duplicate ${name}` })}
-            >
-              {t({ id: 'theme.editor.duplicate', message: 'Duplicate' })}
-            </Button>
-            {isSaved ? (
-              <Button
-                variant="destructive"
-                onClick={() => setConfirmingDelete(true)}
-                disabled={busy}
-                aria-label={t({ id: 'theme.editor.deleteLabel', message: `Delete ${name}` })}
-              >
-                {t({ id: 'theme.editor.delete', message: 'Delete theme' })}
+        <ThemeEditorHeading
+          actions={
+            <>
+              <Button variant="outline" onClick={onCancel} disabled={busy}>
+                {t({ id: 'theme.editor.cancel', message: 'Cancel' })}
               </Button>
-            ) : null}
-            <Button onClick={onSave} disabled={busy}>
-              {t({ id: 'theme.editor.save', message: 'Save theme' })}
-            </Button>
-          </div>
-        </header>
+              <Button
+                variant="outline"
+                onClick={onDuplicate}
+                disabled={busy}
+                aria-label={t({ id: 'theme.editor.duplicateLabel', message: `Duplicate ${name}` })}
+              >
+                {t({ id: 'theme.editor.duplicate', message: 'Duplicate' })}
+              </Button>
+              {isSaved ? (
+                <Button
+                  variant="destructive"
+                  onClick={() => setConfirmingDelete(true)}
+                  disabled={busy}
+                  aria-label={t({ id: 'theme.editor.deleteLabel', message: `Delete ${name}` })}
+                >
+                  {t({ id: 'theme.editor.delete', message: 'Delete theme' })}
+                </Button>
+              ) : null}
+              <Button onClick={onSave} disabled={busy}>
+                {t({ id: 'theme.editor.save', message: 'Save theme' })}
+              </Button>
+            </>
+          }
+        />
 
         {issues.length > 0 ? (
           <Alert variant="destructive">

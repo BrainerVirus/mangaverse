@@ -13,6 +13,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Theme editor header actions now stack cleanly below the title and description on phones so the description keeps full readable width (#871).
+- Cover grids on phones now use 8px outer margins matching their 8px gap, and holding an unsaved title now displays its synopsis in the peek sheet (#840).
+- Library shelves now show chapter counts on All saved covers, use lighter card/cover outlines, consistent shelf heading sizing and compact unread badges, and open a plain five-row held-title sheet (Continue reading, Download, Mark as read, Share, Remove from library) on phones (#840).
+- Failed cover recovery now preserves `storage-full` errors on web, stops retrying covers that hit full storage without fanning out, and keeps scheduling host recovery checks even if a retry rejects (#840).
 - the web app now downloads a third less JavaScript on the first visit, keeping route code, database procedures, migrations and recipe runtime off the initial bundle (#777).
 - Every screen now uses the whole window: settings, storage, backup and diagnostics put their cards in columns, Discover and the library show more titles in a row, setup, empty and error pages stand side by side, and the reader's bottom bar is as wide as the top one. On very large screens the content stops at 2400px and stays centred. Phones stay as they were (#840).
 - A title page looks the same at every size: the cover is art behind the title, Back, Share and the menu sit on it, and wide windows list chapters in two to four columns. Favorite is in the title's menu, and your reading progress is in its About tab (#840).

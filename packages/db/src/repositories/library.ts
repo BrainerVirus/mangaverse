@@ -251,11 +251,12 @@ async function withLiveUnread(
   const live = getLibraryUnreadCounts(db, entries);
   return entries.map((entry) => {
     const stats = live.get(entry.id);
-    return stats === undefined ||
-      stats.chapterCount === 0 ||
-      stats.unreadCount === entry.unreadCount
-      ? entry
-      : { ...entry, unreadCount: stats.unreadCount };
+    if (stats === undefined || stats.chapterCount === 0) return entry;
+    return {
+      ...entry,
+      unreadCount: stats.unreadCount,
+      chapterCount: stats.chapterCount,
+    };
   });
 }
 

@@ -108,10 +108,12 @@ export function toSearchItem(
   languages: readonly string[] = [],
 ): ProviderSearchResultItem {
   const coverUrl = resolveCoverUrl(manga);
+  const description = pickLocalizedOptional(manga.attributes.description, languages);
   return {
     providerMangaId: toProviderMangaId(manga.id),
     title:
       preferredTitle(manga, languages)?.value ?? (pickFirst(manga.attributes.title) || 'Untitled'),
+    ...(description !== undefined ? { description } : {}),
     ...(coverUrl !== undefined ? { coverUrl } : {}),
   };
 }
