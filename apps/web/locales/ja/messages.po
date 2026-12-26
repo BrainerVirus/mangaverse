@@ -1229,7 +1229,7 @@ msgid "checkConnection.vpn"
 msgstr "VPN をお試しください。"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/dialog.tsx
 #: app/features/extensions/extensions-labels.ts
 #: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
@@ -1237,181 +1237,181 @@ msgid "chrome.close"
 msgstr "閉じる"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/combobox.tsx
 msgid "chrome.combobox.noMatches"
 msgstr "一致なし"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/combobox.tsx
 msgid "chrome.combobox.showOptions"
 msgstr "オプションを表示"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/expandable-text.tsx
 msgid "chrome.expandable.less"
 msgstr "表示を減らす"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/expandable-text.tsx
 msgid "chrome.expandable.more"
 msgstr "すべて表示"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.added"
 msgstr "{fileNames} を追加しました。"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.cannotAdd"
 msgstr "これらのファイルは追加できません"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.chooseFile"
 msgstr "ファイルを選択"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.chooseFiles"
 msgstr "ファイルを選択"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.dropFile"
 msgstr "ここにファイルをドロップ"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.dropFiles"
 msgstr "ここにファイルをドロップ"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.list"
 msgstr "選択したファイル"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.notAdded"
 msgstr "追加されませんでした: {files}。"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.largerThan"
 msgstr "{limit} より大きい"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.moreThan"
 msgstr "{limit, plural, other {# 個を超えるファイル}}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.oneAtATime"
 msgstr "一度に 1 ファイルのみ"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.smallerThan"
 msgstr "{limit} より小さい"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.tooLarge"
 msgstr "大きすぎる"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.tooSmall"
 msgstr "小さすぎる"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.type"
 msgstr "許可されていない形式"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.releaseToAdd"
 msgstr "ドロップして追加"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.remove"
 msgstr "{fileName} を削除"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.removed"
 msgstr "{fileNames} を削除しました。"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/use-list-announcement-labels.ts
 #: app/features/extensions/extensions-labels.ts
 msgid "chrome.listAnnouncements.loading"
 msgstr "読み込み中"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/use-list-announcement-labels.ts
 #: app/features/extensions/extensions-labels.ts
 msgid "chrome.listAnnouncements.noResults"
 msgstr "結果はありません"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/use-list-announcement-labels.ts
 #: app/features/extensions/extensions-labels.ts
 msgid "chrome.listAnnouncements.removed"
 msgstr "{label} を削除しました"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/use-list-announcement-labels.ts
 #: app/features/extensions/extensions-labels.ts
 msgid "chrome.listAnnouncements.results"
 msgstr "{count, plural, one {# 件の結果} other {# 件の結果}}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/rail.tsx
 msgid "chrome.rail.next"
 msgstr "次へ"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/rail.tsx
 msgid "chrome.rail.previous"
 msgstr "前へ"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/save-status.tsx
 msgid "chrome.saveStatus.error"
 msgstr "保存できませんでした"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/save-status.tsx
 msgid "chrome.saveStatus.retry"
 msgstr "再試行"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/save-status.tsx
 msgid "chrome.saveStatus.saved"
 msgstr "保存しました"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/save-status.tsx
 msgid "chrome.saveStatus.saving"
 msgstr "保存中…"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/tabs.tsx
 msgid "chrome.tabs.more"
 msgstr "他 {hiddenCount} 件"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/token-input.tsx
 msgid "chrome.tokenInput.notAdded"
 msgstr "追加されませんでした: {list}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/token-input.tsx
 msgid "chrome.tokenInput.remove"
 msgstr "{label} を削除"
 
@@ -10975,11 +10975,6 @@ msgid "reader.transition.title"
 msgstr "チャプター完了"
 
 #. js-lingui-explicit-id
-#: app/features/reader/reader-labels.ts
-msgid "reader.view.showTapZones"
-msgstr "タップ領域を表示"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
 msgid "readerSettings.auto"
 msgstr "自動"
@@ -12843,14 +12838,14 @@ msgid "setup.languages.placeholder"
 msgstr "言語を追加…"
 
 #. js-lingui-explicit-id
+#: app/components/chrome/combobox.tsx
 #: app/components/ContentLanguagesPicker.tsx
-#: app/components/LocalizedChrome.tsx
 msgid "setup.languages.remove"
 msgstr "{label} を削除"
 
 #. js-lingui-explicit-id
+#: app/components/chrome/combobox.tsx
 #: app/components/ContentLanguagesPicker.tsx
-#: app/components/LocalizedChrome.tsx
 msgid "setup.languages.showOptions"
 msgstr "言語を表示"
 

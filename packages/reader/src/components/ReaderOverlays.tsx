@@ -14,16 +14,7 @@ import {
   PopoverTitle,
   SheetSection,
 } from '@app/design-system';
-import {
-  BookOpen,
-  Check,
-  CheckCheck,
-  CircleDashed,
-  ListChecks,
-  Maximize2,
-  Pointer,
-  X,
-} from 'lucide-react';
+import { BookOpen, Check, CheckCheck, CircleDashed, ListChecks, Maximize2, X } from 'lucide-react';
 import { chapterNumberValue } from '../ui/reading-label.js';
 import {
   READER_STAGE_BUTTON_CLASS,
@@ -144,7 +135,6 @@ export interface ReaderOverlaysProps {
   /** Opens the host's chapter and language picker; absent when it has none. */
   readonly onOpenChapters: (() => void) | undefined;
   readonly chaptersButtonRef: Ref<HTMLButtonElement>;
-  readonly onShowTapZones: () => void;
   readonly onModeChange: (mode: 'single' | 'double' | 'scroll' | 'webtoon') => void;
   readonly onOpenSettings: () => void;
   readonly onOpenChapterActions: () => void;
@@ -204,7 +194,6 @@ export function ReaderOverlays({
   chapterLanguage,
   onOpenChapters,
   chaptersButtonRef,
-  onShowTapZones,
   onModeChange,
   onOpenSettings,
   onOpenChapterActions,
@@ -287,34 +276,24 @@ export function ReaderOverlays({
         settingsButtonRef={settingsButtonRef}
         moreSettingsLink={moreSettingsLink}
         onOpenShortcuts={onOpenShortcuts}
-        onShowTapZones={onShowTapZones}
         extraSections={
           <>
-            <SheetSection title={copy.view}>
-              <div className="flex flex-col">
-                {/* On a phone the short View sheet, which opens first, holds it. */}
-                {phoneLayout ? null : (
-                  <button type="button" className={STAGE_ROW} onClick={onShowTapZones}>
-                    <Pointer aria-hidden="true" />
-                    {copy.showTapZones}
-                  </button>
-                )}
-                {/* From `md` up fullscreen has its own button in the top plate. */}
-                {phoneLayout ? (
-                  <button
-                    type="button"
-                    className={STAGE_ROW}
-                    onClick={() => {
-                      onCloseSettings();
-                      onToggleFullscreen();
-                    }}
-                  >
-                    <Maximize2 aria-hidden="true" />
-                    {copy.maximize}
-                  </button>
-                ) : null}
-              </div>
-            </SheetSection>
+            {/* From `md` up fullscreen has its own button in the top plate. */}
+            {phoneLayout ? (
+              <SheetSection title={copy.view}>
+                <button
+                  type="button"
+                  className={STAGE_ROW}
+                  onClick={() => {
+                    onCloseSettings();
+                    onToggleFullscreen();
+                  }}
+                >
+                  <Maximize2 aria-hidden="true" />
+                  {copy.maximize}
+                </button>
+              </SheetSection>
+            ) : null}
             {phoneLayout && hasChapterActions ? (
               <SheetSection title={copy.chapterActionsTitle}>
                 <ChapterActionRows {...chapterActions} titled={false} onDone={onCloseSettings} />

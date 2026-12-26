@@ -16,20 +16,20 @@ const NAMESPACE_IMPORT = /import\s*\*\s*as\s+\w+\s+from\s*'@app\/design-system'/
 const WRAPPED: Readonly<Record<string, string | null>> = {
   ErrorState: 'components/LocalizedStates.tsx',
   EmptyState: 'components/LocalizedStates.tsx',
-  DialogContent: 'components/LocalizedChrome.tsx',
-  SheetContent: 'components/LocalizedChrome.tsx',
-  Combobox: 'components/LocalizedChrome.tsx',
-  ComboboxInput: 'components/LocalizedChrome.tsx',
-  ComboboxContent: 'components/LocalizedChrome.tsx',
-  ComboboxChips: 'components/LocalizedChrome.tsx',
-  Command: 'components/LocalizedChrome.tsx',
-  Select: 'components/LocalizedChrome.tsx',
-  SaveStatus: 'components/LocalizedChrome.tsx',
-  RailControls: 'components/LocalizedChrome.tsx',
-  ExpandableText: 'components/LocalizedChrome.tsx',
-  FileInput: 'components/LocalizedChrome.tsx',
-  TokenInput: 'components/LocalizedChrome.tsx',
-  TabsList: 'components/LocalizedChrome.tsx',
+  DialogContent: 'components/chrome/dialog.tsx',
+  SheetContent: 'components/chrome/dialog.tsx',
+  Combobox: 'components/chrome/combobox.tsx',
+  ComboboxInput: 'components/chrome/combobox.tsx',
+  ComboboxContent: 'components/chrome/combobox.tsx',
+  ComboboxChips: 'components/chrome/combobox.tsx',
+  Command: 'components/chrome/command.tsx',
+  Select: 'components/chrome/select.tsx',
+  SaveStatus: 'components/chrome/save-status.tsx',
+  RailControls: 'components/chrome/rail.tsx',
+  ExpandableText: 'components/chrome/expandable-text.tsx',
+  FileInput: 'components/chrome/file-input.tsx',
+  TokenInput: 'components/chrome/token-input.tsx',
+  TabsList: 'components/chrome/tabs.tsx',
 };
 
 function sources(directory: string): string[] {
@@ -89,5 +89,10 @@ it('Given a bare import of a wrapped component, Then the guard reports it', () =
     'features/example/Example.tsx: SaveStatus',
     'features/example/Example.tsx: Select',
   ]);
-  expect(bareImports('components/LocalizedChrome.tsx', text)).toEqual([]);
+  expect(
+    bareImports(
+      'components/chrome/select.tsx',
+      "import { Select as BaseSelect } from '@app/design-system';",
+    ),
+  ).toEqual([]);
 });

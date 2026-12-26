@@ -6,6 +6,7 @@ import {
   ok,
   APP_SETTINGS_STORAGE_KEY,
   getDefaultAppSettings,
+  onlyContentLanguages,
   normalizeTitleReaderOverrides,
   sanitizeReaderSettings,
   sanitizeReaderSettingsOverride,
@@ -278,6 +279,30 @@ export async function getAppSettings(db: AppDrizzleDb): Promise<AppSettings> {
   const parsed = validateAppSettings(row.valueJson);
   if (!parsed.ok) return getDefaultAppSettings();
   return parsed.value;
+}
+
+/**
+ * The content languages of a profile that never saved anything, written once by setup. It is a
+ * default, not a choice: it is not queued for sync, so an account's saved languages win.
+ */
+export async function seedContentLanguages(
+  db: AppDrizzleDb,
+  tags: readonly string[],
+): Promise<void> {
+  const selection = onlyContentLanguages(tags);
+  if (selection === undefined) return;
+  const stored = storedAppSettingsValue({
+    ...getDefaultAppSettings(),
+    contentLanguages: selection,
+  });
+  db.insert(appSettings)
+    .values({
+      key: APP_SETTINGS_STORAGE_KEY,
+      valueJson: stored,
+      updatedAt: new Date().toISOString(),
+    })
+    .onConflictDoNothing()
+    .run();
 }
 
 export async function upsertAppSettings(
