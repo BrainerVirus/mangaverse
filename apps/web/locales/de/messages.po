@@ -1093,16 +1093,19 @@ msgstr "Kapitel {number}"
 
 #. Chapter row press button accessible name; chapter title follows.
 #. js-lingui-explicit-id
+#. placeholder {0}: activeChapter.title
 #. placeholder {0}: chapter.title
 #. placeholder {0}: chapterLabel(chapter.title, i18n)
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.open"
 msgstr "Öffnen Sie {0}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.read"
 msgstr "Gelesen"
 
@@ -1144,6 +1147,7 @@ msgstr "Kapitel sortieren"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "Kapitel"
@@ -1157,6 +1161,7 @@ msgstr "Sortieren und herunterladen"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.unread"
 msgstr "Ungelesen"
 
@@ -10815,6 +10820,7 @@ msgid "reader.settings.currentChoice"
 msgstr "Aktuelle Auswahl: {choice}"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ChapterWheel.tsx
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.done"
 msgstr "Fertig"
@@ -14947,11 +14953,13 @@ msgid "store.tooNew.title"
 msgstr "Der Store braucht ein neueres MangaVerse"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.body"
 msgstr "Die gespeicherten Daten auf diesem Gerät ließen sich nicht öffnen. Lade die App neu, um es noch einmal zu versuchen."
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.title"
 msgstr "Der Store konnte nicht gelesen werden"
@@ -15330,6 +15338,11 @@ msgstr "Synchronisierungsstatus"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.stopped"
 msgstr "Die Synchronisierung wurde gestoppt"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.storageFull"
+msgstr "Der Cloud-Speicher Ihres Kontos ist voll. Lokales Lesen und Speichern funktionieren weiterhin. Löschen Sie Synchronisierungsdaten oder entfernen Sie Einträge, um Platz zu schaffen."
 
 #. Counts of records sent to and received from the account.
 #. js-lingui-explicit-id

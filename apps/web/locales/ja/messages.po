@@ -1093,16 +1093,19 @@ msgstr "第{number}話"
 
 #. Chapter row press button accessible name; chapter title follows.
 #. js-lingui-explicit-id
+#. placeholder {0}: activeChapter.title
 #. placeholder {0}: chapter.title
 #. placeholder {0}: chapterLabel(chapter.title, i18n)
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.open"
 msgstr "{0} を開く"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.read"
 msgstr "既読"
 
@@ -1144,6 +1147,7 @@ msgstr "チャプターを並び替え"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "チャプター"
@@ -1157,6 +1161,7 @@ msgstr "並び替えとダウンロード"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.unread"
 msgstr "未読"
 
@@ -10815,6 +10820,7 @@ msgid "reader.settings.currentChoice"
 msgstr "現在の選択: {choice}"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ChapterWheel.tsx
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.done"
 msgstr "完了"
@@ -14947,11 +14953,13 @@ msgid "store.tooNew.title"
 msgstr "ストアには新しい MangaVerse が必要です"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.body"
 msgstr "この端末に保存されたデータを開けませんでした。アプリを再読み込みしてもう一度お試しください。"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.title"
 msgstr "ストアを読み込めませんでした"
@@ -15330,6 +15338,11 @@ msgstr "同期状態"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.stopped"
 msgstr "同期が停止しました"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.storageFull"
+msgstr "アカウントのクラウド容量がいっぱいです。ローカルでの閲覧と保存は引き続き利用できます。同期データを削除するか項目を減らして空き容量を確保してください。"
 
 #. Counts of records sent to and received from the account.
 #. js-lingui-explicit-id

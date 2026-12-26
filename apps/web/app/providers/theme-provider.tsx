@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import {
@@ -160,12 +161,29 @@ if (typeof window !== 'undefined') {
   );
 }
 
+function subscribeSystemDark(callback: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return () => {};
+  }
+  const media = window.matchMedia('(prefers-color-scheme: dark)');
+  media.addEventListener('change', callback);
+  return () => media.removeEventListener('change', callback);
+}
+
+function getSystemDarkSnapshot(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<ThemeSettings>(getDefaultThemeSettings);
   const [isSaving, setThemeSaving] = useState(false);
   const [definitions, setDefinitions] = useState<readonly ThemeDefinition[] | null | undefined>(
     undefined,
   );
+  const systemDark = useSyncExternalStore(subscribeSystemDark, getSystemDarkSnapshot, () => false);
   const hydratedRef = useRef(false);
   // The first effect pass still holds the default settings; when stored settings
   // exist it must not repaint the boot snapshot with default colours.
@@ -174,9 +192,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const appliedRef = useRef<{
     settings: ThemeSettings;
     definition: ThemeDefinition | undefined;
+    theme: Theme;
   } | null>(null);
 
-  const theme = resolveThemeAppearance(settings);
+  const theme = resolveThemeAppearance(settings, systemDark);
 
   const hydrateThemeDefinitions = useCallback(
     (next: readonly ThemeDefinition[] | null | undefined) => {
@@ -234,6 +253,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const previous = appliedRef.current;
     const alreadyApplied =
       previous !== null &&
+      previous.theme === theme &&
       previous.definition === appliedTheme.definition &&
       previous.settings.themeId === appliedTheme.settings.themeId &&
       previous.settings.dark === appliedTheme.settings.dark &&
@@ -243,24 +263,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       previous.settings.statusAnimation === appliedTheme.settings.statusAnimation;
     if (!alreadyApplied && !awaitingDefinition) {
       applyThemeToRoot(document.documentElement, appliedTheme.settings, appliedTheme.definition);
-      appliedRef.current = appliedTheme;
+      appliedRef.current = { ...appliedTheme, theme };
       // Lazy-load only the active theme's display face CSS (local fontsource assets).
       void loadDisplayFont(resolveThemeDisplayFont(appliedTheme.settings.themeId).id);
     }
     persistThemeLocally(settings);
-
-    if (settings.themeId !== 'system' && settings.appearance !== 'system') {
-      return;
-    }
-
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = () => {
-      applyThemeToRoot(document.documentElement, appliedTheme.settings, appliedTheme.definition);
-    };
-
-    media.addEventListener('change', handleChange);
-    return () => media.removeEventListener('change', handleChange);
-  }, [appliedTheme, awaitingDefinition, settings]);
+  }, [appliedTheme, awaitingDefinition, settings, theme]);
 
   const updateSettings = (nextSettings: ThemeSettings) => {
     // A choice is newer than any stored row still on its way: a late hydration must not undo it.

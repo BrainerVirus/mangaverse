@@ -50,6 +50,21 @@ export class SyncPushTooLargeError extends SyncRequestError {
   }
 }
 
+/**
+ * The account reached its encrypted cloud storage limit (SQLSTATE SG009, #879).
+ * Local reading and saving are unaffected; the session stays signed in, no outbox row
+ * is acknowledged, and deletions or smaller replacements are still accepted.
+ */
+export class SyncStorageFullError extends SyncRequestError {
+  readonly limitBytes: number | undefined;
+
+  constructor(path: string, status: number, detail: string, limitBytes?: number) {
+    super(path, status, detail);
+    this.name = 'SyncStorageFullError';
+    this.limitBytes = limitBytes;
+  }
+}
+
 interface PushErrorBody {
   readonly code: string;
   readonly details?: unknown;
@@ -72,16 +87,16 @@ async function readPushError(response: Response): Promise<PushErrorBody | undefi
   };
 }
 
-function pushGenerationMismatch(error: PushErrorBody | undefined): number | undefined {
-  if (
-    error?.code !== 'SG001' ||
-    typeof error.details !== 'string' ||
-    !/^\d+$/.test(error.details)
-  ) {
+function parseDetailInteger(error: PushErrorBody | undefined): number | undefined {
+  if (typeof error?.details !== 'string' || !/^\d+$/.test(error.details)) {
     return undefined;
   }
-  const generation = Number(error.details);
-  return Number.isSafeInteger(generation) ? generation : undefined;
+  const value = Number(error.details);
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
+function pushGenerationMismatch(error: PushErrorBody | undefined): number | undefined {
+  return error?.code === 'SG001' ? parseDetailInteger(error) : undefined;
 }
 
 function makeHeaders(config: SupabaseSyncConfig, profile: string): HeadersInit {
@@ -110,9 +125,20 @@ async function request<T>(
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {
-    const pushError = path === '/rpc/push' ? await readPushError(response.clone()) : undefined;
+    const pushError =
+      path === '/rpc/push' || path === '/rpc/push_sealed'
+        ? await readPushError(response.clone())
+        : undefined;
     if (pushError?.code === 'SG002') {
       throw new SyncPushTooLargeError(path, response.status, 'Push exceeds 8 MiB.');
+    }
+    if (pushError?.code === 'SG009') {
+      throw new SyncStorageFullError(
+        path,
+        response.status,
+        'Account cloud storage is full.',
+        parseDetailInteger(pushError),
+      );
     }
     const generation = pushGenerationMismatch(pushError);
     const detail = 'Request refused.';

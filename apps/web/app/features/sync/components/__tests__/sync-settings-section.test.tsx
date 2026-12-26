@@ -433,6 +433,24 @@ describe('SyncSettingsSection signed-in panel', () => {
 
     expect(await screen.findByText(/kept out of the account/)).toBeVisible();
   });
+
+  it('shows a calm storage-full notice when sync fails with storage-full while keeping controls usable', async () => {
+    mocks.overview = signedInOverview();
+    mocks.runSyncNow.mockResolvedValue({
+      kind: 'failed',
+      code: 'storage-full',
+      message: 'raw fallback message',
+    });
+    renderSection();
+    const syncButton = await screen.findByRole('button', { name: 'Sync now' });
+
+    fireEvent.click(syncButton);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/account cloud storage is full/i);
+    expect(alert).toHaveTextContent(/local reading and saving still work/i);
+    expect(screen.getByRole('button', { name: 'Delete my sync data…' })).toBeEnabled();
+  });
 });
 
 describe('SyncSettingsSection delete and remove dialogs', () => {

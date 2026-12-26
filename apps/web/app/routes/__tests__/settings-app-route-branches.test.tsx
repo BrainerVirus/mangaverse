@@ -360,4 +360,17 @@ describe('/settings/app route branches', () => {
     expect(mocks.captured?.cacheSaveError).toBe(false);
     expect(invalidate).toHaveBeenCalled();
   });
+
+  it('invalidates provider content queries when app locale changes', async () => {
+    renderRoute();
+    await waitFor(() => expect(mocks.captured?.settings).toEqual(getDefaultAppSettings()));
+    const base = getDefaultAppSettings();
+    const onChange = mocks.captured!.onChange as (settings: AppSettings, field?: string) => void;
+
+    onChange({ ...base, locale: 'es' });
+    await act(async () => {
+      mocks.writes.at(-1)!.write(mocks.writes.at(-1)!.entry);
+    });
+    await waitFor(() => expect(mocks.invalidateProviderContentQueries).toHaveBeenCalled());
+  });
 });
