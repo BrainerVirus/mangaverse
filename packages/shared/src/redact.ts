@@ -216,15 +216,28 @@ function redactFreeTextSecrets(text: string): string {
     .replace(INVITE_CODE, '$1[redacted-invite]');
 }
 
+function redactAuth(text: string): string {
+  return redactBareJwts(redactCredentials(text)).replace(
+    /Bearer\s+[A-Za-z0-9._~+/-]+=*/gi,
+    'Bearer [redacted]',
+  );
+}
+
+/**
+ * Masks credentials and personal data but keeps the rest, addresses with their query included.
+ * For text shown on this device only; anything stored goes through `sanitizeLogMessage`.
+ */
+export function redactSecrets(text: string): string {
+  return redactFreeTextSecrets(redactAuth(text));
+}
+
 /** Removes credentials, cookies, query strings and authorization values from anything persisted. */
 export function sanitizeLogMessage(message: string): string {
-  const scrubbed = redactBareJwts(redactCredentials(message))
-    .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
-    .replace(/https?:\/\/[^\s]+/gi, (raw) => {
-      if (!URL.canParse(raw)) return '[url]';
-      const url = new URL(raw);
-      return `${url.origin}${url.pathname}`;
-    });
+  const scrubbed = redactAuth(message).replace(/https?:\/\/[^\s]+/gi, (raw) => {
+    if (!URL.canParse(raw)) return '[url]';
+    const url = new URL(raw);
+    return `${url.origin}${url.pathname}`;
+  });
   return truncate(redactFreeTextSecrets(scrubbed), 300);
 }
 

@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format follows
 - Added four GET-only, web-compatible v2 source recipes (Weeb Central and MangaPill in English; TmoManhwa and ZonaTMO in Spanish) with sanitized offline replay fixtures, EN/ES nightly shop listings, unsigned web gateway descriptors, and offline replay and gateway validation tests (#804).
 - The reader opens a chapter wheel at the current chapter. Scroll or drag to browse, then tap a chapter or press Enter to open it (#893).
 - invites are now a link: open it, press Come in and you are signed in, with no code to type. It works once and for 7 days, only until the first sign-in, and the owner can email it or send it by hand (#764).
+- Developer mode (desktop and nightly web, under Advanced): validate local recipe files (install unsigned local recipes on desktop after review, or run live GET-only test requests through the nightly web gateway for allowed sites), show draft sources in the nightly store, and inspect the last 50 redacted recipe requests and responses in memory (#788).
 
 ### Changed
 

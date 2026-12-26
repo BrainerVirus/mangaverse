@@ -14,7 +14,7 @@ import {
 } from './recipe-parity.js';
 
 // S7b real-path parity on the unpackaged production build: install the
-// fixture recipe through the dialog, then search. The run goes through the
+// fixture recipe through developer mode, then search. The run goes through the
 // real provider-registry -> recipe-runtime-host -> module Worker path in the
 // Electron renderer, and the host's bounded request intent is served by main
 // over the unpackaged-only fixture transport (MANGAVERSE_E2E_PROVIDER_FIXTURE,
@@ -153,6 +153,15 @@ test('Given an installed fixture recipe, When search runs through the registry w
   // The app really spawned the shipped module worker for this provider.
   await expect.poll(() => workers.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
   expect(workers[0]?.url()).toContain('engine-worker-');
+
+  // Developer mode shows that request and what the app got from it. Moving inside the app: the
+  // list is in memory, so a page load would empty it.
+  await page.evaluate(() => window.history.pushState({}, '', '/advanced/developer'));
+  const log = page.getByTestId('mangaverse-developer-tools').getByRole('listitem');
+  await expect(log).toHaveCount(2, { timeout: 20_000 });
+  await expect(log.first()).toContainText('Results: 1');
+  await expect(log.last()).toContainText('200');
+  await expect(log.last()).toContainText('q=first');
 
   // Shipped worker chunk size (the heap measurement lives in the browser
   // parity spec, which reads Runtime.getHeapUsage from the worker target).

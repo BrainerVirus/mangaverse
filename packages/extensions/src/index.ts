@@ -156,6 +156,7 @@ export {
 } from './recipe-provider.js';
 export {
   createRecipeRuntimeHost,
+  type RecipeRunEvent,
   type RecipeRuntimeHost,
   type RecipeRuntimeHostOptions,
   type RecipeWorkerFactory,

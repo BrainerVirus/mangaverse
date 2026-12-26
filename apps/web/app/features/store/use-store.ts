@@ -10,7 +10,8 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-adapter.js';
 import { loadSyncOverview, readSyncConfig, syncQueryKeys } from '@/features/sync';
-import { currentAppVersion } from '@/lib/app-channel.js';
+import { currentAppChannel, currentAppVersion } from '@/lib/app-channel.js';
+import { loadDeveloperMode } from '@/lib/developer-mode.js';
 import { readInstalledExtensions } from '@/lib/provider-registry.js';
 import { refreshSourceCatalogNow } from '@/lib/source-catalog-refresh.js';
 import { useOnlineStatus } from '@/lib/use-online-status.js';
@@ -33,11 +34,12 @@ function storeDeviceQueryOptions(db: LocalDataHandle) {
     queryKey: storeQueryKey,
     queryFn: async () => {
       const installed = await readInstalledExtensions(db);
-      const [lifecycles, statuses, updates, prefs] = await Promise.all([
+      const [lifecycles, statuses, updates, prefs, isDeveloper] = await Promise.all([
         loadInstallLifecycles({ db }, installed),
         loadSourceStatuses(db),
         compareInstalledWithCatalog({ db }),
         loadStorePrefs(db),
+        import.meta.env.DEVELOPER_TOOLS ? loadDeveloperMode(db) : false,
       ]);
       if (!lifecycles.ok) throw lifecycles.error;
       return {
@@ -46,6 +48,8 @@ function storeDeviceQueryOptions(db: LocalDataHandle) {
         statuses,
         updates: new Map(updates.map((check) => [check.providerId, check])),
         prefs,
+        // The stable list has no drafts, and an app that moved channels may still have an old one.
+        showDrafts: isDeveloper && currentAppChannel() === 'nightly',
         readAt: Date.now(),
       };
     },
@@ -160,7 +164,7 @@ export function useStore() {
           appVersion: currentAppVersion(),
           locale,
           explicitContent: settings.data.settings.explicitContent,
-          showDrafts: false,
+          showDrafts: device.data.showDrafts,
           now: device.data.readAt,
         });
 
