@@ -213,13 +213,16 @@ test('Given a provider detail, When Uninstall is pressed and cancelled, Then the
   await uninstallButton.click();
   await page.getByRole('button', { name: 'Uninstall provider' }).click();
   await page.waitForURL((url) => url.pathname === '/extensions', { timeout: 20_000 });
-  const listed = page.getByRole('link', { name: /^MangaDex/ });
-  await expect(page.getByRole('heading', { level: 1, name: 'Store' })).toBeVisible();
-  await expect(listed).toHaveCount(0);
+  const installed = page.getByRole('link', { name: /^MangaDex, .*, Installed(?:,|$)/ });
+  const available = page.getByRole('link', { name: /^MangaDex, .*, Not installed(?:,|$)/ });
+  await expect(page.getByRole('heading', { level: 1, name: 'Store', exact: true })).toBeVisible();
+  await expect(installed).toHaveCount(0);
+  await expect(available).toBeVisible();
 
-  // A restart re-runs the bundled seed; recorded uninstall intent keeps MangaDex gone.
+  // A restart re-runs the bundled seed; recorded uninstall intent keeps MangaDex uninstalled.
   await page.goto('/extensions?view=list');
   await page.reload();
   await expect(page.locator('[data-store-state]')).toBeVisible({ timeout: 20_000 });
-  await expect(listed).toHaveCount(0);
+  await expect(installed).toHaveCount(0);
+  await expect(available).toBeVisible();
 });

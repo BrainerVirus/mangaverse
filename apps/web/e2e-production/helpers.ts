@@ -918,12 +918,18 @@ export function forgetSavedResults(page: Page): Promise<void> {
 /** Opens Settings without a reload: from the sidebar, or from the phone's More menu. */
 export async function goToSettings(page: Page): Promise<void> {
   const more = page.getByRole('button', { name: 'Open navigation menu' });
+  const link = page.getByRole('link', { name: 'Settings', exact: true }).first();
+  // After onboarding or a reload the URL can move before the shell mounts; wait for whichever
+  // navigation control belongs to this viewport before branching.
+  await expect(more.or(link).first()).toBeVisible({ timeout: 20_000 });
   if (await more.isVisible()) {
     await more.click();
     await page
       .getByRole('dialog', { name: 'More' })
       .getByRole('link', { name: 'Settings', exact: true })
       .click();
-  } else await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
+  } else {
+    await link.click();
+  }
   await expect(page).toHaveURL(/\/settings$/);
 }

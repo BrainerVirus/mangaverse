@@ -11,7 +11,9 @@ async function openMangaDexSettings(page: Page): Promise<void> {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
   }
   await page.getByRole('link', { name: 'Store' }).click();
-  await expect(page.getByRole('heading', { name: 'Store' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Store', exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
   await page.getByRole('link', { name: /^MangaDex/ }).click();
   const details = page.getByTestId('source-details');
   await expect(details).toBeVisible({ timeout: 20_000 });
