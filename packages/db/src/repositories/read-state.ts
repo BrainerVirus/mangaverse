@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import type { AppResult } from '@app/shared';
 import {
   createAppError,
@@ -6,13 +6,19 @@ import {
   chapterRowKeyer,
   err,
   ok,
+  readingHistoryClearSince,
+  readingHistoryDayKey,
+  resolveReadingRecapTimeZone,
   toChapterId,
   toMangaId,
+  toProviderId,
   toProviderMappingId,
   type ChapterId,
   type ChapterReadState,
   type MangaId,
+  type ProviderId,
   type ProviderMappingId,
+  type ReadingHistoryClearPeriod,
   type ReadingProgress,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
@@ -20,11 +26,14 @@ import { countUnreadChapters } from '../library-unread.js';
 import { withTransaction } from '../transactions.js';
 import { enqueueRecordUpsert } from '../sync/local-state.js';
 import { chapterReadStatePayload } from '../sync/payloads.js';
+import { foldTitleForSearch } from '../title-fold.js';
+import { TITLE_SEARCH_SQL_FUNCTION } from '../sqlite-functions.js';
 import {
   chapterReadState,
   chapterPages,
   chapters,
   libraryEntries,
+  mangaIdentities,
   mangaProviderMappings,
   readingHistory,
 } from '../schema.js';
@@ -463,22 +472,82 @@ export async function listChapterReadStatesForManga(
     .map(mapChapterReadState);
 }
 
+const MS_PER_UTC_DAY = 86_400_000;
+const DEFAULT_HISTORY_LIMIT = 500;
+const MAX_HISTORY_LIMIT = 2_000;
+const DELETE_HISTORY_CHUNK_SIZE = 500;
+
+function utcDayBounds(
+  instant: string,
+): { readonly start: string; readonly end: string } | undefined {
+  const parsed = new Date(instant);
+  if (!Number.isFinite(parsed.getTime())) return undefined;
+  const startMs = Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate());
+  return {
+    start: new Date(startMs).toISOString(),
+    end: new Date(startMs + MS_PER_UTC_DAY).toISOString(),
+  };
+}
+
+/**
+ * Records a reading-history entry for a chapter. Repeated saves for the same chapter
+ * on the same UTC day update the existing entry instead of stacking duplicate rows.
+ */
 export async function appendReadingHistory(
   db: AppDrizzleDb,
   input: {
     readonly mangaId: MangaId;
     readonly chapterId: ChapterId;
     readonly providerMappingId?: ProviderMappingId;
+    /** Optional ISO instant override; defaults to now. */
+    readonly readAt?: string;
   },
 ): Promise<void> {
-  const id = newId();
-  const readAt = new Date().toISOString();
-  await db.insert(readingHistory).values({
-    id,
-    mangaId: input.mangaId,
-    chapterId: input.chapterId,
-    readAt,
-    providerMappingId: input.providerMappingId,
+  const readAt = input.readAt ?? new Date().toISOString();
+  const bounds = utcDayBounds(readAt);
+
+  withTransaction(db, (tx) => {
+    if (bounds !== undefined) {
+      const existing = tx
+        .select({
+          id: readingHistory.id,
+          readAt: readingHistory.readAt,
+          providerMappingId: readingHistory.providerMappingId,
+        })
+        .from(readingHistory)
+        .where(
+          and(
+            eq(readingHistory.mangaId, input.mangaId),
+            eq(readingHistory.chapterId, input.chapterId),
+            gte(readingHistory.readAt, bounds.start),
+            lt(readingHistory.readAt, bounds.end),
+          ),
+        )
+        .orderBy(desc(readingHistory.readAt), desc(readingHistory.id))
+        .limit(1)
+        .get();
+      if (existing !== undefined) {
+        const nextReadAt = readAt > existing.readAt ? readAt : existing.readAt;
+        const nextMappingId = input.providerMappingId ?? existing.providerMappingId;
+        if (nextReadAt !== existing.readAt || nextMappingId !== existing.providerMappingId) {
+          tx.update(readingHistory)
+            .set({ readAt: nextReadAt, providerMappingId: nextMappingId })
+            .where(eq(readingHistory.id, existing.id))
+            .run();
+        }
+        return;
+      }
+    }
+
+    tx.insert(readingHistory)
+      .values({
+        id: newId(),
+        mangaId: input.mangaId,
+        chapterId: input.chapterId,
+        readAt,
+        providerMappingId: input.providerMappingId,
+      })
+      .run();
   });
 }
 
@@ -527,4 +596,260 @@ export async function listReadingHistory(db: AppDrizzleDb): Promise<ReadingHisto
         ? { providerMappingId: toProviderMappingId(row.providerMappingId) }
         : {}),
     }));
+}
+
+export interface ReadingHistoryListItem {
+  /** Primary row id (newest underlying row when legacy same-day saves collapse). */
+  readonly id: string;
+  /** Every underlying `reading_history.id` collapsed into this chapter-day item. */
+  readonly rowIds: readonly string[];
+  readonly mangaId: MangaId;
+  readonly mangaTitle: string;
+  readonly coverImageUrl?: string;
+  readonly customCover?: boolean;
+  readonly providerId?: ProviderId;
+  readonly providerMappingId?: ProviderMappingId;
+  readonly chapterId: ChapterId;
+  readonly chapterTitle?: string;
+  readonly chapterIndex?: number;
+  readonly readAt: string;
+}
+
+export interface ReadingHistoryQuery {
+  /** Case-insensitive title search against canonical and alternative titles. */
+  readonly query?: string;
+  /** IANA time zone used to collapse repeated saves of one chapter on one local day. */
+  readonly timeZone?: string;
+  /** Max collapsed chapter-day items returned (default 500, capped at 2000). */
+  readonly limit?: number;
+  /** Zero-based pagination offset over the collapsed items (default 0). */
+  readonly offset?: number;
+}
+
+export interface ReadingHistoryQueryResult {
+  readonly items: readonly ReadingHistoryListItem[];
+  readonly total: number;
+  readonly hasMore: boolean;
+}
+
+export interface DeleteReadingHistoryResult {
+  readonly deleted: number;
+}
+
+export interface ClearReadingHistoryInput {
+  readonly period: ReadingHistoryClearPeriod;
+  /** IANA time zone for the `today` boundary; defaults to the host's resolved zone. */
+  readonly timeZone?: string;
+  /** Clock override (ISO instant) for tests and deterministic reads. */
+  readonly now?: string;
+}
+
+function foldedHistoryTitle(column: SQL): SQL {
+  return sql`${sql.raw(TITLE_SEARCH_SQL_FUNCTION)}(${column})`;
+}
+
+function historyQueryCondition(query: string | undefined): SQL | undefined {
+  const trimmed = query?.trim() ?? '';
+  if (trimmed.length === 0) return undefined;
+  const needle = foldTitleForSearch(trimmed);
+  return sql`(
+    instr(${foldedHistoryTitle(sql`${mangaIdentities.canonicalTitle}`)}, ${needle}) > 0
+    OR EXISTS (
+      SELECT 1 FROM manga_titles title
+      WHERE title.manga_id = ${readingHistory.mangaId}
+        AND instr(${foldedHistoryTitle(sql`title.value`)}, ${needle}) > 0
+    )
+  )`;
+}
+
+function resolveHistoryCover(
+  coverImageUrl: string | null,
+  userOverridesJson: Record<string, unknown> | null,
+): { readonly coverImageUrl?: string; readonly customCover?: boolean } {
+  const override =
+    typeof userOverridesJson?.['coverImageUrl'] === 'string'
+      ? userOverridesJson['coverImageUrl'].trim()
+      : '';
+  if (override.length > 0) {
+    return { coverImageUrl: override, customCover: true };
+  }
+  const regular = coverImageUrl?.trim() ?? '';
+  if (regular.length > 0) {
+    return { coverImageUrl: regular };
+  }
+  return {};
+}
+
+/**
+ * Chronological reading history enriched with title, cover and chapter metadata.
+ * Legacy rows written multiple times for one chapter on the same local day are
+ * collapsed when read (never rewritten), keeping every underlying row id so
+ * deleting an item removes all of its collapsed rows.
+ */
+export async function queryReadingHistory(
+  db: AppDrizzleDb,
+  input: ReadingHistoryQuery = {},
+): Promise<ReadingHistoryQueryResult> {
+  const timeZone = resolveReadingRecapTimeZone(input.timeZone);
+  const limit = Math.min(
+    MAX_HISTORY_LIMIT,
+    Math.max(1, Math.trunc(input.limit ?? DEFAULT_HISTORY_LIMIT)),
+  );
+  const offset = Math.max(0, Math.trunc(input.offset ?? 0));
+  const where = historyQueryCondition(input.query);
+
+  const baseQuery = db
+    .select({
+      id: readingHistory.id,
+      mangaId: readingHistory.mangaId,
+      chapterId: readingHistory.chapterId,
+      readAt: readingHistory.readAt,
+      providerMappingId: readingHistory.providerMappingId,
+      mangaTitle: mangaIdentities.canonicalTitle,
+      coverImageUrl: mangaIdentities.coverImageUrl,
+      userOverridesJson: mangaIdentities.userOverridesJson,
+      chapterTitle: chapters.title,
+      chapterIndex: chapters.chapterIndex,
+      chapterProviderId: chapters.providerId,
+      mappingProviderId: mangaProviderMappings.providerId,
+    })
+    .from(readingHistory)
+    .innerJoin(mangaIdentities, eq(mangaIdentities.id, readingHistory.mangaId))
+    .leftJoin(chapters, eq(chapters.id, readingHistory.chapterId))
+    .leftJoin(
+      mangaProviderMappings,
+      eq(
+        mangaProviderMappings.id,
+        sql`coalesce(${readingHistory.providerMappingId}, ${mangaIdentities.defaultProviderMappingId})`,
+      ),
+    );
+
+  const rows = (where === undefined ? baseQuery : baseQuery.where(where))
+    .orderBy(desc(readingHistory.readAt), desc(readingHistory.id))
+    .all();
+
+  const collapsed: {
+    readonly item: Omit<ReadingHistoryListItem, 'rowIds'>;
+    readonly rowIds: string[];
+  }[] = [];
+  const byChapterDay = new Map<string, number>();
+
+  for (const row of rows) {
+    const dayKey = readingHistoryDayKey(row.readAt, timeZone) || row.readAt.slice(0, 10);
+    const key = `${row.mangaId}\u0000${row.chapterId}\u0000${dayKey}`;
+    const existingIndex = byChapterDay.get(key);
+    if (existingIndex !== undefined) {
+      collapsed[existingIndex]!.rowIds.push(row.id);
+      continue;
+    }
+
+    const cover = resolveHistoryCover(row.coverImageUrl, row.userOverridesJson);
+    const providerIdRaw = row.chapterProviderId ?? row.mappingProviderId;
+    const chapterTitleTrimmed = row.chapterTitle?.trim();
+
+    byChapterDay.set(key, collapsed.length);
+    collapsed.push({
+      item: {
+        id: row.id,
+        mangaId: toMangaId(row.mangaId),
+        mangaTitle: row.mangaTitle,
+        ...cover,
+        ...(providerIdRaw !== null && providerIdRaw !== undefined && providerIdRaw !== ''
+          ? { providerId: toProviderId(providerIdRaw) }
+          : {}),
+        ...(row.providerMappingId !== null &&
+        row.providerMappingId !== undefined &&
+        row.providerMappingId !== ''
+          ? { providerMappingId: toProviderMappingId(row.providerMappingId) }
+          : {}),
+        chapterId: toChapterId(row.chapterId),
+        ...(chapterTitleTrimmed !== undefined && chapterTitleTrimmed.length > 0
+          ? { chapterTitle: chapterTitleTrimmed }
+          : {}),
+        ...(row.chapterIndex !== null && row.chapterIndex !== undefined
+          ? { chapterIndex: row.chapterIndex }
+          : {}),
+        readAt: row.readAt,
+      },
+      rowIds: [row.id],
+    });
+  }
+
+  const total = collapsed.length;
+  const page = collapsed.slice(offset, offset + limit).map(({ item, rowIds }) => ({
+    ...item,
+    rowIds,
+  }));
+
+  return {
+    items: page,
+    total,
+    hasMore: offset + page.length < total,
+  };
+}
+
+/**
+ * Deletes specific reading-history rows by id.
+ * Never alters `chapter_read_state` or `library_entries`.
+ */
+export async function deleteReadingHistoryEntries(
+  db: AppDrizzleDb,
+  ids: readonly string[],
+): Promise<DeleteReadingHistoryResult> {
+  const uniqueIds = [...new Set(ids.filter((value) => value.length > 0))];
+  if (uniqueIds.length === 0) return { deleted: 0 };
+
+  let deleted = 0;
+  withTransaction(db, (tx) => {
+    for (let offset = 0; offset < uniqueIds.length; offset += DELETE_HISTORY_CHUNK_SIZE) {
+      const chunk = uniqueIds.slice(offset, offset + DELETE_HISTORY_CHUNK_SIZE);
+      const existing = tx
+        .select({ id: readingHistory.id })
+        .from(readingHistory)
+        .where(inArray(readingHistory.id, chunk))
+        .all();
+      if (existing.length === 0) continue;
+      tx.delete(readingHistory).where(inArray(readingHistory.id, chunk)).run();
+      deleted += existing.length;
+    }
+  });
+  return { deleted };
+}
+
+/**
+ * Clears reading-history rows inside `period` (`hour`, `today`, `7d`, `30d`, or `all`).
+ * Never alters `chapter_read_state` or `library_entries`.
+ */
+export async function clearReadingHistory(
+  db: AppDrizzleDb,
+  input: ClearReadingHistoryInput,
+): Promise<DeleteReadingHistoryResult> {
+  const now = input.now === undefined ? new Date() : new Date(input.now);
+  const since = readingHistoryClearSince(now, input.period, input.timeZone);
+
+  let deleted = 0;
+  withTransaction(db, (tx) => {
+    if (since === undefined) {
+      const countRow = tx
+        .select({ count: sql<number>`count(*)` })
+        .from(readingHistory)
+        .get();
+      deleted = countRow?.count ?? 0;
+      if (deleted > 0) {
+        tx.delete(readingHistory).run();
+      }
+      return;
+    }
+
+    const countRow = tx
+      .select({ count: sql<number>`count(*)` })
+      .from(readingHistory)
+      .where(gte(readingHistory.readAt, since))
+      .get();
+    deleted = countRow?.count ?? 0;
+    if (deleted > 0) {
+      tx.delete(readingHistory).where(gte(readingHistory.readAt, since)).run();
+    }
+  });
+  return { deleted };
 }

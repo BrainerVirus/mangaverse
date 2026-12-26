@@ -68,6 +68,10 @@ const mappingAvailableLanguagesSql = readFileSync(
   `${migrationsRoot}/0021_mapping_available_languages.sql`,
   'utf8',
 );
+const readingHistoryIndexesSql = readFileSync(
+  `${migrationsRoot}/0022_reading_history_indexes.sql`,
+  'utf8',
+);
 const journal = JSON.parse(readFileSync(`${migrationsRoot}/meta/_journal.json`, 'utf8'));
 
 const migrationFiles = [
@@ -180,6 +184,11 @@ const migrationFiles = [
     tag: '0021_mapping_available_languages',
     sql: mappingAvailableLanguagesSql,
     hash: 'a661af028f04b9ea67c94ba1c58f42d43bd9fd2b1716107cb12b47ff0e398218',
+  },
+  {
+    tag: '0022_reading_history_indexes',
+    sql: readingHistoryIndexesSql,
+    hash: '9b2dec8249d778668379df0e2e1cb2220e35d1490093354d3ade9be6f5218af4',
   },
 ];
 
@@ -521,7 +530,7 @@ describe('S20 rollback: a pre-S8 web bundle on a database this build migrated', 
         migrationFiles.slice(0, 13),
       ),
     ).not.toThrow();
-    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(22);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(23);
     expect(raw.exec('SELECT name, sql FROM sqlite_master ORDER BY type, name')[0]?.values).toEqual(
       schema,
     );
@@ -757,7 +766,7 @@ describe('0016 release events', () => {
 
     // Running the migration again applies nothing.
     migrateDatabaseFromBundled(raw, journal, migrationFiles);
-    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(22);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(23);
     expect(singleValue(raw, 'PRAGMA integrity_check')).toBe('ok');
     expect(raw.exec('PRAGMA foreign_key_check')[0]?.values ?? []).toEqual([]);
     raw.close();
@@ -799,5 +808,41 @@ describe('0021 languages a title has at its source', () => {
     expect(
       raw.exec('SELECT manga_id, available_languages_json FROM manga_provider_mappings')[0]?.values,
     ).toEqual([['manga-old', null]]);
+  });
+});
+
+describe('0022 reading history indexes', () => {
+  it('Given a 0021 profile with legacy reading history rows, When migrated, Then the new indexes exist and existing rows survive untouched', async () => {
+    const SQL = await initSqlJs();
+    const raw = new SQL.Database();
+    migrateDatabaseFromBundled(
+      raw,
+      { ...journal, entries: journal.entries.slice(0, 22) },
+      migrationFiles.slice(0, 22),
+    );
+    insertTitle(raw, 'manga-hist', 'prov-hist', 'hist-1');
+    raw.run(
+      `INSERT INTO reading_history (id, manga_id, chapter_id, read_at, provider_mapping_id)
+       VALUES ('h1', 'manga-hist', 'ch-1', '2026-12-20T10:00:00.000Z', 'manga-hist-mapping'),
+              ('h2', 'manga-hist', 'ch-1', '2026-12-20T10:05:00.000Z', 'manga-hist-mapping')`,
+    );
+
+    migrateDatabaseFromBundled(raw, journal, migrationFiles);
+
+    const indexes = (raw.exec("PRAGMA index_list('reading_history')")[0]?.values ?? []).map(
+      (row) => row[1],
+    );
+    expect(indexes).toContain('reading_history_read_at_idx');
+    expect(indexes).toContain('reading_history_chapter_read_at_idx');
+    expect(indexes).toContain('reading_history_manga_read_at_idx');
+    // Legacy rows are preserved untouched (grouped when read, not rewritten).
+    expect(ids(raw, 'SELECT id FROM reading_history ORDER BY id')).toEqual(['h1', 'h2']);
+    expect(singleValue(raw, 'PRAGMA integrity_check')).toBe('ok');
+    expect(raw.exec('PRAGMA foreign_key_check')[0]?.values ?? []).toEqual([]);
+
+    // Re-running migration is a safe no-op.
+    migrateDatabaseFromBundled(raw, journal, migrationFiles);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM reading_history')).toBe(2);
+    raw.close();
   });
 });

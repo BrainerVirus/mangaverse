@@ -377,7 +377,11 @@ export const readingHistory = sqliteTable(
     readAt: text('read_at').notNull(),
     providerMappingId: text('provider_mapping_id'),
   },
-  (t) => [index('reading_history_read_at_idx').on(t.readAt)],
+  (t) => [
+    index('reading_history_read_at_idx').on(t.readAt),
+    index('reading_history_chapter_read_at_idx').on(t.chapterId, t.readAt),
+    index('reading_history_manga_read_at_idx').on(t.mangaId, t.readAt),
+  ],
 );
 
 export const extensionRegistries = sqliteTable('extension_registries', {
