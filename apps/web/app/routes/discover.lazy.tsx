@@ -910,15 +910,29 @@ function LocalizedDiscoverRoute() {
       await flushLocalDb();
       return saved;
     },
-    onMutate: (providerId) => {
+    onMutate: async (providerId) => {
+      await queryClient.cancelQueries({ queryKey: discoverQueryKeys.homeSource() });
+      const previous = queryClient.getQueryData<DiscoverHomeSourcePrefs>(
+        discoverQueryKeys.homeSource(),
+      );
       queryClient.setQueryData<DiscoverHomeSourcePrefs>(discoverQueryKeys.homeSource(), {
         homeProviderId: providerId,
         promptSeen: true,
       });
+      return { previous };
     },
     onSuccess: (saved) => {
       if (saved !== undefined) {
         queryClient.setQueryData<DiscoverHomeSourcePrefs>(discoverQueryKeys.homeSource(), saved);
+      }
+      void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.homeSource() });
+    },
+    onError: (_error, _providerId, context) => {
+      if (context?.previous !== undefined) {
+        queryClient.setQueryData<DiscoverHomeSourcePrefs>(
+          discoverQueryKeys.homeSource(),
+          context.previous,
+        );
       }
       void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.homeSource() });
     },

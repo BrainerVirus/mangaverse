@@ -62,6 +62,7 @@ vi.mock('../../lib/manga-refresh-queue.js', async (importOriginal) => ({
 import {
   DISCOVER_PREVIEW_GC_MS,
   DISCOVER_PREVIEW_STALE_MS,
+  discoverHomeSourceQueryOptions,
   discoverPreviewQueryOptions,
   warmDiscover,
 } from '../discover-query-options.js';
@@ -152,6 +153,18 @@ describe('the Discover loader warm-up', () => {
     await warmDiscover(client, db, {});
     expect(mocks.fetchProviderSectionPreview).toHaveBeenCalledTimes(1);
     expect(mocks.fetchProviderSectionPreview.mock.calls[0]?.slice(1, 3)).toEqual(['other', 'new']);
+  });
+
+  it('Given the home-source read fails, Then the query fails closed without caching promptSeen: false while warmDiscover still falls back to the first provider', async () => {
+    mocks.loadDiscoverHomeSourcePrefs.mockRejectedValue(new Error('db busy'));
+    await expect(client.fetchQuery(discoverHomeSourceQueryOptions(db))).rejects.toThrow('db busy');
+    expect(client.getQueryData(discoverQueryKeys.homeSource())).toBeUndefined();
+
+    await warmDiscover(client, db, {});
+    expect(client.getQueryData(discoverQueryKeys.homeSource())).toBeUndefined();
+    expect(mocks.fetchProviderSectionPreview.mock.calls.map((c) => c.slice(1, 3))).toEqual([
+      ['mangadex', 'latest'],
+    ]);
   });
 
   it('Given a provider tab in the URL, Then that provider’s previews are warmed', async () => {

@@ -28,6 +28,7 @@ vi.mock('@app/extensions', () => ({
 }));
 
 vi.mock('@/features/search', () => ({
+  discoverQueryKeys: { providers: () => ['discover', 'providers'] },
   searchQueryKeys: { providers: () => ['search', 'providers'] },
 }));
 
@@ -190,6 +191,7 @@ describe('useRecipeInstall', () => {
     expect(mocks.syncAllowlist).toHaveBeenCalledWith(db);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['extensions'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['search', 'providers'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['discover', 'providers'] });
     await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
     // The review is consumed by the successful install.
     await waitFor(() => expect(result.current.review).toBeNull());

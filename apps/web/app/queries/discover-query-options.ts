@@ -53,7 +53,9 @@ export function discoverProvidersQueryOptions(db: AppDrizzleDb) {
 export function discoverHomeSourceQueryOptions(db: AppDrizzleDb) {
   return queryOptions({
     queryKey: discoverQueryKeys.homeSource(),
-    queryFn: () => loadDiscoverHomeSourcePrefs(db).catch(() => DEFAULT_DISCOVER_HOME_SOURCE_PREFS),
+    // Fail closed: leave prefs undefined on a transient read error so the one-time sheet never reopens.
+    queryFn: () => loadDiscoverHomeSourcePrefs(db),
+    meta: { feedback: { surface: 'inline' } },
     retry: false,
     retryOnMount: false,
   });

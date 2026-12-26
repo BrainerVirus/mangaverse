@@ -89,12 +89,18 @@ function LocalizedHomeSourcePromptHost() {
       await flushLocalDb();
       return saved;
     },
-    onMutate: (choice) => {
+    onMutate: async (choice) => {
+      await queryClient.cancelQueries({ queryKey: discoverQueryKeys.homeSource() });
+      const previous = queryClient.getQueryData<DiscoverHomeSourcePrefs>(
+        discoverQueryKeys.homeSource(),
+      );
       const optimistic: DiscoverHomeSourcePrefs = {
-        homeProviderId: choice.kind === 'pick' ? choice.providerId : currentHomeId,
+        homeProviderId:
+          choice.kind === 'pick' ? choice.providerId : (previous?.homeProviderId ?? currentHomeId),
         promptSeen: true,
       };
       queryClient.setQueryData<DiscoverHomeSourcePrefs>(discoverQueryKeys.homeSource(), optimistic);
+      return { previous };
     },
     onSuccess: (saved) => {
       if (saved !== undefined) {
@@ -102,13 +108,22 @@ function LocalizedHomeSourcePromptHost() {
       }
       void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.homeSource() });
     },
+    onError: (_error, _choice, context) => {
+      if (context?.previous !== undefined) {
+        queryClient.setQueryData<DiscoverHomeSourcePrefs>(
+          discoverQueryKeys.homeSource(),
+          context.previous,
+        );
+      }
+      void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.homeSource() });
+    },
   });
 
-  const open = enabled && providers.length >= 2 && prefs !== undefined && !prefs.promptSeen;
-  if (!open) return null;
+  if (!enabled) return null;
+  const open = providers.length >= 2 && prefs !== undefined && !prefs.promptSeen;
 
   const handleSkip = () => {
-    if (choose.isPending) return;
+    if (!open || choose.isPending) return;
     choose.mutate({ kind: 'skip' });
   };
 

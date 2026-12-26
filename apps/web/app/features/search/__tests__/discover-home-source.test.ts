@@ -52,6 +52,16 @@ describe('discover-home-source', () => {
     });
   });
 
+  it('dismissing the guide preserves an already-saved home source instead of overwriting it', async () => {
+    saved.set('discover.homeSource', { homeProviderId: 'asura', promptSeen: false });
+    const prefs = await dismissDiscoverHomeSourcePrompt(db, 'mangadex');
+    expect(prefs).toEqual({ homeProviderId: 'asura', promptSeen: true });
+    expect(await loadDiscoverHomeSourcePrefs(db)).toEqual({
+      homeProviderId: 'asura',
+      promptSeen: true,
+    });
+  });
+
   it('resolves the saved home provider when installed and falls back to the first otherwise', () => {
     const providers = [{ providerId: 'mangadex' }, { providerId: 'asura' }];
     expect(resolveHomeProviderId(providers, 'asura')).toBe('asura');

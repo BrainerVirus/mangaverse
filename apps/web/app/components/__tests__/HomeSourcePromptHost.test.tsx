@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { activateLocale } from '@/i18n/runtime';
 
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   search: {} as Record<string, unknown>,
   providers: [] as { providerId: string; providerName: string }[],
   prefs: { homeProviderId: null as string | null, promptSeen: false },
+  prefsError: null as Error | null,
   saveHome:
     vi.fn<
       (db: unknown, providerId: string) => Promise<{ homeProviderId: string; promptSeen: boolean }>
@@ -52,7 +54,10 @@ vi.mock('../../queries/discover-query-options.js', () => ({
   }),
   discoverHomeSourceQueryOptions: () => ({
     queryKey: ['discover', 'home-source'],
-    queryFn: async () => mocks.prefs,
+    queryFn: async () => {
+      if (mocks.prefsError !== null) throw mocks.prefsError;
+      return mocks.prefs;
+    },
   }),
 }));
 
@@ -94,13 +99,15 @@ beforeEach(async () => {
     { providerId: 'asura', providerName: 'Asura Scans' },
   ];
   mocks.prefs = { homeProviderId: null, promptSeen: false };
+  mocks.prefsError = null;
   mocks.saveHome.mockImplementation(async (_db, providerId) => {
     mocks.prefs = { homeProviderId: providerId, promptSeen: true };
     return { homeProviderId: providerId, promptSeen: true };
   });
   mocks.dismissPrompt.mockImplementation(async (_db, current) => {
-    mocks.prefs = { homeProviderId: current, promptSeen: true };
-    return { homeProviderId: current, promptSeen: true };
+    const kept = mocks.prefs.homeProviderId ?? current;
+    mocks.prefs = { homeProviderId: kept, promptSeen: true };
+    return { homeProviderId: kept, promptSeen: true };
   });
   mocks.flushLocalDb.mockResolvedValue(undefined);
 });
@@ -146,5 +153,67 @@ describe('HomeSourcePromptHost', () => {
     mocks.prefs = { homeProviderId: 'mangadex', promptSeen: true };
     renderHost();
     await waitFor(() => expect(screen.queryByTestId('home-source-sheet')).toBeNull());
+  });
+
+  it('fails closed when reading home-source preferences fails', async () => {
+    mocks.prefsError = new Error('db locked');
+    renderHost();
+    await waitFor(() => expect(screen.queryByTestId('home-source-sheet')).toBeNull());
+    expect(mocks.saveHome).not.toHaveBeenCalled();
+    expect(mocks.dismissPrompt).not.toHaveBeenCalled();
+  });
+
+  it('dismisses via Escape and persists the skip', async () => {
+    renderHost();
+    const sheet = await screen.findByTestId('home-source-sheet');
+
+    fireEvent.keyDown(sheet, { key: 'Escape' });
+    await waitFor(() => expect(mocks.dismissPrompt).toHaveBeenCalledWith(mocks.db, 'mangadex'));
+    await waitFor(() => expect(screen.queryByTestId('home-source-sheet')).toBeNull());
+    expect(mocks.flushLocalDb).toHaveBeenCalledTimes(1);
+  });
+
+  it('dismisses via outside backdrop click and persists the skip', async () => {
+    const user = userEvent.setup();
+    renderHost();
+    await screen.findByTestId('home-source-sheet');
+
+    const backdrop = document.querySelector<HTMLElement>('[data-slot="dialog-backdrop"]');
+    expect(backdrop).not.toBeNull();
+    await user.click(backdrop!);
+    await waitFor(() => expect(mocks.dismissPrompt).toHaveBeenCalledWith(mocks.db, 'mangadex'));
+    await waitFor(() => expect(screen.queryByTestId('home-source-sheet')).toBeNull());
+  });
+
+  it('preserves a previously saved homeProviderId when skipping even on another Discover provider', async () => {
+    mocks.pathname = '/discover';
+    mocks.search = { provider: 'mangadex' };
+    mocks.prefs = { homeProviderId: 'asura', promptSeen: false };
+    const { client } = renderHost();
+    await screen.findByTestId('home-source-sheet');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    await waitFor(() => expect(mocks.dismissPrompt).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId('home-source-sheet')).toBeNull());
+    expect(client.getQueryData(['discover', 'home-source'])).toEqual({
+      homeProviderId: 'asura',
+      promptSeen: true,
+    });
+  });
+
+  it('rolls back optimistic prefs when saving the chosen home source fails', async () => {
+    mocks.saveHome.mockRejectedValueOnce(new Error('disk full'));
+    const { client } = renderHost();
+    await screen.findByTestId('home-source-sheet');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Asura Scans' }));
+    await waitFor(() => expect(mocks.saveHome).toHaveBeenCalledWith(mocks.db, 'asura'));
+    await waitFor(() =>
+      expect(client.getQueryData(['discover', 'home-source'])).toEqual({
+        homeProviderId: null,
+        promptSeen: false,
+      }),
+    );
+    expect(await screen.findByTestId('home-source-sheet')).toBeInTheDocument();
   });
 });

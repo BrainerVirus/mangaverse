@@ -994,6 +994,29 @@ describe('DiscoverPage failure surfaces', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
+  it('Given an expanded section while providers are still loading, Then the section title and back button render without flashing the parent Discover heading', () => {
+    const onBack = vi.fn<() => void>();
+    renderPage({
+      data: undefined,
+      selectedProviderId: null,
+      isLoading: true,
+      expandedSection: { providerId: 'p', sectionId: 'latest' },
+      expandedSectionState: {
+        title: 'Latest',
+        results: [],
+        isLoading: true,
+        isFetchingNextPage: false,
+        hasNextPage: false,
+      },
+      onBackFromSection: onBack,
+    });
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Latest' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back to discover' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Discover' })).toBeNull();
+    expect(screen.queryByTestId('discover-loading-status')).toBeNull();
+  });
+
   it('Given two or more providers, Then the source pill offers a house toggle left of each source to set home (#903)', () => {
     const onSetHomeProvider = vi.fn<(providerId: string) => void>();
     const onSelectProvider = vi.fn<(providerId: string) => void>();

@@ -673,6 +673,29 @@ describe('/discover route callbacks and branches', () => {
     await waitFor(() => expect(mocks.captured?.homeProviderId).toBe('prov-a'));
   });
 
+  it('rolls back optimistic homeProviderId when saving the home source fails (#903)', async () => {
+    mocks.providersFn.mockResolvedValue([
+      ...PROVIDERS,
+      {
+        providerId: 'prov-b',
+        providerName: 'Provider B',
+        sections: [{ id: 'latest', title: 'Latest' }],
+        selectionScopeKey: 'scope-b',
+      },
+    ]);
+    mocks.homeSourceFn.mockResolvedValue({ homeProviderId: 'prov-b', promptSeen: true });
+    mocks.saveHomeSourceFn.mockRejectedValueOnce(new Error('disk full'));
+    renderRoute();
+
+    await waitFor(() => expect(mocks.captured?.homeProviderId).toBe('prov-b'));
+
+    await act(async () => {
+      (mocks.captured!.onSetHomeProvider as (providerId: string) => void)('prov-a');
+    });
+    await waitFor(() => expect(mocks.saveHomeSourceFn).toHaveBeenCalledWith(mocks.db, 'prov-a'));
+    await waitFor(() => expect(mocks.captured?.homeProviderId).toBe('prov-b'));
+  });
+
   it('reports settings failure and section and page failure classifications', async () => {
     mocks.settingsFn.mockRejectedValue(new Error('settings failed'));
     mocks.previewFns = {

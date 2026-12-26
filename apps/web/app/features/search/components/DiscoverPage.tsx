@@ -1116,7 +1116,7 @@ function LocalizedDiscoverPage({
   const isExpandedView =
     expandedSection !== null &&
     expandedSectionState !== undefined &&
-    expandedSection.providerId === activeProviderId;
+    (expandedSection.providerId === activeProviderId || (isLoading && activeProviderId === null));
   const sessionGated = sessionPrompt !== undefined && onSignIn !== undefined;
 
   const totalTitles = providers.reduce(
@@ -1216,17 +1216,22 @@ function LocalizedDiscoverPage({
               {sessionGated ? (
                 <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
               ) : sessionPending ? (
-                <DiscoverLoading
-                  providerName={activeProvider?.providerName}
-                  offline={offline}
-                  poster={loadingPoster}
-                  notices={null}
-                />
+                isExpandedView ? (
+                  <LoadingState type="grid" count={DISCOVER_SECTION_PAGE_SIZE} />
+                ) : (
+                  <DiscoverLoading
+                    providerName={activeProvider?.providerName}
+                    offline={offline}
+                    poster={loadingPoster}
+                    notices={null}
+                  />
+                )
               ) : (
                 <>
                   <DiscoverLoadingSurface
                     isLoading={isLoading}
                     isExpandedView={isExpandedView}
+                    hasActiveProvider={activeProvider !== undefined}
                     failure={failure}
                     providerName={activeProvider?.providerName}
                     offline={offline}
@@ -1302,6 +1307,7 @@ function LocalizedDiscoverPage({
 function DiscoverLoadingSurface({
   isLoading,
   isExpandedView,
+  hasActiveProvider,
   failure,
   providerName,
   offline,
@@ -1312,11 +1318,17 @@ function DiscoverLoadingSurface({
   notices: ReactNode;
   isLoading: boolean;
   isExpandedView: boolean;
+  hasActiveProvider: boolean;
   failure: DiscoverPageFailure | undefined;
   providerName: string | undefined;
   offline: boolean;
 }) {
-  if (!isLoading || isExpandedView || failure !== undefined) return null;
+  if (!isLoading || failure !== undefined) return null;
+  if (isExpandedView) {
+    return hasActiveProvider ? null : (
+      <LoadingState type="grid" count={DISCOVER_SECTION_PAGE_SIZE} />
+    );
+  }
   return (
     <DiscoverLoading
       providerName={providerName}

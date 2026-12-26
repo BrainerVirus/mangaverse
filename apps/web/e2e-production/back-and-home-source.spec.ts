@@ -182,6 +182,7 @@ async function openFixtureStoreWithDiscoverSource(page: Page) {
 
 for (const { name, viewport } of [
   { name: 'phone', viewport: { width: 390, height: 844 } },
+  { name: 'tablet', viewport: { width: 834, height: 1112 } },
   { name: 'desktop', viewport: { width: 1440, height: 900 } },
 ] as const) {
   test(`Given a ${name}, Then Discover list sub-pages show the round chevron back on the title line without the parent Discover header (#902)`, async ({
@@ -246,6 +247,12 @@ test('Given Settings sub-pages, Then phone shows the round chevron back on the t
   expect(
     Math.abs(backBox.y + backBox.height / 2 - (headingBox.y + headingBox.height / 2)),
   ).toBeLessThanOrEqual(12);
+
+  await page.setViewportSize({ width: 834, height: 1112 });
+  await expect(back).toBeVisible();
+  const tabletBackBox = await settledBox(back);
+  expect(tabletBackBox.width).toBeCloseTo(44, 0);
+  expect(tabletBackBox.height).toBeCloseTo(44, 0);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(back).toBeHidden();
