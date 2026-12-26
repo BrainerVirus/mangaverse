@@ -114,7 +114,7 @@ export interface RecipeTestOptions {
   readonly onOperation?: (report: RecipeTestOperationReport) => void;
 }
 
-/** Refusals the recipe causes; every other transport failure is the site's. */
+/** Refusals the recipe or gateway policy causes; every other transport failure is the site's. */
 const RECIPE_CAUSED_TRANSPORT_CODES = new Set([
   'network.invalid-url',
   'network.blocked-url',
@@ -123,7 +123,25 @@ const RECIPE_CAUSED_TRANSPORT_CODES = new Set([
   'network.redirect-limit',
   'network.body-too-large',
   'recipe-test.not-recorded',
+  'gateway.bad_url',
+  'gateway.plan_required',
+  'gateway.plan_not_found',
+  'gateway.plan_mismatch',
+  'gateway.plan_denied',
+  'gateway.route_disabled',
+  'gateway.not_available',
+  'gateway.blocked_address',
+  'gateway.redirect_not_allowed',
+  'gateway.invalid_redirect',
+  'gateway.too_many_redirects',
+  'gateway.content_type_not_allowed',
+  'gateway.body_too_large',
 ]);
+
+/** Whether a transport error code blames the recipe/policy rather than the upstream site. */
+export function isRecipeCausedTransportCode(code: string): boolean {
+  return RECIPE_CAUSED_TRANSPORT_CODES.has(code);
+}
 
 /** Statuses that say "not now" or "not you", unlike a 404 for a wrong URL. */
 function isSiteStatus(status: number): boolean {
