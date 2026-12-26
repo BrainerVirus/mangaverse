@@ -86,13 +86,15 @@ function GridSkeleton({
   const cellClass = (): string | undefined =>
     columns === 'row' ? coverGridRowCellClass() : undefined;
   return (
-    <div className={gridClass}>
-      {Array.from({ length: cells }).map((_, i) => {
-        const className = cellClass();
-        return (
-          <GridCell key={`${baseId}-${i}`} {...(className === undefined ? {} : { className })} />
-        );
-      })}
+    <div className="@container cover-grid-inset">
+      <div className={gridClass}>
+        {Array.from({ length: cells }).map((_, i) => {
+          const className = cellClass();
+          return (
+            <GridCell key={`${baseId}-${i}`} {...(className === undefined ? {} : { className })} />
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -145,11 +147,7 @@ export function LoadingState({ type, count, columns = 'browse', rows = 2 }: Load
   const actualCount = count !== undefined && count > 0 ? count : itemCount;
   const baseId = useId();
   return (
-    <StateFrame
-      padding="none"
-      align="stretch"
-      className={type === 'grid' ? '@container cover-grid-inset self-stretch' : '@container w-full'}
-    >
+    <StateFrame padding="none" align="stretch" className="@container w-full">
       {type === 'grid' && <GridSkeleton count={count} columns={columns} baseId={baseId} />}
       {type === 'list' && (
         // The `DividedList` geometry (DESIGN.md §7.3): rows split by one hairline, no box per
