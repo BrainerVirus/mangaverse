@@ -1,7 +1,11 @@
-import { ok } from '@app/shared';
+import { createAppError, err, ok } from '@app/shared';
 import { describe, expect, it } from 'vitest';
 
-import { runRecipeParity, type RecipeParityImageRequest } from './recipe-parity.js';
+import {
+  runRecipePageImageCheck,
+  runRecipeParity,
+  type RecipeParityImageRequest,
+} from './recipe-parity.js';
 import { validateRecipeDocument } from './recipe/index.js';
 
 type Json = Record<string, unknown>;
@@ -261,5 +265,118 @@ describe('runRecipeParity', () => {
     list.data[1]!.lang = 'fr';
     const { failed } = await parity({ bodies: { ...site(), '/manga/m1/chapters': list } });
     expect(failed).toMatchObject([{ name: 'languages', status: 'failed' }]);
+  });
+});
+
+describe('runRecipePageImageCheck', () => {
+  const parsed = () => {
+    const result = validateRecipeDocument(document());
+    if (!result.ok) throw new Error(result.error.message);
+    return result.value;
+  };
+
+  it('runs search, detail, chapters, pages and downloads one page image', async () => {
+    const bodies = site();
+    const requests: string[] = [];
+    const images: RecipeParityImageRequest[] = [];
+    const report = await runRecipePageImageCheck(parsed(), {
+      userAgent: 'MangaVerse/test',
+      paceMs: 0,
+      send: async ({ url, operation: name }) => {
+        requests.push(name);
+        const body = bodies[url.replace(API, '')];
+        return ok({
+          status: body === undefined ? 404 : 200,
+          headers: {},
+          bodyText: JSON.stringify(body ?? {}),
+        });
+      },
+      fetchImage: async (request) => {
+        images.push(request);
+        return ok({ status: 200, body: png(800, 1_200, 1) });
+      },
+    });
+    expect(report.outcome).toBe('pass');
+    expect(requests).toEqual(['search', 'detail', 'chapters', 'pages']);
+    expect(images).toHaveLength(1);
+    expect(images[0]?.kind).toBe('page');
+    expect(images[0]?.url).toBe('https://img.example.com/p1.png');
+    expect(report.checks).toMatchObject([{ name: 'pages', status: 'ok' }]);
+  });
+
+  it('classifies gateway policy refusals as recipe-problem and upstream failures as site-unreachable', async () => {
+    const bodies = site();
+    const okSend = async ({ url }: { readonly url: string }) => {
+      const body = bodies[url.replace(API, '')];
+      return ok({
+        status: body === undefined ? 404 : 200,
+        headers: {},
+        bodyText: JSON.stringify(body ?? {}),
+      });
+    };
+
+    const refused = await runRecipePageImageCheck(parsed(), {
+      userAgent: 'MangaVerse/test',
+      paceMs: 0,
+      send: okSend,
+      fetchImage: async () =>
+        err(
+          createAppError({
+            code: 'gateway.plan_denied',
+            message: 'The gateway answered "plan_denied".',
+          }),
+        ),
+    });
+    expect(refused.outcome).toBe('recipe-problem');
+    expect(refused.checks).toMatchObject([
+      { name: 'pages', status: 'failed', code: 'gateway.plan_denied' },
+    ]);
+
+    const unreachable = await runRecipePageImageCheck(parsed(), {
+      userAgent: 'MangaVerse/test',
+      paceMs: 0,
+      send: okSend,
+      fetchImage: async () =>
+        err(
+          createAppError({
+            code: 'gateway.upstream_timeout',
+            message: 'The gateway answered "upstream_timeout".',
+          }),
+        ),
+    });
+    expect(unreachable.outcome).toBe('site-unreachable');
+    expect(unreachable.checks).toMatchObject([
+      { name: 'pages', status: 'failed', code: 'gateway.upstream_timeout' },
+    ]);
+
+    const opRefused = await runRecipePageImageCheck(parsed(), {
+      userAgent: 'MangaVerse/test',
+      paceMs: 0,
+      send: async () =>
+        err(
+          createAppError({
+            code: 'gateway.plan_not_found',
+            message: 'The gateway answered "plan_not_found".',
+          }),
+        ),
+      fetchImage: async () => ok({ status: 200, body: png(800, 1_200, 1) }),
+    });
+    expect(opRefused.outcome).toBe('recipe-problem');
+    expect(opRefused.checks).toEqual([]);
+
+    const opUpstream = await runRecipePageImageCheck(parsed(), {
+      userAgent: 'MangaVerse/test',
+      paceMs: 0,
+      send: async () =>
+        err(
+          createAppError({
+            code: 'gateway.upstream_error',
+            message: 'The gateway answered "upstream_error".',
+          }),
+        ),
+      fetchImage: async () => ok({ status: 200, body: png(800, 1_200, 1) }),
+    });
+    expect(opUpstream.outcome).toBe('site-unreachable');
+    expect(opUpstream.checks).toEqual([]);
   });
 });

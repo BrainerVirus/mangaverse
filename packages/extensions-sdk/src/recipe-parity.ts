@@ -3,6 +3,7 @@ import type { AppResult } from '@app/shared';
 import { readImageHeader } from './image-header.js';
 import {
   createRecipeTestGate,
+  isRecipeCausedTransportCode,
   runRecipeTest,
   waitForRecipeTestTurn,
   type RecipeTestOperationReport,
@@ -35,6 +36,9 @@ interface RecipeParityCheck {
   /** A warning needs a person to look at the site; it does not fail the run. */
   readonly status: 'ok' | 'warning' | 'failed';
   readonly message: string;
+  /** Structured code with no URL or site text, safe for public health issues. */
+  readonly code?: string;
+  readonly httpStatus?: number;
 }
 
 export interface RecipeParityImageRequest {
@@ -61,11 +65,19 @@ export interface RecipeParityReport {
 }
 
 type Row = Readonly<Record<string, unknown>>;
-type Verdict = Pick<RecipeParityCheck, 'status' | 'message'>;
+type Verdict = Pick<RecipeParityCheck, 'status' | 'message' | 'code' | 'httpStatus'>;
 
 const good = (message: string): Verdict => ({ status: 'ok', message });
 const doubt = (message: string): Verdict => ({ status: 'warning', message });
-const bad = (message: string): Verdict => ({ status: 'failed', message });
+const bad = (
+  message: string,
+  extra?: { readonly code?: string; readonly httpStatus?: number },
+): Verdict => ({
+  status: 'failed',
+  message,
+  ...(extra?.code !== undefined ? { code: extra.code } : {}),
+  ...(extra?.httpStatus !== undefined ? { httpStatus: extra.httpStatus } : {}),
+});
 
 /** Covers and pages smaller than this are a spacer or a "not found" picture. */
 const SMALLEST_SIDE = 60;
@@ -160,11 +172,8 @@ function pick<T>(items: readonly T[]): readonly T[] {
   return [...places].flatMap((place) => items[place] ?? []);
 }
 
-export async function runRecipeParity(
-  recipe: Recipe,
-  { fetchImage, onCheck, ...options }: RecipeParityOptions,
-): Promise<RecipeParityReport> {
-  const gate =
+function gateFor(options: RecipeTestOptions) {
+  return (
     options.gate ??
     (options.paceMs === 0
       ? undefined
@@ -172,7 +181,152 @@ export async function runRecipeParity(
           ...(options.paceMs !== undefined ? { paceMs: options.paceMs } : {}),
           ...(options.now !== undefined ? { now: options.now } : {}),
           ...(options.sleep !== undefined ? { sleep: options.sleep } : {}),
-        }));
+        }))
+  );
+}
+
+async function checkImages(
+  kind: RecipeParityImageRequest['kind'],
+  images: readonly { readonly url: string; readonly referer?: string | undefined }[],
+  {
+    fetchImage,
+    userAgent,
+    waitForTurn,
+  }: {
+    readonly fetchImage: RecipeParityFetchImage;
+    readonly userAgent: string;
+    readonly waitForTurn: () => Promise<void>;
+  },
+): Promise<{ readonly verdict: Verdict; readonly unreachable?: boolean }> {
+  if (images.length === 0) {
+    return { verdict: bad('No picture to download.', { code: 'recipe-parity.no-image' }) };
+  }
+  const sizes: string[] = [];
+  const bodies = new Set<string>();
+  for (const { url, referer } of images) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- paced sequentially per host
+    await waitForTurn();
+    // oxlint-disable-next-line eslint/no-await-in-loop -- paced sequentially per host
+    const answer = await fetchImage(
+      {
+        kind,
+        url,
+        headers: {
+          'user-agent': userAgent,
+          ...(referer !== undefined ? { referer } : {}),
+        },
+        timeoutMs: RECIPE_DEFAULT_TIMEOUT_MS,
+      },
+      waitForTurn,
+    );
+    if (!answer.ok) {
+      return {
+        verdict: bad(`${url} did not download: ${answer.error.message}`, {
+          code: answer.error.code,
+        }),
+        unreachable: !isRecipeCausedTransportCode(answer.error.code),
+      };
+    }
+    const { status, body } = answer.value;
+    if (status === 429 || status >= 500) {
+      return {
+        verdict: bad(`${url} answered HTTP ${status}: the site is busy. Run it again later.`, {
+          code: 'extensions.sdk.request.http_error',
+          httpStatus: status,
+        }),
+        unreachable: true,
+      };
+    }
+    if (status !== 200) {
+      const hint = referer === undefined ? ' It may need `imageReferer`.' : '';
+      return {
+        verdict: bad(`${url} answered HTTP ${status}.${status === 403 ? hint : ''}`, {
+          code: 'extensions.sdk.request.http_error',
+          httpStatus: status,
+        }),
+      };
+    }
+    const image = readImageHeader(body);
+    if (image === null) {
+      return {
+        verdict: bad(`${url} is not a picture the app can show.`, {
+          code: 'recipe-parity.not-an-image',
+        }),
+      };
+    }
+    if (!image.isComplete) {
+      return {
+        verdict: bad(`${url} is cut short.`, { code: 'recipe-parity.truncated-image' }),
+      };
+    }
+    if (Math.min(image.width, image.height) < SMALLEST_SIDE) {
+      return {
+        verdict: bad(`${url} is only ${image.width}×${image.height}.`, {
+          code: 'recipe-parity.image-too-small',
+        }),
+      };
+    }
+    sizes.push(`${image.format} ${image.width}×${image.height}`);
+    bodies.add(`${body.byteLength}:${body.subarray(0, 4_096).join()}`);
+  }
+  if (images.length > 1 && bodies.size === 1) {
+    return {
+      verdict: bad('Every picture is the same one, so the site may be refusing them.', {
+        code: 'recipe-parity.duplicate-images',
+      }),
+    };
+  }
+  return { verdict: good(`Downloaded ${sizes.join(', ')}.`) };
+}
+
+/**
+ * Runs search, details, chapters and pages, then downloads and checks one page image.
+ * Keeps daily health checks modest (~5 requests per source) while testing the full app path.
+ */
+export async function runRecipePageImageCheck(
+  recipe: Recipe,
+  { fetchImage, onCheck, ...options }: RecipeParityOptions,
+): Promise<RecipeParityReport> {
+  const gate = gateFor(options);
+  const waitForTurn = async (): Promise<void> => {
+    if (gate !== undefined) await waitForRecipeTestTurn(gate);
+  };
+  const test = await runRecipeTest(recipe, {
+    ...options,
+    ...(gate !== undefined ? { gate } : {}),
+  });
+  const checks: RecipeParityCheck[] = [];
+  if (test.outcome !== 'pass') return { outcome: test.outcome, test, checks };
+
+  const pagesOp = test.operations.find(({ operation }) => operation === 'pages');
+  if (pagesOp === undefined) return { outcome: 'pass', test, checks };
+
+  const firstPage = rowsOf(pagesOp).slice(0, 1);
+  const pageResult = await checkImages(
+    'page',
+    firstPage.map((page) => ({
+      url: text(page, 'imageUrl') ?? '',
+      referer: text(page, 'referer'),
+    })),
+    { fetchImage, userAgent: options.userAgent, waitForTurn },
+  );
+  const check: RecipeParityCheck = { name: 'pages', ...pageResult.verdict };
+  checks.push(check);
+  onCheck?.(check);
+  const outcome: RecipeParityReport['outcome'] =
+    pageResult.unreachable === true
+      ? 'site-unreachable'
+      : pageResult.verdict.status === 'failed'
+        ? 'recipe-problem'
+        : 'pass';
+  return { outcome, test, checks };
+}
+
+export async function runRecipeParity(
+  recipe: Recipe,
+  { fetchImage, onCheck, ...options }: RecipeParityOptions,
+): Promise<RecipeParityReport> {
+  const gate = gateFor(options);
   const waitForTurn = async (): Promise<void> => {
     if (gate !== undefined) await waitForRecipeTestTurn(gate);
   };
@@ -194,57 +348,7 @@ export async function runRecipeParity(
     if (reports.some(({ outcome }) => outcome === 'site-unreachable')) return 'site-unreachable';
     return checks.some(({ status }) => status === 'failed') ? 'recipe-problem' : 'pass';
   };
-
-  const checkImages = async (
-    kind: RecipeParityImageRequest['kind'],
-    images: readonly { readonly url: string; readonly referer?: string | undefined }[],
-  ): Promise<{ readonly verdict: Verdict; readonly unreachable?: boolean }> => {
-    if (images.length === 0) return { verdict: bad('No picture to download.') };
-    const sizes: string[] = [];
-    const bodies = new Set<string>();
-    for (const { url, referer } of images) {
-      // One at a time, at the same pace as every other request.
-      // oxlint-disable-next-line eslint/no-await-in-loop
-      await waitForTurn();
-      // oxlint-disable-next-line eslint/no-await-in-loop
-      const answer = await fetchImage(
-        {
-          kind,
-          url,
-          headers: {
-            'user-agent': options.userAgent,
-            ...(referer !== undefined ? { referer } : {}),
-          },
-          timeoutMs: RECIPE_DEFAULT_TIMEOUT_MS,
-        },
-        waitForTurn,
-      );
-      if (!answer.ok) return { verdict: bad(`${url} did not download: ${answer.error.message}`) };
-      const { status, body } = answer.value;
-      if (status === 429 || status >= 500) {
-        return {
-          verdict: bad(`${url} answered HTTP ${status}: the site is busy. Run it again later.`),
-          unreachable: true,
-        };
-      }
-      if (status !== 200) {
-        const hint = referer === undefined ? ' It may need `imageReferer`.' : '';
-        return { verdict: bad(`${url} answered HTTP ${status}.${status === 403 ? hint : ''}`) };
-      }
-      const image = readImageHeader(body);
-      if (image === null) return { verdict: bad(`${url} is not a picture the app can show.`) };
-      if (!image.isComplete) return { verdict: bad(`${url} is cut short.`) };
-      if (Math.min(image.width, image.height) < SMALLEST_SIDE) {
-        return { verdict: bad(`${url} is only ${image.width}×${image.height}.`) };
-      }
-      sizes.push(`${image.format} ${image.width}×${image.height}`);
-      bodies.add(`${body.byteLength}:${body.subarray(0, 4_096).join()}`);
-    }
-    if (images.length > 1 && bodies.size === 1) {
-      return { verdict: bad('Every picture is the same one, so the site may be refusing them.') };
-    }
-    return { verdict: good(`Downloaded ${sizes.join(', ')}.`) };
-  };
+  const imageDeps = { fetchImage, userAgent: options.userAgent, waitForTurn };
 
   const test = await run();
   add('operations', checkOperations(recipe));
@@ -266,18 +370,25 @@ export async function runRecipeParity(
     ['popular', 'browsePopular'],
   ] as const) {
     if (declared[operation] === undefined || sections?.[name] === undefined) {
-      add(name, bad(`Discover has no ${name} list from this source.`));
+      add(
+        name,
+        bad(`Discover has no ${name} list from this source.`, { code: `recipe-parity.no-${name}` }),
+      );
       continue;
     }
     // oxlint-disable-next-line eslint/no-await-in-loop
     const list = await run(operation);
     reports.push(list);
     const problem = list.operations.flatMap(({ problems }) => problems)[0];
+    const request = list.requests.filter((item) => item.operation === operation).at(-1);
     add(
       name,
       list.outcome === 'pass'
         ? good(`${list.operations[0]?.count ?? 0} titles.`)
-        : bad(problem?.message ?? 'The list did not load.'),
+        : bad(problem?.message ?? 'The list did not load.', {
+            ...(problem?.code !== undefined ? { code: problem.code } : {}),
+            ...(request?.status !== undefined ? { httpStatus: request.status } : {}),
+          }),
     );
     if (list.outcome === 'site-unreachable') return { outcome: 'site-unreachable', test, checks };
   }
@@ -286,6 +397,7 @@ export async function runRecipeParity(
   const coverResult = await checkImages(
     'cover',
     covers.map((url) => ({ url, referer: coverReferer(recipe) })),
+    imageDeps,
   );
   add('covers', coverResult.verdict);
   if (coverResult.unreachable === true) return { outcome: 'site-unreachable', test, checks };
@@ -296,6 +408,7 @@ export async function runRecipeParity(
       url: text(page, 'imageUrl') ?? '',
       referer: text(page, 'referer'),
     })),
+    imageDeps,
   );
   add('pages', pageResult.verdict);
   if (pageResult.unreachable === true) return { outcome: 'site-unreachable', test, checks };
@@ -303,7 +416,7 @@ export async function runRecipeParity(
   const titleIds = texts(titles, 'providerMangaId');
   const chapterIds = texts(chapters, 'id');
   const problem = idProblem('title', titleIds) ?? idProblem('chapter', chapterIds);
-  if (problem !== undefined) add('ids', bad(problem));
+  if (problem !== undefined) add('ids', bad(problem, { code: 'recipe-parity.invalid-ids' }));
   else {
     const again = await run('chapters');
     reports.push(again);
@@ -312,7 +425,9 @@ export async function runRecipeParity(
     add(
       'ids',
       again.outcome === 'pass' && lost.length > 0
-        ? bad(`A second look changed ${lost.length} chapter ids, like ${lost[0]}.`)
+        ? bad(`A second look changed ${lost.length} chapter ids, like ${lost[0]}.`, {
+            code: 'recipe-parity.unstable-ids',
+          })
         : good('The same after a second look.'),
     );
   }
