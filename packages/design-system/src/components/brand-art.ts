@@ -52,7 +52,7 @@ function eye(x: number, look: number, colors: BrandMarkColors): string {
 
 export type BrandPet = ThemePetId | 'auto';
 
-const HEAD_IDS = ['sumi', 'pon', 'kiri', 'onimaru', 'momo', 'kon', 'kiko'] as const;
+const HEAD_IDS = ['pon', 'sumi', 'kiri', 'onimaru', 'momo', 'kon', 'kiko'] as const;
 
 function renderHead(pet: BrandPet, fill: string): string {
   if (pet !== 'auto') return HEADS[pet](fill);

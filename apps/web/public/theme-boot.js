@@ -11,9 +11,7 @@
 // as `<script type="application/json" id="display-font-preloads">`: the file then downloads
 // beside the app bundle instead of after the lazy face CSS parses (a late face swaps in under
 // the first heading and moves it). Same-origin only, so `font-src 'self'` covers it.
-new Promise(function (resolve) {
-  resolve((paint(), paintBrand()));
-
+(function () {
   function isCanvasColor(value) {
     // Reject contextual values: the snapshot has to stand on its own before hydration.
     if (
@@ -33,68 +31,74 @@ new Promise(function (resolve) {
     return typeof value === "string" && /^(?:0|[0-9]*\.?[0-9]+)(?:px|rem|em)$/.test(value);
   }
 
-  function paint() {
-    var raw = localStorage.getItem("mangaverse.theme.paint");
-    if (typeof raw !== "string") return;
-    var parts = raw.split("|");
-    var appearance = parts[0];
-    var background = parts[1];
-    var foreground = parts[2];
-    var edgeWidth = parts[3];
-    if (
-      (parts.length !== 3 && parts.length !== 4) ||
-      (appearance !== "light" && appearance !== "dark") ||
-      !isCanvasColor(background) ||
-      !isCanvasColor(foreground) ||
-      (parts.length === 4 && !isEdgeWidth(edgeWidth))
-    ) {
-      return;
-    }
-    var root = document.documentElement;
-    root.classList.toggle("dark", appearance === "dark");
-    root.style.setProperty("--background", background);
-    root.style.setProperty("--foreground", foreground);
-    if (parts.length === 4) root.style.setProperty("--edge-width", edgeWidth);
-    // The installed app's status bar. Browsers use the first theme-color meta, so this goes in
-    // front of the static default; `app/features/theme/theme-color.ts` updates it later.
-    if (document.head && typeof document.createElement === "function") {
+  new Promise(function (resolve) {
+    resolve(paint());
+
+    function paint() {
+      var raw = localStorage.getItem("mangaverse.theme.paint");
+      if (typeof raw !== "string") return;
+      var parts = raw.split("|");
+      var appearance = parts[0];
+      var background = parts[1];
+      var foreground = parts[2];
+      var edgeWidth = parts[3];
+      if (
+        (parts.length !== 3 && parts.length !== 4) ||
+        (appearance !== "light" && appearance !== "dark") ||
+        !isCanvasColor(background) ||
+        !isCanvasColor(foreground) ||
+        (parts.length === 4 && !isEdgeWidth(edgeWidth))
+      ) {
+        return;
+      }
+      var root = document.documentElement;
+      root.classList.toggle("dark", appearance === "dark");
+      root.style.setProperty("--background", background);
+      root.style.setProperty("--foreground", foreground);
+      if (parts.length === 4) root.style.setProperty("--edge-width", edgeWidth);
+      // The installed app's status bar. Browsers use the first theme-color meta, so this goes in
+      // front of the static default; `app/features/theme/theme-color.ts` updates it later.
       var meta = document.createElement("meta");
       meta.id = "app-theme-color";
       meta.name = "theme-color";
       meta.content = background;
       document.head.prepend(meta);
     }
-  }
+  }).catch(function () {});
 
   // Restores the saved theme's logo pet and brand colours before first paint so the
   // prerendered landing mark does not flash the default pet before hydration (#800).
-  function paintBrand() {
-    var raw = localStorage.getItem("mangaverse.theme.brand");
-    if (typeof raw !== "string") return;
-    var parts = raw.split("|");
-    if (parts.length !== 5) return;
-    var pet = parts[0];
-    var tile = parts[1];
-    var ink = parts[2];
-    var paper = parts[3];
-    var radius = parts[4];
-    if (
-      !/^(?:sumi|pon|kiri|onimaru|momo|kon|kiko)$/.test(pet) ||
-      !isCanvasColor(tile) ||
-      !isCanvasColor(ink) ||
-      !isCanvasColor(paper) ||
-      !isEdgeWidth(radius)
-    ) {
-      return;
+  new Promise(function (resolve) {
+    resolve(paintBrand());
+
+    function paintBrand() {
+      var raw = localStorage.getItem("mangaverse.theme.brand");
+      if (typeof raw !== "string") return;
+      var parts = raw.split("|");
+      if (parts.length !== 5) return;
+      var pet = parts[0];
+      var tile = parts[1];
+      var ink = parts[2];
+      var paper = parts[3];
+      var radius = parts[4];
+      if (
+        !/^(?:sumi|pon|kiri|onimaru|momo|kon|kiko)$/.test(pet) ||
+        !isCanvasColor(tile) ||
+        !isCanvasColor(ink) ||
+        !isCanvasColor(paper) ||
+        !isEdgeWidth(radius)
+      ) {
+        return;
+      }
+      var root = document.documentElement;
+      root.dataset.pet = pet;
+      root.style.setProperty("--brand-tile", tile);
+      root.style.setProperty("--brand-ink", ink);
+      root.style.setProperty("--brand-paper", paper);
+      root.style.setProperty("--brand-radius", radius);
     }
-    var root = document.documentElement;
-    if (root.dataset) root.dataset.pet = pet;
-    root.style.setProperty("--brand-tile", tile);
-    root.style.setProperty("--brand-ink", ink);
-    root.style.setProperty("--brand-paper", paper);
-    root.style.setProperty("--brand-radius", radius);
-  }
-}).catch(function () {});
+  }).catch(function () {});
+})();
 
 // The tab icon in the saved theme's colours, from `app/features/theme/tab-icon.ts`. Browsers use
 // the last icon link, and Safari reads it once, when the page finishes loading.

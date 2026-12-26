@@ -10,12 +10,12 @@ import type { ThemeSettings } from '@app/shared';
 
 import { useLocalDb, useLocalDbStatus } from './local-db-provider.js';
 import { flushLocalDb } from '../lib/local-db.js';
+import { useTheme } from './theme-provider.js';
 import {
   applyThemeSettingsPatch,
   mergeThemeSettingsPatch,
-  useTheme,
   type ThemeSettingsPatch,
-} from './theme-provider.js';
+} from './theme-settings-patch.js';
 
 const THEME_SETTINGS_MUTATION_SCOPE = 'theme-settings-bridge';
 
