@@ -15,6 +15,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Theme editor header actions now stack cleanly below the title and description on phones so the description keeps full readable width (#871).
+- Cover grids on phones now use 8px outer margins matching their 8px gap, and holding an unsaved title now displays its synopsis in the peek sheet (#840).
+- Library shelves now show chapter counts on All saved covers, use lighter card/cover outlines, consistent shelf heading sizing and compact unread badges, and open a plain five-row held-title sheet (Continue reading, Download, Mark as read, Share, Remove from library) on phones (#840).
+- Failed cover recovery now preserves `storage-full` errors on web, stops retrying covers that hit full storage without fanning out, and keeps scheduling host recovery checks even if a retry rejects (#840).
 - the daily source health check in recipe repositories now tests each web-enabled source through the nightly web gateway (search, details, chapters, pages and one page image), reporting gateway refusals separately from upstream outages while keeping gateway credentials isolated to the check step (#899).
 - raised the app version to `0.2.2` and drafted the nightly gateway policy for Asura Scans `1.1.0` alongside `1.0.0`, so builds that support multi-path recipes can update without breaking `0.2.1` clients (#894).
 - the web app now downloads a third less JavaScript on the first visit, keeping route code, database procedures, migrations and recipe runtime off the initial bundle (#777).

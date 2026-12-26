@@ -63,6 +63,7 @@ const libraryEntry = z
     categoryIds: ids,
     status: libraryStatus,
     unreadCount: count,
+    chapterCount: count.optional(),
     lastReadChapterId: id.optional(),
     activeProviderMappingId: id.optional(),
     progressPercent: count.optional(),

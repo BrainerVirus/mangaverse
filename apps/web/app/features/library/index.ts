@@ -131,6 +131,7 @@ export {
   addMangaToLibrary,
   applyLibraryOrganizationAction,
   markPreviousChaptersRead,
+  markTitleChaptersRead,
   removeMangaFromLibrary,
   setChapterRead,
   setMangaFavorite,

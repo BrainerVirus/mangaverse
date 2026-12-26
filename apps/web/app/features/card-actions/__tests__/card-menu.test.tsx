@@ -16,7 +16,12 @@ import { i18n } from '@/i18n/runtime';
 import { LONG_PRESS_MS } from '@/lib/long-press.js';
 import { MangaCard } from '@/components/manga/manga-card.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
-import { buildCardMenuItems, CARD_ACTION, statusFromCardAction } from '../card-menu.js';
+import {
+  buildCardMenuItems,
+  buildLibrarySheetMenuItems,
+  CARD_ACTION,
+  statusFromCardAction,
+} from '../card-menu.js';
 
 if (typeof Element.prototype.scrollIntoView !== 'function') {
   Element.prototype.scrollIntoView = () => {};
@@ -115,6 +120,24 @@ describe('buildCardMenuItems', () => {
     expect(item(entries, 'download-next-unread')).toMatchObject({ disabled: false });
     expect(statusFromCardAction('status:on_hold')).toBe('on_hold');
     expect(statusFromCardAction('open')).toBeUndefined();
+  });
+
+  it('Given a library entry for the held-title sheet, Then it builds the plain five-row list (Continue reading, Download, Mark as read, Share, Remove)', () => {
+    const withUnread = buildLibrarySheetMenuItems(i18n, makeEntry({ unreadCount: 3 }));
+    expect(values(withUnread)).toEqual([
+      CARD_ACTION.continueReading,
+      CARD_ACTION.downloadNextUnread,
+      CARD_ACTION.markAsRead,
+      CARD_ACTION.share,
+      CARD_ACTION.removeFromLibrary,
+    ]);
+    expect(item(withUnread, CARD_ACTION.downloadNextUnread)).toMatchObject({ disabled: false });
+    expect(item(withUnread, CARD_ACTION.markAsRead)).toMatchObject({ disabled: false });
+    expect(item(withUnread, CARD_ACTION.removeFromLibrary)).toMatchObject({ destructive: true });
+
+    const caughtUp = buildLibrarySheetMenuItems(i18n, makeEntry({ unreadCount: 0 }));
+    expect(item(caughtUp, CARD_ACTION.downloadNextUnread)).toMatchObject({ disabled: true });
+    expect(item(caughtUp, CARD_ACTION.markAsRead)).toMatchObject({ disabled: true });
   });
 
   it('Given a favorite entry, Then the item offers removing the favorite; otherwise it offers favorite', () => {

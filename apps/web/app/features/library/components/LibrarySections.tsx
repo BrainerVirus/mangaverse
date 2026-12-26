@@ -3,7 +3,7 @@ import { msg, plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { useId } from 'react';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { Badge, Button, cn, ListRow, Rail, RailItem, SectionHeader } from '@app/design-system';
+import { Badge, Button, cn, ListRow, Rail, RailItem } from '@app/design-system';
 import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
 import { ResultCard } from '@/features/search/components/ResultCard.js';
 import type { ChapterId, LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
@@ -63,7 +63,7 @@ function LocalizedReadingShelf({
         });
   return (
     <section aria-label={heading} className="flex w-full min-w-0 flex-col gap-3">
-      {resumed === undefined ? null : <h2 className="type-heading">{heading}</h2>}
+      {resumed === undefined ? null : <h2 className="type-shelf">{heading}</h2>}
       <ContinueCard
         item={item}
         onOpenManga={onOpenManga}
@@ -102,7 +102,7 @@ function LocalizedNewChaptersShelf({ items, onOpenManga, onCardAction }: NewChap
   const heading = t({ id: 'library.updates.newChaptersList', message: 'New chapters' });
   return (
     <section aria-label={heading} className="flex w-full min-w-0 flex-col gap-3">
-      <h2 className="type-heading">{heading}</h2>
+      <h2 className="type-shelf">{heading}</h2>
       <ul className="grid grid-cols-1 gap-x-10 @min-[1400px]:grid-cols-2">
         {items.map(({ item, latestChapter, unreadCount: count }, index) => (
           <li
@@ -122,7 +122,7 @@ function LocalizedNewChaptersShelf({ items, onOpenManga, onCardAction }: NewChap
               onAction={onCardAction}
               className="flex w-full items-center gap-3 rounded-control px-1 py-2 transition-colors hover:bg-muted"
             >
-              <span className="aspect-2/3 row-cover shrink-0 overflow-hidden rounded-control edge bg-muted shadow-sm">
+              <span className="aspect-2/3 row-cover shrink-0 overflow-hidden rounded-control border border-border bg-muted">
                 <CachedMangaCardCover manga={item.manga} className="size-full object-cover" />
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
@@ -136,12 +136,12 @@ function LocalizedNewChaptersShelf({ items, onOpenManga, onCardAction }: NewChap
                   </span>
                 )}
               </span>
-              <Badge as="span" size="meta" className="shrink-0">
+              <span className="type-count shrink-0 rounded-badge bg-primary px-1.75 py-0.5 text-primary-foreground">
                 <span aria-hidden>+{count}</span>
                 <span className="sr-only">
                   {t({ id: 'library.unreadCount', message: `${count} unread` })}
                 </span>
-              </Badge>
+              </span>
             </TitlePress>
           </li>
         ))}
@@ -176,16 +176,21 @@ function LocalizedSimilarShelf({ items, onOpenManga, onCardAction, onSeeAll }: S
     message: 'You might like',
   });
   return (
-    <section aria-label={heading} className="flex flex-col gap-1">
-      <SectionHeader
-        title={heading}
-        id={headingId}
-        action={
-          <Button type="button" variant="ghost" size="sm" className="-me-3" onClick={onSeeAll}>
-            {t({ id: 'discover.seeAll', message: 'See all' })}
-          </Button>
-        }
-      />
+    <section aria-label={heading} className="flex flex-col gap-3">
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <h2 id={headingId} className="type-shelf min-w-0 truncate">
+          {heading}
+        </h2>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-me-3 shrink-0"
+          onClick={onSeeAll}
+        >
+          {t({ id: 'discover.seeAll', message: 'See all' })}
+        </Button>
+      </div>
       <Rail labelledBy={headingId} size="cover-sm">
         {items.map((manga) => (
           <RailItem key={manga.id}>

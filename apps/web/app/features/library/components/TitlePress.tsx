@@ -2,9 +2,12 @@ import { useLingui } from '@lingui/react/macro';
 import { useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '@app/design-system';
 import type { LibraryEntry, MangaIdentity } from '@app/shared';
-import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
 import { OverflowMenu } from '@/components/manga/manga-card.js';
-import { buildCardMenuItems, CARD_ACTION } from '@/features/card-actions/card-menu.js';
+import {
+  buildCardMenuItems,
+  buildLibrarySheetMenuItems,
+  CARD_ACTION,
+} from '@/features/card-actions/card-menu.js';
 import { createLongPress } from '@/lib/long-press.js';
 
 /** Runs a title's heart and menu actions. */
@@ -75,19 +78,13 @@ export function TitlePress({
         <OverflowMenu
           title={manga.canonicalTitle}
           items={buildCardMenuItems(i18n, { entry })}
+          sheetItems={buildLibrarySheetMenuItems(i18n, entry)}
+          plainSheet
           onAction={(action) =>
             action === CARD_ACTION.open ? onOpen() : onAction(manga, action, entry)
           }
           triggerRef={menuTrigger}
           placement="quiet"
-          peek={{
-            art: (
-              <div className="contents cover-initial-rise-40">
-                <CachedMangaCardCover manga={manga} className="size-full object-cover" />
-              </div>
-            ),
-            title: manga.canonicalTitle,
-          }}
         />
       )}
     </>

@@ -74,6 +74,8 @@ type ActionMenuPresentation = 'auto' | 'menu' | 'sheet';
 interface ActionMenuProps {
   /** One list of actions for both presentations. */
   readonly items: readonly ActionMenuEntry[];
+  /** Optional focused list for the phone/touch sheet; omitted reuses `items`. */
+  readonly sheetItems?: readonly ActionMenuEntry[] | undefined;
   /** Runs with the chosen action's `value`, after the menu or sheet has started closing. */
   readonly onAction: (value: string) => void;
   /**
@@ -84,8 +86,12 @@ interface ActionMenuProps {
   readonly trigger: React.ReactElement<React.ButtonHTMLAttributes<HTMLButtonElement>>;
   /** The sheet's title (what the actions are for, such as the title's name). */
   readonly label: string;
+  /** Optional shorter visible heading when `label` carries extra screen-reader context ("Actions for …"). */
+  readonly visibleLabel?: string | undefined;
   /** The sheet's description; DESIGN.md §7.4 gives every sheet one. */
   readonly description?: string | undefined;
+  /** Keeps the sheet description for assistive tech only, matching compact plain action sheets. */
+  readonly hideDescription?: boolean | undefined;
   /**
    * `auto` (the default) shows a `Menu` on a fine pointer and a bottom `Sheet` on a coarse
    * pointer or below 600px wide. `menu` and `sheet` force one presentation.
@@ -295,14 +301,31 @@ function ActionMenuTiles({
 /** The sheet's heading: plain, or the held cover with its title where the art dissolves. */
 function ActionMenuSheetHeading({
   label,
+  visibleLabel,
   description,
+  hideDescription = false,
   peek,
-}: Pick<ActionMenuProps, 'label' | 'description' | 'peek'>) {
+}: Pick<ActionMenuProps, 'label' | 'visibleLabel' | 'description' | 'hideDescription' | 'peek'>) {
   if (peek === undefined) {
     return (
       <SheetHeader>
-        <SheetTitle>{label}</SheetTitle>
-        {description !== undefined ? <SheetDescription>{description}</SheetDescription> : null}
+        <SheetTitle>
+          {visibleLabel === undefined ? (
+            label
+          ) : (
+            <>
+              <span className="sr-only">{label}</span>
+              <span aria-hidden="true" className="line-clamp-2 wrap-anywhere">
+                {visibleLabel}
+              </span>
+            </>
+          )}
+        </SheetTitle>
+        {description !== undefined ? (
+          <SheetDescription className={hideDescription ? 'sr-only' : undefined}>
+            {description}
+          </SheetDescription>
+        ) : null}
       </SheetHeader>
     );
   }
@@ -335,9 +358,20 @@ function ActionMenuSheetHeading({
   );
 }
 
-function ActionMenuSheet({ items, onAction, trigger, label, description, peek }: ActionMenuProps) {
+function ActionMenuSheet({
+  items,
+  sheetItems,
+  onAction,
+  trigger,
+  label,
+  visibleLabel,
+  description,
+  hideDescription,
+  peek,
+}: ActionMenuProps) {
   const [open, setOpen] = useStateReducer<boolean, boolean>((_, next) => next, false);
   const triggerProps = trigger.props;
+  const resolvedItems = sheetItems ?? items;
   const sheetTrigger = React.cloneElement(trigger, {
     'aria-haspopup': 'dialog',
     'aria-expanded': open,
@@ -364,10 +398,16 @@ function ActionMenuSheet({ items, onAction, trigger, label, description, peek }:
       {sheetTrigger}
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom" closeOnArt={peek !== undefined}>
-          <ActionMenuSheetHeading label={label} description={description} peek={peek} />
-          <ActionMenuTiles actions={items.filter(isTile)} onChoose={choose} />
+          <ActionMenuSheetHeading
+            label={label}
+            visibleLabel={visibleLabel}
+            description={description}
+            hideDescription={hideDescription}
+            peek={peek}
+          />
+          <ActionMenuTiles actions={resolvedItems.filter(isTile)} onChoose={choose} />
           <div className="flex flex-col gap-2">
-            {groupActions(items.filter((entry) => !isTile(entry))).map((group, index) => (
+            {groupActions(resolvedItems.filter((entry) => !isTile(entry))).map((group, index) => (
               <React.Fragment key={group.actions[0]?.value}>
                 {index > 0 ? <Separator decorative /> : null}
                 <ActionMenuSheetGroup group={group} onChoose={choose} />
