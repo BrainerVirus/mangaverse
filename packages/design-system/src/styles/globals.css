@@ -3961,9 +3961,9 @@
   background-image: conic-gradient(#ff5a47, #ffd23f, #4ade80, #58a6ff, #c084fc, #ff5a47);
 }
 
-/* Five 48px chapter slots (seven on tall screens), with room to center either endpoint. */
+/* Five 48px chapter slots (four on compact phones, ~5.5 on tall screens), with room to center endpoints. */
 [data-chapter-wheel] {
-  --wheel-edge: clamp(48px, 36svh - 140px, 144px);
+  --wheel-edge: clamp(72px, 18svh - 32px, 108px);
   height: calc(2 * var(--wheel-edge) + 48px);
   scrollbar-width: none;
   overflow-anchor: none;
