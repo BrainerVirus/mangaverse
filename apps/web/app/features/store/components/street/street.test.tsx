@@ -135,16 +135,10 @@ describe('StreetView', () => {
   });
 
   it('the dock does everything the gestures do', async () => {
-    const { onOpen } = street();
-    const previous = dock().getByRole('button', { name: 'Previous shop' });
-    expect(previous).toHaveAttribute('aria-disabled', 'true');
-    await userEvent.click(previous);
-    expect(atShop()).toBe('MangaDex');
-    await userEvent.click(dock().getByRole('button', { name: 'Next shop' }));
-    await userEvent.click(dock().getByRole('button', { name: 'Next shop' }));
+    const { onOpen } = street({ startShop: 'tinta' });
     await userEvent.click(dock().getByRole('button', { name: 'Install Librería Tinta' }));
     expect(actions.install).toHaveBeenCalledExactlyOnceWith('tinta');
-    await userEvent.click(dock().getByRole('button', { name: 'Details' }));
+    await userEvent.click(dock().getByRole('button', { name: 'Enter' }));
     expect(onOpen).toHaveBeenCalledExactlyOnceWith('tinta');
   });
 
@@ -155,7 +149,7 @@ describe('StreetView', () => {
       dock()
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Details', '', '']);
+    ).toEqual(['Enter']);
   });
 
   it('jumps to a street and says which one the reader is on', async () => {
@@ -165,7 +159,7 @@ describe('StreetView', () => {
       'aria-current',
       'location',
     );
-    const more = jumps.getByRole('button', { name: 'More languages 1' });
+    const more = jumps.getByRole('button', { name: 'Others 1' });
     await userEvent.click(more);
     expect(atShop()).toBe('Volga Read');
     expect(more).toHaveAttribute('aria-current', 'location');
@@ -213,6 +207,13 @@ describe('StreetView', () => {
     expect(atShop()).toBe('Kumo Scans');
   });
 
+  it('leaves the buttons under the open details to the details', () => {
+    street({ covered: true, openId: 'tinta' });
+    expect(screen.getByTestId('street-dock').querySelector('[inert]')).toContainElement(
+      dock().getByText('Install'),
+    );
+  });
+
   it('goes to the shop whose details open from the list', () => {
     const { update } = street();
     update({ openId: 'volga' });
@@ -223,26 +224,47 @@ describe('StreetView', () => {
 });
 
 describe('SourceQuickLook', () => {
-  it('closes before it hands over, so two panels are never up', async () => {
+  const look = (source: StoreSource) => {
     const calls: string[] = [];
     actions.install.mockImplementation(() => calls.push('install'));
     render(
       <LocaleScope>
         <SourceQuickLook
           open
-          source={available}
+          source={source}
           actions={actions}
           offline={false}
           busy={false}
           onOpenDetails={() => calls.push('details')}
+          onHide={() => calls.push('hide')}
           onClose={() => calls.push('close')}
           onPresence={vi.fn<(isUp: boolean) => void>()}
         />
       </LocaleScope>,
     );
-    const panel = within(screen.getByRole('dialog', { name: 'Librería Tinta' }));
-    await userEvent.click(panel.getByRole('button', { name: 'Install Librería Tinta' }));
-    await userEvent.click(panel.getByRole('button', { name: 'Details' }));
-    expect(calls).toEqual(['close', 'install', 'close', 'details']);
+    return { calls, panel: within(screen.getByRole('dialog', { name: source.name })) };
+  };
+
+  it('closes before it hands over, so two panels are never up', async () => {
+    const { calls, panel } = look(available);
+    await userEvent.click(panel.getByRole('button', { name: 'Install' }));
+    await userEvent.click(panel.getByRole('button', { name: 'See its details' }));
+    await userEvent.click(panel.getByRole('button', { name: 'Do not show in the store' }));
+    expect(calls).toEqual(['close', 'install', 'close', 'details', 'close', 'hide']);
+  });
+
+  it('copies a link that opens this source', async () => {
+    const user = userEvent.setup();
+    const { panel } = look(available);
+    await user.click(panel.getByRole('button', { name: 'Copy link' }));
+    expect(await navigator.clipboard.readText()).toBe(
+      `${location.origin}/extensions?source=${available.id}`,
+    );
+  });
+
+  it('never offers to hide a source the reader uses', () => {
+    expect(look(installed).panel.queryByRole('button', { name: /Do not show/ })).toBeNull();
+    cleanup();
+    expect(look(bundled).panel.queryByRole('button', { name: /Do not show/ })).toBeNull();
   });
 });

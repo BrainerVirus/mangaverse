@@ -10,12 +10,11 @@ import {
 } from '@app/design-system';
 import type { ContentSelection } from '@app/shared';
 import { useLingui } from '@lingui/react/macro';
-import { useId, type ReactNode } from 'react';
+import { useId } from 'react';
 
 import { formatters } from '@/i18n/formatters.js';
 import { languageDisplayName } from '@/lib/language-options.js';
 
-import type { StoreActions } from '../model/store-actions.js';
 import { filterSources, selectFilterOptions, type StoreFilter } from '../model/store-page.js';
 import type { StoreSource } from '../model/store-source.js';
 import { selectStreets, type StoreStreet } from '../model/streets.js';
@@ -23,15 +22,8 @@ import { SourceRow, SourceRowPlaceholder } from './SourceRow.js';
 import { KIND_LABELS } from './store-labels.js';
 import { usePlaceNames } from './use-place-names.js';
 
-const GRID = 'grid grid-cols-1 gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4';
-/** No more columns than the longest block has sources, so its row reaches the right edge. */
-const SOURCE_GRIDS = [
-  GRID,
-  'grid grid-cols-1 gap-3',
-  'grid grid-cols-1 gap-3 @2xl:grid-cols-2',
-  'grid grid-cols-1 gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3',
-  GRID,
-] as const;
+/** Plain lines in as many columns as fit, so sparse streets never stretch a row past 800px. */
+const GRID = 'grid grid-cols-1 gap-x-5 @2xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4';
 /** As many columns as there are streets, up to four. */
 const STREET_COLUMNS = [
   '',
@@ -40,6 +32,8 @@ const STREET_COLUMNS = [
   '@2xl:grid-cols-2 @5xl:grid-cols-3',
   '@2xl:grid-cols-2 @5xl:grid-cols-4',
 ] as const;
+/** A street's name stands on a line of the theme's edge. */
+const HEADING = 'border-b-2 border-edge';
 const PLACEHOLDERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 /** Fewer sources than this are found by looking. */
 const MIN_TO_FILTER = 4;
@@ -47,9 +41,6 @@ const MIN_TO_FILTER = 4;
 export interface StoreDirectoryProps {
   readonly sources: readonly StoreSource[];
   readonly contentLanguages: ContentSelection;
-  readonly actions: StoreActions;
-  readonly offline: boolean;
-  readonly isBusy: (sourceId: string) => boolean;
   /** The streets side by side where there is room, as under the drawn street. */
   readonly inColumns?: boolean;
 }
@@ -58,9 +49,6 @@ export interface StoreDirectoryProps {
 export function StoreDirectory({
   sources,
   contentLanguages,
-  actions,
-  offline,
-  isBusy,
   inColumns = false,
 }: StoreDirectoryProps) {
   const { t, i18n } = useLingui();
@@ -75,21 +63,6 @@ export function StoreDirectory({
     .sort((a, b) => formatters(locale).collator.compare(a.name, b.name));
   const found = filterSources(sources, filter);
   const streets = selectStreets(found, { contentLanguages, locale });
-  // One grid for the whole page: rows of one width keep one height.
-  const longest = Math.max(
-    0,
-    ...streets.flatMap(({ blocks }) => blocks.map((block) => block.sources.length)),
-  );
-  const grid = SOURCE_GRIDS[Math.min(longest, 4)] ?? GRID;
-  const row = (source: StoreSource) => (
-    <SourceRow
-      key={source.id}
-      source={source}
-      actions={actions}
-      offline={offline}
-      busy={isBusy(source.id)}
-    />
-  );
   return (
     <div className="flex flex-col gap-6">
       {sources.length < MIN_TO_FILTER ? null : (
@@ -150,17 +123,12 @@ export function StoreDirectory({
         <div className="@container">
           <div
             className={cn(
-              'grid grid-cols-1 items-start gap-x-5 gap-y-6',
+              'grid grid-cols-1 items-start gap-x-5 gap-y-8',
               inColumns && STREET_COLUMNS[Math.min(streets.length, 4)],
             )}
           >
             {streets.map((street) => (
-              <Street
-                key={street.language ?? 'more'}
-                street={street}
-                grid={grid}
-                renderSource={row}
-              />
+              <Street key={street.language ?? 'more'} street={street} />
             ))}
           </div>
         </div>
@@ -169,27 +137,24 @@ export function StoreDirectory({
   );
 }
 
-function Street({
-  street,
-  grid,
-  renderSource,
-}: {
-  readonly street: StoreStreet;
-  readonly grid: string;
-  readonly renderSource: (source: StoreSource) => ReactNode;
-}) {
+function Street({ street }: { readonly street: StoreStreet }) {
   const names = usePlaceNames();
   const headingId = useId();
-  const count = street.blocks.reduce((total, block) => total + block.sources.length, 0);
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <SectionHeader id={headingId} title={names.street(street.language)} count={count} />
+    <section aria-labelledby={headingId} className="flex flex-col">
+      <div className={HEADING}>
+        <SectionHeader id={headingId} title={names.section(street.language)} />
+      </div>
       {street.blocks.map(({ kind, sources }) => (
-        <div key={kind ?? 'all'} className="@container flex flex-col gap-3">
+        <div key={kind ?? 'all'} className="@container flex flex-col">
           {kind === null ? null : (
-            <h3 className="type-label text-muted-foreground">{names.kind(kind)}</h3>
+            <h3 className="pt-4 type-label text-muted-foreground">{names.kind(kind)}</h3>
           )}
-          <ul className={grid}>{sources.map(renderSource)}</ul>
+          <ul className={GRID}>
+            {sources.map((source) => (
+              <SourceRow key={source.id} source={source} />
+            ))}
+          </ul>
         </div>
       ))}
     </section>
@@ -200,14 +165,16 @@ function Street({
 export function StoreDirectoryPlaceholder({ isQuiet = false }: { readonly isQuiet?: boolean }) {
   const { t } = useLingui();
   return (
-    <div className="flex flex-col gap-3" {...(isQuiet ? {} : { 'data-testid': 'store-loading' })}>
+    <div className="flex flex-col" {...(isQuiet ? {} : { 'data-testid': 'store-loading' })}>
       {/* The street above already says it. */}
       {isQuiet ? null : (
         <output className="sr-only">
           {t({ id: 'store.loading', message: 'Loading the store' })}
         </output>
       )}
-      <SectionHeaderSkeleton />
+      <div className={HEADING}>
+        <SectionHeaderSkeleton />
+      </div>
       <div className="@container">
         <ul className={GRID}>
           {PLACEHOLDERS.map((key) => (

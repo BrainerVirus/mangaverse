@@ -114,9 +114,11 @@ export function lifecycle(
   providerId: string,
   overrides: Partial<InstallLifecycle> = {},
 ): InstallLifecycle {
+  const trustClass = overrides.trustClass ?? 'signed-trusted';
   return {
     providerId,
-    trustClass: 'signed-trusted',
+    trustClass,
+    officialKey: overrides.officialKey ?? trustClass === 'signed-trusted',
     revokedBy: null,
     decision: null,
     needsDecision: false,

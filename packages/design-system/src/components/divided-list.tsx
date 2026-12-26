@@ -27,6 +27,8 @@ const ROW_LAYOUTS = {
   inline: 'flex min-h-11 flex-wrap items-center justify-between gap-3',
   /** Content stacked: a heading line over its message. */
   stacked: 'flex flex-col gap-1',
+  /** A `dt` and its `dd` side by side in a third and two thirds, so every value starts in line. */
+  pair: 'grid grid-cols-3 gap-x-3 [&>dd]:col-span-2',
   /** A small form group: a label line, a field, its help text. */
   form: 'flex flex-col gap-2',
 } as const;
