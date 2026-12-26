@@ -824,14 +824,13 @@ function ExtensionsHubHeader({
   onImportRegistry,
   onTrustPublisherKey,
   labels,
-}: {
+}: Pick<
+  ExtensionsPageProps,
+  'onInstallProvider' | 'onInstallRecipe' | 'onImportRegistry' | 'onTrustPublisherKey'
+> & {
   isLoading: boolean;
   providerCount: number;
   updates: ExtensionsUpdateState | undefined;
-  onInstallProvider: () => void;
-  onInstallRecipe: (() => void) | undefined;
-  onImportRegistry: (() => void) | undefined;
-  onTrustPublisherKey: (() => void) | undefined;
   labels: ExtensionsPageLabels;
 }) {
   return (
