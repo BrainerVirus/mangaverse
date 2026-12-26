@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import { listInstalledExtensions, type AppDrizzleDb } from '@app/db';
 import { providerApprovalRevision, type ProviderCapabilityMap } from '@app/shared';
 
 export interface ProviderUiInfo {
@@ -17,7 +17,6 @@ export interface ProviderUiInfo {
  * gate optional provider calls on the capability map instead of guessing.
  */
 export async function fetchProviderUiInfo(db: AppDrizzleDb): Promise<ProviderUiInfo[]> {
-  const { listInstalledExtensions } = await import('@app/db');
   const providers = await listInstalledExtensions(db);
   return providers
     .map((provider) => ({

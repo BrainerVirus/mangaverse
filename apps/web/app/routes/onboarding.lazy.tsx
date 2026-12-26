@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { createLazyFileRoute, Navigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useStateReducer } from '@app/design-system';
@@ -27,8 +28,13 @@ import { getAppSettings, seedContentLanguages } from '@/data/settings-repository
 import { defaultContentLanguage } from '@/i18n/locale.js';
 import { getDefaultReaderSettings, type AppSettings, type ReaderSettings } from '@app/shared';
 import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
-import { LocalizedRecipeInstallDialog } from '@/features/extensions';
 import { LocaleScope } from '@/i18n/LocaleScope';
+
+const LazyOnboardingRecipeDialog = lazy(() =>
+  import('@/features/onboarding/components/OnboardingRecipeDialog.js').then((module) => ({
+    default: module.OnboardingRecipeDialog,
+  })),
+);
 
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { useTheme } from '../providers/theme-provider.js';
@@ -36,7 +42,6 @@ import { flushLocalDb } from '../lib/local-db.js';
 import { readSyncConfig } from '../features/sync/config.js';
 import { runSyncNow } from '../features/sync/actions.js';
 import { invalidateProviderContentQueries } from '../lib/provider-content-invalidation.js';
-import { useRecipeInstall } from '../lib/use-recipe-install.js';
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 
 export const Route = createLazyFileRoute('/onboarding')({
@@ -95,8 +100,6 @@ function OnboardingRoute() {
     enabled: dbStatus === 'ready' && db !== null,
     retry: false,
   });
-
-  const recipe = useRecipeInstall(db, queryClient, () => setRecipeOpen(false));
 
   const persistOnboarding = useMutation({
     mutationFn: async (nextState: Parameters<typeof saveOnboardingState>[1]) => {
@@ -277,7 +280,6 @@ function OnboardingRoute() {
           updateOnboarding(advanceOnboardingStep(current));
         }}
         onAddSource={() => {
-          recipe.reset();
           setRecipeOpen(true);
         }}
         onEditStep={(step: OnboardingStepId) => {
@@ -290,29 +292,9 @@ function OnboardingRoute() {
         onFinish={finishOnboarding}
       />
       {isDesktop ? (
-        <LocalizedRecipeInstallDialog
-          open={recipeOpen}
-          onOpenChange={(open) => {
-            setRecipeOpen(open);
-            if (!open) recipe.reset();
-          }}
-          review={recipe.review}
-          ready={recipe.ready}
-          isLoading={recipe.isLoading}
-          errorMessage={recipe.error}
-          onTrustKey={(key) => {
-            recipe.trustKey(key);
-          }}
-          trustedKey={recipe.trustedKey}
-          onReviewText={recipe.prepareText}
-          onReviewUrl={recipe.prepareUrl}
-          onReviewFile={recipe.prepareFile}
-          onConfirm={recipe.confirm}
-          onCancel={() => {
-            recipe.reset();
-            setRecipeOpen(false);
-          }}
-        />
+        <Suspense fallback={null}>
+          <LazyOnboardingRecipeDialog open={recipeOpen} onOpenChange={setRecipeOpen} />
+        </Suspense>
       ) : null}
     </LocaleScope>
   );

@@ -1229,7 +1229,7 @@ msgid "checkConnection.vpn"
 msgstr "Essayez un VPN."
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/dialog.tsx
 #: app/features/extensions/extensions-labels.ts
 #: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
@@ -1237,181 +1237,181 @@ msgid "chrome.close"
 msgstr "Fermer"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/combobox.tsx
 msgid "chrome.combobox.noMatches"
 msgstr "Aucune correspondance"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/combobox.tsx
 msgid "chrome.combobox.showOptions"
 msgstr "Afficher les options"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/expandable-text.tsx
 msgid "chrome.expandable.less"
 msgstr "Afficher moins"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/expandable-text.tsx
 msgid "chrome.expandable.more"
 msgstr "Afficher plus"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.added"
 msgstr "Ajout de {fileNames}."
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.cannotAdd"
 msgstr "Ces fichiers ne peuvent pas être ajoutés"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.chooseFile"
 msgstr "Choisissez un fichier"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.chooseFiles"
 msgstr "Choisir des fichiers"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.dropFile"
 msgstr "Déposez un fichier ici"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.dropFiles"
 msgstr "Déposez les fichiers ici"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.list"
 msgstr "Fichiers choisis"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.notAdded"
 msgstr "Non ajouté : {files}."
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.largerThan"
 msgstr "plus grand que {limit}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.moreThan"
 msgstr "{limit, plural, other {plus de # fichiers}}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.oneAtATime"
 msgstr "un seul fichier à la fois"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.smallerThan"
 msgstr "plus petit que {limit}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.tooLarge"
 msgstr "trop grand"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.tooSmall"
 msgstr "trop petit"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.type"
 msgstr "pas un type accepté"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.releaseToAdd"
 msgstr "Relâcher pour ajouter"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.remove"
 msgstr "Supprimer {fileName}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.removed"
 msgstr "Supprimé {fileNames}."
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/use-list-announcement-labels.ts
 #: app/features/extensions/extensions-labels.ts
 msgid "chrome.listAnnouncements.loading"
 msgstr "Chargement"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/use-list-announcement-labels.ts
 #: app/features/extensions/extensions-labels.ts
 msgid "chrome.listAnnouncements.noResults"
 msgstr "Aucun résultat"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/use-list-announcement-labels.ts
 #: app/features/extensions/extensions-labels.ts
 msgid "chrome.listAnnouncements.removed"
 msgstr "Supprimé : {label}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/use-list-announcement-labels.ts
 #: app/features/extensions/extensions-labels.ts
 msgid "chrome.listAnnouncements.results"
 msgstr "{count, plural, one {# résultat} other {# résultats}}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/rail.tsx
 msgid "chrome.rail.next"
 msgstr "Suivant"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/rail.tsx
 msgid "chrome.rail.previous"
 msgstr "Précédent"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/save-status.tsx
 msgid "chrome.saveStatus.error"
 msgstr "Impossible d’enregistrer"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/save-status.tsx
 msgid "chrome.saveStatus.retry"
 msgstr "Réessayer"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/save-status.tsx
 msgid "chrome.saveStatus.saved"
 msgstr "Enregistré"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/save-status.tsx
 msgid "chrome.saveStatus.saving"
 msgstr "Sauvegarde…"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/tabs.tsx
 msgid "chrome.tabs.more"
 msgstr "{hiddenCount} plus"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/token-input.tsx
 msgid "chrome.tokenInput.notAdded"
 msgstr "Non ajouté : {list}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/token-input.tsx
 msgid "chrome.tokenInput.remove"
 msgstr "Supprimer {label}"
 
@@ -12873,14 +12873,14 @@ msgid "setup.languages.placeholder"
 msgstr "Ajouter une langue…"
 
 #. js-lingui-explicit-id
+#: app/components/chrome/combobox.tsx
 #: app/components/ContentLanguagesPicker.tsx
-#: app/components/LocalizedChrome.tsx
 msgid "setup.languages.remove"
 msgstr "Retirer {label}"
 
 #. js-lingui-explicit-id
+#: app/components/chrome/combobox.tsx
 #: app/components/ContentLanguagesPicker.tsx
-#: app/components/LocalizedChrome.tsx
 msgid "setup.languages.showOptions"
 msgstr "Afficher les langues"
 

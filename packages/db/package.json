@@ -3,6 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -14,6 +15,10 @@
     "./browser": {
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
+    },
+    "./browser/worker": {
+      "types": "./dist/browser-worker.d.ts",
+      "default": "./dist/browser-worker.js"
     },
     "./auth": {
       "types": "./dist/sync/auth.d.ts",

@@ -28,13 +28,24 @@ describe('registerGsapPlugins', () => {
     draggableLoads.mockClear();
   });
 
-  it('registers Flip and CustomEase once, however often it is called', async () => {
+  it('registers CustomEase once, however often it is called', async () => {
     const { registerGsapPlugins } = await freshPlugins();
     registerGsapPlugins();
     registerGsapPlugins();
     expect(registerPlugin).toHaveBeenCalledTimes(1);
     const names = registerPlugin.mock.calls[0]!.map(pluginName);
-    expect(names).toEqual(['Flip', 'CustomEase']);
+    expect(names).toEqual(['CustomEase']);
+  });
+
+  it('registers Flip with the helpers that use it, once', async () => {
+    vi.resetModules();
+    const { registerFlip } = await import('../flip.js');
+    registerFlip();
+    registerFlip();
+    expect(registerPlugin.mock.calls.map((call) => call.map(pluginName))).toEqual([
+      ['CustomEase'],
+      ['Flip'],
+    ]);
   });
 
   it('builds the stamp and springSoft eases from their CSS twins', async () => {
