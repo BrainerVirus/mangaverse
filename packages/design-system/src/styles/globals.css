@@ -3960,3 +3960,25 @@
 [data-reader-swatch="custom"] {
   background-image: conic-gradient(#ff5a47, #ffd23f, #4ade80, #58a6ff, #c084fc, #ff5a47);
 }
+
+/* Five 48px chapter slots (seven on tall screens), with room to center either endpoint. */
+[data-chapter-wheel] {
+  --wheel-edge: clamp(48px, 36svh - 140px, 144px);
+  height: calc(2 * var(--wheel-edge) + 48px);
+  scrollbar-width: none;
+  overflow-anchor: none;
+  -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(transparent, currentColor 18%, currentColor 82%, transparent);
+}
+[data-chapter-wheel]::-webkit-scrollbar {
+  display: none;
+}
+[data-chapter-wheel]::before,
+[data-chapter-wheel]::after {
+  content: "";
+  display: block;
+  height: var(--wheel-edge);
+}
+[data-chapter-wheel][data-dragging] {
+  scroll-snap-type: none;
+}
