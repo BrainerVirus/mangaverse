@@ -215,7 +215,6 @@ describe('cloudflareRevocationStore', () => {
     });
     expect(await textStore.read()).toEqual(['a', 'b', 'c']);
 
-    // Removing a user present in legacy disabled-users cleans up the legacy list too.
     const legacyCleanupCalls: { url: string; method?: string; body?: string }[] = [];
     const legacyCleanup = cloudflareRevocationStore({
       accountId: 'acc',
@@ -240,7 +239,6 @@ describe('cloudflareRevocationStore', () => {
       )?.body,
     ).toBe('["u2"]');
 
-    // Malformed legacy list refuses remove without deleting or overwriting anything.
     const malformedCalls: string[] = [];
     const malformedStore = cloudflareRevocationStore({
       accountId: 'acc',

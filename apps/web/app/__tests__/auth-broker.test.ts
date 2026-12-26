@@ -594,11 +594,9 @@ describe('invite links', () => {
       expect(JSON.stringify(item.body)).not.toContain('203.0.113.99');
     }
 
-    // Another client IP is not blocked by the first IP's burst.
     const other = await broker(withIp('198.51.100.12'), config, { inviteRateLimiter });
     expect(other.status).toBe(200);
 
-    // Clock advance refills the bucket.
     clock += 5_000;
     const resumed = await broker(withIp('203.0.113.99'), config, { inviteRateLimiter });
     expect(resumed.status).toBe(200);

@@ -586,7 +586,6 @@ test("GW-KV-04 an atomic per-user disabled-user key refuses only that user and f
   const other = await harness.gateway.handle(targetRequest(MANGADEX, harness.otherToken));
   assert.equal(other.status, 200);
 
-  // Cold per-user KV failure fails closed with 503 gateway_unavailable.
   const failing = await createHarness({
     kv: {
       async get(key) {

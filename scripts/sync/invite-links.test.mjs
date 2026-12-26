@@ -244,10 +244,8 @@ test("the public invite lookup rate-limits rapid bursts with 429 and Retry-After
   }
   assert.equal(accepted, 20);
   assert.equal(limited, 100);
-  // Only the 20 accepted requests touched the database / GoTrue (2 upstream calls each).
   assert.equal(backend.requests.length, 40);
 
-  // Another client IP is unaffected by the first IP's burst.
   const other = await call(
     backend,
     "/accounts/invite",
@@ -256,7 +254,6 @@ test("the public invite lookup rate-limits rapid bursts with 429 and Retry-After
   );
   assert.equal(other.status, 200);
 
-  // Refills after advancing the clock.
   clock += 5_000;
   const resumed = await call(
     backend,
@@ -266,7 +263,6 @@ test("the public invite lookup rate-limits rapid bursts with 429 and Retry-After
   );
   assert.equal(resumed.status, 200);
 
-  // Global per-isolate ceiling caps distributed/spoofed IP floods too.
   let globalClock = 1_700_000_000_000;
   const globalLimiter = createInviteRateLimiter({
     maxRequests: 5,

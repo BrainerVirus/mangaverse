@@ -157,7 +157,6 @@ test("concurrent disable and enable calls never lose a gateway revocation", asyn
   const third = await adminA.invite("three@example.test", { sendCode: false });
   await adminA.disable({ userId: third.userId }, "three@example.test");
 
-  // Simulate two separate isolates mutating revocations concurrently.
   await Promise.all([
     adminA.disable({ userId: first.userId }, "one@example.test"),
     adminB.disable({ userId: second.userId }, "two@example.test"),
@@ -173,7 +172,6 @@ test("concurrent disable and enable calls never lose a gateway revocation", asyn
   assert.equal(backend.kv.entries.has(`disabled-user:${second.userId}`), true);
   assert.equal(backend.kv.entries.has(`disabled-user:${third.userId}`), false);
 
-  // Legacy read/write-only stores also serialize concurrent updates on one instance.
   let legacyList = [];
   const delayedAdmin = makeAdmin(backend, {
     revocations: {
@@ -734,7 +732,6 @@ test("the CLI --hosted mode reads owner id and Cloudflare KV settings from .env.
     namespaceId: "file-ns",
   });
 
-  // Explicit environment variables override .env.local.
   const overridden = resolveConfig({
     hosted: true,
     env: {
@@ -747,7 +744,6 @@ test("the CLI --hosted mode reads owner id and Cloudflare KV settings from .env.
   assert.equal(overridden.ownerUserId, "22222222-2222-4222-8222-222222222222");
   assert.equal(overridden.kv.accountId, "env-acct");
 
-  // Local mode never reads hosted .env.local settings.
   const local = resolveConfig({
     hosted: false,
     env: {},
