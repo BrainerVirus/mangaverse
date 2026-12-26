@@ -15,14 +15,14 @@ import { useLocation } from '@tanstack/react-router';
 import { useLingui } from '@lingui/react/macro';
 import { House } from 'lucide-react';
 import {
-  discoverQueryKeys,
   dismissDiscoverHomeSourcePrompt,
   resolveHomeProviderId,
   saveDiscoverHomeSource,
   type DiscoverHomeSourcePrefs,
-} from '@/features/search';
+} from '@/features/search/discover-home-source.js';
+import { discoverQueryKeys } from '@/features/search/query-keys.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { SheetContent } from './LocalizedChrome.js';
+import { SheetContent } from './chrome/dialog.js';
 import { flushLocalDb } from '../lib/local-db.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import {

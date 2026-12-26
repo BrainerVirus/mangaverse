@@ -61,7 +61,7 @@ vi.mock('../../queries/discover-query-options.js', () => ({
   }),
 }));
 
-vi.mock('@/features/search', async (importOriginal) => {
+vi.mock('@/features/search/discover-home-source.js', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
