@@ -1,10 +1,12 @@
 import { buttonSizes, buttonVariants, cn, PageContainer, Skeleton } from '@app/design-system';
 import { useLingui } from '@lingui/react/macro';
-import { Link, Navigate } from '@tanstack/react-router';
+import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 
+import { ErrorState } from '@/components/LocalizedStates.js';
 import { ThemedStatusPage } from '@/components/StatusPage.js';
+import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-adapter.js';
 
-import { StoreStatus } from './components/StoreStatus.js';
+import { StoreStatus, StoreTooNew } from './components/StoreStatus.js';
 import { findLinkedSource } from './model/store-page.js';
 import { useStore } from './use-store.js';
 
@@ -14,10 +16,21 @@ import { useStore } from './use-store.js';
  */
 export function StoreLink({ recipeUrl }: { readonly recipeUrl: string }) {
   const { t } = useLingui();
+  const navigate = useNavigate();
   const store = useStore();
   const { state } = store;
-  const sourceId = findLinkedSource(recipeUrl, store.catalog, store.installed);
-  if (state === 'loading' && !store.unreadable) {
+  if (store.unreadable) {
+    return (
+      <ErrorState
+        title={t({ id: 'store.unreadable.title', message: 'The store could not be read' })}
+        message={t({
+          id: 'store.unreadable.body',
+          message: 'The saved data on this device did not open. Reload the app to try again.',
+        })}
+      />
+    );
+  }
+  if (state === 'loading') {
     return (
       <PageContainer>
         <div aria-busy="true" data-testid="store-link-loading">
@@ -26,13 +39,32 @@ export function StoreLink({ recipeUrl }: { readonly recipeUrl: string }) {
       </PageContainer>
     );
   }
+  const sourceId = findLinkedSource(recipeUrl, store.catalog, store.installed);
   const isOffered = store.sources.some(({ id }) => id === sourceId);
   if (!isOffered && (state === 'signed-out' || state === 'offline' || state === 'failed')) {
-    return <StoreStatus state={state} canSignIn={store.canSignIn} onRetry={store.retryFirst} />;
+    return (
+      <StoreStatus
+        state={state}
+        canSignIn={store.canSignIn}
+        onRetry={store.retryFirst}
+        headingLevel={1}
+      />
+    );
   }
   // The details also say so when the reader's settings keep a source out of the store.
   if (sourceId !== null) {
     return <Navigate to="/extensions" search={{ source: sourceId }} replace />;
+  }
+  if (state === 'needs-app-update') {
+    return (
+      <StoreTooNew
+        headingLevel={1}
+        onUpdate={() => {
+          if (hasDesktopBridge()) void navigate({ to: '/settings/updates' });
+          else globalThis.location.reload();
+        }}
+      />
+    );
   }
   return (
     <ThemedStatusPage

@@ -90,7 +90,9 @@ export const themeEditorItem: NavItem = {
 
 /** Mobile "More" sheet: every route the bottom bar and the sidebar do not list. */
 export const mobileMoreItems: readonly NavItem[] = [
-  isStoreOn() ? settings : { ...extensions, icon: CubeIcon },
+  isStoreOn()
+    ? { ...settings, activeFor: ['/storage', '/theme'] }
+    : { ...extensions, icon: CubeIcon },
   { label: msg({ id: 'nav.backup', message: 'Backup' }), to: '/backup', icon: CloudIcon },
   {
     label: msg({ id: 'settings.nav.advanced', message: 'Advanced' }),

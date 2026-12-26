@@ -675,6 +675,23 @@ describe('OnboardingPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Find more sources in the store' }));
       expect(onFinish).toHaveBeenCalledExactlyOnceWith('/extensions');
     });
+
+    it('keeps the store button mounted and disabled while saving so the layout stays still', async () => {
+      const onFinish = vi.fn<(target: OnboardingTarget) => void>();
+      render(
+        <OnboardingPage
+          {...baseProps}
+          state={{ ...stateAt('ready'), completedSteps: [] }}
+          isSaving
+          onFinish={onFinish}
+        />,
+      );
+      const button = screen.getByRole('button', { name: 'Find more sources in the store' });
+      expect(button).toBeInTheDocument();
+      expect(button).toBeDisabled();
+      await userEvent.click(button);
+      expect(onFinish).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps the language options precomputed per locale (stable identity for the popup)', () => {

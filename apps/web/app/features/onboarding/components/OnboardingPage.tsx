@@ -819,11 +819,23 @@ function TapZoneDiagram({
   );
 }
 
-function VisitStoreButton({ onVisit }: { onVisit: (() => void) | undefined }) {
+function VisitStoreButton({
+  onVisit,
+  disabled = false,
+}: {
+  onVisit: (() => void) | undefined;
+  disabled?: boolean;
+}) {
   const { t } = useLingui();
   if (onVisit === undefined) return null;
   return (
-    <Button type="button" variant="outline" className="self-start" onClick={onVisit}>
+    <Button
+      type="button"
+      variant="outline"
+      className="self-start"
+      disabled={disabled}
+      onClick={onVisit}
+    >
       <Store aria-hidden="true" />
       {t({ id: 'setup.visitStore', message: `Find more sources in the store` })}
     </Button>
@@ -838,6 +850,7 @@ function ReadyStep({
   installedSources,
   onEditStep,
   onVisitStore,
+  disabled = false,
 }: {
   headingRef: HeadingRef;
   themeSettings: ThemeSettings;
@@ -846,6 +859,7 @@ function ReadyStep({
   installedSources: readonly OnboardingInstalledSource[] | undefined;
   onEditStep?: ((step: OnboardingStepId) => void) | undefined;
   onVisitStore?: (() => void) | undefined;
+  disabled?: boolean;
 }) {
   const { t, i18n } = useLingui();
   const localeOptions = languageOptionsFor(i18n.locale);
@@ -958,7 +972,7 @@ function ReadyStep({
         </DividedRow>
       </DividedList>
 
-      <VisitStoreButton onVisit={onVisitStore} />
+      <VisitStoreButton onVisit={onVisitStore} disabled={disabled} />
 
       <div className="flex items-center gap-4" data-tap-zones>
         <TapZoneDiagram zones={zones} rightToLeft={rightToLeft} />
@@ -1295,8 +1309,9 @@ function LocalizedOnboardingPage({
                 readerSettings={readerSettings}
                 appSettings={appSettings}
                 installedSources={installedSources}
+                disabled={isSaving}
                 onEditStep={onEditStep}
-                onVisitStore={isStoreOn() && !isSaving ? () => onFinish('/extensions') : undefined}
+                onVisitStore={isStoreOn() ? () => onFinish('/extensions') : undefined}
               />
             ) : null}
           </div>
