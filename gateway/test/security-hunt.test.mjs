@@ -575,6 +575,32 @@ test("GW-KV-03 a disabled user is refused before any upstream call", async () =>
   assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 0);
 });
 
+test("GW-KV-04 an atomic per-user disabled-user key refuses only that user and fails closed on cold KV error", async () => {
+  const harness = await createHarness({
+    kv: kvStub({ [`disabled-user:${USER_ID}`]: "1" }),
+  });
+  const blocked = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(blocked.status, 404);
+  assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 0);
+
+  const other = await harness.gateway.handle(targetRequest(MANGADEX, harness.otherToken));
+  assert.equal(other.status, 200);
+
+  // Cold per-user KV failure fails closed with 503 gateway_unavailable.
+  const failing = await createHarness({
+    kv: {
+      async get(key) {
+        if (key.startsWith("disabled-user:")) throw new Error("kv blip");
+        return null;
+      },
+    },
+  });
+  const unavailable = await failing.gateway.handle(targetRequest(MANGADEX, failing.token));
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.json()).error, "gateway_unavailable");
+  assert.equal(upstreamCalls(failing.calls, "api.mangadex.org").length, 0);
+});
+
 test("GW-HDR-01 a proxied body cannot run as a page on the gateway origin", async () => {
   const policy = await createPolicyArtifact([
     {

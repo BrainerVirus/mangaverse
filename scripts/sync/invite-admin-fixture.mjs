@@ -33,7 +33,7 @@ export function fakeBackend({ otpStatus = 200, mailStatus = 200, failPath } = {}
   const users = new Map();
   const markers = new Map();
   const records = new Map();
-  const kv = { value: null };
+  const kv = { value: null, entries: new Map() };
   const requests = [];
   const otpRequests = [];
   const ownerId = randomUUID();
@@ -81,8 +81,29 @@ export function fakeBackend({ otpStatus = 200, mailStatus = 200, failPath } = {}
 
     if (url.host === "api.cloudflare.com") {
       if (headers.Authorization !== `Bearer ${CF_TOKEN}`) return reply(403, {});
-      if (method === "GET") return kv.value === null ? reply(404, {}) : reply(200, kv.value);
-      kv.value = String(init.body);
+      if (url.pathname.endsWith("/keys") && method === "GET") {
+        const prefix = url.searchParams.get("prefix") ?? "";
+        const result = [...kv.entries.keys()]
+          .filter((name) => name.startsWith(prefix))
+          .sort()
+          .map((name) => ({ name }));
+        return reply(200, { success: true, result, result_info: { cursor: "" } });
+      }
+      const valueMatch = url.pathname.match(/\/values\/(.+)$/);
+      const key = valueMatch ? decodeURIComponent(valueMatch[1]) : "disabled-users";
+      if (method === "GET") {
+        if (key === "disabled-users") {
+          return kv.value === null ? reply(404, {}) : reply(200, kv.value);
+        }
+        return kv.entries.has(key) ? reply(200, kv.entries.get(key)) : reply(404, {});
+      }
+      if (method === "DELETE") {
+        if (key === "disabled-users") kv.value = null;
+        else kv.entries.delete(key);
+        return reply(200, { success: true });
+      }
+      if (key === "disabled-users") kv.value = String(init.body);
+      else kv.entries.set(key, String(init.body));
       return reply(200, { success: true });
     }
 

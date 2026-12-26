@@ -24,8 +24,10 @@ with the same requests, owner check, replies and errors as the endpoint below. I
 - **Keys**: Supabase injects them, so no key is copied anywhere. It uses the `default` entry of
   `SUPABASE_SECRET_KEYS` and `SUPABASE_PUBLISHABLE_KEYS`, or the legacy
   `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_ANON_KEY` when a project has no new keys.
-- **CORS**: only the origin of `SITE_URL` may read a reply from a browser. This is not the access
-  check; the owner's token is.
+- **CORS**: only the origin of `SITE_URL` may read a reply from a browser. A CORS preflight
+  (`OPTIONS`) from that origin gets `204` (any other origin, or a preflight without `SITE_URL`,
+  gets the same `404 {"error":"not_found"}` as the endpoint below). This is not the access check;
+  the owner's token is.
 - **`verify_jwt: false`** (`supabase/config.jsonc`): Supabase's own check would let in any
   signed-in user and the public key, and answer `401`. The function checks every caller itself.
 
@@ -84,15 +86,18 @@ node scripts/sync/manage-invites.mjs remove  --user-id <uuid> --confirm reader@e
 
 - The owner credential is the service-role key. By default the CLI targets the local
   stack and reads the key from `supabase status -o env`. `--hosted` is an explicit
-  opt-in that reads `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_ANON_KEY`
-  from the environment or the gitignored repo-root `.env.local`. Without a URL and key it
-  refuses before any network call.
+  opt-in that reads `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`,
+  `INVITE_ADMIN_OWNER_USER_ID`, the optional Cloudflare KV settings, `SITE_URL` and the Resend
+  settings from the environment or the gitignored repo-root `.env.local` (environment variables
+  win). Without a URL and key it refuses before any network call.
 - `INVITE_ADMIN_OWNER_USER_ID` (optional) stops the owner disabling or removing
   themself.
 - `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (a token scoped to Workers KV edit on
-  the gateway namespace) and `GATEWAY_KV_NAMESPACE_ID` turn on the gateway
-  `disabled-users` update. Without them, disable and remove still cut sync and the
-  session (see below) and report `"gateway": "not_configured"`.
+  the gateway namespace) and `GATEWAY_KV_NAMESPACE_ID` turn on the gateway revocation
+  updates (atomic per-user `disabled-user:<userId>` KV keys, plus backward-compatible reads and
+  cleanup of the legacy `disabled-users` list, failing closed if that list is malformed). Without
+  them, disable and remove still cut sync and the session (see below) and report
+  `"gateway": "not_configured"`.
 - `SITE_URL` turns on invite links; `RESEND_API_KEY` and `INVITE_EMAIL_FROM` email them. The link is
   printed only with `--show-link`, because whoever has it can sign in.
 - Output: one JSON result line on stdout, and one JSON audit line per operation on

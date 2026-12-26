@@ -136,19 +136,37 @@ describe('normalizeInviteEmail', () => {
 });
 
 describe('parseDisabledUsers', () => {
-  it('parses JSON arrays, newline lists and malformed input', async () => {
+  it('parses valid lists and rejects malformed input fail-closed', async () => {
     expect(await parseDisabledUsers('   ')).toEqual([]);
-    expect(await parseDisabledUsers('[" A ", "b", 4, "", null]')).toEqual(['a', 'b']);
-    expect(await parseDisabledUsers('[1, 2]')).toEqual([]);
-    expect(await parseDisabledUsers('[not json')).toEqual([]);
+    expect(await parseDisabledUsers('[" A ", "b"]')).toEqual(['a', 'b']);
     expect(await parseDisabledUsers(' A \n\n b \r\n')).toEqual(['a', 'b']);
+    expect(await parseDisabledUsers('A, b')).toEqual(['a', 'b']);
+    for (const malformed of [
+      '[" A ", "b", 4, "", null]',
+      '[1, 2]',
+      '[not json',
+      '{"users":["a"]}',
+      '<html>error</html>',
+    ]) {
+      await expect(parseDisabledUsers(malformed)).rejects.toMatchObject({
+        code: 'upstream',
+        message: 'gateway disabled-users list is malformed',
+      });
+    }
   });
 });
 
 describe('cloudflareRevocationStore', () => {
-  it('reads 404 as empty, parses lists and errors on non-ok', async () => {
-    const fetchImpl = fetcher((_url, init) => {
-      if (init?.method === 'PUT') return emptyResponse(200);
+  it('reads legacy and per-user keys, writes atomic per-user keys, and errors on malformed/non-ok', async () => {
+    const kvKeysResponse = (names: string[], cursor = '') =>
+      response({
+        success: true,
+        result: names.map((name) => ({ name })),
+        result_info: { cursor },
+      });
+    const fetchImpl = fetcher((url, init) => {
+      if (url.includes('/keys?')) return kvKeysResponse([]);
+      if (init?.method === 'PUT' || init?.method === 'DELETE') return emptyResponse(200);
       return emptyResponse(404);
     });
     const store = cloudflareRevocationStore({
@@ -159,24 +177,84 @@ describe('cloudflareRevocationStore', () => {
     });
     expect(await store.read()).toEqual([]);
     await store.write(['a', 'b']);
-    const [url, init] = fetchImpl.mock.calls[1]!;
-    expect(String(url)).toContain(
+    const putCall = fetchImpl.mock.calls.find(([, init]) => init?.method === 'PUT')!;
+    expect(String(putCall[0])).toContain(
       '/accounts/acc%2F1/storage/kv/namespaces/ns%201/values/disabled-users',
     );
-    expect(init).toMatchObject({
+    expect(putCall[1]).toMatchObject({
       method: 'PUT',
       headers: { Authorization: 'Bearer tok', 'Content-Type': 'text/plain' },
       body: '["a","b"]',
     });
 
-    const textFetcher = fetcher(() => new Response('a\nB\n', { status: 200 }));
+    await store.add?.('User-A');
+    const addCall = fetchImpl.mock.calls.at(-1)!;
+    expect(String(addCall[0])).toContain('/values/disabled-user%3Auser-a');
+    expect(addCall[1]).toMatchObject({ method: 'PUT', body: '1' });
+
+    await store.remove?.('User-A');
+    expect(
+      fetchImpl.mock.calls.some(
+        ([u, init]) =>
+          String(u).includes('/values/disabled-user%3Auser-a') && init?.method === 'DELETE',
+      ),
+    ).toBe(true);
+
+    const textFetcher = fetcher((url) => {
+      if (url.includes('/keys?')) {
+        if (url.includes('cursor=page2')) return kvKeysResponse(['disabled-user:c']);
+        return kvKeysResponse(['disabled-user:b'], 'page2');
+      }
+      return new Response('a\nB\n', { status: 200 });
+    });
     const textStore = cloudflareRevocationStore({
       accountId: 'acc',
       apiToken: 'tok',
       namespaceId: 'ns',
       fetchImpl: textFetcher,
     });
-    expect(await textStore.read()).toEqual(['a', 'b']);
+    expect(await textStore.read()).toEqual(['a', 'b', 'c']);
+
+    // Removing a user present in legacy disabled-users cleans up the legacy list too.
+    const legacyCleanupCalls: { url: string; method?: string; body?: string }[] = [];
+    const legacyCleanup = cloudflareRevocationStore({
+      accountId: 'acc',
+      apiToken: 'tok',
+      namespaceId: 'ns',
+      fetchImpl: fetcher((url, init) => {
+        legacyCleanupCalls.push({
+          url,
+          method: init?.method,
+          body: init?.body === undefined ? undefined : String(init.body),
+        });
+        if (url.endsWith('/values/disabled-users') && (init?.method ?? 'GET') === 'GET') {
+          return new Response('["u1","u2"]', { status: 200 });
+        }
+        return emptyResponse(200);
+      }),
+    });
+    await legacyCleanup.remove?.('u1');
+    expect(
+      legacyCleanupCalls.find(
+        (call) => call.url.endsWith('/values/disabled-users') && call.method === 'PUT',
+      )?.body,
+    ).toBe('["u2"]');
+
+    // Malformed legacy list refuses remove without deleting or overwriting anything.
+    const malformedCalls: string[] = [];
+    const malformedStore = cloudflareRevocationStore({
+      accountId: 'acc',
+      apiToken: 'tok',
+      namespaceId: 'ns',
+      fetchImpl: fetcher((url, init) => {
+        malformedCalls.push(`${init?.method ?? 'GET'} ${url}`);
+        if (url.endsWith('/values/disabled-users'))
+          return new Response('[corrupt', { status: 200 });
+        return kvKeysResponse([]);
+      }),
+    });
+    await expect(malformedStore.remove?.('u1')).rejects.toMatchObject({ code: 'upstream' });
+    expect(malformedCalls.some((c) => c.startsWith('PUT ') || c.startsWith('DELETE '))).toBe(false);
 
     const failRead = cloudflareRevocationStore({
       accountId: 'acc',
@@ -192,6 +270,7 @@ describe('cloudflareRevocationStore', () => {
       fetchImpl: fetcher(() => emptyResponse(403)),
     });
     await expect(failWrite.write(['a'])).rejects.toThrow('kv write failed (403)');
+    await expect(failWrite.add?.('a')).rejects.toThrow('kv write failed (403)');
   });
 });
 
@@ -1299,7 +1378,12 @@ describe('handleInviteAdminRequest', () => {
     const seen: string[] = [];
     const fetchImpl = fetcher((url, init) => {
       seen.push(url);
-      if (url.includes('api.cloudflare.com')) return new Response('', { status: 404 });
+      if (url.includes('api.cloudflare.com')) {
+        if (url.includes('/keys?')) {
+          return response({ success: true, result: [], result_info: { cursor: '' } });
+        }
+        return new Response('', { status: 404 });
+      }
       return standardRoutes()(url, init);
     });
     const { deps } = handlerDeps(fetchImpl);

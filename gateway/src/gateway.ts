@@ -1450,6 +1450,14 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     ) {
       return json({ error: 'not_available' }, 404, cors);
     }
+    const userKill = await killSwitch.readUserDisabled(userId);
+    if (!userKill.available) {
+      log?.({ event: 'gateway_unavailable', reason: 'kill_switch_user_cold_failure' });
+      return json({ error: 'gateway_unavailable' }, 503, cors);
+    }
+    if (userKill.disabled) {
+      return json({ error: 'not_available' }, 404, cors);
+    }
 
     const params = await readFetchFields(request);
     const raw = params.get('url');

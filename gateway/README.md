@@ -485,8 +485,9 @@ with known propagation, never a strict atomic counter:
 | `disabled-hosts`     | JSON array or newline list of hosts/wildcards, e.g. `["api.mangadex.org","*.mangadex.network"]` | `404 not_available`, no outbound request   |
 | `disabled-providers` | provider ids, `providerId@version` or `providerId#digest`                                       | `404 not_available` with `scope: provider` |
 | `disabled-routes`    | the same tokens plus `:operation` (e.g. `mangadex:pages`, `mangadex@0.1.3:search`)              | `404 not_available` with `scope: route`    |
-| `disabled-users`     | Supabase user ids (`sub`)                                                                       | `404 not_available` for that account       |
-| `disabled-sessions`  | `sub:session_id` pairs (S5 emergency per-session kill)                                          | `404 not_available` for that session only  |
+| `disabled-users`         | legacy list of Supabase user ids (`sub`)                                                        | `404 not_available` for that account       |
+| `disabled-user:<sub>`    | atomic per-user key (truthy value, e.g. `1`; written by invite admin to avoid list write races) | `404 not_available` for that account       |
+| `disabled-sessions`      | `sub:session_id` pairs (S5 emergency per-session kill)                                          | `404 not_available` for that session only  |
 
 A failed KV refresh keeps the last good snapshot, so an applied takedown is not
 invalidated by a transient KV error. A cold isolate with no successful read
