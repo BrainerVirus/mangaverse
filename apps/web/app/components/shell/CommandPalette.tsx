@@ -47,6 +47,7 @@ import {
   titleTargetMangaIds,
 } from './palette-recent-targets.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import { sourcesPlaceName } from '@/lib/store-gate.js';
 
 const SECTION_LABELS: Readonly<Record<string, MessageDescriptor>> = {
   Navigation: msg({ id: 'readerSettings.section.navigation', message: 'Navigation' }),
@@ -55,7 +56,7 @@ const SECTION_LABELS: Readonly<Record<string, MessageDescriptor>> = {
   Titles: msg({ id: 'palette.section.titles', message: 'Library titles' }),
   Settings: msg({ id: 'settings.hub', message: 'Settings' }),
   Advanced: msg({ id: 'settings.nav.advanced', message: 'Advanced' }),
-  Extensions: msg({ id: 'settings.nav.extensions', message: 'Extensions' }),
+  Extensions: sourcesPlaceName(),
   App: msg({ id: 'settings.nav.app', message: 'App' }),
 };
 
@@ -94,7 +95,7 @@ const COMMAND_LABELS = {
   themeEditor: msg({ id: 'settings.nav.themeEditor', message: 'Theme editor' }),
   diagnostics: msg({ id: 'settings.nav.diagnostics', message: 'Diagnostics' }),
   migration: msg({ id: 'settings.nav.migration', message: 'Migration' }),
-  extensions: msg({ id: 'settings.nav.extensions', message: 'Extensions' }),
+  extensions: sourcesPlaceName(),
   toggleSidebar: msg({ id: 'nav.toggleSidebar', message: 'Toggle Sidebar' }),
   toggleTheme: msg({ id: 'command.toggleTheme', message: 'Toggle Theme' }),
   checkUpdates: msg({ id: 'palette.checkUpdates', message: 'Check for updates' }),
@@ -216,7 +217,7 @@ function useBuiltInCommands({ updatesRunning, onCheckUpdates }: BuiltInCommandOp
         id: 'nav-extensions',
         label: label(COMMAND_LABELS.extensions),
         section: 'Extensions',
-        keywords: ['extensions', 'plugins', 'providers', 'open'],
+        keywords: ['extensions', 'plugins', 'providers', 'sources', 'store', 'shop', 'open'],
         handler: () => navigate({ to: '/extensions' } as const),
       },
       {

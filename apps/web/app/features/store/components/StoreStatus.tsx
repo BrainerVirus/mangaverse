@@ -23,10 +23,12 @@ export function StoreStatus({
   state,
   canSignIn,
   onRetry,
+  headingLevel = 2,
 }: {
   readonly state: Exclude<StorePageState, 'loading' | 'open' | 'needs-app-update'>;
   readonly canSignIn: boolean;
   readonly onRetry: () => void;
+  readonly headingLevel?: 1 | 2;
 }) {
   const { t } = useLingui();
   switch (state) {
@@ -35,7 +37,7 @@ export function StoreStatus({
         <ThemedStatusPage
           size="compact"
           scene="empty"
-          headingLevel={2}
+          headingLevel={headingLevel}
           title={t({ id: 'store.signedOut.title', message: 'Sign in with your account' })}
           description={t({
             id: 'store.signedOut.body',
@@ -61,7 +63,7 @@ export function StoreStatus({
         <ThemedStatusPage
           size="compact"
           scene="empty"
-          headingLevel={2}
+          headingLevel={headingLevel}
           title={t({ id: 'store.offline.title', message: 'You are offline' })}
           description={t({
             id: 'store.offline.body',
@@ -74,7 +76,7 @@ export function StoreStatus({
         <ThemedStatusPage
           size="compact"
           scene="empty"
-          headingLevel={2}
+          headingLevel={headingLevel}
           title={t({ id: 'store.empty.title', message: 'No more sources yet' })}
           description={t({ id: 'store.empty.body', message: 'New ones will show up here.' })}
         />
@@ -84,7 +86,7 @@ export function StoreStatus({
         <ThemedStatusPage
           size="compact"
           scene="error"
-          headingLevel={2}
+          headingLevel={headingLevel}
           title={t({ id: 'store.failed.title', message: 'The store did not open' })}
           description={t({
             id: 'store.failed.body',
@@ -101,23 +103,44 @@ export function StoreStatus({
 }
 
 /** The published list needs a newer app; an earlier one may still be on screen. */
-export function StoreTooNew({ onUpdate }: { readonly onUpdate: () => void }) {
+export function StoreTooNew({
+  onUpdate,
+  headingLevel = 2,
+}: {
+  readonly onUpdate: () => void;
+  readonly headingLevel?: 1 | 2;
+}) {
   const { t } = useLingui();
+  const title = t({ id: 'store.tooNew.title', message: 'The store needs a newer MangaVerse' });
+  const body = t({
+    id: 'store.tooNew.body',
+    message: 'Update the app to see the latest sources. Yours keep working.',
+  });
+  const actionLabel = t({ id: 'store.action.updateApp', message: 'Update the app' });
+  if (headingLevel === 1) {
+    return (
+      <ThemedStatusPage
+        size="compact"
+        scene="empty"
+        headingLevel={1}
+        title={title}
+        description={body}
+        actions={
+          <Button type="button" onClick={onUpdate}>
+            {actionLabel}
+          </Button>
+        }
+      />
+    );
+  }
   return (
     <Alert>
-      <AlertTitle>
-        {t({ id: 'store.tooNew.title', message: 'The store needs a newer MangaVerse' })}
-      </AlertTitle>
+      <AlertTitle>{title}</AlertTitle>
       <AlertDescription>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p>
-            {t({
-              id: 'store.tooNew.body',
-              message: 'Update the app to see the latest sources. Yours keep working.',
-            })}
-          </p>
+          <p>{body}</p>
           <Button type="button" size="sm" onClick={onUpdate}>
-            {t({ id: 'store.action.updateApp', message: 'Update the app' })}
+            {actionLabel}
           </Button>
         </div>
       </AlertDescription>
