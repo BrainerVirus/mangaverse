@@ -140,7 +140,7 @@ describe('AppSettingsPage provider errors', () => {
   it('scopes the toggle label to search, the surface it actually controls', () => {
     renderPage();
 
-    expect(screen.getByText('Show provider errors in search')).toBeInTheDocument();
+    expect(screen.getByText('Show shop errors in search')).toBeInTheDocument();
   });
 });
 

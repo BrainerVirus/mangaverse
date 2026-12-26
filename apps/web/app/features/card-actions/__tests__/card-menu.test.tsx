@@ -313,7 +313,7 @@ describe('MangaCard overflow menu interactions', () => {
       Array.from(sheet.querySelectorAll('[data-slot="action-menu-tile"]'), (tile) =>
         tile.getAttribute('aria-label'),
       ),
-    ).toEqual(['Open title', 'Favorite', 'Download next unread', 'Open source']);
+    ).toEqual(['Open title', 'Favorite', 'Download next unread', 'Open shop']);
     expect(onClick).not.toHaveBeenCalled();
   });
 

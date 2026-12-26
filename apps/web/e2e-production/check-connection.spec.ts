@@ -23,7 +23,7 @@ test('Given a signed-in session, When Check connection runs offline, Then it say
   await expect(page.getByRole('button', { name: 'MangaDex' })).toBeVisible();
 
   await searchbox.fill('berserk');
-  await expect(page.getByText(/provider search unavailable/i)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/shop search unavailable/i)).toBeVisible({ timeout: 30_000 });
 
   await page.context().setOffline(true);
   const check = page.getByRole('button', { name: 'Check connection' });

@@ -58,7 +58,7 @@ test('Given AVIF and mislabeled JXL pages, When the reader opens, Then AVIF rend
   const alert = page.locator('[data-page-failure]');
   await expect(alert).toBeVisible({ timeout: 30_000 });
   await expect(alert).toHaveAttribute('data-page-failure', 'mime-mismatch');
-  await expect(alert).toContainText("This image doesn't match the type its source declared.");
+  await expect(alert).toContainText("This image doesn't match the type its shop declared.");
   await expect(alert.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
   // The refused page box holds the typed state, never an <img>.
   await expect(alert.locator('img')).toHaveCount(0);

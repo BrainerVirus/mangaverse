@@ -593,7 +593,7 @@ it('derives related-title copy from the stable kind under Spanish copy', async (
     <MangaRelatedTitles kind="recommendations" items={[]} onOpenManga={noop} />,
   );
   expect(screen.getByRole('heading', { name: 'Recomendaciones' })).toBeVisible();
-  expect(screen.getByText('No hay recomendaciones de este proveedor.')).toBeVisible();
+  expect(screen.getByText('No hay recomendaciones de esta tienda.')).toBeVisible();
   rerender(<MangaRelatedTitles kind="related" error="Fallo del proveedor." onOpenManga={noop} />);
   expect(screen.getByRole('heading', { name: 'Títulos relacionados' })).toBeVisible();
   expect(screen.getByText('No se pudieron cargar los títulos relacionados')).toBeVisible();
@@ -658,7 +658,7 @@ it('renders the reader settings controls and shortcut actions from the Spanish c
   expect(screen.getByText('Modo de lectura')).toBeVisible();
   expect(
     screen.getByText(
-      'Automático usa la elección del título, la forma de las páginas, las etiquetas del proveedor y luego el valor global predeterminado.',
+      'Automático usa la elección del título, la forma de la página, las etiquetas de la tienda y luego el valor global.',
     ),
   ).toBeVisible();
   expect(screen.getByRole('combobox', { name: 'Modo de lectura' })).toHaveTextContent(
@@ -788,7 +788,7 @@ it('renders the storage downloads surface from the Spanish catalog', async () =>
   expect(screen.getByText('sí')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Reintentar descarga: Capítulo 2' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Quitar descarga: Capítulo 1' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Borrar caché de proveedores' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Vaciar caché de tiendas' })).toBeVisible();
   expect(screen.getByTestId('download-selection-notice')).toHaveTextContent(
     'Descargas fuera de tus idiomas de contenido',
   );

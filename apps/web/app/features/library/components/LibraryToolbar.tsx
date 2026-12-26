@@ -164,7 +164,7 @@ const SORT_OPTIONS: {
   },
   {
     value: 'provider:asc',
-    label: msg({ id: 'library.sort.provider', message: 'Provider · A–Z' }),
+    label: msg({ id: 'library.sort.provider', message: 'Shop · A–Z' }),
     key: 'provider',
     direction: 'asc',
   },
@@ -579,7 +579,7 @@ function FiltersSheet({
           {providers.length > 0 ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="library-filter-provider">
-                {t({ id: 'library.provider', message: 'Provider' })}
+                {t({ id: 'library.provider', message: 'Shop' })}
               </Label>
               <Select
                 value={activeProvider ?? ALL_OPTION}
@@ -592,15 +592,15 @@ function FiltersSheet({
                 <SelectTrigger
                   id="library-filter-provider"
                   className="w-full"
-                  aria-label={t({ id: 'library.filterByProvider', message: 'Filter by provider' })}
+                  aria-label={t({ id: 'library.filterByProvider', message: 'Filter by shop' })}
                 >
                   <SelectValue
-                    placeholder={t({ id: 'discover.allProviders', message: 'All providers' })}
+                    placeholder={t({ id: 'discover.allProviders', message: 'All shops' })}
                   />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={ALL_OPTION}>
-                    {t({ id: 'discover.allProviders', message: 'All providers' })}
+                    {t({ id: 'discover.allProviders', message: 'All shops' })}
                   </SelectItem>
                   {providers.map((providerId) => (
                     <SelectItem key={providerId} value={providerId}>

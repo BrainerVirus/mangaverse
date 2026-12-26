@@ -150,8 +150,8 @@ async function selectProvider(page: Page, name: string, provider: string): Promi
 
 async function migrateToTarget(page: Page): Promise<void> {
   await page.goto('/migration');
-  await selectProvider(page, 'Source provider', 'MangaDex');
-  await selectProvider(page, 'Target provider', 'Backup Target');
+  await selectProvider(page, 'Source shop', 'MangaDex');
+  await selectProvider(page, 'Target shop', 'Backup Target');
 
   // Wizard step 1 -> step 2; the candidate list only renders after Continue.
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -161,7 +161,7 @@ async function migrateToTarget(page: Page): Promise<void> {
 
   const candidate = page.locator('ul[aria-label="Migration candidates"] > li').first();
   await expect(candidate).toBeVisible({ timeout: 30_000 });
-  await candidate.getByLabel('Target provider manga id').fill('backup-target-remote');
+  await candidate.getByLabel('Target shop title ID').fill('backup-target-remote');
   await page.getByRole('button', { name: 'Preview migration' }).click();
   await expect(page.getByText('1 title(s) ready to migrate. 0 blocked.')).toBeVisible({
     timeout: 20_000,

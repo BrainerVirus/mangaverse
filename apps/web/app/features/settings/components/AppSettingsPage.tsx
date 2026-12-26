@@ -393,7 +393,7 @@ function LocalizedAppSettingsPage({
                   <p className="text-sm text-muted-foreground">
                     {t({
                       id: 'settings.contentLanguagesHelp',
-                      message: `Which chapter translations to show. A provider can override this, and a search filter applies only to that search.`,
+                      message: `Which chapter translations to show. A shop can override this, and a search filter applies only to that search.`,
                     })}
                   </p>
                 </DividedRow>
@@ -411,10 +411,10 @@ function LocalizedAppSettingsPage({
                 />
                 <SettingToggleRow
                   id="provider-errors"
-                  label={t({ id: 'settings.errors', message: `Show provider errors in search` })}
+                  label={t({ id: 'settings.errors', message: `Show shop errors in search` })}
                   description={t({
                     id: 'settings.errorsHelp',
-                    message: `Surface provider failures in search results instead of hiding them silently.`,
+                    message: `Surface shop failures in search results instead of hiding them silently.`,
                   })}
                   checked={settings.showProviderErrors}
                   onCheckedChange={(showProviderErrors) => commit({ showProviderErrors })}

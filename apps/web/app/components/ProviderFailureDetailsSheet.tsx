@@ -41,7 +41,7 @@ function LocalizedProviderFailureDetailsSheet() {
   const name = presentedDetails?.providerName ?? '';
   const description =
     presentedDetails === null
-      ? t({ id: 'providerFailure.sheet.generic', message: 'A provider call failed.' })
+      ? t({ id: 'providerFailure.sheet.generic', message: 'A shop request failed.' })
       : t({ id: 'providerFailure.sheet.description', message: `${name} could not be reached.` });
 
   return (
@@ -60,7 +60,7 @@ function LocalizedProviderFailureDetailsSheet() {
       <SheetContent side="right">
         <SheetHeader>
           <SheetTitle>
-            {t({ id: 'providerFailure.sheet.title', message: 'Provider unreachable' })}
+            {t({ id: 'providerFailure.sheet.title', message: 'Shop unreachable' })}
           </SheetTitle>
           <SheetDescription>{description}</SheetDescription>
         </SheetHeader>

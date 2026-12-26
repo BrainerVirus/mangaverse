@@ -174,7 +174,7 @@ describe('UpdateDigest digest branches', () => {
     );
 
     rerender(<UpdateDigest updates={updates({ status: 'idle', report: undefined })} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Check your providers for new chapters.');
+    expect(screen.getByRole('status')).toHaveTextContent('Check your shops for new chapters.');
   });
 
   it('summarizes finished reports with updated, failed, skipped and cancelled parts', () => {
@@ -326,7 +326,7 @@ describe('UpdateDigest digest branches', () => {
     expect(onOpenChapter).toHaveBeenCalledWith(toChapterId('c1'));
 
     const failures = screen.getByRole('list', { name: 'Update failures' });
-    expect(failures).toHaveTextContent('No provider source · Failed: rate limited');
+    expect(failures).toHaveTextContent('No shop linked · Failed: rate limited');
     expect(failures).toHaveTextContent('Prov Missing · Failed');
     expect(failures).toHaveTextContent('Provider A · Skipped');
     fireEvent.click(within(failures).getAllByRole('button', { name: 'Retry' })[0]!);
@@ -414,10 +414,10 @@ describe('UpdateDigest source health actions', () => {
     );
     const failures = screen.getByRole('list', { name: 'Update failures' });
     expect(
-      within(failures).queryByRole('button', { name: 'Choose another source for No Source Title' }),
+      within(failures).queryByRole('button', { name: 'Choose another shop for No Source Title' }),
     ).toBeNull();
     fireEvent.click(
-      within(failures).getByRole('button', { name: 'Choose another source for Broken Title' }),
+      within(failures).getByRole('button', { name: 'Choose another shop for Broken Title' }),
     );
     expect(onChooseAnotherSource).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -428,7 +428,7 @@ describe('UpdateDigest source health actions', () => {
       }),
     );
     fireEvent.click(
-      within(failures).getByRole('button', { name: 'Choose another source for Skipped Title' }),
+      within(failures).getByRole('button', { name: 'Choose another shop for Skipped Title' }),
     );
     expect(onChooseAnotherSource).toHaveBeenCalledTimes(2);
     fireEvent.click(within(failures).getAllByRole('button', { name: 'Retry' })[0]!);
@@ -460,11 +460,11 @@ describe('UpdateDigest source health actions', () => {
       />,
     );
     const button = screen.getByRole('button', {
-      name: 'Choose another source for Broken Title',
+      name: 'Choose another shop for Broken Title',
     });
     expect(button).toBeDisabled();
     const hint = screen.getByText(
-      'No other source is installed and on. Add one, then choose another source.',
+      'No other shop is installed and on. Add one in the store, then choose another shop.',
     );
     expect(button).toHaveAttribute('aria-describedby', hint.id);
     fireEvent.click(screen.getByRole('button', { name: 'Open the store' }));

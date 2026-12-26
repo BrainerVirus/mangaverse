@@ -171,7 +171,7 @@ describe('CachedPageImage recovery', () => {
     );
     const alert = container.querySelector('[role="alert"]');
     expect(alert?.getAttribute('data-page-failure')).toBe('mime-mismatch');
-    expect(alert?.textContent).toContain("This image doesn't match the type its source declared.");
+    expect(alert?.textContent).toContain("This image doesn't match the type its shop declared.");
     expect(container.querySelector('img')).toBeNull();
     expect([...container.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
       'Skip page',

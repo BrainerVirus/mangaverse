@@ -97,10 +97,8 @@ for (const themeName of ['light', 'dark'] as const) {
 
     // §7.3 — providers and chapters stay solid card surfaces, not glass.
     // (Providers now live on the Sources tab — proposal §3.5 tab supersedes the stacked card.)
-    await page.getByRole('tab', { name: 'Sources' }).click();
-    const providers = page
-      .getByRole('region', { name: 'Providers' })
-      .locator('[data-providers-panel]');
+    await page.getByRole('tab', { name: 'Shops' }).click();
+    const providers = page.getByRole('region', { name: 'Shops' }).locator('[data-providers-panel]');
     await expect(providers).toBeVisible();
     await expect(providers).toHaveCSS('background-color', theme.card);
     await expect(providers).toHaveCSS('backdrop-filter', 'none');
@@ -126,7 +124,7 @@ for (const themeName of ['light', 'dark'] as const) {
     );
     expect(contrast(titleColor, background)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(descriptionColor, background)).toBeGreaterThanOrEqual(4.5);
-    await page.getByRole('tab', { name: 'Sources' }).click();
+    await page.getByRole('tab', { name: 'Shops' }).click();
     const providerName = providers.getByText('MangaDex', { exact: true }).first();
     const panelTextColor = await providerName.evaluate(
       (element) => getComputedStyle(element).color,

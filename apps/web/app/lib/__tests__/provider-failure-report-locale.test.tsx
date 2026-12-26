@@ -73,7 +73,7 @@ it('Given English, Then the sheet copy is unchanged', async () => {
   render(<ProviderFailureDetailsSheet />);
   act(() => toast.action.onClick());
 
-  expect(await screen.findByRole('dialog', { name: 'Provider unreachable' })).toBeInTheDocument();
+  expect(await screen.findByRole('dialog', { name: 'Shop unreachable' })).toBeInTheDocument();
   expect(screen.getByText('Proveedor A could not be reached.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();

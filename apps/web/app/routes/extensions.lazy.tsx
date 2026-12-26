@@ -672,7 +672,7 @@ function useProviderEnabledToggle(
         surface: 'toast',
         message: t({
           id: 'extensions.error.updateProvider',
-          message: 'Could not update the provider.',
+          message: 'Could not update the shop.',
         }),
       },
     },

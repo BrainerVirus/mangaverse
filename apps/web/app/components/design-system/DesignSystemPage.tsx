@@ -389,10 +389,10 @@ function DockPickerCard() {
             name: t({
               id: 'discover.source',
               comment: 'Names the floating button that switches the source Discover shows.',
-              message: 'Source',
+              message: 'Shop',
             }),
-            search: t({ id: 'discover.searchSource', message: 'Search sources…' }),
-            empty: t({ id: 'discover.noSource', message: 'No source matches' }),
+            search: t({ id: 'discover.searchSource', message: 'Search shops…' }),
+            empty: t({ id: 'discover.noSource', message: 'No shop matches' }),
           }}
           action={{
             label: t({
@@ -611,13 +611,13 @@ function ComponentSection() {
               <AlertTitle>
                 {t({
                   id: 'ds.components.badges.providerUnavailable',
-                  message: 'Provider unavailable',
+                  message: 'Shop unavailable',
                 })}
               </AlertTitle>
               <AlertDescription>
                 {t({
                   id: 'ds.components.badges.providerUnavailableDescription',
-                  message: 'Try again when the source is reachable.',
+                  message: 'Try again when the shop is reachable.',
                 })}
               </AlertDescription>
             </Alert>

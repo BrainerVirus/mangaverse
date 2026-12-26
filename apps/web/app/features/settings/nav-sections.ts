@@ -84,7 +84,7 @@ export const SETTINGS_NAV_SECTIONS: readonly {
         label: sourcesPlaceName,
         value: msg({
           id: 'settings.nav.extensionsHint',
-          message: `Installed sources and provider settings`,
+          message: `Installed shops and shop settings`,
         }),
         to: '/extensions',
         icon: Store,
@@ -130,7 +130,7 @@ export const SETTINGS_NAV_SECTIONS: readonly {
       },
       {
         label: msg({ id: 'settings.nav.migration', message: `Migration` }),
-        value: msg({ id: 'settings.nav.migrationHint', message: `Move titles between providers` }),
+        value: msg({ id: 'settings.nav.migrationHint', message: `Move titles between shops` }),
         to: '/advanced/migration',
         icon: ArrowRightLeft,
       },

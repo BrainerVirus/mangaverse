@@ -55,7 +55,7 @@ describe('StoreLink', () => {
 
   it('explains a source the store does not have, and leads to the store', () => {
     open('https://elsewhere.example/recipe.json');
-    expect(screen.getByRole('heading', { name: 'This source is not in the store' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'This shop is not in the store' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Open the store' })).toBeVisible();
     expect(screen.queryByText(/goes to/)).toBeNull();
   });

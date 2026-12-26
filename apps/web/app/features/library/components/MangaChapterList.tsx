@@ -858,7 +858,7 @@ function chapterSummaryText(
     return i18n._(msg({ id: 'library.unreadCount', message: `${count} unread` }));
   }
   return chapterCount === 0
-    ? i18n._(msg({ id: 'chapters.emptySource', message: 'No chapters from this source yet.' }))
+    ? i18n._(msg({ id: 'chapters.emptySource', message: 'No chapters from this shop yet.' }))
     : i18n._(msg({ id: 'chapters.allRead', message: 'All chapters read.' }));
 }
 
@@ -902,7 +902,7 @@ function languageNoticeFor(input: {
       description: input.i18n._(
         msg({
           id: 'chapters.language.empty',
-          message: 'This source has no chapters in this language. Choose another one above.',
+          message: 'This shop has no chapters in this language. Choose another one above.',
         }),
       ),
     };
@@ -935,20 +935,20 @@ function languageNoticeFor(input: {
           msg({
             id: 'chapters.noMatch.sourceOffers',
             comment: 'Content language codes offered by the source.',
-            message: `This source offers: ${choices.join(', ')}.`,
+            message: `This shop offers: ${choices.join(', ')}.`,
           }),
         )
       : i18n._(
           msg({
             id: 'chapters.noMatch.noDeclaredLanguages',
-            message: 'This source does not declare any content languages.',
+            message: 'This shop does not declare any content languages.',
           }),
         ),
     i18n._(
       msg({
         id: 'chapters.noMatch.changeLanguages',
         message:
-          "Change the content languages in app settings or this source's settings to see chapters.",
+          "Change the content languages in app settings or this shop's settings to see chapters.",
       }),
     ),
   ]

@@ -185,7 +185,7 @@ function LanguageSection({
             onClick={() => setShowUnsaved(!showUnsaved)}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-control px-3 type-label text-stage-foreground outline-none hover:bg-stage-foreground/10 focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-inset"
           >
-            {t({ id: 'chapters.language.fromSource', message: 'Load from the source' })}
+            {t({ id: 'chapters.language.fromSource', message: 'Load from the shop' })}
             <ChevronDown aria-hidden className={cn('size-4', showUnsaved && 'rotate-180')} />
           </button>
         ) : null}

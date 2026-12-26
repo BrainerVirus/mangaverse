@@ -208,7 +208,7 @@ describe('MangaDetailPage', () => {
     // The hero carries the source as a plain line; the About tab carries the fact row.
     expect(screen.getByText('MangaDex')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'About' }));
-    const facts = screen.getByText('Source').closest('dl');
+    const facts = screen.getByText('Shop').closest('dl');
     expect(facts).not.toBeNull();
     expect(within(facts as HTMLElement).getByText('MangaDex')).toBeInTheDocument();
     expect(screen.queryByText('unknown')).toBeNull();
@@ -235,7 +235,7 @@ describe('MangaDetailPage', () => {
       />,
     );
 
-    expect(screen.queryByText('Source')).toBeNull();
+    expect(screen.queryByText('Shop')).toBeNull();
     expect(screen.queryByText('mangadex')).toBeNull();
   });
 
@@ -556,7 +556,7 @@ describe('MangaDetailPage', () => {
     const chaptersRegion = screen.getByRole('region', { name: 'Chapters' });
     expect(within(chaptersRegion).getAllByText('Chapter 1')).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Shops' }));
     fireEvent.click(screen.getByRole('button', { name: 'View chapters' }));
     expect(onSelectProvider).toHaveBeenCalledWith(toProviderMappingId(MAP_B));
 
@@ -622,7 +622,7 @@ describe('MangaDetailPage', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Shops' }));
     fireEvent.click(screen.getByRole('button', { name: 'View chapters' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Chapters' }));
     expect(screen.getByText('Beta chapter')).toBeInTheDocument();
@@ -815,7 +815,7 @@ describe('MangaDetailPage', () => {
     openDetailMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Migrate' }));
     openDetailMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Provider settings' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Shop settings' }));
     openDetailMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Reader settings' }));
 
@@ -841,9 +841,7 @@ describe('MangaDetailPage', () => {
     openDetailMenu();
     const migrate = screen.getByRole('menuitem', { name: 'Migrate' });
     expect(migrate).toHaveAttribute('aria-disabled', 'true');
-    expect(
-      screen.getByText('This title has no provider mapping to migrate from.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('This title has no shop linked to migrate from.')).toBeInTheDocument();
     fireEvent.click(migrate);
     expect(onOpenMigration).not.toHaveBeenCalled();
   });
@@ -1264,7 +1262,7 @@ function unmergePreview(): UnmergeMappingPreview {
 }
 
 function openDuplicates() {
-  fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Shops' }));
   fireEvent.click(screen.getByRole('button', { name: 'Possible duplicates' }));
 }
 
@@ -1421,8 +1419,8 @@ describe('MangaDetailPage identity merge', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
-    const providers = screen.getByRole('region', { name: 'Providers' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Shops' }));
+    const providers = screen.getByRole('region', { name: 'Shops' });
     const row = within(providers)
       .getByText(/remote-b/)
       .closest('li');
@@ -1438,7 +1436,7 @@ describe('MangaDetailPage identity merge', () => {
     ).toBeInTheDocument();
     expect(onUnmerge).not.toHaveBeenCalled();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Split source' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Split shop' }));
     await waitFor(() => expect(onUnmerge).toHaveBeenCalledWith(MAP_B));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
@@ -1469,8 +1467,8 @@ describe('MangaDetailPage identity merge', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
-    const providers = screen.getByRole('region', { name: 'Providers' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Shops' }));
+    const providers = screen.getByRole('region', { name: 'Shops' });
     const row = within(providers)
       .getByText(/remote-b/)
       .closest('li');
@@ -1482,7 +1480,7 @@ describe('MangaDetailPage identity merge', () => {
       'Could not build the split preview.',
     );
     expect(screen.queryByText(/INTERNAL_SECRET/)).toBeNull();
-    expect(within(dialog).getByRole('button', { name: 'Split source' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Split shop' })).toBeDisabled();
   });
 
   it('Given a merge is pending, Then every duplicate row action stays disabled', () => {
@@ -1644,8 +1642,8 @@ describe('MangaDetailPage identity merge', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
-    const providers = screen.getByRole('region', { name: 'Providers' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Shops' }));
+    const providers = screen.getByRole('region', { name: 'Shops' });
     const openSplit = () => {
       const row = within(providers)
         .getByText(/remote-b/)
@@ -1657,10 +1655,8 @@ describe('MangaDetailPage identity merge', () => {
     openSplit();
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByText(/Reading progress for the moved chapters/);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Split source' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Could not split the provider source.',
-    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Split shop' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not split the shop.');
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -1771,8 +1767,8 @@ describe('MangaDetailPage identity merge failure copy', () => {
         loadUnmergePreview={async () => unmergePreview()}
       />,
     );
-    fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
-    const row = within(screen.getByRole('region', { name: 'Providers' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Shops' }));
+    const row = within(screen.getByRole('region', { name: 'Shops' }))
       .getByText(/remote-b/)
       .closest('li');
     if (row === null) throw new Error('provider row missing');
@@ -1786,7 +1782,7 @@ describe('MangaDetailPage identity merge failure copy', () => {
     });
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByText(/Reading progress for the moved chapters/);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Split source' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Split shop' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'That source was already split.',
     );
@@ -1798,10 +1794,8 @@ describe('MangaDetailPage identity merge failure copy', () => {
     });
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByText(/Reading progress for the moved chapters/);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Split source' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Could not split the provider source.',
-    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Split shop' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not split the shop.');
     expect(dialog).not.toHaveTextContent('INTERNAL_SECRET');
   });
 

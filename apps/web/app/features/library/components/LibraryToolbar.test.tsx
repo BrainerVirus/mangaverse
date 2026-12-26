@@ -221,9 +221,9 @@ describe('LibraryToolbar', () => {
     await user.click(screen.getByRole('radio', { name: 'All statuses' }));
     expect(props.onFilterChange).toHaveBeenCalledWith({ providerIds: [toProviderId('prov-a')] });
 
-    const provider = screen.getByLabelText('Filter by provider');
+    const provider = screen.getByLabelText('Filter by shop');
     fireEvent.keyDown(provider, { key: 'ArrowDown' });
-    await user.click(screen.getByRole('option', { name: 'All providers' }));
+    await user.click(screen.getByRole('option', { name: 'All shops' }));
     expect(props.onFilterChange).toHaveBeenCalledWith({ statuses: ['reading'] });
   });
 
@@ -240,7 +240,7 @@ describe('LibraryToolbar', () => {
 
     fireEvent.keyDown(screen.getByRole('combobox', { name: 'Sort library' }), { key: 'ArrowDown' });
     expect(await screen.findByRole('option', { name: 'Last read · recent' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Provider · A–Z' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Shop · A–Z' })).toBeInTheDocument();
   });
 
   it('pins and confirms deletion from the manager dialog', async () => {
@@ -272,7 +272,7 @@ describe('LibraryToolbar', () => {
     });
 
     await openFilters(user);
-    fireEvent.keyDown(screen.getByLabelText('Filter by provider'), { key: 'ArrowDown' });
+    fireEvent.keyDown(screen.getByLabelText('Filter by shop'), { key: 'ArrowDown' });
     expect(screen.getByRole('option', { name: 'MangaDex' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'My Local Source' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'mangadex' })).toBeNull();

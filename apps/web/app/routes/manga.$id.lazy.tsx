@@ -511,7 +511,7 @@ function useMangaDetailRouteElement() {
     !hasLocalDetail && detailRefreshQuery.isError && !detailRefreshQuery.isFetching;
   const providerRequestFailed = t({
     id: 'detail.providerRequestFailed',
-    message: 'The provider request failed.',
+    message: 'The shop request failed.',
   });
   const loadRetry = detailLoadRetryProps({
     sourceError: sourceLoadError(
@@ -519,7 +519,7 @@ function useMangaDetailRouteElement() {
       detailRefreshQuery.error,
       t({
         id: 'detail.sourceLoadError',
-        message: 'This title could not be loaded from its source. Try again.',
+        message: 'This title could not be loaded from its shop. Try again.',
       }),
     ),
     retryLocal: () => (dbStatus === 'error' ? retryDb() : void localDetailQuery.refetch()),
@@ -650,7 +650,7 @@ function useMangaDetailRouteElement() {
 
   const providerMutation = useMutation({
     meta: saveFeedback(
-      t({ id: 'detail.sourceUpdateError', message: 'Could not update the source.' }),
+      t({ id: 'detail.sourceUpdateError', message: 'Could not update the shop.' }),
     ),
     mutationFn: (action: Parameters<typeof runProviderAction>[3]) =>
       runProviderAction(db, mangaId, data, action),

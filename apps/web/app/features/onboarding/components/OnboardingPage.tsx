@@ -630,7 +630,7 @@ function LanguagesStep({
           <p className="type-meta text-muted-foreground">
             {t({
               id: 'setup.matureContentHelp',
-              message: `Titles marked 18+ by their source. Off by default.`,
+              message: `Titles marked 18+ by their shop. Off by default.`,
             })}
           </p>
         </div>
@@ -664,22 +664,22 @@ function SourcesStep({
         id="onboarding-step-sources"
         step={5}
         headingRef={headingRef}
-        title={t({ id: 'setup.sourcesTitle', message: `Sources` })}
+        title={t({ id: 'setup.sourcesTitle', message: `Shops` })}
         lead={t({
           id: 'setup.sourcesLead',
-          message: `Sources are where titles come from. MangaVerse ships with one; Continue always works.`,
+          message: `Shops are where titles come from. MangaVerse ships with one; Continue always works.`,
         })}
       />
 
       {sources.length === 0 ? (
         <Alert>
           <AlertTitle>
-            {t({ id: 'setup.sourcesEmptyTitle', message: `No sources enabled yet` })}
+            {t({ id: 'setup.sourcesEmptyTitle', message: `No shops enabled yet` })}
           </AlertTitle>
           <AlertDescription>
             {t({
               id: 'setup.sourcesLater',
-              message: `You can still continue and add sources later.`,
+              message: `You can still continue and add shops later.`,
             })}
           </AlertDescription>
         </Alert>
@@ -727,7 +727,7 @@ function SourcesStep({
         <AlertDescription>
           {t({
             id: 'setup.storeBody',
-            message: `It is a street of shops, one for each source, sorted by language. You can visit it at the end.`,
+            message: `It is a street of shops sorted by language. You can visit it at the end.`,
           })}
         </AlertDescription>
       </Alert>
@@ -799,7 +799,7 @@ function VisitStoreButton({
       onClick={onVisit}
     >
       <Store aria-hidden="true" />
-      {t({ id: 'setup.visitStore', message: `Find more sources in the store` })}
+      {t({ id: 'setup.visitStore', message: `Find more shops in the store` })}
     </Button>
   );
 }
@@ -927,10 +927,10 @@ function ReadyStep({
         </DividedRow>
         <DividedRow as="div" layout="inline">
           <dt className="w-24 shrink-0 type-meta text-muted-foreground sm:w-28">
-            {t({ id: 'setup.step.sources', message: `Sources` })}
+            {t({ id: 'setup.step.sources', message: `Shops` })}
           </dt>
           <dd className="type-label min-w-0 flex-1 break-words text-foreground">{sourcesLabel}</dd>
-          {edit('sources', t({ id: 'setup.step.sources', message: `Sources` }))}
+          {edit('sources', t({ id: 'setup.step.sources', message: `Shops` }))}
         </DividedRow>
       </DividedList>
 

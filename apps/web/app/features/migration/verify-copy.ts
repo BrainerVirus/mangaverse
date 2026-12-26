@@ -46,7 +46,7 @@ function mappingLines(
       key: 'source-mapping-missing',
       status: 'error',
       text: i18n._(
-        msg({ id: 'migration.verify.sourceMissing', message: 'Source mapping is missing.' }),
+        msg({ id: 'migration.verify.sourceMissing', message: 'Source shop link is missing.' }),
       ),
     });
   }
@@ -97,7 +97,7 @@ function mappingLines(
         text: i18n._(
           msg({
             id: 'migration.verify.pointers.ok',
-            message: 'Default and active providers point to the target.',
+            message: 'Default and active shops point to the target.',
           }),
         ),
       });
@@ -109,7 +109,7 @@ function mappingLines(
           text: i18n._(
             msg({
               id: 'migration.verify.pointers.defaultMismatch',
-              message: 'The default provider does not point to the target.',
+              message: 'The default shop does not point to the target.',
             }),
           ),
         });
@@ -121,7 +121,7 @@ function mappingLines(
           text: i18n._(
             msg({
               id: 'migration.verify.pointers.activeMismatch',
-              message: 'The active provider does not point to the target.',
+              message: 'The active shop does not point to the target.',
             }),
           ),
         });
@@ -134,7 +134,7 @@ function mappingLines(
       text: i18n._(
         msg({
           id: 'migration.verify.rollback.pointers.ok',
-          message: 'Previous provider mappings are restored.',
+          message: 'Previous shop links are restored.',
         }),
       ),
     });
@@ -145,7 +145,7 @@ function mappingLines(
       text: i18n._(
         msg({
           id: 'migration.verify.rollback.pointers.mismatch',
-          message: 'Provider mappings were not restored to their previous state.',
+          message: 'Shop links were not restored to their previous state.',
         }),
       ),
     });
@@ -175,7 +175,7 @@ function chapterLines(
       text: i18n._(
         msg({
           id: 'migration.verify.chapters.lostSource',
-          message: `Source chapters are missing (found ${actual}, expected ${expected}).`,
+          message: `Original chapters are missing (found ${actual}, expected ${expected}).`,
         }),
       ),
     });
@@ -203,7 +203,7 @@ function chapterLines(
       text: i18n._(
         msg({
           id: 'migration.verify.chapters.ok',
-          message: `Source chapters kept: ${sourceCount}. Target chapters: ${targetCount}.`,
+          message: `Original chapters kept: ${sourceCount}. Target chapters: ${targetCount}.`,
         }),
       ),
     });
@@ -215,8 +215,7 @@ function chapterLines(
       text: i18n._(
         msg({
           id: 'migration.verify.chapters.targetEmpty',
-          message:
-            'Target has no chapters yet; they load from the new source when the title opens.',
+          message: 'Target has no chapters yet; they load from the new shop when the title opens.',
         }),
       ),
     });
@@ -287,7 +286,7 @@ function readLines(item: MigrationVerificationItem, i18n: I18n): VerificationLin
           text: i18n._(
             msg({
               id: 'migration.verify.read.preserved',
-              message: `Reading progress stays on the old source (Ch. ${index}, ${percent}%).`,
+              message: `Reading progress stays on the old shop (Ch. ${index}, ${percent}%).`,
             }),
           ),
         });
@@ -298,7 +297,7 @@ function readLines(item: MigrationVerificationItem, i18n: I18n): VerificationLin
           text: i18n._(
             msg({
               id: 'migration.verify.read.preservedGeneric',
-              message: 'Reading progress stays on the old source.',
+              message: 'Reading progress stays on the old shop.',
             }),
           ),
         });
@@ -338,7 +337,7 @@ function readLines(item: MigrationVerificationItem, i18n: I18n): VerificationLin
           text: i18n._(
             msg({
               id: 'migration.verify.read.observed',
-              message: `${count} reading progress record(s) stay on the old source; progress is not copied to the target.`,
+              message: `${count} reading progress record(s) stay on the old shop; progress is not copied to the target.`,
             }),
           ),
         });
@@ -349,7 +348,7 @@ function readLines(item: MigrationVerificationItem, i18n: I18n): VerificationLin
           text: i18n._(
             msg({
               id: 'migration.verify.read.none',
-              message: 'No reading progress to compare; existing progress stays on the old source.',
+              message: 'No reading progress to compare; existing progress stays on the old shop.',
             }),
           ),
         });
@@ -397,7 +396,7 @@ function downloadLines(item: MigrationVerificationItem, i18n: I18n): Verificatio
           text: i18n._(
             msg({
               id: 'migration.verify.downloads.retained',
-              message: `Downloads kept on the old source: ${count} (${offline} offline).`,
+              message: `Downloads kept on the old shop: ${count} (${offline} offline).`,
             }),
           ),
         });
@@ -408,7 +407,7 @@ function downloadLines(item: MigrationVerificationItem, i18n: I18n): Verificatio
           text: i18n._(
             msg({
               id: 'migration.verify.downloads.none',
-              message: 'No downloads on the old source; nothing to retain.',
+              message: 'No downloads on the old shop; nothing to retain.',
             }),
           ),
         });
@@ -423,7 +422,7 @@ function downloadLines(item: MigrationVerificationItem, i18n: I18n): Verificatio
         text: i18n._(
           msg({
             id: 'migration.verify.downloads.changed',
-            message: `Downloads on the old source changed since preflight (now ${actual}, expected ${expected}).`,
+            message: `Downloads on the old shop changed since preflight (now ${actual}, expected ${expected}).`,
           }),
         ),
       });
@@ -438,7 +437,7 @@ function downloadLines(item: MigrationVerificationItem, i18n: I18n): Verificatio
         text: i18n._(
           msg({
             id: 'migration.verify.downloads.lost',
-            message: `Downloads on the old source are missing (found ${actual}, expected ${expected}).`,
+            message: `Downloads on the old shop are missing (found ${actual}, expected ${expected}).`,
           }),
         ),
       });
@@ -451,7 +450,7 @@ function downloadLines(item: MigrationVerificationItem, i18n: I18n): Verificatio
         text: i18n._(
           msg({
             id: 'migration.verify.downloads.none',
-            message: 'No downloads on the old source; nothing to retain.',
+            message: 'No downloads on the old shop; nothing to retain.',
           }),
         ),
       });

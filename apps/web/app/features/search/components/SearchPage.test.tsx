@@ -113,7 +113,7 @@ describe('SearchPage', () => {
 
     expect(screen.getByRole('region', { name: 'Search results' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
-    expect(pageStatus()).toHaveTextContent('Searching providers…');
+    expect(pageStatus()).toHaveTextContent('Searching shops…');
     expect(screen.queryByText('No matches for “berserk”')).toBeNull();
   });
 
@@ -131,7 +131,7 @@ describe('SearchPage', () => {
     );
 
     expect(screen.queryByText('No matches for “berserk”')).toBeNull();
-    expect(pageStatus()).toHaveTextContent('Searching providers…');
+    expect(pageStatus()).toHaveTextContent('Searching shops…');
 
     rerender(
       <SearchPage
@@ -205,7 +205,7 @@ describe('SearchPage', () => {
       />,
     );
 
-    expect(screen.getByText('Provider search unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Shop search unavailable')).toBeInTheDocument();
     expect(screen.queryByText('No matches for “berserk”')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -244,7 +244,7 @@ describe('SearchPage', () => {
     );
 
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Provider search unavailable');
+    expect(alert).toHaveTextContent('Shop search unavailable');
     expect(alert).toHaveTextContent('The source had a problem.');
     expect(alert).not.toHaveTextContent('503');
     expect(alert).not.toHaveTextContent('http');
@@ -309,7 +309,7 @@ describe('SearchPage', () => {
     );
 
     expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
-    expect(pageStatus()).toHaveTextContent('Provider search unavailable');
+    expect(pageStatus()).toHaveTextContent('Shop search unavailable');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(screen.queryByText('Could not load search')).toBeNull();
     expect(screen.queryByText('No matches for “berserk”')).toBeNull();
@@ -336,7 +336,7 @@ describe('SearchPage', () => {
     );
 
     expect(pageStatuses()).toEqual([]);
-    expect(screen.queryByText('Provider search unavailable')).toBeNull();
+    expect(screen.queryByText('Shop search unavailable')).toBeNull();
     expect(screen.getByRole('button', { name: 'berserk' })).toBeInTheDocument();
   });
 
@@ -369,7 +369,7 @@ describe('SearchPage', () => {
     );
 
     expect(screen.queryByText('No matches for “berserk”')).toBeNull();
-    expect(screen.getByText('Provider search unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Shop search unavailable')).toBeInTheDocument();
   });
 
   it('keeps the local load error ahead of any provider state', () => {
@@ -387,7 +387,7 @@ describe('SearchPage', () => {
     );
 
     expect(screen.getByText('Could not load search')).toBeInTheDocument();
-    expect(screen.queryByText('Provider search unavailable')).toBeNull();
+    expect(screen.queryByText('Shop search unavailable')).toBeNull();
     expect(pageStatuses()).toEqual([]);
   });
 
@@ -406,7 +406,7 @@ describe('SearchPage', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'All providers' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All shops' }));
 
     expect(onViewStateChange).toHaveBeenCalledTimes(1);
     expect(onViewStateChange.mock.calls[0]?.[0].filters?.providerId).toBeUndefined();
@@ -552,9 +552,7 @@ describe('SearchPage', () => {
       // The approved concept pills the search field, like the Library toolbar.
       expect(input).toHaveClass('rounded-badge');
       expect(input).toHaveFocus();
-      expect(
-        screen.getByText('Search your library and your enabled providers.'),
-      ).toBeInTheDocument();
+      expect(screen.getByText('Search your library and your enabled shops.')).toBeInTheDocument();
     });
 
     it('does not autofocus the search field on a touch pointer', () => {
@@ -621,7 +619,7 @@ describe('SearchPage', () => {
 
       expect(screen.getByRole('button', { name: 'Save search' })).toBeDisabled();
       expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
-      expect(screen.queryByText('Search your library and your enabled providers.')).toBeNull();
+      expect(screen.queryByText('Search your library and your enabled shops.')).toBeNull();
       // The field stands alone: no glass bar shares its row.
       expect(screen.getByTestId('search-bar')).not.toHaveAttribute('data-glass-tier');
 
@@ -749,13 +747,13 @@ describe('SearchPage searching and session surfaces', () => {
     );
 
     expect(screen.getByTestId('provider-sign-in-prompt')).toHaveTextContent(
-      'Sign in to browse providers',
+      'Sign in to browse shops',
     );
-    expect(screen.queryByText('Provider search unavailable')).toBeNull();
+    expect(screen.queryByText('Shop search unavailable')).toBeNull();
     expect(screen.queryByText(/network is blocking/i)).toBeNull();
     expect(screen.queryByText(/0 results/)).toBeNull();
     // Provider surfaces are replaced; the library search that needs no account stays.
-    expect(screen.queryByRole('region', { name: 'Providers' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Shops' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Search results' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -806,7 +804,7 @@ describe('SearchPage searching and session surfaces', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Remove provider filter Provider A' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove shop filter Provider A' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Remove language filter English' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Remove included tag action' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Remove excluded tag drama' })).toBeVisible();
@@ -928,8 +926,8 @@ describe('SearchPage searching and session surfaces', () => {
       />,
     );
 
-    expect(pageStatus()).toHaveTextContent('2 of 3 sources answered · Provider C failed');
-    expect(pageStatus()).toHaveTextContent('Provider search unavailable');
+    expect(pageStatus()).toHaveTextContent('2 of 3 shops answered · Provider C failed');
+    expect(pageStatus()).toHaveTextContent('Shop search unavailable');
   });
 
   it('Given sources still answering, Then the pending line carries the tally', () => {
@@ -949,7 +947,7 @@ describe('SearchPage searching and session surfaces', () => {
       />,
     );
 
-    expect(pageStatus()).toHaveTextContent('Searching providers…');
+    expect(pageStatus()).toHaveTextContent('Searching shops…');
     expect(screen.getByText('1 of 3 sources answered')).toBeInTheDocument();
   });
 
@@ -1009,7 +1007,7 @@ describe('SearchPage searching and session surfaces', () => {
     );
 
     // The empty state fades in (autoAlpha), so its button is only role-visible once it settles.
-    await user.click(await screen.findByRole('button', { name: 'Search all sources' }));
+    await user.click(await screen.findByRole('button', { name: 'Search all shops' }));
 
     expect(onViewStateChange).toHaveBeenLastCalledWith({
       query: 'berserk',
@@ -1095,8 +1093,8 @@ describe('SearchPage searching and session surfaces', () => {
       />,
     );
 
-    expect(screen.getByText('Searching providers…')).toBeInTheDocument();
-    expect(screen.queryByText('Provider search unavailable')).toBeNull();
+    expect(screen.getByText('Searching shops…')).toBeInTheDocument();
+    expect(screen.queryByText('Shop search unavailable')).toBeNull();
     expect(screen.queryByText(/0 results/)).toBeNull();
   });
 });
@@ -1348,7 +1346,7 @@ describe('SearchPage branch coverage', () => {
       />,
     );
     const output = pageStatuses()[0]!;
-    expect(output).toHaveTextContent('Provider search unavailable');
+    expect(output).toHaveTextContent('Shop search unavailable');
     expect(onRetryProvider).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Retry Provider B' }));
     expect(onRetryProvider).toHaveBeenCalledWith('prov-b');
@@ -1588,9 +1586,9 @@ describe('SearchPage branch coverage', () => {
       />,
     );
     expect(
-      screen.getByText('Check the spelling, or widen the search to every source.'),
+      screen.getByText('Check the spelling, or widen the search to every shop.'),
     ).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Search all sources' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Search all shops' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Clear search' })).toBeVisible();
   });
 });

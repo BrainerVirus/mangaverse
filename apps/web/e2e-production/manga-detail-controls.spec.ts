@@ -34,8 +34,8 @@ for (const width of [390, 1440]) {
     expect(mockMangaDex.count).toBeGreaterThan(0);
 
     // Providers: one attached mapping is both the default and the current view.
-    await page.getByRole('tab', { name: 'Sources' }).click();
-    const providers = page.getByRole('region', { name: 'Providers' });
+    await page.getByRole('tab', { name: 'Shops' }).click();
+    const providers = page.getByRole('region', { name: 'Shops' });
     await expect(providers.getByText('MangaDex', { exact: true })).toBeVisible();
     await expect(providers.getByText('Default', { exact: true })).toBeVisible();
     await expect(providers.getByText('Viewing', { exact: true })).toBeVisible();
@@ -129,7 +129,7 @@ for (const width of [390, 1440]) {
     );
     await openDetailMenu(page);
     await overflowAction(page, 'Change cover').click();
-    await page.getByRole('button', { name: 'Reset to provider cover' }).click();
+    await page.getByRole('button', { name: 'Reset to shop cover' }).click();
     await openDetailMenu(page);
     await expect(overflowAction(page, 'Custom cover')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -141,7 +141,7 @@ for (const width of [390, 1440]) {
     const migrationUrl = new URL(page.url());
     expect(migrationUrl.searchParams.get('ids')).toBe(JSON.stringify([MANGADEX_APP_MANGA_ID]));
     expect(migrationUrl.searchParams.get('source')).toBe('mangadex');
-    await expect(page.getByLabel('Source provider')).toContainText(/MangaDex/i);
+    await expect(page.getByLabel('Source shop')).toContainText(/MangaDex/i);
     // The hand-off binds this title. Candidates only render on the Titles step
     // after Continue, so the source step's selection summary is the proof here.
     await expect(page.getByText('1 selected title')).toBeVisible();

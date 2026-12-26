@@ -243,7 +243,7 @@ describe('/advanced route', () => {
     expect(screen.getByRole('region', { name: 'Avanzado' })).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Herramientas para personalizar temas, diagnosticar problemas y mover títulos entre proveedores.',
+        'Herramientas para personalizar temas, solucionar problemas y mover títulos entre tiendas.',
       ),
     ).toBeInTheDocument();
     expect(mocks.captured.advancedRows.some((row) => row.startsWith('Editor de temas:'))).toBe(

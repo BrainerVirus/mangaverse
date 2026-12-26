@@ -944,7 +944,7 @@ function MangaFactRows({
         <DesignFact term={t({ id: 'detail.fact.artist', message: 'Artist' })}>{artists}</DesignFact>
       ) : null}
       {sourceName !== undefined ? (
-        <DesignFact term={t({ id: 'detail.fact.source', message: 'Source' })}>
+        <DesignFact term={t({ id: 'detail.fact.source', message: 'Shop' })}>
           {sourceName}
         </DesignFact>
       ) : null}
@@ -1471,7 +1471,7 @@ function DetailTabs({
           </TabsTrigger>
           <TabsTrigger value="about">{t({ id: 'detail.tab.about', message: 'About' })}</TabsTrigger>
           <TabsTrigger value="sources">
-            {t({ id: 'detail.tab.sources', message: 'Sources' })}
+            {t({ id: 'detail.tab.sources', message: 'Shops' })}
           </TabsTrigger>
           <TabsTrigger value="related">
             {t({ id: 'detail.tab.related', message: 'Related' })}
@@ -1801,7 +1801,7 @@ function buildDetailMenuItems(
   if (view.activeMapping !== undefined && props.onOpenProviderSettings !== undefined) {
     items.push({
       value: 'provider-settings',
-      label: i18n._(msg({ id: 'detail.menu.providerSettings', message: 'Provider settings' })),
+      label: i18n._(msg({ id: 'detail.menu.providerSettings', message: 'Shop settings' })),
       icon: <Settings className="size-4" />,
     });
   }
@@ -2024,7 +2024,7 @@ function DetailPrimaryActions({
         <p className="sr-only">
           {t({
             id: 'detail.migrationUnavailable',
-            message: 'This title has no provider mapping to migrate from.',
+            message: 'This title has no shop linked to migrate from.',
           })}
         </p>
       ) : null}
