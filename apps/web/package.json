@@ -3,6 +3,13 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./app/client.tsx",
+    "./app/lib/ui-agent.ts",
+    "./app/lib/zod-jitless.ts",
+    "./app/lib/recipe-worker/engine-worker.ts"
+  ],
   "exports": {
     "./router": "./app/router.tsx",
     "./package.json": "./package.json"

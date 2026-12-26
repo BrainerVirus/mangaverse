@@ -426,6 +426,7 @@ describe('recipe runtime host', () => {
       onEvent: (event) => events.push(event),
     });
     await host.runtimeFor(await installation()).run('search', { query: 'one' });
+    await Promise.resolve();
     expect(events.map(({ kind }) => kind)).toEqual(['request', 'result']);
     const [request, result] = events;
     expect(request).toMatchObject({
@@ -444,6 +445,118 @@ describe('recipe runtime host', () => {
     host.dispose();
   });
 
+  it('detaches and truncates large response previews without corrupting short previews', async () => {
+    const events: RecipeRunEvent[] = [];
+    const prefix = '{"data":[{"id":"m1","title":"T"}],"pad":"';
+    const filler = 'a'.repeat(4095 - prefix.length);
+    const largeBody = `${prefix}${filler}\u{1F600}${'z'.repeat(8_000)}"}`;
+    const host = hostFor(() => loopbackWorker(), {
+      fetchFor: () => async () => new Response(largeBody, { status: 200 }),
+      onEvent: (event) => events.push(event),
+    });
+    await host.runtimeFor(await installation()).run('search', { query: 'large' });
+    await Promise.resolve();
+    const largeRequest = events.find((event) => event.kind === 'request');
+    expect(largeRequest?.bodyPreview).toHaveLength(4096);
+    // UTF-8 round-trip detachment replaces the lone high surrogate split across the 4096 boundary.
+    expect(largeRequest?.bodyPreview).toBe(`${prefix}${filler}\uFFFD`);
+    host.dispose();
+
+    const shortEvents: RecipeRunEvent[] = [];
+    const shortHost = hostFor(() => loopbackWorker(), {
+      fetchFor: () => async () => new Response(SEARCH_BODY, { status: 200 }),
+      onEvent: (event) => shortEvents.push(event),
+    });
+    await shortHost.runtimeFor(await installation()).run('search', { query: 'short' });
+    await Promise.resolve();
+    expect(shortEvents.find((event) => event.kind === 'request')?.bodyPreview).toBe(SEARCH_BODY);
+    shortHost.dispose();
+  });
+
+  it('still completes and returns the result when an onEvent observer throws', async () => {
+    const seen: RecipeRunEvent['kind'][] = [];
+    const host = hostFor(() => loopbackWorker(), {
+      onEvent: (event) => {
+        seen.push(event.kind);
+        throw new Error(`observer failed on ${event.kind}`);
+      },
+    });
+    const result = await host.runtimeFor(await installation()).run('search', { query: 'boom' });
+    await Promise.resolve();
+    expect(result).toMatchObject({ ok: true, value: { items: [{ providerMangaId: 'm1' }] } });
+    expect(seen).toEqual(['request', 'result']);
+    host.dispose();
+  });
+
+  it('keeps an in-flight request log entry intact when a duplicate request id arrives', async () => {
+    const events: RecipeRunEvent[] = [];
+    let releaseFirst: ((response: Response) => void) | undefined;
+    let sendDuplicate: (() => void) | undefined;
+    let duplicateError: RecipeRpcSafeError | undefined;
+    const worker = scriptedWorker((message, post) => {
+      respondLoaded(message, post);
+      if (message.kind === 'run') {
+        const jobFields = fieldsOf(message);
+        sendDuplicate = () =>
+          post(
+            createRecipeRpcJobMessage('request', jobFields, {
+              requestId: 'req-dup',
+              url: 'https://api.example.com/search?q=second',
+              method: 'GET',
+              timeoutMs: 1_000,
+            }),
+          );
+        post(
+          createRecipeRpcJobMessage('request', jobFields, {
+            requestId: 'req-dup',
+            url: 'https://api.example.com/search?q=first',
+            method: 'GET',
+            timeoutMs: 1_000,
+          }),
+        );
+      }
+      if (message.kind === 'response') {
+        if (!message.payload.outcome.ok) {
+          duplicateError = message.payload.outcome.error;
+          releaseFirst?.(new Response(SEARCH_BODY, { status: 200 }));
+        } else {
+          respondResult(message, post, { ok: true, value: { items: [], hasMore: false } });
+        }
+      }
+    });
+    const host = hostFor(() => worker.transport, {
+      fetchFor: (_providerId, onFinalUrl) =>
+        (async (input: RequestInfo | URL) => {
+          onFinalUrl(String(input));
+          return new Promise<Response>((resolve) => {
+            releaseFirst = resolve;
+            sendDuplicate?.();
+          });
+        }) as RecipeProviderFetch,
+      onEvent: (event) => events.push(event),
+    });
+    const result = await host.runtimeFor(await installation()).run('search', { query: 'first' });
+    await Promise.resolve();
+    expect(result.ok).toBe(true);
+    expect(duplicateError?.code).toBe(RECIPE_ERROR_CODES.rpcProtocol);
+    const requestEvents = events.filter((event) => event.kind === 'request');
+    expect(requestEvents).toMatchObject([
+      {
+        kind: 'request',
+        url: 'https://api.example.com/search?q=second',
+        errorCode: RECIPE_ERROR_CODES.rpcProtocol,
+      },
+      {
+        kind: 'request',
+        url: 'https://api.example.com/search?q=first',
+        status: 200,
+        bytes: SEARCH_BODY.length,
+        bodyPreview: SEARCH_BODY,
+      },
+    ]);
+    host.dispose();
+  });
+
   it('tells an observer what failed: the answer, the field, or a request without an answer', async () => {
     const run = async (answer: () => Promise<Response>, jobTimeoutMs?: number) => {
       const events: RecipeRunEvent[] = [];
@@ -453,6 +566,7 @@ describe('recipe runtime host', () => {
         ...(jobTimeoutMs === undefined ? {} : { jobTimeoutMs }),
       });
       await host.runtimeFor(await installation()).run('search', { query: '' });
+      await Promise.resolve();
       host.dispose();
       return events;
     };

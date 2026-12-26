@@ -11,7 +11,6 @@ import {
   switchToSpanish,
   test,
   waitForPingQuiet,
-  throughViewSheet,
 } from './helpers.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
@@ -165,7 +164,7 @@ test.describe('phone reader', () => {
     const opener = toolbar(page).getByRole('button', { name: 'Capítulos e idioma' });
     await opener.click();
     const sheet = page.getByRole('dialog', { name: 'Capítulos e idioma' });
-    const chapters = sheet.getByRole('list', { name: 'Capítulos' }).getByRole('button');
+    const chapters = sheet.getByRole('listbox', { name: 'Capítulos' }).getByRole('option');
     await expect(chapters).toHaveCount(7);
     await expect(sheet.locator('[aria-current="true"]')).toContainText('ES 1');
     // The saved languages leave room for the chapters; the source's others are one tap away.
@@ -186,7 +185,10 @@ test.describe('phone reader', () => {
     await expect(opener).toBeFocused();
 
     await opener.click();
-    await chapters.filter({ hasText: 'EN 2' }).click();
+    const enTwo = chapters.filter({ hasText: 'EN 2' });
+    await enTwo.click();
+    await expect(enTwo).toHaveAttribute('aria-selected', 'true');
+    await sheet.getByRole('button', { name: /Abrir .*EN 2/ }).click();
     await expect(page).toHaveURL(/en-chapter-2/);
     await expect(count(page)).toHaveText('1 / 37', { timeout: 30_000 });
     if (!(await toolbar(page).isVisible())) await tap(page, 0.5, 0.45);
@@ -340,7 +342,7 @@ test.describe('phone reader', () => {
     });
   }
 
-  test('Given the reader settings, When the strip is chosen or the zones asked for, Then the hint explains that layout', async ({
+  test('Given the reader settings, When the strip is chosen, Then the hint explains that layout', async ({
     page,
     quickOnboarding,
     mockMangaDex,
@@ -352,19 +354,6 @@ test.describe('phone reader', () => {
 
     const settings = toolbar(page).getByRole('button', { name: 'Ajustes', exact: true });
     await settings.click();
-    const view = page.getByRole('dialog', { name: 'Vista' });
-    await expect(view).toHaveCSS('opacity', '1');
-    await page.screenshot({ path: testInfo.outputPath('vista.png') });
-    await view.getByRole('button', { name: 'Mostrar zonas de toque' }).click();
-    await expect(view).toHaveCount(0);
-    await expect(toolbar(page)).toHaveCount(0);
-    await expect(hint(page).locator('[data-hint-action="toggleChrome"]')).toHaveText('Controles');
-    // It leaves on its own.
-    await expect(hint(page)).toHaveCount(0, { timeout: 6_000 });
-
-    await tap(page, 0.5, 0.45);
-    await settings.click();
-    await throughViewSheet(page);
     const sheet = page.getByRole('dialog', { name: 'Ajustes del lector' });
     await sheet
       .getByRole('radio', { name: /vertical|tira|webtoon/i })

@@ -10,16 +10,18 @@ import {
   type AppResult,
 } from '@app/shared';
 import {
-  BACKGROUND_PROCEDURES,
   DATA_HOST_ERROR,
   configureSyncService,
-  createSerialQueue,
-  PROCEDURES,
   openPersistentDatabase,
-  stayInQueue,
-  type OffQueue,
   type PersistentDatabase,
 } from '@app/db/browser';
+import {
+  BACKGROUND_PROCEDURES,
+  PROCEDURES,
+  createSerialQueue,
+  stayInQueue,
+  type OffQueue,
+} from '@app/db/browser/worker';
 import { loadBundledMigrations, loadSqlJs } from '../local-db-bootstrap.js';
 import { createReplyDeduper } from './dedup.js';
 import { browserAuthStore } from './auth-store.js';

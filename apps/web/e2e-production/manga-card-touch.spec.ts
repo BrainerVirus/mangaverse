@@ -37,7 +37,11 @@ async function openResults(
     const data = Array.from({ length: 20 }, (_, index) => ({
       ...base,
       id: `dc332d04-d3b0-413c-a767-70f5e451b1${String(index).padStart(2, '0')}`,
-      attributes: { ...base.attributes, title: { en: titleOf(index) } },
+      attributes: {
+        ...base.attributes,
+        title: { en: titleOf(index) },
+        description: { en: `Synopsis for ${titleOf(index)}.` },
+      },
     }));
     return route.fulfill({
       status: 200,
@@ -153,6 +157,11 @@ test('Given a cover, When it is held, Then the peek sheet opens; When the finger
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page).toHaveURL(/\/search/);
 
+  const firstBox = await settledBox(cards.first());
+  // Phone browse grids use 8px outer margins to match their 8px cover gap (F8).
+  expect(firstBox.x).toBeGreaterThanOrEqual(7);
+  expect(firstBox.x).toBeLessThanOrEqual(9);
+
   const hold = await finger(page, cards.nth(4));
   await hold('touchStart');
   await page.waitForTimeout(700);
@@ -163,6 +172,7 @@ test('Given a cover, When it is held, Then the peek sheet opens; When the finger
   // Lifting the finger neither closed the sheet nor opened the title behind it.
   await expect(sheet).toBeVisible();
   await expect(page).toHaveURL(/\/search/);
+  await expect(sheet).toContainText('Synopsis for Poster 5.');
   await expect(sheet.locator('[data-slot="action-menu-tile"]')).toHaveCount(4);
   await sheet.getByRole('button', { name: 'Add to library' }).tap();
   await expect(sheet).toHaveCount(0);

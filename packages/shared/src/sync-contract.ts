@@ -161,7 +161,9 @@ export interface SyncDeleteResult {
 /**
  * The encrypted store (#764). Bytes travel as standard base64. `key_no` counts the account's
  * keys from 1 and is never reused; a call that names another key than the current one fails
- * with `SG004`, a wrong write proof with `SG005`. All SQLSTATEs: `supabase/README.md`.
+ * with `SG004`, a wrong write proof with `SG005`, and a push that would grow the account
+ * past its encrypted storage byte limit with `SG009` (`details` carries the limit in bytes).
+ * All SQLSTATEs: `supabase/README.md`.
  */
 export interface SealedRowWire {
   readonly tag: string;

@@ -8,12 +8,21 @@ export { ReaderChapterPicker } from './components/ReaderChapterPicker.js';
 export { readerTapHintMemory } from './tap-hint-memory.js';
 export { LocalizedReaderScreen } from './components/LocalizedReaderScreen.js';
 
-export function createReaderDataPorts(db: LocalDataHandle): {
+export interface ReaderDataPortsOptions {
+  /** Checked on every checkpoint so toggling Incognito mid-chapter takes effect immediately. */
+  readonly isIncognito?: () => boolean;
+}
+
+export function createReaderDataPorts(
+  db: LocalDataHandle,
+  options?: ReaderDataPortsOptions,
+): {
   readonly pageSource: PageSource;
   readonly progressStore: ProgressStore;
 } {
   return {
     pageSource: (chapterId) => fetchReaderPage(db, chapterId),
-    progressStore: (event) => persistReaderProgress(db, event),
+    progressStore: (event) =>
+      persistReaderProgress(db, event, { incognito: options?.isIncognito?.() === true }),
   };
 }

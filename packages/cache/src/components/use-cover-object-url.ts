@@ -270,8 +270,15 @@ export function useCoverObjectUrl({
         dispatch({ type: 'failed', failure });
         if (mayRecover(failure)) {
           stopWaiting ??= waitForCoverRecovery({ remoteUrl, retryAfterMs, retry: load });
+        } else {
+          stopWaiting?.();
+          stopWaiting = undefined;
         }
-        return { answered: isImageFormatFailureCode(failure.code), retryAfterMs };
+        return {
+          answered: isImageFormatFailureCode(failure.code),
+          ...(failure.code === 'storage-full' ? { giveUp: true } : {}),
+          retryAfterMs,
+        };
       }
 
       dispatch({ type: 'resolved', src, arrived: true });

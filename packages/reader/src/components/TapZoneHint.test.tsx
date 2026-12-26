@@ -216,37 +216,6 @@ describe('the first-open tap hint', () => {
     expect(hint()).toBeNull();
   });
 
-  it('Given the settings sheet, When the tap zones are asked for, Then the sheet and the chrome make way for them', () => {
-    motion.reduced = true;
-    const onToggleChrome = vi.fn<() => void>();
-    render(screenFor({}, { chromeVisible: true, onToggleChrome }));
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Show tap zones' }));
-    expect(onToggleChrome).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('dialog', { name: 'Reader settings' })).toBeNull();
-    expect(hint()).toBeInTheDocument();
-  });
-
-  it('Given a page zoomed by a double tap, When the tap zones are asked for, Then the zoom resets and the zones work', () => {
-    motion.reduced = true;
-    render(screenFor({}, { chromeVisible: true }));
-    tap(400, 300);
-    tap(400, 300);
-    const layer = screen.getByTestId('reader-zoom-layer');
-    expect(layer.style.transform).not.toContain('scale(1)');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Show tap zones' }));
-    expect(layer.style.transform).toContain('scale(1)');
-    expect(hint()).toHaveTextContent('Next');
-    act(() => void vi.advanceTimersByTime(1000));
-    tap(780, 300);
-    expect(screen.getByRole('slider', { name: 'Page slider' })).toHaveAttribute(
-      'aria-valuenow',
-      '2',
-    );
-  });
-
   it('Given a zoomed page, Then no zone is drawn that a tap would not use', () => {
     const input = sessionInput({ readingMode: 'ltr' }, STAGES[0]);
     render(

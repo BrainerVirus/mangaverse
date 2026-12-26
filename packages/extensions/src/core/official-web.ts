@@ -18,6 +18,7 @@ const releases = [
     digest: 'e1324b1408e745cbafbd61e646ca3bb50bca95381cc03af809dd211e79852e35',
     signature:
       'RTJ71qZoi8SF0_Eyy2v3IG1zK0otjVpYsNJVrnmPfYBtifpdpPPwxQDk9Sab3l_XP2GOOkNs3KDEOV8WZHjoAw',
+    gatewayVersion: '1.0.0',
     plan: 'c1efd46b6559fa6af09298cb4211bb1247a2060406c0b0f0898e02669f2b897c',
   },
   {
@@ -29,6 +30,7 @@ const releases = [
     digest: '8b913e20d72f9c66896236fe692c8e831f19e5c6eae7ba3e4f9d5a49005e4a40',
     signature:
       '3pEsyhQCRpL0hwnP-MFC_NDvFuKVyk58J5iz-OqIabSUzgfMqAXacXQ6U6RAiIPbEnXRTWAqwqo-_mS1XV95DQ',
+    gatewayVersion: '1.0.0',
     plan: 'cdfb2d8c9546bf0800b42abfcea5388090601db777ae4a6d548e8051ee7ec3fc',
   },
   {
@@ -40,6 +42,7 @@ const releases = [
     digest: 'ec57fbedbc41bb89dde4502ab09e70e6bea4ed42bde81801f3aa33f184ff3b8d',
     signature:
       'HU_rAERMgu1efdNYtODm7ZlT2FQRZ60ysbURPtvTMAQgZ69FVSMeN9ukV10kStDNb9df1Nwkhe3-Db0nyuCjAg',
+    gatewayVersion: '1.0.0',
     plan: 'cd4d294fc57dd073cffb7157c5dafac70393ed034817e93e8acfe673455183cb',
   },
   {
@@ -51,6 +54,7 @@ const releases = [
     digest: '6777c788d3fb8611b00966cdd00289e161416a2439630052c1eeac67609c9bbd',
     signature:
       'UBbgwnkIKcG2VE4Q7_QMxXPexZhGVl4JpuEwdpBQBHuIQiNU_Yo7DNJJ0DBj_aXoLJsvBoRnzBaQod6ABEFGAg',
+    gatewayVersion: '1.0.0',
     plan: 'b4732296238cfc5111acde0ebced19457dfe8f0c839627adae80ae51db09edff',
   },
 ];
@@ -145,5 +149,5 @@ function pinnedGateway(
     provenance.fingerprint !== release.fingerprint
   )
     return undefined;
-  return { required: true, version: '1.0.0', digest: release.plan };
+  return { required: true, version: release.gatewayVersion, digest: release.plan };
 }

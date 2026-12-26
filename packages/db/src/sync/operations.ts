@@ -51,7 +51,11 @@ import { getSyncSession, readSyncState, setSyncSession, writeSyncState } from '.
 import { passNetwork, retryAfterMs, withDeadline } from './pass-network.js';
 import { clearLocalOnboardingRow, ensureAccountOnboardingTransferred } from './onboarding.js';
 import { enqueueLocalSnapshot, summarizeLocalSyncData, type SyncLocalCounts } from './snapshot.js';
-import { createSupabaseSyncTransport, SyncRequestError } from './transport.js';
+import {
+  createSupabaseSyncTransport,
+  SyncRequestError,
+  SyncStorageFullError,
+} from './transport.js';
 import type { SyncSession, SyncStopReason } from './types.js';
 
 // The gateway/session seam and the service config live in `gateway-access.ts`; they are
@@ -123,6 +127,7 @@ export type SyncRunOutcome =
     }
   | {
       readonly kind: 'failed';
+      readonly code?: 'storage-full';
       readonly message: string;
       /** The server asked for this pause; no request is made before it is over. */
       readonly retryAfterMs?: number;
@@ -641,6 +646,14 @@ async function syncOnce(
   if (attempt.kind === 'expired') return expireSession(db);
   if (attempt.kind === 'failed') return { kind: 'failed', message: attempt.message };
   const result = attempt.value;
+  if (result instanceof SyncStorageFullError) {
+    return {
+      kind: 'failed',
+      code: 'storage-full',
+      message:
+        'Your account cloud storage is full. Local reading and saving still work. Delete sync data or remove items to free space.',
+    };
+  }
   if (result instanceof Error) return { kind: 'failed', message: result.message };
 
   const pending = countPendingOutbox(db, session.accountId);

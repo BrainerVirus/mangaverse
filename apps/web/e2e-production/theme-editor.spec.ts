@@ -201,3 +201,58 @@ test('Given Cyberpunk and Warm Paper, When applied in both appearances, Then mut
   await applyAndVerifyPreset(page, 'Cyberpunk', '#a1a1aa');
   await applyAndVerifyPreset(page, 'Warm Paper', '#a1a1aa');
 });
+
+// #871: on phone widths the header buttons must stack below the description rather than
+// squeezing the description into a column a few letters wide.
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+  { width: 834, height: 1112 },
+  { width: 1440, height: 900 },
+] as const) {
+  test(`Given the theme editor at ${viewport.width}x${viewport.height}, Then the description keeps readable width and never overlaps the header buttons (#871)`, async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/theme/editor');
+    await expect(page.getByRole('heading', { name: 'Theme editor' })).toBeVisible({
+      timeout: 30_000,
+    });
+
+    const header = page.locator('[data-page-header]').first();
+    const description = header.locator('p').first();
+    const saveButton = header.getByRole('button', { name: 'Save theme' });
+    await expect(description).toBeVisible();
+    await expect(saveButton).toBeVisible();
+
+    const [headerBox, descBox, saveBox] = await Promise.all([
+      header.boundingBox(),
+      description.boundingBox(),
+      saveButton.boundingBox(),
+    ]);
+    expect(headerBox).not.toBeNull();
+    expect(descBox).not.toBeNull();
+    expect(saveBox).not.toBeNull();
+
+    if (viewport.width < 600) {
+      // On phones the description spans the header width and actions sit below it.
+      expect(descBox!.width).toBeGreaterThanOrEqual(headerBox!.width * 0.85);
+      expect(saveBox!.y).toBeGreaterThanOrEqual(descBox!.y + descBox!.height);
+    } else {
+      // On wider viewports the description still never narrows below a readable measure.
+      expect(descBox!.width).toBeGreaterThanOrEqual(240);
+    }
+
+    // No overlap between description and any header button.
+    const overlaps = await header.evaluate((el) => {
+      const p = el.querySelector('p')?.getBoundingClientRect();
+      if (p === undefined) return false;
+      return [...el.querySelectorAll('button')].some((btn) => {
+        const b = btn.getBoundingClientRect();
+        return p.left < b.right && p.right > b.left && p.top < b.bottom && p.bottom > b.top;
+      });
+    });
+    expect(overlaps).toBe(false);
+  });
+}

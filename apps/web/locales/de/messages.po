@@ -1093,16 +1093,19 @@ msgstr "Kapitel {number}"
 
 #. Chapter row press button accessible name; chapter title follows.
 #. js-lingui-explicit-id
+#. placeholder {0}: activeChapter.title
 #. placeholder {0}: chapter.title
 #. placeholder {0}: chapterLabel(chapter.title, i18n)
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.open"
 msgstr "Öffnen Sie {0}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.read"
 msgstr "Gelesen"
 
@@ -1144,6 +1147,7 @@ msgstr "Kapitel sortieren"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "Kapitel"
@@ -1157,6 +1161,7 @@ msgstr "Sortieren und herunterladen"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/reader/components/ChapterWheel.tsx
 msgid "chapters.unread"
 msgstr "Ungelesen"
 
@@ -1229,7 +1234,7 @@ msgid "checkConnection.vpn"
 msgstr "Versuchen Sie es mit einem VPN."
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/dialog.tsx
 #: app/features/extensions/extensions-labels.ts
 #: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
@@ -1237,181 +1242,181 @@ msgid "chrome.close"
 msgstr "Schließen"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/combobox.tsx
 msgid "chrome.combobox.noMatches"
 msgstr "Keine Übereinstimmungen"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/combobox.tsx
 msgid "chrome.combobox.showOptions"
 msgstr "Optionen anzeigen"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/expandable-text.tsx
 msgid "chrome.expandable.less"
 msgstr "Weniger anzeigen"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/expandable-text.tsx
 msgid "chrome.expandable.more"
 msgstr "Mehr anzeigen"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.added"
 msgstr "{fileNames} hinzugefügt."
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.cannotAdd"
 msgstr "Diese Dateien können nicht hinzugefügt werden"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.chooseFile"
 msgstr "Wählen Sie eine Datei"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.chooseFiles"
 msgstr "Wählen Sie Dateien aus"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.dropFile"
 msgstr "Legen Sie hier eine Datei ab"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.dropFiles"
 msgstr "Legen Sie die Dateien hier ab"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.list"
 msgstr "Ausgewählte Dateien"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.notAdded"
 msgstr "Nicht hinzugefügt: {files}."
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.largerThan"
 msgstr "größer als {limit}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.moreThan"
 msgstr "{limit, plural, other {mehr als # Dateien}}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.oneAtATime"
 msgstr "jeweils nur eine Datei"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.smallerThan"
 msgstr "kleiner als {limit}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.tooLarge"
 msgstr "zu groß"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.tooSmall"
 msgstr "zu klein"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.reason.type"
 msgstr "kein akzeptierter Typ"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.releaseToAdd"
 msgstr "Zum Hinzufügen freigeben"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.remove"
 msgstr "{fileName} entfernen"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/file-input.tsx
 msgid "chrome.fileInput.removed"
 msgstr "{fileNames} entfernt."
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/use-list-announcement-labels.ts
 #: app/features/extensions/extensions-labels.ts
 msgid "chrome.listAnnouncements.loading"
 msgstr "Wird geladen"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/use-list-announcement-labels.ts
 #: app/features/extensions/extensions-labels.ts
 msgid "chrome.listAnnouncements.noResults"
 msgstr "Keine Ergebnisse"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/use-list-announcement-labels.ts
 #: app/features/extensions/extensions-labels.ts
 msgid "chrome.listAnnouncements.removed"
 msgstr "{label} entfernt"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/use-list-announcement-labels.ts
 #: app/features/extensions/extensions-labels.ts
 msgid "chrome.listAnnouncements.results"
 msgstr "{count, plural, one {# Ergebnis} other {# Ergebnisse}}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/rail.tsx
 msgid "chrome.rail.next"
 msgstr "Als nächstes"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/rail.tsx
 msgid "chrome.rail.previous"
 msgstr "Zurück"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/save-status.tsx
 msgid "chrome.saveStatus.error"
 msgstr "Speichern fehlgeschlagen"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/save-status.tsx
 msgid "chrome.saveStatus.retry"
 msgstr "Erneut versuchen"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/save-status.tsx
 msgid "chrome.saveStatus.saved"
 msgstr "Gespeichert"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/save-status.tsx
 msgid "chrome.saveStatus.saving"
 msgstr "Speichern…"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/tabs.tsx
 msgid "chrome.tabs.more"
 msgstr "{hiddenCount} mehr"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/token-input.tsx
 msgid "chrome.tokenInput.notAdded"
 msgstr "Nicht hinzugefügt: {list}"
 
 #. js-lingui-explicit-id
-#: app/components/LocalizedChrome.tsx
+#: app/components/chrome/token-input.tsx
 msgid "chrome.tokenInput.remove"
 msgstr "{label} entfernen"
 
@@ -1428,6 +1433,11 @@ msgstr "Gehen Sie zu Entdecken"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
+msgid "command.goHistory"
+msgstr "Leseverlauf"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
 msgid "command.goLibrary"
 msgstr "Gehen Sie zur Bibliothek"
 
@@ -1435,6 +1445,16 @@ msgstr "Gehen Sie zur Bibliothek"
 #: app/components/shell/CommandPalette.tsx
 msgid "command.goSearch"
 msgstr "Gehen Sie zu Suchen"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "command.incognitoDisable"
+msgstr "Inkognito-Modus deaktivieren"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "command.incognitoEnable"
+msgstr "Inkognito-Modus aktivieren"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: item.manga.canonicalTitle
@@ -2375,6 +2395,107 @@ msgid "developer.recipe.invalid"
 msgstr "Dieses Rezept hat ein Problem"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.cancel"
+msgstr "Abbrechen"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.chapterId"
+msgstr "Kapitel-ID"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.chapterIdPlaceholder"
+msgstr "Gib eine Kapitel-ID aus dieser Quelle ein"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.failed"
+msgstr "Live-Test fehlgeschlagen"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.fallbackError"
+msgstr "Der Live-Gateway-Test ist fehlgeschlagen."
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.mangaId"
+msgstr "Manga-ID"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.mangaIdPlaceholder"
+msgstr "Gib eine Manga-ID aus dieser Quelle ein"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.op.browseLatest"
+msgstr "Neueste durchsuchen"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.op.browsePopular"
+msgstr "Beliebte durchsuchen"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.op.chapters"
+msgstr "Kapitel"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.op.detail"
+msgstr "Details"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.op.pages"
+msgstr "Seiten"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.op.search"
+msgstr "Suche"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.operation"
+msgstr "Vorgang"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.query"
+msgstr "Suchanfrage"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.requestsNote"
+msgstr "Vollständige bereinigte Details findest du unten unter Anfragen."
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.run"
+msgstr "Live-Test ausführen"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.running"
+msgstr "Live-Test läuft…"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: outcome.count
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.succeeded"
+msgstr "{0, plural, one {# Eintrag zurückgegeben} other {# Einträge zurückgegeben}}"
+
+#. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
+msgid "developer.recipe.test.title"
+msgstr "Über das Nightly-Gateway testen"
+
+#. js-lingui-explicit-id
 #: app/features/developer/LocalRecipe.tsx
 msgid "developer.recipe.title"
 msgstr "Dein eigenes Rezept"
@@ -2387,7 +2508,7 @@ msgstr "Das Rezept ist gültig"
 #. js-lingui-explicit-id
 #: app/features/developer/LocalRecipe.tsx
 msgid "developer.recipe.web"
-msgstr "Wähle eine Rezeptdatei, um zu prüfen, ob sie gültig ist. Zum Lesen damit brauchst du die Desktop-App."
+msgstr "Wähle eine Rezeptdatei, um sie zu prüfen und Live-Testanfragen für erlaubte Seiten über das Nightly-Gateway auszuführen. Zum Installieren und Lesen damit brauchst du die Desktop-App."
 
 #. js-lingui-explicit-id
 #: app/features/developer/DeveloperPage.tsx
@@ -2843,6 +2964,40 @@ msgid "discover.genre.sports"
 msgstr "Sport"
 
 #. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.current"
+msgstr "Aktuell"
+
+#. Accessible name of the filled house icon on the home source row.
+#. js-lingui-explicit-id
+#. placeholder {0}: option.label
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.homeSource.isHome"
+msgstr "{0} ist deine Hauptquelle"
+
+#. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.promptDescription"
+msgstr "Wähle aus, welche Quelle Entdecken zuerst öffnet. Du kannst das jederzeit über die Quellen-Schaltfläche in Entdecken ändern."
+
+#. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.promptTitle"
+msgstr "Welche Quelle ist dein Zuhause?"
+
+#. Accessible name of the outline house icon on another source row.
+#. js-lingui-explicit-id
+#. placeholder {0}: option.label
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.homeSource.setHome"
+msgstr "{0} als Hauptquelle festlegen"
+
+#. js-lingui-explicit-id
+#: app/components/HomeSourcePromptHost.tsx
+msgid "discover.homeSource.skip"
+msgstr "Überspringen"
+
+#. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
@@ -3026,6 +3181,7 @@ msgstr "Dieser Abschnitt konnte nicht geladen werden. Versuchen Sie es gleich no
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/search/components/DiscoverPage.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.seeAll"
 msgstr "Alle anzeigen"
 
@@ -6789,6 +6945,299 @@ msgid "feedback.undo"
 msgstr "Rückgängig"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.back"
+msgstr "Bibliothek"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.bulkActions"
+msgstr "Verlaufsaktionen"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: item.chapterIndex
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.chapterFallback"
+msgstr "Kapitel {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.chapterUntitled"
+msgstr "Kapitel"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.30d"
+msgstr "Letzte 30 Tage löschen"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.7d"
+msgstr "Letzte 7 Tage löschen"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.all"
+msgstr "Gesamten Verlauf löschen…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.hour"
+msgstr "Letzte Stunde löschen"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.menuDescription"
+msgstr "Lösche Verlaufseinträge nach Zeitraum. Dein Kapitelfortschritt und deine Bibliothek bleiben unberührt."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.menuLabel"
+msgstr "Leseverlauf löschen"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.today"
+msgstr "Heute löschen"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clear.trigger"
+msgstr "Löschen"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.cancel"
+msgstr "Verlauf behalten"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.confirm"
+msgstr "Gesamten Verlauf löschen"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.description"
+msgstr "Dadurch werden alle Einträge aus deinem lokalen Leseverlauf entfernt. Dein Kapitelfortschritt und deine Bibliothek bleiben erhalten."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.pending"
+msgstr "Wird gelöscht…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearAllDialog.title"
+msgstr "Gesamten Leseverlauf löschen?"
+
+#. js-lingui-explicit-id
+#: app/routes/library_.history.lazy.tsx
+msgid "history.clearedAllSuccess"
+msgstr "Leseverlauf gelöscht."
+
+#. js-lingui-explicit-id
+#: app/routes/library_.history.lazy.tsx
+msgid "history.clearedNoneSuccess"
+msgstr "Keine Einträge in diesem Zeitraum gefunden."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: result.deleted
+#: app/routes/library_.history.lazy.tsx
+msgid "history.clearedPeriodSuccess"
+msgstr "{0, plural, one {Gelöscht: # Verlaufseintrag.} other {Gelöscht: # Verlaufseinträge.}}"
+
+#. js-lingui-explicit-id
+#: app/routes/library_.history.lazy.tsx
+msgid "history.clearError"
+msgstr "Leseverlauf konnte nicht gelöscht werden."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearSearch"
+msgstr "Filter löschen"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.clearSelection"
+msgstr "Auswahl aufheben"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.day.today"
+msgstr "Heute"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.day.yesterday"
+msgstr "Gestern"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: result.deleted
+#: app/routes/library_.history.lazy.tsx
+msgid "history.deletedSuccess"
+msgstr "{0, plural, one {Entfernt: # Verlaufseintrag.} other {Entfernt: # Verlaufseinträge.}}"
+
+#. js-lingui-explicit-id
+#: app/routes/library_.history.lazy.tsx
+msgid "history.deleteError"
+msgstr "Leseverlauf konnte nicht entfernt werden."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.deleteSelected"
+msgstr "Auswahl löschen"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.description"
+msgstr "Kapitel, die du auf diesem Gerät gelesen hast, neueste zuerst."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.doneSelecting"
+msgstr "Fertig"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.emptyDescription"
+msgstr "Geöffnete Kapitel erscheinen hier chronologisch, solange der Inkognito-Modus aus ist."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.emptyFilteredDescription"
+msgstr "Keine gelesenen Kapitel passen zu diesem Titelfilter."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.emptyFilteredTitle"
+msgstr "Kein passender Verlauf"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.emptyTitle"
+msgstr "Noch kein Leseverlauf"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.incognito.active"
+msgstr "Aktiv"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.incognito.activeDescription"
+msgstr "Für diese Sitzung pausiert. Geöffnete Kapitel aktualisieren weder Verlauf noch Fortschritt."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.incognito.description"
+msgstr "Pausiert die Aufzeichnung von Leseverlauf und Kapitelfortschritt in dieser Sitzung."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.incognito.label"
+msgstr "Inkognito-Modus"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.loadErrorMessage"
+msgstr "Der lokale Leseverlauf konnte nicht geladen werden. Versuche es gleich erneut."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.loadErrorTitle"
+msgstr "Leseverlauf konnte nicht geladen werden"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.loadingMore"
+msgstr "Wird geladen…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.loadMore"
+msgstr "Mehr laden"
+
+#. Remove history entry accessible name; chapter title then manga title.
+#. js-lingui-explicit-id
+#. placeholder {0}: item.mangaTitle
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.row.deleteAria"
+msgstr "{chapterLabel} von {0} aus dem Verlauf entfernen"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.row.resume"
+msgstr "Fortsetzen"
+
+#. Resume button accessible name; chapter title then manga title.
+#. js-lingui-explicit-id
+#. placeholder {0}: item.mangaTitle
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.row.resumeAria"
+msgstr "{chapterLabel} von {0} fortsetzen"
+
+#. Checkbox accessible name; manga title then chapter title.
+#. js-lingui-explicit-id
+#. placeholder {0}: item.mangaTitle
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.row.selectAria"
+msgstr "{0}, {chapterLabel} auswählen"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.searchAria"
+msgstr "Leseverlauf nach Titel filtern"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.searchPlaceholder"
+msgstr "Nach Titel filtern…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.select"
+msgstr "Auswählen"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectAll"
+msgstr "Alle auswählen"
+
+#. Select-all checkbox accessible name with loaded entry count.
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectAllAria"
+msgstr "Alle {loadedCount} geladenen Verlaufseinträge auswählen"
+
+#. Count of selected reading history entries.
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectedCount"
+msgstr "{selectedCount, plural, one {# ausgewählt} other {# ausgewählt}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectionActions"
+msgstr "Aktionen für ausgewählten Verlauf"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.selectionToolbar"
+msgstr "Verlaufsauswahl"
+
+#. Loaded count out of total reading history entries.
+#. js-lingui-explicit-id
+#. placeholder {0}: items.length
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.showingCount"
+msgstr "{0} von {total} angezeigt"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ReadingHistoryPage.tsx
+msgid "history.title"
+msgstr "Leseverlauf"
+
+#. js-lingui-explicit-id
 #: app/features/invite-link/InvitePage.tsx
 msgid "invite.accept"
 msgstr "Beitreten"
@@ -7238,6 +7687,7 @@ msgstr "{activeFilterCount} aktiv"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryPage.tsx
+#: app/features/library/components/ReadingHistoryPage.tsx
 msgid "library.activity"
 msgstr "Aktivität"
 
@@ -7460,6 +7910,7 @@ msgstr "{title} weiterlesen"
 #. Library shelf heading and button: the title in progress.
 #. Library shelf heading and button: the title in progress.
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/ContinueCard.tsx
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.continueReading"
@@ -7536,6 +7987,12 @@ msgstr "Kategorie suchen"
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.findCategoryPlaceholder"
 msgstr "Kategorie finden…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.history"
+msgstr "Verlauf"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -8354,6 +8811,7 @@ msgstr "{count} ungelesen"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/library-membership.ts
+#: app/features/card-actions/use-manga-card-actions.tsx
 #: app/queries/library-mutation-options.ts
 #: app/routes/library.lazy.tsx
 msgid "library.updateError"
@@ -8688,6 +9146,16 @@ msgstr "Kapitel {chapter}"
 msgid "mangaCard.libraryHeart"
 msgstr "In der Bibliothek speichern: {title}"
 
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.markAsRead"
+msgstr "Als gelesen markieren"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.markedAsRead"
+msgstr "Als gelesen markiert"
+
 #. Overflow button accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8723,6 +9191,7 @@ msgstr "Open Source"
 msgid "mangaCard.openTitle"
 msgstr "Titel öffnen"
 
+#. Short tile label under a download icon; downloads the next unread chapter.
 #. Short tile label under a download icon; downloads the next unread chapter.
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -8769,6 +9238,11 @@ msgstr "{0} Lesefortschritt"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "mangaCard.removeFromLibrary"
 msgstr "Aus der Bibliothek entfernen"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.share"
+msgstr "Teilen"
 
 #. Current reading status in the card menu; the label and status name are interpolated.
 #. js-lingui-explicit-id
@@ -10526,6 +11000,21 @@ msgstr "Abbrechen"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.incognitoMode"
+msgstr "Inkognito-Modus"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.incognitoOff"
+msgstr "Aus"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.incognitoOn"
+msgstr "Ein"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.markPreviousRead"
 msgstr "Markieren Sie vorherige Kapitel als gelesen"
 
@@ -10538,6 +11027,11 @@ msgstr "Kapitel als gelesen markieren"
 #: app/features/reader/reader-labels.ts
 msgid "reader.actions.markUnread"
 msgstr "Kapitel als ungelesen markieren"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.privacyGroup"
+msgstr "Datenschutz"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10753,6 +11247,11 @@ msgstr "Du bist offline"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.incognito.active"
+msgstr "Inkognito"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.offline.and"
 msgstr "und"
 
@@ -10892,6 +11391,7 @@ msgid "reader.settings.currentChoice"
 msgstr "Aktuelle Auswahl: {choice}"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ChapterWheel.tsx
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.done"
 msgstr "Fertig"
@@ -10965,6 +11465,16 @@ msgstr "Chrom"
 #: app/features/reader/reader-labels.ts
 msgid "reader.shortcuts.group.navigation"
 msgstr "Navigation"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.status.incognitoDisabled"
+msgstr "Inkognito aus — Leseverlauf wird wieder aufgezeichnet"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.status.incognitoEnabled"
+msgstr "Inkognito ein — Fortschritt und Verlauf pausiert"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11085,11 +11595,6 @@ msgstr "Bereit für das nächste Kapitel?"
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.title"
 msgstr "Kapitel abgeschlossen"
-
-#. js-lingui-explicit-id
-#: app/features/reader/reader-labels.ts
-msgid "reader.view.showTapZones"
-msgstr "Tippzonen anzeigen"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
@@ -12943,14 +13448,14 @@ msgid "setup.languages.placeholder"
 msgstr "Sprache hinzufügen…"
 
 #. js-lingui-explicit-id
+#: app/components/chrome/combobox.tsx
 #: app/components/ContentLanguagesPicker.tsx
-#: app/components/LocalizedChrome.tsx
 msgid "setup.languages.remove"
 msgstr "{label} entfernen"
 
 #. js-lingui-explicit-id
+#: app/components/chrome/combobox.tsx
 #: app/components/ContentLanguagesPicker.tsx
-#: app/components/LocalizedChrome.tsx
 msgid "setup.languages.showOptions"
 msgstr "Sprachen anzeigen"
 
@@ -15004,11 +15509,13 @@ msgid "store.tooNew.title"
 msgstr "Der Store braucht ein neueres MangaVerse"
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.body"
 msgstr "Die gespeicherten Daten auf diesem Gerät ließen sich nicht öffnen. Lade die App neu, um es noch einmal zu versuchen."
 
 #. js-lingui-explicit-id
+#: app/features/store/StoreLink.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.title"
 msgstr "Der Store konnte nicht gelesen werden"
@@ -15387,6 +15894,11 @@ msgstr "Synchronisierungsstatus"
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.stopped"
 msgstr "Die Synchronisierung wurde gestoppt"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.storageFull"
+msgstr "Der Cloud-Speicher Ihres Kontos ist voll. Lokales Lesen und Speichern funktionieren weiterhin. Löschen Sie Synchronisierungsdaten oder entfernen Sie Einträge, um Platz zu schaffen."
 
 #. Counts of records sent to and received from the account.
 #. js-lingui-explicit-id

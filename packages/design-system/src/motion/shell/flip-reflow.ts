@@ -1,5 +1,5 @@
 import { Flip } from 'gsap/Flip';
-import { registerGsapPlugins } from '../plugins.js';
+import { registerFlip } from '../flip.js';
 import { DURATION } from '../tokens/duration.js';
 import { EASING } from '../tokens/easing.js';
 
@@ -35,7 +35,7 @@ export function captureFlipReflow(elements: readonly Element[]): Flip.FlipState 
   if (elements.length === 0 || elements.length > FLIP_REFLOW_MAX_CHANGES) return null;
   // Flip registration needs `matchMedia`; without it (SSR, a bare jsdom) the list snaps.
   if (typeof globalThis.matchMedia !== 'function') return null;
-  registerGsapPlugins();
+  registerFlip();
   return Flip.getState(elements);
 }
 
@@ -49,7 +49,7 @@ export function playFlipReflow(
   { reducedMotion = false }: { readonly reducedMotion?: boolean } = {},
 ): { kill: () => void } | null {
   if (reducedMotion || targets.length === 0) return null;
-  registerGsapPlugins();
+  registerFlip();
   return Flip.from(state, {
     targets,
     duration: DURATION.standard / 1000,

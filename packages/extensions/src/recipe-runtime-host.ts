@@ -68,6 +68,12 @@ export type RecipeProviderFetch = (
 const RECIPE_BODY_PREVIEW_CHARS = 4 * 1024;
 const RESULT_SAMPLE_SIZE = 5;
 
+/** Copies a truncated slice so V8 does not retain the full response buffer. */
+function detachPreview(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text;
+  return new TextDecoder().decode(new TextEncoder().encode(text.slice(0, maxChars)));
+}
+
 interface RecipeRunEventBase {
   readonly providerId: string;
   readonly operation: RecipeOperationName;
@@ -612,6 +618,15 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     ensureWorker(entry, job);
   };
 
+  /** Isolates observer throws on a microtask so they never stall a run or reject unhandled. */
+  const emitEvent = (event: RecipeRunEvent): void => {
+    const onEvent = options.onEvent;
+    if (onEvent === undefined) return;
+    void Promise.resolve()
+      .then(() => onEvent(event))
+      .catch(() => undefined);
+  };
+
   const reportRequest = (
     entry: Entry,
     job: Job,
@@ -619,7 +634,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     error: AppError | undefined,
     at: number,
   ): void =>
-    options.onEvent?.({
+    emitEvent({
       kind: 'request',
       providerId: entry.providerId,
       operation: job.operation,
@@ -641,25 +656,20 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       method: message.payload.method,
       url: message.payload.url,
     };
-    if (options.onEvent !== undefined) job.asked.set(requestId, asked);
+    const refuse = (code: RecipeErrorCode, refusalMessage: string): void => {
+      const error = hostRefusal(code, refusalMessage);
+      reportRequest(entry, job, asked, error, now());
+      postResponse(entry, fields, requestId, {
+        ok: false,
+        error: toRecipeRpcSafeError(error),
+      });
+    };
     if (job.requestIds.has(requestId)) {
-      respondError(
-        entry,
-        fields,
-        requestId,
-        RECIPE_ERROR_CODES.rpcProtocol,
-        'Duplicate request id.',
-      );
+      refuse(RECIPE_ERROR_CODES.rpcProtocol, 'Duplicate request id.');
       return;
     }
     if (job.requestCount >= RECIPE_RPC_LIMITS.requestsPerJob) {
-      respondError(
-        entry,
-        fields,
-        requestId,
-        RECIPE_ERROR_CODES.rpcRequestLimit,
-        'The recipe made too many requests.',
-      );
+      refuse(RECIPE_ERROR_CODES.rpcRequestLimit, 'The recipe made too many requests.');
       return;
     }
     const intent = validateRecipeRequestIntent(
@@ -680,35 +690,17 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       },
     );
     if (!intent.ok) {
-      respondError(
-        entry,
-        fields,
-        requestId,
-        intent.error.code as RecipeErrorCode,
-        intent.error.message,
-      );
+      refuse(intent.error.code as RecipeErrorCode, intent.error.message);
       return;
     }
     const url = message.payload.url;
     const host = hostOf(url);
     if (host === undefined || !isDeclaredRecipeHost(entry.recipe.domains, host)) {
-      respondError(
-        entry,
-        fields,
-        requestId,
-        RECIPE_ERROR_CODES.rpcRequestDenied,
-        'The recipe requested an undeclared host.',
-      );
+      refuse(RECIPE_ERROR_CODES.rpcRequestDenied, 'The recipe requested an undeclared host.');
       return;
     }
     if (!authorized(entry, job.revision)) {
-      respondError(
-        entry,
-        fields,
-        requestId,
-        RECIPE_ERROR_CODES.rpcStale,
-        'This recipe was replaced.',
-      );
+      refuse(RECIPE_ERROR_CODES.rpcStale, 'This recipe was replaced.');
       return;
     }
     const requestBytes =
@@ -717,33 +709,15 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     const providerRemaining = providerRemainingBytes(entry.providerId);
     const budgetRemaining = Math.min(jobRemaining, providerRemaining);
     if (budgetRemaining <= 0) {
-      respondError(
-        entry,
-        fields,
-        requestId,
-        RECIPE_ERROR_CODES.budgetLimit,
-        'The recipe byte budget is exhausted.',
-      );
+      refuse(RECIPE_ERROR_CODES.budgetLimit, 'The recipe byte budget is exhausted.');
       return;
     }
     if (requestBytes > budgetRemaining) {
-      respondError(
-        entry,
-        fields,
-        requestId,
-        RECIPE_ERROR_CODES.budgetLimit,
-        'The recipe byte budget is exhausted.',
-      );
+      refuse(RECIPE_ERROR_CODES.budgetLimit, 'The recipe byte budget is exhausted.');
       return;
     }
     if (!admitProviderRequest(entry.providerId)) {
-      respondError(
-        entry,
-        fields,
-        requestId,
-        RECIPE_ERROR_CODES.budgetLimit,
-        'The provider rolling request budget is exhausted.',
-      );
+      refuse(RECIPE_ERROR_CODES.budgetLimit, 'The provider rolling request budget is exhausted.');
       return;
     }
     if (requestBytes > 0) {
@@ -751,6 +725,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       recordProviderBytes(entry.providerId, requestBytes);
     }
     job.requestIds.add(requestId);
+    if (options.onEvent !== undefined) job.asked.set(requestId, asked);
     job.requestCount += 1;
     job.finalUrls.length = 0;
 
@@ -808,7 +783,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       recordProviderBytes(entry.providerId, body.bytes);
       asked.bytes = body.bytes;
       if (options.onEvent !== undefined) {
-        asked.bodyPreview = body.text.slice(0, RECIPE_BODY_PREVIEW_CHARS);
+        asked.bodyPreview = detachPreview(body.text, RECIPE_BODY_PREVIEW_CHARS);
       }
       if (body.bytes > currentBudgetRemaining) {
         throw budgetError('The recipe response-byte budget is exhausted.', {
@@ -905,6 +880,23 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       );
   };
 
+  const postResponse = (
+    entry: Entry,
+    fields: RecipeRpcJobFields,
+    requestId: string,
+    outcome:
+      | { readonly ok: true; readonly status: number; readonly bodyText: string }
+      | { readonly ok: false; readonly error: ReturnType<typeof toRecipeRpcSafeError> },
+  ): void => {
+    if (entry.worker === null) return;
+    entry.worker.transport.post({
+      rpcVersion: RECIPE_RPC_VERSION,
+      ...fields,
+      kind: 'response',
+      payload: { requestId, outcome },
+    } as RecipeRpcHostMessage);
+  };
+
   const respondSafe = (
     entry: Entry,
     fields: RecipeRpcJobFields,
@@ -920,13 +912,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       const error = outcome.ok ? undefined : fromRecipeRpcSafeError(outcome.error);
       reportRequest(entry, job, asked, error, now());
     }
-    if (entry.worker === null) return;
-    entry.worker.transport.post({
-      rpcVersion: RECIPE_RPC_VERSION,
-      ...fields,
-      kind: 'response',
-      payload: { requestId, outcome },
-    } as RecipeRpcHostMessage);
+    postResponse(entry, fields, requestId, outcome);
   };
 
   const respondError = (
@@ -1064,7 +1050,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
           const at = now();
           for (const asked of job.asked.values()) reportRequest(entry, job, asked, undefined, at);
           job.asked.clear();
-          options.onEvent?.({
+          emitEvent({
             kind: 'result',
             providerId: entry.providerId,
             operation,

@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 2,
+  "id": "tmomanhwa",
+  "name": "TmoManhwa web gateway descriptor",
+  "version": "1.0.0",
+  "source": "https://tmomanhwa.com",
+  "imageReferer": "origin",
+  "domains": ["tmomanhwa.com", "*.tmomanhwa.com"],
+  "languages": ["es"],
+  "contentFlags": {
+    "nsfw": true,
+    "suggestive": true,
+    "violence": true
+  },
+  "capabilities": ["search", "browseLatest", "browsePopular", "detail", "chapters", "pages"],
+  "operations": {
+    "search": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://tmomanhwa.com/search/?s={query}",
+        "params": {
+          "query": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "browseLatest": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://tmomanhwa.com/biblioteca/page/{page}/",
+        "params": {
+          "page": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "browsePopular": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://tmomanhwa.com/leer-manhwa-18/"
+      }
+    },
+    "detail": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://tmomanhwa.com/manhwa/{mangaId}/",
+        "params": {
+          "mangaId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "chapters": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://tmomanhwa.com/manhwa/{mangaId}/",
+        "params": {
+          "mangaId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "pages": {
+      "response": "html",
+      "contentTypes": ["text/html"],
+      "request": {
+        "method": "GET",
+        "url": "https://tmomanhwa.com/manhwa/{mangaId}/{chapterId}/",
+        "params": {
+          "mangaId": {
+            "type": "string"
+          },
+          "chapterId": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "resources": {
+    "cover": {
+      "origins": ["https://tmomanhwa.com", "https://*.tmomanhwa.com"],
+      "pathTemplates": ["/{*path}"],
+      "contentTypes": ["image/*"],
+      "imageReferer": "origin"
+    },
+    "page": {
+      "origins": ["https://tmomanhwa.com", "https://*.tmomanhwa.com"],
+      "pathTemplates": ["/{*path}"],
+      "contentTypes": ["image/*"],
+      "imageReferer": "origin"
+    }
+  },
+  "limits": {
+    "maxBytes": 8388608,
+    "timeoutMs": 20000,
+    "maxRedirects": 5
+  }
+}

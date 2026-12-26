@@ -126,6 +126,46 @@ export async function markPreviousChaptersRead(
   return ok((await getLibraryEntryForManga(db, mangaId))?.unreadCount ?? 0);
 }
 
+/** Marks every saved chapter of the title's active source read in one pass. */
+export async function markTitleChaptersRead(
+  db: LocalDataHandle,
+  mangaId: MangaId,
+): Promise<AppResult<number>> {
+  const [{ getMangaIdentity, listChaptersForManga }, { getLibraryEntryForManga }] =
+    await Promise.all([
+      import('@/data/manga-detail-repository'),
+      import('@/data/library-repository'),
+    ]);
+  const [manga, entry, allChapters] = await Promise.all([
+    getMangaIdentity(db, mangaId),
+    getLibraryEntryForManga(db, mangaId),
+    listChaptersForManga(db, mangaId),
+  ]);
+  const mappingId =
+    entry?.activeProviderMappingId ??
+    manga?.preferredChapterSourceId ??
+    manga?.defaultProviderMappingId;
+  const activeMapping =
+    mappingId === undefined
+      ? undefined
+      : manga?.providerMappings.find((candidate) => candidate.id === mappingId);
+  const scoped =
+    activeMapping === undefined
+      ? allChapters
+      : allChapters.filter((chapter) => chapter.providerId === activeMapping.providerId);
+  if (scoped.length === 0) return ok(0);
+  const maxIndex = Math.max(...scoped.map((chapter) => chapter.index));
+  const latest = scoped.filter((chapter) => chapter.index === maxIndex);
+  const anchor = latest[0]!;
+  const previous = await markPreviousChaptersRead(db, mangaId, anchor.id);
+  if (!previous.ok) return previous;
+  for (const chapter of latest) {
+    const done = await setChapterRead(db, mangaId, chapter.id, true);
+    if (!done.ok) return done;
+  }
+  return ok((await getLibraryEntryForManga(db, mangaId))?.unreadCount ?? 0);
+}
+
 /** Runs one library organization write and maps every DB guard to an AppResult. */
 export async function applyLibraryOrganizationAction(
   db: LocalDataHandle,

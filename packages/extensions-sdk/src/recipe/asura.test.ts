@@ -55,4 +55,11 @@ describe('Asura Scans against its current API', () => {
       expect.stringContaining('/0/002.webp?v='),
     ]);
   });
+
+  it('infers English for chapters when the single-language recipe omits a per-chapter language field (#912)', async () => {
+    const result = await runRecipeOperation(recipe, 'chapters', { mangaId }, { request });
+    if (!result.ok) throw new Error(result.error.message);
+    expect(result.value.length).toBeGreaterThan(0);
+    expect(result.value.every((chapter) => chapter.language === 'en')).toBe(true);
+  });
 });

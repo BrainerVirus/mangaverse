@@ -54,6 +54,12 @@ export function sectionSpace(sectionId: string): string {
   return SPACE[discoverShape(sectionId)];
 }
 
+/** The shapes that show a "See all" button; the others open their full list from the heading. */
+export function hasSeeAllButton(sectionId: string): boolean {
+  const shape = discoverShape(sectionId);
+  return shape === 'news' || shape === 'wall';
+}
+
 /** How many titles the poster holds. */
 export const MAX_POSTERS = 5;
 

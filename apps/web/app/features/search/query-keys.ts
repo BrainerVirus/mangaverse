@@ -21,6 +21,8 @@ export const discoverQueryKeys = {
   all: ['discover'] as const,
   /** The installed-provider descriptors; independent of the content gate. */
   providers: () => [...discoverQueryKeys.all, 'providers'] as const,
+  /** Local preference for which source Discover opens first and whether the guide ran. */
+  homeSource: () => [...discoverQueryKeys.all, 'home-source'] as const,
   /** One six-cover section preview, independent from its paged `section` query. */
   preview: (
     providerId: string,

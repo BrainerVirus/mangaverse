@@ -48,7 +48,6 @@ const READER_COPY = {
     message: 'Chapters and language',
   }),
   chromePages: msg({ id: 'reader.chrome.pages', message: 'Pages' }),
-  showTapZones: msg({ id: 'reader.view.showTapZones', message: 'Show tap zones' }),
   hintPrevious: msg({ id: 'reader.tapHint.previous', message: 'Previous' }),
   hintNext: msg({ id: 'reader.tapHint.next', message: 'Next' }),
   hintMenu: msg({ id: 'reader.tapHint.menu', message: 'Controls' }),
@@ -235,6 +234,19 @@ const READER_COPY = {
     id: 'reader.offline.downloaded',
     message: 'Downloaded · Offline',
   }),
+  incognitoActive: msg({ id: 'reader.incognito.active', message: 'Incognito' }),
+  privacyGroup: msg({ id: 'reader.actions.privacyGroup', message: 'Privacy' }),
+  incognitoMode: msg({ id: 'reader.actions.incognitoMode', message: 'Incognito mode' }),
+  incognitoOn: msg({ id: 'reader.actions.incognitoOn', message: 'On' }),
+  incognitoOff: msg({ id: 'reader.actions.incognitoOff', message: 'Off' }),
+  incognitoEnabled: msg({
+    id: 'reader.status.incognitoEnabled',
+    message: 'Incognito on — progress and history paused',
+  }),
+  incognitoDisabled: msg({
+    id: 'reader.status.incognitoDisabled',
+    message: 'Incognito off — recording reading history',
+  }),
 } as const satisfies Record<string, MessageDescriptor>;
 
 const FORMAT_FAILURE_DESCRIPTORS: Readonly<Record<PageImageFormatFailureCode, MessageDescriptor>> =
@@ -398,12 +410,15 @@ export function readerScreenLabels(i18n: I18n): ReaderScreenLabels {
     markChapterUnread: t(READER_COPY.markChapterUnread),
     markPreviousChaptersRead: t(READER_COPY.markPreviousChaptersRead),
     cancel: t(READER_COPY.cancel),
-    showTapZones: t(READER_COPY.showTapZones),
     hintPrevious: t(READER_COPY.hintPrevious),
     hintNext: t(READER_COPY.hintNext),
     hintMenu: t(READER_COPY.hintMenu),
     hintStrip: t(READER_COPY.hintStrip),
     progressGroup: t(READER_COPY.progressGroup),
+    privacyGroup: t(READER_COPY.privacyGroup),
+    incognitoMode: t(READER_COPY.incognitoMode),
+    incognitoOn: t(READER_COPY.incognitoOn),
+    incognitoOff: t(READER_COPY.incognitoOff),
     caughtUp: t(READER_COPY.caughtUp),
     chapterComplete: t(READER_COPY.chapterComplete),
     readyForNextChapter: t(READER_COPY.readyForNextChapter),
@@ -449,6 +464,8 @@ export function readerScreenLabels(i18n: I18n): ReaderScreenLabels {
     markedUnread: t(READER_COPY.markedUnread),
     previousMarkedRead: t(READER_COPY.previousMarkedRead),
     updateReadStateFailed: t(READER_COPY.updateReadStateFailed),
+    incognitoEnabled: t(READER_COPY.incognitoEnabled),
+    incognitoDisabled: t(READER_COPY.incognitoDisabled),
     pagedDirectionRtl: t(READER_COPY.pagedDirectionRtl),
     pagedDirectionLtr: t(READER_COPY.pagedDirectionLtr),
     layoutStartsPaged: (direction) =>
@@ -460,6 +477,7 @@ export function readerScreenLabels(i18n: I18n): ReaderScreenLabels {
       ),
     resetTitleSettingsStatus: t(READER_COPY.resetTitleSettingsStatus),
     offlineDownloaded: t(READER_COPY.offlineDownloaded),
+    incognitoActive: t(READER_COPY.incognitoActive),
     offlinePages: (missingPages) => {
       if (missingPages.length === 0) return '';
       const list = formatList(missingPages);

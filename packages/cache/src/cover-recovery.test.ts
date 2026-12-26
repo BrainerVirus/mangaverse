@@ -124,4 +124,36 @@ describe('waitForCoverRecovery', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(covers.calls()).toBe(0);
   });
+
+  it('Given a retry that rejects, Then host recovery keeps scheduling checks instead of wedging', async () => {
+    let calls = 0;
+    const retry = vi.fn<() => Promise<CoverRetryResult>>(async () => {
+      calls += 1;
+      if (calls === 1) throw new Error('transient rejection');
+      return { answered: true };
+    });
+    stops.push(
+      waitForCoverRecovery({ remoteUrl: `${HOST}/rejects.jpg`, retryAfterMs: undefined, retry }),
+    );
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(retry).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(retry).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('Given a retry that gives up (e.g. storage-full), Then it leaves the waiting list without fanning out to other covers', async () => {
+    const covers = failCovers(5, (index) =>
+      index === 0 ? { answered: false, giveUp: true } : { answered: false },
+    );
+    await vi.advanceTimersByTimeAsync(10_000);
+    // Only the first 3 covers were probed; cover 0 gave up without triggering covers 3 and 4.
+    expect(covers.retries[0]).toHaveBeenCalledTimes(1);
+    expect(covers.retries[3]).toHaveBeenCalledTimes(0);
+    expect(covers.retries[4]).toHaveBeenCalledTimes(0);
+    // On subsequent checks, cover 0 is no longer retried.
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(covers.retries[0]).toHaveBeenCalledTimes(1);
+    expect(covers.retries[3]!.mock.calls.length).toBeGreaterThan(0);
+  });
 });

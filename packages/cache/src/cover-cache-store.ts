@@ -244,9 +244,9 @@ async function storeCoverInCacheOutcome(
   }
   const mimeType = gated.mimeType;
 
-  const putResult = await withBlobWrite(blobKey, async () => {
+  const putError = await withBlobWrite(blobKey, async () => {
     const put = await input.adapter.blobStorage.put(blobKey, input.data, mimeType);
-    if (!put.ok) return false;
+    if (!put.ok) return put.error;
     await upsertCacheEntry(input.db, {
       id: entryId,
       providerId,
@@ -257,12 +257,12 @@ async function storeCoverInCacheOutcome(
       byteSize: input.data.byteLength,
       blobKey,
     });
-    return true;
+    return undefined;
   });
-  if (!putResult) {
+  if (putError !== undefined) {
     return {
       kind: 'failed',
-      failure: { code: 'storage', message: 'The cover could not be stored.' },
+      failure: imageCacheFailureFromError(putError, 'storage'),
     };
   }
 

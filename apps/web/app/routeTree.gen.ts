@@ -21,6 +21,7 @@ import { Route as MigrationRouteImport } from './routes/migration'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as AdvancedMigrationRouteImport } from './routes/advanced.migration'
 import { Route as LibraryActivityRouteImport } from './routes/library_.activity'
+import { Route as LibraryHistoryRouteImport } from './routes/library_.history'
 import { Route as LibraryUpdatesRouteImport } from './routes/library_.updates'
 import { Route as MangaIdRouteImport } from './routes/manga.$id'
 import { Route as ProvidersAddRouteImport } from './routes/providers.add'
@@ -175,6 +176,13 @@ const LibraryActivityRoute = LibraryActivityRouteImport.update({
 } as any).lazy(() =>
   import('./routes/library_.activity.lazy').then((d) => d.Route),
 )
+const LibraryHistoryRoute = LibraryHistoryRouteImport.update({
+  id: '/library_/history',
+  path: '/library/history',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() =>
+  import('./routes/library_.history.lazy').then((d) => d.Route),
+)
 const LibraryUpdatesRoute = LibraryUpdatesRouteImport.update({
   id: '/library_/updates',
   path: '/library/updates',
@@ -249,6 +257,7 @@ export interface FileRoutesByFullPath {
   '/theme': typeof ThemeLazyRouteWithChildren
   '/advanced/migration': typeof AdvancedMigrationRoute
   '/library/activity': typeof LibraryActivityRoute
+  '/library/history': typeof LibraryHistoryRoute
   '/library/updates': typeof LibraryUpdatesRoute
   '/manga/$id': typeof MangaIdRoute
   '/providers/add': typeof ProvidersAddRoute
@@ -282,6 +291,7 @@ export interface FileRoutesByTo {
   '/theme': typeof ThemeLazyRouteWithChildren
   '/advanced/migration': typeof AdvancedMigrationRoute
   '/library/activity': typeof LibraryActivityRoute
+  '/library/history': typeof LibraryHistoryRoute
   '/library/updates': typeof LibraryUpdatesRoute
   '/manga/$id': typeof MangaIdRoute
   '/providers/add': typeof ProvidersAddRoute
@@ -316,6 +326,7 @@ export interface FileRoutesById {
   '/theme': typeof ThemeLazyRouteWithChildren
   '/advanced/migration': typeof AdvancedMigrationRoute
   '/library_/activity': typeof LibraryActivityRoute
+  '/library_/history': typeof LibraryHistoryRoute
   '/library_/updates': typeof LibraryUpdatesRoute
   '/manga/$id': typeof MangaIdRoute
   '/providers/add': typeof ProvidersAddRoute
@@ -351,6 +362,7 @@ export interface FileRouteTypes {
     | '/theme'
     | '/advanced/migration'
     | '/library/activity'
+    | '/library/history'
     | '/library/updates'
     | '/manga/$id'
     | '/providers/add'
@@ -384,6 +396,7 @@ export interface FileRouteTypes {
     | '/theme'
     | '/advanced/migration'
     | '/library/activity'
+    | '/library/history'
     | '/library/updates'
     | '/manga/$id'
     | '/providers/add'
@@ -417,6 +430,7 @@ export interface FileRouteTypes {
     | '/theme'
     | '/advanced/migration'
     | '/library_/activity'
+    | '/library_/history'
     | '/library_/updates'
     | '/manga/$id'
     | '/providers/add'
@@ -450,6 +464,7 @@ export interface RootRouteChildren {
   StorageLazyRoute: typeof StorageLazyRoute
   ThemeLazyRoute: typeof ThemeLazyRouteWithChildren
   LibraryActivityRoute: typeof LibraryActivityRoute
+  LibraryHistoryRoute: typeof LibraryHistoryRoute
   LibraryUpdatesRoute: typeof LibraryUpdatesRoute
   MangaIdRoute: typeof MangaIdRoute
   ProvidersAddRoute: typeof ProvidersAddRoute
@@ -612,6 +627,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LibraryActivityRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/library_/history': {
+      id: '/library_/history'
+      path: '/library/history'
+      fullPath: '/library/history'
+      preLoaderRoute: typeof LibraryHistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/library_/updates': {
       id: '/library_/updates'
       path: '/library/updates'
@@ -757,6 +779,7 @@ const rootRouteChildren: RootRouteChildren = {
   StorageLazyRoute: StorageLazyRoute,
   ThemeLazyRoute: ThemeLazyRouteWithChildren,
   LibraryActivityRoute: LibraryActivityRoute,
+  LibraryHistoryRoute: LibraryHistoryRoute,
   LibraryUpdatesRoute: LibraryUpdatesRoute,
   MangaIdRoute: MangaIdRoute,
   ProvidersAddRoute: ProvidersAddRoute,

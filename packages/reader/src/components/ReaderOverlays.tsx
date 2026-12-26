@@ -19,9 +19,9 @@ import {
   Check,
   CheckCheck,
   CircleDashed,
+  EyeOff,
   ListChecks,
   Maximize2,
-  Pointer,
   X,
 } from 'lucide-react';
 import { chapterNumberValue } from '../ui/reading-label.js';
@@ -69,6 +69,10 @@ export interface ReaderOverlaysLabels
   /** Retained for host label maps; the chapter actions no longer show a Cancel. */
   readonly cancel: string;
   readonly progressGroup: string;
+  readonly privacyGroup: string;
+  readonly incognitoMode: string;
+  readonly incognitoOn: string;
+  readonly incognitoOff: string;
   readonly caughtUp: string;
   readonly chapterComplete: string;
   readonly readyForNextChapter: string;
@@ -98,6 +102,10 @@ export const DEFAULT_READER_OVERLAYS_LABELS: ReaderOverlaysLabels = {
   markPreviousChaptersRead: 'Mark previous chapters read',
   cancel: 'Cancel',
   progressGroup: 'Progress',
+  privacyGroup: 'Privacy',
+  incognitoMode: 'Incognito mode',
+  incognitoOn: 'On',
+  incognitoOff: 'Off',
   caughtUp: 'You’re caught up',
   chapterComplete: 'Chapter complete',
   readyForNextChapter: 'Ready for the next chapter?',
@@ -144,7 +152,6 @@ export interface ReaderOverlaysProps {
   /** Opens the host's chapter and language picker; absent when it has none. */
   readonly onOpenChapters: (() => void) | undefined;
   readonly chaptersButtonRef: Ref<HTMLButtonElement>;
-  readonly onShowTapZones: () => void;
   readonly onModeChange: (mode: 'single' | 'double' | 'scroll' | 'webtoon') => void;
   readonly onOpenSettings: () => void;
   readonly onOpenChapterActions: () => void;
@@ -171,6 +178,9 @@ export interface ReaderOverlaysProps {
     | undefined;
   readonly onMarkRead: ((completed: boolean) => void | Promise<void>) | undefined;
   readonly onMarkPreviousRead: (() => void | Promise<void>) | undefined;
+  /** Session-only private reading mode (pauses progress and history writes). */
+  readonly incognito?: boolean | undefined;
+  readonly onToggleIncognito?: (() => void) | undefined;
   /** Caller-supplied copy; each key falls back to the English default. */
   readonly labels?: Partial<ReaderOverlaysLabels> | undefined;
 }
@@ -204,7 +214,6 @@ export function ReaderOverlays({
   chapterLanguage,
   onOpenChapters,
   chaptersButtonRef,
-  onShowTapZones,
   onModeChange,
   onOpenSettings,
   onOpenChapterActions,
@@ -223,15 +232,22 @@ export function ReaderOverlays({
   nextChapter,
   onMarkRead,
   onMarkPreviousRead,
+  incognito = false,
+  onToggleIncognito,
   labels,
 }: ReaderOverlaysProps) {
   const copy = withLabelDefaults(DEFAULT_READER_OVERLAYS_LABELS, labels);
   const chapterActionsButtonRef = useRef<HTMLButtonElement>(null);
   const hasChapterActions =
-    onMarkRead !== undefined || onMarkPreviousRead !== undefined || diagnostics !== undefined;
+    onMarkRead !== undefined ||
+    onMarkPreviousRead !== undefined ||
+    onToggleIncognito !== undefined ||
+    diagnostics !== undefined;
   const chapterActions = {
     onMarkRead,
     onMarkPreviousRead,
+    incognito,
+    onToggleIncognito,
     diagnostics,
     onClearDiagnostics,
     labels: copy,
@@ -252,6 +268,7 @@ export function ReaderOverlays({
         seriesTitle={seriesTitle}
         {...(sourceName !== undefined ? { sourceName } : {})}
         offline={offline}
+        incognito={incognito}
         currentPage={currentPage}
         totalPages={totalPages}
         showPageNumber={settings.showPageNumber}
@@ -287,34 +304,24 @@ export function ReaderOverlays({
         settingsButtonRef={settingsButtonRef}
         moreSettingsLink={moreSettingsLink}
         onOpenShortcuts={onOpenShortcuts}
-        onShowTapZones={onShowTapZones}
         extraSections={
           <>
-            <SheetSection title={copy.view}>
-              <div className="flex flex-col">
-                {/* On a phone the short View sheet, which opens first, holds it. */}
-                {phoneLayout ? null : (
-                  <button type="button" className={STAGE_ROW} onClick={onShowTapZones}>
-                    <Pointer aria-hidden="true" />
-                    {copy.showTapZones}
-                  </button>
-                )}
-                {/* From `md` up fullscreen has its own button in the top plate. */}
-                {phoneLayout ? (
-                  <button
-                    type="button"
-                    className={STAGE_ROW}
-                    onClick={() => {
-                      onCloseSettings();
-                      onToggleFullscreen();
-                    }}
-                  >
-                    <Maximize2 aria-hidden="true" />
-                    {copy.maximize}
-                  </button>
-                ) : null}
-              </div>
-            </SheetSection>
+            {/* From `md` up fullscreen has its own button in the top plate. */}
+            {phoneLayout ? (
+              <SheetSection title={copy.view}>
+                <button
+                  type="button"
+                  className={STAGE_ROW}
+                  onClick={() => {
+                    onCloseSettings();
+                    onToggleFullscreen();
+                  }}
+                >
+                  <Maximize2 aria-hidden="true" />
+                  {copy.maximize}
+                </button>
+              </SheetSection>
+            ) : null}
             {phoneLayout && hasChapterActions ? (
               <SheetSection title={copy.chapterActionsTitle}>
                 <ChapterActionRows {...chapterActions} titled={false} onDone={onCloseSettings} />
@@ -441,15 +448,19 @@ const STAGE_ROW =
 interface ChapterActionRowsProps {
   readonly onMarkRead: ((completed: boolean) => void | Promise<void>) | undefined;
   readonly onMarkPreviousRead: (() => void | Promise<void>) | undefined;
+  readonly incognito: boolean;
+  readonly onToggleIncognito: (() => void) | undefined;
   readonly diagnostics: ReaderMetricsSnapshot | undefined;
   readonly onClearDiagnostics: () => void;
   readonly labels: ReaderOverlaysLabels;
 }
 
-/** The chapter's read state and, when they are measured, this session's timings. */
+/** The chapter's read state, privacy toggle, and this session's timings. */
 function ChapterActionRows({
   onMarkRead,
   onMarkPreviousRead,
+  incognito,
+  onToggleIncognito,
   diagnostics,
   onClearDiagnostics,
   titled = true,
@@ -466,6 +477,24 @@ function ChapterActionRows({
   };
   return (
     <>
+      {onToggleIncognito !== undefined ? (
+        <section className="flex flex-col gap-1">
+          {titled ? <StageSectionHeading>{copy.privacyGroup}</StageSectionHeading> : null}
+          <button
+            type="button"
+            className={STAGE_ROW}
+            aria-pressed={incognito}
+            data-testid="reader-incognito-toggle"
+            onClick={done(onToggleIncognito)}
+          >
+            <EyeOff aria-hidden="true" />
+            <span className="min-w-0 flex-1">{copy.incognitoMode}</span>
+            <span className="type-meta text-stage-muted-foreground">
+              {incognito ? copy.incognitoOn : copy.incognitoOff}
+            </span>
+          </button>
+        </section>
+      ) : null}
       {onMarkRead !== undefined || onMarkPreviousRead !== undefined ? (
         <section className="flex flex-col gap-1">
           {titled ? <StageSectionHeading>{copy.progressGroup}</StageSectionHeading> : null}

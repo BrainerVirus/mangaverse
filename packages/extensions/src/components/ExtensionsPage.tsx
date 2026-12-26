@@ -815,6 +815,53 @@ function UpdateCheckStatus({
   );
 }
 
+function ExtensionsHubHeader({
+  isLoading,
+  providerCount,
+  updates,
+  onInstallProvider,
+  onInstallRecipe,
+  onImportRegistry,
+  onTrustPublisherKey,
+  labels,
+}: Pick<
+  ExtensionsPageProps,
+  'onInstallProvider' | 'onInstallRecipe' | 'onImportRegistry' | 'onTrustPublisherKey'
+> & {
+  isLoading: boolean;
+  providerCount: number;
+  updates: ExtensionsUpdateState | undefined;
+  labels: ExtensionsPageLabels;
+}) {
+  return (
+    <PageHeader
+      title={labels.extensionsTitle}
+      description={providerCountDescription(isLoading, providerCount, labels)}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {updates !== undefined && providerCount > 0 ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={updates.onCheckAll}
+              disabled={updates.isChecking || updates.checkSummary === 'offline'}
+            >
+              {updates.isChecking ? labels.checkingForUpdates : labels.checkForUpdates}
+            </Button>
+          ) : null}
+          <AddSourceMenu
+            onInstallProvider={onInstallProvider}
+            onInstallRecipe={onInstallRecipe}
+            onImportRegistry={onImportRegistry}
+            onTrustPublisherKey={onTrustPublisherKey}
+            labels={labels}
+          />
+        </div>
+      }
+    />
+  );
+}
+
 export function ExtensionsPage({
   data,
   isLoading,
@@ -844,35 +891,24 @@ export function ExtensionsPage({
   const registries = data?.registries ?? [];
   const providerCount = providers.length;
   const showEmptyState = !isLoading && !isError && providerCount === 0;
+  const hasDetail = detailContent !== undefined;
 
   return (
     <PageContainer>
       <section aria-label={copy.extensionsTitle} className="@container flex flex-col gap-6">
-        <PageHeader
-          title={copy.extensionsTitle}
-          description={providerCountDescription(isLoading, providerCount, copy)}
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              {updates !== undefined && providerCount > 0 ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={updates.onCheckAll}
-                  disabled={updates.isChecking || updates.checkSummary === 'offline'}
-                >
-                  {updates.isChecking ? copy.checkingForUpdates : copy.checkForUpdates}
-                </Button>
-              ) : null}
-              <AddSourceMenu
-                onInstallProvider={onInstallProvider}
-                onInstallRecipe={onInstallRecipe}
-                onImportRegistry={onImportRegistry}
-                onTrustPublisherKey={onTrustPublisherKey}
-                labels={copy}
-              />
-            </div>
-          }
-        />
+        {/* Split view: the leaf page owns the heading; the hub header would paint a second one. */}
+        {hasDetail ? null : (
+          <ExtensionsHubHeader
+            isLoading={isLoading}
+            providerCount={providerCount}
+            updates={updates}
+            onInstallProvider={onInstallProvider}
+            onInstallRecipe={onInstallRecipe}
+            onImportRegistry={onImportRegistry}
+            onTrustPublisherKey={onTrustPublisherKey}
+            labels={copy}
+          />
+        )}
 
         <ExportFeedback
           exportError={exportError}
@@ -890,7 +926,9 @@ export function ExtensionsPage({
           </Alert>
         ) : null}
 
-        <p className="-mt-4 text-sm text-muted-foreground">{copy.thirdPartyWarning}</p>
+        {hasDetail ? null : (
+          <p className="-mt-4 text-sm text-muted-foreground">{copy.thirdPartyWarning}</p>
+        )}
 
         {updates !== undefined ? <UpdateCheckStatus updates={updates} labels={copy} /> : null}
 

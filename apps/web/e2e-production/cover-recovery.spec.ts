@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { MANGADEX_APP_MANGA_ID, TINY_JPEG, test } from './helpers.js';
+import { seedShelves } from './library-seed.js';
 import { observeLayoutShift, readShifts, sumShifts } from './loading-shift.js';
 import { routeMangaDexImages } from './mangadex-route.js';
 import { alerts, openPhone, shoot } from './quiet-phone.js';
@@ -112,3 +113,44 @@ for (const [name, viewport] of [
     expect(sumShifts(await readShifts(page))).toBe(moved);
   });
 }
+
+// #840: failed covers in the library show title initials across shelves and wall, then recover on their own.
+test('Given library covers that fail to load, Then they show initials and recover automatically without a shift', async ({
+  page,
+  localQuickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedShelves(page, {
+    titles: 5,
+    reading: 1,
+    names: ['Amber Blade', 'Cobalt Echo', 'Dusk Garden', 'Ember Road', 'Frost Signal'],
+  });
+
+  let down = true;
+  await page.unroute('**/covers/**');
+  await routeMangaDexImages(page, 'covers', (route) =>
+    down
+      ? route.fulfill({ status: 503, body: '' })
+      : route.fulfill({ status: 200, contentType: 'image/jpeg', body: TINY_JPEG }),
+  );
+  await observeLayoutShift(page);
+  await page.goto('/library');
+  await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 30_000 });
+
+  const libraryInitials = page.locator('main [data-cover-initial]');
+  await expect.poll(() => libraryInitials.count(), { timeout: 30_000 }).toBeGreaterThanOrEqual(5);
+  await expect(
+    page.getByRole('region', { name: 'Continue reading' }).locator('[data-cover-initial]'),
+  ).toHaveText('A');
+  await page.waitForTimeout(1_000);
+  const movedBefore = sumShifts(await readShifts(page));
+
+  down = false;
+  await expect
+    .poll(() => page.locator('main img[data-cover-url]').count(), { timeout: 40_000 })
+    .toBeGreaterThanOrEqual(5);
+  await expect(page.locator('main [data-cover-initial]:not(:has(img))')).toHaveCount(0);
+  expect(sumShifts(await readShifts(page))).toBe(movedBefore);
+});

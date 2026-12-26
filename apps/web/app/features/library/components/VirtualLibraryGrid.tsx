@@ -29,7 +29,11 @@ import { useScrollParent } from '../hooks/use-scroll-parent.js';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 import { isQuickLookToggleKey } from '@/features/quick-look/grid-keyboard.js';
-import { buildCardMenuItems, CARD_ACTION } from '@/features/card-actions/card-menu.js';
+import {
+  buildCardMenuItems,
+  buildLibrarySheetMenuItems,
+  CARD_ACTION,
+} from '@/features/card-actions/card-menu.js';
 
 /** Cap the pre-measurement fallback so a large library never mounts every card twice. */
 const FALLBACK_CARD_LIMIT = 48;
@@ -86,6 +90,40 @@ interface LibraryCardProps {
   onEnterSelectionMode: ((entryId: LibraryEntryId) => void) | undefined;
 }
 
+function libraryCardOptionalProps(input: {
+  readonly entry: LibraryEntry;
+  readonly manga: MangaIdentity;
+  readonly selectionMode: boolean;
+  readonly sourceLabel: string | undefined;
+  readonly offline: OfflineSummary | undefined;
+  readonly onCardAction: LibraryCardProps['onCardAction'];
+  readonly onEnterSelectionMode: LibraryCardProps['onEnterSelectionMode'];
+}) {
+  const { entry, manga, selectionMode, sourceLabel, offline, onCardAction, onEnterSelectionMode } =
+    input;
+  const chapterCount = entry.chapterCount ?? manga.chapterCount;
+  return {
+    ...(sourceLabel === undefined ? {} : { sourceLabel }),
+    ...(offline === undefined ? {} : { offline }),
+    ...(entry.progressPercent === undefined ? {} : { progressPercent: entry.progressPercent }),
+    ...(chapterCount !== undefined && chapterCount > 0 ? { numbers: { chapterCount } } : {}),
+    // The unread badge shares the top-left corner with the selection
+    // checkbox; in selection mode the checkbox owns it.
+    ...(selectionMode ? {} : { unreadCount: entry.unreadCount }),
+    ...(selectionMode || onEnterSelectionMode === undefined
+      ? {}
+      : { onShiftClick: () => onEnterSelectionMode(entry.id) }),
+    ...(selectionMode || onCardAction === undefined
+      ? {}
+      : {
+          onAction: (action: string) => {
+            if (action === CARD_ACTION.select) onEnterSelectionMode?.(entry.id);
+            else onCardAction(manga, action, entry);
+          },
+        }),
+  };
+}
+
 /** Cards read the entry's display fields; the entry id only keys the list. */
 const LibraryCard = memo(function LibraryCard({
   entry,
@@ -110,6 +148,16 @@ const LibraryCard = memo(function LibraryCard({
   const checkboxId = useId();
   const selectable = onEnterSelectionMode !== undefined;
   const menuItems = buildCardMenuItems(i18n, { entry, selectable });
+  const sheetItems = buildLibrarySheetMenuItems(i18n, entry);
+  const optionalProps = libraryCardOptionalProps({
+    entry,
+    manga,
+    selectionMode,
+    sourceLabel,
+    offline,
+    onCardAction,
+    onEnterSelectionMode,
+  });
   return (
     <div
       data-library-card
@@ -145,28 +193,14 @@ const LibraryCard = memo(function LibraryCard({
           onFocus: () => onRovingFocus(index),
           onKeyDown: (event) => onRovingKeyDown(index, event),
         }}
-        {...(sourceLabel === undefined ? {} : { sourceLabel })}
-        {...(offline === undefined ? {} : { offline })}
         statusLabel={localizeLibraryStatus(i18n, entry.status)}
-        {...(entry.progressPercent === undefined ? {} : { progressPercent: entry.progressPercent })}
         showOverflow={!selectionMode}
         libraryItem
         menuItems={menuItems}
-        // The unread badge shares the top-left corner with the selection
-        // checkbox; in selection mode the checkbox owns it.
-        {...(selectionMode ? {} : { unreadCount: entry.unreadCount })}
+        sheetItems={sheetItems}
+        plainSheet
         onClick={selectionMode ? toggle : () => onOpenManga(manga.id)}
-        {...(selectionMode || onEnterSelectionMode === undefined
-          ? {}
-          : { onShiftClick: () => onEnterSelectionMode(entryId) })}
-        {...(selectionMode || onCardAction === undefined
-          ? {}
-          : {
-              onAction: (action: string) => {
-                if (action === CARD_ACTION.select) onEnterSelectionMode?.(entryId);
-                else onCardAction(manga, action, entry);
-              },
-            })}
+        {...optionalProps}
       />
     </div>
   );
@@ -329,9 +363,10 @@ function LocalizedVirtualLibraryGrid({
 
   // Both branches sit in the same `@container` wrapper: the fallback's columns read the content
   // column like the virtualized rows (`getColumnCount`), not the viewport.
+  const gridWrapperClass = cn('@container', layout === 'grid' && 'cover-grid-inset');
   if (!isVirtualized) {
     return (
-      <div className="@container">
+      <div className={gridWrapperClass}>
         <section
           ref={(node) => {
             containerRef.current = node;
@@ -354,7 +389,7 @@ function LocalizedVirtualLibraryGrid({
   }
 
   return (
-    <div className="@container">
+    <div className={gridWrapperClass}>
       <section
         ref={(node) => {
           containerRef.current = node;

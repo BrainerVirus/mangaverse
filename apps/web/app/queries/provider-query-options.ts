@@ -310,7 +310,7 @@ export async function fetchProviderMangaDetail(
   const remote = binding.toMangaDetailData(providerMangaId, details, chapters);
   await persistMangaDetailToDb(db, remote);
 
-  const { fetchMangaDetail } = await import('@/features/library');
+  const { fetchMangaDetail } = await import('@/features/library/fetch-manga-detail.js');
   const refreshed = await fetchMangaDetail(db, mangaId);
   // The post-persist read is authoritative for library and read state: the
   // pre-request snapshot predates anything written while the provider call ran.

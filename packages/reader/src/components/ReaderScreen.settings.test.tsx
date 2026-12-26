@@ -492,7 +492,6 @@ describe('ReaderScreen settings', () => {
         'Page fit',
         'Background color',
         'Keyboard',
-        'View',
       ]);
       expect(group(dialog, 'Page layout').parentElement?.textContent).toContain(
         'Current choice: Smart spread',

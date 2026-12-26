@@ -89,7 +89,7 @@ function LocalizedMangaRelatedTitles({
       ) : items === undefined ? null : items.length === 0 ? (
         <EmptyNote>{emptyText}</EmptyNote>
       ) : (
-        <div className="@container w-full">
+        <div className="@container cover-grid-inset">
           <div className={RELATED_GRID_CLASSES}>
             {items.map((manga) => (
               <ResultCard

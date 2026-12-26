@@ -105,6 +105,11 @@ describe('ExtensionsPage registry actions', () => {
 
     expect(screen.getByText('Full provider detail')).toBeInTheDocument();
     expect(screen.queryByTestId('provider-detail-summary')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Extensions' })).toBeNull();
+    expect(screen.queryByText('1 installed provider')).toBeNull();
+    expect(
+      screen.queryByText('Sources run third-party code. Only add sources you trust.'),
+    ).toBeNull();
     const listWrapper = screen
       .getByRole('navigation', { name: 'Installed providers' })
       .closest('div');

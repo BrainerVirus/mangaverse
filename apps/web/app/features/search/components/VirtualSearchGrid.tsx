@@ -213,7 +213,7 @@ function LocalizedVirtualSearchGrid({
   // width of 0. The fallback's columns read the content column like the virtualized rows.
   if (!isVirtualized) {
     return (
-      <div className="@container">
+      <div className="@container cover-grid-inset">
         <section
           ref={setSectionRef}
           aria-label={resultsLabel}
@@ -228,7 +228,7 @@ function LocalizedVirtualSearchGrid({
   }
 
   return (
-    <div className="@container">
+    <div className="@container cover-grid-inset">
       <section
         ref={setSectionRef}
         aria-label={resultsLabel}

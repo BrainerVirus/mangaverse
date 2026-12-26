@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   InviteAdminError,
+  cloudflareRevocationStore,
   createInviteAdmin,
   handleInviteAdminRequest,
   normalizeInviteEmail,
@@ -29,7 +30,7 @@ import {
   assertNoSecrets,
   fakeBackend,
 } from "./invite-admin-fixture.mjs";
-import { parseArgs, runCli } from "./manage-invites.mjs";
+import { parseArgs, resolveConfig, runCli } from "./manage-invites.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -83,11 +84,115 @@ test("an email is normalized the way GoTrue stores it, and junk is refused", () 
   }
 });
 
-test("the disabled-users list parses like the gateway's kill switch", async () => {
-  assert.deepEqual(await parseDisabledUsers('["A-1", " b-2 ", 3]'), ["a-1", "b-2"]);
+test("the disabled-users list parses valid formats and fails closed on malformed input", async () => {
+  assert.deepEqual(await parseDisabledUsers('["A-1", " b-2 "]'), ["a-1", "b-2"]);
   assert.deepEqual(await parseDisabledUsers("a-1\n\n B-2 \n"), ["a-1", "b-2"]);
-  assert.deepEqual(await parseDisabledUsers("[not json"), []);
+  assert.deepEqual(await parseDisabledUsers("a-1, B-2"), ["a-1", "b-2"]);
   assert.deepEqual(await parseDisabledUsers(""), []);
+  assert.deepEqual(await parseDisabledUsers("   "), []);
+  for (const malformed of [
+    "[not json",
+    '["a-1", 3]',
+    "[1, 2]",
+    '["a-1", ""]',
+    '{"users":["a-1"]}',
+    "<html>502</html>",
+    "not a valid entry",
+  ]) {
+    await assert.rejects(
+      parseDisabledUsers(malformed),
+      (error) => error instanceof InviteAdminError && error.code === "upstream",
+      malformed,
+    );
+  }
+});
+
+test("a malformed disabled-users KV list refuses without overwriting earlier blocks", async () => {
+  const backend = fakeBackend();
+  const { admin } = makeAdmin(backend);
+  const { userId } = await admin.invite("keep-block@example.test", { sendCode: false });
+  backend.kv.value = "[corrupt";
+
+  let writes = 0;
+  const guarded = makeAdmin(backend, {
+    revocations: {
+      read: async () => parseDisabledUsers(backend.kv.value ?? ""),
+      write: async (ids) => {
+        writes += 1;
+        backend.kv.value = JSON.stringify(ids);
+      },
+    },
+  }).admin;
+
+  await assert.rejects(guarded.list(), (error) => error.code === "upstream");
+  await assert.rejects(
+    guarded.disable({ userId }, "keep-block@example.test"),
+    (error) => error.code === "upstream",
+  );
+  await assert.rejects(
+    guarded.remove({ userId }, "keep-block@example.test"),
+    (error) => error.code === "upstream",
+  );
+  assert.equal(writes, 0, "KV was never overwritten");
+  assert.equal(backend.kv.value, "[corrupt", "the existing KV payload is untouched");
+  assert.equal(backend.users.has(userId), true, "the user was not deleted after KV failure");
+});
+
+test("concurrent disable and enable calls never lose a gateway revocation", async () => {
+  const backend = fakeBackend();
+  const makeCloudflareAdmin = () =>
+    makeAdmin(backend, {
+      revocations: cloudflareRevocationStore({
+        accountId: "acct",
+        apiToken: CF_TOKEN,
+        namespaceId: "ns",
+        fetchImpl: backend.fetchImpl,
+      }),
+    }).admin;
+
+  const adminA = makeCloudflareAdmin();
+  const adminB = makeCloudflareAdmin();
+  const first = await adminA.invite("one@example.test", { sendCode: false });
+  const second = await adminA.invite("two@example.test", { sendCode: false });
+  const third = await adminA.invite("three@example.test", { sendCode: false });
+  await adminA.disable({ userId: third.userId }, "three@example.test");
+
+  await Promise.all([
+    adminA.disable({ userId: first.userId }, "one@example.test"),
+    adminB.disable({ userId: second.userId }, "two@example.test"),
+    adminB.enable({ userId: third.userId }),
+  ]);
+
+  const listed = await adminA.list();
+  const byId = new Map(listed.map((row) => [row.userId, row]));
+  assert.equal(byId.get(first.userId).gatewayDisabled, true);
+  assert.equal(byId.get(second.userId).gatewayDisabled, true);
+  assert.equal(byId.get(third.userId).gatewayDisabled, false);
+  assert.equal(backend.kv.entries.has(`disabled-user:${first.userId}`), true);
+  assert.equal(backend.kv.entries.has(`disabled-user:${second.userId}`), true);
+  assert.equal(backend.kv.entries.has(`disabled-user:${third.userId}`), false);
+
+  let legacyList = [];
+  const delayedAdmin = makeAdmin(backend, {
+    revocations: {
+      read: async () => {
+        const snapshot = [...legacyList];
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return snapshot;
+      },
+      write: async (ids) => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        legacyList = [...ids];
+      },
+    },
+  }).admin;
+  const fourth = await delayedAdmin.invite("four@example.test", { sendCode: false });
+  const fifth = await delayedAdmin.invite("five@example.test", { sendCode: false });
+  await Promise.all([
+    delayedAdmin.disable({ userId: fourth.userId }, "four@example.test"),
+    delayedAdmin.disable({ userId: fifth.userId }, "five@example.test"),
+  ]);
+  assert.deepEqual(legacyList, [fourth.userId, fifth.userId].sort());
 });
 
 test("invite provisions one confirmed user and marker, asks for a code, and is idempotent", async () => {
@@ -602,6 +707,51 @@ test("the CLI rejects unknown commands and flags", () => {
     command: "invite",
     options: { hosted: true, sendCode: false, showLink: false, email: "a@b.co" },
   });
+});
+
+test("the CLI --hosted mode reads owner id and Cloudflare KV settings from .env.local", () => {
+  const dotEnv = {
+    SUPABASE_URL: API,
+    SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY,
+    SUPABASE_ANON_KEY: ANON_KEY,
+    INVITE_ADMIN_OWNER_USER_ID: "11111111-1111-4111-8111-111111111111",
+    CLOUDFLARE_ACCOUNT_ID: "file-acct",
+    CLOUDFLARE_API_TOKEN: CF_TOKEN,
+    GATEWAY_KV_NAMESPACE_ID: "file-ns",
+  };
+  const fromFile = resolveConfig({
+    hosted: true,
+    env: {},
+    readLocalStatus: () => ({}),
+    readDotEnv: () => dotEnv,
+  });
+  assert.equal(fromFile.ownerUserId, dotEnv.INVITE_ADMIN_OWNER_USER_ID);
+  assert.deepEqual(fromFile.kv, {
+    accountId: "file-acct",
+    apiToken: CF_TOKEN,
+    namespaceId: "file-ns",
+  });
+
+  const overridden = resolveConfig({
+    hosted: true,
+    env: {
+      INVITE_ADMIN_OWNER_USER_ID: "22222222-2222-4222-8222-222222222222",
+      CLOUDFLARE_ACCOUNT_ID: "env-acct",
+    },
+    readLocalStatus: () => ({}),
+    readDotEnv: () => dotEnv,
+  });
+  assert.equal(overridden.ownerUserId, "22222222-2222-4222-8222-222222222222");
+  assert.equal(overridden.kv.accountId, "env-acct");
+
+  const local = resolveConfig({
+    hosted: false,
+    env: {},
+    readLocalStatus: () => ({ API_URL: API, SERVICE_ROLE_KEY: SERVICE_KEY, ANON_KEY }),
+    readDotEnv: () => dotEnv,
+  });
+  assert.equal(local.ownerUserId, undefined);
+  assert.equal(local.kv, undefined);
 });
 
 // --- Browser boundary -------------------------------------------------------------------

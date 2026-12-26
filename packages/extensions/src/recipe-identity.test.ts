@@ -67,6 +67,33 @@ describe('recipe chapter identity', () => {
     expect(chapter.language).toBe('pt-BR');
   });
 
+  it('Given a single-language recipe mapping, When a chapter omits language or carries und, Then it inherits the declared language (#912)', () => {
+    const english = createRecipeIdentityMapping('asura', 'https://asurascans.com', {
+      languages: ['en'],
+    });
+    const missing = english.toChapter('manga-1', { id: 'c1', title: 'Ch 1', index: 1 });
+    const unknown = english.toChapter('manga-1', {
+      id: 'c2',
+      language: 'und',
+      title: 'Ch 2',
+      index: 2,
+    });
+    const explicit = english.toChapter('manga-1', {
+      id: 'c3',
+      language: 'es',
+      title: 'Cap 3',
+      index: 3,
+    });
+    expect(missing.language).toBe('en');
+    expect(unknown.language).toBe('en');
+    expect(explicit.language).toBe('es');
+
+    const multi = createRecipeIdentityMapping('multi', 'https://multi.example.com', {
+      languages: ['en', 'es'],
+    });
+    expect(multi.toChapter('manga-1', { id: 'c4', title: 'Ch 4', index: 4 }).language).toBe('und');
+  });
+
   it('Given a release, When page ids are minted, Then they key on the release, not the raw id', () => {
     const mapping = identity('alpha');
     const pages = [{ index: 0, imageUrl: 'https://cdn.example.com/1.png' }];

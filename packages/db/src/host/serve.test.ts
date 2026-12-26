@@ -2,20 +2,26 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { toChapterId } from '@app/shared';
+import { toChapterId, toProviderId } from '@app/shared';
 import { createDataHostClient, type DataHostClient } from '../data-host-client.js';
 import { DATA_HOST_ERROR, DataHostError, type DataHostReply } from '../data-host-protocol.js';
 import {
+  appendReadingHistory,
   changeReaderSettings,
+  clearReadingHistory,
   createLibraryCategory,
+  createMangaIdentityWithInitialMapping,
+  deleteReadingHistoryEntries,
   getAppSetting,
   getReaderSettings,
   getTitleReaderSettingsLayers,
   listLibraryCategories,
   listLibraryEntries,
+  queryReadingHistory,
   reorderLibraryCategories,
   updateChapterPageDimensions,
   upsertAppSetting,
+  upsertChapterWithPages,
   verifyProviderMigration,
 } from '../routed.gen.js';
 import { NATIVE_PRAGMAS, openNativeDatabase } from './open-native.js';
@@ -120,7 +126,7 @@ describe('data host', () => {
     const migrations = side.client.database
       .prepare('SELECT count(*) AS n FROM __drizzle_migrations')
       .get();
-    expect(migrations?.n).toBe(22);
+    expect(migrations?.n).toBe(23);
     side.close();
   });
 
@@ -389,5 +395,84 @@ describe('data host', () => {
       'B',
       'A',
     ]);
+  });
+
+  it('routes reading history append, query, delete, and time-window clear through the native host', async () => {
+    const { client } = await opened();
+    const db = client.handle;
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Host History Manga',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('prov-host'),
+      providerMangaId: 'host-hist-1',
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const { mangaId, mappingId } = created.value;
+    const ch1 = toChapterId('host-ch-1');
+    const ch2 = toChapterId('host-ch-2');
+    await upsertChapterWithPages(db, {
+      chapterId: ch1,
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-host',
+      title: 'First',
+      index: 1,
+      pages: [],
+    });
+    await upsertChapterWithPages(db, {
+      chapterId: ch2,
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-host',
+      title: 'Second',
+      index: 2,
+      pages: [],
+    });
+
+    await appendReadingHistory(db, {
+      mangaId,
+      chapterId: ch1,
+      providerMappingId: mappingId,
+      readAt: '2026-12-26T10:00:00.000Z',
+    });
+    await appendReadingHistory(db, {
+      mangaId,
+      chapterId: ch1,
+      providerMappingId: mappingId,
+      readAt: '2026-12-26T10:20:00.000Z',
+    });
+    await appendReadingHistory(db, {
+      mangaId,
+      chapterId: ch2,
+      providerMappingId: mappingId,
+      readAt: '2026-12-25T10:00:00.000Z',
+    });
+
+    const queried = await queryReadingHistory(db, { query: 'host history', timeZone: 'UTC' });
+    expect(queried.total).toBe(2);
+    expect(queried.items[0]).toMatchObject({
+      chapterId: ch1,
+      chapterTitle: 'First',
+      readAt: '2026-12-26T10:20:00.000Z',
+    });
+
+    const invalidClear = await rejection(
+      client.handle.call('clearReadingHistory', [{ period: 'decade' }]),
+    );
+    expect(invalidClear.code).toBe(DATA_HOST_ERROR.invalidInput);
+
+    expect(await deleteReadingHistoryEntries(db, queried.items[1]!.rowIds)).toEqual({ deleted: 1 });
+    expect((await queryReadingHistory(db, { timeZone: 'UTC' })).total).toBe(1);
+
+    expect(
+      await clearReadingHistory(db, {
+        period: 'today',
+        timeZone: 'UTC',
+        now: '2026-12-26T12:00:00.000Z',
+      }),
+    ).toEqual({ deleted: 1 });
+    expect((await queryReadingHistory(db, { timeZone: 'UTC' })).total).toBe(0);
   });
 });

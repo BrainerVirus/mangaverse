@@ -9,7 +9,7 @@ import {
 } from '../nav-items.js';
 
 const paths = (items: readonly { readonly to: string }[]) => items.map(({ to }) => to);
-const settings = mobileMoreItems.find((item) => item.to === '/settings');
+const settings = sidebarNavGroups.flatMap((g) => g.items).find((i) => i.to === '/settings');
 const store = sidebarNavGroups.flatMap((g) => g.items).find((i) => i.to === '/extensions');
 
 describe('the way to the store', () => {
@@ -18,6 +18,17 @@ describe('the way to the store', () => {
     expect(paths(mobileMoreItems)).toContain('/settings');
     expect(paths(mobileMoreItems)).not.toContain('/extensions');
     expect(store?.label.message).toBe('Store');
+    for (const { to } of mobileMoreItems) {
+      expect(
+        mobileMoreItems.filter((item) => isNavActive(to, item)).map((item) => item.to),
+      ).toEqual([to]);
+    }
+    expect(
+      mobileMoreItems.filter((item) => isNavActive('/storage', item)).map((item) => item.to),
+    ).toEqual(['/settings']);
+    expect(
+      mobileMoreItems.filter((item) => isNavActive('/theme', item)).map((item) => item.to),
+    ).toEqual(['/settings']);
   });
 });
 

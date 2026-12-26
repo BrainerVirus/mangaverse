@@ -74,13 +74,15 @@ vi.mock('@/features/library', async (importOriginal) => {
     useLibraryList: () => mocks.libraryList,
     editEntriesOptimistically: (...args: unknown[]) =>
       mocks.editEntriesOptimistically(...(args as never[])),
-    runLibraryUpdateQueue: (...args: unknown[]) =>
-      mocks.runLibraryUpdateQueue(...(args as never[])),
-    clearLibraryUpdateReport: (...args: unknown[]) =>
-      mocks.clearLibraryUpdateReport(...(args as never[])),
     fetchLibrarySavedViews: () => mocks.savedViewsFn(),
   };
 });
+
+vi.mock('@/features/library/update-queue.js', () => ({
+  runLibraryUpdateQueue: (...args: unknown[]) => mocks.runLibraryUpdateQueue(...(args as never[])),
+  clearLibraryUpdateReport: (...args: unknown[]) =>
+    mocks.clearLibraryUpdateReport(...(args as never[])),
+}));
 
 vi.mock('@app/extensions', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
@@ -309,6 +311,8 @@ describe('/library route branches', () => {
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/extensions' });
     (props.onOpenActivity as () => void)();
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library/activity' });
+    (props.onOpenHistory as () => void)();
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library/history' });
     expect(props.onRetry).toBeUndefined();
   });
 

@@ -101,12 +101,7 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
       validateManifestInstallPolicy,
     },
     { getBundledProviderManifest, registerInstalledRecipeProviders },
-    { validateRecipeDocument },
-  ] = await Promise.all([
-    import('@app/extensions/core'),
-    import('./provider-registry.js'),
-    import('@app/extensions-sdk'),
-  ]);
+  ] = await Promise.all([import('@app/extensions/core'), import('./provider-registry.js')]);
   // A held or revoked row (S15) is left out like a disabled one: main drops it
   // and, per S14b, clears its partition and token slots. An unreadable trust
   // state leaves every recipe out (fail closed); the bundled provider stays.
@@ -136,6 +131,17 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
       };
     }),
   );
+  const hasDesktopRecipe =
+    desktop &&
+    reviewed.some(
+      (entry) =>
+        entry !== null &&
+        entry.manifest.recipe !== undefined &&
+        (entry.manifest.network?.domains?.length ?? 0) > 0,
+    );
+  const validateRecipeDocument = hasDesktopRecipe
+    ? (await import('@app/extensions-sdk/recipe/schema')).validateRecipeDocument
+    : null;
   for (const reviewedEntry of reviewed) {
     if (reviewedEntry === null) continue;
     const { manifest, digest } = reviewedEntry;
@@ -148,7 +154,7 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
           : undefined;
       if (!desktop && !isBundled && !webGateway) continue;
       let transport: ProviderNetworkRegistration['transport'];
-      if (desktop && manifest.recipe !== undefined) {
+      if (validateRecipeDocument !== null && manifest.recipe !== undefined) {
         const parsedRecipe = validateRecipeDocument(manifest.recipe);
         if (parsedRecipe.ok) transport = buildRecipeTransportPolicy(parsedRecipe.value);
       }

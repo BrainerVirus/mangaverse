@@ -191,7 +191,6 @@ describe('splitHidden', () => {
     expect(hiddenCount).toBe(1);
   });
 });
-
 describe('findLinkedSource', () => {
   const kumo = listing('kumo');
   const own = { ...install('mine'), manifestUrl: 'https://own.example/mine.json' };

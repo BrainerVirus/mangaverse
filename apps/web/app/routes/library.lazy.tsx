@@ -47,6 +47,7 @@ import {
   libraryUpdateReportQueryOptions,
 } from '../queries/library-query-options.js';
 import { useSimilarTitles } from '../queries/use-similar-titles.js';
+import { useCommunityScores } from '../queries/source-numbers.js';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { createLibraryOrganizationMutationOptions } from '../queries/library-mutation-options.js';
 import { useMangaCardActions } from '@/features/card-actions/use-manga-card-actions.js';
@@ -372,6 +373,7 @@ function LibraryRouteContent({
     only: onlyTitle(data, activeShelfId !== undefined || hasLibraryFilters(viewState.filter)),
     explicitContent: appSettings.data?.settings.explicitContent,
   });
+  useCommunityScores(db, similar.titles.length > 0 ? similar.titles : undefined, dbReady);
 
   const runSavedView = (command: SavedViewCommand): Promise<void> =>
     runSavedViewCommand(db, queryClient, command);
@@ -401,6 +403,10 @@ function LibraryRouteContent({
     queryClient,
     categories: libraryCategories(data),
     onOrganize: (action) => organize(action),
+    onContinueReading: (manga, entry) => {
+      if (entry.lastReadChapterId !== undefined) openChapter(entry.lastReadChapterId);
+      else startReading(manga.id);
+    },
   });
 
   return (
@@ -413,6 +419,7 @@ function LibraryRouteContent({
         onViewStateChange={updateViewState}
         onOpenManga={openManga}
         onOpenUpdates={() => void navigate({ to: '/library/updates' })}
+        onOpenHistory={() => void navigate({ to: '/library/history' })}
         onOpenActivity={() => void navigate({ to: '/library/activity' })}
         onCardAction={(manga, action, entry) => cardActions.runAction(manga, action, entry)}
         onOpenChapter={openChapter}

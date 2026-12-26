@@ -13,6 +13,7 @@ import {
   getTitleReaderSettings,
   getTitleReaderSettingsLayers,
   resetTitleReaderSettings,
+  seedContentLanguages,
   upsertAppSetting,
   upsertAppSettings,
   upsertProviderSettingsRecord,
@@ -373,5 +374,23 @@ describe('single app setting keys', () => {
     await deleteAppSetting(db, 'onboarding');
     expect(await getAppSetting(db, 'onboarding')).toBeUndefined();
     expect(await getAppSetting(db, 'other-key')).toBe(42);
+  });
+});
+
+describe('content languages before any choice (#896)', () => {
+  it('Given nothing saved, When setup seeds Spanish, Then only Spanish applies', async () => {
+    const { db } = await createSqlJsHarness();
+    await seedContentLanguages(db, ['es']);
+    expect((await getAppSettings(db)).contentLanguages).toEqual({ kind: 'only', tags: ['es'] });
+  });
+
+  it('Given saved settings, When setup seeds another language, Then the choice stays', async () => {
+    const { db } = await createSqlJsHarness();
+    await upsertAppSettings(db, {
+      ...getDefaultAppSettings(),
+      contentLanguages: { kind: 'all' },
+    });
+    await seedContentLanguages(db, ['es']);
+    expect((await getAppSettings(db)).contentLanguages).toEqual({ kind: 'all' });
   });
 });

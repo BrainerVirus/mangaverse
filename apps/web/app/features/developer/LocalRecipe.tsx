@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
   Alert,
   AlertDescription,
@@ -15,19 +16,24 @@ import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-ada
 import { LocalizedRecipeInstallDialog } from '@/features/extensions';
 import { useRecipeInstall } from '@/lib/use-recipe-install.js';
 
+import { NightlyRecipeTester } from './NightlyRecipeTester.js';
+
 interface InstallState {
   readonly name: string;
   readonly isInstalled: boolean;
+  /** Incremented whenever a new file is chosen so the tester resets its state cleanly. */
+  readonly fileGeneration: number;
 }
 
-/** Checks a recipe file. The desktop app can also install it, unsigned, after the usual review. */
+/** Checks a recipe file. Desktop can also install it; nightly web can test it via the gateway. */
 export function LocalRecipe({ db }: { readonly db: LocalDataHandle | null }) {
   const { t } = useLingui();
   const canInstall = hasDesktopBridge();
-  const [{ name, isInstalled }, update] = useStateReducer(
+  const [{ name, isInstalled, fileGeneration }, update] = useStateReducer(
     (previous: InstallState, patch: Partial<InstallState>) => ({ ...previous, ...patch }),
-    { name: '', isInstalled: false },
+    { name: '', isInstalled: false, fileGeneration: 0 },
   );
+  const liveTestControllerRef = useRef<AbortController | null>(null);
   const recipe = useRecipeInstall(db, useQueryClient(), () => update({ isInstalled: true }));
   const { review, error } = recipe;
   const isReviewing = canInstall && review !== null;
@@ -44,7 +50,7 @@ export function LocalRecipe({ db }: { readonly db: LocalDataHandle | null }) {
           : t({
               id: 'developer.recipe.web',
               message:
-                'Choose a recipe file to check that it is valid. To read with it, use the desktop app.',
+                'Choose a recipe file to check it and run live test requests through the nightly gateway for allowed sites. To install and read with it, use the desktop app.',
             })
       }
     >
@@ -57,7 +63,9 @@ export function LocalRecipe({ db }: { readonly db: LocalDataHandle | null }) {
           value={[]}
           onValueChange={([file]) => {
             if (file === undefined) return;
-            update({ isInstalled: false });
+            liveTestControllerRef.current?.abort();
+            liveTestControllerRef.current = null;
+            update({ isInstalled: false, fileGeneration: fileGeneration + 1 });
             recipe.reset();
             recipe.prepareFile(file);
           }}
@@ -72,15 +80,22 @@ export function LocalRecipe({ db }: { readonly db: LocalDataHandle | null }) {
           </Alert>
         ) : null}
         {!canInstall && review !== null ? (
-          <Alert>
-            <CircleCheck aria-hidden="true" />
-            <AlertTitle>
-              {t({ id: 'developer.recipe.valid', message: 'The recipe is valid' })}
-            </AlertTitle>
-            <AlertDescription>
-              {review.name} {review.version} · {review.domains.join(', ')}
-            </AlertDescription>
-          </Alert>
+          <>
+            <Alert>
+              <CircleCheck aria-hidden="true" />
+              <AlertTitle>
+                {t({ id: 'developer.recipe.valid', message: 'The recipe is valid' })}
+              </AlertTitle>
+              <AlertDescription>
+                {review.name} {review.version} · {review.domains.join(', ')}
+              </AlertDescription>
+            </Alert>
+            <NightlyRecipeTester
+              key={`${review.checksum}-${fileGeneration}`}
+              review={review}
+              controllerRef={liveTestControllerRef}
+            />
+          </>
         ) : null}
         {isInstalled ? (
           <Alert>

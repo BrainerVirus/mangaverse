@@ -1,12 +1,22 @@
-export type { ProviderAffectedTitle, ReleaseEventListItem } from '@app/db';
+export type {
+  ClearReadingHistoryInput,
+  DeleteReadingHistoryResult,
+  ProviderAffectedTitle,
+  ReadingHistoryListItem,
+  ReadingHistoryQuery,
+  ReadingHistoryQueryResult,
+  ReleaseEventListItem,
+} from '@app/db';
 export {
   addLibraryEntriesToCategories,
   addLibraryEntry,
+  clearReadingHistory,
   createLibraryCategory,
   createLibraryView,
   countUnseenReleaseEvents,
   deleteLibraryCategory,
   deleteLibraryView,
+  deleteReadingHistoryEntries,
   dismissReleaseEvent,
   ensureReleaseBaseline,
   getLibraryChapterStats,
@@ -26,6 +36,7 @@ export {
   listProviderAffectedTitles,
   markReleaseEventsSeen,
   pruneReleaseEvents,
+  queryReadingHistory,
   recordReleaseEvents,
   removeLibraryEntriesFromCategories,
   removeLibraryEntry,

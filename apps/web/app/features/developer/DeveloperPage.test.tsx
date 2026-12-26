@@ -3,6 +3,15 @@
  */
 import '@testing-library/jest-dom/vitest';
 import type * as Extensions from '@app/extensions';
+import type { RecipeInstallReview, RecipeWorkerTransport } from '@app/extensions';
+import {
+  createRecipeWorkerRuntime,
+  RECIPE_ENGINE_VERSION,
+  recipeDocumentDigest,
+  validateRecipeDocument,
+} from '@app/extensions-sdk';
+import type * as Platform from '@app/platform';
+import type { GatewayRequestOptions, WebGatewayConfig } from '@app/platform';
 import { createAppError, err, ok } from '@app/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -17,12 +26,47 @@ import {
 
 import { DeveloperPage } from './DeveloperPage.js';
 
+function createLoopbackWorker(): RecipeWorkerTransport {
+  const workerListeners = new Set<(message: unknown) => void>();
+  const hostListeners = new Set<(message: unknown) => void>();
+  const deliver = (listeners: Set<(message: unknown) => void>, message: unknown): void => {
+    void Promise.resolve().then(() => {
+      for (const listener of listeners) listener(message);
+    });
+  };
+  const runtime = createRecipeWorkerRuntime({
+    engineVersion: String(RECIPE_ENGINE_VERSION),
+    port: {
+      post: (message) => deliver(hostListeners, message),
+      subscribe: (handler) => {
+        workerListeners.add(handler);
+        return () => workerListeners.delete(handler);
+      },
+    },
+  });
+  return {
+    post: (message) => deliver(workerListeners, message),
+    subscribe: (handler) => {
+      hostListeners.add(handler);
+      return () => hostListeners.delete(handler);
+    },
+    terminate: () => runtime.dispose(),
+  };
+}
+
 const mocks = vi.hoisted(() => ({
   settings: new Map<string, unknown>(),
   isDesktop: false,
   flush: vi.fn<() => Promise<void>>(() => Promise.resolve()),
   prepare: vi.fn<(...args: unknown[]) => unknown>(),
   confirm: vi.fn<(...args: unknown[]) => unknown>(),
+  gatewayConfig: {
+    url: 'https://gateway-nightly.mangaverse.moe',
+    getAccessToken: () => 'tok-test',
+    preferGateway: true,
+  } as WebGatewayConfig | null,
+  fetchThroughGateway:
+    vi.fn<(config: WebGatewayConfig, options: GatewayRequestOptions) => Promise<Response>>(),
 }));
 vi.mock('@/data/settings-repository', () => ({
   getAppSetting: async (_db: unknown, key: string) => mocks.settings.get(key),
@@ -35,6 +79,10 @@ vi.mock('@app/extensions', async (importOriginal) => ({
   prepareRecipeInstall: mocks.prepare,
   confirmRecipeInstall: mocks.confirm,
 }));
+vi.mock('@app/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof Platform>()),
+  fetchThroughGateway: mocks.fetchThroughGateway,
+}));
 vi.mock('@/providers/local-db-provider.js', () => ({
   useLocalDb: () => ({}),
   useLocalDbStatus: () => 'ready',
@@ -42,32 +90,94 @@ vi.mock('@/providers/local-db-provider.js', () => ({
 vi.mock('@/features/diagnostics/create-app-platform-adapter.js', () => ({
   hasDesktopBridge: () => mocks.isDesktop,
 }));
+vi.mock('@/lib/gateway-routing.js', () => ({
+  readGatewayConfig: () => mocks.gatewayConfig,
+}));
 vi.mock('@/lib/local-db.js', () => ({ flushLocalDb: mocks.flush }));
 vi.mock('@/lib/provider-fetch.js', () => ({ createUserInitiatedFetch: vi.fn<() => void>() }));
 vi.mock('@/lib/provider-registry.js', () => ({
   refreshRecipeProviderBindings: vi.fn<() => void>(),
+  gateFor: () => ({
+    acquire: async () => undefined,
+    noteResponse: () => undefined,
+    blockedUntilMs: () => undefined,
+    remainingWaitMs: () => 0,
+  }),
+  loadRecipeRuntimeHostModule: async () => {
+    const ext = await import('@app/extensions');
+    return {
+      RECIPE_DEFAULT_RATE_LIMIT_RPM: ext.RECIPE_DEFAULT_RATE_LIMIT_RPM,
+      createRecipeRuntimeHost: ext.createRecipeRuntimeHost,
+    };
+  },
+}));
+vi.mock('@/lib/recipe-worker/module-worker.js', () => ({
+  createModuleRecipeWorker: () => createLoopbackWorker(),
 }));
 vi.mock('@/lib/provider-allowlist-sync.js', () => ({
   syncProviderNetworkAllowlistReported: vi.fn<() => void>(),
 }));
 
-const REVIEW = {
-  state: 'install',
-  providerId: 'mine',
+const RECIPE_JSON = {
+  schemaVersion: 2,
+  id: 'mine',
   name: 'Mine',
   version: '1.0.0',
-  previousVersion: null,
-  sourceUrl: 'https://mine.example',
-  manifestUrl: null,
-  checksum: 'a'.repeat(64),
+  source: 'https://mine.example',
   domains: ['mine.example'],
-  permissions: ['network'],
   languages: ['es'],
   contentFlags: { nsfw: false, suggestive: false, violence: false },
-  capabilities: ['search'],
-  update: null,
-  authenticity: { status: 'unverified', reason: 'unsigned-manual' },
-};
+  capabilities: ['search', 'browseLatest'],
+  sections: { latest: { operation: 'browseLatest' } },
+  operations: {
+    search: {
+      response: 'json',
+      request: {
+        method: 'GET',
+        url: 'https://mine.example/search?q={query}',
+        params: { query: { type: 'string', required: false, default: '' } },
+      },
+      items: 'json.data[]',
+      map: { mangaId: 'id', title: 'title' },
+    },
+    browseLatest: {
+      response: 'json',
+      request: {
+        method: 'GET',
+        url: 'https://mine.example/latest',
+        params: {},
+      },
+      items: 'json.data[]',
+      map: { mangaId: 'id', title: 'title' },
+    },
+  },
+} as const;
+
+async function buildReview(): Promise<RecipeInstallReview> {
+  const parsed = validateRecipeDocument(RECIPE_JSON);
+  if (!parsed.ok) throw new Error(parsed.error.message);
+  const checksum = await recipeDocumentDigest(parsed.value);
+  return {
+    state: 'install',
+    recipe: parsed.value,
+    providerId: 'mine',
+    name: 'Mine',
+    version: '1.0.0',
+    previousVersion: null,
+    sourceUrl: 'https://mine.example',
+    manifestUrl: null,
+    checksum,
+    domains: ['mine.example'],
+    permissions: ['network'],
+    languages: ['es'],
+    contentFlags: { nsfw: false, suggestive: false, violence: false },
+    capabilities: ['search', 'browseLatest'],
+    update: null,
+    authenticity: { status: 'unverified', reason: 'unsigned-manual' },
+  };
+}
+
+let REVIEW!: RecipeInstallReview;
 
 function open() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -84,12 +194,29 @@ const choose = () => {
   fireEvent.change(input, { target: { files: [file] } });
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  REVIEW = await buildReview();
   mocks.settings.clear();
   mocks.isDesktop = false;
+  mocks.gatewayConfig = {
+    url: 'https://gateway-nightly.mangaverse.moe',
+    getAccessToken: () => 'tok-test',
+    preferGateway: true,
+  };
   mocks.flush.mockClear();
   mocks.prepare.mockReset().mockResolvedValue(ok(REVIEW));
   mocks.confirm.mockReset().mockResolvedValue(ok(undefined));
+  mocks.fetchThroughGateway.mockReset().mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        data: [
+          { id: 'm1', title: 'One Piece' },
+          { id: 'm2', title: 'One-Punch Man' },
+        ],
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    ),
+  );
   setRequestRecording(false);
 });
 afterEach(cleanup);
@@ -139,14 +266,66 @@ describe('DeveloperPage', () => {
     expect(readRequestLog()).toEqual([]);
   });
 
-  it('only checks a recipe on the web', async () => {
+  it('checks a recipe on nightly web, runs a live test through the gateway, and logs redacted entries', async () => {
     mocks.settings.set('extensions.developer', true);
     open();
     await theSwitch();
     await screen.findByRole('heading', { name: 'Your own recipe' });
     choose();
+
     expect(await screen.findByText('The recipe is valid')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Test through nightly gateway' })).toBeVisible();
+    expect(screen.getByLabelText('Search query')).toHaveValue('one');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Run live test' }));
+
+    expect(await screen.findByText('Returned 2 items')).toBeVisible();
+    expect(screen.getByText('One Piece · One-Punch Man')).toBeVisible();
+    expect(screen.getByText('Full redacted details are in Requests below.')).toBeVisible();
+    expect(mocks.fetchThroughGateway).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchThroughGateway.mock.calls[0]?.[1]).toMatchObject({
+      providerId: 'mine',
+      operation: 'search',
+      targetUrl: 'https://mine.example/search?q=one',
+      accessToken: 'tok-test',
+    });
+
+    const rows = await screen.findAllByRole('listitem');
+    expect(rows.length).toBe(2);
+    expect(screen.getByText('mine · search · 1')).toBeVisible();
+    expect(screen.getByText('Results: 2')).toBeVisible();
+    expect(document.body).not.toHaveTextContent('tok-test');
+
+    // Choosing another file clears the previous live test outcome.
+    choose();
+    expect(await screen.findByText('The recipe is valid')).toBeVisible();
+    expect(screen.queryByText('Returned 2 items')).toBeNull();
+  });
+
+  it('surfaces a nightly gateway refusal cleanly in the alert', async () => {
+    mocks.settings.set('extensions.developer', true);
+    mocks.fetchThroughGateway.mockResolvedValue(
+      new Response(JSON.stringify({ error: 'plan_not_found' }), {
+        status: 403,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    open();
+    await screen.findByRole('heading', { name: 'Your own recipe' });
+    choose();
+    await screen.findByRole('button', { name: 'Run live test' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Run live test' }));
+
+    const failedAlert = await screen.findByRole('alert');
+    expect(within(failedAlert).getByText('Live test failed')).toBeVisible();
+    expect(within(failedAlert).getByText(/no active reviewed plan for "mine"/i)).toBeVisible();
+    expect(
+      within(failedAlert).getByText('Full redacted details are in Requests below.'),
+    ).toBeVisible();
+    const requestRow = within(screen.getAllByRole('listitem')[1]!);
+    expect(requestRow.getByText(/platform\.gateway-refused/)).toBeVisible();
   });
 
   it('says what is wrong with a recipe', async () => {
@@ -160,7 +339,7 @@ describe('DeveloperPage', () => {
     expect(await screen.findByText('This recipe has a problem')).toBeVisible();
   });
 
-  it('installs a recipe on desktop only after its review', async () => {
+  it('installs a recipe on desktop only after its review and hides web gateway controls', async () => {
     mocks.isDesktop = true;
     mocks.settings.set('extensions.developer', true);
     open();
@@ -168,6 +347,7 @@ describe('DeveloperPage', () => {
     choose();
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByText('mine.example')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Test through nightly gateway' })).toBeNull();
     expect(mocks.confirm).not.toHaveBeenCalled();
     await userEvent.click(dialog.getByRole('button', { name: 'Confirm install' }));
     expect(await screen.findByText('Mine is installed')).toBeVisible();

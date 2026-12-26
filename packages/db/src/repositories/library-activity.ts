@@ -98,6 +98,7 @@ export async function getLibraryChapterStats(
   db: AppDrizzleDb,
   entries: readonly LibraryEntry[],
   languages: readonly string[] = [],
+  languagesByEntry?: Readonly<Record<string, readonly string[]>>,
 ): Promise<Map<LibraryEntryId, LibraryChapterStats>> {
   const stats = new Map<LibraryEntryId, LibraryChapterStats>();
   if (entries.length === 0) return stats;
@@ -155,6 +156,7 @@ export async function getLibraryChapterStats(
         .select({
           id: mangaIdentities.id,
           defaultProviderMappingId: mangaIdentities.defaultProviderMappingId,
+          preferredChapterSourceId: mangaIdentities.preferredChapterSourceId,
           chapterSelectionJson: mangaIdentities.chapterSelectionJson,
         })
         .from(mangaIdentities)
@@ -176,13 +178,17 @@ export async function getLibraryChapterStats(
     const identity = identityByMangaId.get(entry.mangaId);
     const isChosen = titleLanguageFilter(identity?.chapterSelectionJson);
     const eligible = all.filter((row) => isChosen(row.language));
-    const sourceMappingId = entry.activeProviderMappingId ?? identity?.defaultProviderMappingId;
+    const sourceMappingId =
+      entry.activeProviderMappingId ??
+      identity?.preferredChapterSourceId ??
+      identity?.defaultProviderMappingId;
     // A freshly switched provider has no local chapters yet; fall back to every
     // mapping so the title still shows its known chapters instead of zero.
     const scoped = eligible.filter((row) => row.providerMappingId === sourceMappingId);
     const rows = scoped.length > 0 ? scoped : eligible;
 
-    const latest = newestByIndex(rows, languages);
+    const entryLanguages = languagesByEntry?.[entry.id] ?? languages;
+    const latest = newestByIndex(rows, entryLanguages);
     const lastReadChapter = all.find((row) => row.id === entry.lastReadChapterId);
     const position =
       lastReadChapter === undefined ? undefined : readStateByChapterId.get(lastReadChapter.id);

@@ -12,28 +12,38 @@ const source = readFileSync(join(__dirname, '../../../public/sw.js'), 'utf8');
 
 interface FakeClient {
   readonly id: string;
-  readonly frameType: 'top-level';
+  readonly type?: 'window' | 'worker' | 'sharedworker';
+  readonly frameType?: 'top-level';
   readonly postMessage: (message: unknown, transfer: [MessagePort]) => void;
 }
 
 /** An open page that answers whether someone reads in it. */
 const tab = (id: string, isReading = false): FakeClient => ({
   id,
+  type: 'window',
   frameType: 'top-level',
   postMessage: (_message, [port]) => port.postMessage(isReading),
 });
 
-function loadWorker(windows: readonly FakeClient[]) {
+/** A live Worker client visible to `self.clients.get()`. */
+const workerClient = (id: string, type: 'worker' | 'sharedworker' = 'worker'): FakeClient => ({
+  id,
+  type,
+  postMessage: () => undefined,
+});
+
+function loadWorker(clients: readonly FakeClient[]) {
   const listeners = new Map<string, (event: unknown) => void>();
   const active = { postMessage: vi.fn<(message: unknown) => void>() };
   const skipWaiting = vi.fn<() => Promise<void>>(async () => undefined);
+  const windows = clients.filter((client) => client.type === 'window');
   const self = {
     location: new URL(`${ORIGIN}/sw.js`),
     addEventListener: (type: string, listener: (event: unknown) => void) =>
       listeners.set(type, listener),
     clients: {
       matchAll: async () => windows,
-      get: async (id: string) => windows.find((client) => client.id === id),
+      get: async (id: string) => clients.find((client) => client.id === id),
     },
     registration: { active },
     skipWaiting,
@@ -65,8 +75,8 @@ function loadWorker(windows: readonly FakeClient[]) {
     return port;
   };
   /** Starts a request that hangs, and tells whether the page got an error for it. */
-  const load = (clientId: string, navigate = false) => {
-    const request = new Request(`${ORIGIN}/assets/${clientId}.js`);
+  const load = (clientId: string, navigate = false, path = `/assets/${clientId}.js`) => {
+    const request = new Request(`${ORIGIN}${path}`);
     if (navigate) Object.defineProperty(request, 'mode', { value: 'navigate' });
     const seen = { failed: false };
     listeners.get('fetch')!({
@@ -78,7 +88,22 @@ function loadWorker(windows: readonly FakeClient[]) {
     });
     return seen;
   };
-  return { active, load, message, skipWaiting };
+  /** Simulates the fetch that creates a dedicated or shared Worker for `ownerId`. */
+  const startWorker = (
+    ownerId: string,
+    workerId: string,
+    destination: 'worker' | 'sharedworker' = 'worker',
+  ) => {
+    const request = new Request(`${ORIGIN}/assets/${workerId}.js`);
+    Object.defineProperty(request, 'destination', { value: destination });
+    listeners.get('fetch')!({
+      request,
+      clientId: ownerId,
+      resultingClientId: workerId,
+      respondWith: () => undefined,
+    });
+  };
+  return { active, load, message, skipWaiting, startWorker };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -120,5 +145,69 @@ describe('an accepted update', () => {
     expect(other.failed).toBe(false);
     // A tab on its way in is not a client yet, and must still open.
     expect(opening.failed).toBe(false);
+  });
+
+  it('Given a hanging request from the accepting page Worker, Then only that Worker ends and other tabs Workers keep loading', async () => {
+    const worker = loadWorker([
+      tab('accepting'),
+      tab('other'),
+      workerClient('own-worker'),
+      workerClient('other-worker'),
+    ]);
+    worker.startWorker('accepting', 'own-worker');
+    worker.startWorker('other', 'other-worker');
+
+    const ownWasm = worker.load('own-worker', false, '/assets/sql-wasm.wasm');
+    const otherWasm = worker.load('other-worker', false, '/assets/sql-wasm.wasm');
+    await settle();
+    expect(ownWasm.failed).toBe(false);
+    expect(otherWasm.failed).toBe(false);
+
+    await worker.message({ type: 'RELEASE_REQUESTS', clientId: 'accepting' });
+    await settle();
+    expect(ownWasm.failed).toBe(true);
+    expect(otherWasm.failed).toBe(false);
+  });
+
+  it('Given a nested Worker started by the accepting page Worker, Then it ends and its ownership chain is cleared', async () => {
+    const worker = loadWorker([
+      tab('accepting'),
+      workerClient('own-worker'),
+      workerClient('nested-worker'),
+    ]);
+    worker.startWorker('accepting', 'own-worker');
+    worker.startWorker('own-worker', 'nested-worker');
+
+    const nestedReq = worker.load('nested-worker', false, '/assets/chunk.js');
+    await settle();
+    expect(nestedReq.failed).toBe(false);
+
+    await worker.message({ type: 'RELEASE_REQUESTS', clientId: 'accepting' });
+    await settle();
+    expect(nestedReq.failed).toBe(true);
+
+    // Ownership entries for both the parent and nested Worker were cleared after release.
+    const laterReq = worker.load('nested-worker', false, '/assets/later.js');
+    await settle();
+    await worker.message({ type: 'RELEASE_REQUESTS', clientId: 'accepting' });
+    await settle();
+    expect(laterReq.failed).toBe(false);
+  });
+
+  it('Given a SharedWorker started by the accepting page, Then its request is not released', async () => {
+    const worker = loadWorker([
+      tab('accepting'),
+      tab('other'),
+      workerClient('shared-worker', 'sharedworker'),
+    ]);
+    worker.startWorker('accepting', 'shared-worker', 'sharedworker');
+
+    const sharedReq = worker.load('shared-worker', false, '/assets/shared.js');
+    await settle();
+    expect(sharedReq.failed).toBe(false);
+
+    await worker.message({ type: 'RELEASE_REQUESTS', clientId: 'accepting' });
+    await settle();
+    expect(sharedReq.failed).toBe(false);
   });
 });

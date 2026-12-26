@@ -570,4 +570,17 @@ describe('release events repository', () => {
     raw.run("DELETE FROM manga_provider_mappings WHERE id = 'map-manga-b'");
     expect(await listReleaseBaselines(db)).toEqual([]);
   });
+
+  it('includes chapterLanguage on active release events when stored on the chapter', async () => {
+    const { db, raw } = await seedBasic();
+    raw.run("UPDATE chapters SET language = 'es' WHERE id = 'c-a1'");
+    await recordReleaseEvents(db, {
+      mangaId: 'manga-a',
+      chapterIds: ['c-a1', 'c-a2'],
+      detectedAt: '2026-12-17T10:00:00.000Z',
+    });
+    const active = await listActiveReleaseEvents(db);
+    expect(active.find((item) => item.chapterId === 'c-a1')?.chapterLanguage).toBe('es');
+    expect(active.find((item) => item.chapterId === 'c-a2')?.chapterLanguage).toBe('und');
+  });
 });

@@ -1,7 +1,7 @@
 import { msg } from '@lingui/core/macro';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
-import type { AppDrizzleDb, MigrationPreviewReport } from '@app/db';
+import { getMangaIdentities, type AppDrizzleDb, type MigrationPreviewReport } from '@app/db';
 import { getDefaultAppSettings, toMangaId } from '@app/shared';
 import { useStateReducer } from '@app/design-system';
 import {
@@ -54,7 +54,6 @@ async function fetchRequestedTitles(
   db: AppDrizzleDb,
   mangaIds: readonly string[],
 ): Promise<Record<string, string>> {
-  const { getMangaIdentities } = await import('@app/db');
   const identities = await getMangaIdentities(db, mangaIds.map(toMangaId));
   const titles: Record<string, string> = {};
   for (const identity of identities) titles[identity.id] = identity.canonicalTitle;

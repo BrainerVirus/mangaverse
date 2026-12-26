@@ -26,7 +26,6 @@ import {
   type CachedPageImageLabels,
 } from '../ui/page-image-labels.js';
 import { tapZoneHintKey } from '../core/tap-zones.js';
-import { createZoomState } from '../core/zoom.js';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
 import { isPhoneViewportWidth, resolvePagedFitInput } from '../core/page-fit.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
@@ -36,6 +35,7 @@ import {
   DEFAULT_READER_OVERLAYS_LABELS,
   type ReaderOverlaysLabels,
 } from './ReaderOverlays.js';
+import { ReaderPageColor } from './ReaderPageColor.js';
 import {
   ReaderPendingStage,
   ReaderStageHeader,
@@ -114,6 +114,8 @@ export interface ReaderScreenLabels
   readonly markedUnread: string;
   readonly previousMarkedRead: string;
   readonly updateReadStateFailed: string;
+  readonly incognitoEnabled: string;
+  readonly incognitoDisabled: string;
   readonly pagedDirectionRtl: string;
   readonly pagedDirectionLtr: string;
   readonly layoutStartsPaged: (direction: string) => string;
@@ -155,6 +157,8 @@ export const DEFAULT_READER_SCREEN_LABELS: ReaderScreenLabels = {
   markedUnread: 'Chapter marked unread',
   previousMarkedRead: 'Previous chapters marked read',
   updateReadStateFailed: 'Could not update read state. Try again.',
+  incognitoEnabled: 'Incognito on — progress and history paused',
+  incognitoDisabled: 'Incognito off — recording reading history',
   pagedDirectionRtl: 'right to left',
   pagedDirectionLtr: 'left to right',
   layoutStartsPaged: (direction) =>
@@ -384,6 +388,9 @@ export interface ReaderScreenProps {
   /** Persists the current chapter's read/unread state; resolves once durable. */
   onMarkRead?: ((completed: boolean) => void | Promise<void>) | undefined;
   onMarkPreviousRead?: (() => void | Promise<void>) | undefined;
+  /** Session-only private reading mode (pauses progress and history writes). */
+  incognito?: boolean | undefined;
+  onToggleIncognito?: (() => void) | undefined;
   /** A page's natural size once its image decodes, from the paged layer or the strip. */
   onPageMeasured?: ((measurement: ReaderPageMeasurement) => void) | undefined;
   /** Called once near the end of a chapter (~75%) so the host can warm N+1. */
@@ -543,6 +550,8 @@ function ReaderReadyView({
   onNextChapter,
   onMarkRead,
   onMarkPreviousRead,
+  incognito = false,
+  onToggleIncognito,
   onPageMeasured,
   onWarmNextChapter,
   renderChapterPicker,
@@ -657,15 +666,9 @@ function ReaderReadyView({
     chromeVisibility: settings.chromeVisibility,
     blocked: modalOpen,
     aboveDeck: phoneLayout && chromeShown,
-    zoom,
     zoomState: readerState.zoom,
     labels: copy,
   });
-  const handleShowTapZones = () => {
-    setSettingsOpen(false);
-    if (chromeShown && canToggleChrome(settings.chromeVisibility)) onToggleChrome();
-    tapHint.show();
-  };
   const renderPageThumbnail = usePageThumbnails(
     data,
     readerState.activePageIndex,
@@ -773,7 +776,6 @@ function ReaderReadyView({
         chapterLanguage={data.chapterLanguage}
         onOpenChapters={chapterPicker.onOpen}
         chaptersButtonRef={chapterPicker.buttonRef}
-        onShowTapZones={handleShowTapZones}
         renderPagePreview={(page) => (
           <PagePreview data={data} page={page} cacheReady={cacheContext !== null} labels={copy} />
         )}
@@ -797,11 +799,32 @@ function ReaderReadyView({
         nextChapter={data.nextChapter}
         onMarkRead={onMarkRead === undefined ? undefined : handleMarkRead}
         onMarkPreviousRead={onMarkPreviousRead === undefined ? undefined : handleMarkPreviousRead}
+        incognito={incognito}
+        onToggleIncognito={createIncognitoToggleHandler(
+          incognito,
+          onToggleIncognito,
+          showStatus,
+          copy,
+        )}
         labels={copy}
       />
       {chapterPicker.element}
     </>
   );
+}
+
+/** Wraps the host's Incognito toggle with a quiet reader status announcement. */
+function createIncognitoToggleHandler(
+  incognito: boolean,
+  onToggleIncognito: (() => void) | undefined,
+  showStatus: (message: string, options?: ReaderStatusShowOptions) => void,
+  copy: Pick<ReaderScreenLabels, 'incognitoEnabled' | 'incognitoDisabled'>,
+): (() => void) | undefined {
+  if (onToggleIncognito === undefined) return undefined;
+  return () => {
+    onToggleIncognito();
+    showStatus(incognito ? copy.incognitoDisabled : copy.incognitoEnabled);
+  };
 }
 
 /** Marks chapters read or unread and says how it went. */
@@ -902,7 +925,6 @@ function useReaderTapHint({
   chromeVisibility,
   blocked,
   aboveDeck,
-  zoom,
   zoomState,
   labels,
 }: {
@@ -913,18 +935,11 @@ function useReaderTapHint({
   readonly chromeVisibility: ReaderSettings['chromeVisibility'];
   readonly blocked: boolean;
   readonly aboveDeck: boolean;
-  readonly zoom: ReturnType<typeof useReaderZoom>;
   readonly zoomState: ReaderState['zoom'];
   readonly labels: ReaderScreenLabels;
 }) {
   const hint = useTapZoneHint({ sessionInput, memory, reducedMotion });
   return {
-    show: () => {
-      // A zoomed page pans instead of turning, so there would be no zones to show.
-      if (sessionInput !== null) zoom.apply(() => createZoomState(sessionInput.settings));
-      zoom.commit();
-      hint.show();
-    },
     /** Ends the hint; the caller still handles the tap, so the first one already turns a page. */
     onTap: () => {
       if (hint.phase === 'shown') hint.dismiss();
@@ -1208,6 +1223,7 @@ function ReaderHydrationErrorStage({
 }) {
   return (
     <div className="flex h-full w-full flex-col bg-black" data-testid="reader-hydration-error">
+      <ReaderPageColor color="#000000" />
       <ReaderStageHeader
         title={title}
         seriesTitle={seriesTitle}

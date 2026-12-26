@@ -1,14 +1,29 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { chmod, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { createRecorder, GATEWAY_NOTE, main, parseCommand, RECORDING_NOTE } from "./recipe-test.mjs";
+import {
+  createRecorder,
+  GATEWAY_NOTE,
+  main,
+  parseCommand,
+  RECORDING_NOTE,
+} from "./recipe-test.mjs";
 
 const run = promisify(execFile);
 const sdk = new URL("../packages/extensions-sdk/src/recipe/", import.meta.url);
@@ -32,7 +47,10 @@ const page = (body = catalog, status = 200) => ({
 });
 
 /** Runs the command with a fake socket under the app's real transport checks. */
-async function command(argv, { hop = () => page(), addresses = ["93.184.216.34"] } = {}) {
+async function command(
+  argv,
+  { hop = () => page(), addresses = ["93.184.216.34"], fetchImpl } = {},
+) {
   const lines = [];
   const errors = [];
   const hops = [];
@@ -41,6 +59,7 @@ async function command(argv, { hop = () => page(), addresses = ["93.184.216.34"]
     printError: (line) => errors.push(line),
     transport: {
       paceMs: 0,
+      fetchImpl,
       resolveHostAddresses: async () => addresses,
       requestHop: async (request) => {
         hops.push(request);
@@ -319,4 +338,128 @@ test("wrong arguments are explained", async () => {
   const { code, errors } = await command([path.join(folder, "missing.json")]);
   assert.equal(code, 1);
   assert.match(errors, /Cannot read/);
+});
+
+test("--parity downloads pictures over the same checks and says what is missing", async () => {
+  const { code, output, hops } = await command([...base, "--parity"]);
+  assert.equal(code, 1);
+  // The fixture site answers every address with its catalogue page, so a cover is not a picture.
+  assert.match(output, /parity covers: FAIL: .* is not a picture/);
+  assert.match(output, /parity chapters: /);
+  assert.ok(hops.length > 4);
+  assert.throws(() => parseCommand(["a", "--parity", "--op", "search"]), /alone/);
+});
+
+function samplePng(width = 800, height = 1200) {
+  const bytes = new Uint8Array(64);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(16, width);
+  view.setUint32(20, height);
+  bytes.set(new TextEncoder().encode("IEND"), 56);
+  return bytes;
+}
+
+test("--gateway asks the web gateway for each address and keeps the token out of the output", async (t) => {
+  process.env.MANGAVERSE_GATEWAY_TOKEN = "secret-token";
+  t.after(() => delete process.env.MANGAVERSE_GATEWAY_TOKEN);
+  const asked = [];
+  const argv = [...base, "--gateway", "https://gateway.example.com"];
+  const { code, output, hops } = await command(argv, {
+    fetchImpl: async (url, init) => {
+      asked.push({ url: String(url), auth: init.headers.get("authorization"), body: init.body });
+      return new Response(catalog, { headers: { "content-type": "text/html" } });
+    },
+  });
+  assert.equal(code, 0, output);
+  assert.equal(hops.length, 0);
+  assert.equal(asked.length, 4);
+  assert.equal(asked[0].url, "https://gateway.example.com/fetch");
+  assert.equal(asked[0].auth, "Bearer secret-token");
+  assert.equal(asked[0].body.get("operation"), "search");
+  assert.equal(asked[0].body.get("digest"), null);
+  assert.equal(asked[0].body.get("version"), null);
+  assert.ok(!output.includes("secret-token"));
+  assert.ok(!output.includes(GATEWAY_NOTE));
+
+  const refused = await command(argv, {
+    fetchImpl: async () => Response.json({ error: "plan_not_found" }, { status: 403 }),
+  });
+  assert.equal(refused.code, 1);
+  assert.match(refused.output, /plan_not_found/);
+
+  const upstream = await command(argv, {
+    fetchImpl: async () => Response.json({ error: "upstream_error" }, { status: 502 }),
+  });
+  assert.equal(upstream.code, 2);
+  assert.match(upstream.output, /upstream_error/);
+
+  const pinned = [];
+  const digest = "a".repeat(64);
+  const pinnedRun = await command(
+    [...argv, "--gateway-version", "1.0.0", "--gateway-digest", digest],
+    {
+      fetchImpl: async (_url, init) => {
+        pinned.push(init.body);
+        return new Response(catalog, { headers: { "content-type": "text/html" } });
+      },
+    },
+  );
+  assert.equal(pinnedRun.code, 0);
+  assert.equal(pinned[0].get("version"), "1.0.0");
+  assert.equal(pinned[0].get("digest"), digest);
+});
+
+test("--image --gateway runs search, detail, chapters, pages and downloads one page image", async (t) => {
+  process.env.MANGAVERSE_GATEWAY_TOKEN = "secret-token";
+  t.after(() => delete process.env.MANGAVERSE_GATEWAY_TOKEN);
+  const operations = [];
+  const argv = [...base, "--image", "--gateway", "https://gateway.example.com", "--json"];
+  const { code, output } = await command(argv, {
+    fetchImpl: async (_url, init) => {
+      const op = init.body.get("operation");
+      operations.push(op);
+      if (op === "page") {
+        return new Response(samplePng(), { headers: { "content-type": "image/png" } });
+      }
+      return new Response(catalog, { headers: { "content-type": "text/html" } });
+    },
+  });
+  assert.equal(code, 0, output);
+  assert.deepEqual(operations, ["search", "detail", "chapters", "pages", "page"]);
+  const report = JSON.parse(output);
+  assert.equal(report.via, "gateway");
+  assert.equal(report.outcome, "pass");
+  assert.equal(report.checks.length, 1);
+  assert.equal(report.checks[0].status, "ok");
+
+  const denied = await command(argv, {
+    fetchImpl: async (_url, init) =>
+      init.body.get("operation") === "page"
+        ? Response.json({ error: "plan_denied" }, { status: 403 })
+        : new Response(catalog, { headers: { "content-type": "text/html" } }),
+  });
+  assert.equal(denied.code, 1);
+  assert.equal(JSON.parse(denied.output).checks[0].code, "gateway.plan_denied");
+
+  const timeout = await command(argv, {
+    fetchImpl: async (_url, init) =>
+      init.body.get("operation") === "page"
+        ? Response.json({ error: "upstream_timeout" }, { status: 502 })
+        : new Response(catalog, { headers: { "content-type": "text/html" } }),
+  });
+  assert.equal(timeout.code, 2);
+  assert.equal(JSON.parse(timeout.output).checks[0].code, "gateway.upstream_timeout");
+});
+
+test("--gateway needs a token and an https address", async () => {
+  const { code, errors } = await command([...base, "--gateway", "nightly"]);
+  assert.equal(code, 1);
+  assert.match(errors, /MANGAVERSE_GATEWAY_TOKEN/);
+  assert.throws(() => parseCommand(["a", "--gateway", "http://x.example"]), /https/);
+  assert.throws(
+    () => parseCommand(["a", "--gateway-digest", "not-hex", "--gateway", "nightly"]),
+    /64-character/,
+  );
+  assert.throws(() => parseCommand(["a", "--image", "--parity"]), /Use one or the other/);
 });

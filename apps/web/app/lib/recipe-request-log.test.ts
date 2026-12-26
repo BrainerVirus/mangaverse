@@ -75,4 +75,26 @@ describe('the request log', () => {
     });
     expect(readRequestLog()[0]).toMatchObject({ count: 7, text: expect.stringContaining('"One"') });
   });
+
+  it('pre-truncates large result payloads before redacting and still masks secrets across the cap edge', () => {
+    setRequestRecording(true);
+    const edgePadding = 'a'.repeat(4_080);
+    const boundarySecret = `${edgePadding}"access_token":"very-long-s3cret-value-across-edge"${'b'.repeat(20_000)}`;
+    const redacted = redactBody(boundarySecret);
+    expect(redacted).toHaveLength(4_096);
+    expect(redacted).not.toContain('very-long-s3cret-value');
+
+    recordRecipeEvent({
+      kind: 'result',
+      providerId: 'kumo',
+      operation: 'chapters',
+      at: 2,
+      count: 500,
+      results: [{ title: 'Ch 1', access_token: 'top-s3cret', notes: 'x'.repeat(50_000) }],
+    });
+    const entry = readRequestLog()[0];
+    expect(entry?.text).toHaveLength(4_096);
+    expect(entry?.text).toContain('"Ch 1"');
+    expect(entry?.text).not.toContain('top-s3cret');
+  });
 });

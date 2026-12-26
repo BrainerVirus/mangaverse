@@ -1,6 +1,11 @@
 import type { AppDrizzleDb } from '@app/db';
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import { discoverQueryKeys } from '@/features/search';
+import {
+  DEFAULT_DISCOVER_HOME_SOURCE_PREFS,
+  discoverQueryKeys,
+  loadDiscoverHomeSourcePrefs,
+  resolveHomeProviderId,
+} from '@/features/search';
 import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-adapter';
 import { fetchAppSettings, settingsQueryKeys } from '@/features/settings';
 import { readSyncConfig } from '@/features/sync/config';
@@ -39,6 +44,17 @@ export function discoverProvidersQueryOptions(db: AppDrizzleDb) {
   return queryOptions({
     queryKey: discoverQueryKeys.providers(),
     queryFn: () => fetchDiscoverProviders(db),
+    meta: { feedback: { surface: 'inline' } },
+    retry: false,
+    retryOnMount: false,
+  });
+}
+
+export function discoverHomeSourceQueryOptions(db: AppDrizzleDb) {
+  return queryOptions({
+    queryKey: discoverQueryKeys.homeSource(),
+    // Fail closed: leave prefs undefined on a transient read error so the one-time sheet never reopens.
+    queryFn: () => loadDiscoverHomeSourcePrefs(db),
     meta: { feedback: { surface: 'inline' } },
     retry: false,
     retryOnMount: false,
@@ -118,21 +134,27 @@ export async function warmDiscover(
       .catch(() => false);
     if (!signedIn || signal?.aborted === true) return;
   }
-  const [explicitContent, providers] = await Promise.all([
+  const [explicitContent, providers, homeSource] = await Promise.all([
     // The page runs with safe content when settings fail; the warm-up does the same.
     warmRouteQuery(queryClient, discoverSettingsQueryOptions(db), signal).then(
       (data) => data.settings.explicitContent,
       () => false,
     ),
     warmRouteQuery(queryClient, discoverProvidersQueryOptions(db), signal),
+    warmRouteQuery(queryClient, discoverHomeSourceQueryOptions(db), signal).catch(
+      () => DEFAULT_DISCOVER_HOME_SOURCE_PREFS,
+    ),
   ]);
   // A hover/intent preload warms cheap local reads only: fanning out all section
   // previews on hover would spend the gateway/provider budget before a click.
   if (search.section !== undefined || signal?.aborted === true || options.preload === true) {
     return;
   }
+  const defaultProviderId = resolveHomeProviderId(providers, homeSource.homeProviderId);
   const active =
-    providers.find((provider) => provider.providerId === search.provider) ?? providers[0];
+    providers.find((provider) => provider.providerId === search.provider) ??
+    providers.find((provider) => provider.providerId === defaultProviderId) ??
+    providers[0];
   if (active === undefined) return;
   const scopeKey = active.selectionScopeKey ?? 'unresolved';
   await Promise.all(

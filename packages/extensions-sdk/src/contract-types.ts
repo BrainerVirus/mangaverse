@@ -111,6 +111,7 @@ export interface ProviderSearchResult {
 export interface ProviderSearchResultItem {
   readonly providerMangaId: ProviderMangaId;
   readonly title: string;
+  readonly description?: string;
   readonly coverUrl?: string;
   /** The source's readers' score, 0 to 10. Absent when the list does not carry one. */
   readonly communityScore?: number;
