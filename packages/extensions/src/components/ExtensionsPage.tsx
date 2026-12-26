@@ -815,6 +815,54 @@ function UpdateCheckStatus({
   );
 }
 
+function ExtensionsHubHeader({
+  isLoading,
+  providerCount,
+  updates,
+  onInstallProvider,
+  onInstallRecipe,
+  onImportRegistry,
+  onTrustPublisherKey,
+  labels,
+}: {
+  isLoading: boolean;
+  providerCount: number;
+  updates: ExtensionsUpdateState | undefined;
+  onInstallProvider: () => void;
+  onInstallRecipe: (() => void) | undefined;
+  onImportRegistry: (() => void) | undefined;
+  onTrustPublisherKey: (() => void) | undefined;
+  labels: ExtensionsPageLabels;
+}) {
+  return (
+    <PageHeader
+      title={labels.extensionsTitle}
+      description={providerCountDescription(isLoading, providerCount, labels)}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {updates !== undefined && providerCount > 0 ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={updates.onCheckAll}
+              disabled={updates.isChecking || updates.checkSummary === 'offline'}
+            >
+              {updates.isChecking ? labels.checkingForUpdates : labels.checkForUpdates}
+            </Button>
+          ) : null}
+          <AddSourceMenu
+            onInstallProvider={onInstallProvider}
+            onInstallRecipe={onInstallRecipe}
+            onImportRegistry={onImportRegistry}
+            onTrustPublisherKey={onTrustPublisherKey}
+            labels={labels}
+          />
+        </div>
+      }
+    />
+  );
+}
+
 export function ExtensionsPage({
   data,
   isLoading,
@@ -851,30 +899,15 @@ export function ExtensionsPage({
       <section aria-label={copy.extensionsTitle} className="@container flex flex-col gap-6">
         {/* Split view: the leaf page owns the heading; the hub header would paint a second one. */}
         {hasDetail ? null : (
-          <PageHeader
-            title={copy.extensionsTitle}
-            description={providerCountDescription(isLoading, providerCount, copy)}
-            actions={
-              <div className="flex flex-wrap items-center gap-2">
-                {updates !== undefined && providerCount > 0 ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={updates.onCheckAll}
-                    disabled={updates.isChecking || updates.checkSummary === 'offline'}
-                  >
-                    {updates.isChecking ? copy.checkingForUpdates : copy.checkForUpdates}
-                  </Button>
-                ) : null}
-                <AddSourceMenu
-                  onInstallProvider={onInstallProvider}
-                  onInstallRecipe={onInstallRecipe}
-                  onImportRegistry={onImportRegistry}
-                  onTrustPublisherKey={onTrustPublisherKey}
-                  labels={copy}
-                />
-              </div>
-            }
+          <ExtensionsHubHeader
+            isLoading={isLoading}
+            providerCount={providerCount}
+            updates={updates}
+            onInstallProvider={onInstallProvider}
+            onInstallRecipe={onInstallRecipe}
+            onImportRegistry={onImportRegistry}
+            onTrustPublisherKey={onTrustPublisherKey}
+            labels={copy}
           />
         )}
 
