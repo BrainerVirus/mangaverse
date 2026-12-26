@@ -1,0 +1,34 @@
+{
+  "id": "mangapill",
+  "name": "MangaPill",
+  "kind": "manga",
+  "pitch": {
+    "en": "Fast, clean English manga library with stable numeric series IDs",
+    "es": "Biblioteca rápida y limpia de manga en inglés con identificadores estables"
+  },
+  "description": {
+    "en": "Lightweight English manga catalogue with trending picks, newly added series, and deep chapter archives.\nAll covers and pages are served from a single CDN with origin referer.",
+    "es": "Catálogo ligero de manga en inglés con tendencias, títulos recién añadidos y archivos amplios de capítulos.\nPortadas y páginas servidas desde una sola CDN con referer de origen."
+  },
+  "releaseNotes": {
+    "en": "First web-ready GET-only v2 recipe.",
+    "es": "Primera receta v2 solo GET lista para web."
+  },
+  "palette": {
+    "sky": "#1b142c",
+    "glow": "#8b5cf6",
+    "light": "#e8defd",
+    "mid": "#533794",
+    "ink": "#0e0919"
+  },
+  "publishedAt": "2026-12-26T00:00:00Z",
+  "updatedAt": "2026-12-26T00:00:00Z",
+  "bundleUrl": "https://brainervirus.github.io/mv-recipes-mangapill/signed/mangapill.json",
+  "channels": {
+    "nightly": {
+      "status": "draft",
+      "release": "1.0.0",
+      "webReleases": []
+    }
+  }
+}

@@ -100,6 +100,23 @@ test("CORS allows POST", async () => {
   assert.match(response.headers.get("access-control-allow-methods"), /\bPOST\b/);
 });
 
+test("an upstream 405 is rewritten to 502 so a source cannot force the client to fall back to GET", async () => {
+  const harness = await createHarness({
+    handler: () =>
+      new Response(JSON.stringify({ error: "method_not_allowed" }), {
+        status: 405,
+        headers: { "content-type": "application/json" },
+      }),
+  });
+  const response = await harness.gateway.handle(postRequest(SEARCH, harness.token));
+  assert.equal(response.status, 502);
+  assert.deepEqual(await response.json(), {
+    error: "upstream_error",
+    status: 405,
+    host: API,
+  });
+});
+
 test("a path segment the policy does not spell out never reaches a log or the counters", async () => {
   const policy = await createPolicyArtifact([
     {

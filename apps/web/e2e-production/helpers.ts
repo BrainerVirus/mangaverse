@@ -10,7 +10,7 @@ import {
   type Page,
   type Route,
 } from '@playwright/test';
-import { broker } from '../server/auth-broker.js';
+import { broker, createInviteRateLimiter } from '../server/auth-broker.js';
 import { answerList, routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 export const fixturesDir = fileURLToPath(
@@ -667,6 +667,7 @@ const isTargetClosedError = (error: unknown): boolean =>
 
 /** Real broker, synthetic upstream. Manually launched contexts need this too. */
 export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof fetch) {
+  const inviteRateLimiter = createInviteRateLimiter();
   // A manual context can start closing between protocol reads. Those reads
   // then fail with target-closed errors, and the context reads as closed.
   // Either way the intercepted request must still be settled (abort here):
@@ -734,11 +735,15 @@ export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof
     }
     let reply: Response;
     try {
-      reply = await broker(request, {
-        url: 'http://supabase.e2e.test',
-        anonKey: 'fixture',
-        fetchImpl,
-      });
+      reply = await broker(
+        request,
+        {
+          url: 'http://supabase.e2e.test',
+          anonKey: 'fixture',
+          fetchImpl,
+        },
+        { inviteRateLimiter },
+      );
     } catch (error) {
       if (await onTeardownError(route, error)) return;
       throw error;
