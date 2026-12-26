@@ -1,6 +1,7 @@
 import type { I18n, MessageDescriptor } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
+import { sourcesPlaceAction } from '@/lib/store-gate.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   AmbientBackdrop,
@@ -2226,7 +2227,7 @@ function SearchResults({
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
-  const { t } = useLingui();
+  const { i18n } = useLingui();
   if (!hasQuery) {
     return recentSearches.length > 0 ? (
       <RecentSearches recentSearches={recentSearches} onViewStateChange={onViewStateChange} />
@@ -2236,7 +2237,7 @@ function SearchResults({
         {...(onBrowseProviders !== undefined
           ? {
               action: {
-                label: t({ id: 'discover.browseProviders', message: 'Browse providers' }),
+                label: i18n._(sourcesPlaceAction()),
                 onClick: onBrowseProviders,
               },
             }

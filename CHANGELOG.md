@@ -9,10 +9,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The reader opens a chapter wheel at the current chapter. Scroll or drag to browse, then tap a chapter or press Enter to open it (#893).
 - invites are now a link: open it, press Come in and you are signed in, with no code to type. It works once and for 7 days, only until the first sign-in, and the owner can email it or send it by hand (#764).
 
 ### Changed
 
+- the daily source health check in recipe repositories now tests each web-enabled source through the nightly web gateway (search, details, chapters, pages and one page image), reporting gateway refusals separately from upstream outages while keeping gateway credentials isolated to the check step (#899).
 - raised the app version to `0.2.2` and drafted the nightly gateway policy for Asura Scans `1.1.0` alongside `1.0.0`, so builds that support multi-path recipes can update without breaking `0.2.1` clients (#894).
 - the web app now downloads a third less JavaScript on the first visit, keeping route code, database procedures, migrations and recipe runtime off the initial bundle (#777).
 - Every screen now uses the whole window: settings, storage, backup and diagnostics put their cards in columns, Discover and the library show more titles in a row, setup, empty and error pages stand side by side, and the reader's bottom bar is as wide as the top one. On very large screens the content stops at 2400px and stays centred. Phones stay as they were (#840).
@@ -46,6 +48,7 @@ All notable changes to this project are documented here. The format follows
 - Invite administration now fails closed on a malformed gateway `disabled-users` KV list instead of overwriting earlier blocks, stores per-user revocations atomically under `disabled-user:<userId>` (read by the gateway alongside the legacy list) so concurrent disable/enable changes cannot lose an entry, and reads owner and Cloudflare settings from `.env.local` in `manage-invites.mjs --hosted` (#856).
 - The web gateway now rewrites upstream `405` responses to `502` and the web client serializes and locks its initial `POST` probe so an upstream source cannot downgrade requests to the legacy `GET` query fallback; gateway docs and comments now note the 30-day Durable Object SQLite restore window (#859).
 - Public invite link lookups (`/api/auth/invite`, `/api/auth/redeem` and `/accounts/invite`) now enforce bounded per-IP and global rate limits (`429` with `Retry-After`, hashed client keys with no raw IPs stored or logged) (#883).
+- single-language sources whose chapter feeds omit a per-chapter language field (such as Asura Scans, ManhwaUS, MangaGoku and ApollComics) now infer their single declared language instead of marking chapters as unknown (`und`), and already-cached `und` chapters from single-language sources list immediately under the source's language and heal in SQLite without guessing for multi-language sources (#912).
 - Images from sources that keep them on their own host load faster once the gateway is updated, and failed source requests are logged with their HTTP status.
 - with content languages set to All, Start reading, the next chapter, quick look and chapter titles now use the app's language when a chapter has it, then English, instead of whichever language came first (#880).
 - the Theme row in Settings now names the color mode on screen when the mode is System (#881).

@@ -32,10 +32,12 @@ import {
   RECIPE_OPERATIONS,
   isDeclaredRecipeHost,
   parseRecipeDocument,
-  recipeDocumentDigest,
 } from "../packages/extensions-sdk/dist/index.js";
 import { fetchThroughGateway } from "../packages/platform/dist/gateway.js";
-import { runRecipeParity } from "../packages/extensions-sdk/dist/recipe-parity.js";
+import {
+  runRecipePageImageCheck,
+  runRecipeParity,
+} from "../packages/extensions-sdk/dist/recipe-parity.js";
 import {
   RECIPE_TEST_DEFAULT_QUERY,
   RECIPE_TEST_PACE_MS,
@@ -60,15 +62,18 @@ const COMMAND =
 
 const USAGE = `Usage: ${COMMAND} <file> [options]
 
-  --query <text>   What to search for (default: "${RECIPE_TEST_DEFAULT_QUERY}")
-  --op <name>      Test one operation; the steps it needs run first
-                   (${RECIPE_OPERATIONS.join(", ")})
-  --record <dir>   Save the responses of a run that passes
-  --replay <dir>   Use saved responses instead of the network
-  --parity         Also check that it works like the built-in source
-  --gateway <url>  Ask through the web gateway; "nightly" is the nightly one.
-                   Needs a sign-in token in ${GATEWAY_TOKEN}
-  --json           Print one JSON report
+  --query <text>             What to search for (default: "${RECIPE_TEST_DEFAULT_QUERY}")
+  --op <name>                Test one operation; the steps it needs run first
+                             (${RECIPE_OPERATIONS.join(", ")})
+  --record <dir>             Save the responses of a run that passes
+  --replay <dir>             Use saved responses instead of the network
+  --image                    Also download and check one page image
+  --parity                   Also check that it works like the built-in source
+  --gateway <url>            Ask through the web gateway; "nightly" is the nightly one.
+                             Needs a sign-in token in ${GATEWAY_TOKEN}
+  --gateway-version <ver>    Pin a gateway policy entry version (with --gateway)
+  --gateway-digest <sha256>  Pin a gateway policy entry digest (with --gateway)
+  --json                     Print one JSON report
 
 Exit codes: 0 pass, 1 recipe problem, 2 site unreachable`;
 
@@ -91,8 +96,11 @@ export function parseCommand(argv) {
         record: { type: "string" },
         replay: { type: "string" },
         json: { type: "boolean", default: false },
+        image: { type: "boolean", default: false },
         parity: { type: "boolean", default: false },
         gateway: { type: "string" },
+        "gateway-version": { type: "string" },
+        "gateway-digest": { type: "string" },
         help: { type: "boolean", short: "h", default: false },
       },
     });
@@ -108,6 +116,12 @@ export function parseCommand(argv) {
   if (values.parity && (values.op ?? values.record ?? values.replay) !== undefined) {
     throw new CommandError("--parity runs every step on the real site. Use it alone.");
   }
+  if (values.image && values.parity) {
+    throw new CommandError("--parity already checks page images. Use one or the other.");
+  }
+  if (values.image && (values.op ?? values.record ?? values.replay) !== undefined) {
+    throw new CommandError("--image runs every step on the real site. Use it alone.");
+  }
   if (values.gateway !== undefined && values.replay !== undefined) {
     throw new CommandError("Use --gateway or --replay, not both.");
   }
@@ -115,6 +129,17 @@ export function parseCommand(argv) {
   // The token goes there, so never over plain http and never to an address with more in it.
   if (gateway !== undefined && !/^https:\/\/[a-z0-9.-]+\/?$/i.test(gateway)) {
     throw new CommandError("--gateway takes an https address, or nightly.");
+  }
+  const gatewayVersion = values["gateway-version"];
+  const gatewayDigest = values["gateway-digest"];
+  if ((gatewayVersion !== undefined || gatewayDigest !== undefined) && gateway === undefined) {
+    throw new CommandError("--gateway-version and --gateway-digest require --gateway.");
+  }
+  if (gatewayVersion !== undefined && !/^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/.test(gatewayVersion)) {
+    throw new CommandError("--gateway-version must be a valid version string.");
+  }
+  if (gatewayDigest !== undefined && !/^[a-f0-9]{64}$/i.test(gatewayDigest)) {
+    throw new CommandError("--gateway-digest must be a 64-character hex SHA-256 digest.");
   }
   if (values.op !== undefined && !RECIPE_OPERATIONS.includes(values.op)) {
     throw new CommandError(
@@ -130,6 +155,8 @@ export function parseCommand(argv) {
   return {
     ...values,
     gateway,
+    gatewayVersion,
+    gatewayDigest: gatewayDigest?.toLowerCase(),
     file: resolve(positionals[0]),
     record: resolve(values.record),
     replay: resolve(values.replay),
@@ -219,17 +246,20 @@ function toTextAnswer({ status, headers, body, finalUrl }) {
   };
 }
 
-/** Asks the way the website does: the gateway checks each address against its signed policy. */
-export async function createGatewaySend(recipe, { url, accessToken, fetchImpl }) {
-  const digest = await recipeDocumentDigest(recipe);
+/**
+ * Asks the way the website does: the gateway checks each address against its signed policy.
+ * `version` and `digest` are the gateway descriptor's (not the recipe's); when omitted, the
+ * gateway resolves the highest-revision active reviewed plan for `recipe.id`.
+ */
+export async function createGatewaySend(recipe, { url, accessToken, version, digest, fetchImpl }) {
   const load = async (request, operation) => {
     try {
       const response = await fetchThroughGateway(
         { url },
         {
           providerId: recipe.id,
-          version: recipe.version,
-          digest,
+          ...(version !== undefined ? { version } : {}),
+          ...(digest !== undefined ? { digest } : {}),
           operation,
           targetUrl: request.url,
           accessToken,
@@ -258,12 +288,45 @@ export async function createGatewaySend(recipe, { url, accessToken, fetchImpl })
   return send;
 }
 
-/** The gateway's own refusals are JSON with an `error`; anything else came from the site. */
+const KNOWN_GATEWAY_ERRORS = new Set([
+  "bad_url",
+  "unauthenticated",
+  "not_invited",
+  "session_revoked",
+  "auth_unavailable",
+  "not_configured",
+  "plan_required",
+  "plan_not_found",
+  "plan_mismatch",
+  "plan_denied",
+  "route_disabled",
+  "blocked_address",
+  "redirect_not_allowed",
+  "invalid_redirect",
+  "too_many_redirects",
+  "not_available",
+  "method_not_allowed",
+  "rate_limited",
+  "upstream_error",
+  "upstream_timeout",
+  "body_too_large",
+  "content_type_not_allowed",
+  "budget_reached",
+  "limiter_unavailable",
+  "gateway_unavailable",
+  "gateway_disabled",
+  "policy_unavailable",
+  "plan_verification_failed",
+  "crypto_unsupported",
+  "internal_error",
+]);
+
+/** The gateway's own refusals are JSON with a known `error`; anything else came from the site. */
 function gatewayRefusal(response, body) {
   if (response.ok || !response.headers.get("content-type")?.includes("json")) return undefined;
   try {
     const { error } = JSON.parse(new TextDecoder().decode(body));
-    return typeof error === "string" && /^[a-z_]{3,40}$/.test(error) ? error : undefined;
+    return typeof error === "string" && KNOWN_GATEWAY_ERRORS.has(error) ? error : undefined;
   } catch {
     return undefined;
   }
@@ -482,6 +545,8 @@ export async function main(
           ? await createGatewaySend(recipe, {
               url: command.gateway,
               accessToken: gatewayToken(),
+              version: command.gatewayVersion,
+              digest: command.gatewayDigest,
               fetchImpl: transport?.fetchImpl,
             })
           : (transport?.send ?? (await createLiveSend(recipe.domains, transport)));
@@ -508,17 +573,23 @@ export async function main(
       ...(transport?.gate !== undefined ? { gate: transport.gate } : {}),
       ...(command.gateway !== undefined ? { surface: "web" } : {}),
     };
-    const parity = command.parity
+    const checked = command.parity
       ? await runRecipeParity(recipe, {
           ...options,
           fetchImage: source.fetchImage,
           onCheck: (check) => say(checkLine(check)),
         })
-      : undefined;
+      : command.image
+        ? await runRecipePageImageCheck(recipe, {
+            ...options,
+            fetchImage: source.fetchImage,
+            onCheck: (check) => say(checkLine(check)),
+          })
+        : undefined;
     const report =
-      parity === undefined
+      checked === undefined
         ? await runRecipeTest(recipe, options)
-        : { ...withSamples(parity.test), outcome: parity.outcome, checks: parity.checks };
+        : { ...withSamples(checked.test), outcome: checked.outcome, checks: checked.checks };
 
     let recorded = false;
     // Only a pass is saved: a block can look like any other failure, and its page may show the
@@ -536,6 +607,7 @@ export async function main(
           {
             recipe: { id: recipe.id, name: recipe.name, version: recipe.version },
             mode: live ? "live" : "replay",
+            ...(command.gateway !== undefined ? { via: "gateway" } : {}),
             exitCode,
             ...report,
             ...(live && command.gateway === undefined ? { note: GATEWAY_NOTE } : {}),

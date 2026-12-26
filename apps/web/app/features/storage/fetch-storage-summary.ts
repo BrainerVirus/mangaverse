@@ -3,7 +3,7 @@ import { summarizeDownloadCache } from '@app/cache';
 import type { PlatformAdapter, PlatformCapabilities } from '@app/platform';
 import {
   chapterLanguageAllowed,
-  normalizeChapterLanguage,
+  resolveChapterLanguage,
   type ContentSelectionResolution,
 } from '@app/shared';
 import { offlineSummaryFromCounts } from '@/features/downloads/offline-summary.js';
@@ -90,7 +90,9 @@ export async function fetchStorageSummary(
   const items: StorageDownloadItem[] = downloadRows.map((row) => {
     const usage = usageByChapter.get(row.chapterId);
     const resolution = resolutionByProvider.get(row.providerId) ?? ALL_LANGUAGES_RESOLUTION;
-    const chapterLanguage = normalizeChapterLanguage(row.chapterLanguage);
+    const chapterLanguage = resolveChapterLanguage(row.chapterLanguage, {
+      declaredLanguages: resolution.available,
+    });
     const outsideSelection =
       !resolution.noMatch && !chapterLanguageAllowed(resolution.languages, chapterLanguage);
     if (outsideSelection) excludedBySelectionCount += 1;

@@ -175,4 +175,112 @@ describe('v2 language modes', () => {
     if (!all.ok) return;
     expect(all.value.map((chapter) => chapter.language)).toEqual(['en', 'es']);
   });
+
+  it('infers the declared language for single-language recipes without a per-chapter language field and passes localFilter (#912)', async () => {
+    const singleLangRecipe = (languages: readonly string[]): JsonObject => ({
+      schemaVersion: 2,
+      id: `single-${languages.join('-')}`,
+      name: 'Single language fixture',
+      version: '2.0.0',
+      source: 'https://example.com',
+      domains: ['api.example.com'],
+      languages,
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      capabilities: ['chapters'],
+      operations: {
+        chapters: {
+          response: 'json',
+          request: {
+            method: 'GET',
+            url: 'https://api.example.com/feed',
+            params: {},
+          },
+          language: { mode: 'full-feed', localFilter: 'chapter-language' },
+          items: 'json.data[]',
+          map: {
+            chapterId: 'id',
+            releaseId: 'id',
+            title: 'title',
+            index: 'index',
+          },
+        },
+      },
+    });
+    const noLangBody = JSON.stringify({
+      data: [
+        { id: 'ch-1', title: 'Chapter 1', index: 1 },
+        { id: 'ch-2', title: 'Chapter 2', index: 2 },
+      ],
+    });
+
+    const english = await runRecipeOperation(
+      singleLangRecipe(['en']),
+      'chapters',
+      {},
+      {
+        request: createStubRequest(singleResponse(noLangBody)).request,
+        contentSelection: { kind: 'only', tags: ['en'] },
+      },
+    );
+    expect(english.ok).toBe(true);
+    if (!english.ok) return;
+    expect(english.value.map((chapter) => chapter.language)).toEqual(['en', 'en']);
+
+    const spanish = await runRecipeOperation(
+      singleLangRecipe(['es']),
+      'chapters',
+      {},
+      {
+        request: createStubRequest(singleResponse(noLangBody)).request,
+        contentSelection: { kind: 'only', tags: ['es'] },
+      },
+    );
+    expect(spanish.ok).toBe(true);
+    if (!spanish.ok) return;
+    expect(spanish.value.map((chapter) => chapter.language)).toEqual(['es', 'es']);
+
+    const mismatch = await runRecipeOperation(
+      singleLangRecipe(['es']),
+      'chapters',
+      {},
+      {
+        request: createStubRequest(singleResponse(noLangBody)).request,
+        contentSelection: { kind: 'only', tags: ['en'] },
+      },
+    );
+    expect(mismatch.ok).toBe(true);
+    if (!mismatch.ok) return;
+    expect(mismatch.value).toEqual([]);
+  });
+
+  it('keeps missing per-chapter language unset for multi-language recipes so localFilter does not guess (#912)', async () => {
+    const bodyWithoutLanguage = JSON.stringify({
+      data: [{ id: 'ch-1', title: 'No Language', index: 1 }],
+    });
+    const all = await runRecipeOperation(
+      chaptersRecipe(),
+      'chapters',
+      {},
+      {
+        request: createStubRequest(singleResponse(bodyWithoutLanguage)).request,
+        contentSelection: { kind: 'all' },
+      },
+    );
+    expect(all.ok).toBe(true);
+    if (!all.ok) return;
+    expect(all.value[0]?.language).toBeUndefined();
+
+    const filtered = await runRecipeOperation(
+      chaptersRecipe(),
+      'chapters',
+      {},
+      {
+        request: createStubRequest(singleResponse(bodyWithoutLanguage)).request,
+        contentSelection: { kind: 'only', tags: ['en'] },
+      },
+    );
+    expect(filtered.ok).toBe(true);
+    if (!filtered.ok) return;
+    expect(filtered.value).toEqual([]);
+  });
 });
