@@ -159,7 +159,7 @@ describe('DesktopSidebar', () => {
     const current = html.match(/<a [^>]*aria-current="page"[^>]*>/g) ?? [];
 
     expect(current).toHaveLength(1);
-    expect(current[0]).toContain('aria-label="Extensions"');
+    expect(current[0]).toContain('aria-label="Store"');
     expect(current[0]).toContain('bg-surface');
     expect(current[0]).toContain('shadow-md');
   });

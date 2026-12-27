@@ -1,4 +1,3 @@
-import { lazy, Suspense } from 'react';
 import { createLazyFileRoute, Navigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useStateReducer } from '@app/design-system';
@@ -31,39 +30,27 @@ import { getDefaultReaderSettings, type AppSettings, type ReaderSettings } from 
 import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
-const LazyOnboardingRecipeDialog = lazy(() =>
-  import('@/features/onboarding/components/OnboardingRecipeDialog.js').then((module) => ({
-    default: module.OnboardingRecipeDialog,
-  })),
-);
-
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { useTheme } from '../providers/theme-provider.js';
 import { flushLocalDb } from '../lib/local-db.js';
 import { readSyncConfig } from '../features/sync/config.js';
 import { runSyncNow } from '../features/sync/actions.js';
 import { invalidateProviderContentQueries } from '../lib/provider-content-invalidation.js';
-import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 
 export const Route = createLazyFileRoute('/onboarding')({
   component: OnboardingRoute,
 });
 
-// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- ruling: onboarding-route-controller (ledger mxttceiv-39344620f6bc): the route owns the onboarding row query, settings queries, recipe dialog hook, durable mutations and the render-time Navigate target.
+// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- ruling: onboarding-route-controller (ledger mxttceiv-39344620f6bc): the route owns the onboarding row query, settings queries, durable mutations and the render-time Navigate target.
 function OnboardingRoute() {
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
   const { settings: themeSettings, setThemeSettings } = useTheme();
-  const isDesktop = hasDesktopBridge();
   const [leaving, setLeaving] = useStateReducer((_previous: boolean, next: boolean) => next, false);
   const [finishTarget, setFinishTarget] = useStateReducer(
     (_previous: OnboardingTarget | null, next: OnboardingTarget | null) => next,
     null as OnboardingTarget | null,
-  );
-  const [recipeOpen, setRecipeOpen] = useStateReducer(
-    (_previous: boolean, next: boolean) => next,
-    false,
   );
 
   const onboardingQuery = useQuery({
@@ -259,7 +246,6 @@ function OnboardingRoute() {
         isLoading={isLoading}
         isError={isError}
         isSaving={isSaving}
-        isDesktop={isDesktop}
         onThemeChange={(next) => {
           // The theme settings bridge persists the change once; no second write here.
           setThemeSettings(next);
@@ -280,9 +266,6 @@ function OnboardingRoute() {
           }
           updateOnboarding(advanceOnboardingStep(current));
         }}
-        onAddSource={() => {
-          setRecipeOpen(true);
-        }}
         onEditStep={(step: OnboardingStepId) => {
           const current = onboardingQuery.data;
           if (current === undefined) {
@@ -292,11 +275,6 @@ function OnboardingRoute() {
         }}
         onFinish={finishOnboarding}
       />
-      {isDesktop ? (
-        <Suspense fallback={null}>
-          <LazyOnboardingRecipeDialog open={recipeOpen} onOpenChange={setRecipeOpen} />
-        </Suspense>
-      ) : null}
     </LocaleScope>
   );
 }

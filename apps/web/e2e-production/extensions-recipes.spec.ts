@@ -1,7 +1,19 @@
 import { expect, type Page } from '@playwright/test';
 
-import { test } from './helpers.js';
+import {
+  E2E_ACCOUNT_EMAIL,
+  finishOnboarding,
+  openOnboarding,
+  routeAuthBroker,
+  signInOnLanding,
+  test,
+} from './helpers.js';
 import { createPublisherKey, signedBundle } from './signed-recipe.js';
+
+/** The server refuses a token without a session id, so the app does not even ask with one. */
+const SESSION_TOKEN = [{ alg: 'none' }, { session_id: 'eeeeeeee-eeee-4eee-8eee-000000000001' }, {}]
+  .map((part) => Buffer.from(JSON.stringify(part)).toString('base64url'))
+  .join('.');
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -57,10 +69,36 @@ async function openRecipeReview(page: Page, document: string) {
 
 test('Given a web session, cancelling review writes nothing; an add link cannot install an unapproved recipe', async ({
   page,
-  quickOnboarding,
+  noServiceWorker,
   mockMangaDex,
 }) => {
+  await routeAuthBroker(page.context(), async (url) => {
+    const { pathname } = new URL(String(url));
+    if (pathname === '/rest/v1/accounts') return Response.json([{ generation: 0 }]);
+    if (pathname === '/rest/v1/rpc/session_state') {
+      return Response.json({ status: 'active', cutover_enabled: true });
+    }
+    return Response.json({
+      access_token: SESSION_TOKEN,
+      refresh_token: 'fixture-cookie',
+      expires_in: 3600,
+      user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: E2E_ACCOUNT_EMAIL },
+    });
+  });
+  await signInOnLanding(page);
+  await openOnboarding(page);
+  await finishOnboarding(page);
+
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route('**/rest/v1/rpc/get_catalog', (route) => {
+    const headers = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': '*, authorization',
+      'content-type': 'application/json',
+    };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    return route.fulfill({ headers, body: JSON.stringify({ status: 'empty' }) });
+  });
 
   const document = recipeDocument('1.0.0', ['api.comick.dev', 'meo.comick.pictures']);
   const dialog = await openRecipeReview(page, document);
@@ -71,42 +109,48 @@ test('Given a web session, cancelling review writes nothing; an add link cannot 
 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
-  await expect(
-    page
-      .getByRole('navigation', { name: 'Installed providers' })
-      .filter({ hasText: 'Comick (recipe)' }),
-  ).toHaveCount(0);
+  await page.goto('/extensions?view=list');
+  await expect(page.getByRole('link', { name: /^MangaDex, .*Installed/ })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByTestId('store-page')).not.toContainText('Comick (recipe)');
+
   const recipe = 'https://recipes.example.org/comick.json';
   const { fp, body } = await signedBundle(
     recipe,
     document,
     await createPublisherKey('comick-fixture'),
   );
-  await page.route(recipe, (route) =>
-    route.fulfill({
+  const fetchedRecipes: string[] = [];
+  await page.route('https://recipes.example.org/**', (route) => {
+    fetchedRecipes.push(route.request().url());
+    return route.fulfill({
       contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },
       body,
-    }),
-  );
-  await page.goto(`/providers/add?${new URLSearchParams({ recipe, fp: 'a'.repeat(43) })}`);
-  await expect(
-    page.getByText(/does not match the publisher fingerprint|fingerprint does not match/),
-  ).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Confirm install' })).toHaveCount(0);
-  await page.goto(`/providers/add?${new URLSearchParams({ recipe, fp })}`);
-  await expect(dialog.getByTestId('recipe-review')).toContainText('api.comick.dev', {
-    timeout: 20_000,
+    });
   });
-  await expect(dialog.getByTestId('recipe-checksum')).toHaveText(/^[a-f0-9]{64}$/);
-  await expect(dialog.getByTestId('recipe-review')).toContainText('comick-fixture');
-  await dialog.getByRole('button', { name: 'Confirm install' }).click();
-  await expect(dialog).toContainText('available only in the MangaVerse desktop app', {
-    timeout: 20_000,
+
+  for (const params of [
+    { recipe, fp: 'a'.repeat(43) },
+    { recipe, fp },
+  ]) {
+    await page.goto(`/providers/add?${new URLSearchParams(params)}`);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'This source is not in the store' }),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(
+      page.getByText(
+        'The link is for a source that MangaVerse does not offer. Nothing was installed or changed.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Confirm install' })).toHaveCount(0);
+  }
+  expect(fetchedRecipes).toEqual([]);
+
+  await page.goto('/extensions?view=list');
+  await expect(page.getByRole('link', { name: /^MangaDex, .*Installed/ })).toBeVisible({
+    timeout: 30_000,
   });
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
-  const installed = page.getByRole('navigation', { name: 'Installed providers' });
-  await expect(installed.locator('li').first()).toBeVisible({ timeout: 30_000 });
-  await expect(installed).not.toContainText('Comick (recipe)');
+  await expect(page.getByTestId('store-page')).not.toContainText('Comick (recipe)');
 });

@@ -19,6 +19,14 @@ const mocks = vi.hoisted(() => ({
   db: { id: 'db' } as unknown,
   dbStatus: 'ready' as string,
   providerId: 'demo',
+  extensionsSearch: {} as {
+    install?: boolean;
+    recipe?: boolean;
+    key?: boolean;
+    reinstall?: string;
+    source?: string;
+    view?: 'list';
+  },
   navigate: vi.fn<(...args: never[]) => Promise<void>>(),
   backIfMarked: vi.fn<() => boolean>(),
   manifest: { id: 'demo', name: 'Demo', capabilities: { 'discovery.search': true } } as Record<
@@ -62,6 +70,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
       useParams: () => ({ providerId: mocks.providerId }),
     }),
     useNavigate: () => mocks.navigate,
+    useSearch: () => mocks.extensionsSearch,
     useRouter: () => ({
       history: {
         canGoBack: () => true,
@@ -190,6 +199,7 @@ beforeEach(() => {
   mocks.db = { id: 'db' };
   mocks.dbStatus = 'ready';
   mocks.providerId = 'demo';
+  mocks.extensionsSearch = {};
   mocks.navigate.mockResolvedValue(undefined);
   mocks.backIfMarked.mockReturnValue(false);
   mocks.manifest = { id: 'demo', name: 'Demo', capabilities: { 'discovery.search': true } };
@@ -239,7 +249,7 @@ describe('/extensions/$providerId route', () => {
     expect(mocks.canProbe).toBe(true);
     expect(mocks.healthArgs).toMatchObject({ explicitContent: true });
     expect(mocks.captured).toMatchObject({
-      embedded: true,
+      embedded: false,
       providerId: 'demo',
       activity: mocks.activityState,
       health: mocks.healthState,
@@ -249,6 +259,23 @@ describe('/extensions/$providerId route', () => {
     });
 
     expect(mocks.captured?.settingsSaved).toBe(false);
+  });
+
+  it('sets embedded only when the parent extensions route renders the legacy page', async () => {
+    for (const [search, expected] of [
+      [{}, false],
+      [{ source: 'demo', view: 'list' as const }, false],
+      [{ install: true }, true],
+      [{ recipe: true }, true],
+      [{ key: true }, true],
+      [{ reinstall: 'demo' }, true],
+    ] as const) {
+      mocks.extensionsSearch = { ...search };
+      renderRoute();
+      await waitFor(() => expect(mocks.captured).not.toBeNull());
+      expect(mocks.captured?.embedded).toBe(expected);
+      cleanup();
+    }
   });
 
   it('disables the probe when binding or search capability is missing or data absent', async () => {

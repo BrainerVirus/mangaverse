@@ -9,12 +9,7 @@ test('Given provider settings, When saved and reloaded, Then they persist and re
   page,
   quickOnboarding,
 }) => {
-  await page.goto('/extensions');
-  const providerRow = page
-    .getByRole('navigation', { name: 'Installed providers' })
-    .getByRole('button', { name: /MangaDex/ });
-  await expect(providerRow).toBeVisible({ timeout: 20_000 });
-  await providerRow.click();
+  await page.goto('/extensions/mangadex');
   await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
     timeout: 20_000,
   });
@@ -61,12 +56,7 @@ test('Given Spanish, When provider settings validation fails, Then the catalog c
   quickOnboarding,
 }) => {
   await switchToSpanish(page);
-  await page.goto('/extensions');
-  const providerRow = page
-    .getByRole('navigation', { name: 'Proveedores instalados' })
-    .getByRole('button', { name: /MangaDex/ });
-  await expect(providerRow).toBeVisible({ timeout: 20_000 });
-  await providerRow.click();
+  await page.goto('/extensions/mangadex');
   await expect(page.getByRole('region', { name: 'Detalles del proveedor' })).toBeVisible({
     timeout: 20_000,
   });
@@ -86,12 +76,7 @@ test('Given Spanish and a rate limit above the maximum, When settings are saved,
   quickOnboarding,
 }) => {
   await switchToSpanish(page);
-  await page.goto('/extensions');
-  const providerRow = page
-    .getByRole('navigation', { name: 'Proveedores instalados' })
-    .getByRole('button', { name: /MangaDex/ });
-  await expect(providerRow).toBeVisible({ timeout: 20_000 });
-  await providerRow.click();
+  await page.goto('/extensions/mangadex');
   await expect(page.getByRole('region', { name: 'Detalles del proveedor' })).toBeVisible({
     timeout: 20_000,
   });
@@ -106,12 +91,7 @@ test('Given provider settings with a no-match language override, Then the inline
   page,
   quickOnboarding,
 }) => {
-  await page.goto('/extensions');
-  const providerRow = page
-    .getByRole('navigation', { name: 'Installed providers' })
-    .getByRole('button', { name: /MangaDex/ });
-  await expect(providerRow).toBeVisible({ timeout: 20_000 });
-  await providerRow.click();
+  await page.goto('/extensions/mangadex');
   await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
     timeout: 20_000,
   });
@@ -142,89 +122,4 @@ test('Given provider settings with a no-match language override, Then the inline
   await page.getByRole('button', { name: 'Use available languages' }).click();
   await expect(page.getByTestId('provider-content-no-match')).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Selected languages' })).toHaveValue(/en/);
-});
-
-test('Given a registry document, When previewed and imported, Then it is listed and installs no provider', async ({
-  page,
-  quickOnboarding,
-}) => {
-  await page.goto('/extensions');
-  await page.getByRole('button', { name: 'Add source' }).click();
-  await page.getByRole('menuitem', { name: 'Import a registry' }).click();
-
-  const dialog = page.getByRole('dialog', { name: 'Import registry or extensions' });
-  await expect(dialog).toBeVisible();
-  await dialog.getByLabel('Registry or extension JSON').fill(
-    JSON.stringify({
-      name: 'Audit Registry',
-      registryUrl: 'https://registry.audit.test/index.json',
-      entries: [
-        { name: 'Audit Provider', manifestUrl: 'https://manifest.audit.test/provider.json' },
-        { name: 'Broken entry' },
-      ],
-    }),
-  );
-  await dialog.getByRole('button', { name: 'Preview' }).click();
-
-  const preview = dialog.getByTestId('registry-import-preview');
-  await expect(preview).toContainText('Audit Registry');
-  await expect(preview).toContainText('Audit Provider');
-  await expect(preview).toContainText('Entry 1 is missing a manifest URL.');
-  await expect(preview).toContainText('adds no provider entries');
-
-  await dialog.getByRole('button', { name: 'Import registry' }).click();
-  await expect(dialog).not.toBeVisible();
-
-  const registries = page.getByRole('region', { name: 'Imported registries' });
-  await expect(registries).toContainText('Audit Registry');
-  await expect(registries).toContainText('https://registry.audit.test/index.json');
-});
-
-test('Given Spanish, When a registry document is previewed and imported, Then registry copy renders from the Spanish catalog', async ({
-  page,
-  quickOnboarding,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await switchToSpanish(page);
-  await page.goto('/extensions');
-  await expect(page.getByRole('region', { name: 'Extensiones' })).toBeVisible({
-    timeout: 20_000,
-  });
-  await page.getByRole('button', { name: 'Añadir fuente' }).click();
-  await page.getByRole('menuitem', { name: 'Importar un registro' }).click();
-
-  const dialog = page.getByRole('dialog', { name: 'Importar registro o extensiones' });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Cerrar' })).toBeVisible();
-  await expect(dialog).toContainText('Todo se previsualiza antes de guardar nada');
-  await dialog.getByLabel('JSON de registro o extensiones').fill(
-    JSON.stringify({
-      name: 'Audit Registry',
-      registryUrl: 'https://registry.audit.test/index.json',
-      entries: [
-        { name: 'Audit Provider', manifestUrl: 'https://manifest.audit.test/provider.json' },
-        { name: 'Broken entry' },
-      ],
-    }),
-  );
-  await dialog.getByRole('button', { name: 'Vista previa' }).click();
-
-  const preview = dialog.getByTestId('registry-import-preview');
-  await expect(preview).toContainText('Audit Registry');
-  await expect(preview).toContainText('Audit Provider');
-  await expect(preview).toContainText('1 entrada de proveedor');
-  await expect(preview).toContainText('Omitidos o a revisar');
-  await expect(preview).toContainText('A la entrada 1 le falta la URL del manifiesto.');
-  await expect(preview).not.toContainText('Entry 1 is missing a manifest URL.');
-  await expect(preview).toContainText('Solo registro');
-  await expect(preview).toContainText(
-    'Guardar almacena el nombre y la URL de este registro. No añade entradas de proveedor ni instala código de proveedor.',
-  );
-
-  await dialog.getByRole('button', { name: 'Importar registro' }).click();
-  await expect(dialog).not.toBeVisible();
-
-  const registries = page.getByRole('region', { name: 'Registros importados' });
-  await expect(registries).toContainText('Audit Registry');
-  await expect(registries).toContainText('https://registry.audit.test/index.json');
 });

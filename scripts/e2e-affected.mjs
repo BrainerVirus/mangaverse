@@ -82,7 +82,7 @@
  *
  * No dependency: plain Node ESM.
  */
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -156,14 +156,7 @@ const AREA_SPECS = {
   backup: ["backup-complete", "backup-restore-settings"],
   diagnostics: ["check-connection", "diagnostics"],
   migration: ["manga-detail-mappings", "mangadex-flow", "migration-flow"],
-  extensions: [
-    "extensions-audit",
-    "extensions-composition",
-    "extensions-manual-key",
-    "extensions-operations",
-    "extensions-recipes",
-    "store",
-  ],
+  extensions: ["extensions-audit", "extensions-operations", "extensions-recipes", "store"],
   store: ["store"],
   invites: ["advanced-routes", "gateway-routing"],
   // Auth/gate surfaces every route traverses. mobile-shell is already in the floor.
@@ -504,6 +497,11 @@ function select(changedFiles, inventory) {
     }
     for (const spec of explicit) {
       if (!inventory.has(spec)) {
+        if (!existsSync(join(REPO_ROOT, "apps/web", spec))) {
+          explicit.delete(spec);
+          matched.delete(`spec ${spec}`);
+          continue;
+        }
         throw new Error(`changed spec ${spec} is not in the Playwright inventory`);
       }
     }
@@ -716,6 +714,15 @@ function selfTestCases() {
       files: ["apps/web/app/features/library/chapter-list.ts", "packages/design-system/src/x.css"],
       mode: "full",
       specs: [],
+    },
+    {
+      name: "deleted spec ignored when absent on disk",
+      files: [
+        "apps/web/app/features/library/chapter-list.ts",
+        "apps/web/e2e-production/deleted-obsolete.spec.ts",
+      ],
+      mode: "affected",
+      specs: union(floor, AREA_SPECS.library.map(SPEC)),
     },
   ];
 }

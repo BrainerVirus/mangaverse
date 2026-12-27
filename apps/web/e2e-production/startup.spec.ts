@@ -1,6 +1,12 @@
 import { devices, expect, type Page, type TestInfo } from '@playwright/test';
 
-import { E2E_ACCOUNT_EMAIL, finishOnboarding, mockSupabaseSignIn, test } from './helpers.js';
+import {
+  E2E_ACCOUNT_EMAIL,
+  finishOnboarding,
+  goToSettings,
+  mockSupabaseSignIn,
+  test,
+} from './helpers.js';
 import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 90_000 });
@@ -290,10 +296,7 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
   await expect(page).toHaveURL(/\/onboarding$/);
   await finishOnboarding(page);
   await expect(page).toHaveURL(/\/library$/);
-  const settings = page
-    .getByRole('link', { name: 'Settings', exact: true })
-    .filter({ visible: true });
-  await settings.click();
+  await goToSettings(page);
   await page.getByRole('button', { name: /^App, Locale/ }).click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   expect(paths).toContain('/auth/v1/otp');
