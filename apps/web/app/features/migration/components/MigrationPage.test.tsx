@@ -613,14 +613,14 @@ describe('MigrationPage preflight step', () => {
     expect(screen.getByText(/Downloads kept on the old shop: 2 \(1 offline\)/)).toBeInTheDocument();
     expect(screen.getByText('Mappings to add')).toBeInTheDocument();
     expect(screen.getByText('None — stays on the old shop')).toBeInTheDocument();
-    expect(screen.getByText(/Last read on the old source: Ch\. 12 \(64%\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Last read on the old shop: Ch\. 12 \(64%\)/)).toBeInTheDocument();
     expect(screen.getByText(/Target has Ch\. 12; progress is not copied/)).toBeInTheDocument();
     expect(screen.getByText(/Target has no Ch\. 12 \(it has 5\)/)).toBeInTheDocument();
     expect(screen.getByText(/Solo Leveling Official \(target-1\)/)).toBeInTheDocument();
     expect(
       screen.getByText(/Target shop title ID is already linked to a different title/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Downloads on the old source: 2 \(1 offline\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Downloads on the old shop: 2 \(1 offline\)/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Open Storage' }));
     expect(onOpenStorage).toHaveBeenCalledTimes(1);
@@ -809,9 +809,7 @@ describe('MigrationPage result step', () => {
     expect(
       screen.getByText(/Reading progress stays on the old shop \(Ch\. 2, 42%\)\./),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('Downloads kept on the old source: 1 (1 offline).'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Downloads kept on the old shop: 1 (1 offline).')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo this migration' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Undo this migration?' });
@@ -885,7 +883,7 @@ describe('MigrationPage result step', () => {
       screen.getByText("The target chapter's existing progress changed since preflight."),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Downloads on the old source changed since preflight \(now 1, expected 0\)/),
+      screen.getByText(/Downloads on the old shop changed since preflight \(now 1, expected 0\)/),
     ).toBeInTheDocument();
   });
 

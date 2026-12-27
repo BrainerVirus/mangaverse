@@ -236,7 +236,7 @@ describe('MangaDuplicatesSection', () => {
     expect(within(dialog).getByText('Duplicate removed')).toBeInTheDocument();
     expect(within(dialog).getByText('Moves in')).toBeInTheDocument();
     expect(
-      within(dialog).getByText(/1 duplicate source and 1 duplicate chapter are collapsed/),
+      within(dialog).getByText(/1 duplicate shop and 1 duplicate chapter are collapsed/),
     ).toBeInTheDocument();
     expect(within(dialog).getByText('Both in library')).toHaveClass('text-foreground');
     expect(within(dialog).getByText('Serious issue')).toHaveClass('text-destructive');

@@ -61,9 +61,9 @@ it('Given Spanish, Then the background failure toast, its Details action and she
   render(<ProviderFailureDetailsSheet />);
   act(() => toast.action.onClick());
 
-  expect(await screen.findByRole('dialog', { name: 'Proveedor inaccesible' })).toBeInTheDocument();
+  expect(await screen.findByRole('dialog', { name: 'Tienda inaccesible' })).toBeInTheDocument();
   expect(screen.getByText('No se pudo conectar con Proveedor A.')).toBeInTheDocument();
-  expect(screen.getByText('La fuente tuvo un problema.')).toBeInTheDocument();
+  expect(screen.getByText('La tienda tuvo un problema.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Copiar' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
 });

@@ -170,7 +170,7 @@ describe('verify-copy', () => {
     );
     expect(observed.map((line) => line.text)).toEqual(
       expect.arrayContaining([
-        '3 reading progress record(s) stay on the old source; progress is not copied to the target.',
+        '3 reading progress record(s) stay on the old shop; progress is not copied to the target.',
         'No downloads on the old shop; nothing to retain.',
       ]),
     );

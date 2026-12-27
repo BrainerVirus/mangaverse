@@ -134,7 +134,7 @@ describe('extensions package label seam catalogs', () => {
     );
     expect(es.detail.retry).toBe('Reintentar');
     expect(es.detail.close).toBe('Cerrar');
-    expect(es.detail.providerNotFoundTitle).toBe('Proveedor no encontrado');
+    expect(es.detail.providerNotFoundTitle).toBe('Tienda no encontrada');
     expect(es.detail.providerNotFoundDescription).toBe(
       'Esta tienda no está instalada en este dispositivo. Puede haberse eliminado o el enlace es incorrecto.',
     );
@@ -164,7 +164,7 @@ describe('extensions package label seam catalogs', () => {
     expect(es.detail.lastCheck('2 ene')).toBe('Última comprobación: 2 ene');
     expect(es.detail.contentFlagAria('nsfw')).toBe('Indicador de contenido: NSFW');
     expect(es.detail.unreachableAria('Demo', 'timeout')).toBe(
-      'Demo inalcanzable: la fuente agotó el tiempo de espera',
+      'Demo inalcanzable: la tienda tardó demasiado',
     );
     expect(es.settingsForm.defaultSortLabel('latest')).toBe('Últimas actualizaciones');
     expect(es.settingsForm.defaultSortLabel('popular')).toBe('Populares');
