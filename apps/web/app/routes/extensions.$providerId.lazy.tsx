@@ -23,6 +23,7 @@ import { discoverQueryKeys, searchQueryKeys } from '@/features/search';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { actionFailureMessage } from '../lib/app-feedback.js';
+import { recordDefaultShopUninstalled } from '../lib/default-catalog-shops.js';
 import { saveFeedback } from '../lib/feedback.js';
 import { flushLocalDb } from '../lib/local-db.js';
 import { invalidateProviderContentQueries } from '../lib/provider-content-invalidation.js';
@@ -293,6 +294,7 @@ function ProviderDetailRouteContent() {
         if (!result.ok) {
           throw result.error;
         }
+        await recordDefaultShopUninstalled(db, providerId);
         await flushLocalDb();
         await refreshRecipeProviderBindings(db);
       });

@@ -576,7 +576,8 @@ function useDiscoverSources(
 
   // A failed settings read must not disable Discover: show safe content and an
   // inline Retry instead of looking like "no providers".
-  const explicitContent = appSettingsQuery.data?.settings.explicitContent ?? false;
+  const appSettings = appSettingsQuery.data?.settings;
+  const explicitContent = appSettings?.explicitContent ?? false;
 
   const providersQuery = useQuery({
     ...discoverProvidersQueryOptions(db!),
@@ -594,6 +595,7 @@ function useDiscoverSources(
   return {
     dbReady,
     appSettingsQuery,
+    appSettings,
     explicitContent,
     providersQuery,
     homeSourceQuery,
@@ -613,12 +615,25 @@ function useDiscoverActiveProvider(
   savedHomeProviderId: string | null | undefined,
   homeSourceSettled: boolean,
   explicitContent: boolean,
+  languageContext: {
+    readonly contentLanguages?:
+      | NonNullable<ReturnType<typeof useDiscoverSources>['appSettings']>['contentLanguages']
+      | undefined;
+    readonly locale?: string | undefined;
+  },
   isExpandedView: boolean,
 ) {
   // The URL is the source of truth when present; otherwise Discover opens on the
-  // saved home source (falling back to the first enabled provider).
+  // saved home source (falling back to the language-ranked default provider).
   const { i18n } = useLingui();
-  const homeProviderId = resolveHomeProviderId(providers, savedHomeProviderId);
+  const effectiveLocale =
+    languageContext.locale !== undefined && languageContext.locale !== 'system'
+      ? languageContext.locale
+      : i18n.locale;
+  const homeProviderId = resolveHomeProviderId(providers, savedHomeProviderId, {
+    contentLanguages: languageContext.contentLanguages,
+    locale: effectiveLocale,
+  });
   const activeProvider =
     providers.find((provider) => provider.providerId === searchProvider) ??
     providers.find((provider) => provider.providerId === homeProviderId) ??
@@ -637,8 +652,8 @@ function useDiscoverActiveProvider(
     ),
     // An expanded-section deep link renders only the paged grid; hidden preview
     // queries for every rail must not fire while the expanded view is active.
-    // Without an explicit URL provider, wait for the local home-source read before
-    // firing previews so we never briefly fetch a different provider first.
+    // Without an explicit URL provider, wait for the local home-source and app-settings
+    // reads before firing previews so we never briefly fetch a different provider first.
     enabled:
       dbReady &&
       activeProviderId !== null &&
@@ -749,8 +764,12 @@ function useDiscoverFeed(
     sources.providersQuery.data,
     searchProvider,
     sources.homeSourceQuery.data?.homeProviderId,
-    !sources.homeSourceQuery.isLoading,
+    !sources.homeSourceQuery.isLoading && !sources.appSettingsQuery.isLoading,
     sources.explicitContent,
+    {
+      contentLanguages: sources.appSettings?.contentLanguages,
+      locale: sources.appSettings?.locale,
+    },
     searchSection !== undefined,
   );
 

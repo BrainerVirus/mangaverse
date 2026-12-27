@@ -23,11 +23,14 @@ export { recordSearchQuery } from './record-search-query.js';
 export { searchQueryKeys, discoverQueryKeys } from './query-keys.js';
 export {
   DEFAULT_DISCOVER_HOME_SOURCE_PREFS,
+  DEFAULT_HOME_PROVIDER_BY_LANGUAGE,
   dismissDiscoverHomeSourcePrompt,
   loadDiscoverHomeSourcePrefs,
   resolveHomeProviderId,
+  resolvePrimaryUserLanguage,
   saveDiscoverHomeSource,
   type DiscoverHomeSourcePrefs,
+  type HomeProviderLanguageContext,
 } from './discover-home-source.js';
 export {
   classifySessionFailure,

@@ -59,6 +59,7 @@ const mocks = vi.hoisted(() => ({
   syncProviderNetworkAllowlist: vi.fn<() => Promise<void>>(),
   getProviderBinding: vi.fn<(...args: any[]) => any>(),
   refreshRecipeProviderBindings: vi.fn<() => Promise<void>>(),
+  recordDefaultShopUninstalled: vi.fn<(db: unknown, providerId: string) => Promise<void>>(),
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -133,6 +134,9 @@ vi.mock('../../lib/app-feedback.js', () => ({
 }));
 
 vi.mock('../../lib/feedback.js', () => ({ saveFeedback: () => ({}) }));
+vi.mock('../../lib/default-catalog-shops.js', () => ({
+  recordDefaultShopUninstalled: mocks.recordDefaultShopUninstalled,
+}));
 vi.mock('../../lib/local-db.js', () => ({ flushLocalDb: mocks.flushLocalDb }));
 vi.mock('../../lib/provider-content-invalidation.js', () => ({
   invalidateProviderContentQueries: mocks.invalidateProviderContentQueries,
@@ -236,6 +240,7 @@ beforeEach(() => {
   mocks.syncProviderNetworkAllowlist.mockResolvedValue(undefined);
   mocks.getProviderBinding.mockReturnValue({ createProvider: () => ({ search: async () => [] }) });
   mocks.refreshRecipeProviderBindings.mockResolvedValue(undefined);
+  mocks.recordDefaultShopUninstalled.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -404,6 +409,7 @@ describe('/extensions/$providerId route', () => {
     });
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({ to: '/extensions' }));
     expect(mocks.removeProvider).toHaveBeenCalled();
+    expect(mocks.recordDefaultShopUninstalled).toHaveBeenCalledWith(mocks.db, 'demo');
     expect(mocks.refreshRecipeProviderBindings).toHaveBeenCalled();
   });
 
