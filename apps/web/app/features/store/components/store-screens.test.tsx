@@ -74,7 +74,7 @@ describe('StoreDirectory', () => {
   });
 
   it.each([
-    ['available', '', 'ES · EN · Manga'],
+    ['available', 'Web & Desktop', 'ES · EN · Manga'],
     ['installed', 'Installed', 'ES · Manhwa'],
     ['update', 'Update', 'EN · Manga'],
     ['notResponding', 'Not responding', 'EN · Comic'],
@@ -158,10 +158,18 @@ describe('SourceDetails', () => {
   });
 
   it('says what the source can do, since when it is there and where it works', () => {
-    const facts = within(details(SHOP_STATES.available).panel).getByTestId('source-facts');
+    const { panel } = details(SHOP_STATES.available);
+    expect(panel).toHaveTextContent('Web & Desktop');
+    const facts = within(panel).getByTestId('source-facts');
     for (const fact of ['Search, Page images', 'Dec 1, 2026', 'Web and desktop']) {
       expect(facts).toHaveTextContent(fact);
     }
+  });
+
+  it('hides the dual-platform badge when a warning sign takes priority', () => {
+    const { panel } = details(SHOP_STATES.paused);
+    expect(panel).toHaveTextContent('Paused');
+    expect(panel).not.toHaveTextContent('Web & Desktop');
   });
 
   it("gives the owner's reason, and settings to uninstall a paused source", async () => {

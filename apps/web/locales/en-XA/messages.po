@@ -11155,6 +11155,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/components/UpdatePrompt.tsx
+msgid "notices.update.applying"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx
 msgid "notices.update.body"
 msgstr ""
 
@@ -15673,6 +15678,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.plaque.local"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.platform.webAndDesktop"
 msgstr ""
 
 #. js-lingui-explicit-id

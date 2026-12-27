@@ -17,6 +17,8 @@ interface ShopCopy {
   /** The line under the sign: since when, or the owner's reason. */
   readonly detail: string | null;
   readonly plaque: string | null;
+  /** Calm platform badge for healthy dual-platform shops, e.g. "Web & Desktop". */
+  readonly platform: string | null;
   readonly kind: string | null;
   readonly languages: string | null;
   /** The languages as codes, or a count of many: "ES · EN". */
@@ -102,6 +104,10 @@ export function useShopCopy(source: StoreSource): ShopCopy {
   const sign = look.sign === null ? null : signText(look.sign);
   const detail = detailText();
   const plaque = look.plaque === null ? null : plaqueText(look.plaque);
+  const platform =
+    look.platform === 'web-and-desktop'
+      ? t({ id: 'store.shop.platform.webAndDesktop', message: 'Web & Desktop' })
+      : null;
   const adult = look.curtain ? t({ id: 'store.shop.adult', message: 'Adults only' }) : null;
   const kind = source.kind === null ? null : i18n._(KIND_LABELS[source.kind]);
   const languages = languagesText();
@@ -109,8 +115,8 @@ export function useShopCopy(source: StoreSource): ShopCopy {
   const codes =
     known.length === 0 ? null : known.length <= MAX_NAMED_LANGUAGES ? known.join(' · ') : languages;
   const install = installText();
-  const label = [source.name, kind, languages, adult, plaque, install, sign, detail]
+  const label = [source.name, kind, languages, adult, plaque, install, platform, sign, detail]
     .filter((part) => part !== null)
     .join(', ');
-  return { sign, detail, plaque, kind, languages, codes, install, label };
+  return { sign, detail, plaque, platform, kind, languages, codes, install, label };
 }

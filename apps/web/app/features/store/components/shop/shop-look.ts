@@ -12,6 +12,7 @@ export type ShopSign =
   | 'disabled';
 
 export type ShopPlaque = 'bundled' | 'draft' | 'local' | 'external';
+type ShopPlatform = 'web-and-desktop';
 
 interface ShopLook {
   /** Lights on and the theme pet at the door: the source works on this device. */
@@ -19,6 +20,8 @@ interface ShopLook {
   readonly shuttered: boolean;
   /** On the shutter when it is down, else at the door. */
   readonly sign: ShopSign | null;
+  /** Calm platform badge for healthy dual-platform shops; never crowds warning signs. */
+  readonly platform: ShopPlatform | null;
   readonly parcel: { readonly version: string; readonly needsReview: boolean } | null;
   readonly plaque: ShopPlaque | null;
   readonly curtain: boolean;
@@ -30,6 +33,13 @@ function selectSign({ state, notRespondingSince }: StoreSource): ShopSign | null
   if (state.kind === 'needs-app-update' || state.kind === 'needs-refresh') return state.kind;
   // An update can hide that the source is broken, so the parcel then waits at the shutter.
   return state.kind === 'not-responding' || notRespondingSince !== null ? 'not-responding' : null;
+}
+
+function selectPlatform(source: StoreSource, sign: ShopSign | null): ShopPlatform | null {
+  if (sign !== null || source.platforms === null) return null;
+  return source.platforms.includes('web') && source.platforms.includes('desktop')
+    ? 'web-and-desktop'
+    : null;
 }
 
 function selectPlaque({ origin, draft }: StoreSource): ShopPlaque | null {
@@ -44,6 +54,7 @@ export function selectShopLook(source: StoreSource): ShopLook {
     open: sign === null && state.kind !== 'available',
     shuttered: sign === 'paused' || sign === 'not-responding',
     sign,
+    platform: selectPlatform(source, sign),
     parcel:
       state.kind === 'update' ? { version: state.version, needsReview: state.needsReview } : null,
     plaque: selectPlaque(source),

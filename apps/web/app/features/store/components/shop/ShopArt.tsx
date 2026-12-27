@@ -568,6 +568,26 @@ export function DoorSign({ title }: { readonly title: string }) {
   );
 }
 
+/** Calm platform placard on the window sill for shops that run on both web and desktop. */
+export function PlatformSign({ title }: { readonly title: string }) {
+  const width = 142;
+  const height = 42;
+  return (
+    <g transform="translate(99 449)">
+      <rect
+        x={-width / 2}
+        y={-height / 2}
+        width={width}
+        height={height}
+        rx="8"
+        className="fill-card stroke-edge"
+        strokeWidth="3"
+      />
+      <FittedText text={title} x={0} y={0} width={width - 12} height={36} maxSize={15} />
+    </g>
+  );
+}
+
 /** The shutter with its notice. A reason gets three lines; the full text is in the shop's name. */
 export function Shutter({
   title,
