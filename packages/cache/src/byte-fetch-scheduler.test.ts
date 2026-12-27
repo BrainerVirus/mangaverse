@@ -42,7 +42,7 @@ describe('byte fetch scheduler', () => {
     vi.useRealTimers();
   });
 
-  it('Given same-host work, Then it starts one call per 60ms up to four concurrent', async () => {
+  it('Given same-host work, Then it starts one call per 25ms up to six concurrent', async () => {
     const started: string[] = [];
     const gates = new Map<string, () => void>();
     const run = (name: string) => (): Promise<AppResult<string>> =>
@@ -51,7 +51,8 @@ describe('byte fetch scheduler', () => {
         gates.set(name, () => resolve(ok(name)));
       });
 
-    const calls = ['a', 'b', 'c', 'd', 'e', 'f'].map((name) =>
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const calls = names.map((name) =>
       scheduleByteFetch({
         url: `https://images.test/${name}.jpg`,
         priority: name === 'a' ? 'foreground' : 'background',
@@ -60,27 +61,25 @@ describe('byte fetch scheduler', () => {
     );
 
     expect(started).toEqual(['a']);
-    await vi.advanceTimersByTimeAsync(59);
+    await vi.advanceTimersByTimeAsync(24);
     expect(started).toEqual(['a']);
     await vi.advanceTimersByTimeAsync(1);
     expect(started).toEqual(['a', 'b']);
 
-    await vi.advanceTimersByTimeAsync(60 * 3);
-    // Spacing is satisfied, but all four slots are busy so the rest wait.
-    expect(started).toEqual(['a', 'b', 'c', 'd']);
+    await vi.advanceTimersByTimeAsync(25 * 5);
+    // Spacing is satisfied, but all six slots are busy so the rest wait.
+    expect(started).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
 
     gates.get('a')?.();
     await vi.advanceTimersByTimeAsync(0);
-    expect(started).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(started).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
     gates.get('b')?.();
-    await vi.advanceTimersByTimeAsync(60);
-    expect(started).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+    await vi.advanceTimersByTimeAsync(25);
+    expect(started).toEqual(names);
 
-    for (const name of ['c', 'd', 'e', 'f']) gates.get(name)?.();
+    for (const name of ['c', 'd', 'e', 'f', 'g', 'h']) gates.get(name)?.();
     await vi.advanceTimersByTimeAsync(0);
-    expect(await Promise.all(calls)).toEqual(
-      ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => ok(name)),
-    );
+    expect(await Promise.all(calls)).toEqual(names.map((name) => ok(name)));
   });
 
   it('Given different hosts, Then each host keeps its own pacing window', async () => {

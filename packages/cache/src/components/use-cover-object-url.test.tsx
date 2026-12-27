@@ -18,6 +18,11 @@ vi.mock('../cache-maintenance.js', () => ({
   requestCacheMaintenance: mocks.requestMaintenance,
 }));
 
+import {
+  clearCoverMemoryCache,
+  COVER_MEMORY_CACHE_LIMIT,
+  COVER_MEMORY_LOW_MEMORY_LIMIT,
+} from '../cover-memory-cache.js';
 import { CoverCacheProvider } from './CoverCacheProvider.js';
 import { useCoverObjectUrl } from './use-cover-object-url.js';
 
@@ -200,7 +205,7 @@ describe('useCoverObjectUrl', () => {
     container.remove();
   });
 
-  it('Given more than 200 distinct covers, When new covers resolve, Then the least-recently-used URL is evicted and revoked', async () => {
+  it('Given more than 250 distinct covers, When new covers resolve, Then the least-recently-used URL is evicted and revoked', async () => {
     mocks.resolve.mockReset();
     mocks.requestMaintenance.mockReset();
     mocks.resolve.mockImplementation(async (input: unknown) => {
@@ -217,7 +222,7 @@ describe('useCoverObjectUrl', () => {
     );
     await view.mountInitial();
 
-    for (let index = 1; index < 200; index += 1) {
+    for (let index = 1; index < COVER_MEMORY_CACHE_LIMIT; index += 1) {
       await view.render(
         <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={4096}>
           <Probe mangaId={`m-${index}`} remoteUrl={`https://example.test/${index}.jpg`} />
@@ -226,7 +231,7 @@ describe('useCoverObjectUrl', () => {
     }
     expect(revoked).toEqual([]);
 
-    // Touch m-0 so m-1 becomes the oldest entry in the 200-entry LRU.
+    // Touch m-0 so m-1 becomes the oldest entry in the bounded LRU.
     await view.render(
       <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={4096}>
         <Probe mangaId="m-0" remoteUrl="https://example.test/0.jpg" />
@@ -234,10 +239,13 @@ describe('useCoverObjectUrl', () => {
     );
     expect(view.container.querySelector('[data-testid="src"]')?.textContent).toBe('blob:m-0');
 
-    // Resolving a 201st cover evicts and revokes m-1 (not m-0).
+    // Resolving one cover past the cap evicts and revokes m-1 (not m-0).
     await view.render(
       <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={4096}>
-        <Probe mangaId="m-200" remoteUrl="https://example.test/200.jpg" />
+        <Probe
+          mangaId={`m-${COVER_MEMORY_CACHE_LIMIT}`}
+          remoteUrl={`https://example.test/${COVER_MEMORY_CACHE_LIMIT}.jpg`}
+        />
       </CoverCacheProvider>,
     );
     expect(revoked).toEqual(['blob:m-1']);
@@ -520,7 +528,7 @@ describe('useCoverObjectUrl', () => {
 
     const other = mount(wrap(adapter, <Probe mangaId="o-0" />));
     await other.mountInitial();
-    for (let index = 1; index <= 200; index += 1) {
+    for (let index = 1; index <= COVER_MEMORY_CACHE_LIMIT; index += 1) {
       await other.render(wrap(adapter, <Probe mangaId={`o-${index}`} />));
     }
     await card.render(wrap(adapter, <Probe mangaId="x" />));
@@ -530,7 +538,11 @@ describe('useCoverObjectUrl', () => {
 
     // Released, it is an ordinary entry again and ages out.
     await card.unmount();
-    for (let index = 201; index <= 400; index += 1) {
+    for (
+      let index = COVER_MEMORY_CACHE_LIMIT + 1;
+      index <= COVER_MEMORY_CACHE_LIMIT * 2;
+      index += 1
+    ) {
       await other.render(wrap(adapter, <Probe mangaId={`o-${index}`} />));
     }
     expect(revoked).toContain('blob:x');
@@ -568,7 +580,9 @@ describe('useCoverObjectUrl', () => {
     const active = mount(
       wrap(
         adapter,
-        Array.from({ length: 200 }, (_, index) => <Probe key={index} mangaId={`a-${index}`} />),
+        Array.from({ length: COVER_MEMORY_CACHE_LIMIT }, (_, index) => (
+          <Probe key={index} mangaId={`a-${index}`} />
+        )),
       ),
     );
     await active.mountInitial();
@@ -633,5 +647,72 @@ describe('useCoverObjectUrl', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('Given clearCoverMemoryCache runs, Then unreferenced URLs revoke immediately and mounted URLs revoke on unmount without stale reuse', async () => {
+    mocks.resolve.mockReset();
+    let seq = 0;
+    mocks.resolve.mockImplementation(async (input: unknown) => {
+      const { mangaId } = input as { mangaId: string };
+      return { objectUrl: `blob:${mangaId}-${seq++}`, fromCache: true };
+    });
+    const { adapter, revoked } = createAdapter();
+
+    const idle = mount(wrap(adapter, <Probe mangaId="idle" />));
+    await idle.mountInitial();
+    await idle.unmount();
+
+    const live = mount(wrap(adapter, <Probe mangaId="live" />));
+    await live.mountInitial();
+    expect(sources(live)).toEqual(['blob:live-1']);
+
+    clearCoverMemoryCache(adapter);
+    // Unreferenced cover revokes right away; mounted cover stays valid until unmount.
+    expect(revoked).toEqual(['blob:idle-0']);
+
+    // A fresh mount for the cleared cover resolves anew instead of reusing the detached URL.
+    mocks.resolve.mockClear();
+    const fresh = mount(wrap(adapter, <Probe mangaId="live" />));
+    await fresh.mountInitial();
+    expect(mocks.resolve).toHaveBeenCalledTimes(1);
+    expect(sources(fresh)).toEqual(['blob:live-2']);
+
+    await live.unmount();
+    expect(revoked).toEqual(['blob:idle-0', 'blob:live-1']);
+    await fresh.unmount();
+  });
+
+  it('Given lowMemoryMode turns on, Then excess unreferenced cover URLs trim down to the low-memory cap', async () => {
+    mocks.resolve.mockReset();
+    mocks.resolve.mockImplementation(async (input: unknown) => {
+      const { mangaId } = input as { mangaId: string };
+      return { objectUrl: `blob:${mangaId}`, fromCache: true };
+    });
+    const { adapter, revoked } = createAdapter();
+
+    const total = COVER_MEMORY_LOW_MEMORY_LIMIT + 10;
+    const view = mount(
+      <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={4096} lowMemoryMode={false}>
+        <Probe mangaId="lm-0" remoteUrl="https://example.test/lm-0.jpg" />
+      </CoverCacheProvider>,
+    );
+    await view.mountInitial();
+    for (let index = 1; index < total; index += 1) {
+      await view.render(
+        <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={4096} lowMemoryMode={false}>
+          <Probe mangaId={`lm-${index}`} remoteUrl={`https://example.test/lm-${index}.jpg`} />
+        </CoverCacheProvider>,
+      );
+    }
+    expect(revoked).toEqual([]);
+
+    await view.render(
+      <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={4096} lowMemoryMode>
+        <Probe mangaId={`lm-${total - 1}`} remoteUrl={`https://example.test/lm-${total - 1}.jpg`} />
+      </CoverCacheProvider>,
+    );
+    expect(revoked).toHaveLength(10);
+    expect(revoked).not.toContain(`blob:lm-${total - 1}`);
+    await view.unmount();
   });
 });

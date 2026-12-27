@@ -835,6 +835,39 @@ describe('cover cache store failure paths and concurrency', () => {
     expect(cached?.objectUrl).toMatch(/^blob:mock-/);
   });
 
+  it('Given two concurrent resolutions of a disk-cached cover, Then they coalesce into one blob read and one object URL', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    const remoteUrl = 'https://uploads.mangadex.org/coalesce-hit.jpg';
+    await storeCoverInCache({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'coalesce-hit',
+      remoteUrl,
+      data: jpegBytes(),
+      mimeType: 'image/jpeg',
+    });
+
+    const originalGet = adapter.blobStorage.get.bind(adapter.blobStorage);
+    const originalCreateUrl = adapter.blobStorage.createObjectUrl.bind(adapter.blobStorage);
+    const getSpy = vi.fn<typeof adapter.blobStorage.get>(originalGet);
+    const createUrlSpy = vi.fn<typeof adapter.blobStorage.createObjectUrl>(originalCreateUrl);
+    adapter.blobStorage.get = getSpy;
+    adapter.blobStorage.createObjectUrl = createUrlSpy;
+
+    const input = { db, adapter, providerId: 'mangadex', mangaId: 'coalesce-hit', remoteUrl };
+    const [first, second] = await Promise.all([
+      resolveCoverObjectUrl(input),
+      resolveCoverObjectUrl(input),
+    ]);
+
+    expect(first).toEqual(second);
+    expect(first?.fromCache).toBe(true);
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(createUrlSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('Given an in-flight cover fetch fails, When it settles, Then waiters get no cover and the next call retries', async () => {
     const { db } = await createSqlJsHarness();
     const adapter = createMockAdapter();

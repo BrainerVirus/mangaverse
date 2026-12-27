@@ -72,7 +72,27 @@ export interface CoverCacheUsageSummary {
  */
 const COVER_PARK_WAIT_MS = 15 * 60_000;
 
-const inFlightFetches = new Map<string, Promise<CoverCacheLookupOutcome>>();
+const inFlightResolutions = new WeakMap<
+  AppDrizzleDb,
+  WeakMap<PlatformAdapter, Map<string, Promise<CoverCacheLookupOutcome>>>
+>();
+
+function inFlightMapFor(
+  db: AppDrizzleDb,
+  adapter: PlatformAdapter,
+): Map<string, Promise<CoverCacheLookupOutcome>> {
+  let byAdapter = inFlightResolutions.get(db);
+  if (byAdapter === undefined) {
+    byAdapter = new WeakMap();
+    inFlightResolutions.set(db, byAdapter);
+  }
+  let map = byAdapter.get(adapter);
+  if (map === undefined) {
+    map = new Map();
+    byAdapter.set(adapter, map);
+  }
+  return map;
+}
 
 /**
  * The host-derived cover Referer a provider manifest opts into (recipe root
@@ -165,11 +185,14 @@ export async function getCachedCoverObjectUrlOutcome(
 ): Promise<CoverCacheLookupOutcome> {
   const providerId = String(input.providerId);
   const mangaId = String(input.mangaId);
-  const entry = await getCacheEntryByKey(input.db, {
-    providerId,
-    mangaId,
-    cacheKind: COVER_CACHE_KIND,
-  });
+  const [entry, capabilities] = await Promise.all([
+    getCacheEntryByKey(input.db, {
+      providerId,
+      mangaId,
+      cacheKind: COVER_CACHE_KIND,
+    }),
+    imageDecodeCapabilities(input.imageCapabilities),
+  ]);
 
   // The entry is keyed by provider + manga, so a changed source URL (for
   // example a custom cover) must miss instead of painting the previous blob.
@@ -177,7 +200,6 @@ export async function getCachedCoverObjectUrlOutcome(
     return { kind: 'miss' };
   }
 
-  const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
   const metadataFailure = gateCachedImageMetadata(entry.mimeType, capabilities);
   if (metadataFailure !== undefined) {
     return { kind: 'failed', failure: metadataFailure };
@@ -434,25 +456,23 @@ async function fetchRemoteCover(
 export async function resolveCoverObjectUrlOutcome(
   input: CoverCacheLookupInput,
 ): Promise<CoverCacheLookupOutcome> {
-  const cached = await getCachedCoverObjectUrlOutcome(input);
-  if (cached.kind !== 'miss') {
-    return cached;
-  }
-
   const fetchKey = `${buildCoverBlobKey(
     String(input.providerId),
     String(input.mangaId),
-  )}\u0000${input.remoteUrl}`;
-  const existingFetch = inFlightFetches.get(fetchKey);
-  if (existingFetch !== undefined) {
-    const outcome = await existingFetch;
-    return outcome.kind === 'resolved'
-      ? { kind: 'resolved', result: { objectUrl: outcome.result.objectUrl, fromCache: false } }
-      : outcome;
+  )}\u0000${input.userProvided === true ? '1' : '0'}\u0000${input.remoteUrl}`;
+  const inFlight = inFlightMapFor(input.db, input.adapter);
+  const existing = inFlight.get(fetchKey);
+  if (existing !== undefined) {
+    return existing;
   }
 
-  const fetchPromise = (async (): Promise<CoverCacheLookupOutcome> => {
-    const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
+  const resolutionPromise = (async (): Promise<CoverCacheLookupOutcome> => {
+    const cached = await getCachedCoverObjectUrlOutcome(input);
+    if (cached.kind !== 'miss') {
+      return cached;
+    }
+
+    const capabilitiesPromise = imageDecodeCapabilities(input.imageCapabilities);
     const referer =
       input.userProvided === true
         ? undefined
@@ -462,7 +482,7 @@ export async function resolveCoverObjectUrlOutcome(
         ? input.adapter.providerNetwork.fetchAndStoreUserInitiated !== undefined
         : input.adapter.providerNetwork.fetchAndStore !== undefined;
     if (canStoreInMain) {
-      return storeCoverInMain(input, capabilities, referer);
+      return storeCoverInMain(input, await capabilitiesPromise, referer);
     }
     const remote = await fetchRemoteCover(
       input.adapter,
@@ -476,18 +496,16 @@ export async function resolveCoverObjectUrlOutcome(
     if (remote.kind === 'failed') {
       return remote;
     }
-    return storeCoverInCacheOutcome({ ...input, ...remote });
-  })();
+    const capabilities = await capabilitiesPromise;
+    return storeCoverInCacheOutcome({ ...input, imageCapabilities: capabilities, ...remote });
+  })().finally(() => {
+    if (inFlight.get(fetchKey) === resolutionPromise) {
+      inFlight.delete(fetchKey);
+    }
+  });
 
-  inFlightFetches.set(fetchKey, fetchPromise);
-  try {
-    const outcome = await fetchPromise;
-    return outcome.kind === 'resolved'
-      ? { kind: 'resolved', result: { objectUrl: outcome.result.objectUrl, fromCache: false } }
-      : outcome;
-  } finally {
-    inFlightFetches.delete(fetchKey);
-  }
+  inFlight.set(fetchKey, resolutionPromise);
+  return resolutionPromise;
 }
 
 export async function resolveCoverObjectUrl(

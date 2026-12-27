@@ -84,6 +84,8 @@ const DEFAULT_METADATA_STALE_MAX_AGE_MS = 86_400_000;
  */
 const STALE_FALLBACK_TIMEOUT_MS = 5_000;
 const DEFAULT_COVER_CACHE_TTL_MS = 86_400_000;
+/** Browser HTTP SWR window for public covers after max-age expires (7 days). */
+const DEFAULT_COVER_SWR_SECONDS = 604_800;
 /** Covers above 2 MiB still stream through on a miss, just never enter the cache. */
 const MAX_CACHED_COVER_BYTES = 2 * 1024 * 1024;
 const REGISTRY_CACHE_CONTROL = 'public, max-age=300, stale-while-revalidate=3600';
@@ -564,6 +566,7 @@ function bufferedResponse(
   cors: Readonly<Record<string, string>>,
   buffered: CachedResponse,
   cacheTtlMs = 0,
+  cacheKind?: CacheKind,
 ): Response {
   const headers: Record<string, string> = {
     ...cors,
@@ -578,7 +581,10 @@ function bufferedResponse(
     headers['cache-control'] = 'no-store';
   } else if (buffered.cacheable && cacheTtlMs > 0) {
     const maxAge = Math.max(1, Math.floor(cacheTtlMs / 1000));
-    headers['cache-control'] = `private, max-age=${maxAge}`;
+    headers['cache-control'] =
+      cacheKind === 'cover'
+        ? `private, max-age=${maxAge}, stale-while-revalidate=${DEFAULT_COVER_SWR_SECONDS}`
+        : `private, max-age=${maxAge}`;
   } else {
     headers['cache-control'] = 'no-store';
   }
@@ -640,6 +646,7 @@ type CacheKind = 'metadata' | 'cover';
 
 function metadataResponseCacheable(response: Response, headers: Record<string, string>): boolean {
   if (response.status !== 200) return false;
+  if (response.headers.get('set-cookie') !== null) return false;
   const control = (headers['cache-control'] ?? '').toLowerCase();
   if (control.includes('no-store') || control.includes('private')) return false;
   const mediaType = (headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
@@ -658,6 +665,7 @@ function coverResponseCacheable(
 ): boolean {
   if (response.status !== 200) return false;
   if (byteLength <= 0 || byteLength > MAX_CACHED_COVER_BYTES) return false;
+  if (response.headers.get('set-cookie') !== null) return false;
   const control = (headers['cache-control'] ?? '').toLowerCase();
   if (control.includes('no-store') || control.includes('private')) return false;
   const mediaType = (headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
@@ -1668,12 +1676,19 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
 
     if (cacheKind !== undefined) {
       const activeCache = cacheKind === 'cover' ? coverCache : cache;
+      const coverReferer =
+        cacheKind === 'cover' &&
+        plan.imageReferer === 'origin' &&
+        entry.document.sourceOrigin !== undefined
+          ? `${entry.document.sourceOrigin}/`
+          : undefined;
       const cacheKey = (cacheKind === 'metadata' ? metadataCacheKey : coverCacheKey)({
         providerId: entry.providerId,
         version: entry.version,
         digest: entry.digest,
         operation: plan.name,
         url: targetUrl.toString(),
+        ...(coverReferer !== undefined ? { referer: coverReferer } : {}),
       });
       // Cache hits and single-flight coalesced reads serve from edge storage
       // without extra DO park/host RPCs or upstream calls. Cache misses still
@@ -1703,7 +1718,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
           ageMs: buffered.staleAgeMs,
         });
       }
-      return bufferedResponse(cors, buffered, activeCache.ttlMs);
+      return bufferedResponse(cors, buffered, activeCache.ttlMs, cacheKind);
     }
 
     const upstream = await fetchUpstream(ctx, targetUrl, planContext);

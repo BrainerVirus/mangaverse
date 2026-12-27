@@ -1006,14 +1006,20 @@ test("cover cache stores cover images for 24 h, skips pages/oversized/svg/privat
     targetRequest(COVER, harness.token, {}, { operation: "cover" }),
   );
   assert.equal(firstCover.status, 200);
-  assert.equal(firstCover.headers.get("cache-control"), "private, max-age=86400");
+  assert.equal(
+    firstCover.headers.get("cache-control"),
+    "private, max-age=86400, stale-while-revalidate=604800",
+  );
   await firstCover.arrayBuffer();
 
   const secondCover = await harness.gateway.handle(
     targetRequest(COVER, harness.token, {}, { operation: "cover" }),
   );
   assert.equal(secondCover.status, 200);
-  assert.equal(secondCover.headers.get("cache-control"), "private, max-age=86400");
+  assert.equal(
+    secondCover.headers.get("cache-control"),
+    "private, max-age=86400, stale-while-revalidate=604800",
+  );
   await secondCover.arrayBuffer();
   assert.equal(upstreamCalls(harness.calls, "uploads.mangadex.org").length, 1);
 
@@ -1308,4 +1314,181 @@ test("metadata cache coalesces simultaneous misses issued in the same tick", asy
   assert.equal(results.length, 8);
   assert.equal(fetches, 1);
   assert.equal(cache.stats().coalesced, 7);
+});
+
+test("cover edge cache runs auth, policy and kill-switch checks before serving from caches.default", async () => {
+  const COVER = "https://uploads.mangadex.org/covers/manga-auth/cover.jpg";
+  const entries = new Map();
+  const sharedCache = {
+    async match(request) {
+      const entry = entries.get(request.url);
+      return entry === undefined
+        ? undefined
+        : new Response(entry.bytes.slice(), { status: entry.status, headers: entry.headers });
+    },
+    async put(request, response) {
+      entries.set(request.url, {
+        status: response.status,
+        headers: new Headers(response.headers),
+        bytes: new Uint8Array(await response.arrayBuffer()),
+      });
+    },
+    async delete(request) {
+      return entries.delete(request.url);
+    },
+  };
+  const values = {};
+  const harness = await createHarness({
+    kv: kvStub(values),
+    cacheApi: sharedCache,
+    env: { ...HIGH_LIMITS },
+    handler: () =>
+      new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), {
+        status: 200,
+        headers: { "content-type": "image/jpeg" },
+      }),
+  });
+  const send = (token, url = COVER) =>
+    harness.gateway.handle(targetRequest(url, token, {}, { operation: "cover" }));
+  const uploadsCount = () => upstreamCalls(harness.calls, "uploads.mangadex.org").length;
+
+  // Warm the shared edge cache as an authenticated, invited user.
+  const warm = await send(harness.token);
+  assert.equal(warm.status, 200);
+  assert.equal(
+    warm.headers.get("cache-control"),
+    "private, max-age=86400, stale-while-revalidate=604800",
+  );
+  assert.equal(uploadsCount(), 1);
+  assert.equal(entries.size, 1);
+  const [[storedKey, storedEntry]] = [...entries.entries()];
+  assert.equal(storedKey.includes(harness.token), false);
+  assert.equal(storedEntry.headers.get("authorization"), null);
+  assert.equal(storedEntry.headers.get("set-cookie"), null);
+
+  // A second isolate with a different authenticated user hits caches.default with 0 upstream calls.
+  const secondIsolate = await createHarness({
+    kv: kvStub(values),
+    cacheApi: sharedCache,
+    clock: harness.clock,
+    env: { ...HIGH_LIMITS },
+    handler: () => {
+      throw new Error("should have served from shared edge cache");
+    },
+  });
+  const sharedHit = await secondIsolate.gateway.handle(
+    targetRequest(COVER, secondIsolate.otherToken, {}, { operation: "cover" }),
+  );
+  assert.equal(sharedHit.status, 200);
+  assert.equal(
+    sharedHit.headers.get("cache-control"),
+    "private, max-age=86400, stale-while-revalidate=604800",
+  );
+  assert.deepEqual(
+    new Uint8Array(await sharedHit.arrayBuffer()),
+    new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+  );
+
+  // Unauthenticated request fails closed (401) even while cover is warm in edge cache.
+  const unauth = await send(undefined);
+  assert.equal(unauth.status, 401);
+  assert.equal((await unauth.json()).error, "unauthenticated");
+
+  // Revoked session fails closed (403) before cache lookup.
+  harness.fakeOptions.sessionState = "revoked";
+  const exp = Math.floor(harness.clock.now() / 1000) + 3600;
+  const revokedToken = await mintToken(harness.keys, {
+    sub: USER_ID,
+    session_id: "sess-cover-revoked",
+    exp,
+  });
+  const revoked = await send(revokedToken);
+  assert.equal(revoked.status, 403);
+  assert.equal((await revoked.json()).error, "session_revoked");
+  harness.fakeOptions.sessionState = "active";
+
+  // Wrong host fails closed (403) before cache lookup.
+  const wrongHost = await send(
+    harness.token,
+    "https://evil.example.com/covers/manga-auth/cover.jpg",
+  );
+  assert.equal(wrongHost.status, 403);
+
+  // Host kill switch fails closed (404) before cache lookup.
+  values["disabled-hosts"] = JSON.stringify(["uploads.mangadex.org"]);
+  harness.clock.advance(31_000);
+  const killed = await send(harness.token);
+  assert.equal(killed.status, 404);
+  assert.equal(uploadsCount(), 1);
+});
+
+test("cover edge cache never stores responses with Set-Cookie, private or no-store headers", async () => {
+  const entries = new Map();
+  const sharedCache = {
+    async match(request) {
+      const entry = entries.get(request.url);
+      return entry === undefined
+        ? undefined
+        : new Response(entry.bytes.slice(), { status: entry.status, headers: entry.headers });
+    },
+    async put(request, response) {
+      entries.set(request.url, {
+        status: response.status,
+        headers: new Headers(response.headers),
+        bytes: new Uint8Array(await response.arrayBuffer()),
+      });
+    },
+    async delete(request) {
+      return entries.delete(request.url);
+    },
+  };
+  const COOKIE_COVER = "https://uploads.mangadex.org/covers/manga-1/cookie.jpg";
+  const NO_STORE_COVER = "https://uploads.mangadex.org/covers/manga-1/nostore.jpg";
+  const PRIVATE_COVER = "https://uploads.mangadex.org/covers/manga-1/priv.jpg";
+
+  const harness = await createHarness({
+    cacheApi: sharedCache,
+    env: { ...HIGH_LIMITS },
+    handler: (url) => {
+      if (url === COOKIE_COVER) {
+        return new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+          status: 200,
+          headers: {
+            "content-type": "image/jpeg",
+            "cache-control": "public, max-age=3600",
+            "set-cookie": "session=secret; HttpOnly",
+          },
+        });
+      }
+      if (url === NO_STORE_COVER) {
+        return new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+          status: 200,
+          headers: { "content-type": "image/jpeg", "cache-control": "no-store" },
+        });
+      }
+      return new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+        status: 200,
+        headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=300" },
+      });
+    },
+  });
+
+  for (const target of [COOKIE_COVER, NO_STORE_COVER, PRIVATE_COVER]) {
+    const before = upstreamCalls(harness.calls, "uploads.mangadex.org").length;
+    for (let i = 0; i < 2; i += 1) {
+      const response = await harness.gateway.handle(
+        targetRequest(target, harness.token, {}, { operation: "cover" }),
+      );
+      assert.equal(response.status, 200, target);
+      assert.equal(response.headers.get("cache-control"), "no-store", target);
+      assert.equal(response.headers.get("set-cookie"), null, target);
+      await response.arrayBuffer();
+    }
+    assert.equal(upstreamCalls(harness.calls, "uploads.mangadex.org").length, before + 2, target);
+  }
+  assert.equal(
+    entries.size,
+    0,
+    "none of Set-Cookie, private, or no-store covers entered edge cache",
+  );
 });
