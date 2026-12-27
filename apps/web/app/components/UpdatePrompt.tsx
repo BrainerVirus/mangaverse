@@ -54,7 +54,7 @@ function UpdatePromptCard({ isApplying }: { readonly isApplying: boolean }) {
         ref={cardRef}
         className="pointer-events-auto mx-auto w-full max-w-md tablet:ms-auto tablet:me-0"
       >
-        <GlassPanel level="thick" tone="raised" elevation={3} padding="sm" plate>
+        <GlassPanel data-alert="" level="thick" tone="raised" elevation={3} padding="sm" plate>
           <output className="flex items-start gap-3">
             <span
               aria-hidden="true"
@@ -68,7 +68,9 @@ function UpdatePromptCard({ isApplying }: { readonly isApplying: boolean }) {
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-3">
               <div className="flex flex-col gap-0.5">
-                <p className="type-label font-semibold text-foreground">{title}</p>
+                <p data-alert-title="" className="type-label font-semibold text-foreground">
+                  {title}
+                </p>
                 <p className="type-meta text-glass-muted-foreground">
                   {t({
                     id: 'notices.update.body',

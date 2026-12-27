@@ -60,7 +60,8 @@ describe('UpdatePrompt', () => {
     render(<UpdatePrompt />);
 
     const prompt = screen.getByTestId('update-prompt');
-    expect(prompt).toHaveTextContent('A new version is ready');
+    expect(prompt.querySelector('[data-alert]')).not.toBeNull();
+    expect(prompt.querySelector('[data-alert-title]')).toHaveTextContent('A new version is ready');
     expect(prompt).toHaveTextContent('The reader stays on this chapter until you update.');
 
     await userEvent.click(screen.getByRole('button', { name: 'Update now' }));
