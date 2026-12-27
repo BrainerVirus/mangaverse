@@ -274,22 +274,36 @@ function SectionFailureActions({
 /** Stops the pulse of the placeholders inside: nothing is loading behind them right now. */
 const STILL_PLACEHOLDER_CLASSES = '[&_.animate-pulse]:animate-none';
 
-/** The calm outage note pinned over the top of Discover (or an expanded grid), overlaid so layout never shifts. */
+/**
+ * The calm outage note at the top of Discover (or an expanded grid).
+ * - `banner`: overlaid over the Spotlight hero's artwork band so layout never shifts.
+ * - `inline`: in-flow above the first section when no Spotlight leads, so headings and cards are never covered.
+ * - `overlay`: overlaid over an empty expanded-grid skeleton.
+ */
 function QuietFailureNote({
   message,
   onRetry,
+  placement = 'overlay',
 }: {
   message: string;
   onRetry: (() => void) | undefined;
+  placement?: 'overlay' | 'inline' | 'banner';
 }) {
   const { t } = useLingui();
+  const wrapperClass =
+    placement === 'banner'
+      ? 'discover-quiet-banner'
+      : placement === 'inline'
+        ? 'mb-4 flex justify-center'
+        : 'pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center px-4';
   return (
-    <output className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center px-4">
+    <output className={wrapperClass}>
       <ListRow
         tone="card"
         padding="row"
         data-testid="discover-quiet-note"
-        className="pointer-events-auto flex max-w-full items-center gap-3"
+        data-placement={placement}
+        className="pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2"
       >
         <p className="type-body min-w-0 break-words">{message}</p>
         {onRetry !== undefined ? (
@@ -1666,6 +1680,7 @@ function DiscoverRailSections({
   const sections = pageSections(provider);
   const hasLoadingSection = provider.sections.some((section) => section.status === 'loading');
   const quietSections = quietSectionsOf(provider);
+  const spotlightLeads = hasSpotlight(provider, false, offline);
   // Shown once every section has settled, pinned to a single top-of-Discover anchor so partial
   // recovery never moves the note or its Retry button between section slots.
   const firstQuiet = hasLoadingSection || offline ? undefined : quietSections[0];
@@ -1673,6 +1688,7 @@ function DiscoverRailSections({
     firstQuiet?.error === undefined ? null : (
       <QuietFailureNote
         message={firstQuiet.error.message}
+        placement={spotlightLeads ? 'banner' : 'inline'}
         onRetry={
           onRetrySection === undefined
             ? undefined
@@ -1694,7 +1710,7 @@ function DiscoverRailSections({
         </output>
       ) : null}
       {quietNote}
-      <div className={SPOTLIGHT_SLOT}>
+      <div className={cn(SPOTLIGHT_SLOT, 'discover-spotlight-slot')}>
         <DiscoverSpotlightSlot
           provider={provider}
           largeCoverUrl={largeCoverUrl}
