@@ -70,6 +70,7 @@ import { useReaderStatus, type ReaderStatusShowOptions } from './use-reader-stat
 import { useReaderViewport } from './use-reader-viewport.js';
 import { useReaderZoom } from './use-reader-zoom.js';
 import { useTapZoneHint, type TapZoneHintMemory } from './use-tap-zone-hint.js';
+import { useBackPillIntroPeek } from './use-back-pill-intro-peek.js';
 import { useScreenWakeLock } from './use-screen-wake-lock.js';
 import type {
   ReaderNavigationAction,
@@ -658,6 +659,10 @@ function ReaderReadyView({
 
   const settings = data.settings;
   const chromeShown = resolveChromeVisible(settings, chromeVisible);
+  const introPeek = useBackPillIntroPeek({
+    chapterId: data.chapter.id,
+    activePageIndex: readerState.activePageIndex,
+  });
   const tapHint = useReaderTapHint({
     sessionInput,
     memory: tapHintMemory,
@@ -734,8 +739,10 @@ function ReaderReadyView({
         onScrollChapterEnd={modalOpen ? undefined : onChapterEnd}
         onPointerUp={(event) => {
           tapHint.onTap();
+          introPeek.dismiss();
           handlePointerUp(event);
         }}
+        onUserScroll={introPeek.dismiss}
         tapHint={tapHint.element}
         onZoomPointerDown={handleZoomPointerDown}
         onZoomPointerMove={handleZoomPointerMove}
@@ -757,6 +764,7 @@ function ReaderReadyView({
         currentPage={readerState.activePageIndex + 1}
         totalPages={data.chapter.pageCount}
         visible={chromeShown}
+        backPillPeek={introPeek.active}
         phoneLayout={phoneLayout}
         phoneDeckRef={chrome.deckRef}
         mode={chromeMode}

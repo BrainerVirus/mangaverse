@@ -2,6 +2,12 @@ import * as React from 'react';
 import { withLabelDefaults } from './label-defaults.js';
 import { ChevronLeft } from 'lucide-react';
 import { cn, GlassSurface } from '@app/design-system';
+import {
+  createReaderBackPillMotion,
+  useGsapContext,
+  useReducedMotion,
+  type ReaderBackPillMotion,
+} from '@app/design-system/motion';
 
 export interface ReaderBackPillLabels {
   /** The round exit's accessible name. */
@@ -23,10 +29,73 @@ export interface ReaderBackPillProps extends Omit<
   label?: string | undefined;
   /** The second line, the chapter metadata the chrome title control also carries. */
   meta?: string | undefined;
+  /** Rich second-line metadata nodes (e.g. chapter, page counter, source, offline/incognito). */
+  metaContent?: React.ReactNode | undefined;
+  /** Primitive identity for `metaContent` so width morphs react cleanly to metadata updates. */
+  metaKey?: string | undefined;
   /** `round` is the chevron alone: the exit while the reader chrome is hidden. */
   variant?: 'pill' | 'round';
+  /** Drop the floating glass shell when the pill already sits over a stage plate. */
+  bare?: boolean | undefined;
   /** Caller-supplied copy; each key falls back to the English default. */
   labels?: Partial<ReaderBackPillLabels> | undefined;
+}
+
+function useReaderBackPillMorph(
+  buttonRef: React.RefObject<HTMLButtonElement | null>,
+  expanded: boolean,
+  contentKey: string,
+) {
+  const motionRef = React.useRef<ReaderBackPillMotion | null>(null);
+  const reducedMotion = useReducedMotion();
+
+  useGsapContext(
+    buttonRef,
+    () => {
+      const button = buttonRef.current;
+      if (button === null) return;
+      const created = motionRef.current === null;
+      if (motionRef.current === null) {
+        motionRef.current = createReaderBackPillMotion({
+          button,
+          content: () => button.querySelector<HTMLElement>('[data-back-pill-content]'),
+        });
+      }
+      motionRef.current.to({ expanded, contentKey }, { reducedMotion });
+      if (!created) return;
+      return () => {
+        motionRef.current?.dispose();
+        motionRef.current = null;
+      };
+    },
+    [expanded, contentKey, reducedMotion],
+    { revertOnUpdate: false },
+  );
+}
+
+function ReaderBackPillContent({
+  label,
+  meta,
+  metaContent,
+}: {
+  readonly label: string;
+  readonly meta: string | undefined;
+  readonly metaContent: React.ReactNode | undefined;
+}) {
+  return (
+    <span data-back-pill-content="" className="flex min-w-0 flex-col text-left leading-tight">
+      <span className="min-w-0 truncate type-stage-chrome-title text-stage-foreground">
+        {label}
+      </span>
+      {metaContent !== undefined ? (
+        <span className="flex min-w-0 items-center gap-1.5 type-meta text-stage-muted-foreground tabular-nums">
+          {metaContent}
+        </span>
+      ) : meta !== undefined && meta !== '' ? (
+        <span className="min-w-0 truncate type-meta text-stage-muted-foreground">{meta}</span>
+      ) : null}
+    </span>
+  );
 }
 
 /**
@@ -35,22 +104,36 @@ export interface ReaderBackPillProps extends Omit<
  * pill's name is its visible text alone (WCAG 2.5.3) and its description says what it does
  * ("Closes the reader"); the round button, with nothing to read, is named "Close reader". One
  * 44px control height wherever it sits, so the pending header, the chrome and the hidden-chrome
- * exit put it in the same place. Always the dark glass: it floats over pages and the stage,
- * whatever their colour.
+ * exit put it in the same place. Switching between `pill` and `round` smoothly morphs the single
+ * button's width and fades the title lines via `@app/design-system/motion`, snapping immediately
+ * under reduced motion.
  */
 const ReaderBackPill = React.forwardRef<HTMLButtonElement, ReaderBackPillProps>(
-  ({ label, meta, variant = 'pill', labels, ...props }, ref) => {
+  (
+    { label, meta, metaContent, metaKey, variant = 'pill', bare = false, labels, ...props },
+    ref,
+  ) => {
     const copy = withLabelDefaults(DEFAULT_READER_BACK_PILL_LABELS, labels);
     const round = variant === 'round' || label === undefined || label === '';
     const descriptionId = React.useId();
+    const buttonRef = React.useRef<HTMLButtonElement | null>(null);
+    React.useImperativeHandle(ref, () => buttonRef.current as HTMLButtonElement, []);
+
+    const contentKey = round ? '' : `${label}|${metaKey ?? meta ?? ''}`;
+    useReaderBackPillMorph(buttonRef, !round, contentKey);
+
     return (
       <GlassSurface
         level="thin"
         plate
-        className={cn('dark flex rounded-full', round ? 'shrink-0' : 'min-w-0 max-w-md')}
+        bare={bare}
+        className={cn(
+          'dark flex overflow-hidden rounded-full',
+          round ? 'shrink-0' : 'min-w-0 max-w-md',
+        )}
       >
         <button
-          ref={ref}
+          ref={buttonRef}
           type="button"
           {...props}
           aria-label={round ? copy.closeReader : undefined}
@@ -58,23 +141,18 @@ const ReaderBackPill = React.forwardRef<HTMLButtonElement, ReaderBackPillProps>(
           data-variant={round ? 'round' : 'pill'}
           className={cn(
             // Stage ink for the ring, as on the rest of the chrome: the theme's `--ring` is not
-            // tuned for the dark stage glass.
-            'flex h-11 min-w-11 items-center rounded-full text-stage-foreground outline-none transition-colors hover:bg-glass-plate focus-visible:bg-glass-plate focus-visible:ring-2 focus-visible:ring-stage-foreground',
-            round ? 'w-11 justify-center' : 'gap-2 pr-4 pl-2.5',
+            // tuned for the dark stage glass. `pl-3` (12px) centres the 20px chevron inside the
+            // 44px (`w-11`) circle so expanding and collapsing never shifts the chevron.
+            'dark pointer-events-auto relative flex h-11 min-w-11 items-center overflow-hidden rounded-full pl-3 text-stage-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-stage-foreground',
+            bare
+              ? 'hover:bg-stage-foreground/10 focus-visible:bg-stage-foreground/10'
+              : 'hover:bg-glass-plate focus-visible:bg-glass-plate',
+            round ? 'w-11' : 'min-w-0 max-w-md gap-2 pr-4',
           )}
         >
           <ChevronLeft className="size-5 shrink-0" aria-hidden="true" />
           {round ? null : (
-            <span className="flex min-w-0 flex-col text-left leading-tight">
-              <span className="min-w-0 truncate type-stage-chrome-title text-stage-foreground">
-                {label}
-              </span>
-              {meta !== undefined && meta !== '' ? (
-                <span className="min-w-0 truncate type-meta text-stage-muted-foreground">
-                  {meta}
-                </span>
-              ) : null}
-            </span>
+            <ReaderBackPillContent label={label} meta={meta} metaContent={metaContent} />
           )}
         </button>
         {round ? null : (

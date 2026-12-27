@@ -145,6 +145,8 @@ export interface ReaderChromeProps {
   chaptersButtonRef?: React.Ref<HTMLButtonElement> | undefined;
   onClose?: (() => void) | undefined;
   onChapterEnd?: (() => void) | undefined;
+  /** Omit the top bar's own title/exit control when a persistent ReaderBackPill owns that slot. */
+  hideTitleControl?: boolean | undefined;
   /** Caller-supplied copy; each key falls back to the English default. */
   labels?: Partial<ReaderChromeLabels> | undefined;
 }
@@ -201,6 +203,7 @@ export function ReaderChrome({
   chaptersButtonRef,
   onClose,
   onChapterEnd,
+  hideTitleControl = false,
   labels,
 }: ReaderChromeProps) {
   const copy = withLabelDefaults(DEFAULT_READER_CHROME_LABELS, labels);
@@ -291,6 +294,7 @@ export function ReaderChrome({
             mode={mode}
             onModeChange={onModeChange}
             onToggleFullscreen={onToggleFullscreen}
+            hideTitleControl={hideTitleControl}
           />
         )}
       </div>
@@ -368,6 +372,7 @@ interface SplitPlateChromeProps extends RailProps, ActionProps {
   readonly mode: ReaderMode;
   readonly onModeChange: ((mode: ReaderMode) => void) | undefined;
   readonly onToggleFullscreen: (() => void) | undefined;
+  readonly hideTitleControl: boolean;
 }
 
 /**
@@ -395,6 +400,7 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
     onOpenChapterActions,
     onOpenChapters,
     onToggleFullscreen,
+    hideTitleControl,
     shortcuts,
     settingsButtonRef,
     chapterActionsButtonRef,
@@ -408,24 +414,27 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
           <StagePlate alignTop />
           <div
             data-reader-chrome-row="top"
-            className="mx-auto flex w-full max-w-page items-center gap-2 py-1.5"
+            className="mx-auto flex min-h-11 w-full max-w-page items-center gap-2 py-1.5"
           >
             {/*
           The round hidden-chrome exit takes the title's corner in the same commit that hides the
           chrome: the title goes at once instead of fading with the bar, so the two never paint
-          together.
+          together. When a persistent ReaderBackPill owns the top-left slot, this spacer keeps the
+          right-hand controls aligned without duplicating the title button.
         */}
             <div className={cn('flex min-w-0 flex-1', !visible && 'invisible')}>
-              <ReaderTitleControl
-                chapterTitle={chapterTitle}
-                seriesTitle={seriesTitle}
-                sourceName={sourceName}
-                offline={offline}
-                incognito={incognito}
-                page={showPageNumber && visible ? `${currentPage} / ${totalPages}` : undefined}
-                onClose={onClose}
-                labels={copy}
-              />
+              {hideTitleControl ? null : (
+                <ReaderTitleControl
+                  chapterTitle={chapterTitle}
+                  seriesTitle={seriesTitle}
+                  sourceName={sourceName}
+                  offline={offline}
+                  incognito={incognito}
+                  page={showPageNumber && visible ? `${currentPage} / ${totalPages}` : undefined}
+                  onClose={onClose}
+                  labels={copy}
+                />
+              )}
             </div>
             {onModeChange ? (
               <ReaderViewToggle
@@ -628,7 +637,7 @@ function ReaderViewToggle({
  * series over a `Ch. N · p / total · Source` metadata line. Its name is that visible text (WCAG
  * 2.5.3) and its description says what it does. No glass of its own: it sits on the bar's plate.
  */
-function buildReaderTitleMeta({
+export function buildReaderTitleMeta({
   chapter,
   page,
   sourceName,

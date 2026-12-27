@@ -22,6 +22,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Unified the reader's top-left `ReaderBackPill` into a single persistent control that keeps showing the series title and chapter for a brief intro peek after a chapter opens (cancelling immediately on tap, scroll, or page turn), then smoothly GSAP-morphs down to the round exit button and expands smoothly back in place whenever center-tap chrome opens (snapping instantly under reduced motion).
 - Hardened the web entry-budget guard to fail closed on zero matched entry chunks and run on `build:vercel-static`, kept the recipe schema chunk off first-visit web loads, and started the Safari/sql.js fallback's `loadLocalProcedures` in parallel with SQLite startup (#910).
 - Aligned user-facing copy across all 10 locales (`en`, `es`, `de`, `fr`, `id`, `it`, `ja`, `ko`, `pt-BR`, `zh-Hans`) to use the **Shop / Shops** and **Store** metaphor consistently across navigation, Onboarding, Discover, Search, Library, Manga Detail, Migration, Settings, Store, shop details, empty states, and toasts, while keeping technical terms (`providerId`, `recipe`, `manifest`) in Developer mode, Diagnostics, and internals (#913).
 - The source store is now on for everyone on web and desktop, replacing the legacy Extensions screen in navigation, onboarding, and `/providers/add` links while keeping installed source settings pages reachable (#788).

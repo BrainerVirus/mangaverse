@@ -25,6 +25,7 @@ const helperModules = [
   'helpers/slide.ts',
   'helpers/scale.ts',
   'reader-safe/chrome.ts',
+  'reader-safe/back-pill.ts',
   'reader-safe/page-turn.ts',
   'reader-safe/settings-drawer.ts',
 ];

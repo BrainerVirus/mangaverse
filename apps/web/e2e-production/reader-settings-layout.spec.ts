@@ -80,9 +80,7 @@ test('Given a tablet width, the title control shows the series over chapter, pag
   });
   await showReaderControls(page);
 
-  const back = page
-    .getByRole('toolbar', { name: 'Reader controls' })
-    .getByRole('button', { description: 'Closes the reader' });
+  const back = page.getByRole('button', { description: 'Closes the reader' });
   await expect(back).toHaveAccessibleName(/^.+ Ch\. 1 · 1 \/ 37 · MangaDex$/);
   await expect(back.getByText('Ch. 1', { exact: true })).toBeVisible();
   await expect(back.getByTestId('reader-page-number')).toHaveText('1 / 37');

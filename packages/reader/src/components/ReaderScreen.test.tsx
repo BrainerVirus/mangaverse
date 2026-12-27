@@ -56,6 +56,7 @@ if (typeof window.matchMedia !== 'function') {
 import { prefetchChapterPages } from '@app/cache';
 
 import { ReaderScreen } from './ReaderScreen.js';
+import { BACK_PILL_INTRO_PEEK_MS } from './use-back-pill-intro-peek.js';
 import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 
@@ -439,7 +440,8 @@ describe('ReaderScreen close and chapter transition', () => {
     container.remove();
   });
 
-  it('Given hidden chrome, When rendered, Then a close action stays reachable', () => {
+  it('Given hidden chrome, When rendered, Then a close action stays reachable through the intro peek and after collapsing', () => {
+    vi.useFakeTimers();
     const onClose = vi.fn<() => void>();
     const base = buildData();
     const settings = { ...base.settings, chromeVisibility: 'hidden' as const };
@@ -448,12 +450,24 @@ describe('ReaderScreen close and chapter transition', () => {
       chromeVisible: true,
       onClose,
     });
+    try {
+      const exitButton = container.querySelector<HTMLButtonElement>(
+        '[data-testid="reader-exit"] button',
+      );
+      expect(exitButton?.getAttribute('data-variant')).toBe('pill');
+      act(() => exitButton?.click());
+      expect(onClose).toHaveBeenCalledTimes(1);
 
-    act(() => buttonNamed(container, 'Close reader')?.click());
-    expect(onClose).toHaveBeenCalledTimes(1);
-
-    act(() => root.unmount());
-    container.remove();
+      act(() => {
+        vi.advanceTimersByTime(BACK_PILL_INTRO_PEEK_MS);
+      });
+      act(() => buttonNamed(container, 'Close reader')?.click());
+      expect(onClose).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      act(() => root.unmount());
+      container.remove();
+    }
   });
 
   it('Given always-visible chrome, When the chrome toggle says hidden, Then the extra close action is not drawn', () => {

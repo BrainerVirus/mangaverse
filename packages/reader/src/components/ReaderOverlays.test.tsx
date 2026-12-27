@@ -77,14 +77,22 @@ describe('ReaderOverlays (Split Plates)', () => {
     );
   });
 
-  it('Given md+ with the chrome showing, Then the title control is the way out and the round exit is gone', () => {
+  it('Given md+ toggling chrome visibility, Then the single persistent back pill morphs in place without remounting or duplicating', () => {
     const { rerender } = render(overlays());
 
-    expect(screen.queryByTestId('reader-exit')).toBeNull();
-    expect(screen.getByRole('button', { description: 'Closes the reader' })).toBeInTheDocument();
+    const expanded = screen.getByRole('button', { description: 'Closes the reader' });
+    expect(screen.getAllByRole('button', { description: 'Closes the reader' })).toHaveLength(1);
+    expect(expanded).toHaveAttribute('data-variant', 'pill');
+    expect(expanded.closest('[data-testid="reader-exit"]')).not.toBeNull();
+    expect(expanded.closest('[data-glass-tier]')).toBeNull();
 
     rerender(overlays({ visible: false }));
-    expect(screen.getByTestId('reader-exit')).toBeInTheDocument();
+    const collapsed = within(screen.getByTestId('reader-exit')).getByRole('button', {
+      name: 'Close reader',
+    });
+    expect(collapsed).toBe(expanded);
+    expect(collapsed).toHaveAttribute('data-variant', 'round');
+    expect(collapsed.closest('[data-glass-tier]')).not.toBeNull();
   });
 
   it('Given a status over the phone chrome, Then the always-mounted live region keeps the pill above the band', () => {
