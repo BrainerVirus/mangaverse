@@ -623,6 +623,31 @@ describe('live PWA update checks on resume, reconnect and interval', () => {
     expect(reg.update).toHaveBeenCalledTimes(2);
   });
 
+  it('Given the PWA launches while offline, When it reconnects within 60s, Then reg.update runs immediately without being throttled', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-02-15T12:00:00Z'));
+    setOnline(false);
+
+    const swModule = await loadServiceWorker();
+    const reg = new FakeRegistration();
+    reg.active = new FakeWorker('https://localhost/sw.js');
+    const fakeContainer = new FakeContainer();
+    fakeContainer.controller = reg.active;
+    fakeContainer.existing = reg;
+    installContainer(fakeContainer);
+
+    swModule.registerServiceWorker();
+    await vi.advanceTimersByTimeAsync(0);
+    // Offline startup must not call reg.update or consume the 60s throttle window.
+    expect(reg.update).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    setOnline(true);
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reg.update).toHaveBeenCalledTimes(1);
+  });
+
   it('Given the PWA stays open, When 30 minutes elapse while visible vs hidden, Then periodic checks only run while visible', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2027-02-15T12:00:00Z'));

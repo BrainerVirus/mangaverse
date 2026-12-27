@@ -105,11 +105,11 @@ function checkForUpdate(
   options: { readonly force?: boolean; readonly ignoreOfflineFlag?: boolean } = {},
 ): void {
   const { force = false, ignoreOfflineFlag = false } = options;
+  if (!ignoreOfflineFlag && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return;
+  }
   if (!force) {
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-    if (!ignoreOfflineFlag && typeof navigator !== 'undefined' && navigator.onLine === false) {
-      return;
-    }
     if (
       lastUpdateCheckAt !== null &&
       Date.now() - lastUpdateCheckAt < UPDATE_CHECK_MIN_INTERVAL_MS

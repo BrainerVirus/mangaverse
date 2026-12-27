@@ -35,7 +35,17 @@ const STORE_CATALOG_FRESH_MS = 5 * 60_000;
 const STORE_REFRESH_THROTTLE_MS = 60_000;
 
 const lastBackgroundRefreshByClient = new WeakMap<object, number>();
+const attemptedAutoUpdatesByClient = new WeakMap<object, Set<string>>();
 const inFlightAutoUpdates = new Map<string, Promise<boolean>>();
+
+function getAttemptedAutoUpdates(queryClient: object): Set<string> {
+  let set = attemptedAutoUpdatesByClient.get(queryClient);
+  if (set === undefined) {
+    set = new Set<string>();
+    attemptedAutoUpdatesByClient.set(queryClient, set);
+  }
+  return set;
+}
 
 let visibilityResumeCount = 0;
 const visibilityListeners = new Set<() => void>();
@@ -222,7 +232,10 @@ function useSilentShopUpdates({
   readonly sources: readonly StoreSource[];
 }): void {
   const queryClient = useQueryClient();
-  const targets = selectAutoUpdateTargets(sources, db !== null && online);
+  const attempted = getAttemptedAutoUpdates(queryClient);
+  const targets = selectAutoUpdateTargets(sources, db !== null && online).filter(
+    ({ id, version }) => !attempted.has(`${id}@${version}`),
+  );
   const key = targets.map(({ id, version }) => `${id}@${version}`).join(',');
 
   // Quietly apply verified non-escalating updates in the background; updates that require
@@ -230,8 +243,15 @@ function useSilentShopUpdates({
   useQuery({
     queryKey: ['store', 'auto-update', key],
     queryFn: async () => {
+      const pending = targets.filter(({ id, version }) => {
+        const targetKey = `${id}@${version}`;
+        if (attempted.has(targetKey)) return false;
+        attempted.add(targetKey);
+        return true;
+      });
+      if (pending.length === 0) return [];
       const results = await Promise.all(
-        targets.map(({ id, version }) => applyVerifiedShopUpdate(db!, id, version)),
+        pending.map(({ id, version }) => applyVerifiedShopUpdate(db!, id, version)),
       );
       if (results.some(Boolean)) {
         void queryClient.invalidateQueries({ queryKey: storeQueryKey });
@@ -243,8 +263,9 @@ function useSilentShopUpdates({
     },
     enabled: targets.length > 0,
     retry: false,
-    staleTime: STORE_REFRESH_THROTTLE_MS,
+    staleTime: Infinity,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     meta: { feedback: { surface: 'silent' }, providerNetwork: true },
   });
 }

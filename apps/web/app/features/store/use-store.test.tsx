@@ -34,9 +34,10 @@ const mocks = vi.hoisted(() => ({
 
 const db = {} as never;
 const published = listing('kumo');
+const sibling = listing('sora');
 const draft = listing('tinta-draft', { draft: true });
 const catalog = {
-  sources: [published, draft],
+  sources: [published, sibling, draft],
   trustRoot: {
     formatVersion: 1 as const,
     keys: [published.publisherKey],
@@ -111,8 +112,7 @@ vi.mock('@/lib/developer-mode.js', () => ({
   loadDeveloperMode: mocks.loadDeveloperMode,
 }));
 
-function renderStore() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderStore(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const hook = renderHook(() => useStore(), {
     wrapper: ({ children }: { readonly children: ReactNode }) => (
       <QueryClientProvider client={client}>
@@ -231,19 +231,22 @@ describe('useStore catalog auto-refresh', () => {
   it('refreshes silently on visibility resume when stale and throttles rapid bursts', async () => {
     mocks.fetchedAt = new Date(Date.now() - 10 * 60_000).toISOString();
 
-    const { result } = renderStore();
+    const { result, client } = renderStore();
     await waitFor(() => expect(result.current.state).toBe('open'));
     await waitFor(() => expect(mocks.refreshSourceCatalogNow).toHaveBeenCalledTimes(1));
 
     // Rapid visibility resumes stay throttled inside the 60s window.
-    act(() => {
+    await act(async () => {
       Object.defineProperty(document, 'visibilityState', {
         configurable: true,
         value: 'visible',
       });
       document.dispatchEvent(new Event('visibilitychange'));
+      await new Promise<void>((resolve) => setTimeout(resolve, 25));
     });
-    await new Promise<void>((resolve) => setTimeout(resolve, 25));
+    await waitFor(() =>
+      expect(client.isFetching({ queryKey: ['store', 'background-refresh'] })).toBe(0),
+    );
 
     expect(mocks.refreshSourceCatalogNow).toHaveBeenCalledTimes(1);
   });
@@ -324,5 +327,93 @@ describe('useStore silent auto-update of verified installed shops', () => {
 
     expect(result.current.unreadable).toBe(false);
     expect(mocks.installReviewedUpdate).not.toHaveBeenCalled();
+  });
+
+  it('does not re-attempt a failed or aborted version on sibling update, remount, or reconnect, while running a newer version', async () => {
+    const kumoInstalled = install('kumo');
+    const soraInstalled = install('sora');
+    const kumo110Manifest = { ...kumoInstalled.manifest, version: '1.1.0' };
+    const kumo120Manifest = { ...kumoInstalled.manifest, version: '1.2.0' };
+    const sora200Manifest = { ...soraInstalled.manifest, version: '2.0.0' };
+
+    mocks.installed = [kumoInstalled, soraInstalled];
+    mocks.lifecycles = new Map([
+      ['kumo', lifecycle('kumo')],
+      ['sora', lifecycle('sora')],
+    ]);
+    mocks.updates = [
+      update('kumo', { remoteVersion: '1.1.0', requiresConfirmation: false }),
+      update('sora', { remoteVersion: '2.0.0', requiresConfirmation: false }),
+    ];
+
+    let kumoRemoteVersion = '1.1.0';
+    mocks.checkProviderUpdate.mockImplementation(async (providerId: string) => {
+      if (providerId === 'sora') {
+        return {
+          ...update('sora', { remoteVersion: '2.0.0', requiresConfirmation: false }),
+          remoteManifest: sora200Manifest,
+        };
+      }
+      if (kumoRemoteVersion === '1.1.0') {
+        // Fresh bundle aborts auto-apply due to confirmation requirement.
+        return {
+          ...update('kumo', { remoteVersion: '1.1.0', requiresConfirmation: true }),
+          remoteManifest: kumo110Manifest,
+        };
+      }
+      return {
+        ...update('kumo', { remoteVersion: '1.2.0', requiresConfirmation: false }),
+        remoteManifest: kumo120Manifest,
+      };
+    });
+    mocks.installReviewedUpdate.mockImplementation(async (_db, providerId: string) => {
+      // Remove the updated shop from pending updates to mirror a completed install.
+      mocks.updates = mocks.updates.filter((entry) => entry.providerId !== providerId);
+    });
+
+    const firstMount = renderStore();
+    const { client } = firstMount;
+
+    await waitFor(() => expect(firstMount.result.current.state).toBe('open'));
+    await waitFor(() => expect(mocks.installReviewedUpdate).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    const kumoChecks = () =>
+      mocks.checkProviderUpdate.mock.calls.filter(([id]) => id === 'kumo').length;
+
+    // Sibling sora@2.0.0 finished and invalidated store queries; kumo@1.1.0 must NOT retry.
+    expect(kumoChecks()).toBe(1);
+    expect(mocks.installReviewedUpdate).toHaveBeenCalledWith(db, 'sora', sora200Manifest);
+
+    // Remounting Store with the same QueryClient must NOT retry kumo@1.1.0.
+    firstMount.unmount();
+    const remount = renderStore(client);
+    await waitFor(() => expect(remount.result.current.state).toBe('open'));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(kumoChecks()).toBe(1);
+
+    // Toggling offline -> online (reconnect) must NOT retry kumo@1.1.0.
+    act(() => {
+      mocks.online = false;
+    });
+    remount.rerender();
+    act(() => {
+      mocks.online = true;
+    });
+    remount.rerender();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(kumoChecks()).toBe(1);
+
+    // A newer version kumo@1.2.0 DOES run and apply.
+    kumoRemoteVersion = '1.2.0';
+    mocks.updates = [update('kumo', { remoteVersion: '1.2.0', requiresConfirmation: false })];
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['extensions', 'store'] });
+    });
+
+    await waitFor(() =>
+      expect(mocks.installReviewedUpdate).toHaveBeenCalledWith(db, 'kumo', kumo120Manifest),
+    );
+    expect(kumoChecks()).toBe(2);
   });
 });
