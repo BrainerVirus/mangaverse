@@ -86,7 +86,6 @@ interface GateInputs {
   readonly initialCookie: OnboardingCookie | null;
   readonly isLandingRoute: boolean;
   readonly isOnboardingRoute: boolean;
-  readonly keyNeeded: boolean;
   readonly onboardingCheckPending: boolean;
   readonly pathname: string;
   readonly probeFresh: boolean;

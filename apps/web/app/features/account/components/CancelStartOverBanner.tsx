@@ -13,7 +13,7 @@ export interface CancelStartOverBannerProps {
   readonly db: LocalDataHandle;
   readonly config: SyncConfig;
   readonly waitingCopy: SyncWaitingCopy;
-  readonly onRestored?: () => void;
+  readonly onRestored?: (() => void) | undefined;
 }
 
 /**
