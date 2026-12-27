@@ -2271,9 +2271,8 @@
   }
 
   @media (width >= 37.5rem) and (height <= 36rem) {
-    & > * {
-      max-width: 38%;
-    }
+    inset-inline-start: auto;
+    max-width: 36%;
   }
 
   @media (width < 37.5rem) and (height <= 30rem) {
