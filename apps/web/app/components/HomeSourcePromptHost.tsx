@@ -28,6 +28,7 @@ import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js'
 import {
   discoverHomeSourceQueryOptions,
   discoverProvidersQueryOptions,
+  discoverSettingsQueryOptions,
 } from '../queries/discover-query-options.js';
 
 const SKIP_PATHS = new Set(['/', '/invite', '/design-system']);
@@ -46,7 +47,7 @@ export function HomeSourcePromptHost() {
 }
 
 function LocalizedHomeSourcePromptHost() {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const pathname = useLocation({ select: (location) => location.pathname });
   const searchProvider = useLocation({
     select: (location) => {
@@ -67,15 +68,28 @@ function LocalizedHomeSourcePromptHost() {
     ...discoverHomeSourceQueryOptions(db!),
     enabled,
   });
+  const settingsQuery = useQuery({
+    ...discoverSettingsQueryOptions(db!),
+    enabled,
+  });
 
   const providers = providersQuery.data ?? [];
   const prefs = homeSourceQuery.data;
+  const appSettings = settingsQuery.data?.settings;
+  const effectiveLocale =
+    appSettings?.locale !== undefined && appSettings.locale !== 'system'
+      ? appSettings.locale
+      : i18n.locale;
   const currentHomeId =
     (pathname === '/discover' &&
     searchProvider !== undefined &&
     providers.some((provider) => provider.providerId === searchProvider)
       ? searchProvider
-      : null) ?? resolveHomeProviderId(providers, prefs?.homeProviderId);
+      : null) ??
+    resolveHomeProviderId(providers, prefs?.homeProviderId, {
+      contentLanguages: appSettings?.contentLanguages,
+      locale: effectiveLocale,
+    });
 
   const choose = useMutation({
     mutationFn: async (

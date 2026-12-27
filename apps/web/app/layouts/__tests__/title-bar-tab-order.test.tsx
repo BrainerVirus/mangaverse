@@ -31,6 +31,9 @@ vi.mock('../../components/shell/AnimatedRouteOutlet.js', () => ({
   AnimatedRouteOutlet: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 vi.mock('../../components/AppNotices.js', () => ({ AppNotices: () => null }));
+vi.mock('../../components/DefaultCatalogShopsHost.js', () => ({
+  DefaultCatalogShopsHost: () => null,
+}));
 vi.mock('../../components/HomeSourcePromptHost.js', () => ({ HomeSourcePromptHost: () => null }));
 vi.mock('@app/design-system', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),

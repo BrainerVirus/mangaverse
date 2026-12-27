@@ -16,6 +16,13 @@ const mocks = vi.hoisted(() => ({
   providers: [] as { providerId: string; providerName: string }[],
   prefs: { homeProviderId: null as string | null, promptSeen: false },
   prefsError: null as Error | null,
+  settings: {
+    contentLanguages: { kind: 'all' } as
+      | { readonly kind: 'all' }
+      | { readonly kind: 'only'; readonly tags: readonly string[] },
+    locale: 'system',
+    explicitContent: false,
+  },
   saveHome:
     vi.fn<
       (db: unknown, providerId: string) => Promise<{ homeProviderId: string; promptSeen: boolean }>
@@ -59,6 +66,10 @@ vi.mock('../../queries/discover-query-options.js', () => ({
       return mocks.prefs;
     },
   }),
+  discoverSettingsQueryOptions: () => ({
+    queryKey: ['settings', 'app'],
+    queryFn: async () => ({ settings: mocks.settings }),
+  }),
 }));
 
 vi.mock('@/features/search/discover-home-source.js', async (importOriginal) => {
@@ -100,6 +111,11 @@ beforeEach(async () => {
   ];
   mocks.prefs = { homeProviderId: null, promptSeen: false };
   mocks.prefsError = null;
+  mocks.settings = {
+    contentLanguages: { kind: 'all' },
+    locale: 'system',
+    explicitContent: false,
+  };
   mocks.saveHome.mockImplementation(async (_db, providerId) => {
     mocks.prefs = { homeProviderId: providerId, promptSeen: true };
     return { homeProviderId: providerId, promptSeen: true };
@@ -215,5 +231,26 @@ describe('HomeSourcePromptHost', () => {
       }),
     );
     expect(await screen.findByTestId('home-source-sheet')).toBeInTheDocument();
+  });
+
+  it('marks the audited language-ranked default shop as Current when home is unset', async () => {
+    mocks.providers = [
+      { providerId: 'mangadex', providerName: 'MangaDex' },
+      { providerId: 'mangapill', providerName: 'MangaPill' },
+      { providerId: 'weebcentral', providerName: 'Weeb Central' },
+    ];
+    mocks.settings = {
+      contentLanguages: { kind: 'only', tags: ['en'] },
+      locale: 'en',
+      explicitContent: false,
+    };
+    renderHost();
+    await screen.findByTestId('home-source-sheet');
+
+    const weebRow = screen.getByRole('button', { name: /Weeb Central/ });
+    expect(weebRow).toHaveTextContent('Current');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    await waitFor(() => expect(mocks.dismissPrompt).toHaveBeenCalledWith(mocks.db, 'weebcentral'));
   });
 });

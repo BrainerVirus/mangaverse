@@ -10,6 +10,7 @@ import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-ada
 import { fetchAppSettings, settingsQueryKeys } from '@/features/settings';
 import { readSyncConfig } from '@/features/sync/config';
 import { loadSyncOverview } from '@/features/sync/status';
+import { i18n } from '@/i18n/runtime';
 import { readGatewayConfig } from '../lib/gateway-routing';
 import { isResultsPage, savedResults } from '../lib/saved-results.js';
 import { warmRouteQuery } from '../lib/route-data.js';
@@ -134,23 +135,31 @@ export async function warmDiscover(
       .catch(() => false);
     if (!signedIn || signal?.aborted === true) return;
   }
-  const [explicitContent, providers, homeSource] = await Promise.all([
+  const [appSettings, providers, homeSource] = await Promise.all([
     // The page runs with safe content when settings fail; the warm-up does the same.
     warmRouteQuery(queryClient, discoverSettingsQueryOptions(db), signal).then(
-      (data) => data.settings.explicitContent,
-      () => false,
+      (data) => data.settings,
+      () => undefined,
     ),
     warmRouteQuery(queryClient, discoverProvidersQueryOptions(db), signal),
     warmRouteQuery(queryClient, discoverHomeSourceQueryOptions(db), signal).catch(
       () => DEFAULT_DISCOVER_HOME_SOURCE_PREFS,
     ),
   ]);
+  const explicitContent = appSettings?.explicitContent ?? false;
   // A hover/intent preload warms cheap local reads only: fanning out all section
   // previews on hover would spend the gateway/provider budget before a click.
   if (search.section !== undefined || signal?.aborted === true || options.preload === true) {
     return;
   }
-  const defaultProviderId = resolveHomeProviderId(providers, homeSource.homeProviderId);
+  const locale =
+    appSettings?.locale !== undefined && appSettings.locale !== 'system'
+      ? appSettings.locale
+      : i18n.locale;
+  const defaultProviderId = resolveHomeProviderId(providers, homeSource.homeProviderId, {
+    contentLanguages: appSettings?.contentLanguages,
+    locale,
+  });
   const active =
     providers.find((provider) => provider.providerId === search.provider) ??
     providers.find((provider) => provider.providerId === defaultProviderId) ??

@@ -27,6 +27,12 @@ const LazyHomeSourcePromptHost = lazy(() =>
   })),
 );
 
+const LazyDefaultCatalogShopsHost = lazy(() =>
+  import('../components/DefaultCatalogShopsHost.js').then((module) => ({
+    default: module.DefaultCatalogShopsHost,
+  })),
+);
+
 export function AppShellLayout({ children }: { children: React.ReactNode }) {
   const setDeviceLayout = useLayoutStore((s) => s.setDeviceLayout);
   const dbStatus = useLocalDbStatus();
@@ -73,6 +79,7 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
       <ConnectivityAnnouncer />
       {dbStatus === 'ready' ? (
         <Suspense fallback={null}>
+          <LazyDefaultCatalogShopsHost />
           <LazyHomeSourcePromptHost />
         </Suspense>
       ) : null}

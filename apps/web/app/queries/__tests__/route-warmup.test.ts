@@ -155,6 +155,26 @@ describe('the Discover loader warm-up', () => {
     expect(mocks.fetchProviderSectionPreview.mock.calls[0]?.slice(1, 3)).toEqual(['other', 'new']);
   });
 
+  it('Given no saved home source and Spanish preferences, Then warmDiscover warms the highest-ranked Spanish provider', async () => {
+    mocks.fetchAppSettings.mockResolvedValue({
+      settings: {
+        explicitContent: true,
+        contentLanguages: { kind: 'only', tags: ['es'] },
+        locale: 'es',
+      } as never,
+    });
+    mocks.fetchDiscoverProviders.mockResolvedValue([
+      { providerId: 'mangadex', providerName: 'MangaDex', sections: [{ id: 'latest' }] },
+      { providerId: 'zonatmo', providerName: 'ZonaTMO', sections: [{ id: 'popular' }] },
+    ]);
+    await warmDiscover(client, db, {});
+    expect(mocks.fetchProviderSectionPreview).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchProviderSectionPreview.mock.calls[0]?.slice(1, 3)).toEqual([
+      'zonatmo',
+      'popular',
+    ]);
+  });
+
   it('Given the home-source read fails, Then the query fails closed without caching promptSeen: false while warmDiscover still falls back to the first provider', async () => {
     mocks.loadDiscoverHomeSourcePrefs.mockRejectedValue(new Error('db busy'));
     await expect(client.fetchQuery(discoverHomeSourceQueryOptions(db))).rejects.toThrow('db busy');
