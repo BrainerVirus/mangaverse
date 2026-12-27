@@ -2,6 +2,16 @@ import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+const dragSpies = vi.hoisted(() => ({
+  kill: vi.fn<() => void>(),
+  createDrawerDrag: vi.fn<(...args: unknown[]) => Promise<{ kill: () => void }>>(),
+}));
+
+vi.mock('../motion/shell/drawer-drag.js', () => ({
+  createDrawerDrag: (...args: unknown[]) => dragSpies.createDrawerDrag(...args),
+}));
+
 import { Button } from '../components/ui/button.js';
 import {
   Dialog,
@@ -24,6 +34,10 @@ import {
 } from '../components/ui/select.js';
 
 const originalMatchMedia = window.matchMedia;
+const originalGetAnimations = Object.getOwnPropertyDescriptor(
+  HTMLElement.prototype,
+  'getAnimations',
+);
 
 /** Answers the phone query (`max-width: 599.98px`) as a 390px screen would; nothing else matches. */
 function stubPhone(): void {
@@ -45,12 +59,23 @@ function stubPhone(): void {
 }
 
 afterEach(() => {
+  dragSpies.createDrawerDrag.mockReset();
+  dragSpies.createDrawerDrag.mockResolvedValue({ kill: dragSpies.kill });
+  dragSpies.kill.mockReset();
+  vi.restoreAllMocks();
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     writable: true,
     value: originalMatchMedia,
   });
+  if (originalGetAnimations === undefined) {
+    Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations');
+  } else {
+    Object.defineProperty(HTMLElement.prototype, 'getAnimations', originalGetAnimations);
+  }
 });
+
+dragSpies.createDrawerDrag.mockResolvedValue({ kill: dragSpies.kill });
 
 const scrim = () => document.querySelector<HTMLElement>('[data-slot="dialog-backdrop"]')!;
 
@@ -404,5 +429,60 @@ describe('ResponsiveDialog (presentation="auto", proposal N15)', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it('Given a phone drawer with a running entry animation, Then drag attaches only after the animation finishes (#791)', async () => {
+    stubPhone();
+    let finishEntry!: () => void;
+    const entryFinished = new Promise<void>((resolve) => {
+      finishEntry = resolve;
+    });
+    Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
+      configurable: true,
+      writable: true,
+      value: function (this: HTMLElement) {
+        return this.getAttribute('role') === 'dialog' ? [{ finished: entryFinished }] : [];
+      },
+    });
+    const user = userEvent.setup();
+    render(<SizedForm size="md" presentation="auto" />);
+    await user.click(screen.getByRole('button', { name: 'Save search' }));
+    await screen.findByRole('dialog', { name: 'Save search' });
+
+    // Flush microtasks: drag must stay unattached while the entry slide is still running.
+    await Promise.resolve();
+    expect(dragSpies.createDrawerDrag).not.toHaveBeenCalled();
+
+    finishEntry();
+    await waitFor(() => expect(dragSpies.createDrawerDrag).toHaveBeenCalledTimes(1));
+  });
+
+  it('Given a phone drawer dismissed before its entry animation finishes, Then drag never attaches (#791)', async () => {
+    stubPhone();
+    let finishEntry!: () => void;
+    const entryFinished = new Promise<void>((resolve) => {
+      finishEntry = resolve;
+    });
+    Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
+      configurable: true,
+      writable: true,
+      value: function (this: HTMLElement) {
+        return this.getAttribute('role') === 'dialog' && this.hasAttribute('data-open')
+          ? [{ finished: entryFinished }]
+          : [];
+      },
+    });
+    const user = userEvent.setup();
+    render(<SizedForm size="md" presentation="auto" />);
+    await user.click(screen.getByRole('button', { name: 'Save search' }));
+    await screen.findByRole('dialog', { name: 'Save search' });
+
+    await user.click(scrim());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    finishEntry();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(dragSpies.createDrawerDrag).not.toHaveBeenCalled();
   });
 });

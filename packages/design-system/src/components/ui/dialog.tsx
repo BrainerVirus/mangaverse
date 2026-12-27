@@ -434,17 +434,33 @@ function DrawerHandle() {
         drag: null,
         disposed: false,
       };
+      // Wait for the drawer's entry slide on the dialog container before attaching GSAP Draggable:
+      // promoting `panel` with `translate3d(0,0,0)` mid-keyframe-animation fights the parent slide
+      // and can stall Chromium's compositor on mobile drawers (#791). Under reduced motion or when
+      // no animation runs, `getAnimations()` is empty and drag attaches right away.
+      const animations = panel.parentElement?.getAnimations?.() ?? [];
+      const settled =
+        animations.length === 0
+          ? Promise.resolve()
+          : Promise.allSettled(animations.map((animation) => animation.finished));
       // A failed plugin load leaves the drawer without its drag, never without a way to close.
-      void createDrawerDrag(panel, handle, {
-        reducedMotion: getReducedMotionPreference,
-        onDismiss: close,
-      }).then(
-        (drag) => {
-          if (state.disposed) drag.kill();
-          else state.drag = drag;
-        },
-        () => undefined,
-      );
+      void settled
+        .then(() =>
+          state.disposed || !panel.isConnected || panel.parentElement?.hasAttribute('data-closed')
+            ? null
+            : createDrawerDrag(panel, handle, {
+                reducedMotion: getReducedMotionPreference,
+                onDismiss: close,
+              }),
+        )
+        .then(
+          (drag) => {
+            if (drag === null) return;
+            if (state.disposed) drag.kill();
+            else state.drag = drag;
+          },
+          () => undefined,
+        );
       return () => {
         state.disposed = true;
         state.drag?.kill();

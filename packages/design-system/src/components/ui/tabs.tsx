@@ -527,7 +527,11 @@ const TabsContent = React.forwardRef<HTMLDivElement, Omit<BehaviorTabsPanelProps
     <BehaviorTabsPanel
       ref={ref}
       className={cn(
-        'mt-2 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        // Tabs panels swap without an exit animation: hiding `data-ending-style` immediately
+        // cancels unrelated child transitions (e.g. ExpandableText) and removes the outgoing panel
+        // from layout in the same frame so switching tabs never stacks panels or collapses scroll
+        // under a subsequent tap (#890).
+        'mt-2 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-ending-style:hidden',
         className,
       )}
       {...props}
