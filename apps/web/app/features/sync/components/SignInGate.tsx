@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { CircleAlert } from 'lucide-react';
 import { Alert, AlertDescription, Button } from '@app/design-system';
@@ -7,6 +8,12 @@ import { useSignInFlow } from '../useSignInFlow.js';
 import { SignInSkeleton } from './SignInSkeleton.js';
 import { SignInForm } from './SignInForm.js';
 import { UploadPreviewDialog } from './UploadPreviewDialog.js';
+
+const LazyOpenAccountDataPanel = lazy(() =>
+  import('../../account/components/OpenAccountDataPanel.js').then((module) => ({
+    default: module.OpenAccountDataPanel,
+  })),
+);
 
 export interface SignInGateProps {
   readonly db: LocalDataHandle | null;
@@ -97,6 +104,14 @@ function LocalizedSignInGate({
   }
 
   if (flow.overviewQuery.isPending) return <SignInSkeleton />;
+
+  if (flow.overview.signedIn && flow.overview.keyNeeded) {
+    return (
+      <Suspense fallback={<SignInSkeleton />}>
+        <LazyOpenAccountDataPanel db={db} config={flow.config} onOpened={flow.refresh} />
+      </Suspense>
+    );
+  }
 
   if (flow.overview.signedIn) {
     return (

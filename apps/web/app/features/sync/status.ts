@@ -22,6 +22,7 @@ export const EMPTY_SYNC_OVERVIEW: SyncOverview = {
   hasUnsentEdits: false,
   generationStopped: false,
   keyNeeded: false,
+  keySetupNeeded: false,
   encrypted: false,
   uploadLocalData: true,
 };

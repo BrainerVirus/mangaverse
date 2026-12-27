@@ -6,6 +6,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type * as AccountActions from '../../account/actions.js';
 import type { PendingSignIn } from '../actions.js';
 import { SignInGate } from './SignInGate.js';
 
@@ -47,11 +48,20 @@ const PENDING: PendingSignIn = {
 
 const mocks = vi.hoisted(() => ({
   loadSyncOverview: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  loadAccountKeyOverview: vi.fn<(...args: never[]) => Promise<unknown>>(),
   requestSignInCode: vi.fn<(...args: never[]) => Promise<unknown>>(),
   startSignIn: vi.fn<(...args: never[]) => Promise<unknown>>(),
   completeSignIn: vi.fn<(...args: never[]) => Promise<unknown>>(),
   cancelSignIn: vi.fn<(...args: never[]) => Promise<unknown>>(async () => undefined),
 }));
+
+vi.mock('../../account/actions.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof AccountActions>();
+  return {
+    ...actual,
+    loadAccountKeyOverview: mocks.loadAccountKeyOverview,
+  };
+});
 
 vi.mock('../actions.js', () => ({
   requestSignInCode: mocks.requestSignInCode,
@@ -98,6 +108,21 @@ const settle = async <T,>(value: T): Promise<T> => {
 
 beforeEach(() => {
   mocks.loadSyncOverview.mockReset().mockResolvedValue(EMPTY_OVERVIEW);
+  mocks.loadAccountKeyOverview.mockReset().mockResolvedValue({
+    kind: 'ready',
+    overview: {
+      supported: true,
+      sealed: true,
+      hasServerKey: true,
+      serverKeyNo: 1,
+      hasLocalKey: false,
+      localKeyNo: null,
+      keyNeeded: true,
+      hasReadableData: false,
+      canSetUpKey: false,
+      waitingCopies: [],
+    },
+  });
   mocks.requestSignInCode.mockReset().mockImplementation(async () => settle({ kind: 'sent' }));
   mocks.startSignIn.mockReset();
   mocks.completeSignIn.mockReset();
@@ -161,6 +186,23 @@ describe('SignInGate states', () => {
     expect(screen.queryByText('Sync status')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sync now' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+  });
+
+  it('a signed-in session that needs its encryption key renders Open your data with no passkey button', async () => {
+    mocks.loadSyncOverview.mockResolvedValue({
+      ...EMPTY_OVERVIEW,
+      signedIn: true,
+      keyNeeded: true,
+      accountId: 'account-1',
+      email: 'reader@example.test',
+    });
+    renderGate();
+
+    expect(await screen.findByRole('heading', { name: 'Open your data' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Another open device' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Recovery code' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /passkey/i })).toBeNull();
+    expect(screen.queryByText(/passkey/i)).toBeNull();
   });
 
   it('focuses the email field only when the visitor opened the panel', async () => {

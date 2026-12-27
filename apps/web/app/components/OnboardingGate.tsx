@@ -67,6 +67,7 @@ interface GateDecision {
   readonly dbFinished: boolean;
   readonly isLandingRoute: boolean;
   readonly isOnboardingRoute: boolean;
+  readonly keyNeeded: boolean;
   /** A signed-in local profile awaits the first remote completion pull before routing. */
   readonly onboardingCheckPending: boolean;
   readonly offerLanding: boolean;
@@ -111,6 +112,7 @@ function decideGate(input: GateInputs): GateDecision {
     dbFinished: input.dbFinished,
     isLandingRoute: input.isLandingRoute,
     isOnboardingRoute: input.isOnboardingRoute,
+    keyNeeded: input.session?.keyNeeded === true,
     onboardingCheckPending: input.onboardingCheckPending,
     offerLanding: input.isLandingRoute && !signedIn,
     pathname: input.pathname,
@@ -130,6 +132,7 @@ interface AccountGateRouting {
   readonly dbFinished: boolean;
   readonly isLandingRoute: boolean;
   readonly isOnboardingRoute: boolean;
+  readonly keyNeeded: boolean;
   readonly onboardingCheckPending: boolean;
   readonly navigate: GateNavigate;
   readonly pathname: string;
@@ -194,6 +197,9 @@ function routeAccountGate(state: AccountGateRouting): void {
     return;
   }
   if (!state.signedIn) return;
+  // A device signing into an encrypted account opens its key on the landing/invite surface
+  // before moving on to onboarding or the library.
+  if (state.isLandingRoute && state.keyNeeded) return;
   // A fresh tab/browser with a signed-in session must read the account's remote completion
   // before this gate routes it, so setup never flashes for an onboarded account.
   if (state.onboardingCheckPending) return;
@@ -415,6 +421,7 @@ function useGateRouting(decision: GateDecision): void {
         dbFinished: decision.dbFinished,
         isLandingRoute: decision.isLandingRoute,
         isOnboardingRoute: decision.isOnboardingRoute,
+        keyNeeded: decision.keyNeeded,
         onboardingCheckPending: decision.onboardingCheckPending,
         navigate,
         pathname: decision.pathname,
@@ -447,6 +454,7 @@ function useGateRouting(decision: GateDecision): void {
     decision.dbFinished,
     decision.isLandingRoute,
     decision.isOnboardingRoute,
+    decision.keyNeeded,
     decision.onboardingCheckPending,
     decision.lastAccountId,
     decision.offerLanding,
@@ -474,6 +482,7 @@ export function OnboardingGate({
     // While the account's first remote completion check is pending, keep the landing
     // (web entry) or the loading surface so neither setup nor app content flashes.
     if (!decision.signedIn) return landing ?? <LoadingSurface />;
+    if (decision.isLandingRoute && decision.keyNeeded) return landing ?? <LoadingSurface />;
     if (decision.onboardingCheckPending) return landing ?? <LoadingSurface />;
     return <>{children}</>;
   }

@@ -37,6 +37,7 @@ let search: Record<string, unknown> = {};
 let dbStatus: 'loading' | 'ready' | 'error' = 'ready';
 let probeData: boolean | undefined = true;
 let signedIn: boolean | undefined;
+let keyNeeded = false;
 /** Whether the gate's remote-completion check has resolved for this render. */
 let onboardingCheckDone = true;
 let accountId: string | null = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -60,7 +61,7 @@ vi.mock('@tanstack/react-query', () => ({
         data:
           signedIn === undefined
             ? undefined
-            : { signedIn, accountId: signedIn ? accountId : null, lastAccountId },
+            : { signedIn, keyNeeded, accountId: signedIn ? accountId : null, lastAccountId },
       };
     }
     return { data: dbStatus === 'ready' ? onboardingState : undefined };
@@ -115,6 +116,7 @@ describe('OnboardingGate', () => {
     dbStatus = 'ready';
     probeData = true;
     signedIn = undefined;
+    keyNeeded = false;
     onboardingCheckDone = true;
     accountId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     lastAccountId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -138,6 +140,21 @@ describe('OnboardingGate', () => {
   });
 
   describe('web account gate', () => {
+    it('keeps a signed-in landing visitor on the entry while keyNeeded is true, then routes once opened', () => {
+      pathname = '/';
+      signedIn = true;
+      keyNeeded = true;
+      onboardingState = finishedState;
+
+      render(<OnboardingGate landing="Open your data gate">App content</OnboardingGate>);
+      expect(container.textContent).toBe('Open your data gate');
+      expect(navigate).not.toHaveBeenCalled();
+
+      keyNeeded = false;
+      render(<OnboardingGate landing="Open your data gate">App content</OnboardingGate>);
+      expect(navigate).toHaveBeenCalledWith({ to: '/library', replace: true });
+    });
+
     it('sends a signed-out deep link to the landing with its path preserved', () => {
       signedIn = false;
       render(

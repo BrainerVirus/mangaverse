@@ -8,6 +8,369 @@ msgstr ""
 "Language: zh-Hans\n"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.addDevice.action"
+msgstr "添加设备"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.body"
+msgstr "登录后在新设备上粘贴此一次性代码。它仅可使用一次，并将在 5 分钟后失效。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.copy"
+msgstr "复制代码"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: formatCountdown(secondsLeft)
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.countdown"
+msgstr "{0} 后失效"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.creating"
+msgstr "正在创建一次性代码…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.done"
+msgstr "完成"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.expired"
+msgstr "此代码已失效。请生成新代码后重试。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.newCode"
+msgstr "生成新代码"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.revoke"
+msgstr "取消代码"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.revoked"
+msgstr "该一次性代码已取消，无法再使用。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.title"
+msgstr "添加设备"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.ttl"
+msgstr "5 分钟后失效"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.action"
+msgstr "恢复之前的数据"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.body"
+msgstr "此设备仍保存着你之前加密副本的密钥。你可以在 {deleteDay} 之前取消重新开始并恢复数据。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.refused"
+msgstr "无法再恢复该等待中的副本。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.restoring"
+msgstr "正在恢复…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.title"
+msgstr "另一台设备已将你的账户重新开始"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.changeKey.action"
+msgstr "更换加密密钥…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.changeKey.body"
+msgstr "如果丢失了仍保存密钥的设备，请使用此操作。你的书架将使用新密钥重新加密，服务器上的旧副本会立即删除，其他设备需要重新打开你的数据。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.changeKey.changing"
+msgstr "正在更换密钥…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.changeKey.confirm"
+msgstr "更换加密密钥"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.changeKey.newCodeTitle"
+msgstr "保存你的新恢复代码"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.changeKey.title"
+msgstr "更换加密密钥？"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.encryption.summary"
+msgstr "其他任何人都无法读取你的书架、阅读记录或设置。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.encryption.title"
+msgstr "账户加密"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.body"
+msgstr "其他任何人都无法读取你的书架、阅读记录或设置。请使用另一台已打开数据的设备或你的恢复代码在此设备上打开数据。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.deviceCodeLabel"
+msgstr "一次性设备代码"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.deviceCodePlaceholder"
+msgstr "mv1-…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.deviceHelp"
+msgstr "在已打开数据的设备上，前往“设置 → 同步 → 添加设备”，然后将一次性代码粘贴到此处。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.noKey"
+msgstr "此账户尚未创建加密密钥。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.opening"
+msgstr "正在打开…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.recoveryHelp"
+msgstr "输入保护账户时保存的 7 组恢复代码。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.recoveryInvalid"
+msgstr "该恢复代码无效。请检查是否有拼写错误后重试。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.recoveryPlaceholder"
+msgstr "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.submitDevice"
+msgstr "使用设备代码打开"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.submitRecovery"
+msgstr "使用恢复代码打开"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.tabDevice"
+msgstr "另一台已打开的设备"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.tabRecovery"
+msgstr "恢复代码"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.title"
+msgstr "打开你的数据"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.transferExpired"
+msgstr "该设备代码已失效或已被使用。请在已打开的设备上生成新代码。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.transferInvalid"
+msgstr "该设备代码不匹配。请确认已完整复制代码后重试。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.updateNeeded"
+msgstr "此版本的 MangaVerse 过旧，无法打开该密钥。请更新应用后重试。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.action"
+msgstr "创建恢复代码"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.body"
+msgstr "其他任何人都无法读取你的书架、阅读记录或设置。创建加密密钥并保存恢复代码，以便在其他设备上打开你的数据。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.creating"
+msgstr "正在创建加密密钥…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.saveTitle"
+msgstr "保存你的恢复代码"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.protect.settingsBody"
+msgstr "设置加密密钥并保存恢复代码后，其他任何人都无法读取你的书架、阅读记录或设置。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.title"
+msgstr "保护你的账户"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.codeLabel"
+msgstr "恢复代码"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.confirmSaved"
+msgstr "我已保存此恢复代码"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.continue"
+msgstr "继续"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.copied"
+msgstr "已复制"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.copy"
+msgstr "复制代码"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.copyManual"
+msgstr "无法访问剪贴板。请选中并复制上面的代码，或下载保存。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.download"
+msgstr "下载 (.txt)"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.downloaded"
+msgstr "已下载 (.txt)"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.downloadNote"
+msgstr "MangaVerse 恢复代码 — 请妥善保管。其他任何人都无法读取你的书架、阅读记录或设置。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.promise"
+msgstr "其他任何人都无法读取你的书架、阅读记录或设置。请立即保存此恢复代码 — 它仅显示一次，且无法通过邮件发送给你。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.warningBody"
+msgstr "如果你丢失了所有已打开的设备和此恢复代码，你的加密数据将无法恢复，账户将从空白开始。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.warningTitle"
+msgstr "请妥善保管"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.renew.action"
+msgstr "新的恢复代码"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.renew.generating"
+msgstr "正在创建代码…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.renew.title"
+msgstr "你的新恢复代码"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.confirm"
+msgstr "重新开始"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.dialogBody"
+msgstr "你的账户将使用新的加密密钥从空白开始。如果此设备已有本地书架，它将在新密钥下重新上传。之前的加密副本会在永久删除前保留 7 天，在此期间任何其他已打开的设备都可以取消此次重新开始。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.dialogTitle"
+msgstr "将账户重新开始？"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.newCodeTitle"
+msgstr "保存你的新恢复代码"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.prompt"
+msgstr "丢失了所有已打开的设备和恢复代码？"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.starting"
+msgstr "正在重新开始…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.tooManyWaiting"
+msgstr "等待删除的旧副本过多。请过几天后再尝试重新开始。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.trigger"
+msgstr "重新开始…"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/ActivityPage.tsx
 msgid "activity.back"
 msgstr "书库"
@@ -15537,6 +15900,7 @@ msgid "sync.account"
 msgstr "账户"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
 #: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx

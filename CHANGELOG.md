@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- End-to-end encrypted account protection and device opening (#764 E4): required 7×4 recovery code save step (copy, `.txt` download, and confirmation), opening data on a new device via a 5-minute single-use transfer code or recovery code, starting over with a 7-day waiting copy that an open device can cancel, renewing the recovery code, and rotating the encryption key after a lost device.
 - Chronological reading history at `/library/history` with title search, resume links, single/multi-select and time-range clearing, and session-only Incognito mode that pauses recording reading history and chapter progress (#764).
 - Per-account byte limit on the encrypted sync store (`sync.sealed_records`, default 32 MiB, counting waiting copies) enforced inside `sync.push_sealed` with SQLSTATE `SG009`, while still permitting deletions and non-increasing replacements and keeping local reading and saving unaffected (#879).
 - Added four GET-only, web-compatible v2 source recipes (Weeb Central and MangaPill in English; TmoManhwa and ZonaTMO in Spanish) with sanitized offline replay fixtures, EN/ES nightly shop listings, unsigned web gateway descriptors, and offline replay and gateway validation tests (#804).

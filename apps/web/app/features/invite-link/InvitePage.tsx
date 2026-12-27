@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
@@ -25,6 +25,12 @@ import { UploadPreviewDialog } from '../sync/components/UploadPreviewDialog.js';
 import { uploadRows } from '../sync/format.js';
 import { useSignInFlow } from '../sync/useSignInFlow.js';
 import { inviteLinkQueryKey, readInviteLink, type InviteLinkState } from './invite-link.js';
+
+const LazyOpenAccountDataPanel = lazy(() =>
+  import('../account/components/OpenAccountDataPanel.js').then((module) => ({
+    default: module.OpenAccountDataPanel,
+  })),
+);
 
 /** Whether signing in needs the user's choice about what is already on this device. */
 function needsChoice(pending: PendingSignIn): boolean {
@@ -151,6 +157,18 @@ function OpenInvite({
   };
   const busy = flow.isSubmitting || flow.isCompleting || flow.isSignedIn;
   const dbFailed = dbStatus === 'error';
+
+  if (flow.overview.signedIn && flow.overview.keyNeeded && db !== null && flow.config !== null) {
+    return (
+      <div className="page-frame py-8">
+        <div className="mx-auto w-full max-w-compact">
+          <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+            <LazyOpenAccountDataPanel db={db} config={flow.config} onOpened={flow.refresh} />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <StatusPage
