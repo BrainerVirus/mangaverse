@@ -28,7 +28,9 @@ export const appendSearchHistory = /* @__PURE__ */ route('appendSearchHistory');
 export const applyBackupRestore = /* @__PURE__ */ route('applyBackupRestore');
 export const applyProviderMigration = /* @__PURE__ */ route('applyProviderMigration');
 export const beginSyncSignIn = /* @__PURE__ */ route('beginSyncSignIn');
+export const cancelSyncStartOver = /* @__PURE__ */ route('cancelSyncStartOver');
 export const changeReaderSettings = /* @__PURE__ */ route('changeReaderSettings');
+export const changeSyncKey = /* @__PURE__ */ route('changeSyncKey');
 export const clearAllCacheEntries = /* @__PURE__ */ route('clearAllCacheEntries');
 export const clearExtensionLogs = /* @__PURE__ */ route('clearExtensionLogs');
 export const clearIdentityMergeMetadata = /* @__PURE__ */ route('clearIdentityMergeMetadata');
@@ -48,6 +50,7 @@ export const createLibraryView = /* @__PURE__ */ route('createLibraryView');
 export const createMangaIdentityWithInitialMapping = /* @__PURE__ */ route(
   'createMangaIdentityWithInitialMapping',
 );
+export const createSyncTransferCode = /* @__PURE__ */ route('createSyncTransferCode');
 export const deleteAppSetting = /* @__PURE__ */ route('deleteAppSetting');
 export const deleteCacheEntries = /* @__PURE__ */ route('deleteCacheEntries');
 export const deleteCacheEntry = /* @__PURE__ */ route('deleteCacheEntry');
@@ -141,6 +144,8 @@ export const markOnboardingCompleted = /* @__PURE__ */ route('markOnboardingComp
 export const markPreviousChaptersCompleted = /* @__PURE__ */ route('markPreviousChaptersCompleted');
 export const markReleaseEventsSeen = /* @__PURE__ */ route('markReleaseEventsSeen');
 export const mergeMangaIdentities = /* @__PURE__ */ route('mergeMangaIdentities');
+export const openSyncKey = /* @__PURE__ */ route('openSyncKey');
+export const openSyncKeyWithTransferCode = /* @__PURE__ */ route('openSyncKeyWithTransferCode');
 export const previewBackupRestore = /* @__PURE__ */ route('previewBackupRestore');
 export const previewMergeMangaIdentities = /* @__PURE__ */ route('previewMergeMangaIdentities');
 export const previewProviderMigration = /* @__PURE__ */ route('previewProviderMigration');
@@ -148,6 +153,7 @@ export const previewUnmergeProviderMapping = /* @__PURE__ */ route('previewUnmer
 export const pruneReleaseEvents = /* @__PURE__ */ route('pruneReleaseEvents');
 export const queryReadingHistory = /* @__PURE__ */ route('queryReadingHistory');
 export const readSyncGatewayAccess = /* @__PURE__ */ route('readSyncGatewayAccess');
+export const readSyncKeyOverview = /* @__PURE__ */ route('readSyncKeyOverview');
 export const recomputeLibraryUnreadCounts = /* @__PURE__ */ route('recomputeLibraryUnreadCounts');
 export const recordMigrationHistory = /* @__PURE__ */ route('recordMigrationHistory');
 export const recordReleaseEvents = /* @__PURE__ */ route('recordReleaseEvents');
@@ -173,6 +179,7 @@ export const restoreSyncAfterGenerationStop = /* @__PURE__ */ route(
   'restoreSyncAfterGenerationStop',
 );
 export const revokeSyncSessionByRef = /* @__PURE__ */ route('revokeSyncSessionByRef');
+export const revokeSyncTransferCode = /* @__PURE__ */ route('revokeSyncTransferCode');
 export const rewriteCacheBlobKeys = /* @__PURE__ */ route('rewriteCacheBlobKeys');
 export const rollbackProviderMigration = /* @__PURE__ */ route('rollbackProviderMigration');
 export const runSyncPass = /* @__PURE__ */ route('runSyncPass');
@@ -190,7 +197,9 @@ export const setLibraryEntryFavorite = /* @__PURE__ */ route('setLibraryEntryFav
 export const setMangaChapterSelection = /* @__PURE__ */ route('setMangaChapterSelection');
 export const setMangaCoverOverride = /* @__PURE__ */ route('setMangaCoverOverride');
 export const setPreferredChapterSource = /* @__PURE__ */ route('setPreferredChapterSource');
+export const setUpSyncKey = /* @__PURE__ */ route('setUpSyncKey');
 export const signOutSync = /* @__PURE__ */ route('signOutSync');
+export const startOverSyncKey = /* @__PURE__ */ route('startOverSyncKey');
 export const summarizeCacheStorage = /* @__PURE__ */ route('summarizeCacheStorage');
 export const summarizeLocalDatabase = /* @__PURE__ */ route('summarizeLocalDatabase');
 export const toLibraryEntry = /* @__PURE__ */ route('toLibraryEntry');
@@ -235,7 +244,9 @@ export const ROUTED_PROCEDURE_NAMES = [
   'applyBackupRestore',
   'applyProviderMigration',
   'beginSyncSignIn',
+  'cancelSyncStartOver',
   'changeReaderSettings',
+  'changeSyncKey',
   'clearAllCacheEntries',
   'clearExtensionLogs',
   'clearIdentityMergeMetadata',
@@ -251,6 +262,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'createLibraryCategory',
   'createLibraryView',
   'createMangaIdentityWithInitialMapping',
+  'createSyncTransferCode',
   'deleteAppSetting',
   'deleteCacheEntries',
   'deleteCacheEntry',
@@ -340,6 +352,8 @@ export const ROUTED_PROCEDURE_NAMES = [
   'markPreviousChaptersCompleted',
   'markReleaseEventsSeen',
   'mergeMangaIdentities',
+  'openSyncKey',
+  'openSyncKeyWithTransferCode',
   'previewBackupRestore',
   'previewMergeMangaIdentities',
   'previewProviderMigration',
@@ -347,6 +361,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'pruneReleaseEvents',
   'queryReadingHistory',
   'readSyncGatewayAccess',
+  'readSyncKeyOverview',
   'recomputeLibraryUnreadCounts',
   'recordMigrationHistory',
   'recordReleaseEvents',
@@ -366,6 +381,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'restoreLibraryEntry',
   'restoreSyncAfterGenerationStop',
   'revokeSyncSessionByRef',
+  'revokeSyncTransferCode',
   'rewriteCacheBlobKeys',
   'rollbackProviderMigration',
   'runSyncPass',
@@ -381,7 +397,9 @@ export const ROUTED_PROCEDURE_NAMES = [
   'setMangaChapterSelection',
   'setMangaCoverOverride',
   'setPreferredChapterSource',
+  'setUpSyncKey',
   'signOutSync',
+  'startOverSyncKey',
   'summarizeCacheStorage',
   'summarizeLocalDatabase',
   'toLibraryEntry',

@@ -52,13 +52,28 @@ import { passNetwork, retryAfterMs, withDeadline } from './pass-network.js';
 import { clearLocalOnboardingRow, ensureAccountOnboardingTransferred } from './onboarding.js';
 import { enqueueLocalSnapshot, summarizeLocalSyncData, type SyncLocalCounts } from './snapshot.js';
 import {
+  cancelStartOverAccountKey,
+  changeAccountKey,
+  createTransferCode,
   isKeyRefusal,
   noteKeyRefused,
   openAccountKey,
   openAccountStore,
+  openAccountWithTransferCode,
+  readAccountKeyOverview,
+  revokeTransferCode,
   setUpAccountKey,
+  startOverAccountKey,
+  type CancelStartOverResult,
+  type ChangeKeyResult,
+  type CreateTransferCodeResult,
   type OpenKeyResult,
+  type OpenTransferKeyResult,
+  type RevokeTransferCodeResult,
   type SetUpKeyResult,
+  type StartOverKeyResult,
+  type SyncKeyOverview,
+  type SyncWaitingCopy,
 } from './sealed/encrypted-account.js';
 import { forgetKey } from './sealed/key-store.js';
 import { SyncRequestError, SyncStorageFullError } from './transport.js';
@@ -968,12 +983,27 @@ export async function restoreSyncAfterGenerationStop(
 
 type KeyFailure = { readonly kind: 'error'; readonly message: string };
 
-/** Runs one key step for the signed-in account, then a sync pass once the key is held. */
+export type SyncKeyOverviewResult =
+  | { readonly kind: 'ready'; readonly overview: SyncKeyOverview }
+  | KeyFailure;
+
+export type SyncSetUpKeyResult = SetUpKeyResult | KeyFailure;
+export type SyncOpenKeyResult = OpenKeyResult | KeyFailure;
+export type SyncCreateTransferCodeResult = CreateTransferCodeResult | KeyFailure;
+export type SyncRevokeTransferCodeResult = RevokeTransferCodeResult | KeyFailure;
+export type SyncOpenTransferKeyResult = OpenTransferKeyResult | KeyFailure;
+export type SyncStartOverKeyResult = StartOverKeyResult | KeyFailure;
+export type SyncCancelStartOverResult = CancelStartOverResult | KeyFailure;
+export type SyncChangeKeyResult = ChangeKeyResult | KeyFailure;
+
+export type { SyncKeyOverview, SyncWaitingCopy };
+
+/** Runs one key step for the signed-in account, optionally syncing once the key is held. */
 async function withAccountKeyStep<T extends { readonly kind: string }>(
   db: AppDrizzleDb,
   config: SyncServiceConfig | null,
   now: number,
-  holdsKey: T['kind'],
+  holdsKey: T['kind'] | null,
   step: (credentials: ReturnType<typeof restCredentials>, accountId: string) => Promise<T>,
 ): Promise<T | KeyFailure> {
   const fresh = await freshForSessionOp(db, config, now);
@@ -990,8 +1020,20 @@ async function withAccountKeyStep<T extends { readonly kind: string }>(
   if (attempt.kind === 'failed') return { kind: 'error', message: attempt.message };
   const { value } = attempt;
   if (value instanceof Error) return { kind: 'error', message: value.message };
-  if (value.kind === holdsKey) await runSyncPass(db, config, now);
+  if (holdsKey !== null && value.kind === holdsKey) await runSyncPass(db, config, now);
   return value;
+}
+
+/** Reads the account's live encryption state and compares it to this device's held key. */
+export function readSyncKeyOverview(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now = Date.now(),
+): Promise<SyncKeyOverviewResult> {
+  return withAccountKeyStep(db, config, now, null, async (credentials, accountId) => ({
+    kind: 'ready' as const,
+    overview: await readAccountKeyOverview(db, credentials, accountId, now),
+  }));
 }
 
 /**
@@ -1002,7 +1044,7 @@ export function setUpSyncKey(
   db: AppDrizzleDb,
   config: SyncServiceConfig | null,
   now = Date.now(),
-): Promise<SetUpKeyResult | KeyFailure> {
+): Promise<SyncSetUpKeyResult> {
   return withAccountKeyStep(db, config, now, 'ready', (credentials, accountId) =>
     setUpAccountKey(db, credentials, accountId, now),
   );
@@ -1014,8 +1056,90 @@ export function openSyncKey(
   config: SyncServiceConfig | null,
   recoveryCode: string,
   now = Date.now(),
-): Promise<OpenKeyResult | KeyFailure> {
+): Promise<SyncOpenKeyResult> {
   return withAccountKeyStep(db, config, now, 'opened', (credentials, accountId) =>
     openAccountKey(db, credentials, accountId, recoveryCode, now),
+  );
+}
+
+/** Creates a 5-minute one-time transfer code on an open device to help another device (#764). */
+export function createSyncTransferCode(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now = Date.now(),
+): Promise<SyncCreateTransferCodeResult> {
+  return withAccountKeyStep(db, config, now, null, (credentials, accountId) =>
+    createTransferCode(db, credentials, accountId, now),
+  );
+}
+
+/** Revokes an unused one-time transfer code from the helping device (#764). */
+export function revokeSyncTransferCode(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  slotId: string,
+  now = Date.now(),
+): Promise<SyncRevokeTransferCodeResult> {
+  return withAccountKeyStep(db, config, now, null, (credentials, accountId) =>
+    revokeTransferCode(db, credentials, accountId, slotId, now),
+  );
+}
+
+/** Opens the account's data on this device using a one-time transfer code (#764). */
+export function openSyncKeyWithTransferCode(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  transferCode: string,
+  now = Date.now(),
+): Promise<SyncOpenTransferKeyResult> {
+  return withAccountKeyStep(db, config, now, 'opened', (credentials, accountId) =>
+    openAccountWithTransferCode(db, credentials, accountId, transferCode, now),
+  );
+}
+
+/**
+ * Starts an empty encrypted copy under a new key when every way to open the old key is lost.
+ * The previous encrypted copy waits 7 days on the server so an open device can cancel (#764).
+ */
+export function startOverSyncKey(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now = Date.now(),
+): Promise<SyncStartOverKeyResult> {
+  return withAccountKeyStep(db, config, now, 'ready', (credentials, accountId) =>
+    startOverAccountKey(db, credentials, accountId, now),
+  );
+}
+
+/** Restores a waiting encrypted copy within the 7-day window from a device that holds its key. */
+export function cancelSyncStartOver(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now = Date.now(),
+): Promise<SyncCancelStartOverResult> {
+  return withAccountKeyStep(db, config, now, 'restored', (credentials, accountId) =>
+    cancelStartOverAccountKey(db, credentials, accountId, now),
+  );
+}
+
+/**
+ * Replaces the account key after a lost device (#764): pulls latest data first, deletes the old
+ * server copy, installs a fresh key + recovery code, and re-uploads this device's library.
+ */
+export async function changeSyncKey(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now = Date.now(),
+): Promise<SyncChangeKeyResult> {
+  const preSync = await runSyncPass(db, config, now);
+  if (preSync.kind === 'signed-out' || preSync.kind === 'failed') {
+    return { kind: 'error', message: preSync.message };
+  }
+  if (preSync.kind === 'stopped') {
+    if (preSync.reason === 'key-needed') return { kind: 'key-needed' };
+    return { kind: 'error', message: 'Sync must finish before changing your encryption key.' };
+  }
+  return withAccountKeyStep(db, config, now, 'ready', (credentials, accountId) =>
+    changeAccountKey(db, credentials, accountId, now),
   );
 }

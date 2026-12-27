@@ -22,19 +22,27 @@ import {
 } from '../local-state.js';
 import {
   beginSyncSignIn,
+  cancelSyncStartOver,
+  changeSyncKey,
   completeSyncSignIn,
+  createSyncTransferCode,
   deleteSyncData,
   listSyncSessions,
   openSyncKey,
+  openSyncKeyWithTransferCode,
+  readSyncKeyOverview,
   readSyncOverview,
   removeLocalSyncData,
   renameSyncSession,
+  revokeSyncTransferCode,
   runSyncPass,
   setUpSyncKey,
   signOutSync,
+  startOverSyncKey,
 } from '../operations.js';
 import { openAccountKey, openAccountStore } from './encrypted-account.js';
-import { readHeldKey, textKeyStore } from './key-store.js';
+import { readAccountKey, readHeldKey, textKeyStore } from './key-store.js';
+import { createTransferSecret, formatTransferCode, readTransferCode } from './transfer-code.js';
 
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 const PHONE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -665,5 +673,302 @@ describe('a server that cannot be trusted', () => {
     expect(retry.kind).toBe('signed-in');
     expect(phone.secrets.has(ACCOUNT)).toBe(false);
     expect(getSyncSession(phone.db)?.accountId).toBe(OTHER_ACCOUNT);
+  });
+});
+
+describe('E4 protect, transfer, start over, cancel start over and change key', () => {
+  it('inspects account key state before setup, when open, and when another device needs the key', async () => {
+    const server = new FakeSealedServer();
+    const phone = await device(server, PHONE);
+
+    expect(await readSyncKeyOverview(phone.db, phone.config, phone.clock())).toEqual({
+      kind: 'ready',
+      overview: {
+        hasServerKey: false,
+        serverKeyNo: null,
+        hasKey: false,
+        keyNeeded: false,
+        sealed: false,
+        waitingCopies: [],
+      },
+    });
+
+    await setUp(phone);
+    expect(await readSyncKeyOverview(phone.db, phone.config, phone.clock())).toEqual({
+      kind: 'ready',
+      overview: {
+        hasServerKey: true,
+        serverKeyNo: 1,
+        hasKey: true,
+        keyNeeded: false,
+        sealed: true,
+        waitingCopies: [],
+      },
+    });
+
+    const laptop = await device(server, LAPTOP);
+    expect(await readSyncKeyOverview(laptop.db, laptop.config, laptop.clock())).toEqual({
+      kind: 'ready',
+      overview: {
+        hasServerKey: true,
+        serverKeyNo: 1,
+        hasKey: false,
+        keyNeeded: true,
+        sealed: true,
+        waitingCopies: [],
+      },
+    });
+    expect(readSyncOverview(laptop.db, true).keyNeeded).toBe(true);
+  });
+
+  it('opens a new device via a one-time transfer slot, deletes the slot, and syncs data', async () => {
+    const server = new FakeSealedServer();
+    const phone = await device(server, PHONE);
+    await setUp(phone);
+    await createLibraryCategory(phone.db, { name: 'Transfer Shelf' });
+    expect(await phone.sync()).toMatchObject({ kind: 'synced', pending: 0 });
+
+    const transfer = await createSyncTransferCode(phone.db, phone.config, phone.clock());
+    expect(transfer.kind).toBe('ready');
+    if (transfer.kind !== 'ready') throw new Error(transfer.kind);
+    expect(server.slots.has(transfer.slotId)).toBe(true);
+
+    const laptop = await device(server, LAPTOP);
+    const opened = await openSyncKeyWithTransferCode(
+      laptop.db,
+      laptop.config,
+      transfer.code,
+      laptop.clock(),
+    );
+    expect(opened).toEqual({ kind: 'opened' });
+    // Slot is consumed immediately on the server so it cannot be reused.
+    expect(server.slots.has(transfer.slotId)).toBe(false);
+    expect(await categoryNames(laptop)).toContain('Transfer Shelf');
+
+    // A second device trying the same code gets expired.
+    const tablet = await device(server, 'cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+    expect(
+      await openSyncKeyWithTransferCode(tablet.db, tablet.config, transfer.code, tablet.clock()),
+    ).toEqual({ kind: 'refused', reason: 'expired' });
+  });
+
+  it('refuses expired, revoked, wrong-secret, tampered, and future-version transfer codes', async () => {
+    const server = new FakeSealedServer();
+    const phone = await device(server, PHONE);
+    await setUp(phone);
+    const laptop = await device(server, LAPTOP);
+
+    // 1. Revoked by helping device
+    const revoked = await createSyncTransferCode(phone.db, phone.config, phone.clock());
+    if (revoked.kind !== 'ready') throw new Error(revoked.kind);
+    expect(
+      await revokeSyncTransferCode(phone.db, phone.config, revoked.slotId, phone.clock()),
+    ).toEqual({ kind: 'revoked', deleted: true });
+    expect(
+      await openSyncKeyWithTransferCode(laptop.db, laptop.config, revoked.code, laptop.clock()),
+    ).toEqual({ kind: 'refused', reason: 'expired' });
+
+    // 2. Wrong secret for an existing slotId -> code refused
+    const active = await createSyncTransferCode(phone.db, phone.config, phone.clock());
+    if (active.kind !== 'ready') throw new Error(active.kind);
+    const wrongSecretCode = formatTransferCode(active.slotId, createTransferSecret());
+    expect(
+      await openSyncKeyWithTransferCode(laptop.db, laptop.config, wrongSecretCode, laptop.clock()),
+    ).toEqual({ kind: 'refused', reason: 'code' });
+
+    // 3. Tampered ciphertext on server -> code refused
+    const stored = server.slots.get(active.slotId)!;
+    const raw = Buffer.from(stored.wrapped, 'base64');
+    const lastIndex = raw.length - 1;
+    raw[lastIndex] = (raw[lastIndex] ?? 0) ^ 0xff;
+    server.slots.set(active.slotId, { ...stored, wrapped: raw.toString('base64') });
+    expect(
+      await openSyncKeyWithTransferCode(laptop.db, laptop.config, active.code, laptop.clock()),
+    ).toEqual({ kind: 'refused', reason: 'code' });
+
+    // 4. Newer version on server or in code -> update-needed
+    const newerVersion = Buffer.from(stored.wrapped, 'base64');
+    newerVersion[0] = 2;
+    server.slots.set(active.slotId, { ...stored, wrapped: newerVersion.toString('base64') });
+    expect(
+      await openSyncKeyWithTransferCode(laptop.db, laptop.config, active.code, laptop.clock()),
+    ).toEqual({ kind: 'refused', reason: 'update-needed' });
+    expect(
+      await openSyncKeyWithTransferCode(
+        laptop.db,
+        laptop.config,
+        active.code.replace('mv1-', 'mv9-'),
+        laptop.clock(),
+      ),
+    ).toEqual({ kind: 'refused', reason: 'update-needed' });
+
+    // 5. Expired after 5 minutes
+    const expiring = await createSyncTransferCode(phone.db, phone.config, phone.clock());
+    if (expiring.kind !== 'ready') throw new Error(expiring.kind);
+    server.nowMs += 5 * 60_000 + 1;
+    expect(
+      await openSyncKeyWithTransferCode(laptop.db, laptop.config, expiring.code, laptop.clock()),
+    ).toEqual({ kind: 'refused', reason: 'expired' });
+
+    // 6. Helping device without a held key gets key-needed
+    expect(await createSyncTransferCode(laptop.db, laptop.config, laptop.clock())).toEqual({
+      kind: 'key-needed',
+    });
+  });
+
+  it('starts over with a fresh key + recovery code, uploads local library, and lets an open device cancel within 7 days', async () => {
+    const server = new FakeSealedServer();
+    const phone = await device(server, PHONE);
+    await setUp(phone);
+    await createLibraryCategory(phone.db, { name: 'Original Shelf' });
+    expect(await phone.sync()).toMatchObject({ kind: 'synced', pending: 0 });
+
+    // Laptop has lost the key, has its own local category, and starts over.
+    const laptop = await device(server, LAPTOP);
+    await createLibraryCategory(laptop.db, { name: 'Fresh Local Shelf' });
+    const startedOver = await startOverSyncKey(laptop.db, laptop.config, laptop.clock());
+    expect(startedOver.kind).toBe('ready');
+    if (startedOver.kind !== 'ready') throw new Error(startedOver.kind);
+    expect(startedOver.keyNo).toBe(2);
+    expect(startedOver.recoveryCode).toMatch(/^[0-9A-Z]{4}(?:-[0-9A-Z]{4}){6}$/);
+
+    // Laptop's local library is uploaded under key #2.
+    const thirdDevice = await device(server, 'cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+    expect(
+      await openSyncKey(
+        thirdDevice.db,
+        thirdDevice.config,
+        startedOver.recoveryCode,
+        thirdDevice.clock(),
+      ),
+    ).toEqual({ kind: 'opened' });
+    expect(await categoryNames(thirdDevice)).toContain('Fresh Local Shelf');
+    expect(await categoryNames(thirdDevice)).not.toContain('Original Shelf');
+
+    // Phone (which still holds key #1) sees waiting copy #1 with canCancel: true.
+    const phoneOverview = await readSyncKeyOverview(phone.db, phone.config, phone.clock());
+    expect(phoneOverview.kind).toBe('ready');
+    if (phoneOverview.kind !== 'ready') throw new Error(phoneOverview.kind);
+    expect(phoneOverview.overview.keyNeeded).toBe(true);
+    expect(phoneOverview.overview.waitingCopies).toHaveLength(1);
+    expect(phoneOverview.overview.waitingCopies[0]).toMatchObject({ keyNo: 1, canCancel: true });
+
+    // Phone cancels start-over and restores key #1 with its original copy!
+    const cancelled = await cancelSyncStartOver(phone.db, phone.config, phone.clock());
+    expect(cancelled).toEqual({ kind: 'restored', keyNo: 1 });
+    expect(server.keyNo).toBe(1);
+    expect(readSyncOverview(phone.db, true).keyNeeded).toBe(false);
+
+    // A device without any matching retired key cannot cancel.
+    const stranger = await device(server, 'dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+    expect(await cancelSyncStartOver(stranger.db, stranger.config, stranger.clock())).toEqual({
+      kind: 'refused',
+    });
+  });
+
+  it('replaces the encryption key (lost device), deletes the old copy, and re-uploads under the new key', async () => {
+    const server = new FakeSealedServer();
+    const phone = await device(server, PHONE);
+    const oldCode = await setUp(phone);
+    await createLibraryCategory(phone.db, { name: 'Kept After Rotation' });
+    expect(await phone.sync()).toMatchObject({ kind: 'synced', pending: 0 });
+
+    const lostDevice = await device(server, LAPTOP);
+    expect(
+      await openSyncKey(lostDevice.db, lostDevice.config, oldCode, lostDevice.clock()),
+    ).toEqual({
+      kind: 'opened',
+    });
+
+    // Phone changes key.
+    const changed = await changeSyncKey(phone.db, phone.config, phone.clock());
+    expect(changed.kind).toBe('ready');
+    if (changed.kind !== 'ready') throw new Error(changed.kind);
+    expect(changed.keyNo).toBe(2);
+    expect(changed.recoveryCode).not.toBe(oldCode);
+
+    // Lost device is refused and cannot cancel/restore the old copy (it was deleted).
+    expect(await lostDevice.sync()).toMatchObject({ kind: 'stopped', reason: 'key-needed' });
+    expect(await cancelSyncStartOver(lostDevice.db, lostDevice.config, lostDevice.clock())).toEqual(
+      {
+        kind: 'refused',
+      },
+    );
+
+    // A new device opening with the new recovery code gets the re-uploaded library.
+    const replacement = await device(server, 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee');
+    expect(
+      await openSyncKey(
+        replacement.db,
+        replacement.config,
+        changed.recoveryCode,
+        replacement.clock(),
+      ),
+    ).toEqual({ kind: 'opened' });
+    expect(await categoryNames(replacement)).toContain('Kept After Rotation');
+  });
+
+  it('never leaks account keys, recovery codes, transfer secrets, or plaintext markers over the wire', async () => {
+    const server = new FakeSealedServer();
+    const phone = await device(server, PHONE);
+    const marker = 'ULTRA_SECRET_MANGA_MARKER_9472';
+    const secretsToCheck: string[] = [marker];
+    const collectVariants = (bytes: Uint8Array) => {
+      const buf = Buffer.from(bytes);
+      secretsToCheck.push(
+        buf.toString('base64'),
+        buf.toString('base64url'),
+        buf.toString('hex'),
+        encodeURIComponent(buf.toString('base64')),
+      );
+    };
+
+    const code1 = await setUp(phone);
+    secretsToCheck.push(code1, code1.replaceAll('-', ''), encodeURIComponent(code1));
+    const ak1 = await readAccountKey(phone.db, ACCOUNT);
+    if (ak1 !== undefined) collectVariants(ak1);
+
+    await createLibraryCategory(phone.db, { name: marker });
+    await phone.sync();
+
+    // Renew recovery code
+    const renewed = await setUpSyncKey(phone.db, phone.config, phone.clock());
+    if (renewed.kind !== 'ready') throw new Error(renewed.kind);
+    secretsToCheck.push(renewed.recoveryCode, renewed.recoveryCode.replaceAll('-', ''));
+
+    // Transfer code create + open
+    const transfer = await createSyncTransferCode(phone.db, phone.config, phone.clock());
+    if (transfer.kind !== 'ready') throw new Error(transfer.kind);
+    secretsToCheck.push(transfer.code, encodeURIComponent(transfer.code));
+    const parsedTransfer = readTransferCode(transfer.code);
+    if (parsedTransfer.ok) collectVariants(parsedTransfer.secret);
+
+    const laptop = await device(server, LAPTOP);
+    expect(
+      await openSyncKeyWithTransferCode(laptop.db, laptop.config, transfer.code, laptop.clock()),
+    ).toEqual({ kind: 'opened' });
+
+    // Start over + cancel start over
+    const started = await startOverSyncKey(laptop.db, laptop.config, laptop.clock());
+    if (started.kind !== 'ready') throw new Error(started.kind);
+    secretsToCheck.push(started.recoveryCode, started.recoveryCode.replaceAll('-', ''));
+    const ak2 = await readAccountKey(laptop.db, ACCOUNT);
+    if (ak2 !== undefined) collectVariants(ak2);
+    expect(await cancelSyncStartOver(phone.db, phone.config, phone.clock())).toEqual({
+      kind: 'restored',
+      keyNo: 1,
+    });
+
+    // Change key
+    const changed = await changeSyncKey(phone.db, phone.config, phone.clock());
+    if (changed.kind !== 'ready') throw new Error(changed.kind);
+    secretsToCheck.push(changed.recoveryCode, changed.recoveryCode.replaceAll('-', ''));
+    const ak3 = await readAccountKey(phone.db, ACCOUNT);
+    if (ak3 !== undefined) collectVariants(ak3);
+
+    const wire = JSON.stringify(server.requests);
+    for (const secret of secretsToCheck) {
+      expect(wire).not.toContain(secret);
+    }
   });
 });

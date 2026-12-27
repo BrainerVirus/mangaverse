@@ -1,6 +1,8 @@
 import { advanceHlc, type KeyState, type NewKeyArgs } from '@app/shared';
 import type { AppDrizzleDb } from '../../adapter.js';
-import { readSyncState, writeSyncState } from '../local-state.js';
+import { clearAccountSyncData } from '../account.js';
+import { getSyncSession, readSyncState, writeSyncState } from '../local-state.js';
+import { enqueueLocalSnapshot } from '../snapshot.js';
 import {
   createSupabaseSyncTransport,
   createSyncCaller,
@@ -21,6 +23,7 @@ import { forgetKey, holdKey, readAccountKey, readHeldKey, type HeldKey } from '.
 import type { Bytes } from './primitives.js';
 import { createRecoveryCode, readRecoveryCode } from './recovery-code.js';
 import { createSealedSyncTransport } from './sealed-transport.js';
+import { createTransferSecret, formatTransferCode, readTransferCode } from './transfer-code.js';
 
 /**
  * Raise it when the app learns to read rows it left out before: a new row version, or a new
@@ -308,4 +311,343 @@ export async function openAccountKey(
   await holdKey(db, accountId, slot.key_no, opened.accountKey);
   writeSyncState(db, accountId, { keyNeeded: false }, now);
   return { kind: 'opened' };
+}
+
+/** One earlier encrypted copy set aside by `start_over`, recoverable for 7 days. */
+export interface SyncWaitingCopy {
+  readonly keyNo: number;
+  readonly deleteAfter: string;
+  /** True when this device holds the key for this waiting copy and can restore it. */
+  readonly canCancel: boolean;
+}
+
+/** Live account encryption state from `key_state` compared with this device's held key. */
+export interface SyncKeyOverview {
+  readonly hasServerKey: boolean;
+  readonly serverKeyNo: number | null;
+  readonly hasKey: boolean;
+  readonly keyNeeded: boolean;
+  readonly sealed: boolean;
+  readonly waitingCopies: readonly SyncWaitingCopy[];
+}
+
+/** Inspects server key state and compares it against the key held on this device. */
+export async function readAccountKeyOverview(
+  db: AppDrizzleDb,
+  config: SupabaseSyncConfig,
+  accountId: string,
+  now: number,
+): Promise<SyncKeyOverview> {
+  const call = createSyncCaller(config);
+  const [state, held] = await Promise.all([
+    readKeyState(db, call, accountId, now),
+    readHeldKey(db, accountId),
+  ]);
+  const hasServerKey = state.key_no !== null;
+  const hasKey = state.key_no !== null && held !== undefined && held.keyNo === state.key_no;
+  const keyNeeded =
+    (state.key_no !== null && !hasKey) || (state.key_no === null && state.last_key_no > 0);
+  if (readSyncState(db, accountId).keyNeeded !== keyNeeded) {
+    writeSyncState(db, accountId, { keyNeeded }, now);
+  }
+  const waitingCopies: SyncWaitingCopy[] = state.waiting.map(({ key_no, delete_after }) => ({
+    keyNo: key_no,
+    deleteAfter: delete_after,
+    canCancel: held !== undefined && held.keyNo === key_no,
+  }));
+  return {
+    hasServerKey,
+    serverKeyNo: state.key_no,
+    hasKey,
+    keyNeeded,
+    sealed: state.sealed,
+    waitingCopies,
+  };
+}
+
+export type CreateTransferCodeResult =
+  | {
+      readonly kind: 'ready';
+      /** Copyable one-time code carrying slot id and secret; never persisted or logged. */
+      readonly code: string;
+      readonly slotId: string;
+      readonly expiresAt: string;
+    }
+  | { readonly kind: 'key-needed' };
+
+/** Wraps the account key into a 5-minute single-use transfer slot for another device. */
+export async function createTransferCode(
+  db: AppDrizzleDb,
+  config: SupabaseSyncConfig,
+  accountId: string,
+  now: number,
+): Promise<CreateTransferCodeResult> {
+  const [held, accountKey] = await Promise.all([
+    readHeldKey(db, accountId),
+    readAccountKey(db, accountId),
+  ]);
+  if (held === undefined || accountKey === undefined) return { kind: 'key-needed' };
+  const slotId = crypto.randomUUID();
+  const secret = createTransferSecret();
+  const wrapped = await sealKeySlot(
+    { accountId, slotId, kind: 'transfer', keyNo: held.keyNo },
+    secret,
+    accountKey,
+  );
+  const call = createSyncCaller(config);
+  const created = await call('put_key_slot', {
+    p_write_proof: toBase64(held.keys.writeProof),
+    p_slot_id: slotId,
+    p_kind: 'transfer',
+    p_wrapped: toBase64(wrapped),
+  }).catch((error: unknown) => {
+    if (isKeyRefusal(error)) return null;
+    if (isRefused(error, 'SG008')) {
+      throw new Error('Too many active device codes. Wait a few minutes and try again.');
+    }
+    throw error;
+  });
+  if (created === null) {
+    noteKeyRefused(db, accountId, now);
+    return { kind: 'key-needed' };
+  }
+  return {
+    kind: 'ready',
+    code: formatTransferCode(slotId, secret),
+    slotId: created.slot_id,
+    expiresAt: created.expires_at ?? new Date(now + 5 * 60_000).toISOString(),
+  };
+}
+
+export type RevokeTransferCodeResult =
+  | { readonly kind: 'revoked'; readonly deleted: boolean }
+  | { readonly kind: 'key-needed' };
+
+/** Cancels an unused one-time transfer slot from the helping device. */
+export async function revokeTransferCode(
+  db: AppDrizzleDb,
+  config: SupabaseSyncConfig,
+  accountId: string,
+  slotId: string,
+  now: number,
+): Promise<RevokeTransferCodeResult> {
+  const held = await readHeldKey(db, accountId);
+  if (held === undefined) return { kind: 'key-needed' };
+  const call = createSyncCaller(config);
+  const result = await call('delete_key_slot', {
+    p_write_proof: toBase64(held.keys.writeProof),
+    p_slot_id: slotId,
+  }).catch(ifKeyRefused);
+  if (result === null) {
+    noteKeyRefused(db, accountId, now);
+    return { kind: 'key-needed' };
+  }
+  return { kind: 'revoked', deleted: result.deleted };
+}
+
+export type OpenTransferKeyResult =
+  | { readonly kind: 'opened' }
+  | { readonly kind: 'refused'; readonly reason: 'code' | 'expired' | 'update-needed' };
+
+/** Opens the account key on a new device using a one-time transfer code, then deletes the slot. */
+export async function openAccountWithTransferCode(
+  db: AppDrizzleDb,
+  config: SupabaseSyncConfig,
+  accountId: string,
+  transferCode: string,
+  now: number,
+): Promise<OpenTransferKeyResult> {
+  const parsed = readTransferCode(transferCode);
+  if (!parsed.ok) {
+    return {
+      kind: 'refused',
+      reason: parsed.reason === 'version' ? 'update-needed' : 'code',
+    };
+  }
+  const call = createSyncCaller(config);
+  const state = await readKeyState(db, call, accountId, now);
+  const slot = state.slots.find(
+    ({ kind, slot_id, key_no }) =>
+      kind === 'transfer' && slot_id === parsed.slotId && key_no === state.key_no,
+  );
+  if (slot === undefined) return { kind: 'refused', reason: 'expired' };
+  const opened = await openKeySlot(
+    { accountId, slotId: slot.slot_id, kind: 'transfer', keyNo: slot.key_no },
+    parsed.secret,
+    fromBase64(slot.wrapped),
+  );
+  if (!opened.ok) {
+    const reason = opened.reason === 'unknown-version' ? 'update-needed' : 'code';
+    return { kind: 'refused', reason };
+  }
+  const held = await holdKey(db, accountId, slot.key_no, opened.accountKey);
+  // Best-effort consumption: the slot also expires automatically on the server after 5 minutes.
+  await call('delete_key_slot', {
+    p_write_proof: toBase64(held.keys.writeProof),
+    p_slot_id: slot.slot_id,
+  }).catch(() => undefined);
+  writeSyncState(db, accountId, { keyNeeded: false }, now);
+  return { kind: 'opened' };
+}
+
+export type StartOverKeyResult =
+  /** Show the new recovery code now: nothing keeps it. */
+  | { readonly kind: 'ready'; readonly recoveryCode: string; readonly keyNo: number }
+  | { readonly kind: 'too-many-waiting' }
+  | { readonly kind: 'no-key' };
+
+async function restorePreviousKey(
+  db: AppDrizzleDb,
+  accountId: string,
+  previousHeld: HeldKey | undefined,
+  previousRaw: Bytes | undefined,
+): Promise<void> {
+  if (previousHeld !== undefined && previousRaw !== undefined) {
+    await holdKey(db, accountId, previousHeld.keyNo, previousRaw);
+  } else {
+    await forgetKey(db, accountId);
+  }
+}
+
+function resetAccountForNewKey(
+  db: AppDrizzleDb,
+  accountId: string,
+  keyNo: number,
+  now: number,
+): void {
+  clearAccountSyncData(db, accountId);
+  writeSyncState(
+    db,
+    accountId,
+    { lastKeyNo: keyNo, keyNeeded: false, cursorOf: '', cursor: 0 },
+    now,
+  );
+  const session = getSyncSession(db);
+  if (session !== undefined && session.accountId === accountId) {
+    enqueueLocalSnapshot(db, session, now);
+  }
+}
+
+/**
+ * Starts an empty encrypted copy under a fresh key when all ways of opening the old key
+ * are lost. The old copy waits 7 days on the server so another open device can cancel.
+ */
+export async function startOverAccountKey(
+  db: AppDrizzleDb,
+  config: SupabaseSyncConfig,
+  accountId: string,
+  now: number,
+): Promise<StartOverKeyResult> {
+  const call = createSyncCaller(config);
+  const [state, previousHeld, previousRaw] = await Promise.all([
+    readKeyState(db, call, accountId, now),
+    readHeldKey(db, accountId),
+    readAccountKey(db, accountId),
+  ]);
+  if (state.key_no === null) return { kind: 'no-key' };
+
+  const keyNo = state.last_key_no + 1;
+  const accountKey = createAccountKey();
+  const { code, secret } = createRecoveryCode();
+  const { writeProof } = await deriveAccountKeys(accountKey);
+  const args: NewKeyArgs = {
+    p_key_no: keyNo,
+    p_write_hash: toBase64(await hashWriteProof(writeProof)),
+    ...(await recoverySlot(accountId, keyNo, secret, accountKey)),
+  };
+  // Held before sending so a lost network reply never strands the server with an unknown key.
+  await holdKey(db, accountId, keyNo, accountKey);
+  const outcome = await call('start_over', args).then(
+    (created) => ({ kind: 'ok' as const, keyNo: created.key_no }),
+    (error: unknown) => {
+      if (isRefused(error, 'SG008')) return { kind: 'too-many-waiting' as const };
+      if (isRefused(error, 'SG004')) return { kind: 'no-key' as const };
+      throw error;
+    },
+  );
+  if (outcome.kind !== 'ok') {
+    await restorePreviousKey(db, accountId, previousHeld, previousRaw);
+    return outcome;
+  }
+  resetAccountForNewKey(db, accountId, outcome.keyNo, now);
+  return { kind: 'ready', recoveryCode: code, keyNo: outcome.keyNo };
+}
+
+export type CancelStartOverResult =
+  | { readonly kind: 'restored'; readonly keyNo: number }
+  | { readonly kind: 'refused' };
+
+/** Restores a waiting encrypted copy within the 7-day window using this device's held key. */
+export async function cancelStartOverAccountKey(
+  db: AppDrizzleDb,
+  config: SupabaseSyncConfig,
+  accountId: string,
+  now: number,
+): Promise<CancelStartOverResult> {
+  const held = await readHeldKey(db, accountId);
+  if (held === undefined) return { kind: 'refused' };
+  const call = createSyncCaller(config);
+  const restored = await call('cancel_start_over', {
+    p_write_proof: toBase64(held.keys.writeProof),
+  }).catch(ifKeyRefused);
+  if (restored === null) return { kind: 'refused' };
+  const knownLast = readSyncState(db, accountId).lastKeyNo ?? 0;
+  writeSyncState(
+    db,
+    accountId,
+    {
+      keyNeeded: false,
+      cursorOf: '',
+      cursor: 0,
+      lastKeyNo: Math.max(knownLast, restored.key_no),
+    },
+    now,
+  );
+  return { kind: 'restored', keyNo: restored.key_no };
+}
+
+export type ChangeKeyResult =
+  /** Show the new recovery code now: nothing keeps it. */
+  | { readonly kind: 'ready'; readonly recoveryCode: string; readonly keyNo: number }
+  | { readonly kind: 'key-needed' };
+
+/**
+ * Replaces the account key (e.g. after losing a device), deletes the old server copy,
+ * and re-enqueues this device's local library to upload under the new key.
+ */
+export async function changeAccountKey(
+  db: AppDrizzleDb,
+  config: SupabaseSyncConfig,
+  accountId: string,
+  now: number,
+): Promise<ChangeKeyResult> {
+  const call = createSyncCaller(config);
+  const [state, previousHeld, previousRaw] = await Promise.all([
+    readKeyState(db, call, accountId, now),
+    readHeldKey(db, accountId),
+    readAccountKey(db, accountId),
+  ]);
+  if (state.key_no === null || previousHeld === undefined || previousHeld.keyNo !== state.key_no) {
+    noteKeyRefused(db, accountId, now);
+    return { kind: 'key-needed' };
+  }
+  const keyNo = state.last_key_no + 1;
+  const accountKey = createAccountKey();
+  const { code, secret } = createRecoveryCode();
+  const { writeProof } = await deriveAccountKeys(accountKey);
+  const args = {
+    p_write_proof: toBase64(previousHeld.keys.writeProof),
+    p_key_no: keyNo,
+    p_write_hash: toBase64(await hashWriteProof(writeProof)),
+    ...(await recoverySlot(accountId, keyNo, secret, accountKey)),
+  };
+  await holdKey(db, accountId, keyNo, accountKey);
+  const changed = await call('change_key', args).catch(ifKeyRefused);
+  if (changed === null) {
+    await restorePreviousKey(db, accountId, previousHeld, previousRaw);
+    noteKeyRefused(db, accountId, now);
+    return { kind: 'key-needed' };
+  }
+  resetAccountForNewKey(db, accountId, changed.key_no, now);
+  return { kind: 'ready', recoveryCode: code, keyNo: changed.key_no };
 }

@@ -35,6 +35,7 @@ import { useTheme } from '../providers/theme-provider.js';
 import { flushLocalDb } from '../lib/local-db.js';
 import { readSyncConfig } from '../features/sync/config.js';
 import { runSyncNow } from '../features/sync/actions.js';
+import { OnboardingAccountKeyGate } from '../features/account/components/OnboardingAccountKeyGate.js';
 import { invalidateProviderContentQueries } from '../lib/provider-content-invalidation.js';
 
 export const Route = createLazyFileRoute('/onboarding')({
@@ -236,45 +237,47 @@ function OnboardingRoute() {
   }
 
   return (
-    <LocaleScope>
-      <OnboardingPage
-        state={onboardingQuery.data}
-        themeSettings={themeSettings}
-        appSettings={appSettingsQuery.data?.settings}
-        readerSettings={readerSettingsQuery.data?.settings}
-        installedSources={installedSourcesQuery.data ?? []}
-        isLoading={isLoading}
-        isError={isError}
-        isSaving={isSaving}
-        onThemeChange={(next) => {
-          // The theme settings bridge persists the change once; no second write here.
-          setThemeSettings(next);
-        }}
-        onAppSettingsChange={(next) => persistAppSettings.mutate(next)}
-        onReaderSettingsChange={(next) => persistReaderSettings.mutate(next)}
-        onBack={() => {
-          const current = onboardingQuery.data;
-          if (current === undefined) {
-            return;
-          }
-          updateOnboarding(retreatOnboardingStep(current));
-        }}
-        onNext={() => {
-          const current = onboardingQuery.data;
-          if (current === undefined) {
-            return;
-          }
-          updateOnboarding(advanceOnboardingStep(current));
-        }}
-        onEditStep={(step: OnboardingStepId) => {
-          const current = onboardingQuery.data;
-          if (current === undefined) {
-            return;
-          }
-          updateOnboarding(goToOnboardingStep(current, step));
-        }}
-        onFinish={finishOnboarding}
-      />
-    </LocaleScope>
+    <OnboardingAccountKeyGate db={db} dbReady={dbStatus === 'ready'}>
+      <LocaleScope>
+        <OnboardingPage
+          state={onboardingQuery.data}
+          themeSettings={themeSettings}
+          appSettings={appSettingsQuery.data?.settings}
+          readerSettings={readerSettingsQuery.data?.settings}
+          installedSources={installedSourcesQuery.data ?? []}
+          isLoading={isLoading}
+          isError={isError}
+          isSaving={isSaving}
+          onThemeChange={(next) => {
+            // The theme settings bridge persists the change once; no second write here.
+            setThemeSettings(next);
+          }}
+          onAppSettingsChange={(next) => persistAppSettings.mutate(next)}
+          onReaderSettingsChange={(next) => persistReaderSettings.mutate(next)}
+          onBack={() => {
+            const current = onboardingQuery.data;
+            if (current === undefined) {
+              return;
+            }
+            updateOnboarding(retreatOnboardingStep(current));
+          }}
+          onNext={() => {
+            const current = onboardingQuery.data;
+            if (current === undefined) {
+              return;
+            }
+            updateOnboarding(advanceOnboardingStep(current));
+          }}
+          onEditStep={(step: OnboardingStepId) => {
+            const current = onboardingQuery.data;
+            if (current === undefined) {
+              return;
+            }
+            updateOnboarding(goToOnboardingStep(current, step));
+          }}
+          onFinish={finishOnboarding}
+        />
+      </LocaleScope>
+    </OnboardingAccountKeyGate>
   );
 }

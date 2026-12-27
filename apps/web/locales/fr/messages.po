@@ -8,6 +8,369 @@ msgstr ""
 "Language: fr\n"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.addDevice.action"
+msgstr "Ajouter un appareil"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.body"
+msgstr "Collez ce code à usage unique sur votre nouvel appareil après vous être connecté. Il fonctionne une seule fois et expire dans 5 minutes."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.copy"
+msgstr "Copier le code"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: formatCountdown(secondsLeft)
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.countdown"
+msgstr "Expire dans {0}"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.creating"
+msgstr "Création du code à usage unique…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.done"
+msgstr "Terminé"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.expired"
+msgstr "Ce code a expiré. Générez-en un nouveau pour réessayer."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.newCode"
+msgstr "Générer un nouveau code"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.revoke"
+msgstr "Annuler le code"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.revoked"
+msgstr "Ce code à usage unique a été annulé et ne peut plus être utilisé."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.title"
+msgstr "Ajouter un appareil"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.ttl"
+msgstr "Expire dans 5 minutes"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.action"
+msgstr "Restaurer les données précédentes"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.body"
+msgstr "Cet appareil détient encore la clé de votre copie chiffrée précédente. Vous pouvez annuler la réinitialisation et la restaurer jusqu’au {deleteDay}."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.refused"
+msgstr "Cette copie en attente n’a plus pu être restaurée."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.restoring"
+msgstr "Restauration…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.title"
+msgstr "Un autre appareil a réinitialisé votre compte"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.changeKey.action"
+msgstr "Changer la clé de chiffrement…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.changeKey.body"
+msgstr "Utilisez cette option si vous avez perdu un appareil qui détient encore votre clé. Votre bibliothèque sera rechiffrée avec une nouvelle clé, l’ancienne copie sur le serveur sera supprimée immédiatement et vos autres appareils devront ouvrir à nouveau vos données."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.changeKey.changing"
+msgstr "Changement de clé…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.changeKey.confirm"
+msgstr "Changer la clé de chiffrement"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.changeKey.newCodeTitle"
+msgstr "Enregistrez votre nouveau code de récupération"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.changeKey.title"
+msgstr "Changer la clé de chiffrement ?"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.encryption.summary"
+msgstr "Personne d’autre ne peut lire votre bibliothèque, votre historique ou vos paramètres."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.encryption.title"
+msgstr "Chiffrement du compte"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.body"
+msgstr "Personne d’autre ne peut lire votre bibliothèque, votre historique ou vos paramètres. Ouvrez vos données sur cet appareil à l’aide d’un autre appareil ouvert ou de votre code de récupération."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.deviceCodeLabel"
+msgstr "Code d’appareil à usage unique"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.deviceCodePlaceholder"
+msgstr "mv1-…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.deviceHelp"
+msgstr "Sur un appareil où vos données sont déjà ouvertes, allez dans Paramètres → Synchronisation → Ajouter un appareil et collez le code à usage unique ici."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.noKey"
+msgstr "Ce compte ne dispose pas encore de clé de chiffrement."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.opening"
+msgstr "Ouverture…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.recoveryHelp"
+msgstr "Saisissez le code de récupération en 7 groupes que vous avez enregistré en protégeant votre compte."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.recoveryInvalid"
+msgstr "Ce code de récupération n’a pas fonctionné. Vérifiez les fautes de frappe et réessayez."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.recoveryPlaceholder"
+msgstr "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.submitDevice"
+msgstr "Ouvrir avec le code d’appareil"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.submitRecovery"
+msgstr "Ouvrir avec le code de récupération"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.tabDevice"
+msgstr "Un autre appareil ouvert"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.tabRecovery"
+msgstr "Code de récupération"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.title"
+msgstr "Ouvrir vos données"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.transferExpired"
+msgstr "Ce code d’appareil a expiré ou a déjà été utilisé. Générez un nouveau code sur votre appareil ouvert."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.transferInvalid"
+msgstr "Ce code d’appareil ne correspond pas. Vérifiez que vous avez copié le code en entier et réessayez."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.updateNeeded"
+msgstr "Cette version de MangaVerse est trop ancienne pour ouvrir cette clé. Mettez à jour l’application et réessayez."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.action"
+msgstr "Créer le code de récupération"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.body"
+msgstr "Personne d’autre ne peut lire votre bibliothèque, votre historique ou vos paramètres. Créez votre clé de chiffrement et enregistrez un code de récupération pour ouvrir vos données sur d’autres appareils."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.creating"
+msgstr "Création de la clé de chiffrement…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.saveTitle"
+msgstr "Enregistrez votre code de récupération"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.protect.settingsBody"
+msgstr "Personne d’autre ne peut lire votre bibliothèque, votre historique ou vos paramètres une fois votre clé de chiffrement configurée et votre code de récupération enregistré."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.title"
+msgstr "Protéger votre compte"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.codeLabel"
+msgstr "Code de récupération"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.confirmSaved"
+msgstr "J’ai enregistré ce code de récupération"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.continue"
+msgstr "Continuer"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.copied"
+msgstr "Copié"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.copy"
+msgstr "Copier le code"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.copyManual"
+msgstr "L’accès au presse-papiers n’est pas disponible. Sélectionnez et copiez le code ci-dessus, ou téléchargez-le."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.download"
+msgstr "Télécharger (.txt)"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.downloaded"
+msgstr "Téléchargé (.txt)"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.downloadNote"
+msgstr "Code de récupération MangaVerse — conservez-le en lieu sûr. Personne d’autre ne peut lire votre bibliothèque, votre historique ou vos paramètres."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.promise"
+msgstr "Personne d’autre ne peut lire votre bibliothèque, votre historique ou vos paramètres. Enregistrez ce code de récupération maintenant — il n’est affiché qu’une seule fois et ne peut pas vous être envoyé par e-mail."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.warningBody"
+msgstr "Si vous perdez tous vos appareils ouverts et ce code de récupération, vos données chiffrées ne pourront pas être récupérées et le compte repartira vide."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.warningTitle"
+msgstr "Conservez-le en lieu sûr"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.renew.action"
+msgstr "Nouveau code de récupération"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.renew.generating"
+msgstr "Création du code…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.renew.title"
+msgstr "Votre nouveau code de récupération"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.confirm"
+msgstr "Repartir de zéro"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.dialogBody"
+msgstr "Votre compte repartira vide avec une nouvelle clé de chiffrement. Si cet appareil possède une bibliothèque locale, elle sera téléversée avec la nouvelle clé. Votre ancienne copie chiffrée attendra 7 jours avant sa suppression définitive, et tout autre appareil ouvert pourra annuler cette opération pendant ce délai."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.dialogTitle"
+msgstr "Repartir de zéro avec votre compte ?"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.newCodeTitle"
+msgstr "Enregistrez votre nouveau code de récupération"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.prompt"
+msgstr "Vous avez perdu tous vos appareils ouverts et votre code de récupération ?"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.starting"
+msgstr "Réinitialisation…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.tooManyWaiting"
+msgstr "Trop d’anciennes copies attendent déjà d’être supprimées. Attendez quelques jours avant de repartir de zéro."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.trigger"
+msgstr "Repartir de zéro…"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/ActivityPage.tsx
 msgid "activity.back"
 msgstr "Bibliothèque"
@@ -15537,6 +15900,8 @@ msgid "sync.account"
 msgstr "Compte"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/OpenAccountDataPanel.tsx
 #: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
@@ -15554,9 +15919,19 @@ msgid "sync.cancel"
 msgstr "Annuler"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.cleanupFailed"
+msgstr "Impossible de terminer la déconnexion. Une clé de synchronisation est peut-être encore présente sur cet appareil."
+
+#. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.delete"
 msgstr "Supprimer mes données de synchronisation…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "Impossible de terminer la suppression des données de synchronisation. Une clé de synchronisation peut encore se trouver sur cet appareil."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -15737,24 +16112,18 @@ msgstr "un autre compte"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.destination"
-msgstr "Ces lignes seront ajoutées à {email}."
-
-msgid "sync.cleanupFailed"
-msgstr "Impossible de terminer la déconnexion. Une clé de synchronisation peut encore se trouver sur cet appareil."
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSettingsSection.tsx
-msgid "sync.deleteCleanupFailed"
-msgstr "Impossible de terminer la suppression des données de synchronisation. Une clé de synchronisation peut encore se trouver sur cet appareil."
-
 msgid "sync.preview.body"
-msgstr "Ces lignes seront ajoutées à {email}. Les images de page et l’historique de lecture restent sur cet appareil. Le propriétaire du projet peut lire ce qui est synchronisé."
+msgstr "Ces lignes seront ajoutées à {email}. Les images des pages et l’historique de lecture restent sur cet appareil. Le propriétaire du projet peut lire ce qui est synchronisé."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
 msgid "sync.preview.connecting"
 msgstr "Connexion…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "Ces lignes seront ajoutées à {email}."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx

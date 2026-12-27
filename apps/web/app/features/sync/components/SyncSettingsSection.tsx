@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { i18n } from '@/i18n/runtime';
@@ -23,6 +23,12 @@ import { SyncDevicesPanel } from './SyncDevicesPanel.js';
 import { SyncDeleteDialog, SyncRemoveDialog } from './SyncConfirmDialogs.js';
 import { SyncStatusPanel } from './SyncStatusPanel.js';
 import { UploadPreviewDialog } from './UploadPreviewDialog.js';
+
+const LazyAccountEncryptionSection = lazy(() =>
+  import('../../account/components/AccountEncryptionSection.js').then((module) => ({
+    default: module.AccountEncryptionSection,
+  })),
+);
 
 export interface SyncSettingsSectionProps {
   readonly db: LocalDataHandle | null;
@@ -301,6 +307,15 @@ function LocalizedSyncSettingsSection({
           onRemove={() => dispatchConfirm('remove')}
           onUploadAgain={() => uploadAgainMutation.mutate()}
         />
+      ) : null}
+      {overview.signedIn ? (
+        <Suspense fallback={null}>
+          <LazyAccountEncryptionSection
+            db={db}
+            config={config}
+            keyNeededLocally={overview.keyNeeded}
+          />
+        </Suspense>
       ) : null}
       {overview.signedIn ? <SyncDevicesPanel db={db} config={config} /> : null}
       {!overview.signedIn ? (

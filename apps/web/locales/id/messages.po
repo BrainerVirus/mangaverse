@@ -8,6 +8,369 @@ msgstr ""
 "Language: id\n"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.addDevice.action"
+msgstr "Tambah perangkat"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.body"
+msgstr "Tempel kode sekali pakai ini di perangkat baru Anda setelah masuk. Kode hanya berlaku satu kali dan kedaluwarsa dalam 5 menit."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.copy"
+msgstr "Salin kode"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: formatCountdown(secondsLeft)
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.countdown"
+msgstr "Kedaluwarsa dalam {0}"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.creating"
+msgstr "Membuat kode sekali pakai…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.done"
+msgstr "Selesai"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.expired"
+msgstr "Kode ini sudah kedaluwarsa. Buat kode baru untuk mencoba lagi."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.newCode"
+msgstr "Buat kode baru"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.revoke"
+msgstr "Batalkan kode"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.revoked"
+msgstr "Kode sekali pakai tersebut telah dibatalkan dan tidak dapat digunakan lagi."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.title"
+msgstr "Tambah perangkat"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.addDevice.ttl"
+msgstr "Kedaluwarsa dalam 5 menit"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.action"
+msgstr "Pulihkan data sebelumnya"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.body"
+msgstr "Perangkat ini masih menyimpan kunci untuk salinan terenkripsi sebelumnya. Anda dapat membatalkan mulai ulang dan memulihkannya hingga {deleteDay}."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.refused"
+msgstr "Salinan yang menunggu tersebut tidak dapat dipulihkan lagi."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.restoring"
+msgstr "Memulihkan…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/CancelStartOverBanner.tsx
+msgid "account.cancelStartOver.title"
+msgstr "Perangkat lain memulai ulang akun Anda"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.changeKey.action"
+msgstr "Ubah kunci enkripsi…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.changeKey.body"
+msgstr "Gunakan ini jika Anda kehilangan perangkat yang masih menyimpan kunci Anda. Pustaka Anda akan dienkripsi ulang dengan kunci baru, salinan server lama akan segera dihapus, dan perangkat lain harus membuka data Anda lagi."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.changeKey.changing"
+msgstr "Mengubah kunci…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.changeKey.confirm"
+msgstr "Ubah kunci enkripsi"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.changeKey.newCodeTitle"
+msgstr "Simpan kode pemulihan baru Anda"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+msgid "account.changeKey.title"
+msgstr "Ubah kunci enkripsi?"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.encryption.summary"
+msgstr "Tidak ada orang lain yang dapat membaca pustaka, riwayat, atau pengaturan Anda."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.encryption.title"
+msgstr "Enkripsi akun"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.body"
+msgstr "Tidak ada orang lain yang dapat membaca pustaka, riwayat, atau pengaturan Anda. Buka data Anda di perangkat ini menggunakan perangkat lain yang sudah terbuka atau kode pemulihan Anda."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.deviceCodeLabel"
+msgstr "Kode perangkat sekali pakai"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.deviceCodePlaceholder"
+msgstr "mv1-…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.deviceHelp"
+msgstr "Di perangkat yang datanya sudah terbuka, buka Pengaturan → Sinkronisasi → Tambah perangkat lalu tempel kode sekali pakai di sini."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.noKey"
+msgstr "Akun ini belum memiliki kunci enkripsi."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.opening"
+msgstr "Membuka…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.recoveryHelp"
+msgstr "Masukkan kode pemulihan 7 kelompok yang Anda simpan saat melindungi akun."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.recoveryInvalid"
+msgstr "Kode pemulihan tersebut tidak cocok. Periksa salah ketik dan coba lagi."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.recoveryPlaceholder"
+msgstr "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.submitDevice"
+msgstr "Buka dengan kode perangkat"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.submitRecovery"
+msgstr "Buka dengan kode pemulihan"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.tabDevice"
+msgstr "Perangkat lain yang terbuka"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.tabRecovery"
+msgstr "Kode pemulihan"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.title"
+msgstr "Buka data Anda"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.transferExpired"
+msgstr "Kode perangkat tersebut sudah kedaluwarsa atau sudah dipakai. Buat kode baru di perangkat Anda yang terbuka."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.transferInvalid"
+msgstr "Kode perangkat tersebut tidak cocok. Pastikan Anda menyalin seluruh kode lalu coba lagi."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.open.updateNeeded"
+msgstr "Versi MangaVerse ini terlalu lama untuk membuka kunci tersebut. Perbarui aplikasi dan coba lagi."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.action"
+msgstr "Buat kode pemulihan"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.body"
+msgstr "Tidak ada orang lain yang dapat membaca pustaka, riwayat, atau pengaturan Anda. Buat kunci enkripsi dan simpan kode pemulihan agar Anda dapat membuka data di perangkat lain."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.creating"
+msgstr "Membuat kunci enkripsi…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.saveTitle"
+msgstr "Simpan kode pemulihan Anda"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.protect.settingsBody"
+msgstr "Tidak ada orang lain yang dapat membaca pustaka, riwayat, atau pengaturan Anda setelah kunci enkripsi disiapkan dan kode pemulihan disimpan."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.title"
+msgstr "Lindungi akun Anda"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.codeLabel"
+msgstr "Kode pemulihan"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.confirmSaved"
+msgstr "Saya sudah menyimpan kode pemulihan ini"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.continue"
+msgstr "Lanjutkan"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.copied"
+msgstr "Disalin"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.copy"
+msgstr "Salin kode"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.copyManual"
+msgstr "Akses papan klip tidak tersedia. Pilih dan salin kode di atas, atau unduh."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.download"
+msgstr "Unduh (.txt)"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.downloaded"
+msgstr "Diunduh (.txt)"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.downloadNote"
+msgstr "Kode pemulihan MangaVerse — simpan di tempat aman. Tidak ada orang lain yang dapat membaca pustaka, riwayat, atau pengaturan Anda."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.promise"
+msgstr "Tidak ada orang lain yang dapat membaca pustaka, riwayat, atau pengaturan Anda. Simpan kode pemulihan ini sekarang — kode hanya ditampilkan sekali dan tidak dapat dikirim lewat email."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.warningBody"
+msgstr "Jika Anda kehilangan semua perangkat yang terbuka dan kode pemulihan ini, data terenkripsi Anda tidak dapat dipulihkan dan akun akan dimulai dari kosong."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/RecoveryCodeGate.tsx
+msgid "account.recovery.warningTitle"
+msgstr "Simpan di tempat aman"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.renew.action"
+msgstr "Kode pemulihan baru"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.renew.generating"
+msgstr "Membuat kode…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+msgid "account.renew.title"
+msgstr "Kode pemulihan baru Anda"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.confirm"
+msgstr "Mulai dari awal"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.dialogBody"
+msgstr "Akun Anda akan dimulai kosong dengan kunci enkripsi baru. Jika perangkat ini memiliki pustaka lokal, pustaka tersebut akan diunggah dengan kunci baru. Salinan terenkripsi sebelumnya menunggu 7 hari sebelum dihapus permanen, dan perangkat lain yang terbuka dapat membatalkannya selama waktu tersebut."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.dialogTitle"
+msgstr "Mulai akun Anda dari awal?"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.newCodeTitle"
+msgstr "Simpan kode pemulihan baru Anda"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.prompt"
+msgstr "Kehilangan semua perangkat terbuka dan kode pemulihan Anda?"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.starting"
+msgstr "Memulai dari awal…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.tooManyWaiting"
+msgstr "Terlalu banyak salinan sebelumnya yang sedang menunggu dihapus. Tunggu beberapa hari sebelum memulai dari awal lagi."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/OpenAccountDataPanel.tsx
+msgid "account.startOver.trigger"
+msgstr "Mulai dari awal…"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/ActivityPage.tsx
 msgid "activity.back"
 msgstr "Pustaka"
@@ -15537,6 +15900,8 @@ msgid "sync.account"
 msgstr "Akun"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/OpenAccountDataPanel.tsx
 #: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
@@ -15554,9 +15919,19 @@ msgid "sync.cancel"
 msgstr "Batal"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.cleanupFailed"
+msgstr "Tidak dapat menyelesaikan keluar. Kunci sinkronisasi mungkin masih tersimpan di perangkat ini."
+
+#. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.delete"
 msgstr "Hapus data sinkronisasi…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "Penghapusan data sinkronisasi gagal diselesaikan. Kunci sinkronisasi mungkin masih ada di perangkat ini."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -15737,24 +16112,18 @@ msgstr "akun lain"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.destination"
-msgstr "Baris-baris ini akan ditambahkan ke {email}."
-
-msgid "sync.cleanupFailed"
-msgstr "Proses keluar gagal diselesaikan. Kunci sinkronisasi mungkin masih ada di perangkat ini."
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSettingsSection.tsx
-msgid "sync.deleteCleanupFailed"
-msgstr "Penghapusan data sinkronisasi gagal diselesaikan. Kunci sinkronisasi mungkin masih ada di perangkat ini."
-
 msgid "sync.preview.body"
-msgstr "Baris-baris ini akan ditambahkan ke {email}. Gambar halaman dan riwayat baca tetap di perangkat ini. Pemilik proyek dapat membaca apa yang disinkronkan."
+msgstr "Baris ini akan ditambahkan ke {email}. Gambar halaman dan riwayat bacaan tetap berada di perangkat ini. Pemilik proyek dapat membaca data yang disinkronkan."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
 msgid "sync.preview.connecting"
 msgstr "Menghubungkan…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "Baris-baris ini akan ditambahkan ke {email}."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx

@@ -119,3 +119,78 @@ export async function restoreSyncAfterGenerationStop(
 ) {
   return operations.restoreSyncAfterGenerationStop(db, config, now);
 }
+
+export async function readSyncKeyOverview(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now?: number,
+) {
+  return operations.readSyncKeyOverview(db, config, now);
+}
+
+export async function setUpSyncKey(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now?: number,
+) {
+  return operations.setUpSyncKey(db, config, now);
+}
+
+export async function openSyncKey(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  recoveryCode: string,
+  now?: number,
+) {
+  return operations.openSyncKey(db, config, recoveryCode, now);
+}
+
+export async function createSyncTransferCode(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now?: number,
+) {
+  return operations.createSyncTransferCode(db, config, now);
+}
+
+export async function revokeSyncTransferCode(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  slotId: string,
+  now?: number,
+) {
+  return operations.revokeSyncTransferCode(db, config, slotId, now);
+}
+
+export async function openSyncKeyWithTransferCode(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  transferCode: string,
+  now?: number,
+) {
+  return operations.openSyncKeyWithTransferCode(db, config, transferCode, now);
+}
+
+export async function startOverSyncKey(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now?: number,
+) {
+  return operations.startOverSyncKey(db, config, now);
+}
+
+export async function cancelSyncStartOver(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now?: number,
+) {
+  return operations.cancelSyncStartOver(db, config, now);
+}
+
+export async function changeSyncKey(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now?: number,
+) {
+  return operations.changeSyncKey(db, config, now);
+}

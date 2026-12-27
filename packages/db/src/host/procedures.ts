@@ -777,6 +777,15 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   signOutSync: z.tuple([z.strictObject({ previewId: z.uuid() }).optional()]),
   removeLocalSyncData: z.tuple([]),
   restoreSyncAfterGenerationStop: z.tuple([syncServiceConfig, count.optional()]),
+  readSyncKeyOverview: z.tuple([syncServiceConfig, count.optional()]),
+  setUpSyncKey: z.tuple([syncServiceConfig, count.optional()]),
+  openSyncKey: z.tuple([syncServiceConfig, text, count.optional()]),
+  createSyncTransferCode: z.tuple([syncServiceConfig, count.optional()]),
+  revokeSyncTransferCode: z.tuple([syncServiceConfig, z.uuid(), count.optional()]),
+  openSyncKeyWithTransferCode: z.tuple([syncServiceConfig, text, count.optional()]),
+  startOverSyncKey: z.tuple([syncServiceConfig, count.optional()]),
+  cancelSyncStartOver: z.tuple([syncServiceConfig, count.optional()]),
+  changeSyncKey: z.tuple([syncServiceConfig, count.optional()]),
 };
 
 /**

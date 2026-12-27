@@ -163,6 +163,23 @@ describe('SignInGate states', () => {
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 
+  it('a signed-in session that needs its encryption key renders Open your data with no passkey button', async () => {
+    mocks.loadSyncOverview.mockResolvedValue({
+      ...EMPTY_OVERVIEW,
+      signedIn: true,
+      keyNeeded: true,
+      accountId: 'account-1',
+      email: 'reader@example.test',
+    });
+    renderGate();
+
+    expect(await screen.findByRole('heading', { name: 'Open your data' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Another open device' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Recovery code' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /passkey/i })).toBeNull();
+    expect(screen.queryByText(/passkey/i)).toBeNull();
+  });
+
   it('focuses the email field only when the visitor opened the panel', async () => {
     renderGate({ autoFocusEmail: false });
     expect(await screen.findByLabelText('Email')).not.toHaveFocus();
