@@ -473,8 +473,13 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 
 ### 7.3.1. Store shops
 
-A source in the store is a shop front (`Shop`, `apps/web/app/features/store/components/shop`), drawn as
+A shop in the store is drawn as a shop front (`Shop`, `apps/web/app/features/store/components/shop`), as
 inline SVG from the source's own data. Never use hosted artwork, logos or HTML from the catalogue.
+User-facing UI copy across the app (navigation, Onboarding, Discover, Search, Library, Manga Detail,
+Migration, Settings, Store, empty states and toasts) refers to the catalog place as the **Store** and
+individual installed or cataloged sources as **Shop / Shops** — never technical terms like "provider"
+or inconsistent "source". Technical terms (`providerId`, `recipe`, `manifest`) stay limited to
+Developer mode, Diagnostics and internal code identifiers.
 
 - **Colour exception.** The building (walls, roof, awning, window, name board, language sign,
   scaffolding, workbench) takes the source's five catalogue colours (sky, glow, light, mid, ink), or a
@@ -635,9 +640,9 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
     280/340/380px art sizes as whole status pages, actions that lead outward; the first-run library
     offers Go to Discover (primary, compass glyph) and Restore a backup.
   - No search results: heading names the typed query ("No matches for “…”"), the reason checks
-    spelling or widens to every source when filtered, a "Did you mean" chip offers a near recent
-    search when one exists, Search all sources / Reset filters widens scope and Clear search is
-    the quiet second path (provider-scoped and filtered library emptiness keep their reset action).
+    spelling or widens to every shop when filtered, a "Did you mean" chip offers a near recent
+    search when one exists, Search all shops / Reset filters widens scope and Clear search is
+    the quiet second path (shop-scoped and filtered library emptiness keep their reset action).
   - Invite (`/invite`): chromeless (wordmark over a rule, no app shell or navigation) and centred in
     the height left, with the art and the words side by side on a wide window like any status page. A working link wears the content pet alone (`alone` scene, no burst or props),
     with one full-width button (400px at most) and its expiry below. A dead link wears the worried
@@ -779,7 +784,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
 
 ### 7.4.2. The floating picker
 
-- **`DockPicker`** is one choice of the whole page as a pill near the thumb; Discover's source switcher
+- **`DockPicker`** is one choice of the whole page as a pill near the thumb; Discover's shop switcher
   is the only one. 48px high, at least 170px wide, centred in the page column: 28px above the tab bar
   on a phone, 24px from the bottom from the tablet class. It is the page's last block, `sticky`, so
   the end of the page always has room for it and the last row is never under it.

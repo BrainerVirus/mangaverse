@@ -165,7 +165,7 @@ msgstr "Rückblick ausschalten"
 #. js-lingui-explicit-id
 #: app/routes/advanced.lazy.tsx
 msgid "advanced.description"
-msgstr "Werkzeuge zum Anpassen von Themes, Beheben von Problemen und Verschieben von Titeln zwischen Anbietern."
+msgstr "Werkzeuge zum Anpassen von Themes, zur Fehlerbehebung und zum Verschieben von Titeln zwischen Läden."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -200,7 +200,7 @@ msgstr "Klare Vorschau"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.confirm.description"
-msgstr "Dadurch werden Ihre aktuelle Bibliothek, Kategorien und Kategorielinks, Kapitelfortschritt, Leseverlauf, Migrationsverlauf, installierte Anbieterdatensätze und durch Backups abgedeckte Einstellungen ersetzt. Ältere Backups, die die neueren Abschnitte nicht enthalten, behalten ihre lokalen Datensätze. Diese Aktion kann nicht automatisch rückgängig gemacht werden."
+msgstr "Dadurch werden deine aktuelle Bibliothek, Kategorien und Kategoriezuordnungen, Kapitelfortschritt, Leseverlauf, Migrationsverlauf, installierte Ladeneinträge und im Backup enthaltene Einstellungen ersetzt. Ältere Backups ohne die neueren Bereiche behalten ihre lokalen Einträge. Diese Aktion kann nicht automatisch rückgängig gemacht werden."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -275,7 +275,7 @@ msgstr "Gespeicherte Ansichten"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.description"
-msgstr "Exportieren Sie Ihre Bibliothek, Kategorien, Lesefortschritt, Anbieter und Einstellungen in eine lokale Datei. Importieren Sie ein Backup, um die aktuellen lokalen Daten zu ersetzen."
+msgstr "Exportiere deine Bibliothek, Kategorien, deinen Lesefortschritt, deine Läden und deine Einstellungen in eine lokale Datei. Importiere ein Backup, um aktuelle lokale Daten zu ersetzen."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -315,7 +315,7 @@ msgstr "Backup erstellen…"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.export.description"
-msgstr "Laden Sie einen JSON-Snapshot von Bibliothekseinträgen, Kategorien, Kapitelfortschritt, Leseverlauf, Migrationsverlauf, Manga-Identitäten, installierten Anbietern und Einstellungen herunter."
+msgstr "Lade einen JSON-Schnappschuss deiner Bibliothekseinträge, Kategorien, deines Kapitelfortschritts, Leseverlaufs, Migrationsverlaufs, deiner Manga-Identitäten, installierten Läden und Einstellungen herunter."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -365,7 +365,7 @@ msgstr "Kategorien und Links"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.included.providers"
-msgstr "Anbieter und Einstellungen"
+msgstr "Läden und Einstellungen"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -681,7 +681,7 @@ msgstr "{0, plural, one {# Notiz} other {# Notizen}}"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.providers"
-msgstr "Anbieter"
+msgstr "Läden"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -929,7 +929,7 @@ msgstr "Noch keine gelesenen Kapitel."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.emptySource"
-msgstr "Noch keine Kapitel aus dieser Quelle."
+msgstr "Noch keine Kapitel aus diesem Laden."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -983,12 +983,12 @@ msgstr "Nur für diesen Titel. Deine allgemeine Einstellung bleibt gleich."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.language.empty"
-msgstr "Diese Quelle hat keine Kapitel in dieser Sprache. Wähle oben eine andere."
+msgstr "Dieser Laden hat keine Kapitel in dieser Sprache. Wähle oben eine andere."
 
 #. js-lingui-explicit-id
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.fromSource"
-msgstr "Von der Quelle laden"
+msgstr "Aus dem Laden laden"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
@@ -1051,19 +1051,19 @@ msgstr "Weitere Aktionen für Kapitel {0}"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.changeLanguages"
-msgstr "Ändern Sie die Inhaltssprachen in den App-Einstellungen oder den Einstellungen dieser Quelle, um Kapitel anzuzeigen."
+msgstr "Ändere die Inhaltssprachen in den App-Einstellungen oder in den Einstellungen dieses Ladens, um Kapitel zu sehen."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.noDeclaredLanguages"
-msgstr "Diese Quelle deklariert keine Inhaltssprachen."
+msgstr "Dieser Laden gibt keine Inhaltssprachen an."
 
 #. Content language codes offered by the source.
 #. js-lingui-explicit-id
 #. placeholder {0}: choices.join(', ')
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.sourceOffers"
-msgstr "Diese Quelle bietet: {0}."
+msgstr "Dieser Laden bietet: {0}."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1525,7 +1525,7 @@ msgstr "Keine Ergebnisse entsprechen dem Sprachfilter"
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.installWarn"
-msgstr "Sie können diese Quelle weiterhin installieren. Ändern Sie die Inhaltssprachen der App oder legen Sie eine Anbieterüberschreibung fest, um sie zu verwenden."
+msgstr "Du kannst diesen Laden trotzdem installieren. Ändere die Inhaltssprachen der App oder lege eine Ausnahme für diesen Laden fest, um ihn zu nutzen."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.label
@@ -1536,22 +1536,22 @@ msgstr "{0} bietet: {languages}."
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.offers"
-msgstr "Diese Quelle bietet: {languages}."
+msgstr "Dieser Laden bietet: {languages}."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.onboardingWarn"
-msgstr "Sie können mit der Einrichtung fortfahren. Ändern Sie die Inhaltssprachen später oder legen Sie eine Anbieterüberschreibung fest."
+msgstr "Du kannst die Einrichtung fortsetzen. Ändere die Inhaltssprachen später oder lege eine Ausnahme pro Laden fest."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.providerSave"
-msgstr "Ihre anderen Einstellungen können weiterhin gespeichert werden. Anfragen für diese Quelle werden übersprungen, bis eine ihrer Sprachen ausgewählt wird."
+msgstr "Deine anderen Einstellungen können trotzdem gespeichert werden. Anfragen an diesen Laden werden übersprungen, bis eine seiner Sprachen ausgewählt ist."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.searchSelection"
-msgstr "Bei dieser Suche werden Quellen übersprungen, deren deklarierte Sprachen nicht mit Ihren Inhaltssprachen übereinstimmen. Ändern Sie die Inhaltssprachen in den Einstellungen, um eine ihrer Sprachen einzuschließen."
+msgstr "Diese Suche überspringt Läden, deren angegebene Sprachen nicht zu deinen Inhaltssprachen passen. Ändere die Inhaltssprachen in den Einstellungen, um eine ihrer Sprachen einzuschließen."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
@@ -1628,7 +1628,7 @@ msgstr "Die Titelbild-URL muss mit http:// oder https:// beginnen."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 msgid "detail.cover.reset"
-msgstr "Zurücksetzen auf Anbieterschutz"
+msgstr "Auf Laden-Cover zurücksetzen"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaCustomCoverDialog.tsx
@@ -1751,7 +1751,7 @@ msgstr "Weitere Titel"
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
-msgstr "Quelle"
+msgstr "Laden"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1822,7 +1822,7 @@ msgstr "Migrieren"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.providerSettings"
-msgstr "Anbietereinstellungen"
+msgstr "Ladeneinstellungen"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1873,12 +1873,12 @@ msgstr "Benutzerdefiniertes Cover oder Metadaten"
 #. placeholder {1}: mappingLabel(preview.resultPreferredMappingId)
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.defaultAndChapterSource"
-msgstr "Standardquelle: {0} · Kapitelquelle: {1}"
+msgstr "Standardladen: {0} · Kapitelladen: {1}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.description"
-msgstr "Überprüfen Sie beide Titel, bevor Sie sie zusammenführen. Der beibehaltene Titel erhält alle Anbieterquellen, Kapitel, Lesefortschrittszeilen und Bibliotheksdetails. Es ändert sich nichts, bis Sie es bestätigen."
+msgstr "Prüfe beide Titel vor dem Zusammenführen. Der behaltene Titel erhält jede Ladenverknüpfung, jedes Kapitel, jeden Lesefortschritt und alle Bibliotheksdetails. Nichts ändert sich, bis du bestätigst."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: preview.duplicateChapterCount
@@ -1895,7 +1895,7 @@ msgstr "Duplikat entfernt"
 #. placeholder {0}: preview.duplicateMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.duplicateSources"
-msgstr "{0, plural, one {# doppelte Quelle} other {# doppelte Quellen}}"
+msgstr "{0, plural, one {# doppelter Laden} other {# doppelte Läden}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -1945,7 +1945,7 @@ msgstr "Zieht ein"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.noDuplicates"
-msgstr "Anbieterquellen und Kapitel werden ohne Duplikate zusammengefasst."
+msgstr "Läden und Kapitel werden ohne Duplikate zusammengeführt."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -1965,7 +1965,7 @@ msgstr "Die Zusammenführungsvorschau konnte nicht erstellt werden."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.providerSources"
-msgstr "Anbieterquellen"
+msgstr "Läden"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: side.readChapterCount
@@ -1982,7 +1982,7 @@ msgstr "Gespeicherte Position"
 #. placeholder {0}: side.mappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.sourceCount"
-msgstr "{0, plural, one {# Quelle} other {# Quellen}}"
+msgstr "{0, plural, one {# Laden} other {# Läden}}"
 
 #. Provider source identifier shown after the label.
 #. Provider source identifier shown after the label.
@@ -2016,7 +2016,7 @@ msgstr "Warnungen zusammenführen"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.migrationUnavailable"
-msgstr "Für diesen Titel gibt es keine Anbieterzuordnung, von der migriert werden kann."
+msgstr "Dieser Titel ist mit keinem Laden verknüpft, von dem migriert werden kann."
 
 #. More actions button accessible name; title follows.
 #. js-lingui-explicit-id
@@ -2032,13 +2032,13 @@ msgstr "Nicht gestartet"
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.providerRequestFailed"
-msgstr "Die Anbieteranfrage ist fehlgeschlagen."
+msgstr "Die Ladenanfrage ist fehlgeschlagen."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 #: app/features/library/components/MangaProviderSwitcher.tsx
 msgid "detail.providers.chapterSource"
-msgstr "Kapitelquelle"
+msgstr "Kapitelladen"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2049,7 +2049,7 @@ msgstr "Standard"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
 msgid "detail.providers.empty"
-msgstr "Diesem Titel ist keine Anbieterquelle beigefügt."
+msgstr "Diesem Titel ist kein Laden zugeordnet."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
@@ -2070,7 +2070,7 @@ msgstr "Geteilter Titel"
 #: app/features/library/components/MangaProviderSwitcher.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "detail.providers.title"
-msgstr "Anbieter"
+msgstr "Läden"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
@@ -2123,7 +2123,7 @@ msgstr "Empfehlungen"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
 msgid "detail.related.recommendationsEmpty"
-msgstr "Keine Empfehlungen von diesem Anbieter."
+msgstr "Keine Empfehlungen aus diesem Laden."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
@@ -2138,7 +2138,7 @@ msgstr "Verwandte Titel"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
 msgid "detail.related.relatedTitlesEmpty"
-msgstr "Keine verwandten Titel von diesem Anbieter."
+msgstr "Keine ähnlichen Titel aus diesem Laden."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
@@ -2171,12 +2171,12 @@ msgstr "{title} teilen"
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.sourceLoadError"
-msgstr "Dieser Titel konnte nicht aus seiner Quelle geladen werden. Versuchen Sie es erneut."
+msgstr "Dieser Titel konnte nicht aus seinem Laden geladen werden. Versuche es erneut."
 
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.sourceUpdateError"
-msgstr "Die Quelle konnte nicht aktualisiert werden."
+msgstr "Der Laden konnte nicht aktualisiert werden."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2228,7 +2228,7 @@ msgstr "Verwandte"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.tab.sources"
-msgstr "Quellen"
+msgstr "Läden"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2255,22 +2255,22 @@ msgstr "{chapterCount} und {readStateCount} bewegen sich."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.confirm"
-msgstr "Geteilte Quelle"
+msgstr "Laden trennen"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.description"
-msgstr "Die ausgewählte Quelle, ihre Kapitel und ihr Lesefortschritt werden in einen neuen lokalen Titel verschoben. Der Originaltitel behält seinen Bibliothekseintrag und alles andere."
+msgstr "Der ausgewählte Laden, seine Kapitel und deren Lesefortschritt werden in einen neuen lokalen Titel verschoben. Der ursprüngliche Titel behält seinen Bibliothekseintrag und alles andere."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.error"
-msgstr "Die Anbieterquelle konnte nicht aufgeteilt werden."
+msgstr "Der Laden konnte nicht getrennt werden."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/use-unmerge-request.ts
 msgid "detail.unmerge.missing"
-msgstr "Diese Anbieterquelle existiert nicht mehr."
+msgstr "Diese Ladenverknüpfung existiert nicht mehr."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2292,7 +2292,7 @@ msgstr "{0, plural, one {# Lesestatus} other {# Lesezustände}}"
 #. placeholder {0}: preview.remainingMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.remainingSources"
-msgstr "{0, plural, one {# Quelle bleibt bei diesem Titel.} other {# Quellen bleiben bei diesem Titel.}}"
+msgstr "{0, plural, one {# Laden bleibt bei diesem Titel.} other {# Läden bleiben bei diesem Titel.}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2302,7 +2302,7 @@ msgstr "Aufteilen…"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.title"
-msgstr "Anbieterquelle in einen neuen Titel aufteilen?"
+msgstr "Laden in einen neuen Titel trennen?"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/use-unmerge-request.ts
@@ -2863,12 +2863,12 @@ msgstr "Zur Bibliothek hinzufügen"
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.allProviders"
-msgstr "Alle Anbieter"
+msgstr "Alle Läden"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.allSectionsFailed"
-msgstr "Jeder Abschnitt dieses Anbieters konnte nicht geladen werden. Versuchen Sie es erneut."
+msgstr "Alle Bereiche dieses Ladens konnten nicht geladen werden. Versuche es erneut."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2896,7 +2896,7 @@ msgstr "Konnte nicht kopiert werden"
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.description"
-msgstr "Durchsuchen Sie Trends, Beliebtheit, Neueste und mehr von Ihren aktivierten Anbietern."
+msgstr "Entdecke Trends, Beliebtes, Neuheiten und mehr aus deinen aktivierten Läden."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2973,12 +2973,12 @@ msgstr "Aktuell"
 #. placeholder {0}: option.label
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.homeSource.isHome"
-msgstr "{0} ist deine Hauptquelle"
+msgstr "{0} ist dein Startladen"
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
 msgid "discover.homeSource.promptDescription"
-msgstr "Wähle aus, welche Quelle Entdecken zuerst öffnet. Du kannst das jederzeit über die Quellen-Schaltfläche in Entdecken ändern."
+msgstr "Wähle, welchen Laden Entdecken zuerst öffnet. Du kannst ihn jederzeit über die Laden-Schaltfläche in Entdecken ändern."
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
@@ -2990,7 +2990,7 @@ msgstr "Welche Quelle ist dein Zuhause?"
 #. placeholder {0}: option.label
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.homeSource.setHome"
-msgstr "{0} als Hauptquelle festlegen"
+msgstr "{0} als Startladen festlegen"
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
@@ -3054,7 +3054,7 @@ msgstr "{summary} · Netzwerk: {networkCause}"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.noSource"
-msgstr "Keine passende Quelle"
+msgstr "Kein Laden passt"
 
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
@@ -3117,7 +3117,7 @@ msgstr "Laden weiterer Titel erneut versuchen"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.searchSource"
-msgstr "Quelle suchen…"
+msgstr "Läden durchsuchen…"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverShapedSections.tsx
@@ -3188,7 +3188,7 @@ msgstr "Alle anzeigen"
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.sessionExpired.body"
-msgstr "Melden Sie sich erneut an, um weiterhin Anbietertitel zu durchsuchen."
+msgstr "Melde dich erneut an, um weiter Titel aus Läden zu durchstöbern."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
@@ -3214,17 +3214,17 @@ msgstr "Titel {number} von {total} anzeigen"
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.body"
-msgstr "Anbietertitel benötigen ein Konto. Ihre Bibliothek bleibt auf diesem Gerät."
+msgstr "Für Titel aus Läden ist ein Konto erforderlich. Deine Bibliothek bleibt auf diesem Gerät."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.region"
-msgstr "Anmeldung beim Anbieter"
+msgstr "Laden-Anmeldung"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.title"
-msgstr "Melden Sie sich an, um nach Anbietern zu suchen"
+msgstr "Anmelden, um Läden zu durchstöbern"
 
 #. Names the floating button that switches the source Discover shows.
 #. Names the floating button that switches the source Discover shows.
@@ -3232,7 +3232,7 @@ msgstr "Melden Sie sich an, um nach Anbietern zu suchen"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.source"
-msgstr "Quelle"
+msgstr "Laden"
 
 #. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
@@ -3320,7 +3320,7 @@ msgstr "DNS hat sich während des Tests geändert. Ihre aktuelle Einstellung wur
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.checking"
-msgstr "Überprüfen des Quell-Hostnamens mit Cloudflare…"
+msgstr "Laden-Hostname wird mit Cloudflare geprüft…"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
@@ -3335,7 +3335,7 @@ msgstr "Cloudflare erhält diese Suche. Wenn dies erfolgreich ist, verwendet die
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.saved"
-msgstr "Der mit Cloudflare aufgelöste Quell-Hostname. Cloudflare DNS wurde gespeichert."
+msgstr "Der Laden-Hostname wurde mit Cloudflare aufgelöst. Cloudflare DNS wurde gespeichert."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
@@ -3345,7 +3345,7 @@ msgstr "Probieren Sie Cloudflare DNS aus"
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.unresolved"
-msgstr "Cloudflare konnte die Quelle nicht auflösen. Ihre vorherige DNS-Einstellung wurde beibehalten."
+msgstr "Cloudflare konnte den Laden nicht auflösen. Deine bisherige DNS-Einstellung wurde beibehalten."
 
 #. js-lingui-explicit-id
 #: app/features/downloads/download-engine.ts
@@ -3361,7 +3361,7 @@ msgstr "Speicher verwalten"
 #. js-lingui-explicit-id
 #: app/features/downloads/download-engine.ts
 msgid "downloads.noProvider"
-msgstr "Für dieses Kapitel gibt es keinen Anbieter, von dem es heruntergeladen werden kann."
+msgstr "Dieses Kapitel hat keinen Laden, aus dem es heruntergeladen werden kann."
 
 #. js-lingui-explicit-id
 #: app/components/DownloadSelectionNotice.tsx
@@ -3417,12 +3417,12 @@ msgstr "Ihr Platz im Kapitel ist aktuell."
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.badges.providerUnavailable"
-msgstr "Anbieter nicht verfügbar"
+msgstr "Laden nicht verfügbar"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.badges.providerUnavailableDescription"
-msgstr "Versuchen Sie es erneut, wenn die Quelle erreichbar ist."
+msgstr "Versuche es erneut, wenn der Laden wieder erreichbar ist."
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
@@ -3814,12 +3814,12 @@ msgstr "Öffnen Sie Ihre Bibliothek"
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.blocked"
-msgstr "Dieses Netzwerk blockiert die Quelle."
+msgstr "Dieses Netzwerk blockiert den Laden."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.dns"
-msgstr "Die Quelle kann nicht erreicht werden. Ihr Netzwerk oder DNS blockiert es möglicherweise."
+msgstr "Der Laden ist nicht erreichbar. Dein Netzwerk oder DNS blockiert ihn möglicherweise."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -3829,12 +3829,12 @@ msgstr "Die Verbindung wurde abgelehnt oder unterbrochen."
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.server"
-msgstr "Die Quelle hatte ein Problem."
+msgstr "Der Laden hat ein Problem."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.timeout"
-msgstr "Es dauerte zu lange, bis die Quelle antwortete."
+msgstr "Der Laden hat zu lange nicht geantwortet."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -3865,12 +3865,12 @@ msgstr "Die lokale Bibliothek wurde neu gestartet, sodass diese Änderung mögli
 #: app/features/search/components/SearchPage.tsx
 #: app/lib/failure-copy.ts
 msgid "error.kind.providerUnavailable"
-msgstr "Die Quelle antwortet nicht. Versuchen Sie es gleich noch einmal."
+msgstr "Der Laden antwortet nicht. Versuche es gleich noch einmal."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.kind.rateLimited"
-msgstr "Die Quelle schränkt Anfragen ein. Warten Sie einen Moment und versuchen Sie es erneut."
+msgstr "Der Laden begrenzt Anfragen. Warte einen Moment und versuche es erneut."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -3904,7 +3904,7 @@ msgstr "Du bist offline"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.rateLimited"
-msgstr "Die Quelle sind Anfragen zur Ratenbegrenzung"
+msgstr "der Laden begrenzt Anfragen"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -3916,13 +3916,13 @@ msgstr "Die Verbindung wurde abgelehnt"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.server"
-msgstr "Die Quelle hat einen Fehler zurückgegeben"
+msgstr "der Laden hat einen Fehler zurückgegeben"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.timeout"
-msgstr "Zeitüberschreitung bei der Quelle"
+msgstr "der Laden hat nicht rechtzeitig geantwortet"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -3934,7 +3934,7 @@ msgstr "Die sichere Verbindung ist fehlgeschlagen"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.unknown"
-msgstr "Die Quelle antwortete nicht"
+msgstr "der Laden hat nicht geantwortet"
 
 #. Gateway per-account allowance; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -3962,7 +3962,7 @@ msgstr "Das gemeinsame Gateway hat gerade sein Limit erreicht. Warte einen Momen
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.rateLimit.source"
-msgstr "Der Ursprung begrenzt die Anfragen. Versuche es in {seconds} s erneut."
+msgstr "Der Laden begrenzt Anfragen. Versuche es in {seconds}s erneut."
 
 #. Upstream MangaDex rate limit/park; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -4703,32 +4703,32 @@ msgstr "Das Update wurde geändert oder nicht überprüft. Suchen Sie erneut nac
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityDescription"
-msgstr "Auf diesem Gerät gespeicherte Anbietervorgänge, Ausfälle und Gesundheitsprüfungen."
+msgstr "Laden-Aktionen, Fehler und Funktionsprüfungen, die auf diesem Gerät gespeichert sind."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.all"
-msgstr "Für diesen Anbieter wurden keine Aktivitäten aufgezeichnet."
+msgstr "Keine Aktivität für diesen Laden aufgezeichnet."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.error"
-msgstr "Für diesen Anbieter wurden keine Fehler registriert."
+msgstr "Keine Fehler für diesen Laden aufgezeichnet."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.info"
-msgstr "Für diesen Anbieter sind keine Informationen erfasst."
+msgstr "Keine Infos für diesen Laden aufgezeichnet."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.warn"
-msgstr "Für diesen Anbieter wurden keine Warnungen erfasst."
+msgstr "Keine Warnungen für diesen Laden aufgezeichnet."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEntries"
-msgstr "Einträge zur Anbieteraktivität"
+msgstr "Laden-Aktivitätseinträge"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4743,17 +4743,17 @@ msgstr "Aktuelle Aktivität"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesCount"
-msgstr "{count, plural, one {# Bibliothekstitel verwendet diesen Anbieter} other {# Bibliothekstitel verwenden diesen Anbieter}}"
+msgstr "{count, plural, one {# Bibliothekstitel nutzt diesen Laden} other {# Bibliothekstitel nutzen diesen Laden}}"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesDescription"
-msgstr "Bibliothekstitel, die diesen Anbieter verwenden. Wähle eine andere Quelle, um einen Titel zu einem anderen Anbieter zu verschieben."
+msgstr "Bibliothekstitel, die diesen Laden nutzen. Wähle einen anderen Laden, um einen Titel umzustellen."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesEmpty"
-msgstr "Kein Bibliothekstitel verwendet diesen Anbieter."
+msgstr "Kein Bibliothekstitel nutzt diesen Laden."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4789,7 +4789,7 @@ msgstr "Zurück zum Store"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.capabilitiesDescription"
-msgstr "Von diesem Anbieter bereitgestellte Funktionen."
+msgstr "Funktionen, die dieser Laden bietet."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4889,7 +4889,7 @@ msgstr "Warnungen"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.healthCheckDescription"
-msgstr "Führt statische Prüfungen der Installation, der Laufzeitbindung und der deklarierten Funktionen durch. Die optionale Netzwerkprüfung führt die Suche des Anbieters einmal durch und ist standardmäßig deaktiviert."
+msgstr "Führt statische Prüfungen für Installation, Laufzeitbindung und deklarierte Funktionen aus. Die optionale Netzwerkprüfung führt einmal die Suche des Ladens aus und ist standardmäßig aus."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4909,7 +4909,7 @@ msgstr "Gesundheitscheck"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.includeNetworkCheck"
-msgstr "Netzwerkprüfung einbeziehen (Anbietersuche durchführen)"
+msgstr "Netzwerkprüfung einbeziehen (führt Ladensuche aus)"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4924,12 +4924,12 @@ msgstr "Letzte Überprüfung: {formattedDate}"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.loadErrorMessage"
-msgstr "Die Anbieterdetails konnten nicht geladen werden. Versuchen Sie es gleich noch einmal."
+msgstr "Ladendetails konnten nicht geladen werden. Versuche es gleich noch einmal."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.loadErrorTitle"
-msgstr "Der Anbieter konnte nicht geladen werden"
+msgstr "Laden konnte nicht geladen werden"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4959,7 +4959,7 @@ msgstr "Es wurde noch kein Gesundheitscheck durchgeführt."
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.noManifestUrl"
-msgstr "Für diesen Anbieter ist keine Manifest-URL erfasst, daher können Aktualisierungen nicht überprüft werden."
+msgstr "Für diesen Laden ist keine Update-Quelle hinterlegt, daher können keine Updates geprüft werden."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4984,17 +4984,17 @@ msgstr "Übersicht"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.permissionsDescription"
-msgstr "Vom Anbieter angeforderter Netzwerk- und Speicherzugriff."
+msgstr "Netzwerk- und Speicherzugriff, den dieser Laden anfordert."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.providerDetails"
-msgstr "Angaben zum Anbieter"
+msgstr "Ladendetails"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.providerWarningsTitle"
-msgstr "Warnungen des Anbieters"
+msgstr "Ladenwarnungen"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5034,12 +5034,12 @@ msgstr "Deinstallieren"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallBody"
-msgstr "Dadurch werden der Anbietereintrag und seine gespeicherten Einstellungen von diesem Gerät entfernt. Ihre Bibliothek, Manga-Einträge und Ihr Lesefortschritt bleiben erhalten. Sie können den Anbieter über seine Manifest-URL erneut installieren."
+msgstr "Dies entfernt den Laden und seine gespeicherten Einstellungen von diesem Gerät. Deine Bibliothek, deine Manga-Einträge und dein Lesefortschritt bleiben erhalten. Du kannst den Laden jederzeit erneut im Store installieren."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallBuiltInBody"
-msgstr "Dadurch werden der Anbietereintrag und seine gespeicherten Einstellungen von diesem Gerät entfernt. Ihre Bibliothek, Manga-Einträge und Ihr Lesefortschritt bleiben erhalten. Da dieser Anbieter integriert ist, wird er nach einem Neustart oder App-Update nicht erneut installiert und durch eine Backup-Wiederherstellung nicht wiederhergestellt. Nur das Löschen der lokalen Daten der App stellt sie wieder her."
+msgstr "Dies entfernt den Laden und seine gespeicherten Einstellungen von diesem Gerät. Deine Bibliothek, deine Manga-Einträge und dein Lesefortschritt bleiben erhalten. Da dieser Laden integriert ist, wird er nach einem Neustart oder App-Update nicht wieder installiert, und auch eine Backup-Wiederherstellung bringt ihn nicht zurück. Nur das Löschen der lokalen App-Daten stellt ihn wieder her."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5049,7 +5049,7 @@ msgstr "Deinstallation…"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallProvider"
-msgstr "Anbieter deinstallieren"
+msgstr "Laden deinstallieren"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5119,7 +5119,7 @@ msgstr "Die Aktualisierungsprüfung ist fehlgeschlagen"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateConfirmBody"
-msgstr "Das Anbietermanifest wird durch das validierte Remotemanifest ersetzt. Der aktivierte Status und die gespeicherten Einstellungen bleiben unverändert."
+msgstr "Der Laden wird auf die geprüfte Version aktualisiert. Aktivierungsstatus und gespeicherte Einstellungen bleiben erhalten."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5129,7 +5129,7 @@ msgstr "{providerName} auf v{version} aktualisieren?"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateProvider"
-msgstr "Update-Anbieter"
+msgstr "Laden aktualisieren"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5192,7 +5192,7 @@ msgstr "Das Dokument konnte nicht geladen werden."
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.error.removeProvider"
-msgstr "Der Anbieter konnte nicht entfernt werden."
+msgstr "Der Laden konnte nicht entfernt werden."
 
 #. js-lingui-explicit-id
 #: app/routes/extensions.lazy.tsx
@@ -5207,7 +5207,7 @@ msgstr "Das Rezept konnte nicht überprüft werden."
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.error.saveSettings"
-msgstr "Die Anbietereinstellungen konnten nicht gespeichert werden."
+msgstr "Ladeneinstellungen konnten nicht gespeichert werden."
 
 #. js-lingui-explicit-id
 #: app/lib/use-manual-publisher-key.ts
@@ -5218,7 +5218,7 @@ msgstr "Der Herausgeberschlüssel konnte nicht vertrauenswürdig sein."
 #: app/routes/extensions.$providerId.lazy.tsx
 #: app/routes/extensions.lazy.tsx
 msgid "extensions.error.updateProvider"
-msgstr "Der Anbieter konnte nicht aktualisiert werden."
+msgstr "Der Laden konnte nicht aktualisiert werden."
 
 #. js-lingui-explicit-id
 #: app/lib/use-manual-publisher-key.ts
@@ -5840,12 +5840,12 @@ msgstr "Keine Sprachen deklariert"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.providerCount.one"
-msgstr "1 installierter Anbieter"
+msgstr "1 installierter Laden"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.providerCount.other"
-msgstr "{count} installierte Anbieter"
+msgstr "{count} installierte Läden"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6350,7 +6350,7 @@ msgstr "Erlauben Sie nicht jugendfreie Inhalte"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.allowMatureContentDescription"
-msgstr "Fordern Sie die Erwachsenenbewertungen des Anbieters an, wenn die App auch explizite Inhalte zulässt."
+msgstr "Altersfreigaben des Ladens für Erwachsene anfordern, wenn die App auch explizite Inhalte erlaubt."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6360,12 +6360,12 @@ msgstr "Authentifizierung"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.authenticationPlaceholder"
-msgstr "Die Anmeldung beim Anbieter ist in diesem Build nicht verfügbar. Dieser Platzhalter wird für den jeweiligen Fall gespeichert."
+msgstr "Laden-Anmeldung ist in dieser Version nicht verfügbar. Dieser Platzhalter wird für später gespeichert."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.authenticationSession"
-msgstr "Der Anbieter meldet eine aktive Sitzung auf diesem Gerät."
+msgstr "Dieser Laden meldet eine aktive Sitzung auf diesem Gerät."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6375,7 +6375,7 @@ msgstr "Inhaltssprachen"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.contentLanguagesDescription"
-msgstr "Die Vererbung folgt der App-Einstellung. Eine Liste fordert nur diese Übersetzungen an; all akzeptiert jede vom Anbieter veröffentlichte Übersetzung."
+msgstr "Übernehmen folgt der App-Einstellung. Eine Liste fordert nur diese Übersetzungen an; Alle akzeptiert jede Übersetzung, die der Laden anbietet."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6400,7 +6400,7 @@ msgstr "Ausgeschlossene Tags"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.excludedTagsDescription"
-msgstr "Durch Kommas getrennte Tag-IDs, die aus den Ergebnissen dieses Anbieters ausgeblendet werden sollen."
+msgstr "Durch Kommas getrennte Tag-IDs, die in den Ergebnissen dieses Ladens ausgeblendet werden."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6415,7 +6415,7 @@ msgstr "Enthaltene Tags"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.includedTagsDescription"
-msgstr "Durch Kommas getrennte Tag-IDs, die der Anbieter versteht. „Empty“ schließt alle Tags ein."
+msgstr "Durch Kommas getrennte Tag-IDs, die der Laden versteht. Leer schließt alle Tags ein."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6430,12 +6430,12 @@ msgstr "Einstellungen nicht gespeichert"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.providerDefault"
-msgstr "Anbietervorgabe"
+msgstr "Ladenstandard"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.providerOptions"
-msgstr "Anbieteroptionen"
+msgstr "Ladenoptionen"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6445,12 +6445,12 @@ msgstr "Überschreibung des Ratenlimits (Anfragen pro Minute)"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.rateLimitDescription"
-msgstr "Zulässige Anfragen pro Minute. Empty verwendet die Standardeinstellung des Anbieters."
+msgstr "Erlaubte Anfragen pro Minute. Leer nutzt den Ladenstandard."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.rateLimitDescriptionWithDefault"
-msgstr "Zulässige Anfragen pro Minute. Empty verwendet den Anbieterstandard {requestsPerMinute}."
+msgstr "Erlaubte Anfragen pro Minute. Leer nutzt den Ladenstandard von {requestsPerMinute}."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6475,7 +6475,7 @@ msgstr "Suggestiv"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.ratingsDescription"
-msgstr "Lassen Sie jede Bewertung deaktiviert, um die Standardeinstellung des Anbieters zu verwenden. Wenn Sie NSFW in den App-Einstellungen deaktivieren, werden die Ergebnisse immer noch auf „sicher“ und „anzüglich“ beschränkt."
+msgstr "Lasse alle Einstufungen aus, um den Ladenstandard zu nutzen. Wenn NSFW in den App-Einstellungen deaktiviert ist, bleiben die Ergebnisse auf sicher und anzüglich begrenzt."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6485,7 +6485,7 @@ msgstr "Region/Gebietsschema"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.regionLocaleDescription"
-msgstr "Bevorzugte Region für den Katalog dieses Anbieters."
+msgstr "Bevorzugte Region für den Katalog dieses Ladens."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6505,12 +6505,12 @@ msgstr "Einstellungen speichern"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.sectionDescription"
-msgstr "Es werden nur die von diesem Anbieter deklarierten Einstellungen angezeigt; Die gespeicherten Werte gelten für die nächste Provider-Anfrage."
+msgstr "Nur Einstellungen, die dieser Laden unterstützt, werden angezeigt; gespeicherte Werte gelten ab der nächsten Ladenanfrage."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.sectionTitle"
-msgstr "Anbietereinstellungen"
+msgstr "Ladeneinstellungen"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6520,7 +6520,7 @@ msgstr "Ausgewählte Sprachen"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.selectedLanguagesDescription"
-msgstr "Durch Kommas getrennte Sprachcodes für die Kapitel und Übersetzungen dieses Anbieters."
+msgstr "Durch Kommas getrennte Sprachcodes für Kapitel und Übersetzungen dieses Ladens."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6580,7 +6580,7 @@ msgstr "Deaktiviert"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.disableProvider"
-msgstr "Anbieter deaktivieren"
+msgstr "Laden deaktivieren"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6590,7 +6590,7 @@ msgstr "Aktiviert"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.enableProvider"
-msgstr "Anbieter aktivieren"
+msgstr "Laden aktivieren"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6615,7 +6615,7 @@ msgstr "Unbekannt"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.installedProviders"
-msgstr "Installierte Anbieter"
+msgstr "Installierte Läden"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6715,12 +6715,12 @@ msgstr "Quelle ansehen"
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.trust.declineFailed"
-msgstr "Ihre Auswahl für diesen Anbieter konnte nicht gespeichert werden."
+msgstr "Deine Auswahl für diesen Laden konnte nicht gespeichert werden."
 
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.trust.holdFailed"
-msgstr "Dieser Anbieter konnte nicht in die Warteschleife gelegt werden."
+msgstr "Dieser Laden konnte nicht pausiert werden."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6745,27 +6745,27 @@ msgstr "Widerrufen"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldBody.keep"
-msgstr "Sie legen es in die Warteschleife, sodass neue Anbieteranrufe abgelehnt werden, bis Sie es behalten. Wenn Sie dem Herausgeberschlüssel später vertrauen, wird die Sperre nicht aufgehoben. Bereits auf diesem Gerät gespeicherte Kapitel bleiben lesbar."
+msgstr "Du hast ihn zurückgestellt, daher werden neue Ladenanfragen abgelehnt, bis du ihn behältst. Späteres Vertrauen in seinen Herausgeberschlüssel hebt die Rückstellung nicht auf. Bereits auf diesem Gerät gespeicherte Kapitel bleiben lesbar."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldBody.reinstall"
-msgstr "Sie legen es in die Warteschleife, sodass neue Anbieteranrufe abgelehnt werden, bis Sie es behalten oder von einer signierten Quelle neu installieren. Wenn Sie dem Herausgeberschlüssel später vertrauen, wird die Sperre nicht aufgehoben. Bereits auf diesem Gerät gespeicherte Kapitel bleiben lesbar."
+msgstr "Du hast ihn zurückgestellt, daher werden neue Ladenanfragen abgelehnt, bis du ihn behältst oder aus einer signierten Quelle neu installierst. Späteres Vertrauen in seinen Herausgeberschlüssel hebt die Rückstellung nicht auf. Bereits auf diesem Gerät gespeicherte Kapitel bleiben lesbar."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldTitle"
-msgstr "Anbieter in der Warteschleife"
+msgstr "Laden zurückgestellt"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.holdDialogBody.keep"
-msgstr "Es bleibt installiert und seine gespeicherten Kapitel bleiben lesbar, es werden jedoch keine neuen Anbieteraufrufe getätigt, bis Sie es behalten. Durch erneutes Einschalten wird die Sperre nicht aufgehoben."
+msgstr "Er bleibt installiert und gespeicherte Kapitel bleiben lesbar, aber er sendet keine neuen Ladenanfragen, bis du ihn behältst. Erneutes Aktivieren hebt die Rückstellung nicht auf."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.holdDialogBody.reinstall"
-msgstr "Es bleibt installiert und seine gespeicherten Kapitel bleiben lesbar, es werden jedoch keine neuen Anbieteraufrufe getätigt, bis Sie es behalten oder von einer verifizierten Quelle neu installieren. Durch erneutes Einschalten wird die Sperre nicht aufgehoben."
+msgstr "Er bleibt installiert und gespeicherte Kapitel bleiben lesbar, aber er sendet keine neuen Ladenanfragen, bis du ihn behältst oder aus einer verifizierten Quelle neu installierst. Erneutes Aktivieren hebt die Rückstellung nicht auf."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6795,12 +6795,12 @@ msgstr "Wird als unbestätigt gehalten"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.pausedBody"
-msgstr "MangaVerse hat diese Quelle pausiert, daher stellt sie vorerst keine neuen Anfragen. Bereits auf diesem Gerät gespeicherte Kapitel bleiben lesbar."
+msgstr "MangaVerse hat diesen Laden pausiert, daher sendet er vorerst keine neuen Anfragen. Bereits auf diesem Gerät gespeicherte Kapitel bleiben lesbar."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.pausedTitle"
-msgstr "Quelle pausiert"
+msgstr "Laden pausiert"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6820,22 +6820,22 @@ msgstr "Sein Versions- oder Herausgeberschlüssel steht auf einer Sperrliste, so
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.revokedTitle"
-msgstr "Anbieter widerrufen"
+msgstr "Laden widerrufen"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldBody.keep"
-msgstr "Es wurde ohne Herausgebersignatur installiert und führt daher keine neuen Anbieteraufrufe durch, bis Sie dies auswählen. Behalten Sie es so, wie es ist, um es zu verwenden. Bereits auf diesem Gerät gespeicherte Kapitel bleiben lesbar."
+msgstr "Er wurde ohne Herausgebersignatur installiert und sendet daher keine neuen Ladenanfragen, bis du entscheidest. Behalte ihn so bei, um ihn zu nutzen. Bereits auf diesem Gerät gespeicherte Kapitel bleiben lesbar."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldBody.reinstall"
-msgstr "Es wurde ohne Herausgebersignatur installiert und führt daher keine neuen Anbieteraufrufe durch, bis Sie dies auswählen. Lassen Sie es unverändert, um es zu verwenden, oder installieren Sie es von einer signierten Quelle neu. Bereits auf diesem Gerät gespeicherte Kapitel bleiben lesbar."
+msgstr "Er wurde ohne Herausgebersignatur installiert und sendet daher keine neuen Ladenanfragen, bis du entscheidest. Behalte ihn so bei, um ihn zu nutzen, oder installiere ihn aus einer signierten Quelle neu. Bereits auf diesem Gerät gespeicherte Kapitel bleiben lesbar."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldTitle"
-msgstr "Nicht signierter Anbieter in der Warteschleife"
+msgstr "Unsignierter Laden zurückgestellt"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6845,7 +6845,7 @@ msgstr "Es wurde ohne Herausgebersignatur installiert."
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unverifiedBody"
-msgstr "{reason} Es ändert sich nichts, bis Sie sich entscheiden: Installieren Sie es von einer signierten Quelle neu, lassen Sie es unverändert oder stellen Sie es in die Warteschleife, damit keine neuen Anbieteranrufe getätigt werden."
+msgstr "{reason} Nichts ändert sich, bis du entscheidest: aus einer signierten Quelle neu installieren, so behalten oder zurückstellen, damit keine neuen Ladenanfragen gesendet werden."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6855,7 +6855,7 @@ msgstr "Der Herausgeberschlüssel wurde auf diesem Gerät nicht außerbetrieblic
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unverifiedTitle"
-msgstr "Nicht verifizierter Anbieter"
+msgstr "Ungeprüfter Laden"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts
@@ -7593,7 +7593,7 @@ msgstr "Zuerst lokal"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateBody"
-msgstr "Keine Werbung, kein Tracking, Quellen nach deiner Wahl."
+msgstr "Keine Werbung, kein Tracking, Läden deiner Wahl."
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
@@ -7959,7 +7959,7 @@ msgstr "Favorit ausgewählt"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.filterByProvider"
-msgstr "Nach Anbieter filtern"
+msgstr "Nach Laden filtern"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -8111,7 +8111,7 @@ msgstr "{progressValue}% gelesen"
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.provider"
-msgstr "Anbieter"
+msgstr "Laden"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryUpdates.tsx
@@ -8468,7 +8468,7 @@ msgstr "Lesefortschritt"
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
 msgid "library.shelves.field.provider"
-msgstr "Anbieter"
+msgstr "Laden"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
@@ -8538,7 +8538,7 @@ msgstr "Noch keine Kategorien in der Bibliothek."
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
 msgid "library.shelves.noProviders"
-msgstr "Noch keine Anbieter in deiner Bibliothek."
+msgstr "Noch keine Läden in deiner Bibliothek."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelvesSettingsPage.tsx
@@ -8704,7 +8704,7 @@ msgstr "Fortschritt · am weitesten"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.sort.provider"
-msgstr "Anbieter · A–Z"
+msgstr "Laden · A–Z"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -8907,7 +8907,7 @@ msgstr "Aktualisierungsfehler"
 #: app/features/library/components/LibraryUpdates.tsx
 #: app/features/library/update-labels.ts
 msgid "library.updates.hint"
-msgstr "Suchen Sie bei Ihren Anbietern nach neuen Kapiteln."
+msgstr "Prüfe deine Läden auf neue Kapitel."
 
 #. Badge on a new-chapter digest row.
 #. js-lingui-explicit-id
@@ -8936,7 +8936,7 @@ msgstr "Neue Kapitel"
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.noProviderSource"
-msgstr "Keine Anbieterquelle"
+msgstr "Kein Laden verknüpft"
 
 #. Update check progress; titles checked, then all titles.
 #. js-lingui-explicit-id
@@ -9184,7 +9184,7 @@ msgstr "{offlineChapters}/{totalChapters} offline"
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openSource"
-msgstr "Open Source"
+msgstr "Laden öffnen"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -9270,7 +9270,7 @@ msgstr "Bewerben…"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.applying.description"
-msgstr "Anbieterzuordnungen in der lokalen Bibliothek werden aktualisiert. Lassen Sie diesen Tab geöffnet."
+msgstr "Ladenverknüpfungen in der lokalen Bibliothek werden aktualisiert. Lass diesen Tab geöffnet."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9378,7 +9378,7 @@ msgstr "Quell-ID: {0}"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidate.targetId"
-msgstr "Manga-ID des Zielanbieters"
+msgstr "Titel-ID im Zielladen"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9393,7 +9393,7 @@ msgstr "Migrationskandidaten"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.description"
-msgstr "Durchsuchen Sie den Zielanbieter für jeden Titel, überprüfen Sie die Übereinstimmung und wählen Sie dann aus, was migriert werden soll."
+msgstr "Suche jeden Titel im Zielladen, prüfe den Treffer und wähle dann, was migriert werden soll."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9403,7 +9403,7 @@ msgstr "Alle abwählen"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.downloadsBody"
-msgstr "Zwischengespeicherte oder heruntergeladene Kapiteldateien und anbieterspezifische Daten verbleiben beim Quellanbieter. Exportieren Sie vor einer großen Migration ein Backup."
+msgstr "Zwischengespeicherte oder heruntergeladene Kapiteldateien und ladenspezifische Daten bleiben beim ursprünglichen Laden. Exportiere vor einer großen Migration ein Backup."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9413,7 +9413,7 @@ msgstr "Heruntergeladene Kapitel werden möglicherweise nicht migriert"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.empty"
-msgstr "Mit dem ausgewählten Quellanbieter sind keine Bibliothekstitel verknüpft."
+msgstr "Keine Bibliothekstitel sind mit dem ausgewählten Laden verknüpft."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9452,7 +9452,7 @@ msgstr "Bestätigen Sie die Migration"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.description"
-msgstr "Verschieben Sie Bibliothekstitel von einem Anbieter zu einem anderen. Überprüfen Sie Übereinstimmungen, bevor Sie Änderungen anwenden."
+msgstr "Verschiebe Bibliothekstitel von einem Laden zu einem anderen. Prüfe Treffer, bevor du Änderungen anwendest."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -9464,7 +9464,7 @@ msgstr "Entlassen"
 #. placeholder {1}: downloads.offline
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.body"
-msgstr "Downloads bleiben bei der Quelle: {0} ({1} offline). Sie bleiben gespeichert und offline lesbar in der Quellzuordnung; die Migration löscht niemals Downloads oder zwischengespeicherte Seiten."
+msgstr "Behaltene Downloads im alten Laden: {0} ({1} offline). Sie bleiben im alten Laden gespeichert und offline lesbar; eine Migration löscht niemals Downloads oder zwischengespeicherte Seiten."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9474,7 +9474,7 @@ msgstr "Sie können sie später im Speicher überprüfen oder entfernen."
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.none"
-msgstr "Es sind keine heruntergeladenen Kapitel betroffen. Bei der Quelle wird nichts gelöscht."
+msgstr "Keine heruntergeladenen Kapitel sind betroffen. Im alten Laden wird nichts gelöscht."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9486,12 +9486,12 @@ msgstr "Speicher öffnen"
 #. placeholder {1}: downloads.offlineCount
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.perTitle"
-msgstr "Downloads bei der Quelle: {0} ({1} offline)."
+msgstr "Downloads im alten Laden: {0} ({1} offline)."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.title"
-msgstr "Offline-Downloads bleiben bei der Quelle"
+msgstr "Offline-Downloads bleiben im alten Laden"
 
 #. js-lingui-explicit-id
 #: app/queries/migration-mutations.ts
@@ -9528,17 +9528,17 @@ msgstr "Ungültiger Migrationslink"
 #. placeholder {0}: sourceNames.join(', ')
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.multipleBody"
-msgstr "Dieser Batch gruppiert Titel nach ihrer bevorzugten Anbieterzuordnung in {0}. Die Migration erfolgt jeweils für eine Quellzuordnung: Wählen Sie den Anbieter aus, dessen Zuordnungen Sie migrieren möchten. Titel ohne Zuordnung zu diesem Anbieter werden übersprungen und unten aufgeführt."
+msgstr "Diese Auswahl gruppiert Titel nach ihrem bevorzugten Laden über {0}. Eine Migration arbeitet jeweils mit einem Laden: Wähle den Laden, dessen Titel du migrieren möchtest. Titel ohne Verknüpfung zu diesem Laden werden übersprungen und unten aufgeführt."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.multipleTitle"
-msgstr "Mehrere Quellanbieter in dieser Auswahl"
+msgstr "Mehrere Läden in dieser Auswahl"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.selectedSource"
-msgstr "der ausgewählte Quellanbieter"
+msgstr "der ausgewählte Laden"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: requestedMangaIds.length
@@ -9597,12 +9597,12 @@ msgstr "Dieser Link enthält zu viele Titel. eine Charge akzeptiert höchstens {
 #. placeholder {0}: requestedMangaIds.length
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.unavailableBody"
-msgstr "{0, plural, one {{providerId} ist nicht installiert oder aktiviert, daher kann # ausgewählter Titel nicht davon migriert werden. Installieren oder aktivieren Sie den Anbieter, wählen Sie eine andere Quelle oder starten Sie erneut von der Bibliothek aus.} other {{providerId} ist nicht installiert oder aktiviert, daher können # ausgewählte Titel nicht davon migriert werden. Installieren oder aktivieren Sie den Anbieter, wählen Sie eine andere Quelle oder starten Sie erneut von der Bibliothek aus.}}"
+msgstr "{0, plural, one {{providerId} ist nicht installiert oder aktiviert, daher kann # ausgewählter Titel nicht von dort migriert werden. Installiere oder aktiviere den Laden, wähle einen anderen Laden oder starte neu aus der Bibliothek.} other {{providerId} ist nicht installiert oder aktiviert, daher können # ausgewählte Titel nicht von dort migriert werden. Installiere oder aktiviere den Laden, wähle einen anderen Laden oder starte neu aus der Bibliothek.}}"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.unavailableTitle"
-msgstr "Der ausgewählte Quellanbieter ist nicht verfügbar"
+msgstr "Ausgewählter Laden ist nicht verfügbar"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9648,34 +9648,34 @@ msgstr "Manga-Identität wurde nicht gefunden."
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sameProvider"
-msgstr "Quell- und Zielanbieter müssen unterschiedlich sein."
+msgstr "Quell- und Zielladen müssen unterschiedlich sein."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sourceChapters"
-msgstr "Vom Quellanbieter heruntergeladene oder zwischengespeicherte Kapitel werden möglicherweise nicht automatisch übertragen."
+msgstr "Heruntergeladene oder zwischengespeicherte Kapitel des ursprünglichen Ladens werden möglicherweise nicht automatisch übertragen."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sourceMappingMissing"
-msgstr "Dieser Titel ist nicht mit dem ausgewählten Quellanbieter verknüpft."
+msgstr "Dieser Titel ist nicht mit dem ausgewählten Laden verknüpft."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.targetCollision"
-msgstr "Die Manga-ID des Zielanbieters ist bereits mit einem anderen Titel verknüpft."
+msgstr "Die Titel-ID im Zielladen ist bereits mit einem anderen Titel verknüpft."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.targetExists"
-msgstr "Für diesen Titel existiert bereits eine Zielanbieterzuordnung."
+msgstr "Dieser Titel ist bereits mit dem Zielladen verknüpft."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
 #. placeholder {1}: comparison.target.index
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.comparable"
-msgstr "Zuletzt gelesen bei der Quelle: Kap. {0} ({sourcePercent}%). Das Ziel hat Kap. {1}; der Fortschritt wird nicht kopiert, das alte Kapitel behält ihn und das Ziel startet mit seinem eigenen Stand."
+msgstr "Zuletzt im alten Laden gelesen: Kap. {0} ({sourcePercent}%). Das Ziel hat Kap. {1}; der Fortschritt wird nicht kopiert, daher behält ihn das alte Kapitel und das Ziel beginnt mit seinem eigenen Stand."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9685,7 +9685,7 @@ msgstr "Zuletzt gelesen"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.none"
-msgstr "Kein Lesefortschritt bei der Quelle zum Vergleichen."
+msgstr "Kein Lesefortschritt im alten Laden zum Vergleichen."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
@@ -9693,13 +9693,13 @@ msgstr "Kein Lesefortschritt bei der Quelle zum Vergleichen."
 #. placeholder {2}: comparison.targetChapterCount
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.targetMissingChapter"
-msgstr "Zuletzt gelesen bei der Quelle: Kap. {0} ({sourcePercent}%). Das Ziel hat kein Kap. {1} (es hat {2}); der Fortschritt bleibt beim alten Kapitel und wird im Ziel nicht zugeordnet."
+msgstr "Zuletzt im alten Laden gelesen: Kap. {0} ({sourcePercent}%). Das Ziel hat kein Kap. {1} (es hat {2}); der Fortschritt bleibt beim alten Kapitel und wird im Ziel nicht zugeordnet."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.targetNoChapters"
-msgstr "Zuletzt gelesen bei der Quelle: Kap. {0} ({sourcePercent}%). Das Ziel hat noch keine zwischengespeicherten Kapitel; der Fortschritt bleibt beim alten Kapitel und die Zielkapitel werden nach dem Wechsel von der neuen Quelle geladen."
+msgstr "Zuletzt im alten Laden gelesen: Kap. {0} ({sourcePercent}%). Das Ziel hat noch keine zwischengespeicherten Kapitel; der Fortschritt bleibt beim alten Kapitel und Zielkapitel werden nach dem Wechsel aus dem neuen Laden geladen."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9719,22 +9719,22 @@ msgstr "Heruntergeladene oder zwischengespeicherte Kapiteldateien"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.providerData"
-msgstr "Quellanbieter-IDs, Authentifizierung und Nur-Anbieter-Metadaten"
+msgstr "Laden-IDs, Anmeldung und ladenspezifische Angaben"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.urls"
-msgstr "Anbieterspezifische URLs und Seitencaches"
+msgstr "Ladenspezifische URLs und Seitencaches"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.activeMoved"
-msgstr "Aktive Quellen verschoben"
+msgstr "Aktive Läden verschoben"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.defaultsMoved"
-msgstr "Standardanbieter verschoben"
+msgstr "Standardläden verschoben"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9771,12 +9771,12 @@ msgstr "Kopierter Lesefortschritt"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.progressValue"
-msgstr "Keiner — bleibt bei der Quelle"
+msgstr "Keiner — bleibt im alten Laden"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.providersNote"
-msgstr "Titel werden von {sourceProviderName} nach {targetProviderName} verschoben. Alte Kapitel, Lesefortschritt und Downloads bleiben in der Quellzuordnung."
+msgstr "Titel werden von {sourceProviderName} nach {targetProviderName} verschoben. Alte Kapitel, Lesefortschritt und Downloads bleiben im alten Laden."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9791,7 +9791,7 @@ msgstr "Vorabprüfung"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.sourceChapters"
-msgstr "Behaltene Quellkapitel"
+msgstr "Ursprüngliche Kapitel behalten"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9870,42 +9870,42 @@ msgstr "Wählen Sie aus, woher die Titel kommen und wohin sie verschoben werden 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.needTwo"
-msgstr "Installieren oder aktivieren Sie mindestens zwei Anbieter, um Titel zu migrieren."
+msgstr "Installiere oder aktiviere mindestens zwei Läden, um Titel zu migrieren."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.needTwoTitle"
-msgstr "Zwei Anbieter erforderlich"
+msgstr "Zwei Läden erforderlich"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.selectSource"
-msgstr "Wählen Sie den Quellanbieter aus"
+msgstr "Quellladen auswählen"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.selectTarget"
-msgstr "Zielanbieter auswählen"
+msgstr "Zielladen auswählen"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.source"
-msgstr "Quellanbieter"
+msgstr "Quellladen"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.target"
-msgstr "Zielanbieter"
+msgstr "Zielladen"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.title"
-msgstr "Anbieter"
+msgstr "Läden"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.validation"
-msgstr "Wählen Sie unterschiedliche Quell- und Zielanbieter, um fortzufahren."
+msgstr "Wähle unterschiedliche Quell- und Zielläden, um fortzufahren."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -9965,7 +9965,7 @@ msgstr "Rezension"
 #. js-lingui-explicit-id
 #: app/features/migration/search-migration-targets.ts
 msgid "migration.search.failed"
-msgstr "Die Suche nach dem Zielanbieter ist fehlgeschlagen."
+msgstr "Suche im Zielladen fehlgeschlagen."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9980,7 +9980,7 @@ msgstr "{providerId} unterstützt keine Suche."
 #. js-lingui-explicit-id
 #: app/queries/migration-query-options.ts
 msgid "migration.search.noTarget"
-msgstr "Wählen Sie zunächst einen Zielanbieter aus."
+msgstr "Wähle zuerst einen Zielladen aus."
 
 #. js-lingui-explicit-id
 #: app/queries/migration-query-options.ts
@@ -10062,7 +10062,7 @@ msgstr "Prüfen"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationStepper.tsx
 msgid "migration.steps.source"
-msgstr "Anbieter"
+msgstr "Läden"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationStepper.tsx
@@ -10146,7 +10146,7 @@ msgstr "Überprüfen Sie die Migration"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.targetFallback"
-msgstr "der Zielanbieter"
+msgstr "der Zielladen"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10186,7 +10186,7 @@ msgstr "Migration behalten"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.undo.confirm.description"
-msgstr "Dadurch werden die vorherigen Standard- und aktiven Anbieterzuordnungen dieses Migrationsstapels wiederhergestellt. Zielzuordnungen, Kapitel, Lesefortschritt und Offline-Downloads bleiben erhalten."
+msgstr "Dadurch werden der vorherige Standard- und aktive Laden für diesen Migrationslauf wiederhergestellt. Verknüpfungen im Zielladen, Kapitel, Lesefortschritt und Offline-Downloads bleiben bestehen."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10280,7 +10280,7 @@ msgstr "Prüfergebnisse"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.lostSource"
-msgstr "Quellkapitel fehlen (gefunden {actual}, erwartet {expected})."
+msgstr "Ursprüngliche Kapitel fehlen ({actual} gefunden, {expected} erwartet)."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10290,12 +10290,12 @@ msgstr "Zielkapitel fehlen (gefunden {actual}, erwartet {expected})."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.ok"
-msgstr "Behaltene Quellkapitel: {sourceCount}. Zielkapitel: {targetCount}."
+msgstr "Ursprüngliche Kapitel behalten: {sourceCount}. Zielkapitel: {targetCount}."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.targetEmpty"
-msgstr "Das Ziel hat noch keine Kapitel; sie werden beim Öffnen des Titels von der neuen Quelle geladen."
+msgstr "Das Ziel hat noch keine Kapitel; sie werden beim Öffnen des Titels aus dem neuen Laden geladen."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -10310,17 +10310,17 @@ msgstr "Überprüfung konnte nicht ausgeführt werden"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.changed"
-msgstr "Downloads bei der Quelle haben sich seit der Vorabprüfung geändert (jetzt {actual}, erwartet {expected})."
+msgstr "Downloads im alten Laden haben sich seit der Vorprüfung geändert (jetzt {actual}, erwartet {expected})."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.lost"
-msgstr "Downloads bei der Quelle fehlen (gefunden {actual}, erwartet {expected})."
+msgstr "Downloads im alten Laden fehlen ({actual} gefunden, {expected} erwartet)."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.none"
-msgstr "Keine Downloads bei der Quelle; nichts zu behalten."
+msgstr "Keine Downloads im alten Laden; nichts zu behalten."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10330,7 +10330,7 @@ msgstr "Bei Downloads fehlen die Kapitel."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.retained"
-msgstr "Downloads bei der Quelle behalten: {count} ({offline} offline)."
+msgstr "Behaltene Downloads im alten Laden: {count} ({offline} offline)."
 
 #. js-lingui-explicit-id
 #: app/queries/migration-mutations.ts
@@ -10390,17 +10390,17 @@ msgstr "Die Zielzuordnung ist vorhanden."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.activeMismatch"
-msgstr "Der aktive Anbieter zeigt nicht auf das Ziel."
+msgstr "Der aktive Laden zeigt nicht auf das Ziel."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.defaultMismatch"
-msgstr "Der Standardanbieter zeigt nicht auf das Ziel."
+msgstr "Der Standardladen zeigt nicht auf das Ziel."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.ok"
-msgstr "Standard- und aktiver Anbieter zeigen auf das Ziel."
+msgstr "Standard- und aktiver Laden zeigen auf das Ziel."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10420,22 +10420,22 @@ msgstr "Der erwartete Lesefortschritt aus der Vorabprüfung fehlt."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.none"
-msgstr "Kein Lesefortschritt zum Vergleichen; der vorhandene Fortschritt bleibt bei der Quelle."
+msgstr "Kein Lesefortschritt zum Vergleichen; vorhandener Fortschritt bleibt im alten Laden."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.observed"
-msgstr "{count} Lesefortschrittseintrag/-einträge bleiben bei der Quelle; der Fortschritt wird nicht auf das Ziel kopiert."
+msgstr "{count} Lesefortschrittseintrag/-einträge bleiben im alten Laden; der Fortschritt wird nicht ins Ziel kopiert."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.preserved"
-msgstr "Der Lesefortschritt bleibt bei der Quelle (Kap. {index}, {percent} %)."
+msgstr "Lesefortschritt bleibt im alten Laden (Kap. {index}, {percent}%)."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.preservedGeneric"
-msgstr "Der Lesefortschritt bleibt bei der Quelle."
+msgstr "Lesefortschritt bleibt im alten Laden."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10450,12 +10450,12 @@ msgstr "Überprüfung erneut versuchen"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.rollback.pointers.mismatch"
-msgstr "Anbieterzuordnungen wurden nicht in ihren vorherigen Zustand zurückversetzt."
+msgstr "Ladenverknüpfungen wurden nicht in ihren vorherigen Zustand zurückgesetzt."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.rollback.pointers.ok"
-msgstr "Die vorherigen Anbieterzuordnungen sind wiederhergestellt."
+msgstr "Vorherige Ladenverknüpfungen wurden wiederhergestellt."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10470,7 +10470,7 @@ msgstr "Die Zielzuordnung ist nicht mehr vorhanden."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.sourceMissing"
-msgstr "Die Quellzuordnung fehlt."
+msgstr "Verknüpfung zum Quellladen fehlt."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10515,7 +10515,7 @@ msgstr "Überprüfung"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.verifying.live"
-msgstr "Anbieterzuordnungen, Kapitel, Lesefortschritt und Downloads werden geprüft."
+msgstr "Ladenverknüpfungen, Kapitel, Lesefortschritt und Downloads werden geprüft."
 
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
@@ -10900,12 +10900,12 @@ msgstr "{name} konnte nicht erreicht werden."
 #. js-lingui-explicit-id
 #: app/components/ProviderFailureDetailsSheet.tsx
 msgid "providerFailure.sheet.generic"
-msgstr "Ein Provider-Anruf ist fehlgeschlagen."
+msgstr "Eine Ladenanfrage ist fehlgeschlagen."
 
 #. js-lingui-explicit-id
 #: app/components/ProviderFailureDetailsSheet.tsx
 msgid "providerFailure.sheet.title"
-msgstr "Anbieter nicht erreichbar"
+msgstr "Laden nicht erreichbar"
 
 #. Background provider failure toast; the classified cause sentence follows.
 #. js-lingui-explicit-id
@@ -11223,7 +11223,7 @@ msgstr "Diagnose des Lesers"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.gate.error.hydrationMessage"
-msgstr "Das Kapitel ist lokal gespeichert, seine Seiten konnten jedoch nicht vom Anbieter abgerufen werden."
+msgstr "Das Kapitel ist lokal gespeichert, aber seine Seiten konnten nicht aus dem Laden abgerufen werden."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11283,7 +11283,7 @@ msgstr "Diese Seite kann nicht angezeigt werden"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.format.mismatch"
-msgstr "Dieses Bild stimmt nicht mit dem in der Quelle angegebenen Typ überein."
+msgstr "Dieses Bild entspricht nicht dem Typ, den der Laden angegeben hat."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -12076,7 +12076,7 @@ msgstr "Hinten vorspannen"
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
 msgid "readerSettings.setting.readingMode.description"
-msgstr "„Auto“ verwendet die Titelauswahl, die Seitenform, die Anbieter-Tags und dann den globalen Standard."
+msgstr "Auto verwendet die Titelauswahl, Seitenform, Laden-Tags und dann den globalen Standard."
 
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
@@ -12231,7 +12231,7 @@ msgstr "globaler Standard"
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.source.metadata"
-msgstr "Anbieter-Tags"
+msgstr "Laden-Tags"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
@@ -12530,7 +12530,7 @@ msgstr "Fehler bei {provider}"
 #. js-lingui-explicit-id
 #: app/features/library/components/UpdatesPage.tsx
 msgid "releaseRadar.failures.title"
-msgstr "Anbieterfehler"
+msgstr "Ladenfehler"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/UpdatesPage.tsx
@@ -12699,7 +12699,7 @@ msgstr "Sprachfilter entfernen {label}"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.chip.removeProvider"
-msgstr "Anbieterfilter entfernen {label}"
+msgstr "Ladenfilter {label} entfernen"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12740,7 +12740,7 @@ msgstr "Gespeicherte Suche löschen {0}"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.description"
-msgstr "Durchsuchen Sie Ihre Bibliothek und Ihre aktivierten Anbieter."
+msgstr "Durchsuche deine Bibliothek und deine aktivierten Läden."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12765,7 +12765,7 @@ msgstr "Suchfilter"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.filters.description"
-msgstr "Grenzen Sie die Ergebnisse auf Ihre Bibliothek und Ihre aktivierten Anbieter ein."
+msgstr "Grenze Ergebnisse in deiner Bibliothek und deinen aktivierten Läden ein."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12815,12 +12815,12 @@ msgstr "Die Suche konnte nicht geladen werden"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerFailedFallback"
-msgstr "Anbietersuche fehlgeschlagen."
+msgstr "Suche im Laden fehlgeschlagen."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerSummary"
-msgstr "{answeredCount} von {statusCount} Quellen haben geantwortet"
+msgstr "{answeredCount} von {statusCount} Läden haben geantwortet"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12830,13 +12830,13 @@ msgstr "{failedNames} ist fehlgeschlagen"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerUnavailable"
-msgstr "Anbietersuche nicht verfügbar"
+msgstr "Ladensuche nicht verfügbar"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: failedStatuses.length
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerUnavailableSummary"
-msgstr "{0, plural, one {Lokale Ergebnisse haben keine Übereinstimmung gefunden und # Anbieter ist fehlgeschlagen.} other {Lokale Ergebnisse ergaben keine Übereinstimmung und # Anbieter schlugen fehl.}}"
+msgstr "{0, plural, one {Lokale Ergebnisse ergaben keinen Treffer und # Laden ist fehlgeschlagen.} other {Lokale Ergebnisse ergaben keinen Treffer und # Läden sind fehlgeschlagen.}}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12891,12 +12891,12 @@ msgstr "Suche speichern"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.searchAllSources"
-msgstr "Durchsuchen Sie alle Quellen"
+msgstr "Alle Läden durchsuchen"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.searchingProviders"
-msgstr "Suche nach Anbietern…"
+msgstr "Läden werden durchsucht…"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12965,7 +12965,7 @@ msgstr "Inhaltssprachen"
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentLanguagesHelp"
-msgstr "Welche Kapitelübersetzungen angezeigt werden sollen. Ein Anbieter kann dies überschreiben und ein Suchfilter gilt nur für diese Suche."
+msgstr "Welche Kapitelübersetzungen angezeigt werden. Ein Laden kann dies überschreiben, und ein Suchfilter gilt nur für diese Suche."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -12975,12 +12975,12 @@ msgstr "Globale Präferenzen für Inhalt, Leistung und Lokalisierung."
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.errors"
-msgstr "Anbieterfehler in der Suche anzeigen"
+msgstr "Ladenfehler in der Suche anzeigen"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.errorsHelp"
-msgstr "Ausfälle von Anbietern werden in den Suchergebnissen angezeigt, anstatt sie stillschweigend zu verbergen."
+msgstr "Ladenfehler in den Suchergebnissen anzeigen, statt sie still auszublenden."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13099,7 +13099,7 @@ msgstr "Gesundheitschecks und Fehlerbehebung"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.extensionsHint"
-msgstr "Installierte Quellen und Anbietereinstellungen"
+msgstr "Installierte Läden und Ladeneinstellungen"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13121,7 +13121,7 @@ msgstr "Migration"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.migrationHint"
-msgstr "Verschieben Sie Titel zwischen Anbietern"
+msgstr "Titel zwischen Läden verschieben"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13340,7 +13340,7 @@ msgstr "Alle Sprachen"
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.contentLanguages.allHint"
-msgstr "Alles, was eine Quelle anbietet"
+msgstr "Alles, was ein Laden anbietet"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
@@ -13502,7 +13502,7 @@ msgstr "Inhalte für Erwachsene anzeigen"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.matureContentHelp"
-msgstr "Von der Quelle als 18+ markierte Titel. Standardmäßig aus."
+msgstr "Titel, die von ihrem Laden als 18+ markiert sind. Standardmäßig aus."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13645,17 +13645,17 @@ msgstr "Bereit"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesEmptyTitle"
-msgstr "Noch keine Quellen aktiviert"
+msgstr "Noch keine Läden aktiviert"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesLater"
-msgstr "Du kannst fortfahren und Quellen später hinzufügen."
+msgstr "Du kannst trotzdem fortfahren und später Läden hinzufügen."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesLead"
-msgstr "Quellen liefern die Titel. MangaVerse bringt eine mit; Weiter funktioniert immer."
+msgstr "Aus Läden stammen die Titel. MangaVerse bringt bereits einen mit; Weiter funktioniert immer."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13665,7 +13665,7 @@ msgstr "Noch keine aktiviert"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesTitle"
-msgstr "Quellen"
+msgstr "Läden"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -13693,7 +13693,7 @@ msgstr "Fertig"
 #: app/features/onboarding/components/OnboardingChrome.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.step.sources"
-msgstr "Quellen"
+msgstr "Läden"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -13708,7 +13708,7 @@ msgstr "Onboarding-Schritte"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.storeBody"
-msgstr "Eine Straße mit einem Laden pro Quelle, nach Sprache sortiert. Am Ende kannst du sie besuchen."
+msgstr "Es ist eine Straße voller Läden, sortiert nach Sprache. Du kannst sie am Ende besuchen."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13764,7 +13764,7 @@ msgstr "Onboarding"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.visitStore"
-msgstr "Mehr Quellen im Store finden"
+msgstr "Weitere Läden im Store finden"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13993,29 +13993,29 @@ msgstr "Überprüfen…"
 #: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.chooseSource"
-msgstr "Andere Quelle wählen"
+msgstr "Anderen Laden wählen"
 
 #. Accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.chooseSourceAria"
-msgstr "Andere Quelle für {title} wählen"
+msgstr "Anderen Laden für {title} wählen"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "sourceHealth.manageProviders"
-msgstr "Anbieter verwalten"
+msgstr "Store öffnen"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "sourceHealth.noAlternate"
-msgstr "Es ist kein anderer Anbieter installiert und aktiviert. Füge in Erweiterungen einen hinzu und wähle dann eine andere Quelle."
+msgstr "Kein anderer Laden ist installiert und aktiviert. Füge im Store einen hinzu und wähle dann einen anderen Laden."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.onlySource"
-msgstr "Keine andere Quelle ist installiert und aktiv. Füge eine hinzu und wähle dann eine andere Quelle."
+msgstr "Kein anderer Laden ist installiert und aktiv. Füge im Store einen hinzu und wähle dann einen anderen Laden."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14053,7 +14053,7 @@ msgstr "Keine Backups gefunden"
 #: app/components/LocalizedStates.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.description"
-msgstr "Dieser Manga hat noch keine Kapitel von diesem Anbieter."
+msgstr "Dieser Manga hat noch keine Kapitel aus diesem Laden."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14075,13 +14075,13 @@ msgstr "Ihr Regal ist leer"
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.noProvider.description"
-msgstr "Installieren Sie einen Anbieter, um Mangas zu entdecken und zu lesen."
+msgstr "Installiere einen Laden aus dem Store, um Mangas zu entdecken und zu lesen."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.noProvider.title"
-msgstr "Kein Anbieter installiert"
+msgstr "Kein Laden installiert"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14107,24 +14107,24 @@ msgstr "Keine Ergebnisse gefunden"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "state.empty.noResults.widen"
-msgstr "Prüfe die Schreibweise oder erweitere die Suche auf alle Quellen."
+msgstr "Prüfe die Schreibweise oder weite die Suche auf alle Läden aus."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.providerNotFound.description"
-msgstr "Dieser Anbieter ist auf diesem Gerät nicht installiert. Möglicherweise wurde es entfernt oder der Link ist falsch."
+msgstr "Dieser Laden ist auf diesem Gerät nicht installiert. Er wurde möglicherweise entfernt oder der Link ist falsch."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.providerNotFound.title"
-msgstr "Anbieter nicht gefunden"
+msgstr "Laden nicht gefunden"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.searchPrompt.description"
-msgstr "Geben Sie einen Titel ein, um Ihre Bibliothek und Ihre aktivierten Quellen zu durchsuchen."
+msgstr "Gib einen Titel ein, um deine Bibliothek und deine aktivierten Läden zu durchsuchen."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14335,7 +14335,7 @@ msgstr "Browserspeicher"
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.byProvider"
-msgstr "Cache-Einträge nach Anbieter"
+msgstr "Cache-Einträge nach Laden"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14345,7 +14345,7 @@ msgstr "Lokale Aufzeichnungen zwischengespeicherter Kapitel und Bilder. Durch da
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.empty"
-msgstr "Es sind noch keine Provider-Cache-Metadaten gespeichert."
+msgstr "Noch keine Laden-Cache-Metadaten gespeichert."
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14370,7 +14370,7 @@ msgstr "Zurückgewinnbarer Cache"
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.title"
-msgstr "Anbieter-Cache"
+msgstr "Laden-Cache"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14386,12 +14386,12 @@ msgstr "{0, plural, one {, aber # konnte nicht gelöscht werden, da ihre zwische
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.clear.providerCache.description"
-msgstr "Entfernt zwischengespeicherte Kapitelmetadaten und zwischengespeicherte Bilddaten aus dem lokalen Speicher. Die Downloads werden zusammen mit Ihrer Bibliothek, dem Lesefortschritt und den installierten Anbietern gespeichert."
+msgstr "Entfernt zwischengespeicherte Kapitel-Metadaten und Bilddaten aus dem lokalen Speicher. Downloads bleiben erhalten, ebenso wie deine Bibliothek, dein Lesefortschritt und installierte Läden."
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.clear.providerCache.label"
-msgstr "Provider-Cache leeren"
+msgstr "Laden-Cache leeren"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: result.clearedCount
@@ -14810,12 +14810,12 @@ msgstr "Ja"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.missing"
-msgstr "Der Link ist vielleicht alt, oder die Quelle wird nicht mehr angeboten."
+msgstr "Der Link ist vielleicht veraltet oder der Laden wird nicht mehr angeboten."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.missingTitle"
-msgstr "Diese Quelle ist nicht im Store"
+msgstr "Dieser Laden ist nicht im Store"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceBadges.tsx
@@ -14854,7 +14854,7 @@ msgstr "Neue erscheinen hier."
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.empty.title"
-msgstr "Noch keine weiteren Quellen"
+msgstr "Noch keine weiteren Läden"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -14935,7 +14935,7 @@ msgstr "Seiten, mit denen sie sich verbindet"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.facts.title"
-msgstr "Über die Quelle"
+msgstr "Über den Laden"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -15017,12 +15017,12 @@ msgstr "Webtoon"
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
 msgid "store.link.body"
-msgstr "Der Link gehört zu einer Quelle, die MangaVerse nicht anbietet. Es wurde nichts installiert oder geändert."
+msgstr "Der Link verweist auf einen Laden, den MangaVerse nicht anbietet. Es wurde nichts installiert oder geändert."
 
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
 msgid "store.link.title"
-msgstr "Diese Quelle ist nicht im Store"
+msgstr "Dieser Laden ist nicht im Store"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15048,17 +15048,17 @@ msgstr "Nicht im Store anzeigen"
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.desktopOnly"
-msgstr "Diese Quelle funktioniert nur in der Desktop-App."
+msgstr "Dieser Laden funktioniert nur in der Desktop-App."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.disabled"
-msgstr "Du hast diese Quelle ausgeschaltet. Schalte sie in ihren Einstellungen wieder ein."
+msgstr "Du hast diesen Laden ausgeschaltet. Schalte ihn in seinen Einstellungen wieder ein."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.held"
-msgstr "Die App nutzt diese Quelle erst, wenn du sie in ihren Einstellungen erlaubst."
+msgstr "Die App nutzt diesen Laden erst, wenn du ihn in seinen Einstellungen erlaubst."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -15068,17 +15068,17 @@ msgstr "Deine heruntergeladenen Kapitel und dein Fortschritt sind noch da."
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsAppUpdate"
-msgstr "Diese Quelle braucht MangaVerse {version} oder neuer."
+msgstr "Dieser Laden benötigt MangaVerse {version} oder neuer."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsRefresh"
-msgstr "Die gespeicherte Liste ist zu alt, um diese Quelle hier zu nutzen. Lade sie neu, um fortzufahren."
+msgstr "Die gespeicherte Liste ist zu alt, um diesen Laden hier zu nutzen. Aktualisiere sie, um fortzufahren."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.paused"
-msgstr "MangaVerse hat diese Quelle pausiert. Deine heruntergeladenen Kapitel lassen sich weiter öffnen."
+msgstr "MangaVerse hat diesen Laden pausiert. Deine heruntergeladenen Kapitel lassen sich weiterhin öffnen."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -15129,17 +15129,17 @@ msgstr "Abbrechen"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.changed"
-msgstr "Die Liste hat sich geändert. Sieh dir diese Quelle noch einmal an, bevor du weitermachst."
+msgstr "Die Liste hat sich geändert. Prüfe diesen Laden erneut, bevor du fortfährst."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.failed"
-msgstr "Die Quelle konnte gerade nicht geprüft werden. Es wurde nichts geändert."
+msgstr "Der Laden konnte gerade nicht geprüft werden. Es wurde nichts geändert."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.gone"
-msgstr "Diese Quelle wird gerade nicht angeboten."
+msgstr "Dieser Laden wird gerade nicht angeboten."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15149,7 +15149,7 @@ msgstr "Vor dem Installieren prüfen"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.installBody"
-msgstr "Eine Quelle ist eine Liste von Anweisungen, kein Programm. Sie kann sich nur mit den Seiten unten verbinden."
+msgstr "Ein Laden ist eine Liste von Anweisungen, kein Programm. Er kann sich nur mit den untenstehenden Seiten verbinden."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15159,7 +15159,7 @@ msgstr "Nicht jetzt"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.preparing"
-msgstr "Quelle wird geprüft…"
+msgstr "Laden wird geprüft…"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15194,7 +15194,7 @@ msgstr "Deine Version ist angehalten oder gesperrt."
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.reason.web"
-msgstr "Die neue Version läuft nicht im Web, diese Quelle würde hier also aufhören."
+msgstr "Die neue Version funktioniert im Web nicht, daher würde dieser Laden hier aufhören zu funktionieren."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15242,7 +15242,7 @@ msgstr "Alle Sprachen"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 msgid "store.search.empty"
-msgstr "Keine Quelle passt. Versuch einen anderen Namen, eine andere Sprache oder Art."
+msgstr "Kein Laden passt. Versuche einen anderen Namen, eine andere Sprache oder einen anderen Typ."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15253,7 +15253,7 @@ msgstr "Art"
 #: app/features/store/components/StoreDirectory.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.search.label"
-msgstr "Quelle suchen"
+msgstr "Laden finden"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15263,7 +15263,7 @@ msgstr "Sprache"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 msgid "store.search.placeholder"
-msgstr "Quelle suchen"
+msgstr "Laden finden"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
@@ -15370,7 +15370,7 @@ msgstr "Anmelden"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.signedOut.body"
-msgstr "Mit deinem Konto kommen weitere Quellen."
+msgstr "Weitere Läden erhältst du mit deinem Konto."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -15390,7 +15390,7 @@ msgstr "Straßen"
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.street.label"
-msgstr "Straße der Quellen"
+msgstr "Straße der Läden"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-place-names.ts
@@ -15501,7 +15501,7 @@ msgstr "{name} wurde nicht aktualisiert. Die neue Version verlangt etwas mehr, s
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.tooNew.body"
-msgstr "Aktualisiere die App, um die neuesten Quellen zu sehen. Deine funktionieren weiter."
+msgstr "Aktualisiere die App, um die neuesten Läden zu sehen. Deine bisherigen funktionieren weiter."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -15554,9 +15554,19 @@ msgid "sync.cancel"
 msgstr "Abbrechen"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.cleanupFailed"
+msgstr "Die Abmeldung konnte nicht abgeschlossen werden. Auf diesem Gerät ist möglicherweise noch ein Synchronisierungsschlüssel gespeichert."
+
+#. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.delete"
 msgstr "Meine Synchronisierungsdaten löschen…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "Das Löschen der Synchronisierungsdaten konnte nicht abgeschlossen werden. Auf diesem Gerät ist möglicherweise noch ein Synchronisierungsschlüssel gespeichert."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -15737,17 +15747,6 @@ msgstr "ein anderes Konto"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.destination"
-msgstr "Diese Zeilen werden zu {email} hinzugefügt."
-
-msgid "sync.cleanupFailed"
-msgstr "Die Abmeldung konnte nicht abgeschlossen werden. Auf diesem Gerät ist möglicherweise noch ein Synchronisierungsschlüssel gespeichert."
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSettingsSection.tsx
-msgid "sync.deleteCleanupFailed"
-msgstr "Das Löschen der Synchronisierungsdaten konnte nicht abgeschlossen werden. Auf diesem Gerät ist möglicherweise noch ein Synchronisierungsschlüssel gespeichert."
-
 msgid "sync.preview.body"
 msgstr "Diese Zeilen werden zu {email} hinzugefügt. Seitenbilder und Leseverlauf bleiben auf diesem Gerät. Der Projekteigentümer kann lesen, was synchronisiert wird."
 
@@ -15755,6 +15754,11 @@ msgstr "Diese Zeilen werden zu {email} hinzugefügt. Seitenbilder und Leseverlau
 #: app/features/sync/components/UploadPreviewDialog.tsx
 msgid "sync.preview.connecting"
 msgstr "Verbinden…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "Diese Zeilen werden zu {email} hinzugefügt."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
@@ -15862,7 +15866,7 @@ msgstr "Bibliothekseinträge"
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
 msgid "sync.rows.mappings"
-msgstr "Anbieterlinks"
+msgstr "Ladenverknüpfungen"
 
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
@@ -15877,7 +15881,7 @@ msgstr "Lesefortschritt"
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
 msgid "sync.rows.providers"
-msgstr "Anbietereinstellungen"
+msgstr "Ladeneinstellungen"
 
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
@@ -17437,7 +17441,7 @@ msgstr "MangaDex ist integriert; weitere kannst du hinzufügen, wann du magst."
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.sourcesTitle"
-msgstr "Quellen deiner Wahl"
+msgstr "Läden deiner Wahl"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

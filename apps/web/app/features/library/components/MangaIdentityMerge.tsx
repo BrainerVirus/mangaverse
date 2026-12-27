@@ -115,7 +115,7 @@ function MergeSideFacts({
         {providerNames(side.providerIds, providerLabels)} ·{' '}
         {t({
           id: 'detail.merge.sourceCount',
-          message: plural(side.mappingCount, { one: '# source', other: '# sources' }),
+          message: plural(side.mappingCount, { one: '# shop', other: '# shops' }),
         })}{' '}
         ·{' '}
         {t({
@@ -197,7 +197,7 @@ function MergeMappingList({
   return (
     <div>
       <h3 className="type-label text-muted-foreground">
-        {t({ id: 'detail.merge.providerSources', message: 'Provider sources' })}
+        {t({ id: 'detail.merge.providerSources', message: 'Shops' })}
       </h3>
       <ul className="mt-2 flex flex-col divide-y divide-border">
         {preview.mappings.map((mapping) => (
@@ -229,7 +229,7 @@ function MergeMappingList({
               ) : null}
               {mapping.isTargetPreferred || mapping.isSourcePreferred ? (
                 <Badge variant="outline">
-                  {t({ id: 'detail.providers.chapterSource', message: 'Chapter source' })}
+                  {t({ id: 'detail.providers.chapterSource', message: 'Chapter shop' })}
                 </Badge>
               ) : null}
               <Badge variant={mapping.action === 'dedupe' ? 'destructive' : 'outline'}>
@@ -266,8 +266,8 @@ function MergePreviewBody({
   const duplicateSources = t({
     id: 'detail.merge.duplicateSources',
     message: plural(preview.duplicateMappingCount, {
-      one: '# duplicate source',
-      other: '# duplicate sources',
+      one: '# duplicate shop',
+      other: '# duplicate shops',
     }),
   });
   const duplicateChapters = t({
@@ -298,14 +298,14 @@ function MergePreviewBody({
           {t({
             id: 'detail.merge.defaultAndChapterSource',
             comment: 'Default provider source and chapter source after the merge.',
-            message: `Default source: ${mappingLabel(preview.resultDefaultMappingId)} · Chapter source: ${mappingLabel(preview.resultPreferredMappingId)}`,
+            message: `Default shop: ${mappingLabel(preview.resultDefaultMappingId)} · Chapter shop: ${mappingLabel(preview.resultPreferredMappingId)}`,
           })}
         </p>
         <p className="text-muted-foreground">
           {preview.duplicateMappingCount === 0 && preview.duplicateChapterCount === 0
             ? t({
                 id: 'detail.merge.noDuplicates',
-                message: 'Provider sources and chapters are combined without duplicates.',
+                message: 'Shops and chapters are combined without duplicates.',
               })
             : t({
                 id: 'detail.merge.collapsedSummary',
@@ -592,7 +592,7 @@ function MergeDialog({
             {t({
               id: 'detail.merge.description',
               message:
-                'Review both titles before merging. The kept title receives every provider source, chapter, reading-progress row and library detail. Nothing changes until you confirm.',
+                'Review both titles before merging. The kept title receives every shop link, chapter, reading-progress row and library detail. Nothing changes until you confirm.',
             })}
           </DialogDescription>
         </DialogHeader>
@@ -751,8 +751,8 @@ function UnmergeDialogBody({
           {t({
             id: 'detail.unmerge.remainingSources',
             message: plural(preview.remainingMappingCount, {
-              one: '# source stays on this title.',
-              other: '# sources stay on this title.',
+              one: '# shop stays on this title.',
+              other: '# shops stay on this title.',
             }),
           })}
         </li>
@@ -802,7 +802,7 @@ function useUnmergeSubmit(
           caught,
           t({
             id: 'detail.unmerge.error',
-            message: 'Could not split the provider source.',
+            message: 'Could not split the shop.',
           }),
         ),
       );
@@ -870,13 +870,13 @@ function LocalizedMangaUnmergeDialog({
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>
-            {t({ id: 'detail.unmerge.title', message: 'Split provider source into a new title?' })}
+            {t({ id: 'detail.unmerge.title', message: 'Split shop into a new title?' })}
           </DialogTitle>
           <DialogDescription>
             {t({
               id: 'detail.unmerge.description',
               message:
-                'The selected source, its chapters and their reading progress move to a new local title. The original title keeps its library entry and everything else.',
+                'The selected shop, its chapters and their reading progress move to a new local title. The original title keeps its library entry and everything else.',
             })}
           </DialogDescription>
         </DialogHeader>
@@ -908,7 +908,7 @@ function LocalizedMangaUnmergeDialog({
           >
             {busy
               ? t({ id: 'detail.unmerge.splitting', message: 'Splitting…' })
-              : t({ id: 'detail.unmerge.confirm', message: 'Split source' })}
+              : t({ id: 'detail.unmerge.confirm', message: 'Split shop' })}
           </Button>
         </DialogFooter>
       </DialogContent>

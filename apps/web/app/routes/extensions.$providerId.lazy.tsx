@@ -132,7 +132,7 @@ function ProviderDetailRouteContent() {
         surface: 'toast',
         message: t({
           id: 'extensions.error.updateProvider',
-          message: 'Could not update the provider.',
+          message: 'Could not update the shop.',
         }),
       },
     },
@@ -175,7 +175,7 @@ function ProviderDetailRouteContent() {
         surface: 'toast',
         message: t({
           id: 'extensions.trust.declineFailed',
-          message: 'Could not save your choice for this provider.',
+          message: 'Could not save your choice for this shop.',
         }),
       },
     },
@@ -204,7 +204,7 @@ function ProviderDetailRouteContent() {
         surface: 'toast',
         message: t({
           id: 'extensions.trust.holdFailed',
-          message: 'Could not put this provider on hold.',
+          message: 'Could not put this shop on hold.',
         }),
       },
     },
@@ -232,7 +232,7 @@ function ProviderDetailRouteContent() {
     meta: saveFeedback(
       t({
         id: 'extensions.error.saveSettings',
-        message: 'Could not save provider settings.',
+        message: 'Could not save shop settings.',
       }),
       t({ id: 'extensions.settings.saved', message: 'Settings saved' }),
     ),
@@ -265,7 +265,7 @@ function ProviderDetailRouteContent() {
           error,
           t({
             id: 'extensions.error.saveSettings',
-            message: 'Could not save provider settings.',
+            message: 'Could not save shop settings.',
           }),
         ),
       );
@@ -278,7 +278,7 @@ function ProviderDetailRouteContent() {
         surface: 'toast',
         message: t({
           id: 'extensions.error.removeProvider',
-          message: 'Could not remove the provider.',
+          message: 'Could not remove the shop.',
         }),
       },
     },

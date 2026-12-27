@@ -19,11 +19,11 @@ const KIND_MESSAGES: Readonly<Record<AppErrorKind, MessageDescriptor>> = {
   offline: msg({ id: 'error.kind.offline', message: "You're offline. Reconnect and try again." }),
   'provider-unavailable': msg({
     id: 'error.kind.providerUnavailable',
-    message: "The source isn't responding. Try again in a moment.",
+    message: "The shop isn't responding. Try again in a moment.",
   }),
   'rate-limited': msg({
     id: 'error.kind.rateLimited',
-    message: 'The source is limiting requests. Wait a moment and try again.',
+    message: 'The shop is limiting requests. Wait a moment and try again.',
   }),
   'not-found': msg({ id: 'error.kind.notFound', message: "We couldn't find that." }),
   'storage-full': msg({
@@ -83,7 +83,7 @@ const RATE_LIMIT_MESSAGES = {
   sourceWithSeconds: msg({
     id: 'error.rateLimit.source',
     comment: 'Unattributed rate limit; seconds is the remaining wait.',
-    message: 'The source is limiting requests. Try again in {seconds}s.',
+    message: 'The shop is limiting requests. Try again in {seconds}s.',
   }),
 } as const;
 
@@ -131,15 +131,15 @@ const CAUSE_MESSAGES: Readonly<Record<NetworkCause, MessageDescriptor>> = {
   offline: KIND_MESSAGES.offline,
   dns: msg({
     id: 'error.cause.dns',
-    message: "Can't reach the source. Your network or DNS may be blocking it.",
+    message: "Can't reach the shop. Your network or DNS may be blocking it.",
   }),
-  timeout: msg({ id: 'error.cause.timeout', message: 'The source took too long to respond.' }),
+  timeout: msg({ id: 'error.cause.timeout', message: 'The shop took too long to respond.' }),
   refused: REFUSED_MESSAGE,
   reset: REFUSED_MESSAGE,
   tls: msg({ id: 'error.cause.tls', message: 'The secure connection failed.' }),
   'rate-limited': KIND_MESSAGES['rate-limited'],
-  server: msg({ id: 'error.cause.server', message: 'The source had a problem.' }),
-  blocked: msg({ id: 'error.cause.blocked', message: 'This network is blocking the source.' }),
+  server: msg({ id: 'error.cause.server', message: 'The shop had a problem.' }),
+  blocked: msg({ id: 'error.cause.blocked', message: 'This network is blocking the shop.' }),
   unknown: KIND_MESSAGES['provider-unavailable'],
 };
 
@@ -149,17 +149,17 @@ const REFUSED_PHRASE = msg({ id: 'error.phrase.refused', message: 'the connectio
 const CAUSE_PHRASES: Readonly<Record<NetworkCause, MessageDescriptor>> = {
   offline: msg({ id: 'error.phrase.offline', message: "you're offline" }),
   dns: msg({ id: 'error.phrase.dns', message: 'network or DNS' }),
-  timeout: msg({ id: 'error.phrase.timeout', message: 'the source timed out' }),
+  timeout: msg({ id: 'error.phrase.timeout', message: 'the shop timed out' }),
   refused: REFUSED_PHRASE,
   reset: REFUSED_PHRASE,
   tls: msg({ id: 'error.phrase.tls', message: 'the secure connection failed' }),
   'rate-limited': msg({
     id: 'error.phrase.rateLimited',
-    message: 'the source is rate limiting requests',
+    message: 'the shop is rate limiting requests',
   }),
-  server: msg({ id: 'error.phrase.server', message: 'the source returned an error' }),
+  server: msg({ id: 'error.phrase.server', message: 'the shop returned an error' }),
   blocked: msg({ id: 'error.phrase.blocked', message: 'the network is blocking it' }),
-  unknown: msg({ id: 'error.phrase.unknown', message: 'the source did not respond' }),
+  unknown: msg({ id: 'error.phrase.unknown', message: 'the shop did not respond' }),
 };
 
 const APP_ERROR_KINDS = new Set<string>(Object.keys(KIND_MESSAGES));

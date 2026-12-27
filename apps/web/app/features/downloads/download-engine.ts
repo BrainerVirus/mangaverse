@@ -450,7 +450,7 @@ export function createDownloadEngine(deps: DownloadEngineDeps): DownloadEngine {
         i18n._(
           msg({
             id: 'downloads.noProvider',
-            message: 'This chapter has no provider to download from.',
+            message: 'This chapter has no shop to download from.',
           }),
         ),
       );

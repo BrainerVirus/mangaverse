@@ -28,11 +28,11 @@ function LocalizedSignInPrompt({ reason, onSignIn }: SignInPromptProps) {
       ? {
           title: t({
             id: 'discover.signIn.title',
-            message: 'Sign in to browse providers',
+            message: 'Sign in to browse shops',
           }),
           body: t({
             id: 'discover.signIn.body',
-            message: 'Provider titles need an account. Your library stays on this device.',
+            message: 'Shop titles need an account. Your library stays on this device.',
           }),
         }
       : {
@@ -42,13 +42,13 @@ function LocalizedSignInPrompt({ reason, onSignIn }: SignInPromptProps) {
           }),
           body: t({
             id: 'discover.sessionExpired.body',
-            message: 'Sign in again to keep browsing provider titles.',
+            message: 'Sign in again to keep browsing shop titles.',
           }),
         };
   return (
     <ListRow
       as="section"
-      aria-label={t({ id: 'discover.signIn.region', message: 'Provider sign-in' })}
+      aria-label={t({ id: 'discover.signIn.region', message: 'Shop sign-in' })}
       tone="accent"
       padding="row"
       data-testid="provider-sign-in-prompt"

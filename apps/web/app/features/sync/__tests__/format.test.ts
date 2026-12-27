@@ -62,7 +62,7 @@ describe('uploadRows', () => {
       }),
     ).toEqual([
       { label: 'Titles', count: 1 },
-      { label: 'Provider links', count: 2 },
+      { label: 'Shop links', count: 2 },
       { label: 'Library entries', count: 3 },
       { label: 'Categories', count: 4 },
       { label: 'Category links', count: 5 },
@@ -71,7 +71,7 @@ describe('uploadRows', () => {
       { label: 'Theme settings', count: 8 },
       { label: 'Custom themes', count: 9 },
       { label: 'App settings', count: 10 },
-      { label: 'Provider settings', count: 11 },
+      { label: 'Shop settings', count: 11 },
     ]);
   });
 

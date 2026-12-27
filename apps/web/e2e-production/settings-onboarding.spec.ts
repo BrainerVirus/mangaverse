@@ -55,7 +55,7 @@ test('Given the phone languages step, When Only these languages is chosen and a 
   await expect(field).toBeFocused();
 
   await page.getByRole('button', { name: 'Continue', exact: true }).tap();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Shops' })).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
   await expect(page.locator('[data-slot="combobox-chip"]')).toHaveCount(2);
@@ -128,7 +128,7 @@ test('Given the phone sources step, When MangaDex is the only installed source, 
   await signInOnLanding(page);
   await openOnboarding(page);
   await continueSteps(page, 4);
-  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Shops' })).toBeVisible();
   await expect(page.getByText('MangaDex').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add a community source…' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();

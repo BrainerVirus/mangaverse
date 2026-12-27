@@ -12,7 +12,7 @@ type PreviewIssue = MigrationPreviewReport['items'][number]['issues'][number];
 const ISSUE_MESSAGES: Readonly<Record<string, MessageDescriptor>> = {
   'migration.same_provider': msg({
     id: 'migration.issue.sameProvider',
-    message: 'Source and target providers must be different.',
+    message: 'Source and target shops must be different.',
   }),
   'migration.manga_missing': msg({
     id: 'migration.issue.mangaMissing',
@@ -20,20 +20,19 @@ const ISSUE_MESSAGES: Readonly<Record<string, MessageDescriptor>> = {
   }),
   'migration.source_mapping_missing': msg({
     id: 'migration.issue.sourceMappingMissing',
-    message: 'This title is not linked to the selected source provider.',
+    message: 'This title is not linked to the selected shop.',
   }),
   'migration.target_collision': msg({
     id: 'migration.issue.targetCollision',
-    message: 'Target provider manga id is already linked to a different title.',
+    message: 'Target shop title ID is already linked to a different title.',
   }),
   'migration.target_exists': msg({
     id: 'migration.issue.targetExists',
-    message: 'Target provider mapping already exists for this title.',
+    message: 'This title is already linked to the target shop.',
   }),
   'migration.source_chapters': msg({
     id: 'migration.issue.sourceChapters',
-    message:
-      'Downloaded or cached chapters from the source provider may not transfer automatically.',
+    message: 'Downloaded or cached chapters from the original shop may not transfer automatically.',
   }),
 };
 

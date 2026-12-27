@@ -155,7 +155,7 @@ test('Given a provider update fails, When Details closes, Then the original cont
   await page.getByRole('button', { name: 'Check for updates' }).first().click();
   const action = page.getByRole('button', { name: 'Details', exact: true });
   await expect(action).toHaveCount(1, { timeout: 30_000 });
-  const sheet = page.getByRole('dialog', { name: 'Provider unreachable' });
+  const sheet = page.getByRole('dialog', { name: 'Shop unreachable' });
   await openSheet(page, sheet, 'right', () => action.tap());
   await startSheetFrames(page, 'right');
   await page.keyboard.press('Escape');

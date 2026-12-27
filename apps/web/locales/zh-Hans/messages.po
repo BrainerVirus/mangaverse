@@ -165,7 +165,7 @@ msgstr "关闭回顾"
 #. js-lingui-explicit-id
 #: app/routes/advanced.lazy.tsx
 msgid "advanced.description"
-msgstr "自定义主题、排查问题和在提供方之间移动作品的工具。"
+msgstr "用于自定义主题、故障排查以及在店铺间迁移作品的工具。"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -200,7 +200,7 @@ msgstr "清除预览"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.confirm.description"
-msgstr "此操作将替换当前书库、分类与分类链接、章节进度、阅读历史、迁移历史、已安装提供方记录以及备份涵盖的设置。不包含较新部分的旧备份会保留其本地记录。此操作无法自动撤销。"
+msgstr "这将替换你当前的书架、分类与分类关联、章节进度、阅读历史、迁移记录、已安装店铺记录以及备份涵盖的设置。不含新部分的旧备份会保留本地对应记录。此操作无法自动撤销。"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -275,7 +275,7 @@ msgstr "已保存视图"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.description"
-msgstr "将书库、分类、阅读进度、提供方和设置导出到本地文件。导入备份可替换当前本地数据。"
+msgstr "将你的书架、分类、阅读进度、店铺和设置导出到本地文件。导入备份可替换当前本地数据。"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -315,7 +315,7 @@ msgstr "正在创建备份…"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.export.description"
-msgstr "下载包含书库条目、分类、章节进度、阅读历史、迁移历史、漫画标识、已安装提供方和设置的 JSON 快照。"
+msgstr "下载包含书架条目、分类、章节进度、阅读历史、迁移记录、作品信息、已安装店铺和设置的 JSON 快照。"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -365,7 +365,7 @@ msgstr "分类与链接"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.included.providers"
-msgstr "提供方与设置"
+msgstr "店铺与设置"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -681,7 +681,7 @@ msgstr "{0, plural, one {#条备注} other {#条备注}}"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.providers"
-msgstr "提供方"
+msgstr "店铺"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -929,7 +929,7 @@ msgstr "还没有已读章节。"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.emptySource"
-msgstr "此来源还没有章节。"
+msgstr "此店铺暂无章节。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -983,12 +983,12 @@ msgstr "仅适用于此作品，您的全局设置不会改变。"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.language.empty"
-msgstr "此来源没有该语言的章节。请在上方选择其他语言。"
+msgstr "此店铺没有该语言的章节。请在上方选择其他语言。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.fromSource"
-msgstr "从来源加载"
+msgstr "从店铺加载"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
@@ -1051,19 +1051,19 @@ msgstr "第 {0} 章的更多操作"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.changeLanguages"
-msgstr "在应用设置或此来源的设置中更改内容语言以查看章节。"
+msgstr "请在应用设置或此店铺的设置中更改内容语言以查看章节。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.noDeclaredLanguages"
-msgstr "此来源未声明任何内容语言。"
+msgstr "此店铺未声明任何内容语言。"
 
 #. Content language codes offered by the source.
 #. js-lingui-explicit-id
 #. placeholder {0}: choices.join(', ')
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.sourceOffers"
-msgstr "此来源提供：{0}。"
+msgstr "此店铺提供：{0}。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1525,7 +1525,7 @@ msgstr "没有符合语言筛选的结果"
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.installWarn"
-msgstr "仍可安装此来源。请更改应用内容语言或设置提供方覆盖以使用它。"
+msgstr "你仍可安装此店铺。更改应用的内容语言或为此店铺单独设置语言即可使用。"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.label
@@ -1536,22 +1536,22 @@ msgstr "{0} 提供：{languages}。"
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.offers"
-msgstr "此来源提供：{languages}。"
+msgstr "此店铺提供：{languages}。"
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.onboardingWarn"
-msgstr "可以继续设置。请稍后更改内容语言或设置提供方覆盖。"
+msgstr "你可以继续完成设置。稍后可更改内容语言或按店铺单独覆盖。"
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.providerSave"
-msgstr "其他设置仍可保存。在选择此来源的任一语言之前，对此来源的请求会被跳过。"
+msgstr "你的其他设置仍可保存。在选中此店铺的任一语言之前，发往此店铺的请求会被跳过。"
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.searchSelection"
-msgstr "此搜索会跳过声明语言与内容语言不匹配的来源。请在设置中更改内容语言以包含其中一种语言。"
+msgstr "此搜索会跳过声明语言与你的内容语言不匹配的店铺。请在设置中更改内容语言以包含其语言之一。"
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
@@ -1628,7 +1628,7 @@ msgstr "封面图片 URL 必须以 http:// 或 https:// 开头。"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 msgid "detail.cover.reset"
-msgstr "重置为提供方封面"
+msgstr "恢复为店铺封面"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaCustomCoverDialog.tsx
@@ -1751,7 +1751,7 @@ msgstr "其他标题"
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
-msgstr "来源"
+msgstr "店铺"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1822,7 +1822,7 @@ msgstr "迁移"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.providerSettings"
-msgstr "提供方设置"
+msgstr "店铺设置"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1873,12 +1873,12 @@ msgstr "自定义封面或元数据"
 #. placeholder {1}: mappingLabel(preview.resultPreferredMappingId)
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.defaultAndChapterSource"
-msgstr "默认来源：{0} · 章节来源：{1}"
+msgstr "默认店铺：{0} · 章节店铺：{1}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.description"
-msgstr "合并前请检查两个作品。保留的作品将获得所有提供方来源、章节、阅读进度记录和书库详情。确认前不会发生任何更改。"
+msgstr "合并前请先检查两部作品。保留的作品将接收所有店铺关联、章节、阅读进度和书架信息。确认前不会发生任何改动。"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: preview.duplicateChapterCount
@@ -1895,7 +1895,7 @@ msgstr "已移除重复项"
 #. placeholder {0}: preview.duplicateMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.duplicateSources"
-msgstr "{0, plural, one {#个重复来源} other {#个重复来源}}"
+msgstr "{0, plural, one {# 家重复店铺} other {# 家重复店铺}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -1945,7 +1945,7 @@ msgstr "移入"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.noDuplicates"
-msgstr "提供方来源和章节将合并，不含重复项。"
+msgstr "店铺和章节将在无重复的情况下合并。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -1965,7 +1965,7 @@ msgstr "无法生成合并预览。"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.providerSources"
-msgstr "提供方来源"
+msgstr "店铺"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: side.readChapterCount
@@ -1982,7 +1982,7 @@ msgstr "已保存位置"
 #. placeholder {0}: side.mappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.sourceCount"
-msgstr "{0, plural, one {#个来源} other {#个来源}}"
+msgstr "{0, plural, one {# 家店铺} other {# 家店铺}}"
 
 #. Provider source identifier shown after the label.
 #. Provider source identifier shown after the label.
@@ -2016,7 +2016,7 @@ msgstr "合并警告"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.migrationUnavailable"
-msgstr "此作品没有可迁移的提供方映射。"
+msgstr "此作品没有可迁出的店铺关联。"
 
 #. More actions button accessible name; title follows.
 #. js-lingui-explicit-id
@@ -2032,13 +2032,13 @@ msgstr "未开始"
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.providerRequestFailed"
-msgstr "提供方请求失败。"
+msgstr "店铺请求失败。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 #: app/features/library/components/MangaProviderSwitcher.tsx
 msgid "detail.providers.chapterSource"
-msgstr "章节来源"
+msgstr "章节店铺"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2049,7 +2049,7 @@ msgstr "默认"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
 msgid "detail.providers.empty"
-msgstr "此作品未附加任何提供方来源。"
+msgstr "此作品未关联任何店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
@@ -2070,7 +2070,7 @@ msgstr "拆分作品"
 #: app/features/library/components/MangaProviderSwitcher.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "detail.providers.title"
-msgstr "提供方"
+msgstr "店铺"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
@@ -2123,7 +2123,7 @@ msgstr "推荐"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
 msgid "detail.related.recommendationsEmpty"
-msgstr "此提供方没有推荐。"
+msgstr "此店铺暂无推荐作品。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
@@ -2138,7 +2138,7 @@ msgstr "相关作品"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
 msgid "detail.related.relatedTitlesEmpty"
-msgstr "此提供方没有相关作品。"
+msgstr "此店铺暂无相关作品。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
@@ -2171,12 +2171,12 @@ msgstr "分享 {title}"
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.sourceLoadError"
-msgstr "无法从其来源加载此作品。请重试。"
+msgstr "无法从店铺加载此作品，请重试。"
 
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.sourceUpdateError"
-msgstr "无法更新来源。"
+msgstr "无法更新店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2228,7 +2228,7 @@ msgstr "相关"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.tab.sources"
-msgstr "来源"
+msgstr "店铺"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2255,22 +2255,22 @@ msgstr "{chapterCount} 和 {readStateCount} 将迁移。"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.confirm"
-msgstr "拆分来源"
+msgstr "拆分店铺"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.description"
-msgstr "所选来源、其章节及阅读进度将迁移到新的本地作品。原作品保留其书库条目及其他所有内容。"
+msgstr "所选店铺及其章节和阅读进度将移至新的本地作品。原作品保留其书架条目及其他所有信息。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.error"
-msgstr "无法拆分提供方来源。"
+msgstr "无法拆分店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/use-unmerge-request.ts
 msgid "detail.unmerge.missing"
-msgstr "该提供方来源已不存在。"
+msgstr "该店铺关联已不存在。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2292,7 +2292,7 @@ msgstr "{0, plural, one {#个阅读状态} other {#个阅读状态}}"
 #. placeholder {0}: preview.remainingMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.remainingSources"
-msgstr "{0, plural, one {#个来源保留在此作品上。} other {#个来源保留在此作品上。}}"
+msgstr "{0, plural, one {# 家店铺留在此作品上。} other {# 家店铺留在此作品上。}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2302,7 +2302,7 @@ msgstr "正在拆分…"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.title"
-msgstr "将提供方来源拆分为新作品？"
+msgstr "将店铺拆分为新作品？"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/use-unmerge-request.ts
@@ -2863,12 +2863,12 @@ msgstr "添加到书库"
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.allProviders"
-msgstr "所有提供方"
+msgstr "所有店铺"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.allSectionsFailed"
-msgstr "此提供方的所有部分均加载失败。请重试。"
+msgstr "此店铺的所有分区均加载失败，请重试。"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2896,7 +2896,7 @@ msgstr "无法复制"
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.description"
-msgstr "浏览已启用提供方的热门、流行、最新等内容。"
+msgstr "浏览已启用店铺中的热门、流行、最新更新等内容。"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2973,12 +2973,12 @@ msgstr "当前"
 #. placeholder {0}: option.label
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.homeSource.isHome"
-msgstr "{0}是你的默认来源"
+msgstr "{0} 是你的主店铺"
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
 msgid "discover.homeSource.promptDescription"
-msgstr "选择“发现”首先打开的来源。你可以随时在“发现”的来源按钮中更改。"
+msgstr "选择进入“发现”时默认打开哪家店铺。你可以随时在“发现”中的店铺按钮里更改。"
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
@@ -2990,7 +2990,7 @@ msgstr "把哪一个设为默认来源？"
 #. placeholder {0}: option.label
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.homeSource.setHome"
-msgstr "将{0}设为默认来源"
+msgstr "将 {0} 设为主店铺"
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
@@ -3054,7 +3054,7 @@ msgstr "{summary} · 网络：{networkCause}"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.noSource"
-msgstr "没有匹配的来源"
+msgstr "没有匹配的店铺"
 
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
@@ -3117,7 +3117,7 @@ msgstr "重试加载更多作品"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.searchSource"
-msgstr "搜索来源…"
+msgstr "搜索店铺…"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverShapedSections.tsx
@@ -3188,7 +3188,7 @@ msgstr "查看全部"
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.sessionExpired.body"
-msgstr "请重新登录以继续浏览提供方作品。"
+msgstr "请重新登录以继续浏览店铺作品。"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
@@ -3214,17 +3214,17 @@ msgstr "显示第 {number} 部作品，共 {total} 部"
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.body"
-msgstr "提供方作品需要账户。书库仍保留在此设备上。"
+msgstr "浏览店铺作品需要登录账号。你的书架仍保存在本设备上。"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.region"
-msgstr "提供方登录"
+msgstr "店铺登录"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.title"
-msgstr "登录以浏览提供方"
+msgstr "登录以浏览店铺"
 
 #. Names the floating button that switches the source Discover shows.
 #. Names the floating button that switches the source Discover shows.
@@ -3232,7 +3232,7 @@ msgstr "登录以浏览提供方"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.source"
-msgstr "来源"
+msgstr "店铺"
 
 #. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
@@ -3320,7 +3320,7 @@ msgstr "测试期间 DNS 发生变化。已保留当前设置。"
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.checking"
-msgstr "正在通过 Cloudflare 检查来源主机名…"
+msgstr "正在使用 Cloudflare 检查店铺主机名…"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
@@ -3335,7 +3335,7 @@ msgstr "Cloudflare 将收到此查询。如果成功，应用将使用 Cloudflar
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.saved"
-msgstr "来源主机名已通过 Cloudflare 解析。已保存 Cloudflare DNS。"
+msgstr "已通过 Cloudflare 解析店铺主机名，并已保存 Cloudflare DNS。"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
@@ -3345,7 +3345,7 @@ msgstr "尝试 Cloudflare DNS"
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.unresolved"
-msgstr "Cloudflare 无法解析该来源。已保留之前的 DNS 设置。"
+msgstr "Cloudflare 无法解析该店铺，已保留你之前的 DNS 设置。"
 
 #. js-lingui-explicit-id
 #: app/features/downloads/download-engine.ts
@@ -3361,7 +3361,7 @@ msgstr "管理存储"
 #. js-lingui-explicit-id
 #: app/features/downloads/download-engine.ts
 msgid "downloads.noProvider"
-msgstr "此章节没有可供下载的提供方。"
+msgstr "此章节没有可供下载的店铺。"
 
 #. js-lingui-explicit-id
 #: app/components/DownloadSelectionNotice.tsx
@@ -3417,12 +3417,12 @@ msgstr "你在章节中的位置已是最新。"
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.badges.providerUnavailable"
-msgstr "提供方不可用"
+msgstr "店铺不可用"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.badges.providerUnavailableDescription"
-msgstr "请在该来源可访问时重试。"
+msgstr "请在店铺可访问时重试。"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
@@ -3814,12 +3814,12 @@ msgstr "打开书库"
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.blocked"
-msgstr "此网络正在阻止该来源。"
+msgstr "当前网络正在拦截该店铺。"
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.dns"
-msgstr "无法访问来源。网络或 DNS 可能正在阻止它。"
+msgstr "无法连接到该店铺。你的网络或 DNS 可能正在拦截它。"
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -3829,12 +3829,12 @@ msgstr "连接被拒绝或中断。"
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.server"
-msgstr "来源出现问题。"
+msgstr "该店铺出现问题。"
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.timeout"
-msgstr "来源响应时间过长。"
+msgstr "该店铺响应超时。"
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -3865,12 +3865,12 @@ msgstr "本地书库已重启，因此此更改可能已保存也可能未保存
 #: app/features/search/components/SearchPage.tsx
 #: app/lib/failure-copy.ts
 msgid "error.kind.providerUnavailable"
-msgstr "来源没有响应。请稍后重试。"
+msgstr "店铺暂无响应，请稍后重试。"
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.kind.rateLimited"
-msgstr "来源正在限制请求。请稍候再试。"
+msgstr "店铺正在限制请求，请稍后再试。"
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -3904,7 +3904,7 @@ msgstr "当前处于离线状态"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.rateLimited"
-msgstr "来源正在限制请求速率"
+msgstr "店铺正在限制请求"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -3916,13 +3916,13 @@ msgstr "连接被拒绝"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.server"
-msgstr "来源返回错误"
+msgstr "店铺返回了错误"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.timeout"
-msgstr "来源超时"
+msgstr "店铺响应超时"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -3934,7 +3934,7 @@ msgstr "安全连接失败"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.unknown"
-msgstr "来源未响应"
+msgstr "店铺未响应"
 
 #. Gateway per-account allowance; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -3962,7 +3962,7 @@ msgstr "共享网关目前已达到限制。请稍等片刻后重试。"
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.rateLimit.source"
-msgstr "来源正在限制请求。请在 {seconds} 秒后重试。"
+msgstr "店铺正在限制请求，请在 {seconds} 秒后重试。"
 
 #. Upstream MangaDex rate limit/park; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -4703,32 +4703,32 @@ msgstr "更新已更改或尚未检查。请再次检查更新。"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityDescription"
-msgstr "存储在此设备上的提供方操作、失败和健康检查。"
+msgstr "保存在本设备上的店铺操作、失败记录和健康检查。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.all"
-msgstr "此提供方没有记录的活动。"
+msgstr "此店铺暂无活动记录。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.error"
-msgstr "此提供方没有记录的错误。"
+msgstr "此店铺暂无错误记录。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.info"
-msgstr "此提供方没有记录的信息。"
+msgstr "此店铺暂无信息记录。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.warn"
-msgstr "此提供方没有记录的警告。"
+msgstr "此店铺暂无警告记录。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEntries"
-msgstr "提供方活动条目"
+msgstr "店铺活动条目"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4743,17 +4743,17 @@ msgstr "最近活动"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesCount"
-msgstr "{count, plural, one {# 个库标题使用此提供商} other {# 个库标题使用此提供商}}"
+msgstr "{count, plural, one {# 部书架作品使用此店铺} other {# 部书架作品使用此店铺}}"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesDescription"
-msgstr "使用此提供商的库标题。选择其他来源可将标题切换到另一个提供商。"
+msgstr "使用此店铺的书架作品。选择其他店铺即可切换。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesEmpty"
-msgstr "没有库标题使用此提供商。"
+msgstr "没有书架作品使用此店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4789,7 +4789,7 @@ msgstr "返回商店"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.capabilitiesDescription"
-msgstr "此提供方公开的功能。"
+msgstr "此店铺提供的功能。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4889,7 +4889,7 @@ msgstr "警告"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.healthCheckDescription"
-msgstr "对安装、运行时绑定和声明的能力运行静态检查。可选网络检查会运行一次提供方搜索，默认关闭。"
+msgstr "对安装状态、运行时绑定和声明的功能运行静态检查。可选的网络检查会执行一次店铺搜索，默认关闭。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4909,7 +4909,7 @@ msgstr "健康检查"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.includeNetworkCheck"
-msgstr "包含网络检查（运行提供方搜索）"
+msgstr "包含网络检查（执行店铺搜索）"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4924,12 +4924,12 @@ msgstr "上次检查：{formattedDate}"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.loadErrorMessage"
-msgstr "提供方详情加载失败。请稍后重试。"
+msgstr "店铺详情加载失败，请稍后重试。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.loadErrorTitle"
-msgstr "无法加载提供方"
+msgstr "无法加载店铺"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4959,7 +4959,7 @@ msgstr "尚未运行健康检查。"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.noManifestUrl"
-msgstr "此提供方未记录清单 URL，因此无法检查更新。"
+msgstr "此店铺未记录更新来源，无法检查更新。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4984,17 +4984,17 @@ msgstr "概览"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.permissionsDescription"
-msgstr "提供方请求的网络和存储访问权限。"
+msgstr "此店铺请求的网络和存储访问权限。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.providerDetails"
-msgstr "提供方详情"
+msgstr "店铺详情"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.providerWarningsTitle"
-msgstr "提供方警告"
+msgstr "店铺警告"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5034,12 +5034,12 @@ msgstr "卸载"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallBody"
-msgstr "这将从此设备移除提供方记录及其保存的设置。书库、漫画条目和阅读进度会保留。可以从清单 URL 重新安装该提供方。"
+msgstr "这将从本设备移除此店铺及其已保存的设置。你的书架、作品条目和阅读进度都会保留。你可以随时从商店重新安装此店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallBuiltInBody"
-msgstr "这将从此设备移除提供方记录及其保存的设置。书库、漫画条目和阅读进度会保留。由于此提供方是内置的，重启或应用更新后不会再次安装，恢复备份也不会使其恢复。只有清除应用的本地数据才能恢复。"
+msgstr "这将从本设备移除此店铺及其已保存的设置。你的书架、作品条目和阅读进度都会保留。由于此店铺为内置店铺，重启或更新应用后不会重新安装，恢复备份也不会将其带回。只有清除应用的本地数据才能恢复。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5049,7 +5049,7 @@ msgstr "正在卸载…"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallProvider"
-msgstr "卸载提供方"
+msgstr "卸载店铺"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5119,7 +5119,7 @@ msgstr "更新检查失败"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateConfirmBody"
-msgstr "提供方清单将替换为已验证的远程清单。启用状态和保存的设置保持不变。"
+msgstr "店铺将更新至已验证的版本。启用状态和已保存的设置保持不变。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5129,7 +5129,7 @@ msgstr "将 {providerName} 更新到 v{version}？"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateProvider"
-msgstr "更新提供方"
+msgstr "更新店铺"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5192,7 +5192,7 @@ msgstr "无法加载文档。"
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.error.removeProvider"
-msgstr "无法移除提供方。"
+msgstr "无法移除店铺。"
 
 #. js-lingui-explicit-id
 #: app/routes/extensions.lazy.tsx
@@ -5207,7 +5207,7 @@ msgstr "无法检查配方。"
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.error.saveSettings"
-msgstr "无法保存提供方设置。"
+msgstr "无法保存店铺设置。"
 
 #. js-lingui-explicit-id
 #: app/lib/use-manual-publisher-key.ts
@@ -5218,7 +5218,7 @@ msgstr "无法信任发布者密钥。"
 #: app/routes/extensions.$providerId.lazy.tsx
 #: app/routes/extensions.lazy.tsx
 msgid "extensions.error.updateProvider"
-msgstr "无法更新提供方。"
+msgstr "无法更新店铺。"
 
 #. js-lingui-explicit-id
 #: app/lib/use-manual-publisher-key.ts
@@ -5840,12 +5840,12 @@ msgstr "未声明语言"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.providerCount.one"
-msgstr "已安装 1 个提供方"
+msgstr "已安装 1 家店铺"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.providerCount.other"
-msgstr "已安装 {count} 个提供方"
+msgstr "已安装 {count} 家店铺"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6350,7 +6350,7 @@ msgstr "允许成人内容"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.allowMatureContentDescription"
-msgstr "当应用也允许露骨内容时，请求提供方的成人分级。"
+msgstr "当应用也允许限制级内容时，请求店铺的成人分级内容。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6360,12 +6360,12 @@ msgstr "身份验证"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.authenticationPlaceholder"
-msgstr "此版本不支持提供方登录。此占位符会保存以备将来使用。"
+msgstr "此版本暂不支持店铺登录。此占位设置会保存以备将来使用。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.authenticationSession"
-msgstr "提供方报告此设备上有活动会话。"
+msgstr "此店铺报告当前设备上有活动会话。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6375,7 +6375,7 @@ msgstr "内容语言"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.contentLanguagesDescription"
-msgstr "继承会跟随应用设置。列表只请求这些翻译；全部接受提供方发布的每种翻译。"
+msgstr "继承将遵循应用设置；列表仅请求所列译本；全部则接受店铺发布的所有译本。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6400,7 +6400,7 @@ msgstr "排除的标签"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.excludedTagsDescription"
-msgstr "以逗号分隔的标签标识符，将从此提供方的结果中隐藏。"
+msgstr "以逗号分隔的标签标识符，用于隐藏此店铺结果中的对应内容。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6415,7 +6415,7 @@ msgstr "包含的标签"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.includedTagsDescription"
-msgstr "提供方理解的以逗号分隔的标签标识符。留空包含所有标签。"
+msgstr "以逗号分隔、店铺可识别的标签标识符。留空则包含所有标签。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6430,12 +6430,12 @@ msgstr "设置未保存"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.providerDefault"
-msgstr "提供方默认"
+msgstr "店铺默认"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.providerOptions"
-msgstr "提供方选项"
+msgstr "店铺选项"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6445,12 +6445,12 @@ msgstr "速率限制覆盖（每分钟请求数）"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.rateLimitDescription"
-msgstr "每分钟允许的请求数。留空使用提供方默认值。"
+msgstr "每分钟允许的请求数。留空则使用店铺默认值。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.rateLimitDescriptionWithDefault"
-msgstr "每分钟允许的请求数。留空使用提供方默认值 {requestsPerMinute}。"
+msgstr "每分钟允许的请求数。留空则使用店铺默认值（{requestsPerMinute}）。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6475,7 +6475,7 @@ msgstr "暗示性"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.ratingsDescription"
-msgstr "关闭所有分级以使用提供方默认值。在应用设置中关闭 NSFW 仍会将结果限制为安全和暗示性内容。"
+msgstr "关闭所有分级以使用店铺默认值。在应用设置中关闭 NSFW 仍会将结果限制为安全和轻微暗示。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6485,7 +6485,7 @@ msgstr "地区/语言区域"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.regionLocaleDescription"
-msgstr "此提供方目录的首选地区。"
+msgstr "此店铺目录的首选地区。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6505,12 +6505,12 @@ msgstr "保存设置"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.sectionDescription"
-msgstr "仅显示此提供方声明的设置；保存的值应用于下一次提供方请求。"
+msgstr "仅显示此店铺声明的设置；保存的值将在下一次店铺请求时生效。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.sectionTitle"
-msgstr "提供方设置"
+msgstr "店铺设置"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6520,7 +6520,7 @@ msgstr "已选语言"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.selectedLanguagesDescription"
-msgstr "此提供方章节和翻译的逗号分隔语言代码。"
+msgstr "以逗号分隔的语言代码，用于此店铺的章节和译本。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6580,7 +6580,7 @@ msgstr "已禁用"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.disableProvider"
-msgstr "禁用提供方"
+msgstr "停用店铺"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6590,7 +6590,7 @@ msgstr "已启用"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.enableProvider"
-msgstr "启用提供方"
+msgstr "启用店铺"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6615,7 +6615,7 @@ msgstr "未知"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.installedProviders"
-msgstr "已安装的提供方"
+msgstr "已安装店铺"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6715,12 +6715,12 @@ msgstr "查看来源"
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.trust.declineFailed"
-msgstr "无法保存你对此提供方的选择。"
+msgstr "无法保存你对此店铺的选择。"
 
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.trust.holdFailed"
-msgstr "无法暂停此提供方。"
+msgstr "无法搁置此店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6745,27 +6745,27 @@ msgstr "已撤销"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldBody.keep"
-msgstr "你暂停了它，因此在保留之前新的提供方调用会被拒绝。之后信任其发布者密钥不会解除暂停。已存储在此设备上的章节仍可阅读。"
+msgstr "你已将其搁置，因此在你选择保留前，新的店铺请求会被拒绝。稍后信任其发布者密钥不会解除搁置。已保存在本设备上的章节仍可阅读。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldBody.reinstall"
-msgstr "你暂停了它，因此在保留或从已签名来源重新安装之前新的提供方调用会被拒绝。之后信任其发布者密钥不会解除暂停。已存储在此设备上的章节仍可阅读。"
+msgstr "你已将其搁置，因此在你选择保留或从已签名来源重新安装前，新的店铺请求会被拒绝。稍后信任其发布者密钥不会解除搁置。已保存在本设备上的章节仍可阅读。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldTitle"
-msgstr "提供方已暂停"
+msgstr "店铺已搁置"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.holdDialogBody.keep"
-msgstr "它保持安装且已存储的章节仍可阅读，但在你保留之前不会发起新的提供方调用。再次开启不会解除暂停。"
+msgstr "它会保持安装状态且已保存的章节仍可阅读，但在你选择保留前不会发起新的店铺请求。重新启用不会解除搁置。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.holdDialogBody.reinstall"
-msgstr "它保持安装且已存储的章节仍可阅读，但在你保留或从已验证来源重新安装之前不会发起新的提供方调用。再次开启不会解除暂停。"
+msgstr "它会保持安装状态且已保存的章节仍可阅读，但在你选择保留或从已验证来源重新安装前不会发起新的店铺请求。重新启用不会解除搁置。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6795,12 +6795,12 @@ msgstr "作为未验证保留"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.pausedBody"
-msgstr "MangaVerse 已暂停此来源，因此目前不会发起新请求。已存储在此设备上的章节仍可阅读。"
+msgstr "MangaVerse 已暂停此店铺，因此目前不会发起新请求。已保存在本设备上的章节仍可阅读。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.pausedTitle"
-msgstr "来源已暂停"
+msgstr "店铺已暂停"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6820,22 +6820,22 @@ msgstr "其版本或发布者密钥在撤销列表中，因此新的搜索、更
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.revokedTitle"
-msgstr "提供方已撤销"
+msgstr "店铺已撤销"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldBody.keep"
-msgstr "它在没有发布者签名的情况下安装，因此在做出选择之前不会发起新的提供方调用。保持原样即可使用。已存储在此设备上的章节仍可阅读。"
+msgstr "该店铺安装时没有发布者签名，因此在你做出选择前不会发起新的店铺请求。按原样保留即可使用。已保存在本设备上的章节仍可阅读。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldBody.reinstall"
-msgstr "它在没有发布者签名的情况下安装，因此在做出选择之前不会发起新的提供方调用。保持原样以使用它，或从已签名来源重新安装。已存储在此设备上的章节仍可阅读。"
+msgstr "该店铺安装时没有发布者签名，因此在你做出选择前不会发起新的店铺请求。按原样保留即可使用，或从已签名来源重新安装。已保存在本设备上的章节仍可阅读。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldTitle"
-msgstr "未签名提供方已暂停"
+msgstr "未签名店铺已搁置"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6845,7 +6845,7 @@ msgstr "它在没有发布者签名的情况下安装。"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unverifiedBody"
-msgstr "{reason} 在你选择之前不会发生任何更改：从已签名来源重新安装、保持原样，或暂停它使其不再发起新的提供方调用。"
+msgstr "{reason} 在你做出选择前不会有任何变化：从已签名来源重新安装、按原样保留，或将其搁置以免发起新的店铺请求。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6855,7 +6855,7 @@ msgstr "其发布者密钥尚未在此设备上通过带外方式验证。"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unverifiedTitle"
-msgstr "未验证提供方"
+msgstr "未验证店铺"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts
@@ -7593,7 +7593,7 @@ msgstr "本地优先"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateBody"
-msgstr "无广告、无跟踪，来源由你选择。"
+msgstr "无广告、无追踪，店铺由你选择。"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
@@ -7959,7 +7959,7 @@ msgstr "收藏所选"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.filterByProvider"
-msgstr "按提供方筛选"
+msgstr "按店铺筛选"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -8111,7 +8111,7 @@ msgstr "已读 {progressValue}%"
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.provider"
-msgstr "提供方"
+msgstr "店铺"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryUpdates.tsx
@@ -8468,7 +8468,7 @@ msgstr "阅读进度"
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
 msgid "library.shelves.field.provider"
-msgstr "来源"
+msgstr "店铺"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
@@ -8538,7 +8538,7 @@ msgstr "还没有库分类。"
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
 msgid "library.shelves.noProviders"
-msgstr "你的库中还没有来源。"
+msgstr "你的书架中还没有店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelvesSettingsPage.tsx
@@ -8704,7 +8704,7 @@ msgstr "进度 · 最多"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.sort.provider"
-msgstr "提供方 · A–Z"
+msgstr "店铺 · A–Z"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -8907,7 +8907,7 @@ msgstr "更新失败"
 #: app/features/library/components/LibraryUpdates.tsx
 #: app/features/library/update-labels.ts
 msgid "library.updates.hint"
-msgstr "检查提供方是否有新章节。"
+msgstr "检查你的店铺是否有新章节。"
 
 #. Badge on a new-chapter digest row.
 #. js-lingui-explicit-id
@@ -8936,7 +8936,7 @@ msgstr "新章节"
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.noProviderSource"
-msgstr "无提供方来源"
+msgstr "未关联店铺"
 
 #. Update check progress; titles checked, then all titles.
 #. js-lingui-explicit-id
@@ -9184,7 +9184,7 @@ msgstr "{offlineChapters}/{totalChapters} 离线"
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openSource"
-msgstr "打开来源"
+msgstr "打开店铺"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -9270,7 +9270,7 @@ msgstr "正在应用…"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.applying.description"
-msgstr "正在更新本地书库中的提供方映射。请保持此标签页打开。"
+msgstr "正在更新本地书架中的店铺关联，请保持此标签页打开。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9378,7 +9378,7 @@ msgstr "来源 id：{0}"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidate.targetId"
-msgstr "目标提供方漫画 id"
+msgstr "目标店铺作品 ID"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9393,7 +9393,7 @@ msgstr "迁移候选项"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.description"
-msgstr "在目标提供方中搜索每个作品，检查匹配项，然后选择要迁移的内容。"
+msgstr "在目标店铺中搜索每部作品，核对匹配项，然后选择要迁移的内容。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9403,7 +9403,7 @@ msgstr "取消全选"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.downloadsBody"
-msgstr "已缓存或下载的章节文件和提供方专用数据会保留在来源提供方。大规模迁移前请导出备份。"
+msgstr "已缓存或已下载的章节文件以及店铺专属数据会保留在原店铺中。大规模迁移前请先导出备份。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9413,7 +9413,7 @@ msgstr "已下载的章节可能不会迁移"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.empty"
-msgstr "没有书库作品链接到所选来源提供方。"
+msgstr "没有书架作品关联到所选店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9452,7 +9452,7 @@ msgstr "确认迁移"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.description"
-msgstr "将书库作品从一个提供方移动到另一个提供方。应用更改前请检查匹配项。"
+msgstr "将书架作品从一家店铺迁移到另一家店铺。应用更改前可核对匹配项。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -9464,7 +9464,7 @@ msgstr "关闭"
 #. placeholder {1}: downloads.offline
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.body"
-msgstr "保留在原来源的下载：{0}（{1} 离线）。它们仍保存在原来源映射上并可离线阅读；迁移不会删除下载或缓存页面。"
+msgstr "保留在原店铺的下载：{0}（{1} 离线）。它们仍保存在原店铺中并可离线阅读；迁移永远不会删除下载或缓存页面。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9474,7 +9474,7 @@ msgstr "稍后可在存储中查看或移除它们。"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.none"
-msgstr "没有受影响的已下载章节。不会从原来源删除任何内容。"
+msgstr "没有已下载章节受到影响。原店铺不会删除任何内容。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9486,12 +9486,12 @@ msgstr "打开存储"
 #. placeholder {1}: downloads.offlineCount
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.perTitle"
-msgstr "原来源的下载：{0}（{1} 离线）。"
+msgstr "原店铺上的下载：{0}（{1} 离线）。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.title"
-msgstr "离线下载保留在原来源"
+msgstr "离线下载会保留在原店铺"
 
 #. js-lingui-explicit-id
 #: app/queries/migration-mutations.ts
@@ -9528,17 +9528,17 @@ msgstr "无效的迁移链接"
 #. placeholder {0}: sourceNames.join(', ')
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.multipleBody"
-msgstr "此批次按首选提供方映射在 {0} 中对作品分组。迁移一次处理一个来源映射：请选择要迁移其映射的提供方。在该提供方上没有映射的作品会被跳过并在下方列出。"
+msgstr "此批次按作品在 {0} 中的首选店铺分组。迁移一次只能处理一家店铺：请选择你要迁移作品的店铺。未关联到该店铺的作品将被跳过并在下方列出。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.multipleTitle"
-msgstr "此选择中有多个来源提供方"
+msgstr "所选内容包含多家店铺"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.selectedSource"
-msgstr "所选来源提供方"
+msgstr "所选店铺"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: requestedMangaIds.length
@@ -9597,12 +9597,12 @@ msgstr "此链接包含的作品过多；一个批次最多接受 {limit} 部。
 #. placeholder {0}: requestedMangaIds.length
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.unavailableBody"
-msgstr "{0, plural, one {{providerId} 未安装或未启用，因此无法从它迁移所选的 #部作品。请安装或启用该提供方、选择其他来源，或从书库重新开始。} other {{providerId} 未安装或未启用，因此无法从它迁移所选的 #部作品。请安装或启用该提供方、选择其他来源，或从书库重新开始。}}"
+msgstr "{0, plural, one {{providerId} 未安装或未启用，因此无法从中迁移 # 部所选作品。请安装或启用该店铺、选择其他店铺，或从书架重新开始。} other {{providerId} 未安装或未启用，因此无法从中迁移 # 部所选作品。请安装或启用该店铺、选择其他店铺，或从书架重新开始。}}"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.unavailableTitle"
-msgstr "所选来源提供方不可用"
+msgstr "所选店铺不可用"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9648,34 +9648,34 @@ msgstr "未找到漫画标识。"
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sameProvider"
-msgstr "来源和目标提供方必须不同。"
+msgstr "来源店铺和目标店铺不能相同。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sourceChapters"
-msgstr "从来源提供方下载或缓存的章节可能不会自动迁移。"
+msgstr "原店铺中已下载或已缓存的章节可能不会自动转移。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sourceMappingMissing"
-msgstr "此作品未链接到所选来源提供方。"
+msgstr "此作品未关联到所选店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.targetCollision"
-msgstr "目标提供方漫画 id 已链接到其他作品。"
+msgstr "目标店铺作品 ID 已关联到另一部作品。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.targetExists"
-msgstr "此作品的目标提供方映射已存在。"
+msgstr "此作品已关联到目标店铺。"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
 #. placeholder {1}: comparison.target.index
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.comparable"
-msgstr "原来源最后阅读：第 {0} 话（{sourcePercent}%）。目标有第 {1} 话；阅读进度不会复制，旧章节保留进度，目标从自身状态开始。"
+msgstr "原店铺上次阅读：第 {0} 话（{sourcePercent}%）。目标店铺有第 {1} 话；进度不会复制，因此原章节保留进度，目标从自身状态开始。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9685,7 +9685,7 @@ msgstr "最后阅读"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.none"
-msgstr "原来源没有可比较的阅读进度。"
+msgstr "原店铺上没有可供对比的阅读进度。"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
@@ -9693,13 +9693,13 @@ msgstr "原来源没有可比较的阅读进度。"
 #. placeholder {2}: comparison.targetChapterCount
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.targetMissingChapter"
-msgstr "原来源最后阅读：第 {0} 话（{sourcePercent}%）。目标没有第 {1} 话（共 {2} 话）；进度保留在旧章节，不会在目标上匹配。"
+msgstr "原店铺上次阅读：第 {0} 话（{sourcePercent}%）。目标店铺没有第 {1} 话（共有 {2} 话）；进度保留在原章节上，不会在目标匹配。"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.targetNoChapters"
-msgstr "原来源最后阅读：第 {0} 话（{sourcePercent}%）。目标还没有缓存的章节；进度保留在旧章节，切换后目标章节会从新来源加载。"
+msgstr "原店铺上次阅读：第 {0} 话（{sourcePercent}%）。目标店铺暂无缓存章节；进度保留在原章节上，切换后目标章节将从新店铺加载。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9719,22 +9719,22 @@ msgstr "已下载或缓存的章节文件"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.providerData"
-msgstr "来源提供方 id、认证和提供方专用元数据"
+msgstr "店铺 ID、登录状态与店铺专属信息"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.urls"
-msgstr "提供方专用 URL 和页面缓存"
+msgstr "店铺专属 URL 和页面缓存"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.activeMoved"
-msgstr "已移动的活动来源"
+msgstr "已切换当前店铺"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.defaultsMoved"
-msgstr "已移动的默认提供方"
+msgstr "已切换默认店铺"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9771,12 +9771,12 @@ msgstr "复制的阅读进度"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.progressValue"
-msgstr "无 — 保留在原来源"
+msgstr "无 — 保留在原店铺"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.providersNote"
-msgstr "将作品从 {sourceProviderName} 移动到 {targetProviderName}。旧章节、阅读进度和下载保留在原来源映射上。"
+msgstr "正在将作品从 {sourceProviderName} 迁移到 {targetProviderName}。原章节、阅读进度和下载会保留在原店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9791,7 +9791,7 @@ msgstr "预检"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.sourceChapters"
-msgstr "保留的原章节"
+msgstr "已保留原章节"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9870,42 +9870,42 @@ msgstr "选择作品的来源以及要迁移到的位置。"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.needTwo"
-msgstr "安装或启用至少两个提供方才能迁移作品。"
+msgstr "请安装或启用至少两家店铺以迁移作品。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.needTwoTitle"
-msgstr "需要两个提供方"
+msgstr "需要两家店铺"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.selectSource"
-msgstr "选择来源提供方"
+msgstr "选择来源店铺"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.selectTarget"
-msgstr "选择目标提供方"
+msgstr "选择目标店铺"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.source"
-msgstr "来源提供方"
+msgstr "来源店铺"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.target"
-msgstr "目标提供方"
+msgstr "目标店铺"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.title"
-msgstr "提供方"
+msgstr "店铺"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.validation"
-msgstr "请选择不同的来源提供方和目标提供方以继续。"
+msgstr "请选择不同的来源店铺和目标店铺以继续。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -9965,7 +9965,7 @@ msgstr "检查"
 #. js-lingui-explicit-id
 #: app/features/migration/search-migration-targets.ts
 msgid "migration.search.failed"
-msgstr "目标提供方搜索失败。"
+msgstr "目标店铺搜索失败。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9980,7 +9980,7 @@ msgstr "{providerId} 不支持搜索。"
 #. js-lingui-explicit-id
 #: app/queries/migration-query-options.ts
 msgid "migration.search.noTarget"
-msgstr "请先选择目标提供方。"
+msgstr "请先选择目标店铺。"
 
 #. js-lingui-explicit-id
 #: app/queries/migration-query-options.ts
@@ -10062,7 +10062,7 @@ msgstr "验证"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationStepper.tsx
 msgid "migration.steps.source"
-msgstr "提供方"
+msgstr "店铺"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationStepper.tsx
@@ -10146,7 +10146,7 @@ msgstr "检查迁移"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.targetFallback"
-msgstr "目标提供方"
+msgstr "目标店铺"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10186,7 +10186,7 @@ msgstr "保留迁移"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.undo.confirm.description"
-msgstr "这将恢复此迁移批次之前的默认和活动提供方映射。目标映射、章节、阅读进度和离线下载保持不变。"
+msgstr "这将恢复此迁移批次之前的默认店铺和当前店铺。目标店铺关联、章节、阅读进度和离线下载都将保留在原位。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10290,12 +10290,12 @@ msgstr "缺少目标章节（找到 {actual}，预期 {expected}）。"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.ok"
-msgstr "保留的原章节：{sourceCount}。目标章节：{targetCount}。"
+msgstr "已保留原章节：{sourceCount}。目标章节：{targetCount}。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.targetEmpty"
-msgstr "目标还没有章节；打开作品时会从新来源加载。"
+msgstr "目标暂无章节；打开作品时将从新店铺加载。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -10310,17 +10310,17 @@ msgstr "无法运行验证"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.changed"
-msgstr "预检后原来源的下载发生变化（现在 {actual}，预期 {expected}）。"
+msgstr "原店铺上的下载数量自预检以来发生了变化（当前 {actual}，预期 {expected}）。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.lost"
-msgstr "原来源缺少下载（找到 {actual}，预期 {expected}）。"
+msgstr "原店铺上的下载缺失（找到 {actual}，预期 {expected}）。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.none"
-msgstr "原来源没有下载；无需保留。"
+msgstr "原店铺上没有下载，无需保留。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10330,7 +10330,7 @@ msgstr "下载缺少对应的章节。"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.retained"
-msgstr "原来源保留的下载：{count}（{offline} 离线）。"
+msgstr "原店铺上保留的下载：{count}（{offline} 离线）。"
 
 #. js-lingui-explicit-id
 #: app/queries/migration-mutations.ts
@@ -10390,17 +10390,17 @@ msgstr "目标映射存在。"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.activeMismatch"
-msgstr "活动提供方未指向目标。"
+msgstr "当前店铺未指向目标。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.defaultMismatch"
-msgstr "默认提供方未指向目标。"
+msgstr "默认店铺未指向目标。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.ok"
-msgstr "默认和活动提供方都指向目标。"
+msgstr "默认店铺和当前店铺均已指向目标。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10420,22 +10420,22 @@ msgstr "缺少预检预期的阅读进度。"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.none"
-msgstr "没有可比较的阅读进度；现有进度保留在原来源。"
+msgstr "没有可供对比的阅读进度；现有进度保留在原店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.observed"
-msgstr "{count} 条阅读进度记录保留在原来源；进度不会复制到目标。"
+msgstr "{count} 条阅读进度记录保留在原店铺；进度不会复制到目标。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.preserved"
-msgstr "阅读进度保留在原来源（第 {index} 话，{percent}%）。"
+msgstr "阅读进度保留在原店铺（第 {index} 话，{percent}%）。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.preservedGeneric"
-msgstr "阅读进度保留在原来源。"
+msgstr "阅读进度保留在原店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10450,12 +10450,12 @@ msgstr "重试验证"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.rollback.pointers.mismatch"
-msgstr "提供方映射未恢复到之前的状态。"
+msgstr "店铺关联未能恢复到之前的状态。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.rollback.pointers.ok"
-msgstr "之前的提供方映射已恢复。"
+msgstr "已恢复之前的店铺关联。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10470,7 +10470,7 @@ msgstr "目标映射已不存在。"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.sourceMissing"
-msgstr "缺少来源映射。"
+msgstr "缺少来源店铺关联。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10515,7 +10515,7 @@ msgstr "验证"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.verifying.live"
-msgstr "正在检查提供方映射、章节、阅读进度和下载。"
+msgstr "正在检查店铺关联、章节、阅读进度和下载。"
 
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
@@ -10900,12 +10900,12 @@ msgstr "无法访问 {name}。"
 #. js-lingui-explicit-id
 #: app/components/ProviderFailureDetailsSheet.tsx
 msgid "providerFailure.sheet.generic"
-msgstr "提供方调用失败。"
+msgstr "店铺请求失败。"
 
 #. js-lingui-explicit-id
 #: app/components/ProviderFailureDetailsSheet.tsx
 msgid "providerFailure.sheet.title"
-msgstr "提供方无法访问"
+msgstr "店铺无法访问"
 
 #. Background provider failure toast; the classified cause sentence follows.
 #. js-lingui-explicit-id
@@ -11223,7 +11223,7 @@ msgstr "阅读器诊断"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.gate.error.hydrationMessage"
-msgstr "章节已保存在本地，但无法从提供方获取其页面。"
+msgstr "章节已保存在本地，但无法从店铺获取其页面。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11283,7 +11283,7 @@ msgstr "无法显示此页面"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.format.mismatch"
-msgstr "此图片与其来源声明的类型不匹配。"
+msgstr "此图片与店铺声明的类型不匹配。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -12076,7 +12076,7 @@ msgstr "向后预加载"
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
 msgid "readerSettings.setting.readingMode.description"
-msgstr "自动使用作品选择、页面形状、提供方标签，然后使用全局默认值。"
+msgstr "自动会依次参考作品设置、页面比例、店铺标签和全局默认设置。"
 
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
@@ -12231,7 +12231,7 @@ msgstr "全局默认"
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.source.metadata"
-msgstr "提供方标签"
+msgstr "店铺标签"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
@@ -12530,7 +12530,7 @@ msgstr "{provider} 的失败"
 #. js-lingui-explicit-id
 #: app/features/library/components/UpdatesPage.tsx
 msgid "releaseRadar.failures.title"
-msgstr "提供源失败"
+msgstr "店铺失败"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/UpdatesPage.tsx
@@ -12699,7 +12699,7 @@ msgstr "移除语言筛选 {label}"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.chip.removeProvider"
-msgstr "移除提供方筛选 {label}"
+msgstr "移除店铺筛选 {label}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12740,7 +12740,7 @@ msgstr "删除已保存的搜索 {0}"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.description"
-msgstr "搜索书库和已启用的提供方。"
+msgstr "搜索你的书架和已启用的店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12765,7 +12765,7 @@ msgstr "搜索筛选器"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.filters.description"
-msgstr "在书库和已启用的提供方中缩小结果范围。"
+msgstr "在你的书架和已启用的店铺中缩小结果范围。"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12815,12 +12815,12 @@ msgstr "无法加载搜索"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerFailedFallback"
-msgstr "提供方搜索失败。"
+msgstr "店铺搜索失败。"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerSummary"
-msgstr "{statusCount} 个来源中有 {answeredCount} 个已响应"
+msgstr "{statusCount} 家店铺中已有 {answeredCount} 家响应"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12830,13 +12830,13 @@ msgstr "{failedNames} 失败"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerUnavailable"
-msgstr "提供方搜索不可用"
+msgstr "店铺搜索不可用"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: failedStatuses.length
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerUnavailableSummary"
-msgstr "{0, plural, one {本地结果没有匹配项，且有 # 个提供方失败。} other {本地结果没有匹配项，且有 # 个提供方失败。}}"
+msgstr "{0, plural, one {本地结果无匹配项，且有 # 家店铺搜索失败。} other {本地结果无匹配项，且有 # 家店铺搜索失败。}}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12891,12 +12891,12 @@ msgstr "保存搜索"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.searchAllSources"
-msgstr "搜索所有来源"
+msgstr "搜索所有店铺"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.searchingProviders"
-msgstr "正在搜索提供方…"
+msgstr "正在搜索店铺…"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12965,7 +12965,7 @@ msgstr "内容语言"
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentLanguagesHelp"
-msgstr "要显示哪些章节翻译。提供方可以覆盖此设置，搜索筛选仅适用于该次搜索。"
+msgstr "决定显示哪些语言的章节译本。单个店铺可以覆盖此设置，搜索筛选仅对当前搜索生效。"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -12975,12 +12975,12 @@ msgstr "内容、性能和本地化的全局偏好。"
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.errors"
-msgstr "在搜索中显示提供方错误"
+msgstr "在搜索中显示店铺错误"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.errorsHelp"
-msgstr "在搜索结果中显示提供方失败，而不是静默隐藏。"
+msgstr "在搜索结果中展示店铺故障，而不是静默隐藏。"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13099,7 +13099,7 @@ msgstr "健康检查和故障排查"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.extensionsHint"
-msgstr "已安装来源和提供方设置"
+msgstr "已安装的店铺与店铺设置"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13121,7 +13121,7 @@ msgstr "迁移"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.migrationHint"
-msgstr "在提供方之间移动作品"
+msgstr "在店铺间迁移作品"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13340,7 +13340,7 @@ msgstr "所有语言"
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.contentLanguages.allHint"
-msgstr "来源提供的全部内容"
+msgstr "店铺提供的全部语言"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
@@ -13502,7 +13502,7 @@ msgstr "显示成人内容"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.matureContentHelp"
-msgstr "来源标记为 18+ 的标题。默认关闭。"
+msgstr "由店铺标记为 18+ 的作品。默认关闭。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13645,17 +13645,17 @@ msgstr "就绪"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesEmptyTitle"
-msgstr "尚未启用任何来源"
+msgstr "尚未启用任何店铺"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesLater"
-msgstr "你可以继续，稍后再添加来源。"
+msgstr "你仍可继续，之后再添加店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesLead"
-msgstr "来源是作品内容的出处。MangaVerse 内置一个；继续始终可用。"
+msgstr "作品来自各家店铺。MangaVerse 已自带一家，随时都可以继续。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13665,7 +13665,7 @@ msgstr "尚未启用"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesTitle"
-msgstr "来源"
+msgstr "店铺"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -13693,7 +13693,7 @@ msgstr "完成"
 #: app/features/onboarding/components/OnboardingChrome.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.step.sources"
-msgstr "来源"
+msgstr "店铺"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -13708,7 +13708,7 @@ msgstr "初始设置步骤"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.storeBody"
-msgstr "这是一条街，每个来源一家店，按语言排列。你可以在最后去逛逛。"
+msgstr "这是一条按语言排列的店铺街。你可以在设置结束后逛一逛。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13764,7 +13764,7 @@ msgstr "初始设置"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.visitStore"
-msgstr "在商店中查找更多来源"
+msgstr "在商店中发现更多店铺"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13993,29 +13993,29 @@ msgstr "正在验证…"
 #: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.chooseSource"
-msgstr "选择其他来源"
+msgstr "选择其他店铺"
 
 #. Accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.chooseSourceAria"
-msgstr "为 {title} 选择其他来源"
+msgstr "为《{title}》选择其他店铺"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "sourceHealth.manageProviders"
-msgstr "管理提供商"
+msgstr "打开商店"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "sourceHealth.noAlternate"
-msgstr "没有其他已安装并启用的提供商。请在扩展中添加一个，然后选择其他来源。"
+msgstr "没有其他已安装且启用的店铺。请先在商店中添加一家，再选择其他店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.onlySource"
-msgstr "没有其他已安装并启用的来源。请先添加一个，再选择其他来源。"
+msgstr "没有其他已安装且开启的店铺。请先在商店中添加一家，再选择其他店铺。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14053,7 +14053,7 @@ msgstr "未找到备份"
 #: app/components/LocalizedStates.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.description"
-msgstr "此漫画还没有来自此提供方的章节。"
+msgstr "此漫画在这家店铺暂无章节。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14075,13 +14075,13 @@ msgstr "你的书架是空的"
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.noProvider.description"
-msgstr "安装提供方以开始发现和阅读漫画。"
+msgstr "从商店安装一家店铺，开始发现并阅读漫画。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.noProvider.title"
-msgstr "未安装提供方"
+msgstr "尚未安装店铺"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14107,24 +14107,24 @@ msgstr "未找到结果"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "state.empty.noResults.widen"
-msgstr "请检查拼写，或将搜索范围扩大到所有来源。"
+msgstr "请检查拼写，或将搜索范围扩大到所有店铺。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.providerNotFound.description"
-msgstr "此提供方未安装在此设备上。它可能已被移除，或链接有误。"
+msgstr "本设备上未安装此店铺。它可能已被移除，或链接有误。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.providerNotFound.title"
-msgstr "未找到提供方"
+msgstr "未找到店铺"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.searchPrompt.description"
-msgstr "输入作品名以搜索书库和已启用的来源。"
+msgstr "输入标题以搜索你的书架和已启用的店铺。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14335,7 +14335,7 @@ msgstr "浏览器存储"
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.byProvider"
-msgstr "按提供方划分的缓存条目"
+msgstr "按店铺分类的缓存条目"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14345,7 +14345,7 @@ msgstr "已缓存章节和图片的本地记录。清除此内容不会移除书
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.empty"
-msgstr "尚未存储提供方缓存元数据。"
+msgstr "尚未保存任何店铺缓存元数据。"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14370,7 +14370,7 @@ msgstr "可回收缓存"
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.title"
-msgstr "提供方缓存"
+msgstr "店铺缓存"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14386,12 +14386,12 @@ msgstr "{0, plural, one {，但 # 个无法清除，因为其缓存图片无法�
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.clear.providerCache.description"
-msgstr "从本地存储移除已缓存的章节元数据和图片数据。下载会保留，书库、阅读进度和已安装提供方也会保留。"
+msgstr "从本地存储中清除缓存的章节元数据和图片数据。已下载内容、书架、阅读进度和已安装店铺都会保留。"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.clear.providerCache.label"
-msgstr "清除提供方缓存"
+msgstr "清除店铺缓存"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: result.clearedCount
@@ -14810,12 +14810,12 @@ msgstr "有"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.missing"
-msgstr "链接可能已过期，或该来源不再提供。"
+msgstr "链接可能已过期，或该店铺已不再提供。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.missingTitle"
-msgstr "商店中没有此来源"
+msgstr "商店中没有此店铺"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceBadges.tsx
@@ -14854,7 +14854,7 @@ msgstr "新来源会显示在这里。"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.empty.title"
-msgstr "暂时没有更多来源"
+msgstr "暂时没有更多店铺"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -14935,7 +14935,7 @@ msgstr "它连接的网站"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.facts.title"
-msgstr "关于此来源"
+msgstr "关于此店铺"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -15017,12 +15017,12 @@ msgstr "条漫"
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
 msgid "store.link.body"
-msgstr "该链接指向 MangaVerse 未提供的来源。没有安装或更改任何内容。"
+msgstr "该链接指向的店铺不在 MangaVerse 的提供范围内，未安装或更改任何内容。"
 
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
 msgid "store.link.title"
-msgstr "商店中没有此来源"
+msgstr "商店中没有此店铺"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15048,17 +15048,17 @@ msgstr "不在商店中显示"
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.desktopOnly"
-msgstr "此来源仅可在桌面应用中使用。"
+msgstr "此店铺仅在桌面版应用中可用。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.disabled"
-msgstr "你已关闭此来源。可在其设置中重新开启。"
+msgstr "你已关闭此店铺。请在店铺设置中重新开启。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.held"
-msgstr "在你于其设置中允许之前，应用不会使用此来源。"
+msgstr "在你于店铺设置中允许之前，应用不会使用此店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -15068,17 +15068,17 @@ msgstr "你下载的章节和阅读进度仍在这里。"
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsAppUpdate"
-msgstr "此来源需要 MangaVerse {version} 或更高版本。"
+msgstr "此店铺需要 MangaVerse {version} 或更高版本。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsRefresh"
-msgstr "保存的列表太旧，无法在此使用该来源。请刷新后继续。"
+msgstr "已保存的列表过旧，无法在此使用该店铺。请刷新列表后继续。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.paused"
-msgstr "MangaVerse 已暂停此来源。你下载的章节仍可打开。"
+msgstr "MangaVerse 已暂停此店铺。你已下载的章节仍可打开。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -15129,17 +15129,17 @@ msgstr "取消"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.changed"
-msgstr "列表已更改。继续之前，请重新查看此来源。"
+msgstr "列表已变更。继续前请再次检查此店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.failed"
-msgstr "暂时无法检查此来源。未做任何更改。"
+msgstr "目前无法检查此店铺，未做任何更改。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.gone"
-msgstr "此来源目前不提供。"
+msgstr "此店铺目前未提供。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15149,7 +15149,7 @@ msgstr "安装前请查看"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.installBody"
-msgstr "来源是一份指令清单，而不是程序。它只能连接下面的网站。"
+msgstr "店铺是一份说明列表，而非程序。它只能连接到下方列出的站点。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15159,7 +15159,7 @@ msgstr "暂不"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.preparing"
-msgstr "正在检查来源…"
+msgstr "正在检查店铺…"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15194,7 +15194,7 @@ msgstr "你现有的版本已暂停或被阻止。"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.reason.web"
-msgstr "新版本无法在网页版运行，因此该来源将无法在此使用。"
+msgstr "新版本不支持网页版，因此此店铺在这里将无法使用。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15242,7 +15242,7 @@ msgstr "所有语言"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 msgid "store.search.empty"
-msgstr "没有匹配的来源。请尝试其他名称、语言或类型。"
+msgstr "没有匹配的店铺。请尝试其他名称、语言或类型。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15253,7 +15253,7 @@ msgstr "类型"
 #: app/features/store/components/StoreDirectory.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.search.label"
-msgstr "查找来源"
+msgstr "查找店铺"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15263,7 +15263,7 @@ msgstr "语言"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 msgid "store.search.placeholder"
-msgstr "查找来源"
+msgstr "查找店铺"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
@@ -15370,7 +15370,7 @@ msgstr "登录"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.signedOut.body"
-msgstr "登录账户后可使用更多来源。"
+msgstr "登录账号即可查看更多店铺。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -15390,7 +15390,7 @@ msgstr "街道列表"
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.street.label"
-msgstr "来源街"
+msgstr "店铺街"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-place-names.ts
@@ -15501,7 +15501,7 @@ msgstr "{name} 未更新。新版本需要更多内容，请先查看。"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.tooNew.body"
-msgstr "更新应用以查看最新来源。你的来源仍可使用。"
+msgstr "更新应用即可查看最新店铺。你现有的店铺仍可正常使用。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -15554,9 +15554,19 @@ msgid "sync.cancel"
 msgstr "取消"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.cleanupFailed"
+msgstr "无法完成退出登录。此设备上可能仍有同步密钥。"
+
+#. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.delete"
 msgstr "删除我的同步数据…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "无法完成同步数据的删除。此设备上可能仍有同步密钥。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -15737,17 +15747,6 @@ msgstr "另一个账户"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.destination"
-msgstr "这些行将添加到 {email}。"
-
-msgid "sync.cleanupFailed"
-msgstr "无法完成退出登录。此设备上可能仍有同步密钥。"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSettingsSection.tsx
-msgid "sync.deleteCleanupFailed"
-msgstr "无法完成同步数据的删除。此设备上可能仍有同步密钥。"
-
 msgid "sync.preview.body"
 msgstr "这些行将添加到 {email}。页面图片和阅读历史保留在此设备上。项目所有者可以读取同步的内容。"
 
@@ -15755,6 +15754,11 @@ msgstr "这些行将添加到 {email}。页面图片和阅读历史保留在此�
 #: app/features/sync/components/UploadPreviewDialog.tsx
 msgid "sync.preview.connecting"
 msgstr "正在连接…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "这些行将添加到 {email}。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
@@ -15862,7 +15866,7 @@ msgstr "书库条目"
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
 msgid "sync.rows.mappings"
-msgstr "提供方链接"
+msgstr "店铺关联"
 
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
@@ -15877,7 +15881,7 @@ msgstr "阅读进度"
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
 msgid "sync.rows.providers"
-msgstr "提供方设置"
+msgstr "店铺设置"
 
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
@@ -17437,7 +17441,7 @@ msgstr "MangaDex 已内置；准备好后可添加其他来源。"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.sourcesTitle"
-msgstr "由你选择来源"
+msgstr "由你选择的店铺"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

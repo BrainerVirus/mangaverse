@@ -76,7 +76,7 @@ export function summarize(
     return i18n._(
       msg({
         id: 'library.updates.hint',
-        message: 'Check your providers for new chapters.',
+        message: 'Check your shops for new chapters.',
       }),
     );
   }

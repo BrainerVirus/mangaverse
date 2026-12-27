@@ -71,11 +71,11 @@ export function StoreLink({ recipeUrl }: { readonly recipeUrl: string }) {
       size="compact"
       scene="empty"
       headingLevel={1}
-      title={t({ id: 'store.link.title', message: 'This source is not in the store' })}
+      title={t({ id: 'store.link.title', message: 'This shop is not in the store' })}
       description={t({
         id: 'store.link.body',
         message:
-          'The link is for a source that MangaVerse does not offer. Nothing was installed or changed.',
+          'The link is for a shop that MangaVerse does not offer. Nothing was installed or changed.',
       })}
       actions={
         <Link

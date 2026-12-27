@@ -174,11 +174,11 @@ it('resolves stable label objects per locale and switches them when the catalog 
     emptyNoProviderDescription: string;
   };
   expect(englishPage.extensionsTitle).toBe('Extensions');
-  expect(englishPage.providerCount(2)).toBe('2 installed providers');
+  expect(englishPage.providerCount(2)).toBe('2 installed shops');
   expect(englishPage.retry).toBe('Retry');
-  expect(englishPage.emptyNoProviderTitle).toBe('No provider installed');
+  expect(englishPage.emptyNoProviderTitle).toBe('No shop installed');
   expect(englishPage.emptyNoProviderDescription).toBe(
-    'Install a provider to start discovering and reading manga.',
+    'Install a shop from the store to start discovering and reading manga.',
   );
   const englishDetail = captured.detail[0] as {
     backToExtensions: string;
@@ -202,21 +202,21 @@ it('resolves stable label objects per locale and switches them when the catalog 
   };
   expect(englishDetail.backToExtensions).toBe('Back to the store');
   expect(englishDetail.affectedTitlesTitle).toBe('Affected titles');
-  expect(englishDetail.affectedTitlesCount(1)).toBe('1 library title uses this provider');
-  expect(englishDetail.affectedTitlesCount(3)).toBe('3 library titles use this provider');
-  expect(englishDetail.affectedTitlesChooseSource).toBe('Choose another source');
+  expect(englishDetail.affectedTitlesCount(1)).toBe('1 library title uses this shop');
+  expect(englishDetail.affectedTitlesCount(3)).toBe('3 library titles use this shop');
+  expect(englishDetail.affectedTitlesChooseSource).toBe('Choose another shop');
   expect(englishDetail.affectedTitlesChooseSourceAria('Broken Title')).toBe(
-    'Choose another source for Broken Title',
+    'Choose another shop for Broken Title',
   );
-  expect(englishDetail.affectedTitlesNoAlternate).toContain('No other provider is installed');
-  expect(englishDetail.affectedTitlesManageProviders).toBe('Manage providers');
+  expect(englishDetail.affectedTitlesNoAlternate).toContain('No other shop is installed');
+  expect(englishDetail.affectedTitlesManageProviders).toBe('Open the store');
   expect(englishDetail.affectedTitlesFailed).toBe('Failed');
   expect(englishDetail.affectedTitlesSkipped).toBe('Skipped');
   expect(englishDetail.affectedTitlesShowAll(7)).toBe('Show all 7');
   expect(englishDetail.affectedTitlesShowFewer).toBe('Show fewer');
   expect(englishDetail.close).toBe('Close');
   expect(englishDetail.retry).toBe('Retry');
-  expect(englishDetail.providerNotFoundTitle).toBe('Provider not found');
+  expect(englishDetail.providerNotFoundTitle).toBe('Shop not found');
   expect(englishDetail.trustNotice.close).toBe('Close');
   expect(
     englishDetail.settingsForm.validationError('extensions.core.settings.bad_rate_limit', 'x'),
@@ -249,28 +249,26 @@ it('resolves stable label objects per locale and switches them when the catalog 
   const spanishPage = captured.page.at(-1) as typeof englishPage;
   expect(spanishPage).not.toBe(captured.page[0]);
   expect(spanishPage.extensionsTitle).toBe('Extensiones');
-  expect(spanishPage.providerCount(2)).toBe('2 proveedores instalados');
+  expect(spanishPage.providerCount(2)).toBe('2 tiendas instaladas');
   expect(spanishPage.retry).toBe('Reintentar');
-  expect(spanishPage.emptyNoProviderTitle).toBe('No hay ningún proveedor instalado');
+  expect(spanishPage.emptyNoProviderTitle).toBe('Ninguna tienda instalada');
   expect(spanishPage.emptyNoProviderDescription).toBe(
-    'Instala un proveedor para empezar a descubrir y leer manga.',
+    'Instala una tienda desde la tienda para empezar a descubrir y leer manga.',
   );
   const spanishDetail = captured.detail.at(-1) as typeof englishDetail;
   expect(spanishDetail.backToExtensions).toBe('Volver a la tienda');
   expect(spanishDetail.affectedTitlesTitle).toBe('Títulos afectados');
-  expect(spanishDetail.affectedTitlesCount(1)).toBe('1 título de la biblioteca usa este proveedor');
-  expect(spanishDetail.affectedTitlesCount(2)).toBe(
-    '2 títulos de la biblioteca usan este proveedor',
-  );
-  expect(spanishDetail.affectedTitlesChooseSource).toBe('Elegir otra fuente');
+  expect(spanishDetail.affectedTitlesCount(1)).toBe('1 título de la biblioteca usa esta tienda');
+  expect(spanishDetail.affectedTitlesCount(2)).toBe('2 títulos de la biblioteca usan esta tienda');
+  expect(spanishDetail.affectedTitlesChooseSource).toBe('Elegir otra tienda');
   expect(spanishDetail.affectedTitlesChooseSourceAria('Título roto')).toBe(
-    'Elegir otra fuente para Título roto',
+    'Elegir otra tienda para Título roto',
   );
-  expect(spanishDetail.affectedTitlesNoAlternate).toContain('No hay otro proveedor instalado');
-  expect(spanishDetail.affectedTitlesManageProviders).toBe('Gestionar proveedores');
+  expect(spanishDetail.affectedTitlesNoAlternate).toContain('No hay otra tienda instalada');
+  expect(spanishDetail.affectedTitlesManageProviders).toBe('Abrir la tienda');
   expect(spanishDetail.close).toBe('Cerrar');
   expect(spanishDetail.retry).toBe('Reintentar');
-  expect(spanishDetail.providerNotFoundTitle).toBe('Proveedor no encontrado');
+  expect(spanishDetail.providerNotFoundTitle).toBe('Tienda no encontrada');
   expect(spanishDetail.trustNotice.close).toBe('Cerrar');
   expect(
     spanishDetail.settingsForm.validationError(

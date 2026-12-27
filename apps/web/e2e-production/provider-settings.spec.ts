@@ -10,7 +10,7 @@ test('Given provider settings, When saved and reloaded, Then they persist and re
   quickOnboarding,
 }) => {
   await page.goto('/extensions/mangadex');
-  await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Shop details' })).toBeVisible({
     timeout: 20_000,
   });
 
@@ -24,7 +24,7 @@ test('Given provider settings, When saved and reloaded, Then they persist and re
   await expect(page.getByText('Settings saved.')).toBeVisible({ timeout: 20_000 });
 
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Shop details' })).toBeVisible({
     timeout: 20_000,
   });
   await expect(page.getByRole('combobox', { name: 'Content languages' })).toContainText(
@@ -57,7 +57,7 @@ test('Given Spanish, When provider settings validation fails, Then the catalog c
 }) => {
   await switchToSpanish(page);
   await page.goto('/extensions/mangadex');
-  await expect(page.getByRole('region', { name: 'Detalles del proveedor' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Detalles de la tienda' })).toBeVisible({
     timeout: 20_000,
   });
 
@@ -77,7 +77,7 @@ test('Given Spanish and a rate limit above the maximum, When settings are saved,
 }) => {
   await switchToSpanish(page);
   await page.goto('/extensions/mangadex');
-  await expect(page.getByRole('region', { name: 'Detalles del proveedor' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Detalles de la tienda' })).toBeVisible({
     timeout: 20_000,
   });
 
@@ -92,7 +92,7 @@ test('Given provider settings with a no-match language override, Then the inline
   quickOnboarding,
 }) => {
   await page.goto('/extensions/mangadex');
-  await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Shop details' })).toBeVisible({
     timeout: 20_000,
   });
 
@@ -112,7 +112,7 @@ test('Given provider settings with a no-match language override, Then the inline
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Settings saved.')).toBeVisible({ timeout: 20_000 });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Shop details' })).toBeVisible({
     timeout: 20_000,
   });
   await expect(page.getByRole('textbox', { name: 'Selected languages' })).toHaveValue('haw');

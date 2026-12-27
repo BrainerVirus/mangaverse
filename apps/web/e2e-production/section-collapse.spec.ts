@@ -11,7 +11,7 @@ test('Given a collapsed settings section, When it opens and closes, Then its hei
 }) => {
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
   // The duplicate review lives on the Sources tab since the W3.2 detail redesign (§3.5).
-  await page.getByRole('tab', { name: 'Sources' }).click();
+  await page.getByRole('tab', { name: 'Shops' }).click();
   const section = page.getByRole('region', { name: 'Possible duplicates' });
   await expect(section).toBeVisible({ timeout: 40_000 });
   await section.scrollIntoViewIfNeeded();

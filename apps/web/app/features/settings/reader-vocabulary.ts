@@ -124,7 +124,7 @@ export const READER_SETTING_LABEL_DESCRIPTORS = {
 export const READER_SETTING_DESCRIPTION_DESCRIPTORS = {
   readingMode: msg({
     id: 'readerSettings.setting.readingMode.description',
-    message: `Auto uses the title choice, page shape, provider tags, then the global default.`,
+    message: `Auto uses the title choice, page shape, shop tags, then the global default.`,
   }),
   pageLayout: msg({
     id: 'readerSettings.setting.pageLayout.description',

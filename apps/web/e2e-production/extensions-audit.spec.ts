@@ -187,7 +187,7 @@ test('Given a provider detail, When Uninstall is pressed and cancelled, Then the
   quickOnboarding,
 }) => {
   await page.goto('/extensions/mangadex');
-  await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Shop details' })).toBeVisible({
     timeout: 20_000,
   });
 
@@ -195,7 +195,7 @@ test('Given a provider detail, When Uninstall is pressed and cancelled, Then the
   await uninstallButton.click();
   const dialog = page.getByRole('alertdialog', { name: 'Uninstall MangaDex?' });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('removes the provider record and its saved settings');
+  await expect(dialog).toContainText('removes the shop and its saved settings');
   await expect(dialog).toContainText('library, manga entries, and reading progress stay');
   await expect(dialog).toContainText('will not be installed again after a restart or app update');
   await expect(dialog).toContainText('Only clearing the app’s local data restores it');
@@ -207,11 +207,11 @@ test('Given a provider detail, When Uninstall is pressed and cancelled, Then the
 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).not.toBeVisible();
-  await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Shop details' })).toBeVisible();
   await expect(page).toHaveURL(/\/extensions\/mangadex/);
 
   await uninstallButton.click();
-  await page.getByRole('button', { name: 'Uninstall provider' }).click();
+  await page.getByRole('button', { name: 'Uninstall shop' }).click();
   await page.waitForURL((url) => url.pathname === '/extensions', { timeout: 20_000 });
   const installed = page.getByRole('link', { name: /^MangaDex, .*, Installed(?:,|$)/ });
   const available = page.getByRole('link', { name: /^MangaDex, .*, Not installed(?:,|$)/ });

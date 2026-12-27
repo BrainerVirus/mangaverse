@@ -224,7 +224,7 @@ describe('MangaDuplicatesSection', () => {
     fireEvent.click(screen.getByRole('button', { name: /Merge/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Merge duplicates' });
     await waitFor(() => expect(within(dialog).getByLabelText('Kept title')).toBeInTheDocument());
-    expect(within(dialog).getByText(/1 source · 1 chapter · 0 read/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/1 shop · 1 chapter · 0 read/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Reading · Favorite · 1 category/)).toBeInTheDocument();
     expect(within(dialog).getByText('42%')).toBeInTheDocument();
     expect(within(dialog).getByText('Saved position')).toBeInTheDocument();
@@ -232,11 +232,11 @@ describe('MangaDuplicatesSection', () => {
     expect(within(dialog).getByText('Custom cover or metadata')).toBeInTheDocument();
     expect(within(dialog).getByText('https://img.test/cover.jpg')).toBeInTheDocument();
     expect(within(dialog).getAllByText('Default').length).toBeGreaterThan(0);
-    expect(within(dialog).getAllByText('Chapter source').length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText('Chapter shop').length).toBeGreaterThan(0);
     expect(within(dialog).getByText('Duplicate removed')).toBeInTheDocument();
     expect(within(dialog).getByText('Moves in')).toBeInTheDocument();
     expect(
-      within(dialog).getByText(/1 duplicate source and 1 duplicate chapter are collapsed/),
+      within(dialog).getByText(/1 duplicate shop and 1 duplicate chapter are collapsed/),
     ).toBeInTheDocument();
     expect(within(dialog).getByText('Both in library')).toHaveClass('text-foreground');
     expect(within(dialog).getByText('Serious issue')).toHaveClass('text-destructive');
@@ -295,7 +295,7 @@ describe('MangaDuplicatesSection', () => {
     expect(within(dialog).getAllByText('None').length).toBeGreaterThan(0);
     expect(within(dialog).getByText('Source ID remote-a')).toBeInTheDocument();
     expect(within(dialog).getByText(/combined without duplicates/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/Chapter source: None/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Chapter shop: None/)).toBeInTheDocument();
     expect(within(dialog).queryByLabelText('Merge warnings')).toBeNull();
 
     // Switch the kept title to the duplicate via the select.
@@ -394,7 +394,7 @@ describe('MangaUnmergeDialog', () => {
     const { rerender } = render(
       <MangaUnmergeDialog open isLoading onOpenChange={onOpenChange} onConfirm={onConfirm} />,
     );
-    expect(screen.getByRole('button', { name: 'Split source' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Split shop' })).toBeDisabled();
 
     rerender(
       <MangaUnmergeDialog
@@ -405,11 +405,11 @@ describe('MangaUnmergeDialog', () => {
       />,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('load failed');
-    expect(screen.getByRole('button', { name: 'Split source' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Split shop' })).toBeDisabled();
 
     rerender(<MangaUnmergeDialog open onOpenChange={onOpenChange} onConfirm={onConfirm} />);
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Split source' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Split shop' })).toBeDisabled();
 
     rerender(
       <MangaUnmergeDialog
@@ -423,7 +423,7 @@ describe('MangaUnmergeDialog', () => {
     expect(screen.getByText('Provider B')).toBeInTheDocument();
     expect(screen.getByText(/Source ID remote-b/)).toBeInTheDocument();
     expect(screen.getByText(/1 chapter and 1 read state move/)).toBeInTheDocument();
-    expect(screen.getByText(/1 source stays on this title/)).toBeInTheDocument();
+    expect(screen.getByText(/1 shop stays on this title/)).toBeInTheDocument();
     expect(screen.getByLabelText('Split warnings')).toHaveTextContent('Watch out');
   });
 
@@ -444,9 +444,9 @@ describe('MangaUnmergeDialog', () => {
       />,
     );
     expect(screen.getByText(/3 chapters and 2 read states move/)).toBeInTheDocument();
-    expect(screen.getByText(/2 sources stay on this title/)).toBeInTheDocument();
+    expect(screen.getByText(/2 shops stay on this title/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Split warnings')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Split source' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Split shop' }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(MAP_B));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
@@ -464,7 +464,7 @@ describe('MangaUnmergeDialog', () => {
         onConfirm={onConfirm}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Split source' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Split shop' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('split failed');
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));

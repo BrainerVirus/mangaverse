@@ -53,7 +53,7 @@ it('Given Spanish, Then the background failure toast, its Details action and she
   await activateLocale('es');
   const toast = report();
 
-  expect(toast.message).toBe('No se puede conectar con Proveedor A. La fuente tuvo un problema.');
+  expect(toast.message).toBe('No se puede conectar con Proveedor A. La tienda tuvo un problema.');
   expect(toast.message).not.toContain('unreachable');
   expect(toast.message).not.toContain('secret');
   expect(toast.action.label).toBe('Detalles');
@@ -61,9 +61,9 @@ it('Given Spanish, Then the background failure toast, its Details action and she
   render(<ProviderFailureDetailsSheet />);
   act(() => toast.action.onClick());
 
-  expect(await screen.findByRole('dialog', { name: 'Proveedor inaccesible' })).toBeInTheDocument();
+  expect(await screen.findByRole('dialog', { name: 'Tienda inaccesible' })).toBeInTheDocument();
   expect(screen.getByText('No se pudo conectar con Proveedor A.')).toBeInTheDocument();
-  expect(screen.getByText('La fuente tuvo un problema.')).toBeInTheDocument();
+  expect(screen.getByText('La tienda tuvo un problema.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Copiar' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
 });
@@ -73,7 +73,7 @@ it('Given English, Then the sheet copy is unchanged', async () => {
   render(<ProviderFailureDetailsSheet />);
   act(() => toast.action.onClick());
 
-  expect(await screen.findByRole('dialog', { name: 'Provider unreachable' })).toBeInTheDocument();
+  expect(await screen.findByRole('dialog', { name: 'Shop unreachable' })).toBeInTheDocument();
   expect(screen.getByText('Proveedor A could not be reached.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();

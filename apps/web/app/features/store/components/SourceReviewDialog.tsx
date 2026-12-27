@@ -138,7 +138,7 @@ function InstallPromise() {
         {t({
           id: 'store.review.installBody',
           message:
-            'A source is a list of instructions, not a program. It can connect only to the sites below.',
+            'A shop is a list of instructions, not a program. It can connect only to the sites below.',
         })}
       </AlertDescription>
     </Alert>
@@ -175,7 +175,7 @@ function UpdateWarning({ update }: { readonly update: ProviderUpdateCheck | unde
       case 'web-access':
         return t({
           id: 'store.review.reason.web',
-          message: 'The new version does not work on the web, so this source would stop here.',
+          message: 'The new version does not work on the web, so this shop would stop here.',
         });
     }
   });
@@ -197,7 +197,7 @@ function Progress({ status }: { readonly status: ReviewStatus }) {
   const progress = (): string => {
     switch (status) {
       case 'preparing':
-        return t({ id: 'store.review.preparing', message: 'Checking the source…' });
+        return t({ id: 'store.review.preparing', message: 'Checking the shop…' });
       case 'applying':
         return t({ id: 'store.review.applying', message: 'Saving…' });
       case 'ready':
@@ -208,14 +208,14 @@ function Progress({ status }: { readonly status: ReviewStatus }) {
       case 'changed':
         return t({
           id: 'store.review.changed',
-          message: 'The list has changed. Review this source again before you go on.',
+          message: 'The list has changed. Review this shop again before you go on.',
         });
       case 'gone':
-        return t({ id: 'store.review.gone', message: 'This source is not offered right now.' });
+        return t({ id: 'store.review.gone', message: 'This shop is not offered right now.' });
       case 'failed':
         return t({
           id: 'store.review.failed',
-          message: 'The source could not be checked now. Nothing was changed.',
+          message: 'The shop could not be checked now. Nothing was changed.',
         });
     }
   };

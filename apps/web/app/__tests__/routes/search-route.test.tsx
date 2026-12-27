@@ -418,7 +418,7 @@ describe('/search route', () => {
     // The local read and the provider settle independently; wait for both.
     await vi.waitFor(() => expect(buttonByText('Local berserk')).toBeDefined());
     await vi.waitFor(() =>
-      expect(providerStatus()?.textContent).toContain('Provider search unavailable'),
+      expect(providerStatus()?.textContent).toContain('Shop search unavailable'),
     );
     const notice = providerStatus()!;
     const filters = container.querySelector('section[aria-label="Search filters"]')!;
@@ -439,7 +439,7 @@ describe('/search route', () => {
     await act(async () => setQuery('berserk'));
 
     await vi.waitFor(() => expect(buttonByText('Local berserk')).toBeDefined());
-    await vi.waitFor(() => expect(providerStatus()?.textContent).toContain('Searching providers…'));
+    await vi.waitFor(() => expect(providerStatus()?.textContent).toContain('Searching shops…'));
     await vi.waitFor(() => expect(mocks.fetchProviderSearchIdentities).toHaveBeenCalled());
     expect(container.textContent).not.toContain('No matches for');
 
@@ -461,7 +461,7 @@ describe('/search route', () => {
 
     await vi.waitFor(() => expect(buttonByText('Local berserk')).toBeDefined());
     await vi.waitFor(() =>
-      expect(providerStatus()?.textContent).toContain('Provider search unavailable'),
+      expect(providerStatus()?.textContent).toContain('Shop search unavailable'),
     );
 
     expect(buttonByText('Local berserk')).toBeDefined();
@@ -478,7 +478,7 @@ describe('/search route', () => {
 
     await act(async () => setQuery('berserk'));
 
-    await vi.waitFor(() => expect(container.textContent).toContain('Provider search unavailable'));
+    await vi.waitFor(() => expect(container.textContent).toContain('Shop search unavailable'));
     expect(buttonByText('Retry')).toBeDefined();
     expect(container.textContent).not.toContain('No matches for');
     expect(container.textContent).not.toContain('Could not load search');
@@ -494,8 +494,8 @@ describe('/search route', () => {
     await act(async () => setQuery('berserk'));
 
     await vi.waitFor(() => expect(container.textContent).toContain('No matches for “berserk”'));
-    expect(container.textContent).not.toContain('Provider search unavailable');
-    expect(container.textContent).not.toContain('Searching providers…');
+    expect(container.textContent).not.toContain('Shop search unavailable');
+    expect(container.textContent).not.toContain('Searching shops…');
     expect(buttonByText('Retry')).toBeUndefined();
     expect(container.textContent).not.toContain('Could not load search');
   });
@@ -507,10 +507,10 @@ describe('/search route', () => {
     await act(async () => setQuery('berserk'));
 
     await vi.waitFor(() => expect(buttonByText('Local berserk')).toBeDefined());
-    await vi.waitFor(() => expect(container.textContent).not.toContain('Searching providers…'));
+    await vi.waitFor(() => expect(container.textContent).not.toContain('Searching shops…'));
 
     expect(buttonByText('Local berserk')).toBeDefined();
-    expect(container.textContent).not.toContain('Provider search unavailable');
+    expect(container.textContent).not.toContain('Shop search unavailable');
     expect(buttonByText('Retry')).toBeUndefined();
   });
 
@@ -528,10 +528,10 @@ describe('/search route', () => {
 
     await act(async () => setQuery('berserk'));
 
-    await vi.waitFor(() => expect(providerStatus()?.textContent).toContain('Searching providers…'));
+    await vi.waitFor(() => expect(providerStatus()?.textContent).toContain('Searching shops…'));
     await vi.waitFor(() => expect(mocks.fetchProviderSearchIdentities).toHaveBeenCalled());
     expect(container.textContent).not.toContain('No matches for');
-    expect(container.textContent).not.toContain('Provider search unavailable');
+    expect(container.textContent).not.toContain('Shop search unavailable');
 
     await act(async () => {
       resolveProvider([]);
@@ -565,7 +565,7 @@ describe('/search route', () => {
     expect(mocks.fetchProviderSearchIdentities).toHaveBeenCalledTimes(3);
     expect(mocks.fetchSearchPage).toHaveBeenCalledTimes(localReads);
     expect(mocks.recordSearchQuery).toHaveBeenCalledTimes(recordedQueries);
-    expect(container.textContent).not.toContain('Provider search unavailable');
+    expect(container.textContent).not.toContain('Shop search unavailable');
   });
 
   it('Given a blank query, Then no provider request is made', async () => {
@@ -725,7 +725,7 @@ describe('/search route', () => {
     await act(async () => setQuery('berserk'));
 
     await vi.waitFor(() => expect(buttonByText('Provider Venus')).toBeDefined());
-    await vi.waitFor(() => expect(container.textContent).toContain('Provider search unavailable'));
+    await vi.waitFor(() => expect(container.textContent).toContain('Shop search unavailable'));
     expect(buttonByText('Provider Mars')).toBeUndefined();
 
     await act(async () => {
@@ -737,7 +737,7 @@ describe('/search route', () => {
     expect(
       mocks.fetchProviderSearchIdentities.mock.calls.filter((call) => call[1] === 'prov-b'),
     ).toHaveLength(1);
-    expect(container.textContent).not.toContain('Provider search unavailable');
+    expect(container.textContent).not.toContain('Shop search unavailable');
   });
 
   it('Given two providers, When one is selected, Then its chip is pressed and the other is filtered out', async () => {
@@ -783,14 +783,14 @@ describe('/search route', () => {
     });
 
     await act(async () => {
-      buttonByText('All providers')?.click();
+      buttonByText('All shops')?.click();
     });
 
     await vi.waitFor(() => {
       const pressed = [...container.querySelectorAll('button[aria-pressed="true"]')].map((button) =>
         button.textContent?.trim(),
       );
-      expect(pressed).toEqual(['All providers']);
+      expect(pressed).toEqual(['All shops']);
     });
     await vi.waitFor(() => {
       const queried = new Set(
@@ -822,7 +822,7 @@ describe('/search route', () => {
       const pressed = [...container.querySelectorAll('button[aria-pressed="true"]')].map((button) =>
         button.textContent?.trim(),
       );
-      expect(pressed).toEqual(['All providers']);
+      expect(pressed).toEqual(['All shops']);
     });
     await vi.waitFor(() =>
       expect(mocks.fetchProviderSearchIdentities).toHaveBeenCalledWith(

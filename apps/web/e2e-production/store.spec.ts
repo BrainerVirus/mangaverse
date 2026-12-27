@@ -304,11 +304,11 @@ test('Given the nightly store, a reader finds, installs and updates a source', a
   });
 
   await test.step('search and filters', async () => {
-    await page.getByRole('searchbox', { name: 'Find a source' }).fill('libreria');
+    await page.getByRole('searchbox', { name: 'Find a shop' }).fill('libreria');
     await expect(store(page).locator('[data-source]')).toHaveCount(1);
-    await page.getByRole('searchbox', { name: 'Find a source' }).fill('zzz');
-    await expect(store(page).getByText(/No source matches/)).toBeVisible();
-    await page.getByRole('searchbox', { name: 'Find a source' }).fill('');
+    await page.getByRole('searchbox', { name: 'Find a shop' }).fill('zzz');
+    await expect(store(page).getByText(/No shop matches/)).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Find a shop' }).fill('');
     await page.getByRole('radio', { name: 'Webtoon' }).click();
     await expect(store(page).locator('[data-source]')).toHaveCount(1);
     await page.getByRole('radio', { name: 'All types' }).click();
@@ -857,7 +857,7 @@ test('Given the street, the keyboard does all of it and Back returns to the shop
   await expect(review(page)).toBeHidden();
   await shot(page, 'street-installed-1440');
   await page.keyboard.press('/');
-  await expect(page.getByRole('searchbox', { name: 'Find a source' })).toBeFocused();
+  await expect(page.getByRole('searchbox', { name: 'Find a shop' })).toBeFocused();
 
   await page.getByRole('link', { name: 'List', exact: true }).click();
   await expect(page).toHaveURL(/view=list/);
@@ -1086,9 +1086,7 @@ for (const width of [1100, 1440]) {
     await expect(dock(page).locator('[inert]').getByRole('button')).not.toHaveCount(0);
     // Header buttons covered by the docked details stay unfocusable.
     await expect(
-      store(page)
-        .locator('[data-page-header] [inert]')
-        .getByRole('link', { name: 'Find a source' }),
+      store(page).locator('[data-page-header] [inert]').getByRole('link', { name: 'Find a shop' }),
     ).toHaveCount(1);
     // Offline notice stops before the docked details panel instead of slipping underneath it.
     await page.context().setOffline(true);
@@ -1318,7 +1316,7 @@ test('Given an add link, a known source opens in the store and any other address
     if (request.url().includes('elsewhere')) asked.push(request.url());
   });
   await page.goto(link('https://elsewhere.example.org/recipe.json'));
-  await expect(page.getByRole('heading', { name: 'This source is not in the store' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'This shop is not in the store' })).toBeVisible({
     timeout: 30_000,
   });
   expect(asked.filter((url) => !url.includes('/providers/add'))).toEqual([]);

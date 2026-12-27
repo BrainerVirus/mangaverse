@@ -141,7 +141,7 @@ export function ContentLanguagesPicker({
           <span className="type-meta text-muted-foreground">
             {t({
               id: 'setup.contentLanguages.allHint',
-              message: `Everything a source offers`,
+              message: `Everything a shop offers`,
             })}
           </span>
         </RadioCard>

@@ -200,7 +200,7 @@ function QuickLookFacts({
             <Fact term={t({ id: 'library.statusLabel', message: 'Status' })}>{publication}</Fact>
           ) : null}
           {source !== undefined ? (
-            <Fact term={t({ id: 'detail.fact.source', message: 'Source' })}>{source}</Fact>
+            <Fact term={t({ id: 'detail.fact.source', message: 'Shop' })}>{source}</Fact>
           ) : null}
         </FactList>
       ) : null}

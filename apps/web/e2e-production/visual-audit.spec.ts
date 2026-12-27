@@ -77,10 +77,10 @@ test('Given unknown ids, Then each detail page names what is missing and offers 
   await expect(page).toHaveURL(/\/library/);
 
   await page.goto('/extensions/not-a-real-id');
-  await expect(page.getByRole('heading', { name: 'Provider not found' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Shop not found' })).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByText('No provider installed')).toHaveCount(0);
+  await expect(page.getByText('No shop installed')).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to the store' }).click();
   await expect(page).toHaveURL(/\/extensions(\?|$)/);
 });
