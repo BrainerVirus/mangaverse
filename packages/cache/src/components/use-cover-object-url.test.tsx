@@ -50,12 +50,16 @@ function Probe({
   remoteUrl = 'https://example.test/cover.jpg',
   userProvided = false,
   enabled = true,
+  priority,
+  retryOnRateLimit,
 }: {
   readonly providerId?: string;
   readonly mangaId?: string;
   readonly remoteUrl?: string;
   readonly userProvided?: boolean;
   readonly enabled?: boolean;
+  readonly priority?: 'foreground' | 'background';
+  readonly retryOnRateLimit?: boolean;
 }) {
   const { failed, recovered, src, cacheReady } = useCoverObjectUrl({
     providerId,
@@ -63,6 +67,8 @@ function Probe({
     remoteUrl,
     userProvided,
     enabled,
+    ...(priority !== undefined ? { priority } : {}),
+    ...(retryOnRateLimit !== undefined ? { retryOnRateLimit } : {}),
   });
   return (
     <div>
@@ -582,5 +588,50 @@ describe('useCoverObjectUrl', () => {
     expect(revoked).not.toContain('blob:shared');
     await second.unmount();
     await active.unmount();
+  });
+
+  it('Given priority=background and retryOnRateLimit=false, When a 429 occurs, Then it forwards the options and does not schedule host recovery', async () => {
+    vi.useFakeTimers();
+    mocks.resolve.mockReset();
+    mocks.resolveOutcome.mockClear();
+    mocks.resolve.mockResolvedValue({
+      kind: 'failed',
+      failure: {
+        code: 'network',
+        message: 'Rate limited',
+        rateLimited: true,
+        retryAfterMs: 1_000,
+      },
+    });
+    const { adapter } = createAdapter();
+    try {
+      const view = mount(
+        wrap(
+          adapter,
+          <Probe
+            mangaId="hero::large"
+            remoteUrl="https://uploads.mangadex.org/covers/hero.512.jpg"
+            priority="background"
+            retryOnRateLimit={false}
+          />,
+        ),
+      );
+      await view.mountInitial();
+
+      expect(mocks.resolveOutcome).toHaveBeenCalledTimes(1);
+      expect(mocks.resolveOutcome.mock.calls[0]?.[0]).toMatchObject({
+        priority: 'background',
+        retryOnRateLimit: false,
+      });
+
+      // Even well past the recovery window and Retry-After horizon, no retry is scheduled.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(120_000);
+      });
+      expect(mocks.resolveOutcome).toHaveBeenCalledTimes(1);
+      await view.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

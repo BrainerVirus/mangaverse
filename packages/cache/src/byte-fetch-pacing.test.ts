@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BASE_IMAGE_DECODE_CAPABILITIES, err, ok, type AppResult } from '@app/shared';
 import type { PlatformAdapter } from '@app/platform';
+import { loadLocalProcedures } from '@app/db';
 import { createSqlJsHarness } from '@app/db/testing';
 
 import { resetByteFetchScheduler } from './byte-fetch-scheduler.js';
@@ -46,6 +47,12 @@ function createAdapter(
 }
 
 describe('shared cover/page byte pacing', () => {
+  // Preload lazy DB procedures before fake timers start so the first routed
+  // repository call does not race a dynamic import against advanceTimersByTimeAsync(0).
+  beforeAll(async () => {
+    await loadLocalProcedures();
+  });
+
   beforeEach(() => {
     vi.useFakeTimers();
     resetByteFetchScheduler();

@@ -718,4 +718,92 @@ test.describe('card quick actions on a phone', () => {
     await page.keyboard.press('Escape');
     await expect(quickLook).toHaveCount(0);
   });
+
+  test('Given a scrolled virtualized search result list, When a title detail page loads and Back returns, Then the scroll position is restored accurately', async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    const fixture = JSON.parse(SEARCH_FIXTURE) as {
+      data: Array<{ attributes: Record<string, unknown> }>;
+    };
+    const [template] = fixture.data;
+    const data = Array.from({ length: 120 }, (_, index) => ({
+      ...template,
+      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+      attributes: {
+        ...template?.attributes,
+        title: { en: `Bulk Title ${index + 1}` },
+        altTitles: [],
+      },
+    }));
+    await routeMangaDex(page, 'search', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...fixture, data, limit: 120, total: 120 }),
+      });
+    });
+
+    await page.goto('/search');
+    const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
+    await expect(searchbox).toBeVisible({ timeout: 30_000 });
+    const firstCard = page
+      .locator('[data-manga-card]')
+      .filter({ has: page.locator('[data-manga-card-title]', { hasText: /^Bulk Title 1$/ }) })
+      .locator('button')
+      .first();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await searchbox.fill('bulk');
+      try {
+        await expect(firstCard).toBeVisible({ timeout: 6_000 });
+        break;
+      } catch {
+        await searchbox.fill('');
+      }
+    }
+    await expect(firstCard).toBeVisible();
+
+    const main = page.locator('main');
+    await main.evaluate((element) => {
+      element.scrollTop = 1800;
+    });
+    await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBeCloseTo(1800, 0);
+    // Let the virtualized window settle at the scrolled offset.
+    await page.waitForTimeout(300);
+    const beforeScroll = await main.evaluate((element) => element.scrollTop);
+
+    // Click a card that is clearly inside the visible viewport.
+    const visibleCards = page.locator('[data-manga-card] [data-roving-index]');
+    const visibleIndex = await visibleCards.evaluateAll((faces) =>
+      faces.findIndex((face) => {
+        const { top, bottom } = face.getBoundingClientRect();
+        return top > 140 && bottom < window.innerHeight - 100;
+      }),
+    );
+    expect(visibleIndex).toBeGreaterThanOrEqual(0);
+    const targetCard = visibleCards.nth(visibleIndex);
+    const targetTitle = (await targetCard.textContent())?.trim() ?? '';
+    expect(targetTitle).toMatch(/Bulk Title \d+/);
+    await targetCard.click();
+
+    await expect(page).toHaveURL(/\/manga\//, { timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Back', exact: true }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    // Wait for the detail page to finish settling before going Back.
+    await page.waitForTimeout(500);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/search/, { timeout: 30_000 });
+    await expect(page.getByTestId('search-results-grid')).toBeVisible({ timeout: 30_000 });
+    // Past the return's own frames so any late shrink/correction is caught.
+    await page.waitForTimeout(500);
+
+    const afterScroll = await main.evaluate((element) => element.scrollTop);
+    expect(
+      Math.abs(afterScroll - beforeScroll),
+      `scroll ${beforeScroll} -> ${afterScroll}`,
+    ).toBeLessThanOrEqual(8);
+  });
 });

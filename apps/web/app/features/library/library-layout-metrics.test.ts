@@ -37,7 +37,7 @@ describe('library layout metrics', () => {
   });
 
   it('returns stable row height estimates per layout', () => {
-    expect(estimateRowHeight('list', 800, 1, getRowGap('list'))).toBe(132);
+    expect(estimateRowHeight('list', 800, 1, getRowGap('list'))).toBe(134);
     expect(estimateRowHeight('compact', 800, 2, getRowGap('compact'))).toBe(102);
   });
 

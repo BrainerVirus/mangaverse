@@ -111,6 +111,9 @@ function LocalizedVirtualSearchGrid({
     count: rowCount,
     getScrollElement: () => scrollParent,
     estimateSize: () => estimateRowSize,
+    // Key rows by column layout and row height so a layout change drops stale row measurements
+    // instead of shrinking cached tall rows and dragging the restored scroll position upward.
+    getItemKey: (index) => `${columnCount}:${estimateRowSize}:${index}`,
     gap: rowGap,
     overscan: 3,
     scrollMargin,
@@ -248,7 +251,10 @@ function LocalizedVirtualSearchGrid({
 
             return (
               <div
-                key={virtualRow.key}
+                // Keep the React key stable across width/row-height changes so resizing
+                // (e.g., opening Quick Look) preserves card DOM nodes and keyboard focus;
+                // `virtualRow.key` still resets TanStack Virtual's itemSizeCache.
+                key={virtualRow.index}
                 data-index={virtualRow.index}
                 ref={virtualizer.measureElement}
                 style={{

@@ -672,3 +672,20 @@ test('Given a source that gives no chapters, When "Read ch. 1" is pressed, Then 
   await slides(page).first().getByRole('button', { name: 'Read ch. 1' }).click();
   await expect(page).toHaveURL(/\/manga\//, { timeout: 60_000 });
 });
+
+test('Given a short landscape phone (568x320), Then the primary hero action stays above the fold', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  const viewport = { width: 568, height: 320 };
+  await page.setViewportSize(viewport);
+  await serveTitles(page);
+  await serveCovers(page);
+  await openDiscover(page);
+
+  const fold = viewport.height - NAV_HEIGHT;
+  const slide = slides(page).first();
+  const read = await settledBox(slide.getByRole('button', { name: 'Read ch. 1' }));
+  expect(read.y + read.height).toBeLessThanOrEqual(fold);
+});

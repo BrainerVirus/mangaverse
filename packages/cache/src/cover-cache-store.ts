@@ -15,7 +15,7 @@ import {
   COVER_CACHE_KIND,
 } from './constants.js';
 import { withBlobWrite } from './blob-writes.js';
-import { scheduleByteFetch } from './byte-fetch-scheduler.js';
+import { scheduleByteFetch, type ByteFetchPriority } from './byte-fetch-scheduler.js';
 import { isPlaceholderImage, PLACEHOLDER_IMAGE_FAILURE } from './placeholder-images.js';
 import { touchCacheEntryThrottled } from './touch-throttle.js';
 import {
@@ -41,6 +41,14 @@ export interface CoverCacheLookupInput {
   readonly userProvided?: boolean;
   /** Explicit runtime decode profile (tests/host); production probes once. */
   readonly imageCapabilities?: ImageDecodeCapabilities | undefined;
+  /** Byte-fetch queue priority; defaults to `'foreground'`. */
+  readonly priority?: ByteFetchPriority;
+  /**
+   * Whether a 429 rate-limit refusal waits out the host park and retries in the
+   * byte-fetch scheduler. Defaults to `true`; optional upgrades (such as 512px
+   * hero covers) set `false` so they never retry ahead of small covers.
+   */
+  readonly retryOnRateLimit?: boolean;
 }
 
 export interface CoverCacheStoreResult {
@@ -335,8 +343,8 @@ async function storeCoverInMain(
     }
     const result = await scheduleByteFetch({
       url: input.remoteUrl,
-      priority: 'foreground',
-      maxParkWaitMs: COVER_PARK_WAIT_MS,
+      priority: input.priority ?? 'foreground',
+      ...(input.retryOnRateLimit === false ? {} : { maxParkWaitMs: COVER_PARK_WAIT_MS }),
       run: runFetch,
     });
     if (result === undefined) {
@@ -378,6 +386,8 @@ async function fetchRemoteCover(
   remoteUrl: string,
   userProvided: boolean,
   referer: string | undefined,
+  priority: ByteFetchPriority,
+  retryOnRateLimit: boolean,
 ): Promise<
   | { readonly kind: 'fetched'; readonly data: ArrayBuffer; readonly mimeType: string }
   | { readonly kind: 'failed'; readonly failure: CoverCacheFailure }
@@ -399,8 +409,8 @@ async function fetchRemoteCover(
   // hand bytes over from an undeclared one; desktop leaves that to main.
   const result = await scheduleByteFetch({
     url: remoteUrl,
-    priority: 'foreground',
-    maxParkWaitMs: COVER_PARK_WAIT_MS,
+    priority,
+    ...(retryOnRateLimit ? { maxParkWaitMs: COVER_PARK_WAIT_MS } : {}),
     run: () =>
       adapter.network.fetchBytes(
         remoteUrl,
@@ -460,6 +470,8 @@ export async function resolveCoverObjectUrlOutcome(
       input.remoteUrl,
       input.userProvided === true,
       referer,
+      input.priority ?? 'foreground',
+      input.retryOnRateLimit !== false,
     );
     if (remote.kind === 'failed') {
       return remote;

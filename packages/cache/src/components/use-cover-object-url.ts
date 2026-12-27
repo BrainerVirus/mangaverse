@@ -2,6 +2,7 @@ import { useEffect, useReducer } from 'react';
 import type { PlatformAdapter } from '@app/platform';
 import type { MangaId, ProviderId } from '@app/shared';
 
+import type { ByteFetchPriority } from '../byte-fetch-scheduler.js';
 import { resolveCoverObjectUrlOutcome } from '../cover-cache-store.js';
 import { waitForCoverRecovery, type CoverRetryResult } from '../cover-recovery.js';
 import { isImageFormatFailureCode, type CoverCacheFailure } from '../image-codec.js';
@@ -113,6 +114,14 @@ interface CoverObjectUrlInput {
    * and single covers eager.
    */
   readonly enabled?: boolean;
+  /** Byte-fetch queue priority; defaults to `'foreground'`. */
+  readonly priority?: ByteFetchPriority;
+  /**
+   * Whether a 429 rate-limit refusal is retried in the scheduler and host
+   * recovery queue. Defaults to `true`; optional upgrades (such as 512px hero
+   * covers) set `false` so they never starve small covers on the same host.
+   */
+  readonly retryOnRateLimit?: boolean;
 }
 
 interface CoverState {
@@ -140,9 +149,15 @@ const GENERIC_COVER_FAILURE: CoverCacheFailure = {
   message: 'The cover could not be loaded.',
 };
 
-/** Trying again cannot help an image this device cannot show, or a device with no room left. */
-function mayRecover(failure: CoverCacheFailure): boolean {
-  return !isImageFormatFailureCode(failure.code) && failure.code !== 'storage-full';
+function isRateLimitedFailure(failure: CoverCacheFailure): boolean {
+  return failure.rateLimited === true || failure.retryAfterMs !== undefined;
+}
+
+/** Trying again cannot help an image this device cannot show, full storage, or an opt-out 429. */
+function mayRecover(failure: CoverCacheFailure, retryOnRateLimit: boolean): boolean {
+  if (isImageFormatFailureCode(failure.code) || failure.code === 'storage-full') return false;
+  if (!retryOnRateLimit && isRateLimitedFailure(failure)) return false;
+  return true;
 }
 
 function reduceCover(state: CoverState, event: CoverEvent): CoverState {
@@ -181,6 +196,8 @@ export function useCoverObjectUrl({
   remoteUrl,
   userProvided = false,
   enabled = true,
+  priority = 'foreground',
+  retryOnRateLimit = true,
 }: CoverObjectUrlInput): {
   readonly src: string | undefined;
   /** The image replaced a visible placeholder, so it may fade in; a memory hit never does. */
@@ -250,6 +267,8 @@ export function useCoverObjectUrl({
         mangaId,
         remoteUrl,
         ...(userProvided ? { userProvided: true } : {}),
+        ...(priority !== 'foreground' ? { priority } : {}),
+        ...(!retryOnRateLimit ? { retryOnRateLimit: false } : {}),
       }).catch(() => ({ kind: 'failed' as const, failure: GENERIC_COVER_FAILURE }));
 
       let src = outcome.kind === 'resolved' ? outcome.result.objectUrl : undefined;
@@ -268,7 +287,9 @@ export function useCoverObjectUrl({
         const failure = outcome.kind === 'failed' ? outcome.failure : GENERIC_COVER_FAILURE;
         const { retryAfterMs } = failure;
         dispatch({ type: 'failed', failure });
-        if (mayRecover(failure)) {
+        const giveUp =
+          failure.code === 'storage-full' || (!retryOnRateLimit && isRateLimitedFailure(failure));
+        if (mayRecover(failure, retryOnRateLimit)) {
           stopWaiting ??= waitForCoverRecovery({ remoteUrl, retryAfterMs, retry: load });
         } else {
           stopWaiting?.();
@@ -276,7 +297,7 @@ export function useCoverObjectUrl({
         }
         return {
           answered: isImageFormatFailureCode(failure.code),
-          ...(failure.code === 'storage-full' ? { giveUp: true } : {}),
+          ...(giveUp ? { giveUp: true } : {}),
           retryAfterMs,
         };
       }
@@ -299,7 +320,17 @@ export function useCoverObjectUrl({
       stopWaiting?.();
       if (held !== undefined) releaseCoverMemoryEntry(adapter, memoryKey, held);
     };
-  }, [context, enabled, mangaId, memoryKey, providerId, remoteUrl, userProvided]);
+  }, [
+    context,
+    enabled,
+    mangaId,
+    memoryKey,
+    priority,
+    providerId,
+    remoteUrl,
+    retryOnRateLimit,
+    userProvided,
+  ]);
 
   return {
     src: enabled ? (memorySrc ?? state.src) : undefined,
