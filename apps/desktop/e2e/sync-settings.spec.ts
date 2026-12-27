@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { query } from './query-database.js';
 
 // #459 on the production build: the sync engine runs inside the data host, so Settings →
 // Sync signs in, uploads the seeded library and shows status while the renderer never
@@ -245,12 +246,7 @@ test('Given a signed-out device, When Settings → Sync signs in and uploads, Th
   expect(stub.requests).toContain('POST /rest/v1/rpc/pull');
 
   // Neither SQLite nor renderer storage gets a credential, even without a keychain.
-  const { DatabaseSync } = await import('node:sqlite');
-  const database = new DatabaseSync(join(userDataDir, DATABASE), { readOnly: true });
-  const authRows = database.prepare('SELECT value_json FROM sync_state').all() as {
-    value_json: string;
-  }[];
-  database.close();
+  const authRows = query<{ value_json: string }>(userDataDir, 'SELECT value_json FROM sync_state');
   expect(authRows.length).toBeGreaterThan(0);
   expect(JSON.stringify(authRows)).not.toMatch(/e2e-host-(access|refresh)-token/);
   const rendererStorage = await page.evaluate(() => ({

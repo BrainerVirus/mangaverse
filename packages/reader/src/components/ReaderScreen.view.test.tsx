@@ -572,6 +572,34 @@ describe('ReaderScreen zoom and pan', () => {
     },
   );
 
+  it('Given a committed wheel zoom, When wheeling again and shrinking within 150ms, Then the second wheel step is kept and clamped', async () => {
+    const mounted = mount({ wheelBehavior: 'zoom' });
+    fireResize();
+
+    // First wheel step commits after the 150ms idle window.
+    wheel(mounted.layer, { deltaY: -100, ctrlKey: true, clientX: 800, clientY: 600 });
+    await settleFrame();
+    await settleWheel();
+    const firstScale = scaleOf(mounted.layer);
+    expect(firstScale).toBeGreaterThan(1);
+
+    // Second wheel step is still uncommitted when the reader shrinks (<150ms).
+    wheel(mounted.layer, { deltaY: -100, ctrlKey: true, clientX: 800, clientY: 600 });
+    await settleFrame();
+    const secondScale = scaleOf(mounted.layer);
+    expect(secondScale).toBeGreaterThan(firstScale);
+
+    shrink(mounted.surface);
+
+    expect(scaleOf(mounted.layer)).toBe(secondScale);
+    expect(translateOf(mounted.layer).x).toBeCloseTo(300 - 300 * secondScale, 2);
+    expect(translateOf(mounted.layer).y).toBeCloseTo(200 - 200 * secondScale, 2);
+
+    await settleWheel();
+    expect(scaleOf(mounted.layer)).toBe(secondScale);
+    unmount(mounted);
+  });
+
   it('Given two pointers, When pinching over one frame, Then the scale follows the separation', async () => {
     const mounted = mount({ minZoom: 1, maxZoom: 3 });
 
