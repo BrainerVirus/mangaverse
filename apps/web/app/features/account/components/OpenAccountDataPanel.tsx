@@ -3,7 +3,7 @@ import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { CircleAlert, KeyRound, Laptop, LoaderCircle } from 'lucide-react';
 import { useLingui } from '@lingui/react/macro';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   AlertDescription,
@@ -21,6 +21,7 @@ import { LocaleScope } from '@/i18n/LocaleScope';
 import type { SyncConfig } from '../../sync/config.js';
 import { syncQueryKeys } from '../../sync/query-keys.js';
 import {
+  loadAccountKeyOverview,
   openAccountWithRecoveryCode,
   openAccountWithTransferCode,
   startOverAccountEncryption,
@@ -43,6 +44,7 @@ interface OpenPanelState {
   readonly recoveryCode: string;
   readonly confirmStartOver: boolean;
   readonly newRecoveryCode: string | null;
+  readonly newCodeSyncError: string | null;
 }
 
 type OpenPanelAction =
@@ -50,7 +52,11 @@ type OpenPanelAction =
   | { readonly type: 'transferCode'; readonly value: string }
   | { readonly type: 'recoveryCode'; readonly value: string }
   | { readonly type: 'confirmStartOver'; readonly open: boolean }
-  | { readonly type: 'startedOver'; readonly recoveryCode: string }
+  | {
+      readonly type: 'startedOver';
+      readonly recoveryCode: string;
+      readonly syncError: string | null;
+    }
   | { readonly type: 'clearNewCode' };
 
 function panelReducer(state: OpenPanelState, action: OpenPanelAction): OpenPanelState {
@@ -64,9 +70,14 @@ function panelReducer(state: OpenPanelState, action: OpenPanelAction): OpenPanel
     case 'confirmStartOver':
       return { ...state, confirmStartOver: action.open };
     case 'startedOver':
-      return { ...state, confirmStartOver: false, newRecoveryCode: action.recoveryCode };
+      return {
+        ...state,
+        confirmStartOver: false,
+        newRecoveryCode: action.recoveryCode,
+        newCodeSyncError: action.syncError,
+      };
     case 'clearNewCode':
-      return { ...state, newRecoveryCode: null };
+      return { ...state, newRecoveryCode: null, newCodeSyncError: null };
   }
 }
 
@@ -229,7 +240,7 @@ export function OpenAccountDataPanel(props: OpenAccountDataPanelProps) {
 function LocalizedOpenAccountDataPanel({
   db,
   config,
-  waitingCopies = [],
+  waitingCopies,
   onOpened,
 }: OpenAccountDataPanelProps) {
   const { t, i18n: active } = useLingui();
@@ -240,7 +251,20 @@ function LocalizedOpenAccountDataPanel({
     recoveryCode: '',
     confirmStartOver: false,
     newRecoveryCode: null,
+    newCodeSyncError: null,
   });
+
+  // Load waitingCopies when mounted from SignInGate/InvitePage so a device returning after
+  // session expiry + start_over still sees the 7-day CancelStartOverBanner.
+  const keyOverviewQuery = useQuery({
+    queryKey: syncQueryKeys.keyOverview(),
+    queryFn: () => loadAccountKeyOverview(db, config),
+    enabled: waitingCopies === undefined,
+    retry: false,
+  });
+  const resolvedWaitingCopies =
+    waitingCopies ??
+    (keyOverviewQuery.data?.kind === 'ready' ? keyOverviewQuery.data.overview.waitingCopies : []);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
@@ -270,7 +294,11 @@ function LocalizedOpenAccountDataPanel({
     mutationFn: () => startOverAccountEncryption(db, config),
     onSuccess: (result) => {
       if (result.kind === 'ready') {
-        dispatch({ type: 'startedOver', recoveryCode: result.recoveryCode });
+        dispatch({
+          type: 'startedOver',
+          recoveryCode: result.recoveryCode,
+          syncError: result.syncError ?? null,
+        });
       }
       refresh();
     },
@@ -284,6 +312,7 @@ function LocalizedOpenAccountDataPanel({
           id: 'account.startOver.newCodeTitle',
           message: `Save your new recovery code`,
         })}
+        syncError={state.newCodeSyncError}
         onContinue={() => {
           dispatch({ type: 'clearNewCode' });
           refresh();
@@ -293,7 +322,7 @@ function LocalizedOpenAccountDataPanel({
     );
   }
 
-  const cancellableCopy = waitingCopies.find((copy) => copy.canCancel);
+  const cancellableCopy = resolvedWaitingCopies.find((copy) => copy.canCancel);
 
   return (
     <div className="flex flex-col gap-4" data-slot="open-account-data">

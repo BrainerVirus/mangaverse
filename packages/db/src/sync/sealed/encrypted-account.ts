@@ -35,7 +35,12 @@ function isRefused(error: unknown, code: string): boolean {
   return error instanceof SyncRequestError && error.code === code;
 }
 
-/** Either store for one pass, or the news that this device cannot open the account. */
+/** Definitive non-execution HTTP 4xx (such as 401 before refresh retry or 400/403). */
+function isDefinitiveNonExecution(error: unknown): boolean {
+  return error instanceof SyncRequestError && error.status >= 400 && error.status < 500;
+}
+
+/** Either store for one pass, or the news that this device must open or create the key first. */
 export type AccountStore =
   | {
       readonly kind: 'open';
@@ -45,7 +50,8 @@ export type AccountStore =
       /** Tells the person's other devices this one's name, if it changed. After a pass. */
       readonly shareDeviceName?: (session: SyncSession, name: DeviceName) => Promise<void>;
     }
-  | { readonly kind: 'key-needed' };
+  | { readonly kind: 'key-needed' }
+  | { readonly kind: 'key-setup-needed' };
 
 /**
  * Picks the one store that holds the account. It must run before anything is sent: a device
@@ -70,9 +76,19 @@ export async function openAccountStore(
   }
 
   const call = createSyncCaller(config);
-  const state = await readKeyState(db, call, accountId, now);
+  const { supported, state } = await readKeyState(db, call, accountId, now);
   if (!state.sealed && state.key_no === null && state.last_key_no === 0) {
-    return { kind: 'open', transport: createSupabaseSyncTransport(config) };
+    if (!supported || options.forDelete === true) {
+      return { kind: 'open', transport: createSupabaseSyncTransport(config) };
+    }
+    // On an encrypted-capable server, only pre-E5 accounts that already have readable rows
+    // keep using the readable store; brand-new accounts wait for key setup so plaintext rows
+    // never land in sync.records before create_key + finish_sealing.
+    const hasReadable = await hasReadableServerData(call);
+    if (hasReadable) {
+      return { kind: 'open', transport: createSupabaseSyncTransport(config) };
+    }
+    return { kind: 'key-setup-needed' };
   }
   if (state.key_no === null || held === undefined || held.keyNo !== state.key_no) {
     writeSyncState(db, accountId, { keyNeeded: true }, now);
@@ -155,19 +171,39 @@ async function readKeyState(
   call: CallSync,
   accountId: string,
   now: number,
-): Promise<KeyState> {
+): Promise<{ readonly supported: boolean; readonly state: KeyState }> {
   const known = readSyncState(db, accountId);
-  const state = await call('key_state', {}).catch((error: unknown): KeyState => {
-    // A server without the encrypted store yet. The check below refuses it for an account
-    // that already moved.
-    if (!(error instanceof SyncRequestError && error.status === 404)) throw error;
-    return { key_no: null, last_key_no: 0, sealed: false, slots: [], waiting: [] };
-  });
+  const fetched = await call('key_state', {}).then(
+    (state) => ({ supported: true, state }),
+    (error: unknown) => {
+      // A server without the encrypted store yet. The check below refuses it for an account
+      // that already moved.
+      if (!(error instanceof SyncRequestError && error.status === 404)) throw error;
+      return {
+        supported: false,
+        state: { key_no: null, last_key_no: 0, sealed: false, slots: [], waiting: [] } as KeyState,
+      };
+    },
+  );
+  const { state } = fetched;
   if ((known.sealed === true && !state.sealed) || state.last_key_no < (known.lastKeyNo ?? 0)) {
     throw new Error('The account service answered with an old state.');
   }
-  writeSyncState(db, accountId, { sealed: state.sealed, lastKeyNo: state.last_key_no }, now);
-  return state;
+  if (fetched.supported) {
+    writeSyncState(db, accountId, { sealed: state.sealed, lastKeyNo: state.last_key_no }, now);
+  }
+  return fetched;
+}
+
+/** True when the legacy readable tables already hold at least one row for this account. */
+async function hasReadableServerData(call: CallSync): Promise<boolean> {
+  const probe = await call('pull', { p_cursor: 0, p_limit: 1 }).catch((error: unknown) => {
+    // SG006 means the readable tables were just closed by another device.
+    if (isRefused(error, 'SG006')) return null;
+    throw error;
+  });
+  if (probe === null) return false;
+  return probe.records.length > 0 || probe.setting_fields.length > 0 || probe.cursor > 0;
 }
 
 /**
@@ -217,7 +253,7 @@ export async function setUpAccountKey(
   now: number,
 ): Promise<SetUpKeyResult> {
   const call = createSyncCaller(config);
-  const state = await readKeyState(db, call, accountId, now);
+  const { state } = await readKeyState(db, call, accountId, now);
   const { code, secret } = createRecoveryCode();
   if (state.key_no !== null) {
     const held = await readHeldKey(db, accountId);
@@ -249,7 +285,11 @@ export async function setUpAccountKey(
   };
   // Kept before it is sent: if the answer is lost, the account must not have a key nobody has.
   await holdKey(db, accountId, keyNo, accountKey);
-  const created = await call('create_key', args).catch(ifKeyRefused);
+  const created = await call('create_key', args).catch(async (error: unknown) => {
+    if (isKeyRefusal(error)) return null;
+    if (isDefinitiveNonExecution(error)) await forgetKey(db, accountId);
+    throw error;
+  });
   if (created === null) {
     // Another device was first. This key has the same number and would open nothing.
     await forgetKey(db, accountId);
@@ -294,7 +334,7 @@ export async function openAccountKey(
 ): Promise<OpenKeyResult> {
   const typed = readRecoveryCode(recoveryCode);
   if (!typed.ok) return { kind: 'refused', reason: 'code' };
-  const state = await readKeyState(db, createSyncCaller(config), accountId, now);
+  const { state } = await readKeyState(db, createSyncCaller(config), accountId, now);
   const slot = state.slots.find(
     ({ kind, key_no }) => kind === 'recovery' && key_no === state.key_no,
   );
@@ -323,11 +363,17 @@ export interface SyncWaitingCopy {
 
 /** Live account encryption state from `key_state` compared with this device's held key. */
 export interface SyncKeyOverview {
+  /** False on pre-M6 servers that do not expose `sync.key_state` (HTTP 404). */
+  readonly supported: boolean;
   readonly hasServerKey: boolean;
   readonly serverKeyNo: number | null;
   readonly hasKey: boolean;
   readonly keyNeeded: boolean;
   readonly sealed: boolean;
+  /** True for pre-E5 accounts that already have readable server rows awaiting E5 migration. */
+  readonly hasReadableData: boolean;
+  /** True when the account can safely create its first (or post-delete) key without SG007. */
+  readonly canSetUpKey: boolean;
   readonly waitingCopies: readonly SyncWaitingCopy[];
 }
 
@@ -339,10 +385,23 @@ export async function readAccountKeyOverview(
   now: number,
 ): Promise<SyncKeyOverview> {
   const call = createSyncCaller(config);
-  const [state, held] = await Promise.all([
+  const [{ supported, state }, held] = await Promise.all([
     readKeyState(db, call, accountId, now),
     readHeldKey(db, accountId),
   ]);
+  if (!supported) {
+    return {
+      supported: false,
+      hasServerKey: false,
+      serverKeyNo: null,
+      hasKey: false,
+      keyNeeded: false,
+      sealed: false,
+      hasReadableData: false,
+      canSetUpKey: false,
+      waitingCopies: [],
+    };
+  }
   const hasServerKey = state.key_no !== null;
   const hasKey = state.key_no !== null && held !== undefined && held.keyNo === state.key_no;
   const keyNeeded =
@@ -350,17 +409,25 @@ export async function readAccountKeyOverview(
   if (readSyncState(db, accountId).keyNeeded !== keyNeeded) {
     writeSyncState(db, accountId, { keyNeeded }, now);
   }
+  const hasReadableData =
+    !state.sealed && state.key_no === null && state.last_key_no === 0
+      ? await hasReadableServerData(call)
+      : false;
+  const canSetUpKey = state.key_no === null && !hasReadableData;
   const waitingCopies: SyncWaitingCopy[] = state.waiting.map(({ key_no, delete_after }) => ({
     keyNo: key_no,
     deleteAfter: delete_after,
     canCancel: held !== undefined && held.keyNo === key_no,
   }));
   return {
+    supported: true,
     hasServerKey,
     serverKeyNo: state.key_no,
     hasKey,
     keyNeeded,
     sealed: state.sealed,
+    hasReadableData,
+    canSetUpKey,
     waitingCopies,
   };
 }
@@ -465,7 +532,7 @@ export async function openAccountWithTransferCode(
     };
   }
   const call = createSyncCaller(config);
-  const state = await readKeyState(db, call, accountId, now);
+  const { state } = await readKeyState(db, call, accountId, now);
   const slot = state.slots.find(
     ({ kind, slot_id, key_no }) =>
       kind === 'transfer' && slot_id === parsed.slotId && key_no === state.key_no,
@@ -539,7 +606,7 @@ export async function startOverAccountKey(
   now: number,
 ): Promise<StartOverKeyResult> {
   const call = createSyncCaller(config);
-  const [state, previousHeld, previousRaw] = await Promise.all([
+  const [{ state }, previousHeld, previousRaw] = await Promise.all([
     readKeyState(db, call, accountId, now),
     readHeldKey(db, accountId),
     readAccountKey(db, accountId),
@@ -559,9 +626,12 @@ export async function startOverAccountKey(
   await holdKey(db, accountId, keyNo, accountKey);
   const outcome = await call('start_over', args).then(
     (created) => ({ kind: 'ok' as const, keyNo: created.key_no }),
-    (error: unknown) => {
+    async (error: unknown) => {
       if (isRefused(error, 'SG008')) return { kind: 'too-many-waiting' as const };
       if (isRefused(error, 'SG004')) return { kind: 'no-key' as const };
+      if (isDefinitiveNonExecution(error)) {
+        await restorePreviousKey(db, accountId, previousHeld, previousRaw);
+      }
       throw error;
     },
   );
@@ -622,7 +692,7 @@ export async function changeAccountKey(
   now: number,
 ): Promise<ChangeKeyResult> {
   const call = createSyncCaller(config);
-  const [state, previousHeld, previousRaw] = await Promise.all([
+  const [{ state }, previousHeld, previousRaw] = await Promise.all([
     readKeyState(db, call, accountId, now),
     readHeldKey(db, accountId),
     readAccountKey(db, accountId),
@@ -642,7 +712,13 @@ export async function changeAccountKey(
     ...(await recoverySlot(accountId, keyNo, secret, accountKey)),
   };
   await holdKey(db, accountId, keyNo, accountKey);
-  const changed = await call('change_key', args).catch(ifKeyRefused);
+  const changed = await call('change_key', args).catch(async (error: unknown) => {
+    if (isKeyRefusal(error)) return null;
+    if (isDefinitiveNonExecution(error)) {
+      await restorePreviousKey(db, accountId, previousHeld, previousRaw);
+    }
+    throw error;
+  });
   if (changed === null) {
     await restorePreviousKey(db, accountId, previousHeld, previousRaw);
     noteKeyRefused(db, accountId, now);

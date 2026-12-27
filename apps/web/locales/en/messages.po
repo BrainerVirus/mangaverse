@@ -99,17 +99,17 @@ msgid "account.changeKey.action"
 msgstr "Change encryption key…"
 
 #. js-lingui-explicit-id
-#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/AccountEncryptionSection.tsx
 msgid "account.changeKey.body"
 msgstr "Use this if you lost a device that still holds your key. Your library will be re-encrypted under a new key, the old server copy will be deleted immediately, and your other devices will need to open your data again."
 
 #. js-lingui-explicit-id
-#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/AccountEncryptionSection.tsx
 msgid "account.changeKey.changing"
 msgstr "Changing key…"
 
 #. js-lingui-explicit-id
-#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/AccountEncryptionSection.tsx
 msgid "account.changeKey.confirm"
 msgstr "Change encryption key"
 
@@ -119,7 +119,7 @@ msgid "account.changeKey.newCodeTitle"
 msgstr "Save your new recovery code"
 
 #. js-lingui-explicit-id
-#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/AccountEncryptionSection.tsx
 msgid "account.changeKey.title"
 msgstr "Change encryption key?"
 
@@ -8442,6 +8442,7 @@ msgstr "This view is limited to the first {0} titles."
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
+#: app/features/account/components/OnboardingAccountKeyGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
 msgid "library.paginator.loading"
@@ -14610,6 +14611,7 @@ msgstr "A manga page with one panel missing, marked 404"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
+#: app/features/account/components/OnboardingAccountKeyGate.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "Loading page"
@@ -15901,7 +15903,6 @@ msgstr "Account"
 
 #. js-lingui-explicit-id
 #: app/features/account/components/AccountEncryptionDialogs.tsx
-#: app/features/account/components/OpenAccountDataPanel.tsx
 #: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx

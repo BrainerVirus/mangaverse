@@ -47,11 +47,20 @@ const PENDING: PendingSignIn = {
 
 const mocks = vi.hoisted(() => ({
   loadSyncOverview: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  loadAccountKeyOverview: vi.fn<(...args: never[]) => Promise<unknown>>(),
   requestSignInCode: vi.fn<(...args: never[]) => Promise<unknown>>(),
   startSignIn: vi.fn<(...args: never[]) => Promise<unknown>>(),
   completeSignIn: vi.fn<(...args: never[]) => Promise<unknown>>(),
   cancelSignIn: vi.fn<(...args: never[]) => Promise<unknown>>(async () => undefined),
 }));
+
+vi.mock('../../account/actions.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../account/actions.js')>();
+  return {
+    ...actual,
+    loadAccountKeyOverview: mocks.loadAccountKeyOverview,
+  };
+});
 
 vi.mock('../actions.js', () => ({
   requestSignInCode: mocks.requestSignInCode,
@@ -98,6 +107,21 @@ const settle = async <T,>(value: T): Promise<T> => {
 
 beforeEach(() => {
   mocks.loadSyncOverview.mockReset().mockResolvedValue(EMPTY_OVERVIEW);
+  mocks.loadAccountKeyOverview.mockReset().mockResolvedValue({
+    kind: 'ready',
+    overview: {
+      supported: true,
+      sealed: true,
+      hasServerKey: true,
+      serverKeyNo: 1,
+      hasLocalKey: false,
+      localKeyNo: null,
+      keyNeeded: true,
+      hasReadableData: false,
+      canSetUpKey: false,
+      waitingCopies: [],
+    },
+  });
   mocks.requestSignInCode.mockReset().mockImplementation(async () => settle({ kind: 'sent' }));
   mocks.startSignIn.mockReset();
   mocks.completeSignIn.mockReset();

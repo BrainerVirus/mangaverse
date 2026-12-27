@@ -36,6 +36,8 @@ export class FakeSealedServer {
   nowMs = Date.now();
   generation = 0;
   sealed = false;
+  /** False simulates a pre-M6 server that returns 404 on `key_state`. */
+  supportSealed = true;
   /** Readable rows still waiting to be moved. */
   readableRows = 0;
   keyNo: number | null = null;
@@ -82,8 +84,10 @@ export class FakeSealedServer {
     return createHash('sha256').update(proof).digest('base64');
   }
 
-  private proven(args: Record<string, unknown>): boolean {
-    return this.keyNo !== null && this.hashOf(args['p_write_proof']) === this.writeHash;
+  private assertProof(args: Record<string, unknown>): Response | null {
+    if (this.keyNo === null) return this.refuse('SG004');
+    if (this.hashOf(args['p_write_proof']) !== this.writeHash) return this.refuse('SG005');
+    return null;
   }
 
   private activeRetired(): RetiredKey[] {
@@ -141,6 +145,12 @@ export class FakeSealedServer {
   private answer(name: string, args: Record<string, unknown>): Response {
     switch (name) {
       case 'key_state':
+        if (!this.supportSealed) {
+          return Response.json(
+            { code: 'PGRST202', message: 'no function key_state' },
+            { status: 404 },
+          );
+        }
         return Response.json({
           key_no: this.keyNo,
           last_key_no: this.lastKeyNo,
@@ -180,7 +190,8 @@ export class FakeSealedServer {
         return Response.json({ key_no: this.keyNo });
       }
       case 'change_key': {
-        if (!this.proven(args)) return this.refuse('SG005');
+        const denied = this.assertProof(args);
+        if (denied !== null) return denied;
         if (Number(args['p_key_no']) !== this.lastKeyNo + 1) return this.refuse('SG004');
         const previousKeyNo = this.keyNo!;
         this.deleteCopy(previousKeyNo);
@@ -189,7 +200,8 @@ export class FakeSealedServer {
         return Response.json({ key_no: this.keyNo });
       }
       case 'put_key_slot': {
-        if (!this.proven(args)) return this.refuse('SG005');
+        const denied = this.assertProof(args);
+        if (denied !== null) return denied;
         const kind = String(args['p_kind']) as StoredSlot['kind'];
         if (kind !== 'recovery' && kind !== 'transfer' && kind !== 'passkey') {
           return this.refuse('22023');
@@ -221,7 +233,8 @@ export class FakeSealedServer {
         });
       }
       case 'delete_key_slot': {
-        if (!this.proven(args)) return this.refuse('SG005');
+        const denied = this.assertProof(args);
+        if (denied !== null) return denied;
         const slotId = String(args['p_slot_id']);
         const existing = this.slots.get(slotId);
         if (existing?.kind === 'recovery') return this.refuse('22023');
@@ -229,25 +242,50 @@ export class FakeSealedServer {
         if (deleted) this.slots.delete(slotId);
         return Response.json({ deleted });
       }
-      case 'finish_sealing':
-        if (!this.proven(args)) return this.refuse('SG005');
+      case 'finish_sealing': {
+        const denied = this.assertProof(args);
+        if (denied !== null) return denied;
         if (this.readableRows > 0) return this.refuse('SG007');
         this.sealed = true;
         return Response.json({ sealed: true });
+      }
       case 'push_sealed':
         return this.push(args);
       case 'pull_sealed':
         return this.pull(args);
       case 'pull':
-        return this.sealed
-          ? this.refuse('SG006')
-          : Response.json({ ...this.page(), records: [], setting_fields: [] });
+        if (this.sealed) return this.refuse('SG006');
+        return Response.json({
+          cursor: this.readableRows > 0 ? this.readableRows : this.seq,
+          has_more: false,
+          server_time: this.time(),
+          records:
+            this.readableRows > 0
+              ? [
+                  {
+                    collection: 'categories',
+                    record_key: 'legacy-category',
+                    hlc: '0000017670000000-000000',
+                    device_id: '00000000-0000-4000-8000-000000000000',
+                    deleted: false,
+                    deleted_at: null,
+                    payload: { id: 'legacy-category', name: 'Legacy', sortOrder: 0 },
+                    updated_at: this.time(),
+                    server_seq: 1,
+                  },
+                ]
+              : [],
+          setting_fields: [],
+        });
       case 'push':
         return this.sealed
           ? this.refuse('SG006')
           : Response.json({ accepted: [], rejected: [], server_time: this.time() });
-      case 'delete_my_data':
-        if (this.keyNo !== null && !this.proven(args)) return this.refuse('SG005');
+      case 'delete_my_data': {
+        if (this.keyNo !== null) {
+          const denied = this.assertProof(args);
+          if (denied !== null) return denied;
+        }
         this.rows.clear();
         this.slots.clear();
         this.retired.clear();
@@ -256,6 +294,7 @@ export class FakeSealedServer {
         this.keyNo = null;
         this.generation += 1;
         return Response.json({ generation: this.generation });
+      }
       case 'register_session':
         return Response.json({ session_ref: 's', device_id: 'd', server_time: this.time() });
       default:
@@ -281,7 +320,8 @@ export class FakeSealedServer {
     }
     const { keyNo } = this;
     if (keyNo === null || args['p_key_no'] !== keyNo) return this.refuse('SG004');
-    if (!this.proven(args)) return this.refuse('SG005');
+    const denied = this.assertProof(args);
+    if (denied !== null) return denied;
     const accepted: object[] = [];
     const rejected: object[] = [];
     for (const row of args['p_rows'] as Omit<Row, 'key_no' | 'server_seq'>[]) {

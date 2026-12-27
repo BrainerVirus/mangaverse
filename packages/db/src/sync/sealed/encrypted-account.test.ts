@@ -684,11 +684,14 @@ describe('E4 protect, transfer, start over, cancel start over and change key', (
     expect(await readSyncKeyOverview(phone.db, phone.config, phone.clock())).toEqual({
       kind: 'ready',
       overview: {
+        supported: true,
         hasServerKey: false,
         serverKeyNo: null,
         hasKey: false,
         keyNeeded: false,
         sealed: false,
+        hasReadableData: false,
+        canSetUpKey: true,
         waitingCopies: [],
       },
     });
@@ -697,11 +700,14 @@ describe('E4 protect, transfer, start over, cancel start over and change key', (
     expect(await readSyncKeyOverview(phone.db, phone.config, phone.clock())).toEqual({
       kind: 'ready',
       overview: {
+        supported: true,
         hasServerKey: true,
         serverKeyNo: 1,
         hasKey: true,
         keyNeeded: false,
         sealed: true,
+        hasReadableData: false,
+        canSetUpKey: false,
         waitingCopies: [],
       },
     });
@@ -710,11 +716,14 @@ describe('E4 protect, transfer, start over, cancel start over and change key', (
     expect(await readSyncKeyOverview(laptop.db, laptop.config, laptop.clock())).toEqual({
       kind: 'ready',
       overview: {
+        supported: true,
         hasServerKey: true,
         serverKeyNo: 1,
         hasKey: false,
         keyNeeded: true,
         sealed: true,
+        hasReadableData: false,
+        canSetUpKey: false,
         waitingCopies: [],
       },
     });
@@ -970,5 +979,222 @@ describe('E4 protect, transfer, start over, cancel start over and change key', (
     for (const secret of secretsToCheck) {
       expect(wire).not.toContain(secret);
     }
+  });
+
+  it('restores the previous key when change_key or start_over receives HTTP 401 under withAuthRetry', async () => {
+    const server = new FakeSealedServer();
+    const phone = await device(server, PHONE);
+    await setUp(phone);
+    const originalAk = await readAccountKey(phone.db, ACCOUNT);
+    if (originalAk === undefined) throw new Error('missing original key');
+
+    // Case 1: change_key gets 401 once, refresh succeeds, retry succeeds using restored key #1!
+    let change401Remaining = 1;
+    const retryFetch: typeof fetch = (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/auth/v1/token')) {
+        return Promise.resolve(
+          Response.json({
+            access_token: `e30.${Buffer.from('{"session_id":"s"}').toString('base64url')}.refreshed`,
+            refresh_token: 'refresh-rotated',
+            expires_in: 3600,
+            user: { id: ACCOUNT, email: 'reader@example.test' },
+          }),
+        );
+      }
+      if (url.pathname.endsWith('/rest/v1/rpc/session_state')) {
+        return Promise.resolve(Response.json({ status: 'active', required: false }));
+      }
+      if (url.pathname.endsWith('/rpc/change_key') && change401Remaining > 0) {
+        change401Remaining -= 1;
+        return Promise.resolve(Response.json({ message: 'JWT expired' }, { status: 401 }));
+      }
+      return server.fetch(input, init);
+    };
+    const changed = await changeSyncKey(
+      phone.db,
+      { ...phone.config, fetchImpl: retryFetch },
+      phone.clock(),
+    );
+    expect(changed.kind).toBe('ready');
+    expect(server.keyNo).toBe(2);
+
+    // Case 2: change_key gets 401 and refresh fails -> key #2 MUST remain intact on device!
+    const key2Before = await readAccountKey(phone.db, ACCOUNT);
+    if (key2Before === undefined) throw new Error('missing key #2');
+    const failing401Fetch: typeof fetch = (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/auth/v1/token')) {
+        return Promise.resolve(Response.json({ message: 'refresh failed' }, { status: 500 }));
+      }
+      if (url.pathname.endsWith('/rpc/change_key')) {
+        return Promise.resolve(Response.json({ message: 'JWT expired' }, { status: 401 }));
+      }
+      return server.fetch(input, init);
+    };
+    const failedChange = await changeSyncKey(
+      phone.db,
+      { ...phone.config, fetchImpl: failing401Fetch },
+      phone.clock(),
+    );
+    expect(failedChange.kind).toBe('error');
+    expect(await readHeldKey(phone.db, ACCOUNT)).toMatchObject({ keyNo: 2 });
+    expect(Array.from((await readAccountKey(phone.db, ACCOUNT)) ?? [])).toEqual(
+      Array.from(key2Before),
+    );
+
+    // Case 3: start_over gets 401 -> previous held key #2 MUST remain intact!
+    const startOver401Fetch: typeof fetch = (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/auth/v1/token')) {
+        return Promise.resolve(Response.json({ message: 'refresh failed' }, { status: 500 }));
+      }
+      if (url.pathname.endsWith('/rpc/start_over')) {
+        return Promise.resolve(Response.json({ message: 'JWT expired' }, { status: 401 }));
+      }
+      return server.fetch(input, init);
+    };
+    const failedStartOver = await startOverSyncKey(
+      phone.db,
+      { ...phone.config, fetchImpl: startOver401Fetch },
+      phone.clock(),
+    );
+    expect(failedStartOver.kind).toBe('error');
+    expect(await readHeldKey(phone.db, ACCOUNT)).toMatchObject({ keyNo: 2 });
+    expect(Array.from((await readAccountKey(phone.db, ACCOUNT)) ?? [])).toEqual(
+      Array.from(key2Before),
+    );
+  });
+
+  it('reports supported: false when key_state returns 404 on a pre-M6 server', async () => {
+    const server = new FakeSealedServer();
+    server.supportSealed = false;
+    const phone = await device(server, PHONE);
+
+    expect(await readSyncKeyOverview(phone.db, phone.config, phone.clock())).toEqual({
+      kind: 'ready',
+      overview: {
+        supported: false,
+        hasServerKey: false,
+        serverKeyNo: null,
+        hasKey: false,
+        keyNeeded: false,
+        sealed: false,
+        hasReadableData: false,
+        canSetUpKey: false,
+        waitingCopies: [],
+      },
+    });
+    expect(await phone.sync()).toMatchObject({ kind: 'synced' });
+  });
+
+  it('prevents SG007 lockout on pre-E5 readable accounts and avoids plaintext push before key setup on brand-new accounts', async () => {
+    // 1. Existing pre-E5 account with readable rows on M6 server:
+    const legacyServer = new FakeSealedServer();
+    legacyServer.readableRows = 3;
+    const legacyDevice = await device(legacyServer, PHONE);
+    const legacyOverview = await readSyncKeyOverview(
+      legacyDevice.db,
+      legacyDevice.config,
+      legacyDevice.clock(),
+    );
+    expect(legacyOverview).toEqual({
+      kind: 'ready',
+      overview: {
+        supported: true,
+        hasServerKey: false,
+        serverKeyNo: null,
+        hasKey: false,
+        keyNeeded: false,
+        sealed: false,
+        hasReadableData: true,
+        canSetUpKey: false,
+        waitingCopies: [],
+      },
+    });
+    // Keeps syncing via readable store instead of locking up on SG007.
+    expect(await legacyDevice.sync()).toMatchObject({ kind: 'synced' });
+
+    // 2. Brand-new account with local library choosing Upload library at sign-in:
+    const freshServer = new FakeSealedServer();
+    const { db } = await createSqlJsHarness();
+    const secrets = new Map<string, string>();
+    await initializeAuth(db, {
+      kind: 'desktop',
+      keys: textKeyStore({
+        read: async (id) => secrets.get(id) ?? null,
+        save: async (id, text) => Boolean(secrets.set(id, text)),
+        clear: async (id) => {
+          secrets.delete(id);
+        },
+      }),
+      read: async () => 'refresh',
+      save: async () => true,
+      clear: async () => undefined,
+    });
+    await createLibraryCategory(db, { name: 'Local Before Sign-in' });
+    const nextAccess = `e30.${Buffer.from('{"session_id":"s-new"}').toString('base64url')}.x`;
+    const authFetch: typeof fetch = (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/auth/v1/verify')) {
+        return Promise.resolve(
+          Response.json({
+            access_token: nextAccess,
+            refresh_token: 'refresh-new',
+            expires_in: 3600,
+            user: { id: ACCOUNT, email: 'fresh@example.test' },
+          }),
+        );
+      }
+      if (url.pathname.endsWith('/rest/v1/rpc/session_state')) {
+        return Promise.resolve(Response.json({ status: 'active', required: false }));
+      }
+      return freshServer.fetch(input, init);
+    };
+    const freshConfig = {
+      url: 'http://sync.test',
+      anonKey: 'anon',
+      fetchImpl: authFetch,
+      now: () => freshServer.nowMs,
+    };
+    const started = await beginSyncSignIn(db, freshConfig, {
+      email: 'fresh@example.test',
+      code: '123456',
+    });
+    if (started.kind !== 'ready') throw new Error(started.kind);
+    const signedIn = await completeSyncSignIn(
+      db,
+      freshConfig,
+      'upload',
+      freshServer.nowMs,
+      started.pending.previewId,
+    );
+    expect(signedIn).toEqual({
+      kind: 'signed-in',
+      sync: { kind: 'stopped', reason: 'key-setup-needed', pending: expect.any(Number) },
+    });
+    // ZERO plaintext rows were sent to legacy `push`!
+    expect(freshServer.sent('push')).toBe(0);
+
+    // Protecting the account seals it cleanly (no SG007) and uploads via `push_sealed`.
+    const setup = await setUpSyncKey(db, freshConfig, freshServer.nowMs);
+    expect(setup.kind).toBe('ready');
+    if (setup.kind !== 'ready') throw new Error(setup.kind);
+    expect(setup.syncError).toBeUndefined();
+    expect(freshServer.sealed).toBe(true);
+    expect(freshServer.sent('push')).toBe(0);
+    expect(freshServer.sent('push_sealed')).toBeGreaterThan(0);
+    expect(countPendingOutbox(db, ACCOUNT)).toBe(0);
+  });
+
+  it('surfaces follow-up sync errors alongside the recovery code in setUpSyncKey', async () => {
+    const server = new FakeSealedServer();
+    server.readableRows = 2;
+    const phone = await device(server, PHONE);
+    const result = await setUpSyncKey(phone.db, phone.config, phone.clock());
+    expect(result.kind).toBe('ready');
+    if (result.kind !== 'ready') throw new Error(result.kind);
+    expect(result.recoveryCode).toMatch(/^[0-9A-Z]{4}(?:-[0-9A-Z]{4}){6}$/);
+    expect(result.syncError).toMatch(/unencrypted data/i);
   });
 });

@@ -1,4 +1,4 @@
-import { Check, Copy, Download, ShieldCheck } from 'lucide-react';
+import { Check, CircleAlert, Copy, Download, ShieldCheck } from 'lucide-react';
 import { useLingui } from '@lingui/react/macro';
 import {
   Alert,
@@ -25,6 +25,8 @@ export interface RecoveryCodeGateProps {
   readonly recoveryCode: string;
   readonly heading?: string;
   readonly continueLabel?: string;
+  /** Optional warning surfaced if the follow-up sync pass failed after saving the key. */
+  readonly syncError?: string | null;
   readonly onContinue: () => void;
 }
 
@@ -54,32 +56,20 @@ function flagsReducer(state: SaveFlags, action: SaveAction): SaveFlags {
   }
 }
 
-/**
- * Required recovery-code confirmation step (#764 E4, owner choice #7): everyone saves the
- * recovery code before continuing. Copy and Download are provided alongside an explicit
- * checkbox gate. Never persists or logs the code.
- */
-export function RecoveryCodeGate(props: RecoveryCodeGateProps) {
-  return (
-    <LocaleScope>
-      <LocalizedRecoveryCodeGate {...props} />
-    </LocaleScope>
-  );
-}
-
-function LocalizedRecoveryCodeGate({
+function RecoveryCodeBody({
   recoveryCode,
-  heading,
-  continueLabel,
-  onContinue,
-}: RecoveryCodeGateProps) {
+  checkboxId,
+  syncError,
+  flags,
+  dispatch,
+}: {
+  readonly recoveryCode: string;
+  readonly checkboxId: string;
+  readonly syncError?: string | null | undefined;
+  readonly flags: SaveFlags;
+  readonly dispatch: (action: SaveAction) => void;
+}) {
   const { t } = useLingui();
-  const [flags, dispatch] = useStateReducer(flagsReducer, {
-    copied: false,
-    copyFailed: false,
-    downloaded: false,
-    confirmed: false,
-  });
 
   const handleCopy = () => {
     void copySecretToClipboard(recoveryCode).then((ok) => {
@@ -98,26 +88,7 @@ function LocalizedRecoveryCodeGate({
   };
 
   return (
-    <div className="flex flex-col gap-4" data-slot="recovery-code-gate">
-      {heading !== undefined ? (
-        <header className="flex flex-col gap-1.5">
-          <h2 className="type-title text-foreground">{heading}</h2>
-          <p className="type-body text-muted-foreground">
-            {t({
-              id: 'account.recovery.promise',
-              message: `Nobody else can read your library, history, or settings. Save this recovery code now — it is shown once and cannot be emailed to you.`,
-            })}
-          </p>
-        </header>
-      ) : (
-        <p className="type-body text-muted-foreground">
-          {t({
-            id: 'account.recovery.promise',
-            message: `Nobody else can read your library, history, or settings. Save this recovery code now — it is shown once and cannot be emailed to you.`,
-          })}
-        </p>
-      )}
-
+    <div className="flex flex-col gap-4">
       <DividedList aria-label={t({ id: 'account.recovery.codeLabel', message: `Recovery code` })}>
         <DividedRow as="div">
           <output
@@ -167,19 +138,81 @@ function LocalizedRecoveryCodeGate({
         </AlertDescription>
       </Alert>
 
+      {syncError !== undefined && syncError !== null ? (
+        <Alert variant="destructive" density="compact" role="alert">
+          <CircleAlert aria-hidden="true" />
+          <AlertDescription>{syncError}</AlertDescription>
+        </Alert>
+      ) : null}
+
       <div className="flex items-start gap-3">
         <Checkbox
-          id="account-recovery-saved"
+          id={checkboxId}
           checked={flags.confirmed}
           onCheckedChange={(checked) => dispatch({ type: 'confirmed', value: checked === true })}
         />
-        <Label htmlFor="account-recovery-saved" className="leading-snug">
+        <Label htmlFor={checkboxId} className="leading-snug">
           {t({
             id: 'account.recovery.confirmSaved',
             message: `I saved this recovery code`,
           })}
         </Label>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Required recovery-code confirmation step (#764 E4, owner choice #7): everyone saves the
+ * recovery code before continuing. Copy and Download are provided alongside an explicit
+ * checkbox gate. Never persists or logs the code.
+ */
+export function RecoveryCodeGate(props: RecoveryCodeGateProps) {
+  return (
+    <LocaleScope>
+      <LocalizedRecoveryCodeGate {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedRecoveryCodeGate({
+  recoveryCode,
+  heading,
+  continueLabel,
+  syncError,
+  onContinue,
+}: RecoveryCodeGateProps) {
+  const { t } = useLingui();
+  const [flags, dispatch] = useStateReducer(flagsReducer, {
+    copied: false,
+    copyFailed: false,
+    downloaded: false,
+    confirmed: false,
+  });
+
+  const promise = t({
+    id: 'account.recovery.promise',
+    message: `Nobody else can read your library, history, or settings. Save this recovery code now — it is shown once and cannot be emailed to you.`,
+  });
+
+  return (
+    <div className="flex flex-col gap-4" data-slot="recovery-code-gate">
+      {heading !== undefined ? (
+        <header className="flex flex-col gap-1.5">
+          <h2 className="type-title text-foreground">{heading}</h2>
+          <p className="type-body text-muted-foreground">{promise}</p>
+        </header>
+      ) : (
+        <p className="type-body text-muted-foreground">{promise}</p>
+      )}
+
+      <RecoveryCodeBody
+        recoveryCode={recoveryCode}
+        checkboxId="account-recovery-saved"
+        syncError={syncError}
+        flags={flags}
+        dispatch={dispatch}
+      />
 
       <div className="flex">
         <Button type="button" size="lg" disabled={!flags.confirmed} onClick={onContinue}>
@@ -194,6 +227,7 @@ export interface RecoveryCodeDialogProps {
   readonly recoveryCode: string | null;
   readonly title: string;
   readonly description?: string;
+  readonly syncError?: string | null;
   readonly onContinue: () => void;
 }
 
@@ -213,18 +247,16 @@ function LocalizedRecoveryCodeDialog({
   recoveryCode,
   title,
   description,
+  syncError,
   onContinue,
 }: RecoveryCodeDialogProps) {
   const { t } = useLingui();
-  const [confirmed, setConfirmed] = useStateReducer(
-    (_previous: boolean, next: boolean) => next,
-    false,
-  );
-  const [copied, setCopied] = useStateReducer((_previous: boolean, next: boolean) => next, false);
-  const [downloaded, setDownloaded] = useStateReducer(
-    (_previous: boolean, next: boolean) => next,
-    false,
-  );
+  const [flags, dispatch] = useStateReducer(flagsReducer, {
+    copied: false,
+    copyFailed: false,
+    downloaded: false,
+    confirmed: false,
+  });
   if (recoveryCode === null) return null;
 
   return (
@@ -241,71 +273,16 @@ function LocalizedRecoveryCodeDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4">
-          <DividedList
-            aria-label={t({ id: 'account.recovery.codeLabel', message: `Recovery code` })}
-          >
-            <DividedRow as="div">
-              <output
-                data-testid="recovery-code-value"
-                aria-label={t({ id: 'account.recovery.codeLabel', message: `Recovery code` })}
-                className="select-all font-mono text-sm tracking-wider text-foreground wrap-anywhere"
-              >
-                {recoveryCode}
-              </output>
-            </DividedRow>
-          </DividedList>
-
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                void copySecretToClipboard(recoveryCode).then((ok) => {
-                  if (ok) setCopied(true);
-                });
-              }}
-            >
-              {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-              {copied
-                ? t({ id: 'account.recovery.copied', message: `Copied` })
-                : t({ id: 'account.recovery.copy', message: `Copy code` })}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                const note = t({
-                  id: 'account.recovery.downloadNote',
-                  message: `MangaVerse recovery code — keep it somewhere safe. Nobody else can read your library, history, or settings.`,
-                });
-                if (downloadRecoveryCodeFile(recoveryCode, note)) setDownloaded(true);
-              }}
-            >
-              <Download aria-hidden="true" />
-              {downloaded
-                ? t({ id: 'account.recovery.downloaded', message: `Downloaded (.txt)` })
-                : t({ id: 'account.recovery.download', message: `Download (.txt)` })}
-            </Button>
-          </div>
-
-          <div className="flex items-start gap-3">
-            <Checkbox
-              id="account-recovery-dialog-saved"
-              checked={confirmed}
-              onCheckedChange={(checked) => setConfirmed(checked === true)}
-            />
-            <Label htmlFor="account-recovery-dialog-saved" className="leading-snug">
-              {t({
-                id: 'account.recovery.confirmSaved',
-                message: `I saved this recovery code`,
-              })}
-            </Label>
-          </div>
-        </div>
+        <RecoveryCodeBody
+          recoveryCode={recoveryCode}
+          checkboxId="account-recovery-dialog-saved"
+          syncError={syncError}
+          flags={flags}
+          dispatch={dispatch}
+        />
 
         <DialogFooter>
-          <Button type="button" disabled={!confirmed} onClick={onContinue}>
+          <Button type="button" disabled={!flags.confirmed} onClick={onContinue}>
             {t({ id: 'account.recovery.continue', message: `Continue` })}
           </Button>
         </DialogFooter>

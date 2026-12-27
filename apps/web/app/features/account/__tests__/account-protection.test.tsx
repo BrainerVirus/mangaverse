@@ -25,6 +25,19 @@ const mocks = vi.hoisted(() => ({
   changeAccountEncryptionKey: vi.fn<(...args: never[]) => Promise<unknown>>(),
   copySecretToClipboard: vi.fn<(secret: string) => Promise<boolean>>(),
   downloadRecoveryCodeFile: vi.fn<(code: string, note: string) => boolean>(),
+  loadSyncOverview: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  syncConfig: { url: 'https://sync.example', anonKey: 'anon-key' } as {
+    url: string;
+    anonKey: string;
+  } | null,
+}));
+
+vi.mock('../../sync/config.js', () => ({
+  readSyncConfig: () => mocks.syncConfig,
+}));
+
+vi.mock('../../sync/status.js', () => ({
+  loadSyncOverview: mocks.loadSyncOverview,
 }));
 
 vi.mock('../actions.js', () => ({
@@ -42,9 +55,10 @@ vi.mock('../actions.js', () => ({
 }));
 
 import { AccountEncryptionSection } from '../components/AccountEncryptionSection.js';
+import { OnboardingAccountKeyGate } from '../components/OnboardingAccountKeyGate.js';
 import { OpenAccountDataPanel } from '../components/OpenAccountDataPanel.js';
 import { ProtectAccountStep } from '../components/ProtectAccountStep.js';
-import { RecoveryCodeGate } from '../components/RecoveryCodeGate.js';
+import { RecoveryCodeDialog, RecoveryCodeGate } from '../components/RecoveryCodeGate.js';
 
 function renderWithQuery(ui: ReactElement) {
   const client = new QueryClient({
@@ -70,6 +84,22 @@ beforeEach(() => {
   mocks.changeAccountEncryptionKey.mockReset();
   mocks.copySecretToClipboard.mockReset().mockResolvedValue(true);
   mocks.downloadRecoveryCodeFile.mockReset().mockReturnValue(true);
+  mocks.loadSyncOverview.mockReset();
+  mocks.syncConfig = CONFIG;
+  mocks.loadAccountKeyOverview.mockResolvedValue({
+    kind: 'ready',
+    overview: {
+      supported: true,
+      hasServerKey: true,
+      serverKeyNo: 1,
+      hasKey: false,
+      keyNeeded: true,
+      sealed: true,
+      hasReadableData: false,
+      canSetUpKey: false,
+      waitingCopies: [],
+    },
+  });
 });
 
 afterEach(() => {
@@ -224,6 +254,33 @@ describe('OpenAccountDataPanel', () => {
     await waitFor(() => expect(mocks.cancelAccountStartOver).toHaveBeenCalledWith(DB, CONFIG));
     expect(onOpened).toHaveBeenCalledTimes(1);
   });
+
+  it('fetches waitingCopies automatically when omitted (SignInGate / InvitePage) and shows CancelStartOverBanner', async () => {
+    const user = userEvent.setup();
+    const onOpened = vi.fn<() => void>();
+    mocks.loadAccountKeyOverview.mockResolvedValue({
+      kind: 'ready',
+      overview: {
+        supported: true,
+        hasServerKey: true,
+        serverKeyNo: 2,
+        hasKey: false,
+        keyNeeded: true,
+        sealed: true,
+        hasReadableData: false,
+        canSetUpKey: false,
+        waitingCopies: [{ keyNo: 1, deleteAfter: '2027-01-02T00:00:00Z', canCancel: true }],
+      },
+    });
+    mocks.cancelAccountStartOver.mockResolvedValue({ kind: 'restored', keyNo: 1 });
+
+    renderWithQuery(<OpenAccountDataPanel db={DB} config={CONFIG} onOpened={onOpened} />);
+
+    expect(await screen.findByText('Another device started your account over')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Restore previous data' }));
+    await waitFor(() => expect(mocks.cancelAccountStartOver).toHaveBeenCalledWith(DB, CONFIG));
+    expect(onOpened).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('AccountEncryptionSection (Settings → Sync)', () => {
@@ -232,11 +289,14 @@ describe('AccountEncryptionSection (Settings → Sync)', () => {
     mocks.loadAccountKeyOverview.mockResolvedValue({
       kind: 'ready',
       overview: {
+        supported: true,
         hasServerKey: true,
         serverKeyNo: 1,
         hasKey: true,
         keyNeeded: false,
         sealed: true,
+        hasReadableData: false,
+        canSetUpKey: false,
         waitingCopies: [],
       },
     });
@@ -262,11 +322,17 @@ describe('AccountEncryptionSection (Settings → Sync)', () => {
     expect(await screen.findByRole('heading', { name: 'Account encryption' })).toBeVisible();
     assertNoPasskeyUi();
 
-    // Add a device flow: generate + copy + revoke
+    // Add a device: Copy code -> Done MUST NOT revoke the active transfer slot!
     await user.click(screen.getByRole('button', { name: 'Add a device' }));
     expect(await screen.findByTestId('transfer-code-value')).toHaveTextContent(SAMPLE_TRANSFER);
     await user.click(screen.getByRole('button', { name: 'Copy code' }));
     expect(mocks.copySecretToClipboard).toHaveBeenCalledWith(SAMPLE_TRANSFER);
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(mocks.revokeAccountTransferCode).not.toHaveBeenCalled();
+
+    // Explicit Cancel code DOES revoke the transfer slot.
+    await user.click(screen.getByRole('button', { name: 'Add a device' }));
+    expect(await screen.findByTestId('transfer-code-value')).toHaveTextContent(SAMPLE_TRANSFER);
     await user.click(screen.getByRole('button', { name: 'Cancel code' }));
     await waitFor(() =>
       expect(mocks.revokeAccountTransferCode).toHaveBeenCalledWith(
@@ -277,9 +343,10 @@ describe('AccountEncryptionSection (Settings → Sync)', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Done' }));
 
-    // New recovery code -> required save gate
+    // New recovery code -> required save gate (includes warning alert)
     await user.click(screen.getByRole('button', { name: 'New recovery code' }));
     expect(await screen.findByTestId('recovery-code-value')).toHaveTextContent(SAMPLE_RECOVERY);
+    expect(screen.getByText('Keep it somewhere safe')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
     await user.click(screen.getByRole('checkbox', { name: 'I saved this recovery code' }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
@@ -293,5 +360,124 @@ describe('AccountEncryptionSection (Settings → Sync)', () => {
     await user.click(screen.getByRole('checkbox', { name: 'I saved this recovery code' }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(mocks.changeAccountEncryptionKey).toHaveBeenCalledWith(DB, CONFIG));
+  });
+
+  it('stays inert when server reports supported: false or pre-E5 readable rows exist', async () => {
+    mocks.loadAccountKeyOverview.mockResolvedValue({
+      kind: 'ready',
+      overview: {
+        supported: false,
+        hasServerKey: false,
+        serverKeyNo: null,
+        hasKey: false,
+        keyNeeded: false,
+        sealed: false,
+        hasReadableData: false,
+        canSetUpKey: false,
+        waitingCopies: [],
+      },
+    });
+    renderWithQuery(<AccountEncryptionSection db={DB} config={CONFIG} keyNeededLocally={false} />);
+    await waitFor(() => expect(mocks.loadAccountKeyOverview).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Protect your account')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Account encryption' })).toBeNull();
+
+    cleanup();
+    mocks.loadAccountKeyOverview.mockResolvedValue({
+      kind: 'ready',
+      overview: {
+        supported: true,
+        hasServerKey: false,
+        serverKeyNo: null,
+        hasKey: false,
+        keyNeeded: false,
+        sealed: false,
+        hasReadableData: true,
+        canSetUpKey: false,
+        waitingCopies: [],
+      },
+    });
+    renderWithQuery(<AccountEncryptionSection db={DB} config={CONFIG} keyNeededLocally={false} />);
+    await waitFor(() => expect(mocks.loadAccountKeyOverview).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('Protect your account')).toBeNull();
+  });
+});
+
+describe('OnboardingAccountKeyGate & RecoveryCodeDialog', () => {
+  it('holds a neutral surface while key overview loads, passes through on 404/unsupported, and gates brand-new accounts', async () => {
+    let resolveKeyOverview!: (value: unknown) => void;
+    mocks.loadSyncOverview.mockResolvedValue({ signedIn: true, keyNeeded: false });
+    mocks.loadAccountKeyOverview.mockImplementation(
+      () => new Promise((resolve) => (resolveKeyOverview = resolve)),
+    );
+
+    renderWithQuery(
+      <OnboardingAccountKeyGate db={DB} dbReady>
+        <div>Onboarding wizard</div>
+      </OnboardingAccountKeyGate>,
+    );
+
+    await waitFor(() => expect(mocks.loadAccountKeyOverview).toHaveBeenCalledTimes(1));
+    // Must NOT flash the onboarding wizard while key_state is still pending.
+    expect(screen.queryByText('Onboarding wizard')).toBeNull();
+
+    // Resolving with supported: false (pre-M6 404) passes straight through to onboarding.
+    resolveKeyOverview({
+      kind: 'ready',
+      overview: {
+        supported: false,
+        hasServerKey: false,
+        serverKeyNo: null,
+        hasKey: false,
+        keyNeeded: false,
+        sealed: false,
+        hasReadableData: false,
+        canSetUpKey: false,
+        waitingCopies: [],
+      },
+    });
+    expect(await screen.findByText('Onboarding wizard')).toBeVisible();
+
+    cleanup();
+    mocks.loadAccountKeyOverview.mockResolvedValue({
+      kind: 'ready',
+      overview: {
+        supported: true,
+        hasServerKey: false,
+        serverKeyNo: null,
+        hasKey: false,
+        keyNeeded: false,
+        sealed: false,
+        hasReadableData: false,
+        canSetUpKey: true,
+        waitingCopies: [],
+      },
+    });
+    renderWithQuery(
+      <OnboardingAccountKeyGate db={DB} dbReady>
+        <div>Onboarding wizard</div>
+      </OnboardingAccountKeyGate>,
+    );
+    expect(await screen.findByRole('heading', { name: 'Protect your account' })).toBeVisible();
+    expect(screen.queryByText('Onboarding wizard')).toBeNull();
+    assertNoPasskeyUi();
+  });
+
+  it('shows clipboard fallback notice and warning alert inside RecoveryCodeDialog', async () => {
+    const user = userEvent.setup();
+    mocks.copySecretToClipboard.mockResolvedValueOnce(false);
+    renderWithQuery(
+      <RecoveryCodeDialog
+        recoveryCode={SAMPLE_RECOVERY}
+        title="Save your recovery code"
+        syncError="Sync failed after saving key."
+        onContinue={() => undefined}
+      />,
+    );
+
+    expect(screen.getByText('Keep it somewhere safe')).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('Sync failed after saving key.');
+    await user.click(screen.getByRole('button', { name: 'Copy code' }));
+    expect(await screen.findByText(/Clipboard access wasn’t available/i)).toBeVisible();
   });
 });

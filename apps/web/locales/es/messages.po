@@ -8442,6 +8442,7 @@ msgstr "Esta vista se limita a los primeros {0} títulos."
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
+#: app/features/account/components/OnboardingAccountKeyGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
 msgid "library.paginator.loading"
@@ -14610,6 +14611,7 @@ msgstr "Una página de manga con una viñeta ausente, marcada con 404"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
+#: app/features/account/components/OnboardingAccountKeyGate.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "Cargando página"

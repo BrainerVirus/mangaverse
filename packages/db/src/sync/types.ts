@@ -101,6 +101,7 @@ export interface OutboxEntry {
 export type SyncStopReason =
   | 'generation-mismatch'
   | 'key-needed'
+  | 'key-setup-needed'
   | 'not-configured'
   | 'server-unavailable'
   | 'rejected';

@@ -41,6 +41,7 @@ export interface AccountEncryptionSectionProps {
 interface RecoveryModalState {
   readonly code: string;
   readonly kind: 'setup' | 'renew' | 'change';
+  readonly syncError: string | null;
 }
 
 interface EncryptionUiState {
@@ -189,9 +190,9 @@ function AccountEncryptionBody({
   config,
   keyNeeded,
   waitingCopies,
-  hasServerKey,
+  canSetUpKey,
   hasKey,
-  overviewLoaded,
+  supported,
   isMutatingCode,
   actionError,
   onRefresh,
@@ -204,9 +205,9 @@ function AccountEncryptionBody({
   readonly config: SyncConfig;
   readonly keyNeeded: boolean;
   readonly waitingCopies: readonly SyncWaitingCopy[];
-  readonly hasServerKey: boolean;
+  readonly canSetUpKey: boolean;
   readonly hasKey: boolean;
-  readonly overviewLoaded: boolean;
+  readonly supported: boolean;
   readonly isMutatingCode: boolean;
   readonly actionError: string | null;
   readonly onRefresh: () => void;
@@ -225,6 +226,7 @@ function AccountEncryptionBody({
       />
     );
   }
+  if (!supported) return null;
   const cancellableCopy = waitingCopies.find((copy) => copy.canCancel);
   return (
     <>
@@ -236,7 +238,7 @@ function AccountEncryptionBody({
           onRestored={onRefresh}
         />
       ) : null}
-      {overviewLoaded && !hasServerKey ? (
+      {canSetUpKey ? (
         <ProtectAccountCallout
           isPending={isMutatingCode}
           error={actionError}
@@ -281,7 +283,10 @@ function useAccountEncryptionState(
       setUpAccountEncryption(db, config).then((result) => ({ kind, result })),
     onSuccess: ({ kind, result }) => {
       if (result.kind === 'ready') {
-        dispatch({ type: 'showRecovery', modal: { code: result.recoveryCode, kind } });
+        dispatch({
+          type: 'showRecovery',
+          modal: { code: result.recoveryCode, kind, syncError: result.syncError ?? null },
+        });
       }
       refresh();
     },
@@ -314,7 +319,10 @@ function useAccountEncryptionState(
     mutationFn: () => changeAccountEncryptionKey(db, config),
     onSuccess: (result) => {
       if (result.kind === 'ready') {
-        dispatch({ type: 'showRecovery', modal: { code: result.recoveryCode, kind: 'change' } });
+        dispatch({
+          type: 'showRecovery',
+          modal: { code: result.recoveryCode, kind: 'change', syncError: result.syncError ?? null },
+        });
       }
       refresh();
     },
@@ -329,12 +337,9 @@ function useAccountEncryptionState(
     createTransferMutation.mutate();
   };
   const closeAddDeviceDialog = () => {
-    const slotId = ui.activeTransfer?.slotId;
-    const expiresAt = ui.activeTransfer?.expiresAt;
+    // Keep the one-time transfer slot alive until used or its 5-minute TTL expires; only the
+    // explicit "Cancel code" button revokes it so closing via "Done" never breaks a copied code.
     dispatch({ type: 'closeAddDevice' });
-    if (slotId !== undefined && (expiresAt === undefined || Date.parse(expiresAt) > Date.now())) {
-      void revokeAccountTransferCode(db, config, slotId).catch(() => undefined);
-    }
   };
 
   return {
@@ -400,9 +405,9 @@ function LocalizedAccountEncryptionSection({
         config={config}
         keyNeeded={state.keyNeeded}
         waitingCopies={keyOverview?.waitingCopies ?? []}
-        hasServerKey={keyOverview?.hasServerKey === true}
+        canSetUpKey={keyOverview?.canSetUpKey === true}
         hasKey={keyOverview?.hasKey === true}
-        overviewLoaded={keyOverview !== undefined}
+        supported={keyOverview?.supported === true}
         isMutatingCode={state.setupOrRenewMutation.isPending}
         actionError={setupError ?? changeError}
         onRefresh={state.refresh}
@@ -456,6 +461,7 @@ function LocalizedAccountEncryptionSection({
         key={ui.recoveryModal?.code ?? 'closed'}
         recoveryCode={ui.recoveryModal?.code ?? null}
         title={recoveryTitle}
+        syncError={ui.recoveryModal?.syncError ?? null}
         onContinue={() => {
           dispatch({ type: 'closeRecovery' });
           state.refresh();

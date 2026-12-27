@@ -727,6 +727,16 @@ async function syncStore(
   });
   const store = await openAccountStore(db, credentials, accountId, now);
   if (store.kind === 'key-needed') return keyNeeded();
+  if (store.kind === 'key-setup-needed') {
+    return {
+      pushed: 0,
+      pulled: 0,
+      pendingHeld: 0,
+      cursor: readSyncState(db, accountId).cursor,
+      stopped: 'key-setup-needed',
+      rejected: [],
+    };
+  }
   const engine = createSyncEngine({ db, transport: store.transport, session, now: clock });
   const result = await engine.syncNow().catch((error: unknown) => {
     if (!isKeyRefusal(error)) throw error;
@@ -773,7 +783,9 @@ export async function deleteSyncData(
     const store = await openAccountStore(db, credentials, session.accountId, now, {
       forDelete: true,
     });
-    if (store.kind === 'key-needed') throw new Error(KEY_NEEDED);
+    if (store.kind === 'key-needed' || store.kind === 'key-setup-needed') {
+      throw new Error(KEY_NEEDED);
+    }
     const generation = await createSyncEngine({
       db,
       transport: store.transport,
@@ -982,19 +994,20 @@ export async function restoreSyncAfterGenerationStop(
 }
 
 type KeyFailure = { readonly kind: 'error'; readonly message: string };
+type WithSyncError<T> = T & { readonly syncError?: string };
 
 export type SyncKeyOverviewResult =
   | { readonly kind: 'ready'; readonly overview: SyncKeyOverview }
   | KeyFailure;
 
-export type SyncSetUpKeyResult = SetUpKeyResult | KeyFailure;
-export type SyncOpenKeyResult = OpenKeyResult | KeyFailure;
+export type SyncSetUpKeyResult = WithSyncError<SetUpKeyResult> | KeyFailure;
+export type SyncOpenKeyResult = WithSyncError<OpenKeyResult> | KeyFailure;
 export type SyncCreateTransferCodeResult = CreateTransferCodeResult | KeyFailure;
 export type SyncRevokeTransferCodeResult = RevokeTransferCodeResult | KeyFailure;
-export type SyncOpenTransferKeyResult = OpenTransferKeyResult | KeyFailure;
-export type SyncStartOverKeyResult = StartOverKeyResult | KeyFailure;
-export type SyncCancelStartOverResult = CancelStartOverResult | KeyFailure;
-export type SyncChangeKeyResult = ChangeKeyResult | KeyFailure;
+export type SyncOpenTransferKeyResult = WithSyncError<OpenTransferKeyResult> | KeyFailure;
+export type SyncStartOverKeyResult = WithSyncError<StartOverKeyResult> | KeyFailure;
+export type SyncCancelStartOverResult = WithSyncError<CancelStartOverResult> | KeyFailure;
+export type SyncChangeKeyResult = WithSyncError<ChangeKeyResult> | KeyFailure;
 
 export type { SyncKeyOverview, SyncWaitingCopy };
 
@@ -1005,7 +1018,7 @@ async function withAccountKeyStep<T extends { readonly kind: string }>(
   now: number,
   holdsKey: T['kind'] | null,
   step: (credentials: ReturnType<typeof restCredentials>, accountId: string) => Promise<T>,
-): Promise<T | KeyFailure> {
+): Promise<WithSyncError<T> | KeyFailure> {
   const fresh = await freshForSessionOp(db, config, now);
   if (!fresh.ok) return { kind: 'error', message: fresh.message };
   const session = getSyncSession(db);
@@ -1020,7 +1033,12 @@ async function withAccountKeyStep<T extends { readonly kind: string }>(
   if (attempt.kind === 'failed') return { kind: 'error', message: attempt.message };
   const { value } = attempt;
   if (value instanceof Error) return { kind: 'error', message: value.message };
-  if (holdsKey !== null && value.kind === holdsKey) await runSyncPass(db, config, now);
+  if (holdsKey !== null && value.kind === holdsKey) {
+    const syncOutcome = await runSyncPass(db, config, now);
+    if (syncOutcome.kind === 'failed' || syncOutcome.kind === 'signed-out') {
+      return { ...value, syncError: syncOutcome.message };
+    }
+  }
   return value;
 }
 

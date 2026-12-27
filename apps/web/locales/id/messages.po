@@ -8442,6 +8442,7 @@ msgstr "Tampilan ini dibatasi hingga {0} judul pertama."
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
+#: app/features/account/components/OnboardingAccountKeyGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
 msgid "library.paginator.loading"
@@ -14610,6 +14611,7 @@ msgstr "Halaman manga dengan satu panel hilang, bertanda 404"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
+#: app/features/account/components/OnboardingAccountKeyGate.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "Memuat halaman"

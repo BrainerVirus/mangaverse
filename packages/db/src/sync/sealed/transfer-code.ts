@@ -56,6 +56,8 @@ export function readTransferCode(text: string): TransferCodeResult {
   if (bytes === undefined || bytes.length !== PAYLOAD_BYTES) {
     return { ok: false, reason: 'format' };
   }
+  // Enforce canonical base64url so the 2 unused trailing bits in char 47 must be zero.
+  if (toBase64Url(bytes) !== body) return { ok: false, reason: 'check' };
   if (bytes[0] !== FORMAT_VERSION) {
     return bytes[0]! > FORMAT_VERSION
       ? { ok: false, reason: 'version' }

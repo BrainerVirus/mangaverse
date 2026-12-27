@@ -37,16 +37,19 @@ function LocalizedProtectAccountStep({
 }: ProtectAccountStepProps) {
   const { t } = useLingui();
   const queryClient = useQueryClient();
-  const [recoveryCode, setRecoveryCode] = useStateReducer(
-    (_previous: string | null, next: string | null) => next,
-    null as string | null,
+  const [created, setCreated] = useStateReducer(
+    (
+      _previous: { readonly code: string; readonly syncError: string | null } | null,
+      next: { readonly code: string; readonly syncError: string | null } | null,
+    ) => next,
+    null as { readonly code: string; readonly syncError: string | null } | null,
   );
 
   const setupMutation = useMutation({
     mutationFn: () => setUpAccountEncryption(db, config),
     onSuccess: (result) => {
       if (result.kind === 'ready') {
-        setRecoveryCode(result.recoveryCode);
+        setCreated({ code: result.recoveryCode, syncError: result.syncError ?? null });
       } else if (result.kind === 'key-exists') {
         void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
         onKeyExists?.();
@@ -54,13 +57,14 @@ function LocalizedProtectAccountStep({
     },
   });
 
-  if (recoveryCode !== null) {
+  if (created !== null) {
     return (
       <RecoveryCodeGate
-        recoveryCode={recoveryCode}
+        recoveryCode={created.code}
         heading={t({ id: 'account.protect.saveTitle', message: `Save your recovery code` })}
+        syncError={created.syncError}
         onContinue={() => {
-          setRecoveryCode(null);
+          setCreated(null);
           void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
           onComplete();
         }}
