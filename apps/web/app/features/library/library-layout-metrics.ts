@@ -49,9 +49,9 @@ export function getRowGap(layout: LibraryLayoutMode, tabletOrDesktop = true): nu
 }
 
 function estimateListRowHeight(): number {
-  // Measured list row box ~132px (144px pitch including the 12px row gap);
-  // the old 96px estimate sat 36px under and caused a settle jump on scroll.
-  return 132;
+  // Measured list row box ~134px (146px pitch including the 12px row gap);
+  // the old 132px estimate sat 2px under and let the page grow as rows measured.
+  return 134;
 }
 
 function estimateCompactRowHeight(): number {

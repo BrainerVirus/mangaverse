@@ -54,6 +54,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Discover hero 512px cover upgrades now fetch at background priority without retrying after a 429 ahead of small covers on the same host, and short landscape viewports (such as 568x320) lower the hero minimum height so the primary action stays above the fold (#836).
+- Going Back from a title detail page to Search now restores the scrolled position accurately instead of briefly squeezing the grid into one column and shifting upward, and library list row height estimation now matches the measured 134px row height (#812).
 - Accepting a web app update now also releases hanging requests made by the accepting page's own dedicated Web Workers (such as the data-host Worker's SQL files) without touching other tabs' Workers (#875).
 - Updates "Read next new" now breaks translation ties by language preference rather than event id; the library digest now honours per-source and per-title language choices before the app setting; changing content or app language now refreshes library digest and Quick Look caches; and the Settings theme row and sidebar label now redraw when the device switches between light and dark mode (#884).
 - Invite administration now fails closed on a malformed gateway `disabled-users` KV list instead of overwriting earlier blocks, stores per-user revocations atomically under `disabled-user:<userId>` (read by the gateway alongside the legacy list) so concurrent disable/enable changes cannot lose an entry, and reads owner and Cloudflare settings from `.env.local` in `manage-invites.mjs --hosted` (#856).

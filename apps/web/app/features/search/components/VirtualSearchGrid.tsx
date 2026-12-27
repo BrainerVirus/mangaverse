@@ -111,6 +111,9 @@ function LocalizedVirtualSearchGrid({
     count: rowCount,
     getScrollElement: () => scrollParent,
     estimateSize: () => estimateRowSize,
+    // Key rows by column layout and row height so a layout change drops stale row measurements
+    // instead of shrinking cached tall rows and dragging the restored scroll position upward.
+    getItemKey: (index) => `${columnCount}:${estimateRowSize}:${index}`,
     gap: rowGap,
     overscan: 3,
     scrollMargin,

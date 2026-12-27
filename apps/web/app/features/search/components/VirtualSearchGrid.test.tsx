@@ -377,4 +377,58 @@ describe('VirtualSearchGrid', () => {
     expect(cards.map((card) => card.getAttribute('data-roving-index'))).toEqual([null, null]);
     expect(cards.map((card) => card.tabIndex)).toEqual([0, 0]);
   });
+
+  it('Given a virtualized grid whose column count changes, Then rows use fresh estimates instead of retaining stale tall row heights', () => {
+    let measuredWidth = 140;
+    let measuredRowHeight = 561;
+    let resizeCallback: ResizeObserverCallback | undefined;
+    const originalResizeObserver = globalThis.ResizeObserver;
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        resizeCallback = cb;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => measuredWidth);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset['index'] === undefined ? 844 : measuredRowHeight;
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset['index'] === undefined ? 844 : measuredRowHeight;
+    });
+
+    try {
+      render(
+        <div data-testid="scroller" style={{ width: 390, height: 844, overflow: 'auto' }}>
+          <VirtualSearchGrid
+            results={createResults(120)}
+            onOpenManga={vi.fn<(mangaId: string) => void>()}
+          />
+        </div>,
+      );
+
+      // Widen from 1 column (140px) to 2 columns (374px) where rows are shorter.
+      measuredWidth = 374;
+      measuredRowHeight = 275;
+      fireEvent.resize(window);
+      resizeCallback?.([], {} as ResizeObserver);
+
+      const grid = screen.getByTestId('search-results-grid');
+      const totalContainer = grid.firstElementChild as HTMLElement | null;
+      expect(totalContainer).not.toBeNull();
+      // 60 two-column rows * 275px + 59 gaps (16px on desktop default) = 17444px,
+      // never inflated by stale 561px 1-column measurements.
+      const totalHeight = Number.parseFloat(totalContainer?.style.height ?? '0');
+      expect(totalHeight).toBeLessThan(18_000);
+    } finally {
+      globalThis.ResizeObserver = originalResizeObserver;
+    }
+  });
 });

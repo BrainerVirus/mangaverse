@@ -1448,6 +1448,74 @@ describe('cover cache store image referer', () => {
       expect(await getCachedCoverObjectUrl(lookup)).toMatchObject({ fromCache: true });
       expect(touchUpdates).toBe(2);
     } finally {
+      resetByteFetchScheduler();
+      vi.useRealTimers();
+    }
+  });
+
+  it('Given a background cover with retryOnRateLimit=false, When it receives 429, Then it settles without retrying ahead of foreground covers on the same host', async () => {
+    vi.useFakeTimers();
+    resetByteFetchScheduler();
+    configureByteFetchScheduler({ maxConcurrentPerHost: 1, minSpacingMs: 0 });
+    try {
+      const { db } = await createSqlJsHarness();
+      const order: string[] = [];
+      let largeCalls = 0;
+      const fetchBytes = vi.fn(async (url: string) => {
+        order.push(url);
+        if (url.endsWith('.512.jpg')) {
+          largeCalls += 1;
+          return {
+            ok: false as const,
+            error: {
+              code: 'platform.gateway-refused',
+              message: 'Rate limited',
+              retryable: true,
+              details: { status: 429, retryAfterMs: 1_000 },
+            },
+          };
+        }
+        return { ok: true as const, value: { data: jpegBytes(), mimeType: 'image/jpeg' } };
+      });
+      const adapter = createMockAdapter({
+        network: { fetchBytes },
+      });
+
+      const largePromise = resolveCoverObjectUrlOutcome({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'hero-1::large',
+        remoteUrl: 'https://uploads.mangadex.org/covers/hero-1.jpg.512.jpg',
+        priority: 'background',
+        retryOnRateLimit: false,
+      });
+      const smallPromise = resolveCoverObjectUrlOutcome({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'hero-2',
+        remoteUrl: 'https://uploads.mangadex.org/covers/hero-2.jpg.256.jpg',
+      });
+
+      const largeOutcome = await largePromise;
+      expect(largeOutcome.kind).toBe('failed');
+      if (largeOutcome.kind === 'failed') {
+        expect(largeOutcome.failure.rateLimited).toBe(true);
+      }
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      const smallOutcome = await smallPromise;
+      expect(smallOutcome.kind).toBe('resolved');
+
+      // The 512px cover never retried after its 429, and the small cover ran first once the park ended.
+      expect(largeCalls).toBe(1);
+      expect(order).toEqual([
+        'https://uploads.mangadex.org/covers/hero-1.jpg.512.jpg',
+        'https://uploads.mangadex.org/covers/hero-2.jpg.256.jpg',
+      ]);
+    } finally {
+      resetByteFetchScheduler();
       vi.useRealTimers();
     }
   });

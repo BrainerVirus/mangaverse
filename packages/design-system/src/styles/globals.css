@@ -2155,6 +2155,11 @@
   @media (width >= 68.75rem) {
     min-height: clamp(20rem, 100svh - 8rem, clamp(30rem, 18vw + 218px, 40rem));
   }
+
+  /* Short landscape screens (e.g. 568x320): keep the primary action above the fold. */
+  @media (height <= 30rem) {
+    min-height: clamp(14rem, 100svh - 4rem, 20rem);
+  }
 }
 
 @utility poster-hero-art {

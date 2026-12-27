@@ -90,6 +90,8 @@ function PosterArt({
     providerId,
     mangaId: largeCoverCacheId(manga.id),
     remoteUrl: largeUrl ?? '',
+    priority: 'background',
+    retryOnRateLimit: false,
     enabled: near && !custom && largeUrl !== undefined && (small.src !== undefined || small.failed),
   });
   return (

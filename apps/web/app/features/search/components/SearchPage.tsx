@@ -79,6 +79,7 @@ import { SignInPrompt } from './SignInPrompt.js';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
 import { QuickLookHost } from '@/features/quick-look/components/QuickLookHost.js';
 import { LibraryEntriesProvider } from '@/features/card-actions/library-entries-context.js';
+import { useLayoutStore } from '@/stores/useLayoutStore.js';
 
 interface SearchProviderOption {
   readonly providerId: string;
@@ -1604,11 +1605,13 @@ function LocalizedSearchPage({
   const revealRef = useSkeletonReveal(isLoading);
 
   // The filters sit in an inline column once the content column is wide enough to spare
-  // 264px for them; narrower (and unmeasured) they live behind the Filters button. The
-  // measurement also tightens to the results column the grid itself measures.
+  // 264px for them; narrower screens keep them behind the Filters button. Before the first
+  // width measurement, follow the known device layout so phones never flash the 264px column
+  // and squeeze the results grid to 1 column on Back navigation.
   const pageRef = useRef<HTMLElement>(null);
   const containerWidth = useContainerWidth(pageRef);
-  const wideFilters = containerWidth === 0 || containerWidth >= 840;
+  const deviceLayout = useLayoutStore((state) => state.deviceLayout);
+  const wideFilters = containerWidth === 0 ? deviceLayout === 'desktop' : containerWidth >= 840;
   const [filtersOpen, setFiltersOpen] = useStateReducer<boolean, boolean>(
     (_previous, next) => next,
     false,
