@@ -4,17 +4,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { applyThemeToRoot, buildThemeCssVariables } from './apply-theme.js';
 import { resolveThemeDefinitionForSettings } from './apply-theme.js';
+import { resolveBrandColors } from './brand-colors.js';
 import { buildThemeMaterialVariables } from './material.js';
 import {
+  THEME_BRAND_SNAPSHOT_KEY,
   THEME_PAINT_SNAPSHOT_KEY,
+  serializeThemeBrandSnapshot,
   serializeThemePaintSnapshot,
+  writeThemeBrandSnapshot,
   writeThemePaintSnapshot,
 } from './paint-snapshot.js';
-import { resolveThemeAppearance } from './resolve-theme.js';
+import { resolveThemeAppearance, resolveThemePet } from './resolve-theme.js';
 import { TAB_ICON_KEY } from './tab-icon.js';
 
 const sakura = { appearance: 'light', background: '#fff5f7', foreground: '#3b1f2b' } as const;
 const amoled = { appearance: 'dark', background: '#000000', foreground: '#f5f5f5' } as const;
+const neonBrand = {
+  pet: 'kiko',
+  tile: '#00e5ff',
+  ink: '#0d0c1d',
+  paper: '#f5f0ff',
+  radius: '12px',
+} as const;
 
 function store(raw: string): void {
   window.localStorage.setItem(THEME_PAINT_SNAPSHOT_KEY, raw);
@@ -22,6 +33,14 @@ function store(raw: string): void {
 
 function stored(): string | null {
   return window.localStorage.getItem(THEME_PAINT_SNAPSHOT_KEY);
+}
+
+function storeBrand(raw: string): void {
+  window.localStorage.setItem(THEME_BRAND_SNAPSHOT_KEY, raw);
+}
+
+function storedBrand(): string | null {
+  return window.localStorage.getItem(THEME_BRAND_SNAPSHOT_KEY);
 }
 
 const BOOT_SCRIPT = readFileSync(
@@ -47,6 +66,7 @@ beforeEach(() => {
   window.localStorage.clear();
   document.documentElement.className = '';
   document.documentElement.removeAttribute('style');
+  delete document.documentElement.dataset.pet;
 });
 
 afterEach(() => {
@@ -78,20 +98,25 @@ describe('writeThemePaintSnapshot', () => {
 interface FakeRoot {
   readonly dark: boolean[];
   readonly properties: Record<string, string>;
+  readonly dataset: Record<string, string>;
 }
 
 /**
  * Runs the shipped script against a fake document and storage (parameters shadow the
  * globals), so the pinned key and format are the only things it can see.
  */
-async function runAgainstFakes(stored: string | null): Promise<{
+async function runAgainstFakes(
+  stored: string | null,
+  storedBrandRaw: string | null = null,
+): Promise<{
   root: FakeRoot;
   keysRead: string[];
 }> {
-  const root: FakeRoot = { dark: [], properties: {} };
+  const root: FakeRoot = { dark: [], properties: {}, dataset: {} };
   const keysRead: string[] = [];
   const fakeDocument = {
     documentElement: {
+      dataset: root.dataset,
       classList: { toggle: (_name: string, force: boolean) => root.dark.push(force) },
       style: {
         setProperty: (name: string, value: string) => {
@@ -103,7 +128,9 @@ async function runAgainstFakes(stored: string | null): Promise<{
   const fakeStorage = {
     getItem: (key: string) => {
       keysRead.push(key);
-      return key === THEME_PAINT_SNAPSHOT_KEY ? stored : null;
+      if (key === THEME_PAINT_SNAPSHOT_KEY) return stored;
+      if (key === THEME_BRAND_SNAPSHOT_KEY) return storedBrandRaw;
+      return null;
     },
   };
   // oxlint-disable-next-line typescript/no-implied-eval -- the test runs the shipped classic boot script with a fake global document and localStorage
@@ -123,8 +150,13 @@ describe('public/theme-boot.js', () => {
     async (snapshot) => {
       const { root, keysRead } = await runAgainstFakes(serializeThemePaintSnapshot(snapshot));
 
-      // The canvas paint reads its own key, then the tab icon and the font preload read theirs.
-      expect(keysRead).toEqual([THEME_PAINT_SNAPSHOT_KEY, TAB_ICON_KEY, 'themeId']);
+      // The canvas paint and brand snapshot read their own keys, then the tab icon and font preload read theirs.
+      expect(keysRead).toEqual([
+        THEME_PAINT_SNAPSHOT_KEY,
+        THEME_BRAND_SNAPSHOT_KEY,
+        TAB_ICON_KEY,
+        'themeId',
+      ]);
       expect(root.dark).toEqual([snapshot.appearance === 'dark']);
       expect(root.properties).toEqual({
         '--background': snapshot.background,
@@ -181,6 +213,51 @@ describe('public/theme-boot.js', () => {
 
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     expect(document.documentElement.style.getPropertyValue('--background')).toBe('#fff5f7');
+  });
+
+  it('restores the saved logo pet and brand colours before hydration (#800)', async () => {
+    const { root } = await runAgainstFakes(null, serializeThemeBrandSnapshot(neonBrand));
+
+    expect(root.dataset.pet).toBe('kiko');
+    expect(root.properties).toEqual({
+      '--brand-tile': '#00e5ff',
+      '--brand-ink': '#0d0c1d',
+      '--brand-paper': '#f5f0ff',
+      '--brand-radius': '12px',
+    });
+  });
+
+  it.each([
+    ['an unknown pet', 'pikachu|#00e5ff|#0d0c1d|#f5f0ff|12px'],
+    ['a missing field', 'kiko|#00e5ff|#0d0c1d|#f5f0ff'],
+    ['a contextual colour', 'kiko|var(--x)|#0d0c1d|#f5f0ff|12px'],
+    ['an unsafe radius', 'kiko|#00e5ff|#0d0c1d|#f5f0ff|calc(12px)'],
+  ])('ignores a malformed brand snapshot (%s)', async (_label, raw) => {
+    const { root } = await runAgainstFakes(null, raw);
+
+    expect(root.dataset).toEqual({});
+    expect(root.properties).toEqual({});
+  });
+
+  it('paints the real document brand pet and colours from storage before any render (#800)', async () => {
+    storeBrand(serializeThemeBrandSnapshot(neonBrand));
+
+    await runBootScript();
+
+    const root = document.documentElement;
+    expect(root.dataset.pet).toBe('kiko');
+    expect(root.style.getPropertyValue('--brand-tile')).toBe('#00e5ff');
+    expect(root.style.getPropertyValue('--brand-ink')).toBe('#0d0c1d');
+    expect(root.style.getPropertyValue('--brand-paper')).toBe('#f5f0ff');
+    expect(root.style.getPropertyValue('--brand-radius')).toBe('12px');
+  });
+
+  it('does not reject when writing the brand snapshot is refused', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+
+    await expect(writeThemeBrandSnapshot(neonBrand)).resolves.toBeUndefined();
   });
 
   it('does not throw or reject when storage is blocked', async () => {
@@ -287,6 +364,16 @@ describe('applyThemeToRoot snapshot', () => {
         background: variables['--background'],
         foreground: variables['--foreground'],
         edgeWidth: material['--edge-width'],
+      }),
+    );
+    const brand = resolveBrandColors(settings.themeId, appearance);
+    expect(storedBrand()).toBe(
+      serializeThemeBrandSnapshot({
+        pet: resolveThemePet(settings),
+        tile: brand.tile,
+        ink: brand.ink,
+        paper: brand.paper,
+        radius: `${brand.radius}px`,
       }),
     );
   });

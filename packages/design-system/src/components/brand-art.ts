@@ -50,12 +50,17 @@ function eye(x: number, look: number, colors: BrandMarkColors): string {
   return `<g class="brand-eye"><ellipse cx="${x}" cy="31" rx="5.6" ry="6.8" fill="${colors.eye}"/><circle cx="${x + look}" cy="33.6" r="3" fill="${colors.head}"/><circle cx="${x - 1}" cy="31.6" r="1.1" fill="${colors.eye}"/></g>`;
 }
 
-/** The free-standing mark. `small` (16-32px) drops the pupils and page lines. */
-export function brandMark(
-  colors: BrandMarkColors,
-  pet: ThemePetId = 'sumi',
-  small = false,
-): string {
+export type BrandPet = ThemePetId | 'auto';
+
+const HEAD_IDS = ['pon', 'sumi', 'kiri', 'onimaru', 'momo', 'kon', 'kiko'] as const;
+
+function renderHead(pet: BrandPet, fill: string): string {
+  if (pet !== 'auto') return HEADS[pet](fill);
+  return HEAD_IDS.map((id) => `<g data-brand-head="${id}">${HEADS[id](fill)}</g>`).join('');
+}
+
+/** The free-standing mark. `small` (16-32px icon files) drops the pupils and page lines. */
+export function brandMark(colors: BrandMarkColors, pet: BrandPet = 'sumi', small = false): string {
   const eyes = small
     ? [23.5, 40.5]
         .map((x) => `<ellipse cx="${x}" cy="31" rx="5.6" ry="7" fill="${colors.eye}"/>`)
@@ -64,7 +69,7 @@ export function brandMark(
   const pages = small
     ? ''
     : `<path d="M10 47.3Q19 45.8 26 49M54 47.3Q45 45.8 38 49" fill="none" stroke="${colors.line}" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>`;
-  return `${HEADS[pet](colors.head)}${eyes}<path d="${BOOK}" fill="${colors.book}" stroke="${colors.gap}" stroke-width="${small ? 3.5 : 2.6}" stroke-linejoin="round" paint-order="stroke"/><path d="M32 47.5V62" stroke="${colors.line}" stroke-width="${small ? 3 : 2}"/>${pages}`;
+  return `${renderHead(pet, colors.head)}${eyes}<path d="${BOOK}" fill="${colors.book}" stroke="${colors.gap}" stroke-width="${small ? 3.5 : 2.6}" stroke-linejoin="round" paint-order="stroke"/><path d="M32 47.5V62" stroke="${colors.line}" stroke-width="${small ? 3 : 2}"/>${pages}`;
 }
 
 /**
@@ -82,7 +87,7 @@ const TILES = {
 export function brandTile(
   { tile, ink, paper }: BrandTileColors,
   layout: keyof typeof TILES,
-  pet: ThemePetId = 'sumi',
+  pet: BrandPet = 'sumi',
 ): string {
   const { radius, scale, dy, small } = TILES[layout];
   const x = Number((32 - 32 * scale).toFixed(2));

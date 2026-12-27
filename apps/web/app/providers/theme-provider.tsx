@@ -20,9 +20,14 @@ import {
 } from '@/features/theme';
 import { loadDisplayFont } from '@app/design-system/fonts';
 import type { ThemeDefinition, ThemeSettings } from '@app/shared';
+import {
+  areThemeSettingsEqual,
+  diffThemeSettings,
+  type ThemeSettingsPatch,
+} from './theme-settings-patch.js';
 
 type Theme = 'light' | 'dark';
-type ThemeSettingsPersistence = (settings: ThemeSettings) => void;
+type ThemeSettingsPersistence = (settings: ThemeSettings, patch: ThemeSettingsPatch) => void;
 
 interface ThemeContextValue {
   theme: Theme;
@@ -184,6 +189,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     undefined,
   );
   const systemDark = useSyncExternalStore(subscribeSystemDark, getSystemDarkSnapshot, () => false);
+  const settingsRef = useRef<ThemeSettings>(settings);
   const hydratedRef = useRef(false);
   // The first effect pass still holds the default settings; when stored settings
   // exist it must not repaint the boot snapshot with default colours.
@@ -236,6 +242,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const stored = readStoredThemeSettings();
     if (stored !== null && !hydratedRef.current) {
       skipDefaultApplyRef.current = true;
+      settingsRef.current = stored;
       setSettings(stored);
     }
   }, []);
@@ -270,36 +277,59 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     persistThemeLocally(settings);
   }, [appliedTheme, awaitingDefinition, settings, theme]);
 
-  const updateSettings = (nextSettings: ThemeSettings) => {
-    // A choice is newer than any stored row still on its way: a late hydration must not undo it.
+  const updateSettings = useCallback(
+    (nextSettings: ThemeSettings, explicitPatch?: ThemeSettingsPatch) => {
+      const patch = explicitPatch ?? diffThemeSettings(settingsRef.current, nextSettings);
+      // Mark hydrated so the mount-only localStorage read does not overwrite this pick.
+      hydratedRef.current = true;
+      settingsRef.current = nextSettings;
+      setSettings(nextSettings);
+      persistRef.current?.(nextSettings, patch);
+    },
+    [],
+  );
+
+  const hydrateThemeSettings = useCallback((nextSettings: ThemeSettings) => {
     hydratedRef.current = true;
+    if (areThemeSettingsEqual(settingsRef.current, nextSettings)) {
+      return;
+    }
+    settingsRef.current = nextSettings;
     setSettings(nextSettings);
-    persistRef.current?.(nextSettings);
-  };
+  }, []);
+
+  const registerThemeSettingsPersistence = useCallback(
+    (persist: ThemeSettingsPersistence | null) => {
+      persistRef.current = persist;
+    },
+    [],
+  );
 
   const value = useMemo<ThemeContextValue>(
     () => ({
       theme,
       setTheme: (nextTheme) => {
-        const { appearance: _appearance, ...rest } = settings;
-        updateSettings({
-          ...rest,
-          themeId: settings.themeId === 'system' ? DEFAULT_THEME_ID : settings.themeId,
-          dark: nextTheme === 'dark',
-        });
+        const current = settingsRef.current;
+        const { appearance: _appearance, ...rest } = current;
+        const nextDark = nextTheme === 'dark';
+        const explicitPatch: ThemeSettingsPatch = {
+          dark: nextDark,
+          appearance: undefined,
+          ...(current.themeId === 'system' ? { themeId: DEFAULT_THEME_ID } : {}),
+        };
+        updateSettings(
+          {
+            ...rest,
+            themeId: current.themeId === 'system' ? DEFAULT_THEME_ID : current.themeId,
+            dark: nextDark,
+          },
+          explicitPatch,
+        );
       },
       settings,
       setThemeSettings: updateSettings,
-      hydrateThemeSettings: (nextSettings) => {
-        if (hydratedRef.current) {
-          return;
-        }
-        hydratedRef.current = true;
-        setSettings(nextSettings);
-      },
-      registerThemeSettingsPersistence: (persist) => {
-        persistRef.current = persist;
-      },
+      hydrateThemeSettings,
+      registerThemeSettingsPersistence,
       isSaving,
       setThemeSaving,
       hydrateThemeDefinitions,
@@ -313,10 +343,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       appliedTheme.definition,
       definitions,
       hydrateThemeDefinitions,
+      hydrateThemeSettings,
       isSaving,
+      registerThemeSettingsPersistence,
       settings,
       theme,
       themeNotice,
+      updateSettings,
     ],
   );
 
