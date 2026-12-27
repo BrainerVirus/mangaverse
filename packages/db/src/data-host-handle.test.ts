@@ -1,32 +1,32 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DATA_HOST_HANDLE, type AppDb, type DataHostHandle } from './data-host-handle.js';
 
 const evaluated = vi.fn<() => void>();
 const calls: string[] = [];
-let failNextLoad = false;
 
-vi.mock('./procedure-sources.js', () => {
-  evaluated();
-  if (failNextLoad) {
-    failNextLoad = false;
-    throw new Error('chunk load failed');
-  }
-  return {
-    getAppSetting: async (_db: unknown, key: string) => {
-      calls.push(`get ${key}`);
-      return key;
-    },
-    upsertAppSetting: async (_db: unknown, key: string) => {
-      calls.push(`put ${key}`);
-    },
-  };
+function registerProcedureMock(): void {
+  vi.doMock('./procedure-sources.js', () => {
+    evaluated();
+    return {
+      getAppSetting: async (_db: unknown, key: string) => {
+        calls.push(`get ${key}`);
+        return key;
+      },
+      upsertAppSetting: async (_db: unknown, key: string) => {
+        calls.push(`put ${key}`);
+      },
+    };
+  });
+}
+
+beforeEach(() => {
+  registerProcedureMock();
 });
 
 afterEach(() => {
   vi.resetModules();
   evaluated.mockClear();
   calls.length = 0;
-  failNextLoad = false;
 });
 
 const localDb = {} as AppDb;
@@ -56,11 +56,14 @@ it('Given loaded repositories, When a procedure is called, Then it starts at onc
 });
 
 it('Given a failed repository load, When retried, Then the cleared slot loads and runs procedures', async () => {
-  failNextLoad = true;
   const { loadLocalProcedures, route } = await import('./data-host-handle.js');
-  await expect(loadLocalProcedures()).rejects.toThrow('chunk load failed');
+  await expect(
+    loadLocalProcedures(() => Promise.reject(new Error('chunk load failed'))),
+  ).rejects.toThrow('chunk load failed');
+  expect(evaluated).not.toHaveBeenCalled();
+
   await expect(loadLocalProcedures()).resolves.toBeDefined();
   await expect(route('getAppSetting')(localDb, 'retried')).resolves.toBe('retried');
-  expect(evaluated).toHaveBeenCalledTimes(2);
+  expect(evaluated).toHaveBeenCalledTimes(1);
   expect(calls).toEqual(['get retried']);
 });
