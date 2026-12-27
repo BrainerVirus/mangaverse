@@ -11155,6 +11155,11 @@ msgstr "Falló el guardado local"
 
 #. js-lingui-explicit-id
 #: app/components/UpdatePrompt.tsx
+msgid "notices.update.applying"
+msgstr "Actualizando…"
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx
 msgid "notices.update.body"
 msgstr "El lector se queda en este capítulo hasta que actualices."
 
@@ -15674,6 +15679,11 @@ msgstr "No es de MangaVerse"
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.plaque.local"
 msgstr "Tuya · sin firma"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.platform.webAndDesktop"
+msgstr "Web y escritorio"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts

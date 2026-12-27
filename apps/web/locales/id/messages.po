@@ -11155,6 +11155,11 @@ msgstr "Penyimpanan lokal gagal"
 
 #. js-lingui-explicit-id
 #: app/components/UpdatePrompt.tsx
+msgid "notices.update.applying"
+msgstr "Memperbarui…"
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx
 msgid "notices.update.body"
 msgstr "Pembaca tetap di bab ini sampai diperbarui."
 
@@ -15674,6 +15679,11 @@ msgstr "Bukan dari MangaVerse"
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.plaque.local"
 msgstr "Milikmu · tak ditandatangani"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.platform.webAndDesktop"
+msgstr "Web dan desktop"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts

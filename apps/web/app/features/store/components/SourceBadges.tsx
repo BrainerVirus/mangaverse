@@ -1,6 +1,6 @@
 import { Badge } from '@app/design-system';
 import { useLingui } from '@lingui/react/macro';
-import { Check, Monitor, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { Check, Globe, Monitor, ShieldCheck, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import type { StoreSource } from '../model/store-source.js';
@@ -60,6 +60,7 @@ function useStateBadge(source: StoreSource): ReactNode {
 /** What is special about a source, in small badges. */
 export function SourceBadges({ source, verified = false, single = false }: SourceBadgesProps) {
   const { t } = useLingui();
+  const copy = useShopCopy(source);
   const state = useStateBadge(source);
   const badges = [
     verified ? (
@@ -87,6 +88,17 @@ export function SourceBadges({ source, verified = false, single = false }: Sourc
     source.isNew ? (
       <Badge key="new" as="span" size="meta" variant="soft">
         {t({ id: 'store.details.new', message: 'New' })}
+      </Badge>
+    ) : null,
+    copy.platform !== null ? (
+      <Badge
+        key="platform"
+        as="span"
+        size="meta"
+        variant="secondary"
+        icon={<Globe aria-hidden="true" />}
+      >
+        {copy.platform}
       </Badge>
     ) : null,
   ].filter((badge) => badge !== null);

@@ -34,8 +34,28 @@ beforeEach(() => activateLocale('es'));
 describe('Shop', () => {
   it('says its whole state in its name and hides the drawing', () => {
     const { shop } = renderShop(SHOP_STATES.installed);
-    expect(shop).toHaveAccessibleName('Kumo Scans, Manhwa, español, Instalada');
+    expect(shop).toHaveAccessibleName('Kumo Scans, Manhwa, español, Instalada, Web y escritorio');
     expect(shop.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('paints Web & Desktop on dual-platform shops without replacing warning signs', () => {
+    const available = renderShop(SHOP_STATES.available).shop;
+    expect(painted(available)).toContain('Web y escritorio');
+    cleanup();
+
+    const desktopOnly = renderShop(SHOP_STATES.desktopOnly).shop;
+    expect(painted(desktopOnly)).toContain('Solo en escritorio');
+    expect(painted(desktopOnly)).not.toContain('Web y escritorio');
+    cleanup();
+
+    const paused = renderShop(SHOP_STATES.paused).shop;
+    expect(painted(paused)).toContain('En pausa');
+    expect(painted(paused)).not.toContain('Web y escritorio');
+    cleanup();
+
+    const notResponding = renderShop(SHOP_STATES.notResponding).shop;
+    expect(painted(notResponding)).toContain('No responde');
+    expect(painted(notResponding)).not.toContain('Web y escritorio');
   });
 
   it.each([
