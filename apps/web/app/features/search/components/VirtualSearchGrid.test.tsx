@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type React from 'react';
 import type * as DesignSystem from '@app/design-system';
 import type {
@@ -381,11 +381,11 @@ describe('VirtualSearchGrid', () => {
   it('Given a virtualized grid whose column count changes, Then rows use fresh estimates instead of retaining stale tall row heights', () => {
     let measuredWidth = 140;
     let measuredRowHeight = 561;
-    let resizeCallback: ResizeObserverCallback | undefined;
+    const resizeCallbacks: ResizeObserverCallback[] = [];
     const originalResizeObserver = globalThis.ResizeObserver;
     class MockResizeObserver {
       constructor(cb: ResizeObserverCallback) {
-        resizeCallback = cb;
+        resizeCallbacks.push(cb);
       }
       observe() {}
       unobserve() {}
@@ -417,8 +417,11 @@ describe('VirtualSearchGrid', () => {
       // Widen from 1 column (140px) to 2 columns (374px) where rows are shorter.
       measuredWidth = 374;
       measuredRowHeight = 275;
-      fireEvent.resize(window);
-      resizeCallback?.([], {} as ResizeObserver);
+      act(() => {
+        for (const callback of resizeCallbacks) {
+          callback([], {} as ResizeObserver);
+        }
+      });
 
       const grid = screen.getByTestId('search-results-grid');
       const totalContainer = grid.firstElementChild as HTMLElement | null;
