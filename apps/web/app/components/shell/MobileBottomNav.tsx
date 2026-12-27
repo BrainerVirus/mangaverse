@@ -67,7 +67,7 @@ function LocalizedMobileBottomNav() {
   const releaseCount = useUnseenReleaseCount();
   const { themeName, themeLabel } = useThemeSummary();
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
-  const { changeOpen, onOpenChangeComplete, closeThenNavigate, dropPickOnUnmount } =
+  const { changeOpen, onOpenChangeComplete, closeThenNavigate, cancelPending, dropPickOnUnmount } =
     useSheetNavigation(setSheetOpen, 'mobile-nav.more-sheet');
 
   // The pressed control leaves with its page, so focus moves to the new page's counterpart; the
@@ -243,6 +243,7 @@ function LocalizedMobileBottomNav() {
                 <Link
                   key={to}
                   to={to}
+                  onClick={cancelPending}
                   aria-label={navItemLabel(item, itemCount, i18n)}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(

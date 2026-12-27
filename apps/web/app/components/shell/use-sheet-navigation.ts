@@ -26,6 +26,8 @@ export interface SheetNavigation {
   onOpenChangeComplete: (open: boolean) => void;
   /** A sheet link's plain click: close the sheet, then route. */
   closeThenNavigate: (item: Pick<NavItem, 'to' | 'label'>) => void;
+  /** Cancels a held sheet pick (e.g. when a tab or rail item is tapped during the exit). */
+  cancelPending: () => void;
   /** A ref callback for an element that lives as long as the trigger; unmounting drops a pick. */
   dropPickOnUnmount: () => () => void;
 }
@@ -44,11 +46,14 @@ export function useSheetNavigation(
   const router = useRouter();
   const pendingRef = useRef<PendingPick | null>(null);
   const fallbackRef = useRef<number | undefined>(undefined);
+  const stopNavigateRef = useRef<(() => void) | undefined>(undefined);
 
   const dropPick = useCallback(() => {
     pendingRef.current = null;
     window.clearTimeout(fallbackRef.current);
     fallbackRef.current = undefined;
+    stopNavigateRef.current?.();
+    stopNavigateRef.current = undefined;
   }, []);
 
   // Stable across renders: the trigger unmounting (a route that leaves this shell) drops a pick
@@ -85,6 +90,11 @@ export function useSheetNavigation(
     dropPick();
     const pending = { to, label, from: router.state.location.pathname };
     pendingRef.current = pending;
+    // Cancel the held pick the moment another navigation starts, even before a lazy route
+    // commits and updates `router.state.location.pathname` (#909).
+    if (typeof router.subscribe === 'function') {
+      stopNavigateRef.current = router.subscribe('onBeforeNavigate', dropPick);
+    }
     setOpen(false);
     fallbackRef.current = window.setTimeout(() => routePending(pending), SHEET_EXIT_FALLBACK_MS);
   };
@@ -98,5 +108,11 @@ export function useSheetNavigation(
     if (!open) routePending(pendingRef.current);
   };
 
-  return { changeOpen, onOpenChangeComplete, closeThenNavigate, dropPickOnUnmount };
+  return {
+    changeOpen,
+    onOpenChangeComplete,
+    closeThenNavigate,
+    cancelPending: dropPick,
+    dropPickOnUnmount,
+  };
 }
