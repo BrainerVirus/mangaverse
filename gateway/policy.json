@@ -1,6 +1,6 @@
 {
   "policyVersion": 1,
-  "revision": 2,
+  "revision": 3,
   "minimumClientVersion": 2,
   "bundleKeys": ["mangaverse-gateway-official-v2"],
   "publisherKeys": [
@@ -743,6 +743,1806 @@
             "pathTemplates": ["/{*path}"],
             "contentTypes": ["image/*"],
             "imageReferer": "origin"
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "weebcentral",
+      "version": "1.1.0",
+      "revision": 2,
+      "digest": "75403b0871ad3499397d148b60fcf0894d2f535fa0f9fc935a0c3faf6c01a8df",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "weebcentral",
+        "name": "Weeb Central web gateway descriptor",
+        "version": "1.1.0",
+        "source": "https://weebcentral.com",
+        "imageReferer": "origin",
+        "domains": [
+          "weebcentral.com",
+          "*.compsci88.com",
+          "*.planeptune.us",
+          "*.lowee.us",
+          "*.lastation.us",
+          "*.leanbox.us",
+          "*.ndadd.us"
+        ],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": false,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": [
+          "search",
+          "browseLatest",
+          "browsePopular",
+          "browseTrending",
+          "browseRecent",
+          "browseFinished",
+          "browseGenre",
+          "detail",
+          "chapters",
+          "pages"
+        ],
+        "operations": {
+          "search": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://weebcentral.com/search/data?text={query}&sort=Best%20Match&order=Descending&display_mode=Full%20Display&limit={limit}&offset={offset}",
+              "params": {
+                "query": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://weebcentral.com/series/{mangaId}",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://weebcentral.com/series/{mangaId}/full-chapter-list",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://weebcentral.com/chapters/{chapterId}/images?is_prev=False&current_page=1&reading_style=long_strip",
+              "params": {
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://weebcentral.com/search/data?sort=Latest%20Updates&order=Descending&display_mode=Full%20Display&limit={limit}&offset={offset}",
+              "params": {
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://weebcentral.com/search/data?sort=Popularity&order=Descending&display_mode=Full%20Display&limit={limit}&offset={offset}",
+              "params": {
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseTrending": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://weebcentral.com/search/data?sort=Subscribers&order=Descending&display_mode=Full%20Display&limit={limit}&offset={offset}",
+              "params": {
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseRecent": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://weebcentral.com/search/data?sort=Recently%20Added&order=Descending&display_mode=Full%20Display&limit={limit}&offset={offset}",
+              "params": {
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseFinished": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://weebcentral.com/search/data?sort=Popularity&order=Descending&included_status=Complete&display_mode=Full%20Display&limit={limit}&offset={offset}",
+              "params": {
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseGenre": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://weebcentral.com/search/data?sort=Popularity&order=Descending&included_tag={genre}&display_mode=Full%20Display&limit={limit}&offset={offset}",
+              "params": {
+                "genre": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": [
+              "https://*.compsci88.com",
+              "https://*.planeptune.us",
+              "https://*.lowee.us",
+              "https://*.lastation.us",
+              "https://*.leanbox.us",
+              "https://*.ndadd.us"
+            ],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"],
+            "imageReferer": "origin"
+          },
+          "page": {
+            "origins": [
+              "https://*.compsci88.com",
+              "https://*.planeptune.us",
+              "https://*.lowee.us",
+              "https://*.lastation.us",
+              "https://*.leanbox.us",
+              "https://*.ndadd.us"
+            ],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"],
+            "imageReferer": "origin"
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "mangapill",
+      "version": "1.1.0",
+      "revision": 2,
+      "digest": "3aee7f87d06a4227fb4409b6562c71a47d4f9e7913bcd8594387c2440d87c296",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "mangapill",
+        "name": "MangaPill web gateway descriptor",
+        "version": "1.1.0",
+        "source": "https://mangapill.com",
+        "imageReferer": "origin",
+        "domains": ["mangapill.com", "cdn.readdetectiveconan.com"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": false,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": [
+          "search",
+          "browseLatest",
+          "browsePopular",
+          "browseTrending",
+          "browseRecent",
+          "browseFinished",
+          "browseGenre",
+          "detail",
+          "chapters",
+          "pages"
+        ],
+        "operations": {
+          "search": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangapill.com/search?q={query}&page={page}",
+              "params": {
+                "query": {
+                  "type": "string"
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangapill.com/manga/{mangaId}",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangapill.com/manga/{mangaId}",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangapill.com/chapters/{chapterId}",
+              "params": {
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangapill.com/chapters"
+            }
+          },
+          "browsePopular": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangapill.com/search?q=&type=manga&status=&page={page}",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseTrending": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangapill.com/"
+            }
+          },
+          "browseRecent": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangapill.com/mangas/new"
+            }
+          },
+          "browseFinished": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangapill.com/search?q=&type=&status=finished&page={page}",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseGenre": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangapill.com/search?q=&type=&status=&genre={genre}&page={page}",
+              "params": {
+                "genre": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://cdn.readdetectiveconan.com"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"],
+            "imageReferer": "origin"
+          },
+          "page": {
+            "origins": ["https://cdn.readdetectiveconan.com"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"],
+            "imageReferer": "origin"
+          }
+        },
+        "redirects": [
+          {
+            "from": "mangapill.com",
+            "to": "https://mangapill.com",
+            "pathTemplates": ["/manga/{mangaId}/{slug}", "/chapters/{chapterId}/{slug}"],
+            "contentTypes": ["text/html"]
+          }
+        ],
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "zonatmo",
+      "version": "1.1.0",
+      "revision": 2,
+      "digest": "5c6e3360da41e9dccbcb32353a8a07d79049464f02cb6ad0973abeb948b0d49c",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "zonatmo",
+        "name": "ZonaTMO web gateway descriptor",
+        "version": "1.1.0",
+        "source": "https://zonatmo.org",
+        "imageReferer": "origin",
+        "domains": ["zonatmo.org", "*.zonatmo.org"],
+        "languages": ["es"],
+        "contentFlags": {
+          "nsfw": true,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": [
+          "search",
+          "browseLatest",
+          "browsePopular",
+          "browseTrending",
+          "browseRecent",
+          "browseTopRated",
+          "browseFinished",
+          "browseGenre",
+          "detail",
+          "chapters",
+          "pages"
+        ],
+        "operations": {
+          "search": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://zonatmo.org/biblioteca?title={query}&page={page}",
+              "params": {
+                "query": {
+                  "type": "string"
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://zonatmo.org/library/manga/{mangaId}/x",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://zonatmo.org/library/manga/{mangaId}/x",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://zonatmo.org/view_uploads/{chapterId}",
+              "params": {
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://zonatmo.org/biblioteca?order_item=creation&order_dir=desc&page={page}",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://zonatmo.org/biblioteca?order_item=likes_count&order_dir=desc&page={page}",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseTrending": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://zonatmo.org/"
+            }
+          },
+          "browseRecent": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://zonatmo.org/biblioteca?order_item=release_date&order_dir=desc&page={page}",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseTopRated": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://zonatmo.org/biblioteca?order_item=score&order_dir=desc&page={page}",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseFinished": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://zonatmo.org/biblioteca?status=completed&order_item=likes_count&order_dir=desc&page={page}",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseGenre": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://zonatmo.org/biblioteca?genders[]={genre}&order_item=likes_count&order_dir=desc&page={page}",
+              "params": {
+                "genre": {
+                  "type": "string",
+                  "maxLength": 8
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://zonatmo.org", "https://*.zonatmo.org"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"],
+            "imageReferer": "origin"
+          },
+          "page": {
+            "origins": ["https://zonatmo.org", "https://*.zonatmo.org"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"],
+            "imageReferer": "origin"
+          }
+        },
+        "redirects": [
+          {
+            "from": "zonatmo.org",
+            "to": "https://zonatmo.org",
+            "pathTemplates": ["/library/{type}/{mangaId}/{slug}"],
+            "contentTypes": ["text/html"]
+          }
+        ],
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "tmomanhwa",
+      "version": "1.1.0",
+      "revision": 2,
+      "digest": "5e7f10f57acf0378acae1e56b85173e45c06a56fbdd8afcb4f6bd07d84f16905",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "tmomanhwa",
+        "name": "TmoManhwa web gateway descriptor",
+        "version": "1.1.0",
+        "source": "https://tmomanhwa.com",
+        "imageReferer": "origin",
+        "domains": ["tmomanhwa.com", "*.tmomanhwa.com"],
+        "languages": ["es"],
+        "contentFlags": {
+          "nsfw": true,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": [
+          "search",
+          "browseLatest",
+          "browsePopular",
+          "browseRecent",
+          "browseGenre",
+          "detail",
+          "chapters",
+          "pages"
+        ],
+        "operations": {
+          "search": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://tmomanhwa.com/search/?s={query}",
+              "params": {
+                "query": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://tmomanhwa.com/manhwa/{mangaId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://tmomanhwa.com/manhwa/{mangaId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://tmomanhwa.com/manhwa/{mangaId}/{chapterId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://tmomanhwa.com/biblioteca/page/{page}/",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://tmomanhwa.com/leer-manhwa-18/"
+            }
+          },
+          "browseRecent": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://tmomanhwa.com/"
+            }
+          },
+          "browseGenre": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://tmomanhwa.com/genero/{genre}/page/{page}/",
+              "params": {
+                "genre": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://tmomanhwa.com", "https://*.tmomanhwa.com"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"],
+            "imageReferer": "origin"
+          },
+          "page": {
+            "origins": ["https://tmomanhwa.com", "https://*.tmomanhwa.com"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"],
+            "imageReferer": "origin"
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "asurascans",
+      "version": "1.2.0",
+      "revision": 3,
+      "digest": "de880de59fde0f688437fc54787669c70f557b6d357c95b03bf57454f192c10c",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "asurascans",
+        "name": "Asura Scans web gateway descriptor",
+        "version": "1.2.0",
+        "source": "https://asurascans.com",
+        "domains": ["asurascans.com", "api.asurascans.com", "cdn.asurascans.com"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": false,
+          "suggestive": false,
+          "violence": true
+        },
+        "capabilities": [
+          "search",
+          "browseLatest",
+          "browsePopular",
+          "browseTopRated",
+          "browseFinished",
+          "browseGenre",
+          "detail",
+          "chapters",
+          "pages"
+        ],
+        "operations": {
+          "search": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/search?q={query}&limit={limit}&offset={offset}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "query": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series/{mangaId}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series/{mangaId}/chapters?limit={limit}&offset={offset}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series/{mangaId}/chapters/{chapterId}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series?limit={limit}&offset={offset}&sort=latest",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series?limit={limit}&offset={offset}&sort=popular",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseTopRated": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series?limit={limit}&offset={offset}&sort=rating",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseFinished": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series?limit={limit}&offset={offset}&sort=popular&status=completed",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseGenre": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.asurascans.com/api/series?limit={limit}&offset={offset}&sort=popular&genres={genre}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "genre": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://cdn.asurascans.com", "https://asurascans.com"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": ["https://cdn.asurascans.com", "https://asurascans.com"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "apollcomics",
+      "version": "1.1.0",
+      "revision": 2,
+      "digest": "cb3f9b5b247c374b57f7e1fb0583b81ebd792faadc9036aa7c5cc243d4d8e876",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "apollcomics",
+        "name": "ApollComics web gateway descriptor",
+        "version": "1.1.0",
+        "source": "https://apollcomics.es",
+        "domains": [
+          "apollcomics.es",
+          "*.apollcomics.es",
+          "*.apollcomics.com",
+          "*.apollshort.xyz",
+          "*.vermanhwa.com"
+        ],
+        "languages": ["es"],
+        "contentFlags": {
+          "nsfw": true,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": [
+          "search",
+          "browseLatest",
+          "browsePopular",
+          "browseTrending",
+          "browseRecent",
+          "browseTopRated",
+          "browseFinished",
+          "browseGenre",
+          "detail",
+          "chapters",
+          "pages"
+        ],
+        "operations": {
+          "search": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/page/{page}/?s={query}&post_type=wp-manga",
+              "params": {
+                "query": {
+                  "type": "string"
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/manga/{mangaId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/manga/{mangaId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/manga/{mangaId}/{chapterId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/page/{page}/?s=&post_type=wp-manga&m_orderby=latest",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/page/{page}/?s=&post_type=wp-manga&m_orderby=views",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseTrending": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/page/{page}/?s=&post_type=wp-manga&m_orderby=trending",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseRecent": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/page/{page}/?s=&post_type=wp-manga&m_orderby=new-manga",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseTopRated": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/page/{page}/?s=&post_type=wp-manga&m_orderby=rating",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseFinished": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/page/{page}/?s=&post_type=wp-manga&status[]=end&m_orderby=views",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseGenre": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://apollcomics.es/page/{page}/?s=&post_type=wp-manga&genre[]={genre}&m_orderby=views",
+              "params": {
+                "genre": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": [
+              "https://apollcomics.es",
+              "https://*.apollcomics.es",
+              "https://*.apollcomics.com",
+              "https://*.apollshort.xyz",
+              "https://*.vermanhwa.com"
+            ],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": [
+              "https://apollcomics.es",
+              "https://*.apollcomics.es",
+              "https://*.apollcomics.com",
+              "https://*.apollshort.xyz",
+              "https://*.vermanhwa.com"
+            ],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 15000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "mangagoku",
+      "version": "1.1.0",
+      "revision": 2,
+      "digest": "a7cf88405eb316728c55a6967c2f5c566651241da02db371776c9a4ed520d655",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "mangagoku",
+        "name": "MangaGoku web gateway descriptor",
+        "version": "1.1.0",
+        "source": "https://www.mangagoku.com",
+        "imageReferer": "origin",
+        "domains": ["www.mangagoku.com", "*.2xstorage.com", "*.waitst.com"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": true,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": [
+          "search",
+          "browseLatest",
+          "browsePopular",
+          "browseRecent",
+          "browseFinished",
+          "browseGenre",
+          "detail",
+          "chapters",
+          "pages"
+        ],
+        "operations": {
+          "search": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/search?q={query}&page={page}",
+              "headers": {
+                "accept": "text/html,application/xhtml+xml"
+              },
+              "params": {
+                "query": {
+                  "type": "string"
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/manga/{mangaId}",
+              "headers": {
+                "accept": "text/html,application/xhtml+xml"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/api/manga/{mangaId}/chapters?limit={limit}&offset={offset}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/manga/{mangaId}/{chapterId}",
+              "headers": {
+                "accept": "text/html,application/xhtml+xml"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/manga-list/latest-manga?page={page}",
+              "headers": {
+                "accept": "text/html,application/xhtml+xml"
+              },
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/manga-list/hot-manga?page={page}",
+              "headers": {
+                "accept": "text/html,application/xhtml+xml"
+              },
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseRecent": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/manga-list/new-manga?page={page}",
+              "headers": {
+                "accept": "text/html,application/xhtml+xml"
+              },
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseFinished": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/manga-list/completed-manga?page={page}",
+              "headers": {
+                "accept": "text/html,application/xhtml+xml"
+              },
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseGenre": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://www.mangagoku.com/genre/{genre}?page={page}",
+              "headers": {
+                "accept": "text/html,application/xhtml+xml"
+              },
+              "params": {
+                "genre": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": [
+              "https://www.mangagoku.com",
+              "https://*.2xstorage.com",
+              "https://*.waitst.com"
+            ],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"],
+            "imageReferer": "origin"
+          },
+          "page": {
+            "origins": [
+              "https://www.mangagoku.com",
+              "https://*.2xstorage.com",
+              "https://*.waitst.com"
+            ],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"],
+            "imageReferer": "origin"
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "manhwaus",
+      "version": "1.1.0",
+      "revision": 2,
+      "digest": "7d6094ac13e4d219384dd62b4b4093aeac97f9c93cf98dd614637005a5151cad",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "manhwaus",
+        "name": "Manhwaus web gateway descriptor",
+        "version": "1.1.0",
+        "source": "https://manhwaus.net",
+        "domains": ["manhwaus.net", "*.manhwaus.net"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": true,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": [
+          "search",
+          "browseLatest",
+          "browsePopular",
+          "browseTopRated",
+          "browseFinished",
+          "browseGenre",
+          "detail",
+          "chapters",
+          "pages"
+        ],
+        "operations": {
+          "search": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/search/?s={query}",
+              "params": {
+                "query": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/webtoon/{mangaId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/webtoon/{mangaId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/webtoon/{mangaId}/{chapterId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/webtoons/page/{page}/?orderby=latest",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/webtoons/page/{page}/?orderby=trending",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseTopRated": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/webtoons/page/{page}/?orderby=rating",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseFinished": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/completed/page/{page}/",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseGenre": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://manhwaus.net/genre/{genre}/page/{page}/",
+              "params": {
+                "genre": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://manhwaus.net", "https://*.manhwaus.net"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": ["https://manhwaus.net", "https://*.manhwaus.net"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 15000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "dynastyscans",
+      "version": "1.0.0",
+      "revision": 1,
+      "digest": "b74c7d7d9fef9f2f447b9c610a7c799d9767310d9bdcc47097ea77f8c756cd78",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "dynastyscans",
+        "name": "Dynasty Scans web gateway descriptor",
+        "version": "1.0.0",
+        "source": "https://dynasty-scans.com",
+        "domains": ["dynasty-scans.com"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": true,
+          "suggestive": true,
+          "violence": false
+        },
+        "capabilities": [
+          "search",
+          "browseLatest",
+          "browseRecent",
+          "browseFinished",
+          "browseGenre",
+          "detail",
+          "chapters",
+          "pages"
+        ],
+        "operations": {
+          "search": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/search?q={query}&classes[]=Series&page={page}",
+              "params": {
+                "query": {
+                  "type": "string"
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/series/{mangaId}.json",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/series/{mangaId}",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/chapters/{chapterId}.json",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/search?q=&classes[]=Series&sort=released_on&page={page}",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseRecent": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/search?q=&classes[]=Series&sort=created_at&page={page}",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseFinished": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/search?q=&classes[]=Series&with[]=3668&sort=released_on&page={page}",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseGenre": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/search?q=&classes[]=Series&with[]={genre}&sort=released_on&page={page}",
+              "params": {
+                "genre": {
+                  "type": "string",
+                  "maxLength": 12
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://dynasty-scans.com"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": ["https://dynasty-scans.com"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
           }
         },
         "limits": {
