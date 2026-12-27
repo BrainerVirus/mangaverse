@@ -111,9 +111,14 @@ describe('SearchPage', () => {
       />,
     );
 
-    expect(screen.getByRole('region', { name: 'Search results' })).toBeInTheDocument();
+    const grid = screen.getByRole('region', { name: 'Search results' });
+    const status = pageStatus();
+    expect(grid).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
-    expect(pageStatus()).toHaveTextContent('Searching shops…');
+    expect(status).toHaveTextContent('Searching shops…');
+    // Pending status renders below the results grid so toggling it during typing never shifts
+    // cards above the fold or jumps WebKit's scrollTop (#897).
+    expect(grid.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(screen.queryByText('No matches for “berserk”')).toBeNull();
   });
 

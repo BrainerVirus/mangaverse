@@ -76,6 +76,9 @@ describe('Tabs roles and selection', () => {
     expect(reading).toHaveAttribute('aria-controls', panels[0]?.id);
     expect(panels[0]).toHaveAttribute('aria-labelledby', reading.id);
     expect(panels[0]).toHaveTextContent('Chapter 14 is ready to continue.');
+    // Outgoing panels leave layout immediately so descendant transitions cannot hold them open
+    // and collapse scroll height under a subsequent tap (#890).
+    expect(panels[0]).toHaveClass('data-ending-style:hidden');
   });
 
   it('Given tabs, When a tab is clicked, Then it is selected, styled as active and only its panel shows', async () => {

@@ -10,7 +10,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
  * through real taps; unmounting the bar mid-exit has no reachable E2E path (it is
  * mounted for the whole app shell), so it is covered here.
  */
-const router = { state: { location: { pathname: '/library' } } };
+const beforeNavigateListeners = new Set<() => void>();
+const router = {
+  state: { location: { pathname: '/library' } },
+  subscribe: (event: string, listener: () => void) => {
+    if (event === 'onBeforeNavigate') beforeNavigateListeners.add(listener);
+    return () => {
+      beforeNavigateListeners.delete(listener);
+    };
+  },
+};
+function emitBeforeNavigate() {
+  for (const listener of [...beforeNavigateListeners]) listener();
+}
 const navigate = vi.fn<(options: { to: string }) => void>();
 // What a navigation returns. Kept out of the `vi.fn` above: a mock attaches its own
 // `then` to a returned promise to track it, which would hide a missing handler.
@@ -114,6 +126,7 @@ describe('MobileBottomNav pending sheet pick', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     router.state.location.pathname = '/library';
+    beforeNavigateListeners.clear();
     navigate.mockReset();
     onFailure.mockReset();
     navigation.result = () => Promise.resolve();
@@ -180,6 +193,26 @@ describe('MobileBottomNav pending sheet pick', () => {
   it('Given a pick, When the page moves on during the exit, Then the later choice wins', () => {
     pick('Diagnostics');
     router.state.location.pathname = '/search';
+    exitCompletes();
+    advance(1_000);
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('Given a pick, When another navigation starts during the exit before pathname updates, Then the pick is cancelled (#909)', () => {
+    pick('Diagnostics');
+    // A lazy route navigation starts (onBeforeNavigate) while pathname is still '/library'.
+    emitBeforeNavigate();
+    exitCompletes();
+    advance(1_000);
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(beforeNavigateListeners.size).toBe(0);
+  });
+
+  it('Given a pick, When a primary bottom-nav tab is clicked during the exit, Then the pick is cancelled immediately (#909)', () => {
+    pick('Diagnostics');
+    fireEvent.click(screen.getByRole('link', { name: 'Library' }));
     exitCompletes();
     advance(1_000);
 
