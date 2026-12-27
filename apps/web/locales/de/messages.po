@@ -239,6 +239,12 @@ msgstr "Verschlüsselungsschlüssel wird erstellt…"
 #. js-lingui-explicit-id
 #: app/features/account/components/AccountEncryptionSection.tsx
 #: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.migrateBody"
+msgstr "Niemand sonst kann deine Bibliothek, deinen Verlauf oder deine Einstellungen lesen, sobald du deinen Verschlüsselungsschlüssel eingerichtet und einen Wiederherstellungscode gespeichert hast. Deine vorhandenen synchronisierten Daten werden automatisch verschlüsselt und verschoben."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
 msgid "account.protect.saveTitle"
 msgstr "Wiederherstellungscode speichern"
 
@@ -16302,6 +16308,11 @@ msgstr "Synchronisieren"
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.unavailable"
 msgstr "Sync benötigt die lokale Datenbank dieses Geräts, die dieser Build noch nicht verfügbar macht. Die lokale Lektüre und Ihre Bibliothek bleiben davon unberührt."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.updateNeeded"
+msgstr "Dieses Konto nutzt Ende-zu-Ende-Verschlüsselung. Aktualisiere MangaVerse, um weiter zu synchronisieren."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

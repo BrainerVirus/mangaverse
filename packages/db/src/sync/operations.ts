@@ -78,7 +78,7 @@ import {
   type SyncWaitingCopy,
 } from './sealed/encrypted-account.js';
 import { forgetKey } from './sealed/key-store.js';
-import { SyncRequestError, SyncStorageFullError } from './transport.js';
+import { SyncRequestError, SyncStorageFullError, SyncUpdateNeededError } from './transport.js';
 import type { DeviceName, SyncRunResult, SyncSession, SyncStopReason } from './types.js';
 
 // The gateway/session seam and the service config live in `gateway-access.ts`; they are
@@ -159,7 +159,7 @@ export type SyncRunOutcome =
     }
   | {
       readonly kind: 'failed';
-      readonly code?: 'storage-full';
+      readonly code?: 'storage-full' | 'update-needed';
       readonly message: string;
       /** The server asked for this pause; no request is made before it is over. */
       readonly retryAfterMs?: number;
@@ -701,6 +701,14 @@ async function syncOnce(
       code: 'storage-full',
       message:
         'Your account cloud storage is full. Local reading and saving still work. Delete sync data or remove items to free space.',
+    };
+  }
+  if (result instanceof SyncUpdateNeededError) {
+    clearCachedKeyState(db, session.accountId);
+    return {
+      kind: 'failed',
+      code: 'update-needed',
+      message: 'This account uses end-to-end encryption. Update MangaVerse to continue syncing.',
     };
   }
   if (result instanceof Error) return { kind: 'failed', message: result.message };

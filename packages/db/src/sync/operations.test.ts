@@ -1209,4 +1209,28 @@ describe('session management operations', () => {
     expect(readAuthSession(db)).toBeDefined();
     expect(countPendingOutbox(db, ACCOUNT)).toBe(1);
   });
+
+  it('normalizes SG006 update-needed failures without signing out or losing local outbox data', async () => {
+    const service = fakeService();
+    const db = await signedIn();
+    enqueueRecordUpsert(db, 'categories', 'cat-1', { name: 'Shonen' }, NOW);
+    service.state.override = async (request) => {
+      if (request.path === '/rest/v1/rpc/push') {
+        return json(400, {
+          code: 'SG006',
+          message: 'update needed: this account is encrypted',
+        });
+      }
+      return undefined;
+    };
+
+    const outcome = await runSyncPass(db, service.config, NOW);
+    expect(outcome).toEqual({
+      kind: 'failed',
+      code: 'update-needed',
+      message: 'This account uses end-to-end encryption. Update MangaVerse to continue syncing.',
+    });
+    expect(readAuthSession(db)).toBeDefined();
+    expect(countPendingOutbox(db, ACCOUNT)).toBe(1);
+  });
 });

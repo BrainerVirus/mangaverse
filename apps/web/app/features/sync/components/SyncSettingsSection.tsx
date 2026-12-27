@@ -103,6 +103,14 @@ function syncMessage(outcome: SyncRunOutcome | undefined): string | null {
       }),
     );
   }
+  if (outcome.kind === 'failed' && outcome.code === 'update-needed') {
+    return i18n._(
+      msg({
+        id: 'sync.updateNeeded',
+        message: `This account uses end-to-end encryption. Update MangaVerse to continue syncing.`,
+      }),
+    );
+  }
   if (outcome.kind === 'signed-out' || outcome.kind === 'failed') return outcome.message;
   return null;
 }

@@ -20,6 +20,7 @@ import {
 } from './account-key.js';
 import { fromBase64, toBase64 } from './base64.js';
 import { forgetKey, holdKey, readAccountKey, readHeldKey, type HeldKey } from './key-store.js';
+import { moveReadableToSealed } from './move-to-sealed.js';
 import type { Bytes } from './primitives.js';
 import { createRecoveryCode, readRecoveryCode } from './recovery-code.js';
 import { createSealedSyncTransport } from './sealed-transport.js';
@@ -209,7 +210,7 @@ export async function openAccountStore(
     return sealedStore(db, config, accountId, held, now, { verified: true, keepCursor: true });
   }
   if (!state.sealed) {
-    const moved = await finishEmptyMove(db, call, accountId, held, now);
+    const moved = await moveReadableToSealed(db, config, call, accountId, held, now);
     if (moved === 'key-needed') return { kind: 'key-needed' };
     return sealedStore(db, config, accountId, held, now, { verified: true });
   }
@@ -319,36 +320,6 @@ async function hasReadableServerData(call: CallSync): Promise<boolean> {
   });
   if (probe === null) return false;
   return probe.records.length > 0 || probe.setting_fields.length > 0 || probe.cursor > 0;
-}
-
-/**
- * Closes the readable store of an account that has a key and no readable rows, such as a new
- * one. A keyed account never falls back to the readable store: SG007 stops the pass until the
- * readable rows are moved, and a refused key stops with `key-needed`.
- */
-async function finishEmptyMove(
-  db: AppDrizzleDb,
-  call: CallSync,
-  accountId: string,
-  held: HeldKey,
-  now: number,
-): Promise<'sealed' | 'key-needed'> {
-  const args = { p_write_proof: toBase64(held.keys.writeProof), p_last_seq: 0 };
-  const outcome = await call('finish_sealing', args).then(
-    () => 'sealed' as const,
-    (error: unknown) => {
-      if (isKeyRefusal(error)) {
-        noteKeyRefused(db, accountId, now);
-        return 'key-needed' as const;
-      }
-      if (isRefused(error, 'SG007')) {
-        throw new Error('This account has unencrypted data that must be moved before syncing.');
-      }
-      throw error;
-    },
-  );
-  if (outcome === 'sealed') writeSyncState(db, accountId, { sealed: true }, now);
-  return outcome;
 }
 
 export type SetUpKeyResult =
@@ -493,9 +464,9 @@ export interface SyncKeyOverview {
   readonly hasKey: boolean;
   readonly keyNeeded: boolean;
   readonly sealed: boolean;
-  /** True for pre-E5 accounts that already have readable server rows awaiting E5 migration. */
+  /** True when the account already has readable server rows that E5 will encrypt and move. */
   readonly hasReadableData: boolean;
-  /** True when the account can safely create its first (or post-delete) key without SG007. */
+  /** True when the account has no current key and can create one (and migrate any readable rows). */
   readonly canSetUpKey: boolean;
   readonly waitingCopies: readonly SyncWaitingCopy[];
 }
@@ -526,7 +497,7 @@ export async function readAccountKeyOverview(
     !state.sealed && state.key_no === null && state.last_key_no === 0
       ? await hasReadableServerData(call)
       : false;
-  const canSetUpKey = state.key_no === null && !hasReadableData;
+  const canSetUpKey = state.key_no === null;
   const keySetupNeeded =
     !state.sealed && state.key_no === null && state.last_key_no === 0 && !hasReadableData;
   const storedState = readSyncState(db, accountId);

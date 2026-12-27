@@ -239,6 +239,12 @@ msgstr "Création de la clé de chiffrement…"
 #. js-lingui-explicit-id
 #: app/features/account/components/AccountEncryptionSection.tsx
 #: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.migrateBody"
+msgstr "Personne d’autre ne peut lire votre bibliothèque, votre historique ou vos paramètres une fois votre clé de chiffrement configurée et votre code de récupération enregistré. Vos données synchronisées existantes seront chiffrées et déplacées automatiquement."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
 msgid "account.protect.saveTitle"
 msgstr "Enregistrez votre code de récupération"
 
@@ -16302,6 +16308,11 @@ msgstr "Synchroniser"
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.unavailable"
 msgstr "La synchronisation a besoin de la base de données locale de cet appareil, que cette version n’expose pas encore. La lecture locale et votre bibliothèque ne sont pas affectées."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.updateNeeded"
+msgstr "Ce compte utilise le chiffrement de bout en bout. Mettez à jour MangaVerse pour continuer à synchroniser."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

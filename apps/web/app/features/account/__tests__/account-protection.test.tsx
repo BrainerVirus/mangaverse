@@ -362,7 +362,7 @@ describe('AccountEncryptionSection (Settings → Sync)', () => {
     await waitFor(() => expect(mocks.changeAccountEncryptionKey).toHaveBeenCalledWith(DB, CONFIG));
   });
 
-  it('stays inert with zero DOM nodes when pending, supported: false, or pre-E5 readable rows exist', async () => {
+  it('stays inert with zero DOM nodes when pending or supported: false', async () => {
     mocks.loadAccountKeyOverview.mockResolvedValue({
       kind: 'ready',
       overview: {
@@ -386,8 +386,10 @@ describe('AccountEncryptionSection (Settings → Sync)', () => {
     expect(first.container.firstChild).toBeNull();
     expect(screen.queryByText('Protect your account')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Account encryption' })).toBeNull();
+  });
 
-    cleanup();
+  it('shows the protection callout for existing readable accounts and surfaces migration errors cleanly alongside the recovery code', async () => {
+    const user = userEvent.setup();
     mocks.loadAccountKeyOverview.mockResolvedValue({
       kind: 'ready',
       overview: {
@@ -398,16 +400,30 @@ describe('AccountEncryptionSection (Settings → Sync)', () => {
         keyNeeded: false,
         sealed: false,
         hasReadableData: true,
-        canSetUpKey: false,
+        canSetUpKey: true,
         waitingCopies: [],
       },
     });
-    const second = renderWithQuery(
-      <AccountEncryptionSection db={DB} config={CONFIG} keyNeededLocally={false} />,
+    mocks.setUpAccountEncryption.mockResolvedValue({
+      kind: 'ready',
+      recoveryCode: SAMPLE_RECOVERY,
+      syncError:
+        'One or more synced items exceed the encrypted size limit. Your existing data was left untouched.',
+    });
+
+    renderWithQuery(<AccountEncryptionSection db={DB} config={CONFIG} keyNeededLocally={false} />);
+
+    expect(await screen.findByText('Protect your account')).toBeVisible();
+    expect(
+      screen.getByText(/Your existing synced data will be encrypted and moved automatically/),
+    ).toBeVisible();
+    assertNoPasskeyUi();
+
+    await user.click(screen.getByRole('button', { name: 'Create recovery code' }));
+    expect(await screen.findByTestId('recovery-code-value')).toHaveTextContent(SAMPLE_RECOVERY);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /exceed the encrypted size limit\. Your existing data was left untouched/i,
     );
-    await waitFor(() => expect(mocks.loadAccountKeyOverview).toHaveBeenCalledTimes(2));
-    expect(second.container.firstChild).toBeNull();
-    expect(screen.queryByText('Protect your account')).toBeNull();
   });
 });
 

@@ -239,6 +239,12 @@ msgstr "Criando chave de criptografia…"
 #. js-lingui-explicit-id
 #: app/features/account/components/AccountEncryptionSection.tsx
 #: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.migrateBody"
+msgstr "Ninguém mais pode ler sua biblioteca, seu histórico ou suas configurações depois que você configurar sua chave de criptografia e salvar um código de recuperação. Seus dados sincronizados existentes serão criptografados e movidos automaticamente."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
 msgid "account.protect.saveTitle"
 msgstr "Salve seu código de recuperação"
 
@@ -16302,6 +16308,11 @@ msgstr "Sincronizar"
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.unavailable"
 msgstr "O Sync precisa do banco de dados local deste dispositivo, que esta compilação ainda não expõe. A leitura local e sua biblioteca não são afetadas."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.updateNeeded"
+msgstr "Esta conta usa criptografia de ponta a ponta. Atualize o MangaVerse para continuar sincronizando."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

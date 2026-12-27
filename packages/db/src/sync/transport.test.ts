@@ -5,6 +5,7 @@ import {
   SyncPushTooLargeError,
   SyncRequestError,
   SyncStorageFullError,
+  SyncUpdateNeededError,
 } from './transport.js';
 
 const CONFIG = { restUrl: 'http://sync.test/rest/v1', anonKey: 'anon', accessToken: 'token' };
@@ -108,6 +109,23 @@ describe('Supabase sync transport', () => {
       status: 400,
       code: 'SG009',
       limitBytes: 33_554_432,
+    });
+  });
+
+  it('maps SG006 on readable pull/push to SyncUpdateNeededError', async () => {
+    const transport = createSupabaseSyncTransport({
+      ...CONFIG,
+      fetchImpl: respond(400, {
+        code: 'SG006',
+        message: 'update needed: this account is encrypted',
+      }),
+    });
+    const pull = transport.pull({ cursor: 0, limit: 10 });
+    await expect(pull).rejects.toBeInstanceOf(SyncUpdateNeededError);
+    await expect(pull).rejects.toMatchObject({
+      name: 'SyncUpdateNeededError',
+      status: 400,
+      code: 'SG006',
     });
   });
 

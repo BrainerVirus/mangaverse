@@ -239,6 +239,12 @@ msgstr "Membuat kunci enkripsi…"
 #. js-lingui-explicit-id
 #: app/features/account/components/AccountEncryptionSection.tsx
 #: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.migrateBody"
+msgstr "Tidak ada orang lain yang dapat membaca pustaka, riwayat, atau pengaturan Anda setelah kunci enkripsi disiapkan dan kode pemulihan disimpan. Data tersinkronisasi Anda yang ada akan dienkripsi dan dipindahkan secara otomatis."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
 msgid "account.protect.saveTitle"
 msgstr "Simpan kode pemulihan Anda"
 
@@ -16302,6 +16308,11 @@ msgstr "Sinkronisasi"
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.unavailable"
 msgstr "Sinkronisasi memerlukan basis data lokal perangkat ini, yang belum diekspos oleh build ini. Bacaan lokal dan perpustakaan tidak terpengaruh."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.updateNeeded"
+msgstr "Akun ini menggunakan enkripsi ujung ke ujung. Perbarui MangaVerse untuk melanjutkan sinkronisasi."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

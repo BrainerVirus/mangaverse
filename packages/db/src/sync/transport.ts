@@ -54,6 +54,17 @@ export class SyncPushTooLargeError extends SyncRequestError {
 }
 
 /**
+ * The account moved to the encrypted store, so legacy readable RPCs (`pull`/`push`)
+ * refuse this client with SQLSTATE SG006.
+ */
+export class SyncUpdateNeededError extends SyncRequestError {
+  constructor(path: string, status: number, detail: string) {
+    super(path, status, detail, 'SG006');
+    this.name = 'SyncUpdateNeededError';
+  }
+}
+
+/**
  * The account reached its encrypted cloud storage limit (SQLSTATE SG009, #879).
  * Local reading and saving are unaffected; the session stays signed in, no outbox row
  * is acknowledged, and deletions or smaller replacements are still accepted.
@@ -132,6 +143,13 @@ async function request<T>(
     const refusal = await readError(response);
     if (refusal?.code === 'SG002') {
       throw new SyncPushTooLargeError(path, response.status, 'Push exceeds 8 MiB.');
+    }
+    if (refusal?.code === 'SG006') {
+      throw new SyncUpdateNeededError(
+        path,
+        response.status,
+        'Update needed: this account is encrypted.',
+      );
     }
     if (refusal?.code === 'SG009') {
       throw new SyncStorageFullError(

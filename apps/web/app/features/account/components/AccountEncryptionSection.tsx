@@ -84,10 +84,12 @@ function uiReducer(state: EncryptionUiState, action: EncryptionUiAction): Encryp
 }
 
 function ProtectAccountCallout({
+  hasReadableData,
   isPending,
   error,
   onProtect,
 }: {
+  readonly hasReadableData: boolean;
   readonly isPending: boolean;
   readonly error: string | null;
   readonly onProtect: () => void;
@@ -99,10 +101,15 @@ function ProtectAccountCallout({
       <AlertTitle>{t({ id: 'account.protect.title', message: `Protect your account` })}</AlertTitle>
       <AlertDescription className="flex flex-col gap-3">
         <p>
-          {t({
-            id: 'account.protect.settingsBody',
-            message: `Nobody else can read your library, history, or settings once you set up your encryption key and save a recovery code.`,
-          })}
+          {hasReadableData
+            ? t({
+                id: 'account.protect.migrateBody',
+                message: `Nobody else can read your library, history, or settings once you set up your encryption key and save a recovery code. Your existing synced data will be encrypted and moved automatically.`,
+              })
+            : t({
+                id: 'account.protect.settingsBody',
+                message: `Nobody else can read your library, history, or settings once you set up your encryption key and save a recovery code.`,
+              })}
         </p>
         {error !== null ? (
           <p className="text-sm text-destructive" role="alert">
@@ -191,6 +198,7 @@ function AccountEncryptionBody({
   keyNeeded,
   waitingCopies,
   canSetUpKey,
+  hasReadableData,
   hasKey,
   supported,
   isMutatingCode,
@@ -206,6 +214,7 @@ function AccountEncryptionBody({
   readonly keyNeeded: boolean;
   readonly waitingCopies: readonly SyncWaitingCopy[];
   readonly canSetUpKey: boolean;
+  readonly hasReadableData: boolean;
   readonly hasKey: boolean;
   readonly supported: boolean;
   readonly isMutatingCode: boolean;
@@ -240,6 +249,7 @@ function AccountEncryptionBody({
       ) : null}
       {canSetUpKey ? (
         <ProtectAccountCallout
+          hasReadableData={hasReadableData}
           isPending={isMutatingCode}
           error={actionError}
           onProtect={onProtect}
@@ -376,6 +386,7 @@ function deriveEncryptionView(state: ReturnType<typeof useAccountEncryptionState
   const { ui, keyOverview } = state;
   const waitingCopies = keyOverview?.waitingCopies ?? [];
   const canSetUpKey = keyOverview?.canSetUpKey === true;
+  const hasReadableData = keyOverview?.hasReadableData === true;
   const hasKey = keyOverview?.hasKey === true;
   const supported = keyOverview?.supported === true;
   const hasVisibleBody =
@@ -389,6 +400,7 @@ function deriveEncryptionView(state: ReturnType<typeof useAccountEncryptionState
   return {
     waitingCopies,
     canSetUpKey,
+    hasReadableData,
     hasKey,
     supported,
     hasVisibleBody,
@@ -428,6 +440,7 @@ function LocalizedAccountEncryptionSection({
             keyNeeded={state.keyNeeded}
             waitingCopies={view.waitingCopies}
             canSetUpKey={view.canSetUpKey}
+            hasReadableData={view.hasReadableData}
             hasKey={view.hasKey}
             supported={view.supported}
             isMutatingCode={state.setupOrRenewMutation.isPending}
