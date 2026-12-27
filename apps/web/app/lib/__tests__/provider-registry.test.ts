@@ -40,6 +40,7 @@ import {
   getBundledProviderManifest,
   getProviderBinding,
   listProviderBindings,
+  recipeGenreDefinitions,
   recipeSectionDefinitions,
   registerInstalledRecipeProviders,
   resolveInstalledProvider,
@@ -191,9 +192,152 @@ describe('recipeSectionDefinitions', () => {
     await registerInstalledRecipeProviders({} as never, [await browseRecipeEntry()]);
     const binding = getProviderBinding('browse-recipe');
     expect(binding?.sections.map((section) => section.id)).toEqual(['latest', 'popular']);
+    expect(binding?.genres).toBeUndefined();
     const provider = binding?.createProvider();
     expect(typeof provider?.browseLatest).toBe('function');
     expect(typeof provider?.browsePopular).toBe('function');
+  });
+
+  it('derives extended Discover sections and genre tiles and registers them on the recipe binding', async () => {
+    const listOp = (sort: string) => ({
+      response: 'json',
+      request: {
+        method: 'GET',
+        url: `https://api.example.com/titles?page={page}&sort=${sort}`,
+        params: { page: { type: 'integer', min: 1, default: 1 } },
+      },
+      pagination: { mode: 'page', pageParam: 'page' },
+      items: 'json.data[]',
+      map: { mangaId: 'id', title: 'title' },
+    });
+    const fullDoc = {
+      ...BROWSE_RECIPE,
+      id: 'full-discover-recipe',
+      capabilities: [
+        'browseLatest',
+        'browsePopular',
+        'browseTrending',
+        'browseRecent',
+        'browseTopRated',
+        'browseFinished',
+        'browseGenre',
+      ],
+      sections: {
+        latest: { operation: 'browseLatest' },
+        popular: { operation: 'browsePopular' },
+        trending: { operation: 'browseTrending' },
+        recent: { operation: 'browseRecent' },
+        topRated: { operation: 'browseTopRated' },
+        finished: { operation: 'browseFinished' },
+        genres: {
+          operation: 'browseGenre',
+          items: [
+            { id: 'genre-action', title: 'Action', genre: 'accion' },
+            { id: 'genre-romance', title: 'Romance', genre: 'romance' },
+          ],
+        },
+      },
+      operations: {
+        browseLatest: listOp('latest'),
+        browsePopular: listOp('popular'),
+        browseTrending: listOp('trending'),
+        browseRecent: listOp('recent'),
+        browseTopRated: listOp('top-rated'),
+        browseFinished: listOp('finished'),
+        browseGenre: {
+          response: 'json',
+          request: {
+            method: 'GET',
+            url: 'https://api.example.com/genre/{genre}?page={page}',
+            params: {
+              genre: { type: 'string', required: true },
+              page: { type: 'integer', min: 1, default: 1 },
+            },
+          },
+          pagination: { mode: 'page', pageParam: 'page' },
+          items: 'json.data[]',
+          map: { mangaId: 'id', title: 'title' },
+        },
+      },
+    };
+    const parsed = validateRecipeDocument(fullDoc);
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    expect(recipeSectionDefinitions(parsed.value).map((section) => section.id)).toEqual([
+      'latest',
+      'trending',
+      'popular',
+      'recent',
+      'top-rated',
+      'finished',
+    ]);
+    expect(recipeGenreDefinitions(parsed.value)).toEqual([
+      {
+        id: 'genre-action',
+        title: 'Action',
+        capability: 'discovery.browse',
+        browse: 'browseGenre',
+        tagId: 'accion',
+      },
+      {
+        id: 'genre-romance',
+        title: 'Romance',
+        capability: 'discovery.browse',
+        browse: 'browseGenre',
+        tagId: 'romance',
+      },
+    ]);
+
+    useDesktopBridge();
+    const checksum = await recipeChecksum(parsed.value);
+    const fullEntry: ExtensionInstallMetadata = {
+      id: toExtensionInstallId('full-discover-recipe'),
+      manifest: {
+        id: toProviderId('full-discover-recipe'),
+        name: 'Full Discover',
+        version: '2.0.0',
+        source: { url: 'https://example.com' },
+        compatibility: { platforms: ['desktop'] },
+        network: { domains: ['api.example.com'] },
+        capabilities: {
+          'discovery.latest': true,
+          'discovery.popular': true,
+          'discovery.browse': true,
+        },
+        permissions: ['network.http', 'storage.local'],
+        languages: ['en'],
+        contentFlags: { nsfw: false, suggestive: false, violence: false },
+        checksum,
+        recipe: parsed.value as unknown as Readonly<Record<string, unknown>>,
+      },
+      sourceUrl: 'https://example.com',
+      installedVersion: '2.0.0',
+      enabled: true,
+      installedAt: '2026-01-01T00:00:00Z',
+      checksum,
+      state: 'installed',
+      health: 'ok',
+      warnings: [],
+    };
+    await registerInstalledRecipeProviders({} as never, [fullEntry]);
+    const binding = getProviderBinding('full-discover-recipe');
+    expect(binding?.sections.map((section) => section.id)).toEqual([
+      'latest',
+      'trending',
+      'popular',
+      'recent',
+      'top-rated',
+      'finished',
+    ]);
+    expect(binding?.genres?.map((genre) => [genre.id, genre.tagId])).toEqual([
+      ['genre-action', 'accion'],
+      ['genre-romance', 'romance'],
+    ]);
+    const provider = binding?.createProvider();
+    expect(typeof provider?.browseTrending).toBe('function');
+    expect(typeof provider?.browseRecent).toBe('function');
+    expect(typeof provider?.browseTopRated).toBe('function');
+    expect(typeof provider?.browseFinished).toBe('function');
+    expect(typeof provider?.browseGenre).toBe('function');
   });
 });
 

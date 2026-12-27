@@ -3,7 +3,11 @@ import type { AppResult } from '@app/shared';
 import { ok } from '@app/shared';
 import { validateRecipeDocument, type Recipe } from '@app/extensions-sdk';
 
-import { createRecipeProvider } from './recipe-provider.js';
+import {
+  createRecipeProvider,
+  recipeDiscoverGenres,
+  recipeDiscoverSections,
+} from './recipe-provider.js';
 import type { RecipeRuntimePort, RecipeRuntimeRunContext } from './recipe-runtime.js';
 import { recipeToManifest } from './core/recipe-manifest.js';
 
@@ -192,5 +196,151 @@ describe('recipe browse provider seam', () => {
       ),
     ).rejects.toMatchObject({ code: 'provider.content.no_match' });
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('exposes extended browse operations, sections and genre tiles on RecipeProvider', async () => {
+    const listOp = (sort: string) => ({
+      response: 'json',
+      request: {
+        method: 'GET',
+        url: `https://api.example.com/titles?page={page}&limit={limit}&sort=${sort}`,
+        params: {
+          page: { type: 'integer', min: 1, default: 1 },
+          limit: { type: 'integer', min: 1, max: 100, default: 20 },
+        },
+      },
+      language: { mode: 'none' },
+      pagination: { mode: 'page', pageParam: 'page', limitParam: 'limit' },
+      items: 'json.data[]',
+      map: { mangaId: 'id', title: 'title' },
+    });
+    const full = browseRecipe({
+      capabilities: [
+        'browseLatest',
+        'browsePopular',
+        'browseTrending',
+        'browseRecent',
+        'browseTopRated',
+        'browseFinished',
+        'browseGenre',
+      ],
+      sections: {
+        latest: { operation: 'browseLatest' },
+        popular: { operation: 'browsePopular' },
+        trending: { operation: 'browseTrending' },
+        recent: { operation: 'browseRecent' },
+        topRated: { operation: 'browseTopRated' },
+        finished: { operation: 'browseFinished' },
+        genres: {
+          operation: 'browseGenre',
+          items: [
+            { id: 'genre-action', title: 'Action', genre: 'action' },
+            { id: 'genre-horror', title: 'Horror', genre: 'horror' },
+          ],
+        },
+      },
+      operations: {
+        browseLatest: listOp('latest'),
+        browsePopular: listOp('popular'),
+        browseTrending: listOp('trending'),
+        browseRecent: listOp('recent'),
+        browseTopRated: listOp('top-rated'),
+        browseFinished: listOp('finished'),
+        browseGenre: {
+          response: 'json',
+          request: {
+            method: 'GET',
+            url: 'https://api.example.com/genres/{genre}?page={page}&limit={limit}&offset={offset}',
+            params: {
+              genre: { type: 'string', required: true },
+              page: { type: 'integer', min: 1, default: 1 },
+              limit: { type: 'integer', min: 1, max: 100, default: 20 },
+              offset: { type: 'integer', min: 0, default: 0 },
+            },
+          },
+          language: { mode: 'none' },
+          pagination: {
+            mode: 'offset',
+            pageParam: 'page',
+            limitParam: 'limit',
+            offsetParam: 'offset',
+          },
+          items: 'json.data[]',
+          map: { mangaId: 'id', title: 'title' },
+        },
+      },
+    });
+
+    const manifest = recipeToManifest(full, { checksum: 'digest' });
+    expect(manifest.capabilities).toEqual({
+      'discovery.latest': true,
+      'discovery.popular': true,
+      'discovery.browse': true,
+    });
+
+    const { port, run } = runtime(() => ok({ items: [], hasMore: false }));
+    const provider = providerFor(full, port);
+    const ctx = { manifest: provider.manifest, providerId: 'browse-recipe' };
+
+    expect(recipeDiscoverSections(full).map((section) => section.id)).toEqual([
+      'latest',
+      'trending',
+      'popular',
+      'recent',
+      'top-rated',
+      'finished',
+    ]);
+    expect(provider.discoverSections).toEqual(recipeDiscoverSections(full));
+    expect(recipeDiscoverGenres(full)).toEqual([
+      {
+        id: 'genre-action',
+        title: 'Action',
+        capability: 'discovery.browse',
+        browse: 'browseGenre',
+        tagId: 'action',
+      },
+      {
+        id: 'genre-horror',
+        title: 'Horror',
+        capability: 'discovery.browse',
+        browse: 'browseGenre',
+        tagId: 'horror',
+      },
+    ]);
+    expect(provider.discoverGenres).toEqual(recipeDiscoverGenres(full));
+
+    await provider.browseTrending!(ctx, { page: 1, limit: 16 });
+    await provider.browseRecent!(ctx, { page: 2, limit: 10 });
+    await provider.browseTopRated!(ctx, { page: 1, limit: 12 });
+    await provider.browseFinished!(ctx, { page: 1, limit: 14 });
+    await provider.browseGenre!(ctx, { tagId: 'action', page: 2, limit: 24 });
+    await provider.browseGenre!(ctx, { genre: 'horror', offset: 20, limit: 20 });
+
+    expect(run.mock.calls.map(([op, params]) => [op, params])).toEqual([
+      ['browseTrending', { page: 1, limit: 16 }],
+      ['browseRecent', { page: 2, limit: 10 }],
+      ['browseTopRated', { page: 1, limit: 12 }],
+      ['browseFinished', { page: 1, limit: 14 }],
+      ['browseGenre', { genre: 'action', page: 2, limit: 24 }],
+      ['browseGenre', { genre: 'horror', offset: 20, limit: 20 }],
+    ]);
+
+    // Refuses content no-match before runtime call for new browse operations too
+    await expect(
+      provider.browseGenre!(
+        {
+          ...ctx,
+          contentSelectionResolution: {
+            selection: { kind: 'only', tags: ['ja'] },
+            source: 'app',
+            languages: [],
+            noMatch: true,
+            available: ['en', 'es'],
+          },
+        },
+        { tagId: 'action', page: 1 },
+      ),
+    ).rejects.toMatchObject({ code: 'provider.content.no_match' });
+    expect(run).toHaveBeenCalledTimes(6);
   });
 });

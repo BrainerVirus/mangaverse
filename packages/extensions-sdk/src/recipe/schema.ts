@@ -10,6 +10,7 @@ import {
 import * as z from 'zod';
 
 import {
+  isRecipeBrowseOperation,
   RECIPE_ALLOWED_HEADERS,
   RECIPE_CONTEXT_HEADERS,
   RECIPE_LIMITS,
@@ -832,6 +833,57 @@ const operationV2Schema = z.discriminatedUnion('response', [
   htmlOperationV2Schema,
 ]);
 
+const GENRE_SECTION_ID_PATTERN = /^genre-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * Checks that a `browseGenre` parameter value is a safe identifier or slug with
+ * no URL delimiters, path traversal, percent-encoding or control characters.
+ */
+export function isSafeRecipeGenreValue(value: string): boolean {
+  if (value.length === 0 || value.length > RECIPE_LIMITS.genreParamLength) return false;
+  if (value.trim() !== value) return false;
+  if (value === '.' || value === '..' || value.includes('..')) return false;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    const char = value[index];
+    if (
+      code <= 0x1f ||
+      code === 0x7f ||
+      char === '/' ||
+      char === '\\' ||
+      char === '?' ||
+      char === '#' ||
+      char === '&' ||
+      char === ';' ||
+      char === '@' ||
+      char === '%' ||
+      char === ':'
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const genreSectionItemSchema = z.strictObject({
+  id: z
+    .string({ error: 'genre id must be a string' })
+    .min(1)
+    .max(64)
+    .refine((value) => GENRE_SECTION_ID_PATTERN.test(value), {
+      error: 'genre id must be a lowercase slug starting with genre- (for example genre-action)',
+    }),
+  title: z.string({ error: 'genre title must be a string' }).min(1).max(80),
+  genre: z
+    .string({ error: 'genre param value must be a string' })
+    .min(1)
+    .max(RECIPE_LIMITS.genreParamLength)
+    .refine(isSafeRecipeGenreValue, {
+      error:
+        'genre value must not contain slashes, backslashes, URL delimiters, percent signs, control characters or dot segments',
+    }),
+});
+
 /**
  * Optional Discover section declarations. Each section explicitly references a
  * declared browse operation of the same kind; a missing capability/section is
@@ -852,7 +904,64 @@ const sectionsSchema = z.strictObject({
       }),
     })
     .optional(),
+  trending: z
+    .strictObject({
+      operation: z.literal('browseTrending', {
+        error: 'trending must reference the browseTrending operation',
+      }),
+    })
+    .optional(),
+  recent: z
+    .strictObject({
+      operation: z.literal('browseRecent', {
+        error: 'recent must reference the browseRecent operation',
+      }),
+    })
+    .optional(),
+  topRated: z
+    .strictObject({
+      operation: z.literal('browseTopRated', {
+        error: 'topRated must reference the browseTopRated operation',
+      }),
+    })
+    .optional(),
+  finished: z
+    .strictObject({
+      operation: z.literal('browseFinished', {
+        error: 'finished must reference the browseFinished operation',
+      }),
+    })
+    .optional(),
+  genres: z
+    .strictObject({
+      operation: z.literal('browseGenre', {
+        error: 'genres must reference the browseGenre operation',
+      }),
+      items: z
+        .array(genreSectionItemSchema, { error: 'genres.items must be an array' })
+        .min(1, { error: 'genres.items must not be empty' })
+        .max(RECIPE_LIMITS.genres, {
+          error: `genres.items may declare at most ${RECIPE_LIMITS.genres} entries`,
+        })
+        .superRefine((items, ctx) => {
+          const seen = new Set<string>();
+          items.forEach((item, index) => {
+            if (seen.has(item.id)) {
+              ctx.addIssue({
+                code: 'custom',
+                message: `duplicate genre id "${item.id}"`,
+                path: [index, 'id'],
+              });
+              return;
+            }
+            seen.add(item.id);
+          });
+        }),
+    })
+    .optional(),
 });
+
+export type RecipeGenreSectionItem = z.output<typeof genreSectionItemSchema>;
 
 export type RecipePagination = z.output<typeof paginationSchema>;
 export type RecipeSections = z.output<typeof sectionsSchema>;
@@ -1022,10 +1131,7 @@ function checkOperation(
   if (explicitSteps === undefined && singleRequest === undefined) {
     addOperationIssue(ctx, operation, 'an operation needs a request or steps', ['request']);
   }
-  if (
-    (operation === 'browseLatest' || operation === 'browsePopular') &&
-    explicitSteps !== undefined
-  ) {
+  if (isRecipeBrowseOperation(operation) && explicitSteps !== undefined) {
     addOperationIssue(
       ctx,
       operation,
@@ -1050,11 +1156,49 @@ function checkOperation(
   const finalStep = steps[steps.length - 1];
   checkPaginationOperation(ctx, operation, op, finalStep?.request.params);
   if (
-    (operation === 'browseLatest' || operation === 'browsePopular') &&
+    isRecipeBrowseOperation(operation) &&
     steps.length > 0 &&
     steps[0]!.request.method !== 'GET'
   ) {
     addOperationIssue(ctx, operation, 'browse operations must use GET', ['request', 'method']);
+  }
+  if (operation === 'browseGenre' && steps.length > 0) {
+    const genreParam = steps[0]!.request.params['genre'];
+    if (genreParam === undefined) {
+      addOperationIssue(ctx, operation, 'browseGenre must declare a string "genre" param', [
+        'request',
+        'params',
+        'genre',
+      ]);
+    } else if (genreParam.type !== 'string') {
+      addOperationIssue(ctx, operation, 'browseGenre "genre" param must be a string', [
+        'request',
+        'params',
+        'genre',
+        'type',
+      ]);
+    } else {
+      if (typeof genreParam.default === 'string' && !isSafeRecipeGenreValue(genreParam.default)) {
+        addOperationIssue(
+          ctx,
+          operation,
+          'browseGenre "genre" default must be a safe genre value',
+          ['request', 'params', 'genre', 'default'],
+        );
+      }
+      if (genreParam.enum !== undefined) {
+        genreParam.enum.forEach((entry, index) => {
+          if (typeof entry === 'string' && !isSafeRecipeGenreValue(entry)) {
+            addOperationIssue(
+              ctx,
+              operation,
+              'browseGenre "genre" enum entries must be safe genre values',
+              ['request', 'params', 'genre', 'enum', index],
+            );
+          }
+        });
+      }
+    }
   }
   if (op.baseUrl !== undefined) {
     if (!URL.canParse(op.baseUrl)) {
@@ -1233,6 +1377,11 @@ const operationsV2Schema = z.strictObject({
   pages: operationV2Schema.optional(),
   browseLatest: operationV2Schema.optional(),
   browsePopular: operationV2Schema.optional(),
+  browseTrending: operationV2Schema.optional(),
+  browseRecent: operationV2Schema.optional(),
+  browseTopRated: operationV2Schema.optional(),
+  browseFinished: operationV2Schema.optional(),
+  browseGenre: operationV2Schema.optional(),
 });
 
 const LANGUAGE_SYNTAX = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
@@ -1423,7 +1572,9 @@ function checkRecipeOperations(
     }
   }
   if (languagePlan && recipe.sections !== undefined) {
-    const sectionOperation = (section: 'latest' | 'popular'): void => {
+    const sectionOperation = (
+      section: 'latest' | 'popular' | 'trending' | 'recent' | 'topRated' | 'finished',
+    ): void => {
       const reference = recipe.sections?.[section]?.operation;
       if (reference === undefined) return;
       if (recipe.operations[reference] === undefined || !declared.has(reference)) {
@@ -1436,6 +1587,50 @@ function checkRecipeOperations(
     };
     sectionOperation('latest');
     sectionOperation('popular');
+    sectionOperation('trending');
+    sectionOperation('recent');
+    sectionOperation('topRated');
+    sectionOperation('finished');
+
+    const genresSection = recipe.sections.genres;
+    if (genresSection !== undefined) {
+      const reference = genresSection.operation;
+      const genreOp = recipe.operations[reference] as RecipeOperationV2 | undefined;
+      if (genreOp === undefined || !declared.has(reference)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `section "genres" references an undeclared operation "${reference}"`,
+          path: ['sections', 'genres', 'operation'],
+        });
+      } else {
+        const genreSpec = genreOp.request?.params['genre'];
+        if (genreSpec !== undefined && genreSpec.type === 'string') {
+          genresSection.items.forEach((item, index) => {
+            if (genreSpec.minLength !== undefined && item.genre.length < genreSpec.minLength) {
+              ctx.addIssue({
+                code: 'custom',
+                message: `genre "${item.id}" value is shorter than browseGenre genre minLength`,
+                path: ['sections', 'genres', 'items', index, 'genre'],
+              });
+            }
+            if (genreSpec.maxLength !== undefined && item.genre.length > genreSpec.maxLength) {
+              ctx.addIssue({
+                code: 'custom',
+                message: `genre "${item.id}" value exceeds browseGenre genre maxLength`,
+                path: ['sections', 'genres', 'items', index, 'genre'],
+              });
+            }
+            if (genreSpec.enum !== undefined && !genreSpec.enum.includes(item.genre)) {
+              ctx.addIssue({
+                code: 'custom',
+                message: `genre "${item.id}" value "${item.genre}" is not in browseGenre genre enum`,
+                path: ['sections', 'genres', 'items', index, 'genre'],
+              });
+            }
+          });
+        }
+      }
+    }
   }
 }
 

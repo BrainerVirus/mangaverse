@@ -78,7 +78,22 @@ describe('provider transport policy', () => {
     expect(
       providerTransportPolicySchema.safeParse({
         operations: {
-          browseTopRated: { method: 'GET', url: 'https://api.example.com/titles' },
+          browseTrending: { method: 'GET', url: 'https://api.example.com/titles?sort=trending' },
+          browseRecent: { method: 'GET', url: 'https://api.example.com/titles?sort=recent' },
+          browseTopRated: { method: 'GET', url: 'https://api.example.com/titles?sort=rating' },
+          browseFinished: { method: 'GET', url: 'https://api.example.com/titles?status=completed' },
+          browseGenre: {
+            method: 'GET',
+            url: 'https://api.example.com/genres/{genre}',
+            params: { genre: { type: 'string', maxLength: 64 } },
+          },
+        },
+      }).success,
+    ).toBe(true);
+    expect(
+      providerTransportPolicySchema.safeParse({
+        operations: {
+          browseUnknown: { method: 'GET', url: 'https://api.example.com/titles' },
         },
       }).success,
     ).toBe(false);

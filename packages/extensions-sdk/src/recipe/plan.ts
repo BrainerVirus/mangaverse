@@ -12,6 +12,7 @@ import { parseBoundedJson } from './json.js';
 import { RECIPE_ERROR_CODES, recipeError } from './errors.js';
 import { matchesRecipePathTemplate, parseRecipeIntentUrl } from './request-url.js';
 import {
+  isSafeRecipeGenreValue,
   recipeOperationSteps,
   type Recipe,
   type RecipeLanguagePlan,
@@ -467,6 +468,112 @@ function validateHeaders(
   return ok(undefined);
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function decodeSegment(segment: string): string {
+  return new URLSearchParams(`v=${segment.replaceAll('+', '%2B')}`).get('v') ?? '';
+}
+
+function extractPlaceholderFromText(
+  templateText: string,
+  actualText: string,
+  placeholderName: string,
+): string | undefined {
+  let pattern = '^';
+  let last = 0;
+  let captureIndex = 0;
+  let targetGroup = -1;
+  for (const match of templateText.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)) {
+    const at = match.index ?? 0;
+    pattern += escapeRegExp(templateText.slice(last, at));
+    captureIndex += 1;
+    if (match[1] === placeholderName) {
+      targetGroup = captureIndex;
+    }
+    pattern += '(.+?)';
+    last = at + match[0].length;
+  }
+  if (targetGroup < 0) return undefined;
+  pattern += escapeRegExp(templateText.slice(last));
+  pattern += '$';
+  const matched = new RegExp(pattern).exec(actualText);
+  return matched?.[targetGroup];
+}
+
+function validateBrowseGenreIntent(
+  operation: RecipeOperationName,
+  template: TemplateInfo,
+  url: URL,
+  params: Readonly<Record<string, RecipeParamSpec>>,
+): AppResult<void> {
+  if (operation !== 'browseGenre') return ok(undefined);
+  const spec = params['genre'];
+  let checked = false;
+
+  if (template.path.includes('{genre}')) {
+    const templateSegments = template.path.split('/');
+    const actualSegments = url.pathname.split('/');
+    for (let index = 0; index < templateSegments.length; index += 1) {
+      const templateSegment = templateSegments[index] ?? '';
+      if (!templateSegment.includes('{genre}')) continue;
+      const actualSegment = actualSegments[index] ?? '';
+      const raw = extractPlaceholderFromText(templateSegment, actualSegment, 'genre');
+      if (raw === undefined) {
+        return denied(operation, 'path', 'The browseGenre path segment does not carry a genre.');
+      }
+      const decoded = decodeSegment(raw);
+      if (!isSafeRecipeGenreValue(decoded)) {
+        return denied(operation, 'path', 'The browseGenre path genre value is not safe.');
+      }
+      const problem = stringParamProblem(spec, decoded);
+      if (problem !== undefined) {
+        return denied(operation, 'path', `The browseGenre genre ${problem}.`);
+      }
+      checked = true;
+    }
+  }
+
+  if (template.query.includes('{genre}')) {
+    for (const part of template.query.split('&')) {
+      if (part.length === 0) continue;
+      const equals = part.indexOf('=');
+      if (equals < 0) continue;
+      const rawName = part.slice(0, equals);
+      const rawValue = part.slice(equals + 1);
+      if (!rawValue.includes('{genre}')) continue;
+      const name = decodeQueryPart(rawName);
+      const values = queryValues(url, name);
+      if (values.length !== 1) {
+        return denied(
+          operation,
+          'query',
+          `The browseGenre query parameter "${name}" must appear exactly once.`,
+        );
+      }
+      const extracted = extractPlaceholderFromText(rawValue, values[0] ?? '', 'genre');
+      if (extracted === undefined || !isSafeRecipeGenreValue(extracted)) {
+        return denied(operation, 'query', 'The browseGenre query genre value is not safe.');
+      }
+      const problem = stringParamProblem(spec, extracted);
+      if (problem !== undefined) {
+        return denied(operation, 'query', `The browseGenre genre ${problem}.`);
+      }
+      checked = true;
+    }
+  }
+
+  if (!checked) {
+    return denied(
+      operation,
+      'path',
+      'The browseGenre template must declare a {genre} placeholder.',
+    );
+  }
+  return ok(undefined);
+}
+
 /**
  * Validates one request intent against the reviewed operation plan. It is
  * independent of what the worker believes it declared: the host rebuilds the
@@ -571,6 +678,9 @@ export function validateRecipeRequestIntent(
       }
     }
   }
+
+  const genreCheck = validateBrowseGenreIntent(operation, template, url, request.params);
+  if (!genreCheck.ok) return genreCheck;
 
   const headers = validateHeaders(operation, request, intent.headers);
   if (!headers.ok) return headers;

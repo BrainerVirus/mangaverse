@@ -3,6 +3,7 @@ import type {
   ContentSelection,
   ContentSelectionResolution,
   MangaTitle,
+  ProviderCapabilityKey,
   ProviderManifest,
   ProviderMangaId,
   ProviderSettingsValues,
@@ -16,8 +17,36 @@ export const PROVIDER_OPERATION_NAMES = [
   'pages',
   'browseLatest',
   'browsePopular',
+  'browseTrending',
+  'browseRecent',
+  'browseTopRated',
+  'browseFinished',
+  'browseGenre',
 ] as const;
 export type ProviderOperationName = (typeof PROVIDER_OPERATION_NAMES)[number];
+
+/** A Discover section or genre tile a provider offers, tied to its declared capability. */
+export interface ProviderSectionDefinition {
+  readonly id: string;
+  readonly title: string;
+  readonly capability: ProviderCapabilityKey;
+  readonly browse:
+    | 'browseLatest'
+    | 'browsePopular'
+    | 'browseTrending'
+    | 'browseRecent'
+    | 'browseTopRated'
+    | 'browseSpanishWebtoons'
+    | 'browseNewSpanishWebtoons'
+    | 'browseFinished'
+    | 'browseGenre';
+  /** Base language the section is curated for; absent means every selection. */
+  readonly requiresLanguage?: string;
+  /** The source's own id or slug for the genre a `browseGenre` section lists. */
+  readonly tagId?: string;
+  /** The source picks each page's length, so a page is never cut to the size asked for. */
+  readonly ownPageSize?: true;
+}
 
 export type ProviderMethodName =
   | 'search'
@@ -193,6 +222,10 @@ export interface ProviderDownloadInfo {
  */
 export interface ProviderContract {
   readonly manifest: ProviderManifest;
+  /** Declared Discover sections this provider offers, when available on the contract. */
+  readonly discoverSections?: readonly ProviderSectionDefinition[];
+  /** Declared Discover genre tiles this provider offers, when available on the contract. */
+  readonly discoverGenres?: readonly ProviderSectionDefinition[];
   readonly search?: (
     ctx: ProviderContext,
     input: ProviderSearchInput,
@@ -236,10 +269,16 @@ export interface ProviderContract {
     ctx: ProviderContext,
     input: { readonly page?: number; readonly limit?: number },
   ) => Promise<ProviderSearchResult>;
-  /** One genre's titles, most followed first; `tagId` is the source's own id for the genre. */
+  /** One genre's titles, most followed first; `tagId` or `genre` is the source's id/slug for the genre. */
   readonly browseGenre?: (
     ctx: ProviderContext,
-    input: { readonly page?: number; readonly limit?: number; readonly tagId?: string },
+    input: {
+      readonly page?: number;
+      readonly limit?: number;
+      readonly offset?: number;
+      readonly tagId?: string;
+      readonly genre?: string;
+    },
   ) => Promise<ProviderSearchResult>;
   readonly getDetails?: (
     ctx: ProviderContext,

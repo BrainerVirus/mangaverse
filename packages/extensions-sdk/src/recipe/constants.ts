@@ -22,12 +22,27 @@ export const RECIPE_ENGINE_VERSION = 2;
 /** Version of the worker message envelope (`recipe/rpc.ts`). Additions stay optional. */
 export const RECIPE_RPC_VERSION = 1;
 
-/** Browse latest/popular operation kinds (S9 revisit, v2-only). */
-export const RECIPE_BROWSE_OPERATIONS = ['browseLatest', 'browsePopular'] as const;
+/** Browse operation kinds (v2-only). */
+export const RECIPE_BROWSE_OPERATIONS = [
+  'browseLatest',
+  'browsePopular',
+  'browseTrending',
+  'browseRecent',
+  'browseTopRated',
+  'browseFinished',
+  'browseGenre',
+] as const;
 export type RecipeBrowseOperationName = (typeof RECIPE_BROWSE_OPERATIONS)[number];
 
 /** Discover section declarations that reference the browse operation kinds. */
-export const RECIPE_SECTIONS = ['latest', 'popular'] as const;
+export const RECIPE_SECTIONS = [
+  'latest',
+  'popular',
+  'trending',
+  'recent',
+  'topRated',
+  'finished',
+] as const;
 export type RecipeSectionName = (typeof RECIPE_SECTIONS)[number];
 
 /** Operations a recipe may declare. */
@@ -40,11 +55,18 @@ export const RECIPE_OPERATIONS = [
 ] as const;
 export type RecipeOperationName = (typeof RECIPE_OPERATIONS)[number];
 
+/** Whether an operation is one of the v2 browse operations. */
+export function isRecipeBrowseOperation(
+  operation: RecipeOperationName,
+): operation is RecipeBrowseOperationName {
+  return (RECIPE_BROWSE_OPERATIONS as readonly string[]).includes(operation);
+}
+
 /** Operations whose result is a search-shaped list (`items`, optional `hasMore`). */
 export function isRecipeSearchShapedOperation(
   operation: RecipeOperationName,
 ): operation is 'search' | RecipeBrowseOperationName {
-  return operation === 'search' || operation === 'browseLatest' || operation === 'browsePopular';
+  return operation === 'search' || isRecipeBrowseOperation(operation);
 }
 
 /**
@@ -235,6 +257,10 @@ export const RECIPE_LIMITS = {
   chapterRows: 2_000,
   /** Longest opaque chapter continuation token. */
   continuationLength: 512,
+  /** Most genre items one recipe's `sections.genres` may declare. */
+  genres: 24,
+  /** Longest genre parameter value accepted by `browseGenre`. */
+  genreParamLength: 128,
   /** Longest input string a bounded v2 transform will inspect. */
   transformInputLength: 16 * 1024,
   /** Longest string a bounded v2 transform may produce. */
@@ -278,6 +304,11 @@ export const RECIPE_MAP_FIELDS: Readonly<
   search: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
   browseLatest: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
   browsePopular: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
+  browseTrending: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
+  browseRecent: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
+  browseTopRated: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
+  browseFinished: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
+  browseGenre: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
   detail: {
     required: ['mangaId', 'title'],
     optional: ['description', 'coverUrl', 'contentRating', 'tags'],

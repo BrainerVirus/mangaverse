@@ -822,3 +822,72 @@ test("the committed policy can be signed over: revision, key and unique revision
   assert.ok(deployedPolicy.bundleKeys.every((key) => ids.includes(key)));
   assert.ok(!deployedPolicy.bundleKeys.includes("mangaverse-slice13-reference"));
 });
+
+test("draftDocument supports extended browse operations and preserves browseGenre enum/maxLength", () => {
+  const extended = {
+    ...RECIPE,
+    capabilities: [
+      ...RECIPE.capabilities,
+      "browseTrending",
+      "browseRecent",
+      "browseTopRated",
+      "browseFinished",
+      "browseGenre",
+    ],
+    sections: {
+      trending: { operation: "browseTrending" },
+      recent: { operation: "browseRecent" },
+      topRated: { operation: "browseTopRated" },
+      finished: { operation: "browseFinished" },
+      genres: {
+        operation: "browseGenre",
+        items: [{ id: "genre-action", title: "Action", genre: "accion" }],
+      },
+    },
+    operations: {
+      ...RECIPE.operations,
+      browseTrending: operation(
+        "https://kumo.example/trending?page={page}",
+        { page: { type: "integer", default: 1 } },
+        { mangaId: { selector: "a", attr: "href" }, title: { selector: "a" } },
+      ),
+      browseRecent: operation(
+        "https://kumo.example/recent?page={page}",
+        { page: { type: "integer", default: 1 } },
+        { mangaId: { selector: "a", attr: "href" }, title: { selector: "a" } },
+      ),
+      browseTopRated: operation(
+        "https://kumo.example/top?page={page}",
+        { page: { type: "integer", default: 1 } },
+        { mangaId: { selector: "a", attr: "href" }, title: { selector: "a" } },
+      ),
+      browseFinished: operation(
+        "https://kumo.example/finished?page={page}",
+        { page: { type: "integer", default: 1 } },
+        { mangaId: { selector: "a", attr: "href" }, title: { selector: "a" } },
+      ),
+      browseGenre: operation(
+        "https://kumo.example/genre/{genre}?page={page}",
+        {
+          genre: { type: "string", required: true, maxLength: 32, enum: ["accion", "romance"] },
+          page: { type: "integer", default: 1 },
+        },
+        { mangaId: { selector: "a", attr: "href" }, title: { selector: "a" } },
+      ),
+    },
+  };
+  const drafted = draftDocument(extended, {
+    imageHosts: ["*.kumo-cdn.example"],
+    imagePaths: ["/{*path}"],
+    redirects: [],
+    referer: false,
+  });
+  assert.ok(drafted.operations.browseTrending);
+  assert.ok(drafted.operations.browseRecent);
+  assert.ok(drafted.operations.browseTopRated);
+  assert.ok(drafted.operations.browseFinished);
+  assert.deepEqual(drafted.operations.browseGenre.request.params, {
+    genre: { type: "string", maxLength: 32, enum: ["accion", "romance"] },
+    page: { type: "integer" },
+  });
+});

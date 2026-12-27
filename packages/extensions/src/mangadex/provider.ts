@@ -17,6 +17,7 @@ import type {
 } from '@app/shared';
 import { contentLanguageMatches, contentSelectionNoMatchError, createAppError } from '@app/shared';
 
+import { MANGADEX_GENRES, MANGADEX_SECTION_DEFINITIONS } from './discover.js';
 import { mangadexWireLanguages } from './language-aliases.js';
 import { MANGADEX_MANIFEST } from './manifest.js';
 import { toChapters, toDetails, toPages, toSearchItem } from './mapping.js';
@@ -371,6 +372,8 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
 
   const provider: ProviderContract = {
     manifest: MANGADEX_MANIFEST,
+    discoverSections: MANGADEX_SECTION_DEFINITIONS,
+    discoverGenres: MANGADEX_GENRES,
     search: (ctx, input) => searchCollection(ctx, input),
     browseLatest: (ctx, input) =>
       browseOrdered(ctx, input.page, 'order[latestUploadedChapter]', input.limit),
@@ -386,8 +389,9 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     browseNewSpanishWebtoons: (ctx, input) => curatedWebtoonBrowse(ctx, input, 'order[createdAt]'),
     browseFinished,
     browseGenre: async (ctx, input) => {
+      const tagId = input.tagId ?? input.genre;
       const params = collectionParams(input, ctx, {
-        requiredTags: input.tagId === undefined ? [] : [input.tagId],
+        requiredTags: tagId === undefined ? [] : [tagId],
       });
       params.set('order[followedCount]', 'desc');
       return requestCollection(ctx, params);

@@ -184,7 +184,7 @@ export function selectSourceFacts(
       verified,
       permissions: descriptor.permissions,
       domains: descriptor.declaredDomains,
-      capabilities: descriptor.operations.map(recipeCapabilityKey),
+      capabilities: [...new Set(descriptor.operations.map(recipeCapabilityKey))],
       contentFlags: descriptor.contentFlags,
       checksum: descriptor.digest,
       publishedAt: listing.publishedAt,

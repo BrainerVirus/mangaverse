@@ -12,7 +12,6 @@ import {
 } from './recipe-test.js';
 import {
   RECIPE_DEFAULT_TIMEOUT_MS,
-  RECIPE_OPERATIONS,
   type Recipe,
   type RecipeOperationName,
 } from './recipe/index.js';
@@ -93,9 +92,18 @@ const rowsOf = (report: RecipeTestOperationReport | undefined): readonly Row[] =
 const texts = (rows: readonly Row[], field: string): string[] =>
   rows.map((row) => text(row, field)).filter((value) => value !== undefined);
 
+const CORE_PARITY_OPERATIONS: readonly RecipeOperationName[] = [
+  'search',
+  'detail',
+  'chapters',
+  'pages',
+  'browseLatest',
+  'browsePopular',
+];
+
 function checkOperations(recipe: Recipe): Verdict {
   const declared = recipe.operations as Readonly<Record<string, unknown>>;
-  const missing = RECIPE_OPERATIONS.filter((name) => declared[name] === undefined);
+  const missing = CORE_PARITY_OPERATIONS.filter((name) => declared[name] === undefined);
   return missing.length === 0
     ? good('Search, latest, popular, details, chapters and pages are all there.')
     : bad(`The recipe has no ${missing.join(', ')}.`);

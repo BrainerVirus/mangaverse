@@ -247,7 +247,16 @@ function planOperations(
   }
   if (only !== undefined && isRecipeSearchShapedOperation(only)) return ok([only]);
 
-  const finders: readonly RecipeOperationName[] = ['search', 'browseLatest', 'browsePopular'];
+  const finders: readonly RecipeOperationName[] = [
+    'search',
+    'browseLatest',
+    'browsePopular',
+    'browseTrending',
+    'browseRecent',
+    'browseTopRated',
+    'browseFinished',
+    'browseGenre',
+  ];
   const finder = finders.find(declared);
   if (finder === undefined) {
     return unsupported('The recipe declares no search or browse operation, so no title is found.');
@@ -602,15 +611,29 @@ export async function runRecipeTest(
     return finish([]);
   }
 
+  const defaultGenreValue = (): string | undefined => {
+    if (recipe.schemaVersion !== 2) return undefined;
+    const sectionGenre = recipe.sections?.genres?.items[0]?.genre;
+    if (sectionGenre !== undefined) return sectionGenre;
+    const genreParam = recipe.operations.browseGenre?.request?.params['genre'];
+    if (typeof genreParam?.default === 'string') return genreParam.default;
+    const firstEnum = genreParam?.enum?.[0];
+    if (typeof firstEnum === 'string') return firstEnum;
+    return options.query;
+  };
+
   let mangaId: string | undefined;
   let chapterId: string | undefined;
   for (const [index, operation] of planned.value.entries()) {
     const finder = isRecipeSearchShapedOperation(operation);
     const query = options.query ?? RECIPE_TEST_DEFAULT_QUERY;
+    const genre = operation === 'browseGenre' ? defaultGenreValue() : undefined;
     const params = finder
       ? operation === 'search' && declaresParam(recipe, operation, 'query')
         ? { query }
-        : {}
+        : operation === 'browseGenre' && genre !== undefined
+          ? { genre }
+          : {}
       : operation === 'pages'
         ? declaresParam(recipe, operation, 'mangaId')
           ? { mangaId, chapterId }
