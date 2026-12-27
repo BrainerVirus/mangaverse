@@ -19,6 +19,14 @@ interface PendingPick {
   readonly from: string;
 }
 
+function subscribeBeforeNavigate(
+  router: ReturnType<typeof useRouter>,
+  listener: () => void,
+): () => void {
+  if (typeof router.subscribe !== 'function') return () => {};
+  return router.subscribe('onBeforeNavigate', listener);
+}
+
 export interface SheetNavigation {
   /** The sheet's `onOpenChange`: reopening before the exit finished cancels the pick. */
   changeOpen: (open: boolean) => void;
@@ -45,15 +53,12 @@ export function useSheetNavigation(
   const navigate = useNavigate();
   const router = useRouter();
   const pendingRef = useRef<PendingPick | null>(null);
-  const fallbackRef = useRef<number | undefined>(undefined);
-  const stopNavigateRef = useRef<(() => void) | undefined>(undefined);
+  const cleanupRef = useRef<(() => void) | undefined>(undefined);
 
   const dropPick = useCallback(() => {
     pendingRef.current = null;
-    window.clearTimeout(fallbackRef.current);
-    fallbackRef.current = undefined;
-    stopNavigateRef.current?.();
-    stopNavigateRef.current = undefined;
+    cleanupRef.current?.();
+    cleanupRef.current = undefined;
   }, []);
 
   // Stable across renders: the trigger unmounting (a route that leaves this shell) drops a pick
@@ -92,11 +97,13 @@ export function useSheetNavigation(
     pendingRef.current = pending;
     // Cancel the held pick the moment another navigation starts, even before a lazy route
     // commits and updates `router.state.location.pathname` (#909).
-    if (typeof router.subscribe === 'function') {
-      stopNavigateRef.current = router.subscribe('onBeforeNavigate', dropPick);
-    }
+    const stopListening = subscribeBeforeNavigate(router, dropPick);
+    const timer = window.setTimeout(() => routePending(pending), SHEET_EXIT_FALLBACK_MS);
+    cleanupRef.current = () => {
+      window.clearTimeout(timer);
+      stopListening();
+    };
     setOpen(false);
-    fallbackRef.current = window.setTimeout(() => routePending(pending), SHEET_EXIT_FALLBACK_MS);
   };
 
   const changeOpen = (open: boolean) => {
