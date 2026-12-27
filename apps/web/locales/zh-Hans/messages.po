@@ -11155,6 +11155,11 @@ msgstr "本地保存失败"
 
 #. js-lingui-explicit-id
 #: app/components/UpdatePrompt.tsx
+msgid "notices.update.applying"
+msgstr "正在更新…"
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx
 msgid "notices.update.body"
 msgstr "在更新之前，阅读器会停留在此章节。"
 
@@ -15674,6 +15679,11 @@ msgstr "非 MangaVerse 提供"
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.plaque.local"
 msgstr "你的 · 未签名"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.platform.webAndDesktop"
+msgstr "网页版和桌面版"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts

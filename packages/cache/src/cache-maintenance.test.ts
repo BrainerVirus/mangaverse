@@ -14,6 +14,12 @@ import {
 } from './cache-maintenance.js';
 import { getCoverCacheUsage, storeCoverInCache } from './cover-cache-store.js';
 import {
+  coverMemoryKey,
+  hasCachedCoverMemoryUrl,
+  releaseCoverMemoryEntry,
+  retainCoverMemoryUrl,
+} from './cover-memory-cache.js';
+import {
   buildCoverBlobKey,
   buildCoverCacheEntryId,
   buildPageBlobKey,
@@ -39,11 +45,14 @@ function createAdapter(
 ): {
   adapter: PlatformAdapter;
   blobs: Map<string, ArrayBuffer>;
+  revoked: string[];
 } {
   const blobs = new Map<string, ArrayBuffer>();
+  const revoked: string[] = [];
 
   return {
     blobs,
+    revoked,
     adapter: {
       blobStorage: {
         put: async (key: string, data: ArrayBuffer) => {
@@ -61,7 +70,10 @@ function createAdapter(
         },
         listKeys: overrides.listKeys ?? (async () => ok([...blobs.keys()])),
         createObjectUrl: async () => ok('blob:mock'),
-        revokeObjectUrl: async () => ok(undefined),
+        revokeObjectUrl: async (url: string) => {
+          revoked.push(url);
+          return ok(undefined);
+        },
       },
     } as unknown as PlatformAdapter,
   };
@@ -914,6 +926,75 @@ describe('cache maintenance ordering, guards and scheduling resilience', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('Given hot covers in memory, When evictCacheToLimit evicts covers, Then unreferenced ones revoke immediately, non-evicted ones stay cached, and mounted ones defer revocation until unmount', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter, revoked } = createAdapter();
+
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    await seedCover(db, adapter, 'cover-unreferenced');
+    vi.setSystemTime(new Date('2026-01-01T00:00:01.000Z'));
+    await seedCover(db, adapter, 'cover-mounted');
+    vi.setSystemTime(new Date('2026-01-01T00:00:02.000Z'));
+    await seedCover(db, adapter, 'cover-kept');
+
+    const unrefKey = coverMemoryKey(
+      'mangadex',
+      'cover-unreferenced',
+      'https://example.com/cover-unreferenced.jpg',
+    );
+    const mountedKey = coverMemoryKey(
+      'mangadex',
+      'cover-mounted',
+      'https://example.com/cover-mounted.jpg',
+    );
+    const keptKey = coverMemoryKey('mangadex', 'cover-kept', 'https://example.com/cover-kept.jpg');
+
+    const unrefEntry = retainCoverMemoryUrl(adapter, unrefKey, 'blob:unreferenced');
+    releaseCoverMemoryEntry(adapter, unrefKey, unrefEntry);
+    const mountedEntry = retainCoverMemoryUrl(adapter, mountedKey, 'blob:mounted');
+    const keptEntry = retainCoverMemoryUrl(adapter, keptKey, 'blob:kept');
+    releaseCoverMemoryEntry(adapter, keptKey, keptEntry);
+
+    const eviction = await evictCacheToLimit(db, adapter, { limitBytes: 100 });
+    expect(eviction.evictedCount).toBe(2);
+
+    // Unreferenced evicted cover is detached & revoked immediately.
+    expect(revoked).toEqual(['blob:unreferenced']);
+    expect(
+      hasCachedCoverMemoryUrl(
+        adapter,
+        'mangadex',
+        'cover-unreferenced',
+        'https://example.com/cover-unreferenced.jpg',
+      ),
+    ).toBe(false);
+
+    // Non-evicted cover stays hot in memory.
+    expect(
+      hasCachedCoverMemoryUrl(
+        adapter,
+        'mangadex',
+        'cover-kept',
+        'https://example.com/cover-kept.jpg',
+      ),
+    ).toBe(true);
+
+    // Mounted evicted cover is detached from memory cache, but defers revocation until unmount.
+    expect(
+      hasCachedCoverMemoryUrl(
+        adapter,
+        'mangadex',
+        'cover-mounted',
+        'https://example.com/cover-mounted.jpg',
+      ),
+    ).toBe(false);
+    expect(mountedEntry.detached).toBe(true);
+    expect(revoked).not.toContain('blob:mounted');
+
+    releaseCoverMemoryEntry(adapter, mountedKey, mountedEntry);
+    expect(revoked).toEqual(['blob:unreferenced', 'blob:mounted']);
   });
 });
 

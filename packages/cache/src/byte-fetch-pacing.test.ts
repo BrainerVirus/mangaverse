@@ -88,10 +88,10 @@ describe('shared cover/page byte pacing', () => {
       pages: [{ pageIndex: 0, remoteUrl: PAGE_URL }],
     });
     await vi.advanceTimersByTimeAsync(0);
-    // Same host: the page request waits behind the cover's 60ms spacing slot.
+    // Same host: the page request waits behind the cover's 25ms spacing slot.
     expect(fetchBytes).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(59);
+    await vi.advanceTimersByTimeAsync(24);
     expect(fetchBytes).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(fetchBytes).toHaveBeenCalledTimes(2);

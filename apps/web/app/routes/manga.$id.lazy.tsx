@@ -79,6 +79,12 @@ import {
   retryMangaDetailRefresh,
 } from '../queries/manga-detail-refresh.js';
 import {
+  retryTransient,
+  transientRecoveryInterval,
+  transientRecoveryOnResume,
+  transientRetryDelay,
+} from '../queries/transient-retry.js';
+import {
   anyActionPending,
   canHydrateChapters,
   canLoadRelated,
@@ -422,8 +428,9 @@ function useTitleChapters({
   const hasSelectedChapters =
     savedInSelection > 0 && !(titleSelection?.kind === 'all' && allRequestedFor === allScope);
 
+  const chapterHydrationKey = chapterHydrationQueryKey(mangaId, activeMapping, selectionScopeKey);
   const chapterHydrationQuery = useQuery({
-    queryKey: chapterHydrationQueryKey(mangaId, activeMapping, selectionScopeKey),
+    queryKey: chapterHydrationKey,
     queryFn: async ({ signal }) => {
       const written = await hydrateProviderChaptersForMapping(db!, mangaId, activeMapping!, signal);
       // The badge, not only the detail list, changed with the hydrated rows.
@@ -436,7 +443,11 @@ function useTitleChapters({
       // The source is asked with the saved choice, so the save lands first.
       !isSaving &&
       !isDetailRefreshing,
-    retry: false,
+    retry: retryTransient,
+    retryDelay: transientRetryDelay,
+    refetchInterval: transientRecoveryInterval,
+    refetchOnReconnect: transientRecoveryOnResume,
+    refetchOnWindowFocus: transientRecoveryOnResume,
     staleTime: Infinity,
     gcTime: 0,
   });
@@ -446,7 +457,16 @@ function useTitleChapters({
     canFetchLanguages &&
     !hasSelectedChapters &&
     (isSaving || isDetailRefreshing);
-  const isLanguageLoading = chapterHydrationQuery.isFetching || loadsLanguage;
+  // Keep silent background recovery refetches calm while errored; manual Retry resets the query.
+  const isLanguageLoading =
+    (!chapterHydrationQuery.isError && chapterHydrationQuery.isFetching) || loadsLanguage;
+  const retryChapters = () => {
+    if (chapterHydrationQuery.isError) {
+      void queryClient.resetQueries({ queryKey: chapterHydrationKey, exact: true });
+      return;
+    }
+    void chapterHydrationQuery.refetch();
+  };
   const languageChoice = languageChoiceFor({
     selection: selection?.selection,
     settings: settingsSelection?.selection,
@@ -464,6 +484,7 @@ function useTitleChapters({
     chapterHydrationQuery,
     chapterWindowProp: windowPropsWith(chapters, languageChoice),
     isLanguageLoading,
+    retryChapters,
     settingsScopeKey,
   };
 }
@@ -505,10 +526,15 @@ function useMangaDetailRouteElement() {
   const data = localDetailQuery.data;
   const hasLocalDetail = data !== undefined && data !== null;
   useTitleScore(db, data, ready && !detailRefreshQuery.isFetching);
+  // Stay on the calm detail skeleton during initial fetch and silent transient retries; once
+  // recovery exhausts, keep the calm status surface steady while background recovery checks run.
   const awaitingFirstDetail =
-    ready && canRefreshMangaDetail(mangaId) && !hasLocalDetail && detailRefreshQuery.isFetching;
-  const detailFailed =
-    !hasLocalDetail && detailRefreshQuery.isError && !detailRefreshQuery.isFetching;
+    ready &&
+    canRefreshMangaDetail(mangaId) &&
+    !hasLocalDetail &&
+    !detailRefreshQuery.isError &&
+    detailRefreshQuery.isFetching;
+  const detailFailed = !hasLocalDetail && detailRefreshQuery.isError;
   const providerRequestFailed = t({
     id: 'detail.providerRequestFailed',
     message: 'The shop request failed.',
@@ -597,17 +623,22 @@ function useMangaDetailRouteElement() {
   const activeProvider = providerInfoQuery.data?.find(
     (provider) => provider.id === activeMapping?.providerId,
   );
-  const { chapterHydrationQuery, chapterWindowProp, isLanguageLoading, settingsScopeKey } =
-    useTitleChapters({
-      db,
-      ready,
-      mangaId,
-      data: normalizedData,
-      activeMapping,
-      activeProvider,
-      providerInfo: providerInfoQuery.data,
-      isDetailRefreshing: detailRefreshQuery.isFetching,
-    });
+  const {
+    chapterHydrationQuery,
+    chapterWindowProp,
+    isLanguageLoading,
+    retryChapters,
+    settingsScopeKey,
+  } = useTitleChapters({
+    db,
+    ready,
+    mangaId,
+    data: normalizedData,
+    activeMapping,
+    activeProvider,
+    providerInfo: providerInfoQuery.data,
+    isDetailRefreshing: detailRefreshQuery.isFetching,
+  });
 
   const recommendationsQuery = useQuery({
     queryKey: relatedQueryKey(mangaId, 'recommendations', activeMapping, settingsScopeKey),
@@ -780,7 +811,7 @@ function useMangaDetailRouteElement() {
         isChaptersLoading={isLanguageLoading}
         chapterWindow={chapterWindowProp}
         {...(chaptersError === undefined ? {} : { chaptersError })}
-        onRetryChapters={() => void chapterHydrationQuery.refetch()}
+        onRetryChapters={retryChapters}
         onSetChapterRead={(chapterId, read) =>
           chapterMutation.mutateAsync({ type: 'set', chapterId, read })
         }

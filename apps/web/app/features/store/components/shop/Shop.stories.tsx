@@ -102,20 +102,20 @@ function state(source: StoreSource, name: string): Story {
 
 export const Available: Story = state(
   SHOP_STATES.available,
-  'Librería Tinta, Manga, Spanish, English, Not installed',
+  'Librería Tinta, Manga, Spanish, English, Not installed, Web & Desktop',
 );
 export const Installed: Story = state(
   SHOP_STATES.installed,
-  'Kumo Scans, Manhwa, Spanish, Installed',
+  'Kumo Scans, Manhwa, Spanish, Installed, Web & Desktop',
 );
 export const Update: Story = state(
   SHOP_STATES.update,
-  'Hoshi Reader, Manga, English, Update 1.4.0 ready',
+  'Hoshi Reader, Manga, English, Update 1.4.0 ready, Web & Desktop',
 );
 /** The seal on the parcel: the update asks for something new. */
 export const UpdateToReview: Story = state(
   SHOP_STATES.updateToReview,
-  'Hoshi Reader, Manga, English, Update 1.4.0 to review',
+  'Hoshi Reader, Manga, English, Update 1.4.0 to review, Web & Desktop',
 );
 export const NotResponding: Story = state(
   SHOP_STATES.notResponding,
@@ -139,11 +139,11 @@ export const NeedsAppUpdate: Story = state(
 );
 export const Adult: Story = state(
   SHOP_STATES.adult,
-  'Medianoche, Manhwa, Spanish, English, Adults only, Not installed',
+  'Medianoche, Manhwa, Spanish, English, Adults only, Not installed, Web & Desktop',
 );
 export const Draft: Story = state(
   SHOP_STATES.draft,
-  'Papel Vivo, Manga, Spanish, English, Draft, Not installed',
+  'Papel Vivo, Manga, Spanish, English, Draft, Not installed, Web & Desktop',
 );
 export const LocalRecipe: Story = state(
   SHOP_STATES.local,
@@ -151,7 +151,7 @@ export const LocalRecipe: Story = state(
 );
 export const MangaDex: Story = state(
   SHOP_STATES.bundled,
-  'MangaDex, Manga, 7 languages, Comes with the app, Installed',
+  'MangaDex, Manga, 7 languages, Comes with the app, Installed, Web & Desktop',
 );
 
 async function playAllStates({ canvasElement }: { readonly canvasElement: HTMLElement }) {

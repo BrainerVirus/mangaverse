@@ -11155,6 +11155,11 @@ msgstr "Il salvataggio locale non è riuscito"
 
 #. js-lingui-explicit-id
 #: app/components/UpdatePrompt.tsx
+msgid "notices.update.applying"
+msgstr "Aggiornamento…"
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx
 msgid "notices.update.body"
 msgstr "Il lettore rimane su questo capitolo finché non lo aggiorni."
 
@@ -15674,6 +15679,11 @@ msgstr "Non è di MangaVerse"
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.plaque.local"
 msgstr "Tua · non firmata"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.platform.webAndDesktop"
+msgstr "Web e desktop"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts

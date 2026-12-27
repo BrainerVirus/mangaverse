@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
-import { getDefaultProviderId, isImageFormatFailureCode, useCoverObjectUrl } from '@app/cache';
+import {
+  getDefaultProviderId,
+  hasCachedCoverMemoryUrl,
+  isImageFormatFailureCode,
+  useCoverCacheContext,
+  useCoverObjectUrl,
+} from '@app/cache';
 import { Alert, AlertDescription, cn, StateFrame } from '@app/design-system';
 import { getMangaCoverUrl, type MangaId, type MangaIdentity, type ProviderId } from '@app/shared';
 import { useLingui } from '@lingui/react/macro';
@@ -17,6 +23,12 @@ export interface CachedCoverImageProps {
   readonly className?: string;
   /** The URL is a user custom cover: main stores it without the provider allowlist. */
   readonly userProvided?: boolean;
+  /**
+   * How an unsupported or refused cover image format renders: `'alert'` (default) shows
+   * the typed format notice; `'initial'` keeps the calm cover-initial placeholder so a
+   * failed detail hero cover never shows a red alert box behind the title.
+   */
+  readonly formatFailureFallback?: 'alert' | 'initial';
 }
 
 /** Cards this close to the viewport start fetching; further ones wait. */
@@ -27,14 +39,15 @@ const COVER_VIEWPORT_ROOT_MARGIN = '200px';
  * defers painting, so without this a cold Discover rail fetches every offscreen
  * cover on mount. Without IntersectionObserver (SSR/jsdom) the card stays eager.
  */
-function useCoverInViewport(): {
+function useCoverInViewport(eager: boolean): {
   readonly containerRef: (node: HTMLElement | null) => void;
   readonly visible: boolean;
 } {
   const [visible, reveal] = useReducer(
     (_current: boolean, intersecting: boolean) => intersecting,
-    typeof IntersectionObserver === 'undefined',
+    eager || typeof IntersectionObserver === 'undefined',
   );
+  const effectiveVisible = visible || eager;
   const nodeRef = useRef<HTMLElement | null>(null);
   const containerRef = useCallback((node: HTMLElement | null) => {
     nodeRef.current = node;
@@ -42,7 +55,7 @@ function useCoverInViewport(): {
 
   // react-doctor-disable-next-line team-conventions/no-use-effect -- external boundary: an IntersectionObserver gates the cover byte fetch until the card is near the viewport
   useEffect(() => {
-    if (visible) return;
+    if (effectiveVisible) return;
     const node = nodeRef.current;
     if (node === null || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
@@ -55,9 +68,9 @@ function useCoverInViewport(): {
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [visible]);
+  }, [effectiveVisible]);
 
-  return { containerRef, visible };
+  return { containerRef, visible: effectiveVisible };
 }
 
 type CoverFailure = ReturnType<typeof useCoverObjectUrl>['failure'];
@@ -97,6 +110,34 @@ function CoverFormatFailure({
   );
 }
 
+type CoverRenderMode =
+  | { readonly kind: 'initial'; readonly recoveredSrc?: string }
+  | { readonly kind: 'format-failure'; readonly failure: NonNullable<CoverFailure> }
+  | { readonly kind: 'placeholder' }
+  | { readonly kind: 'image'; readonly src: string };
+
+function resolveCoverRenderMode(input: {
+  readonly cacheReady: boolean;
+  readonly failed: boolean;
+  readonly recovered: boolean;
+  readonly src: string | undefined;
+  readonly formatFailure: CoverFailure | undefined;
+}): CoverRenderMode {
+  const showInitial = input.failed && input.formatFailure === undefined;
+  if (input.cacheReady && showInitial) {
+    return { kind: 'initial' };
+  }
+  if (input.cacheReady && input.recovered && input.src !== undefined) {
+    return { kind: 'initial', recoveredSrc: input.src };
+  }
+  if (!input.cacheReady || input.failed || input.src === undefined) {
+    return input.formatFailure !== undefined
+      ? { kind: 'format-failure', failure: input.formatFailure }
+      : { kind: 'placeholder' };
+  }
+  return { kind: 'image', src: input.src };
+}
+
 export function CachedCoverImage({
   providerId,
   mangaId,
@@ -105,9 +146,14 @@ export function CachedCoverImage({
   decorative = false,
   className,
   userProvided = false,
+  formatFailureFallback = 'alert',
 }: CachedCoverImageProps) {
   const name = decorative ? '' : alt;
-  const { containerRef, visible } = useCoverInViewport();
+  const cacheContext = useCoverCacheContext();
+  const hotInMemory =
+    cacheContext !== null &&
+    hasCachedCoverMemoryUrl(cacheContext.adapter, providerId, mangaId, remoteUrl);
+  const { containerRef, visible } = useCoverInViewport(hotInMemory);
   const { src, arrived, recovered, failed, failure, cacheReady } = useCoverObjectUrl({
     providerId,
     mangaId,
@@ -115,19 +161,23 @@ export function CachedCoverImage({
     userProvided,
     enabled: visible,
   });
-  const formatFailure = formatFailureOf(failure);
+  const formatFailure = formatFailureFallback === 'initial' ? undefined : formatFailureOf(failure);
   // The placeholder is static: a pulse cut off mid-cycle when the cover resolves reads as an
   // opacity dip, and it would keep looping under reduced motion. An arriving image fades in over
   // the slot's own muted ground, so placeholder -> image never shows a bare frame. An unsupported
   // or mislabeled cover bytes refusal is surfaced as the typed format state instead. Any other
   // failure shows the title's initial, and a cover that comes back fades in over that same card.
-  const showInitial = failed && formatFailure === undefined;
-  if (cacheReady && (showInitial || (recovered && src !== undefined))) {
+  const mode = resolveCoverRenderMode({ cacheReady, failed, recovered, src, formatFailure });
+  if (mode.kind === 'initial') {
     return (
-      <CoverInitial title={alt} labelled={showInitial && !decorative} className={className}>
-        {showInitial ? null : (
+      <CoverInitial
+        title={alt}
+        labelled={mode.recoveredSrc === undefined && !decorative}
+        className={className}
+      >
+        {mode.recoveredSrc === undefined ? null : (
           <img
-            src={src}
+            src={mode.recoveredSrc}
             alt={name}
             className="cover-recovered motion-safe:image-arrive"
             decoding="async"
@@ -137,24 +187,24 @@ export function CachedCoverImage({
       </CoverInitial>
     );
   }
-  if (!cacheReady || failed || src === undefined) {
-    if (formatFailure !== undefined) {
-      return (
-        <CoverFormatFailure
-          containerRef={containerRef}
-          name={name}
-          failure={formatFailure}
-          className={className}
-        />
-      );
-    }
+  if (mode.kind === 'format-failure') {
+    return (
+      <CoverFormatFailure
+        containerRef={containerRef}
+        name={name}
+        failure={mode.failure}
+        className={className}
+      />
+    );
+  }
+  if (mode.kind === 'placeholder') {
     return <div ref={containerRef} className={cn('bg-muted', className)} aria-hidden />;
   }
 
   return (
     <img
       ref={containerRef}
-      src={src}
+      src={mode.src}
       alt={name}
       className={cn('bg-muted', arrived && 'motion-safe:image-arrive', className)}
       loading="lazy"

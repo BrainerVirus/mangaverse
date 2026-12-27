@@ -6,9 +6,8 @@ import type { AppError, AppResult } from '@app/shared';
  * so one cold screen or an open chapter cannot burst a host faster than the
  * provider tolerates:
  *
- * - at most `maxConcurrentPerHost` requests in flight per host (default 4, the web
- *   gateway's reviewed baseline for one upstream host)
- * - starts spaced at least `minSpacingMs` apart per host (default 60ms)
+ * - at most `maxConcurrentPerHost` requests in flight per host (default 6)
+ * - starts spaced at least `minSpacingMs` apart per host (default 25ms)
  * - short transient rate-limit parks (`<= 10s`) pause the host queue and resume
  *   automatically once the horizon passes
  * - a longer park (default 60s) fails queued and arriving calls fast until the horizon
@@ -29,8 +28,8 @@ export interface ByteFetchSchedulerOptions {
 }
 
 export const DEFAULT_BYTE_FETCH_SCHEDULER_OPTIONS: ByteFetchSchedulerOptions = {
-  maxConcurrentPerHost: 4,
-  minSpacingMs: 60,
+  maxConcurrentPerHost: 6,
+  minSpacingMs: 25,
   defaultParkMs: 60_000,
 };
 

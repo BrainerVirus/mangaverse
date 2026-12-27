@@ -71,6 +71,8 @@ export interface StoreSource {
   readonly description: string | null;
   readonly releaseNotes: string | null;
   readonly palette: NonNullable<CatalogSource['palette']> | null;
+  /** Platforms the current release runs on; `null` when unknown (local or external recipes). */
+  readonly platforms: readonly CatalogSource['platforms'][number][] | null;
 }
 
 export interface StoreInput {
@@ -105,6 +107,13 @@ function isCurrentReleaseOnWeb(listing: VerifiedCatalogSource): boolean {
     listing.platforms.includes('web') &&
     listing.webReleases.some((release) => release.recipeDigest === listing.descriptor.digest)
   );
+}
+
+/** Platforms where the currently listed release actually runs. */
+function resolvedPlatforms(listing: VerifiedCatalogSource): CatalogSource['platforms'] {
+  if (isCurrentReleaseOnWeb(listing)) return listing.platforms;
+  const filtered = listing.platforms.filter((platform) => platform !== 'web');
+  return filtered.length > 0 ? filtered : ['desktop'];
 }
 
 function pausedState(
@@ -228,6 +237,12 @@ function fromInstall(
     lifecycle.officialKey &&
     lifecycle.decision !== 'held' &&
     !lifecycle.heldByDefault;
+  const platforms: CatalogSource['platforms'] | null =
+    listing !== undefined
+      ? resolvedPlatforms(listing)
+      : origin === 'bundled' || (origin === 'catalog' && lifecycle?.webGateway !== undefined)
+        ? ['desktop', 'web']
+        : null;
   return {
     ...describe(listing, input.locale),
     id,
@@ -242,6 +257,7 @@ function fromInstall(
     installedVersion: entry.installedVersion,
     state: installedState(entry, listing, origin, input),
     notRespondingSince: isSourceBroken(status) ? (status?.firstFailureAt ?? null) : null,
+    platforms,
   };
 }
 
@@ -260,6 +276,7 @@ function fromListing(listing: VerifiedCatalogSource, input: StoreInput): StoreSo
     installedVersion: null,
     state: listedState(listing, input),
     notRespondingSince: null,
+    platforms: resolvedPlatforms(listing),
   };
 }
 
@@ -286,6 +303,7 @@ function fromBundled(
     installedVersion: null,
     state: { kind: 'available' },
     notRespondingSince: null,
+    platforms: ['desktop', 'web'],
   };
 }
 

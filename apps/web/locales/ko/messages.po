@@ -11155,6 +11155,11 @@ msgstr "로컬 저장 실패"
 
 #. js-lingui-explicit-id
 #: app/components/UpdatePrompt.tsx
+msgid "notices.update.applying"
+msgstr "업데이트 중…"
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx
 msgid "notices.update.body"
 msgstr "업데이트할 때까지 리더는 이 챕터에 머무릅니다."
 
@@ -15674,6 +15679,11 @@ msgstr "MangaVerse 제공 아님"
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.plaque.local"
 msgstr "내 소스 · 서명 없음"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.platform.webAndDesktop"
+msgstr "웹과 데스크톱"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts

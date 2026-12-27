@@ -169,6 +169,44 @@ describe('CachedCoverImage', () => {
     act(() => root.unmount());
   });
 
+  it('Given formatFailureFallback="initial" on a refused cover, Then it renders the calm cover initial without a destructive alert', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const { db, adapter, fetchBytes } = await createImageCacheFixture();
+    fetchBytes.mockResolvedValue(
+      ok({
+        data: new Uint8Array([0xff, 0x0a, 0x00, 0x01]).buffer,
+        mimeType: 'image/jpeg',
+      }),
+    );
+
+    await act(async () => {
+      root.render(
+        <LocaleScope>
+          <CoverCacheProvider db={db} adapter={adapter}>
+            <CachedCoverImage
+              providerId="p"
+              mangaId="m"
+              remoteUrl="https://uploads.mangadex.org/covers/jxl-as-jpg.jpg"
+              alt="Solo Leveling"
+              formatFailureFallback="initial"
+            />
+          </CoverCacheProvider>
+        </LocaleScope>,
+      );
+    });
+    await flush();
+
+    expect(container.querySelector('[data-cover-failure]')).toBeNull();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    const initial = container.querySelector('[data-cover-initial]');
+    expect(initial?.textContent).toBe('S');
+    expect(initial?.getAttribute('aria-label')).toBe('Solo Leveling');
+    expect(container.querySelector('img')).toBeNull();
+    act(() => root.unmount());
+  });
+
   it('Given a card whose cover format is refused, Then the notice gives the reason without the title', async () => {
     vi.stubGlobal('IntersectionObserver', undefined);
     const container = document.createElement('div');
@@ -291,6 +329,31 @@ describe('CachedCoverImage', () => {
     expect(image?.getAttribute('src')).toBe('blob:cover');
     expect(image?.getAttribute('loading')).toBe('lazy');
     act(() => root.unmount());
+
+    // Remounting a cover that is already hot in memory paints on Frame 1 without
+    // allocating an IntersectionObserver or flashing a placeholder.
+    observers.instances = [];
+    const secondContainer = document.createElement('div');
+    const secondRoot = createRoot(secondContainer);
+    act(() => {
+      secondRoot.render(
+        <LocaleScope>
+          <CoverCacheProvider db={db} adapter={adapter}>
+            <CachedCoverImage
+              providerId="p"
+              mangaId="m"
+              remoteUrl="https://uploads.mangadex.org/covers/offscreen.jpg"
+              alt="Manga"
+              className="w-16 h-24"
+            />
+          </CoverCacheProvider>
+        </LocaleScope>,
+      );
+    });
+    expect(observers.instances).toHaveLength(0);
+    expect(secondContainer.querySelector('img')?.getAttribute('src')).toBe('blob:cover');
+    expect(fetchBytes).toHaveBeenCalledTimes(1);
+    act(() => secondRoot.unmount());
   });
 
   it('Given an offscreen card that unmounts before intersecting, Then the observer disconnects and nothing is fetched', async () => {

@@ -1,5 +1,6 @@
 import { msg } from '@lingui/core/macro';
 import {
+  clearCoverMemoryCache,
   deleteBlobKeys,
   reclaimOrphanBlobs,
   CACHE_RETENTION_DOWNLOAD,
@@ -53,6 +54,7 @@ export async function clearStorageData(input: {
     // Reclaim blobs an earlier eviction detached from its row; row accounting
     // cannot see them, so clearing cache is the last place that can free them.
     const orphans = await reclaimOrphanBlobs(db, adapter);
+    clearCoverMemoryCache(adapter);
 
     return {
       target,

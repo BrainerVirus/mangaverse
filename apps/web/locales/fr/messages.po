@@ -11155,6 +11155,11 @@ msgstr "L’enregistrement local a échoué"
 
 #. js-lingui-explicit-id
 #: app/components/UpdatePrompt.tsx
+msgid "notices.update.applying"
+msgstr "Mise à jour…"
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx
 msgid "notices.update.body"
 msgstr "Le lecteur reste sur ce chapitre jusqu’à ce que vous mettiez à jour."
 
@@ -15674,6 +15679,11 @@ msgstr "Hors MangaVerse"
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.plaque.local"
 msgstr "À vous · non signée"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.platform.webAndDesktop"
+msgstr "Web et ordinateur"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts

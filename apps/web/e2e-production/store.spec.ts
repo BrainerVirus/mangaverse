@@ -386,15 +386,18 @@ test('Given the nightly store, a reader finds, installs and updates a source', a
     await expect(details(page)).toBeHidden();
   });
 
-  await test.step('an update that asks for nothing new is one tap', async () => {
+  await test.step('an update that asks for nothing new applies automatically', async () => {
     await fixture.publish({
       version: '1.2.0',
       domains: ['kumo.example.org', 'images.example.org'],
     });
+    const bundleFetched = page.waitForResponse(
+      (res) => res.url().endsWith('/kumo-1.2.0.json') && res.status() === 200,
+    );
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    await expect(row(page, 'Kumo Scans')).toHaveAccessibleName(/Update/, { timeout: 20_000 });
+    await bundleFetched;
     await openRow(page, 'Kumo Scans');
-    await action(page, 'Update Kumo Scans').click();
+    await expect(details(page)).toContainText('v1.2.0', { timeout: 20_000 });
     await expect(action(page, 'Explore Kumo Scans')).toBeVisible({ timeout: 20_000 });
     await expect(review(page)).toBeHidden();
     await page.keyboard.press('Escape');
@@ -406,6 +409,7 @@ test('Given the nightly store, a reader finds, installs and updates a source', a
     await details(page).getByRole('button', { name: 'Settings' }).click();
     await expect(page).toHaveURL(/\/extensions\/kumo/);
     await expect(page.getByRole('heading', { name: 'Kumo Scans' }).first()).toBeVisible();
+    await expect(page.getByText('v1.2.0 · kumo')).toBeVisible({ timeout: 20_000 });
     await page.goBack();
     await expect(details(page)).toBeVisible();
     await page.keyboard.press('Escape');

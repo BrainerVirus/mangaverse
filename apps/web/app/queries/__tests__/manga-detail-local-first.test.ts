@@ -28,6 +28,12 @@ import {
   refreshMangaDetailForRoute,
   retryMangaDetailRefresh,
 } from '../manga-detail-refresh.js';
+import {
+  retryTransient,
+  transientRecoveryInterval,
+  transientRecoveryOnResume,
+  transientRetryDelay,
+} from '../transient-retry.js';
 
 const MANGA_ID = toMangaId('dev-md-11111111-1111-4111-8111-111111111111');
 const PROVIDER_MANGA_ID = '11111111-1111-4111-8111-111111111111';
@@ -209,22 +215,53 @@ describe('manga detail local-first split', () => {
     await expect(refreshMangaDetailForRoute(db, queryClient, MANGA_ID)).resolves.toBe(true);
   });
 
+  it('Given a transient source failure on first open, Then the refresh retries silently in the background before surfacing an error', async () => {
+    const { db: emptyDb } = await createSqlJsHarness();
+    const queryClient = new QueryClient();
+    const options = mangaDetailRefreshQueryOptions(emptyDb, queryClient, MANGA_ID);
+    expect(options.retry).toBe(retryTransient);
+    expect(options.retryDelay).toBe(transientRetryDelay);
+    expect(options.refetchInterval).toBe(transientRecoveryInterval);
+    expect(options.refetchOnReconnect).toBe(transientRecoveryOnResume);
+    expect(options.refetchOnWindowFocus).toBe(transientRecoveryOnResume);
+
+    mocks.fetchProviderMangaDetail
+      .mockRejectedValueOnce(sourceUnavailable())
+      .mockResolvedValueOnce(refreshedDetail());
+    const observer = new QueryObserver(queryClient, { ...options, retryDelay: 0 });
+    const errors: boolean[] = [];
+    const unsubscribe = observer.subscribe((state) => {
+      errors.push(state.isError);
+    });
+
+    await vi.waitFor(() => expect(observer.getCurrentResult().isSuccess).toBe(true));
+
+    expect(mocks.fetchProviderMangaDetail).toHaveBeenCalledTimes(2);
+    expect(errors).not.toContain(true);
+    expect(await readMangaRefreshQueue(emptyDb)).toEqual([]);
+    unsubscribe();
+  });
+
   it('Given a failed source in backoff, When Retry runs, Then the provider is called now and the title loads', async () => {
     const { db: emptyDb } = await createSqlJsHarness();
     const queryClient = new QueryClient();
-    mocks.fetchProviderMangaDetail.mockRejectedValueOnce(sourceUnavailable());
-    // The page's observer keeps the refresh query alive (its gcTime is 0).
-    const observer = new QueryObserver(
-      queryClient,
-      mangaDetailRefreshQueryOptions(emptyDb, queryClient, MANGA_ID),
-    );
+    mocks.fetchProviderMangaDetail
+      .mockRejectedValueOnce(sourceUnavailable())
+      .mockRejectedValueOnce(sourceUnavailable())
+      .mockRejectedValueOnce(sourceUnavailable());
+    // The page's observer keeps the refresh query alive; use zero retry delay so the
+    // three transient attempts exhaust immediately in this unit test.
+    const observer = new QueryObserver(queryClient, {
+      ...mangaDetailRefreshQueryOptions(emptyDb, queryClient, MANGA_ID),
+      retryDelay: 0,
+    });
     const unsubscribe = observer.subscribe(() => undefined);
     await vi.waitFor(() => expect(observer.getCurrentResult().isError).toBe(true));
 
     mocks.fetchProviderMangaDetail.mockResolvedValueOnce(refreshedDetail());
     await retryMangaDetailRefresh(emptyDb, queryClient, MANGA_ID);
 
-    expect(mocks.fetchProviderMangaDetail).toHaveBeenCalledTimes(2);
+    expect(mocks.fetchProviderMangaDetail).toHaveBeenCalledTimes(4);
     expect(observer.getCurrentResult().isSuccess).toBe(true);
     expect(await readMangaRefreshQueue(emptyDb)).toEqual([]);
     unsubscribe();
