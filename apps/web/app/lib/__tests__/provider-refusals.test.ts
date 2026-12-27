@@ -32,7 +32,7 @@ vi.mock('@/data/reader-repository', () => ({
 }));
 const catalog = vi.hoisted(() => ({ keys: undefined as unknown }));
 // The shipped catalogue keys cannot sign a fixture.
-vi.mock('@app/extensions/core', async (importOriginal) => {
+vi.mock('@app/extensions/core/install-lifecycle', async (importOriginal) => {
   const actual = await importOriginal<typeof ExtensionsCore>();
   return {
     ...actual,

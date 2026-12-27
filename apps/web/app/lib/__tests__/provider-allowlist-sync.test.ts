@@ -63,12 +63,26 @@ vi.mock('@app/extensions/core', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
-    validateManifestInstallPolicy: (...a: unknown[]) =>
-      policyMock.validateManifestInstallPolicy?.(...a) ?? ok(undefined),
     checkInstalledRecipe: (...a: unknown[]) =>
       policyMock.checkInstalledRecipe?.(...a) ?? ok(undefined),
     buildRecipeTransportPolicy: (...a: unknown[]) =>
       policyMock.buildRecipeTransportPolicy?.(...a) ?? { built: true },
+  };
+});
+
+vi.mock('@app/extensions/core/install-policy', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    validateManifestInstallPolicy: (...a: unknown[]) =>
+      policyMock.validateManifestInstallPolicy?.(...a) ?? ok(undefined),
+  };
+});
+
+vi.mock('@app/extensions/core/install-lifecycle', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
     loadInstallLifecycles: (...a: unknown[]) =>
       policyMock.loadInstallLifecycles?.(...a) ?? Promise.resolve(ok(new Map())),
   };
@@ -559,6 +573,22 @@ describe('provider allowlist sync desktop and failure branches', () => {
     );
     await expect(syncProviderNetworkAllowlist(db)).rejects.toThrow('replace failed');
     expect(registerInstalledRecipeProviders).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given only bundled providers installed, When the allowlist syncs, Then recipe policy and schema validators are never called', async () => {
+    store = [entry()];
+    const checkInstalledRecipe = vi.fn<() => unknown>(() => ok(undefined));
+    const buildRecipeTransportPolicy = vi.fn<() => unknown>(() => ({ built: true }));
+    const validateRecipeDocument = vi.fn<() => unknown>(() => ok({ recipe: true }));
+    policyMock.checkInstalledRecipe = checkInstalledRecipe;
+    policyMock.buildRecipeTransportPolicy = buildRecipeTransportPolicy;
+    policyMock.validateRecipeDocument = validateRecipeDocument;
+
+    await syncProviderNetworkAllowlist(db);
+
+    expect(checkInstalledRecipe).not.toHaveBeenCalled();
+    expect(buildRecipeTransportPolicy).not.toHaveBeenCalled();
+    expect(validateRecipeDocument).not.toHaveBeenCalled();
   });
 
   it('reports successful retry toast flow only when a sync fails', async () => {

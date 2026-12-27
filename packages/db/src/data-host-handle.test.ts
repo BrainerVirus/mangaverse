@@ -3,9 +3,14 @@ import { DATA_HOST_HANDLE, type AppDb, type DataHostHandle } from './data-host-h
 
 const evaluated = vi.fn<() => void>();
 const calls: string[] = [];
+let failNextLoad = false;
 
 vi.mock('./procedure-sources.js', () => {
   evaluated();
+  if (failNextLoad) {
+    failNextLoad = false;
+    throw new Error('chunk load failed');
+  }
   return {
     getAppSetting: async (_db: unknown, key: string) => {
       calls.push(`get ${key}`);
@@ -21,6 +26,7 @@ afterEach(() => {
   vi.resetModules();
   evaluated.mockClear();
   calls.length = 0;
+  failNextLoad = false;
 });
 
 const localDb = {} as AppDb;
@@ -47,4 +53,14 @@ it('Given loaded repositories, When a procedure is called, Then it starts at onc
   await loadLocalProcedures();
   void route('getAppSetting')(localDb, 'now');
   expect(calls).toEqual(['get now']);
+});
+
+it('Given a failed repository load, When retried, Then the cleared slot loads and runs procedures', async () => {
+  failNextLoad = true;
+  const { loadLocalProcedures, route } = await import('./data-host-handle.js');
+  await expect(loadLocalProcedures()).rejects.toThrow('chunk load failed');
+  await expect(loadLocalProcedures()).resolves.toBeDefined();
+  await expect(route('getAppSetting')(localDb, 'retried')).resolves.toBe('retried');
+  expect(evaluated).toHaveBeenCalledTimes(2);
+  expect(calls).toEqual(['get retried']);
 });
