@@ -2053,11 +2053,11 @@ function ResultGrid({
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
+  // Render the pending status below the grid when results are already shown: inserting a row
+  // above the grid shifts every card on each keystroke and jumps WebKit's scrollTop when scrolled
+  // down at large text sizes (#897).
   return (
     <>
-      {pendingStatuses.length > 0 ? (
-        <ProviderPending {...(providerSummary === undefined ? {} : { providerSummary })} />
-      ) : null}
       <VirtualSearchGrid
         results={results}
         onOpenManga={onOpenManga}
@@ -2067,6 +2067,9 @@ function ResultGrid({
         {...(onResultAction === undefined ? {} : { onResultAction })}
         {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
       />
+      {pendingStatuses.length > 0 ? (
+        <ProviderPending {...(providerSummary === undefined ? {} : { providerSummary })} />
+      ) : null}
     </>
   );
 }

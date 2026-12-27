@@ -19,6 +19,14 @@ interface PendingPick {
   readonly from: string;
 }
 
+function subscribeBeforeNavigate(
+  router: ReturnType<typeof useRouter>,
+  listener: () => void,
+): () => void {
+  if (typeof router.subscribe !== 'function') return () => {};
+  return router.subscribe('onBeforeNavigate', listener);
+}
+
 export interface SheetNavigation {
   /** The sheet's `onOpenChange`: reopening before the exit finished cancels the pick. */
   changeOpen: (open: boolean) => void;
@@ -26,6 +34,8 @@ export interface SheetNavigation {
   onOpenChangeComplete: (open: boolean) => void;
   /** A sheet link's plain click: close the sheet, then route. */
   closeThenNavigate: (item: Pick<NavItem, 'to' | 'label'>) => void;
+  /** Cancels a held sheet pick (e.g. when a tab or rail item is tapped during the exit). */
+  cancelPending: () => void;
   /** A ref callback for an element that lives as long as the trigger; unmounting drops a pick. */
   dropPickOnUnmount: () => () => void;
 }
@@ -43,12 +53,12 @@ export function useSheetNavigation(
   const navigate = useNavigate();
   const router = useRouter();
   const pendingRef = useRef<PendingPick | null>(null);
-  const fallbackRef = useRef<number | undefined>(undefined);
+  const cleanupRef = useRef<(() => void) | undefined>(undefined);
 
   const dropPick = useCallback(() => {
     pendingRef.current = null;
-    window.clearTimeout(fallbackRef.current);
-    fallbackRef.current = undefined;
+    cleanupRef.current?.();
+    cleanupRef.current = undefined;
   }, []);
 
   // Stable across renders: the trigger unmounting (a route that leaves this shell) drops a pick
@@ -85,8 +95,15 @@ export function useSheetNavigation(
     dropPick();
     const pending = { to, label, from: router.state.location.pathname };
     pendingRef.current = pending;
+    // Cancel the held pick the moment another navigation starts, even before a lazy route
+    // commits and updates `router.state.location.pathname` (#909).
+    const stopListening = subscribeBeforeNavigate(router, dropPick);
+    const timer = window.setTimeout(() => routePending(pending), SHEET_EXIT_FALLBACK_MS);
+    cleanupRef.current = () => {
+      window.clearTimeout(timer);
+      stopListening();
+    };
     setOpen(false);
-    fallbackRef.current = window.setTimeout(() => routePending(pending), SHEET_EXIT_FALLBACK_MS);
   };
 
   const changeOpen = (open: boolean) => {
@@ -98,5 +115,11 @@ export function useSheetNavigation(
     if (!open) routePending(pendingRef.current);
   };
 
-  return { changeOpen, onOpenChangeComplete, closeThenNavigate, dropPickOnUnmount };
+  return {
+    changeOpen,
+    onOpenChangeComplete,
+    closeThenNavigate,
+    cancelPending: dropPick,
+    dropPickOnUnmount,
+  };
 }

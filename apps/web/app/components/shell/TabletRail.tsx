@@ -51,7 +51,7 @@ function LocalizedTabletRail() {
   const { themeLabel } = useThemeSummary();
   const releaseCount = useUnseenReleaseCount();
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
-  const { changeOpen, onOpenChangeComplete, closeThenNavigate, dropPickOnUnmount } =
+  const { changeOpen, onOpenChangeComplete, closeThenNavigate, cancelPending, dropPickOnUnmount } =
     useSheetNavigation(setNavSheetOpen, 'tablet-rail.nav-sheet');
   // One pill glides between the rail items (m3); it lands fresh whenever the rail remounts.
   const activeIndex = railItems.findIndex((item) => isNavActive(currentPath, item));
@@ -96,6 +96,7 @@ function LocalizedTabletRail() {
                 <li key={to} className="relative">
                   <Link
                     to={to}
+                    onClick={cancelPending}
                     aria-label={navItemLabel(item, itemCount, i18n)}
                     aria-current={active ? 'page' : undefined}
                     data-nav-item=""

@@ -495,7 +495,6 @@ test.describe('a pending sheet pick', () => {
     const sheet = await openMore(page);
     await startFrames(page);
     await sheet.getByRole('link', { name: 'Backup', exact: true }).click({ noWaitAfter: true });
-    await page.waitForTimeout(60);
     await page.getByRole('button', { name: 'Open navigation menu' }).click({ noWaitAfter: true });
     // Past the 400 ms routing fallback, so a surviving pick would have routed.
     await page.waitForTimeout(700);
@@ -534,10 +533,11 @@ test.describe('a pending sheet pick', () => {
   }) => {
     const sheet = await openMore(page);
     await startFrames(page);
+    // Tap Search right after Diagnostics begins the 200 ms sheet exit without burning
+    // exit budget on a fixed sleep, so the click lands while the sheet is still closing (#909).
     await sheet
       .getByRole('link', { name: 'Diagnostics', exact: true })
       .click({ noWaitAfter: true });
-    await page.waitForTimeout(60);
     await page.getByRole('link', { name: 'Search', exact: true }).click({ noWaitAfter: true });
     await expect(page).toHaveURL(/\/search$/, { timeout: 20_000 });
     await page.waitForTimeout(700);
@@ -558,7 +558,7 @@ test.describe('a pending sheet pick', () => {
     const sheet = await openMore(page);
     await startFrames(page);
     await sheet.getByRole('link', { name: 'Backup', exact: true }).click({ noWaitAfter: true });
-    await page.waitForTimeout(40);
+    await page.locator('[role="dialog"][data-closed]').waitFor({ state: 'attached' });
     await page.evaluate(() => history.back());
     await expect(page).toHaveURL(/\/library$/, { timeout: 20_000 });
     await page.waitForTimeout(700);
