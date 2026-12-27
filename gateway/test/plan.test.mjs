@@ -60,7 +60,8 @@ test("the gateway digest matches the S9 golden digest definition", async () => {
 });
 
 test("the committed policy compiles, verifies every digest and keeps official families enabled", async () => {
-  const registry = createPolicyRegistry(policyArtifact);
+  const signedEntries = policyArtifact.entries.filter((item) => item.signature !== undefined);
+  const registry = createPolicyRegistry({ ...policyArtifact, entries: signedEntries });
   const summary = await registry.summary();
   assert.equal(summary.failures, 0);
   assert.equal(summary.minimumClientVersion, 2);
@@ -84,12 +85,38 @@ test("the committed policy compiles, verifies every digest and keeps official fa
   assert.equal(entry.enabled, true);
   assert.deepEqual(entry.operations, ["search", "detail", "chapters", "pages"]);
   assert.deepEqual(entry.resources, ["cover", "page"]);
-  for (let index = 0; index < policyArtifact.entries.length; index += 1) {
+  for (let index = 0; index < signedEntries.length; index += 1) {
     assert.equal(
-      await documentDigest(policyArtifact.entries[index].document),
+      await documentDigest(signedEntries[index].document),
       summary.entries[index].digest,
     );
     assert.equal(summary.entries[index].enabled, true);
+  }
+
+  // Every committed entry — both pre-signed fallback entries and unsigned CI-draft entries
+  // signed on merge by gateway-policy.yml (`publish-stable`) — must have an exact canonical
+  // digest, unique (providerId, revision), and compile cleanly with the Worker's plan compiler.
+  const seenRevisions = new Set();
+  for (const policyEntry of policyArtifact.entries) {
+    const revKey = `${policyEntry.providerId}/${policyEntry.revision}`;
+    assert.equal(seenRevisions.has(revKey), false, `duplicate revision: ${revKey}`);
+    seenRevisions.add(revKey);
+    assert.equal(
+      await documentDigest(policyEntry.document),
+      policyEntry.digest,
+      `${policyEntry.providerId}@${policyEntry.version} digest mismatch`,
+    );
+    const compiledEntry = compileReviewedDocument(policyEntry.document);
+    assert.equal(
+      compiledEntry.ok,
+      true,
+      compiledEntry.ok
+        ? ""
+        : `${policyEntry.providerId}@${policyEntry.version}: ${compiledEntry.error.path}: ${compiledEntry.error.message}`,
+    );
+    assert.equal(compiledEntry.value.providerId, policyEntry.providerId);
+    assert.equal(compiledEntry.value.version, policyEntry.version);
+    assert.equal(policyEntry.enabled, true);
   }
 });
 

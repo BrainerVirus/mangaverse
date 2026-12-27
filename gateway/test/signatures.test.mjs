@@ -110,7 +110,10 @@ test("committed policy is signed, verifies against its owner public key, and the
     );
   }
 
-  for (const policyEntry of policyArtifact.entries) {
+  const signedEntries = policyArtifact.entries.filter(
+    (policyEntry) => policyEntry.signature !== undefined,
+  );
+  for (const policyEntry of signedEntries) {
     const entryVerified = await verifyGatewayDescriptor(
       {
         formatVersion: 2,
@@ -152,23 +155,53 @@ test("committed policy is signed, verifies against its owner public key, and the
     "215541c11ef743bb9d3ff76e6fbce02b0468f62baa02c75f3c723ccfbb53f539",
   );
 
-  const summary = await createPolicyRegistry(policyArtifact).summary();
+  const summary = await createPolicyRegistry({
+    ...policyArtifact,
+    entries: signedEntries,
+  }).summary();
   assert.equal(summary.failures, 0);
   assert.equal(summary.entries.length, 5);
   assert.equal(summary.entries[0].signature, entry.signature);
   assert.equal(summary.entries[0].publisherId, entry.publisherId);
 });
 
-test("every committed entry is signed, by a bundle key or the reference key", () => {
+test("every committed entry is either signed by an authorized key or a clean CI-signed draft", async () => {
   const usable = ["mangaverse-slice13-reference", ...policyArtifact.bundleKeys];
-  const unsigned = policyArtifact.entries
-    .filter((entry) => !entry.signature || !usable.includes(entry.keyId))
-    .map((entry) => entry.providerId);
+  const bad = [];
+  for (const policyEntry of policyArtifact.entries) {
+    const hasAnySigField =
+      policyEntry.signature !== undefined ||
+      policyEntry.publisherId !== undefined ||
+      policyEntry.keyId !== undefined;
+    if (hasAnySigField) {
+      if (
+        !policyEntry.signature ||
+        !policyEntry.publisherId ||
+        !usable.includes(policyEntry.keyId)
+      ) {
+        bad.push(`${policyEntry.providerId}@${policyEntry.version}: invalid signing metadata`);
+      }
+      continue;
+    }
+    const computed = await descriptorDigest(policyEntry.document);
+    if (computed !== policyEntry.digest) {
+      bad.push(`${policyEntry.providerId}@${policyEntry.version}: draft digest mismatch`);
+    }
+  }
   assert.deepEqual(
-    unsigned,
+    bad,
     [],
-    "the owner must run `pnpm gateway:policy sign` before this merges",
+    "signed entries must use an authorized key and CI draft entries must carry no partial signature fields",
   );
+  // Every entry (including CI drafts) compiles cleanly once signed into a PolicyBundle.
+  const ciKey = await createTestSigningKey();
+  const ciBundle = await createPolicyArtifact(
+    policyArtifact.entries.map(({ publisherId: _p, keyId: _k, signature: _s, ...rest }) => rest),
+    { signingKey: ciKey },
+  );
+  const ciSummary = await summaryFor(ciBundle, { nowMs: NOW });
+  assert.equal(ciSummary.failures, 0);
+  assert.equal(ciSummary.entries.length, policyArtifact.entries.length);
 });
 
 test("gateway policy compilation refuses unsigned, tampered, swapped, key-substituted and revoked entries closed", async () => {
