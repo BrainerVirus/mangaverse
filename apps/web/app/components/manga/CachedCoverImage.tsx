@@ -110,6 +110,31 @@ function CoverFormatFailure({
   );
 }
 
+type CoverRenderMode =
+  | { readonly kind: 'initial'; readonly recoveredSrc?: string }
+  | { readonly kind: 'format-failure'; readonly failure: CoverCacheFailure }
+  | { readonly kind: 'placeholder' }
+  | { readonly kind: 'image'; readonly src: string };
+
+function resolveCoverRenderMode(input: {
+  readonly cacheReady: boolean;
+  readonly failed: boolean;
+  readonly recovered: boolean;
+  readonly src: string | undefined;
+  readonly formatFailure: CoverCacheFailure | undefined;
+}): CoverRenderMode {
+  const showInitial = input.failed && input.formatFailure === undefined;
+  if (input.cacheReady && (showInitial || (input.recovered && input.src !== undefined))) {
+    return showInitial ? { kind: 'initial' } : { kind: 'initial', recoveredSrc: input.src };
+  }
+  if (!input.cacheReady || input.failed || input.src === undefined) {
+    return input.formatFailure !== undefined
+      ? { kind: 'format-failure', failure: input.formatFailure }
+      : { kind: 'placeholder' };
+  }
+  return { kind: 'image', src: input.src };
+}
+
 export function CachedCoverImage({
   providerId,
   mangaId,
@@ -139,13 +164,17 @@ export function CachedCoverImage({
   // the slot's own muted ground, so placeholder -> image never shows a bare frame. An unsupported
   // or mislabeled cover bytes refusal is surfaced as the typed format state instead. Any other
   // failure shows the title's initial, and a cover that comes back fades in over that same card.
-  const showInitial = failed && formatFailure === undefined;
-  if (cacheReady && (showInitial || (recovered && src !== undefined))) {
+  const mode = resolveCoverRenderMode({ cacheReady, failed, recovered, src, formatFailure });
+  if (mode.kind === 'initial') {
     return (
-      <CoverInitial title={alt} labelled={showInitial && !decorative} className={className}>
-        {showInitial ? null : (
+      <CoverInitial
+        title={alt}
+        labelled={mode.recoveredSrc === undefined && !decorative}
+        className={className}
+      >
+        {mode.recoveredSrc === undefined ? null : (
           <img
-            src={src}
+            src={mode.recoveredSrc}
             alt={name}
             className="cover-recovered motion-safe:image-arrive"
             decoding="async"
@@ -155,24 +184,24 @@ export function CachedCoverImage({
       </CoverInitial>
     );
   }
-  if (!cacheReady || failed || src === undefined) {
-    if (formatFailure !== undefined) {
-      return (
-        <CoverFormatFailure
-          containerRef={containerRef}
-          name={name}
-          failure={formatFailure}
-          className={className}
-        />
-      );
-    }
+  if (mode.kind === 'format-failure') {
+    return (
+      <CoverFormatFailure
+        containerRef={containerRef}
+        name={name}
+        failure={mode.failure}
+        className={className}
+      />
+    );
+  }
+  if (mode.kind === 'placeholder') {
     return <div ref={containerRef} className={cn('bg-muted', className)} aria-hidden />;
   }
 
   return (
     <img
       ref={containerRef}
-      src={src}
+      src={mode.src}
       alt={name}
       className={cn('bg-muted', arrived && 'motion-safe:image-arrive', className)}
       loading="lazy"
