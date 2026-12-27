@@ -191,12 +191,34 @@ function failure(
   };
 }
 
+/** Safe raster formats that CDNs commonly transcode or mislabel across each other. */
+const SAFE_RASTER_FORMATS: ReadonlySet<ImageFormat> = new Set([
+  'jpeg',
+  'png',
+  'gif',
+  'webp',
+  'avif',
+]);
+
+/** Declared MIME types considered benign raster aliases when sniffing confirms a supported raster format. */
+const SAFE_RASTER_DECLARED_MIMES: ReadonlySet<string> = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+  'image/avif',
+]);
+
 /**
  * The admission gate: sniff the actual bytes, refuse a specific declared image
  * MIME that disagrees with them, then intersect the sniffed format with the
  * runtime profile. A generic or non-image declaration (octet-stream, empty,
- * text/plain) still passes when the bytes are a supported image; a lying image
- * declaration is a typed mismatch.
+ * text/plain) still passes when the bytes are a supported image. Benign raster
+ * aliases (e.g. WebP or PNG bytes served as image/jpeg by a CDN) are accepted
+ * and normalized to the sniffed MIME when both sides are safe raster types and
+ * the runtime supports the sniffed format; non-raster declarations (SVG, ICO)
+ * and unsupported sniffed formats (JXL, unsupported AVIF) remain typed mismatches.
  */
 export function gateImageBytes(input: ImageGateInput): ImageGateResult {
   const declaredRaw = normalizeImageMimeType(input.declaredMimeType);
@@ -209,10 +231,16 @@ export function gateImageBytes(input: ImageGateInput): ImageGateResult {
   }
   const actualMime = IMAGE_FORMAT_MIME[format];
   if (specificImageDeclared && declaredRaw !== actualMime) {
-    return failure(IMAGE_FORMAT_ERROR_CODES.mismatch, IMAGE_FORMAT_ERROR_MESSAGES.mismatch, {
-      format,
-      ...(isKnownImageMimeType(declaredRaw) ? { declaredMimeType: declaredRaw } : {}),
-    });
+    const benignRasterAlias =
+      SAFE_RASTER_FORMATS.has(format) &&
+      SAFE_RASTER_DECLARED_MIMES.has(declaredRaw) &&
+      input.capabilities[format];
+    if (!benignRasterAlias) {
+      return failure(IMAGE_FORMAT_ERROR_CODES.mismatch, IMAGE_FORMAT_ERROR_MESSAGES.mismatch, {
+        format,
+        ...(isKnownImageMimeType(declaredRaw) ? { declaredMimeType: declaredRaw } : {}),
+      });
+    }
   }
   if (!input.capabilities[format]) {
     return failure(IMAGE_FORMAT_ERROR_CODES.unsupported, IMAGE_FORMAT_ERROR_MESSAGES.unsupported, {

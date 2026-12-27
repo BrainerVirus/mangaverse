@@ -251,4 +251,22 @@ describe('clearStorageData', () => {
     expect((await summarizeCacheStorage(db)).totalCount).toBe(1);
     expect([...blobs.keys()]).toEqual([coverKey]);
   });
+
+  it('clears hot in-memory cover URLs on provider_cache clear but keeps them on search_history clear', async () => {
+    const cache = await import('@app/cache');
+    const clearSpy = vi.spyOn(cache, 'clearCoverMemoryCache');
+    try {
+      const { db } = await createSqlJsHarness();
+      const { adapter } = createBlobAdapter();
+
+      await clearStorageData({ db, adapter, target: 'search_history' });
+      expect(clearSpy).not.toHaveBeenCalled();
+
+      await clearStorageData({ db, adapter, target: 'provider_cache' });
+      expect(clearSpy).toHaveBeenCalledTimes(1);
+      expect(clearSpy).toHaveBeenCalledWith(adapter);
+    } finally {
+      clearSpy.mockRestore();
+    }
+  });
 });

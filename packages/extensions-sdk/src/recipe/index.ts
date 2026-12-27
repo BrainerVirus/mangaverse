@@ -1,4 +1,5 @@
 export {
+  isRecipeBrowseOperation,
   isRecipeSearchShapedOperation,
   RECIPE_ALLOWED_HEADERS,
   RECIPE_BODY_CONTENT_TYPES,
@@ -48,6 +49,7 @@ export type { DomainValidation } from './domain.js';
 export { RECIPE_ERROR_CODES, recipeError } from './errors.js';
 export type { RecipeErrorCode, RecipeErrorDetails } from './errors.js';
 export {
+  isSafeRecipeGenreValue,
   parseRecipeDocument,
   isRecipeDocument,
   recipeOperationSteps,
@@ -56,6 +58,7 @@ export {
 export type {
   Recipe,
   RecipeFirstWhere,
+  RecipeGenreSectionItem,
   RecipeHtmlMapEntry,
   RecipeHtmlMapEntryV2,
   RecipeLanguagePlan,
@@ -128,6 +131,7 @@ export type {
   RecipeWorkerRuntimeOptions,
 } from './worker-runtime.js';
 export type {
+  RecipeBrowseGenreParams,
   RecipeBrowseParams,
   RecipeChaptersParams,
   RecipeDetailParams,

@@ -120,6 +120,10 @@ describe('browse operations and section declarations (v2)', () => {
     unknownSection['sections'] = { trending: { operation: 'browseLatest' } };
     expect(invalidPath(unknownSection)).toContain('sections');
 
+    const completelyUnknownSection = browseRecipe();
+    completelyUnknownSection['sections'] = { featured: { operation: 'browseLatest' } };
+    expect(invalidPath(completelyUnknownSection)).toContain('sections');
+
     const undeclared = browseRecipe();
     delete (undeclared['operations'] as JsonObject)['browsePopular'];
     undeclared['capabilities'] = ['browseLatest'];
@@ -397,5 +401,385 @@ describe('source numbers on a list (v2)', () => {
     const search = operationOf(v1, 'search');
     search['map'] = { ...(search['map'] as JsonObject), chapterCount: 'count' };
     expect(invalidPath(v1)).toBe('operations.search.map.chapterCount');
+  });
+});
+
+function fullDiscoverRecipe(overrides: JsonObject = {}): JsonObject {
+  const listOp = (sort: string) => ({
+    response: 'json',
+    request: {
+      method: 'GET',
+      url: `https://api.example.com/titles?page={page}&limit={limit}&sort=${sort}`,
+      params: {
+        page: { type: 'integer', min: 1, default: 1 },
+        limit: { type: 'integer', min: 1, max: 100, default: 20 },
+      },
+    },
+    language: { mode: 'none' },
+    pagination: { mode: 'page', pageParam: 'page', limitParam: 'limit', totalPath: 'json.total' },
+    items: 'json.data[]',
+    map: { mangaId: 'id', title: 'title' },
+  });
+  return {
+    schemaVersion: 2,
+    id: 'full-discover',
+    name: 'Full Discover shop',
+    version: '2.0.0',
+    source: 'https://example.com',
+    domains: ['api.example.com'],
+    languages: ['en', 'es'],
+    contentFlags: { nsfw: false, suggestive: false, violence: false },
+    capabilities: [
+      'browseLatest',
+      'browsePopular',
+      'browseTrending',
+      'browseRecent',
+      'browseTopRated',
+      'browseFinished',
+      'browseGenre',
+    ],
+    sections: {
+      latest: { operation: 'browseLatest' },
+      popular: { operation: 'browsePopular' },
+      trending: { operation: 'browseTrending' },
+      recent: { operation: 'browseRecent' },
+      topRated: { operation: 'browseTopRated' },
+      finished: { operation: 'browseFinished' },
+      genres: {
+        operation: 'browseGenre',
+        items: [
+          { id: 'genre-action', title: 'Action', genre: 'action' },
+          { id: 'genre-romance', title: 'Romance', genre: 'romance' },
+          { id: 'genre-slice-of-life', title: 'Slice of life', genre: 'slice-of-life' },
+        ],
+      },
+    },
+    operations: {
+      browseLatest: listOp('latest'),
+      browsePopular: listOp('popular'),
+      browseTrending: listOp('trending'),
+      browseRecent: listOp('recent'),
+      browseTopRated: listOp('top-rated'),
+      browseFinished: listOp('finished'),
+      browseGenre: {
+        response: 'json',
+        request: {
+          method: 'GET',
+          url: 'https://api.example.com/genres/{genre}?page={page}&limit={limit}&offset={offset}',
+          params: {
+            genre: {
+              type: 'string',
+              required: true,
+              minLength: 1,
+              maxLength: 64,
+              enum: ['action', 'romance', 'slice-of-life'],
+            },
+            page: { type: 'integer', min: 1, default: 1 },
+            limit: { type: 'integer', min: 1, max: 100, default: 20 },
+            offset: { type: 'integer', min: 0, default: 0 },
+          },
+        },
+        language: { mode: 'none' },
+        pagination: {
+          mode: 'offset',
+          pageParam: 'page',
+          limitParam: 'limit',
+          offsetParam: 'offset',
+          totalPath: 'json.total',
+        },
+        items: 'json.data[]',
+        map: { mangaId: 'id', title: 'title' },
+      },
+    },
+    ...overrides,
+  };
+}
+
+describe('extended Discover browse sections and genres (v2)', () => {
+  it('validates all extended sections, operations and canonical genre declarations', () => {
+    const validated = validateRecipeDocument(fullDiscoverRecipe());
+    expect(validated.ok).toBe(true);
+    if (!validated.ok || validated.value.schemaVersion !== 2) return;
+    expect(validated.value.sections).toEqual({
+      latest: { operation: 'browseLatest' },
+      popular: { operation: 'browsePopular' },
+      trending: { operation: 'browseTrending' },
+      recent: { operation: 'browseRecent' },
+      topRated: { operation: 'browseTopRated' },
+      finished: { operation: 'browseFinished' },
+      genres: {
+        operation: 'browseGenre',
+        items: [
+          { id: 'genre-action', title: 'Action', genre: 'action' },
+          { id: 'genre-romance', title: 'Romance', genre: 'romance' },
+          { id: 'genre-slice-of-life', title: 'Slice of life', genre: 'slice-of-life' },
+        ],
+      },
+    });
+  });
+
+  it('rejects undeclared operations, malformed genre ids, duplicate genres and unsafe genre params', () => {
+    // Missing capability/operation for finished section
+    const missingFinished = fullDiscoverRecipe();
+    delete (missingFinished['operations'] as JsonObject)['browseFinished'];
+    missingFinished['capabilities'] = (missingFinished['capabilities'] as string[]).filter(
+      (c) => c !== 'browseFinished',
+    );
+    expect(invalidPath(missingFinished)).toBe('sections.finished.operation');
+
+    // Missing browseGenre operation when sections.genres is declared
+    const missingGenreOp = fullDiscoverRecipe();
+    delete (missingGenreOp['operations'] as JsonObject)['browseGenre'];
+    missingGenreOp['capabilities'] = (missingGenreOp['capabilities'] as string[]).filter(
+      (c) => c !== 'browseGenre',
+    );
+    expect(invalidPath(missingGenreOp)).toBe('sections.genres.operation');
+
+    // Wrong operation referenced by topRated
+    const wrongTopRated = fullDiscoverRecipe();
+    (wrongTopRated['sections'] as JsonObject)['topRated'] = { operation: 'browsePopular' };
+    expect(invalidPath(wrongTopRated)).toBe('sections.topRated.operation');
+
+    // Non-genre-prefixed genre id
+    const badGenreId = fullDiscoverRecipe();
+    (badGenreId['sections'] as JsonObject)['genres'] = {
+      operation: 'browseGenre',
+      items: [{ id: 'action', title: 'Action', genre: 'action' }],
+    };
+    expect(invalidPath(badGenreId)).toBe('sections.genres.items.0.id');
+
+    // Duplicate genre id
+    const dupGenre = fullDiscoverRecipe();
+    (dupGenre['sections'] as JsonObject)['genres'] = {
+      operation: 'browseGenre',
+      items: [
+        { id: 'genre-action', title: 'Action', genre: 'action' },
+        { id: 'genre-action', title: 'Action 2', genre: 'romance' },
+      ],
+    };
+    expect(invalidPath(dupGenre)).toBe('sections.genres.items.1.id');
+
+    // Unsafe genre values (path traversal / URL injection)
+    for (const badValue of ['../admin', 'action/sub', 'https://evil.com', 'action?a=1', '%2e%2e']) {
+      const injected = fullDiscoverRecipe();
+      (injected['sections'] as JsonObject)['genres'] = {
+        operation: 'browseGenre',
+        items: [{ id: 'genre-action', title: 'Action', genre: badValue }],
+      };
+      expect(invalidPath(injected)).toBe('sections.genres.items.0.genre');
+    }
+
+    // Genre value outside browseGenre enum
+    const outsideEnum = fullDiscoverRecipe();
+    (outsideEnum['sections'] as JsonObject)['genres'] = {
+      operation: 'browseGenre',
+      items: [{ id: 'genre-horror', title: 'Horror', genre: 'horror' }],
+    };
+    expect(invalidPath(outsideEnum)).toBe('sections.genres.items.0.genre');
+
+    // browseGenre without string genre param
+    const noGenreParam = fullDiscoverRecipe();
+    operationOf(noGenreParam, 'browseGenre')['request'] = {
+      method: 'GET',
+      url: 'https://api.example.com/genres?page={page}',
+      params: { page: { type: 'integer', min: 1, default: 1 } },
+    };
+    delete operationOf(noGenreParam, 'browseGenre')['pagination'];
+    delete (noGenreParam['sections'] as JsonObject)['genres'];
+    expect(invalidPath(noGenreParam)).toBe('operations.browseGenre.request.params.genre');
+
+    // browseGenre with non-string genre param
+    const intGenreParam = fullDiscoverRecipe();
+    operationOf(intGenreParam, 'browseGenre')['request'] = {
+      method: 'GET',
+      url: 'https://api.example.com/genres/{genre}',
+      params: { genre: { type: 'integer', min: 1 } },
+    };
+    delete operationOf(intGenreParam, 'browseGenre')['pagination'];
+    delete (intGenreParam['sections'] as JsonObject)['genres'];
+    expect(invalidPath(intGenreParam)).toBe('operations.browseGenre.request.params.genre.type');
+  });
+
+  it('executes browseTrending, browseRecent, browseTopRated, browseFinished and browseGenre', async () => {
+    const recipe = fullDiscoverRecipe();
+    const stub = createStubRequest((url) => {
+      const parsed = new URL(url);
+      if (parsed.pathname === '/genres/action') {
+        return {
+          body: JSON.stringify({
+            data: [{ id: 'g-1', title: 'Action Hero' }],
+            total: 40,
+          }),
+        };
+      }
+      const sort = parsed.searchParams.get('sort') ?? 'unknown';
+      return {
+        body: JSON.stringify({
+          data: [{ id: `${sort}-1`, title: `Title ${sort}` }],
+          total: 1,
+        }),
+      };
+    });
+
+    for (const op of [
+      'browseTrending',
+      'browseRecent',
+      'browseTopRated',
+      'browseFinished',
+    ] as const) {
+      const result = await runRecipeOperation(
+        recipe,
+        op,
+        { page: 1, limit: 20 },
+        { request: stub.request },
+      );
+      expect(result).toMatchObject({
+        ok: true,
+        value: { items: [{ providerMangaId: expect.any(String) }] },
+      });
+    }
+
+    const genreResult = await runRecipeOperation(
+      recipe,
+      'browseGenre',
+      { genre: 'action', offset: 20, limit: 20 },
+      { request: stub.request },
+    );
+    expect(genreResult).toEqual({
+      ok: true,
+      value: {
+        items: [{ providerMangaId: 'g-1', title: 'Action Hero' }],
+        hasMore: false,
+      },
+    });
+    const lastCall = stub.calls[stub.calls.length - 1];
+    expect(lastCall?.operation).toBe('browseGenre');
+    expect(lastCall?.url).toBe('https://api.example.com/genres/action?page=1&limit=20&offset=20');
+  });
+
+  it('refuses unsafe genre params at runtime and in host intent validation', async () => {
+    // Recipe without an enum on genre: runtime & plan must still reject injection/traversal.
+    const openGenreRecipe = fullDiscoverRecipe();
+    operationOf(openGenreRecipe, 'browseGenre')['request'] = {
+      method: 'GET',
+      url: 'https://api.example.com/titles?genre={genre}&page={page}',
+      params: {
+        genre: { type: 'string', required: true, minLength: 1, maxLength: 64 },
+        page: { type: 'integer', min: 1, default: 1 },
+      },
+    };
+    operationOf(openGenreRecipe, 'browseGenre')['pagination'] = { mode: 'page', pageParam: 'page' };
+    const validated = validateRecipeDocument(openGenreRecipe);
+    if (!validated.ok) throw new Error(validated.error.message);
+
+    const stub = createStubRequest(() => ({ body: JSON.stringify({ data: [] }) }));
+    for (const bad of ['../admin', 'action/../../etc', 'https://evil.com', '%2e%2e', 'a?b=c']) {
+      const run = await runRecipeOperation(
+        validated.value,
+        'browseGenre',
+        { genre: bad, page: 1 },
+        { request: stub.request },
+      );
+      expect(run).toMatchObject({
+        ok: false,
+        error: { code: RECIPE_ERROR_CODES.paramsInvalid },
+      });
+    }
+    expect(stub.calls).toHaveLength(0);
+
+    // Host intent validation rejects query-based traversal, missing genre, repeated genre, and path traversal.
+    expect(
+      validateRecipeRequestIntent(validated.value, 'browseGenre', {
+        url: 'https://api.example.com/titles?genre=action&page=1',
+        method: 'GET',
+        timeoutMs: 1_000,
+      }).ok,
+    ).toBe(true);
+    expect(
+      denialGrant(
+        validateRecipeRequestIntent(validated.value, 'browseGenre', {
+          url: 'https://api.example.com/titles?genre=../admin&page=1',
+          method: 'GET',
+          timeoutMs: 1_000,
+        }),
+      ),
+    ).toBe('query');
+    expect(
+      denialGrant(
+        validateRecipeRequestIntent(validated.value, 'browseGenre', {
+          url: 'https://api.example.com/titles?page=1',
+          method: 'GET',
+          timeoutMs: 1_000,
+        }),
+      ),
+    ).toBe('query');
+    expect(
+      denialGrant(
+        validateRecipeRequestIntent(validated.value, 'browseGenre', {
+          url: 'https://api.example.com/titles?genre=action&genre=romance&page=1',
+          method: 'GET',
+          timeoutMs: 1_000,
+        }),
+      ),
+    ).toBe('query');
+
+    // Path-based recipe enforces enum and rejects traversal
+    const pathRecipe = validateRecipeDocument(fullDiscoverRecipe());
+    if (!pathRecipe.ok) throw new Error(pathRecipe.error.message);
+    expect(
+      validateRecipeRequestIntent(pathRecipe.value, 'browseGenre', {
+        url: 'https://api.example.com/genres/action?page=1&limit=20&offset=0',
+        method: 'GET',
+        timeoutMs: 1_000,
+      }).ok,
+    ).toBe(true);
+    expect(
+      denialGrant(
+        validateRecipeRequestIntent(pathRecipe.value, 'browseGenre', {
+          url: 'https://api.example.com/genres/horror?page=1&limit=20&offset=0',
+          method: 'GET',
+          timeoutMs: 1_000,
+        }),
+      ),
+    ).toBe('path');
+    expect(
+      denialGrant(
+        validateRecipeRequestIntent(pathRecipe.value, 'browseGenre', {
+          url: 'https://api.example.com/genres/%2e%2e?page=1&limit=20&offset=0',
+          method: 'GET',
+          timeoutMs: 1_000,
+        }),
+      ),
+    ).toBe('path');
+
+    // RPC accepts new browse operations
+    for (const operation of [
+      'browseTrending',
+      'browseRecent',
+      'browseTopRated',
+      'browseFinished',
+      'browseGenre',
+    ] as const) {
+      expect(
+        parseRecipeRpcMessage(
+          createRecipeRpcJobMessage(
+            'result',
+            {
+              jobId: `job-${operation}`,
+              instanceGeneration: 1,
+              providerId: 'full-discover',
+              recipeDigest: 'a'.repeat(64),
+              operation,
+            },
+            {
+              outcome: {
+                ok: true,
+                value: { items: [{ providerMangaId: 'm1', title: 'One' }], hasMore: false },
+              },
+            },
+          ),
+        ).ok,
+      ).toBe(true);
+    }
   });
 });

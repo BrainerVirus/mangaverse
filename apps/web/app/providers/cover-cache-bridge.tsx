@@ -25,9 +25,15 @@ export function CoverCacheBridge({ children }: CoverCacheBridgeProps) {
 
   const cacheLimitBytes =
     appSettingsQuery.data?.settings.imageCacheLimitBytes ?? DEFAULT_IMAGE_CACHE_LIMIT_BYTES;
+  const lowMemoryMode = appSettingsQuery.data?.settings.lowMemoryMode ?? false;
 
   return (
-    <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={cacheLimitBytes}>
+    <CoverCacheProvider
+      db={db}
+      adapter={adapter}
+      cacheLimitBytes={cacheLimitBytes}
+      lowMemoryMode={lowMemoryMode}
+    >
       {children}
     </CoverCacheProvider>
   );

@@ -1167,4 +1167,135 @@ describe('/discover route callbacks and branches', () => {
     expect(mocks.captured?.selectedProviderId).toBeNull();
     expect(mocks.captured?.showProviderHint).toBe(true);
   });
+
+  it('wires extended Discover sections and genre tiles for a recipe shop and expands a genre tile', async () => {
+    const recipeProvider: DiscoverProviderDescriptor = {
+      providerId: 'recipe-shop',
+      providerName: 'Recipe Shop',
+      selectionScopeKey: 'scope-recipe',
+      sections: [
+        {
+          id: 'latest',
+          title: 'Recientes',
+          capability: 'discovery.latest',
+          browse: 'browseLatest',
+        } as never,
+        {
+          id: 'trending',
+          title: 'Tendencias del mes',
+          capability: 'discovery.browse',
+          browse: 'browseTrending',
+        } as never,
+        {
+          id: 'popular',
+          title: 'Populares',
+          capability: 'discovery.popular',
+          browse: 'browsePopular',
+        } as never,
+        {
+          id: 'recent',
+          title: 'Añadidos recientemente',
+          capability: 'discovery.browse',
+          browse: 'browseRecent',
+        } as never,
+        {
+          id: 'top-rated',
+          title: 'Mejor valorados',
+          capability: 'discovery.browse',
+          browse: 'browseTopRated',
+        } as never,
+        {
+          id: 'finished',
+          title: 'Terminadas: léelas de un tirón',
+          capability: 'discovery.browse',
+          browse: 'browseFinished',
+        } as never,
+      ],
+      genres: [
+        {
+          id: 'genre-action',
+          title: 'Acción',
+          capability: 'discovery.browse',
+          browse: 'browseGenre',
+          tagId: 'accion',
+        } as never,
+        {
+          id: 'genre-romance',
+          title: 'Romance',
+          capability: 'discovery.browse',
+          browse: 'browseGenre',
+          tagId: 'romance',
+        } as never,
+      ],
+    };
+    mocks.providersFn.mockResolvedValue([recipeProvider]);
+    mocks.previewFns = {
+      latest: async () => ({ results: [{ id: 'r-latest', canonicalTitle: 'Latest Title' }] }),
+      trending: async () => ({ results: [{ id: 'r-trend', canonicalTitle: 'Trending Title' }] }),
+      popular: async () => ({ results: [{ id: 'r-pop', canonicalTitle: 'Popular Title' }] }),
+      recent: async () => ({ results: [{ id: 'r-rec', canonicalTitle: 'Recent Title' }] }),
+      'top-rated': async () => ({ results: [{ id: 'r-top', canonicalTitle: 'Top Title' }] }),
+      finished: async () => ({ results: [{ id: 'r-fin', canonicalTitle: 'Finished Title' }] }),
+    };
+
+    const { unmount } = renderRoute();
+    await waitFor(() => {
+      const data = mocks.captured?.data as
+        | {
+            providers: {
+              providerId: string;
+              genres?: { id: string; title: string }[];
+              sections: { id: string; status: string }[];
+            }[];
+          }
+        | undefined;
+      expect(data?.providers[0]?.sections.every((section) => section.status === 'ok')).toBe(true);
+    });
+    const data = mocks.captured!.data as {
+      providers: {
+        providerId: string;
+        genres?: { id: string; title: string }[];
+        sections: { id: string; status: string }[];
+      }[];
+    };
+    expect(data.providers[0]?.sections.map((section) => section.id)).toEqual([
+      'latest',
+      'trending',
+      'popular',
+      'recent',
+      'top-rated',
+      'finished',
+    ]);
+    expect(data.providers[0]?.genres?.map((genre) => [genre.id, genre.title])).toEqual([
+      ['genre-action', 'Acción'],
+      ['genre-romance', 'Romance'],
+    ]);
+    unmount();
+
+    // Expanding a genre tile fetches that genre section through fetchProviderSectionPage.
+    mocks.search = { provider: 'recipe-shop', section: 'genre-action' };
+    mocks.sectionTitle = 'Acción';
+    mocks.binding = { providerId: 'recipe-shop' };
+    mocks.sectionPageFn.mockResolvedValueOnce({
+      results: [{ id: 'r-action-1', canonicalTitle: 'Action Hit' }],
+      offset: 0,
+      hasMore: false,
+    });
+    renderRoute();
+    await waitFor(() =>
+      expect(mocks.captured?.expandedSectionState).toMatchObject({
+        title: 'Acción',
+        results: [{ id: 'r-action-1', canonicalTitle: 'Action Hit' }],
+      }),
+    );
+    expect(mocks.sectionPageFn).toHaveBeenCalledWith(
+      mocks.db,
+      mocks.binding,
+      'genre-action',
+      0,
+      2,
+      expect.any(AbortSignal),
+      true,
+    );
+  });
 });

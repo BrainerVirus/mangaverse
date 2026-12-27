@@ -396,13 +396,15 @@ describe('page store', () => {
 });
 
 describe('pageMimeType', () => {
-  it('uses the sniffed bytes, accepts generic declarations, and refuses a lying image type', () => {
+  it('uses the sniffed bytes, accepts generic and benign raster declarations, and refuses a non-raster mismatch', () => {
     expect(pageMimeType('image/jpeg; charset=binary', JPEG)).toBe('image/jpeg');
     expect(pageMimeType('application/octet-stream', JPEG)).toBe('image/jpeg');
     expect(pageMimeType('', PNG)).toBe('image/png');
     expect(pageMimeType('text/html', new TextEncoder().encode('<script>'))).toBeUndefined();
-    // A specific image declaration that disagrees with the bytes is a typed refusal.
-    expect(pageMimeType('image/webp; charset=binary', JPEG)).toBeUndefined();
+    // Benign raster aliases normalize to the sniffed bytes.
+    expect(pageMimeType('image/webp; charset=binary', JPEG)).toBe('image/jpeg');
+    // A non-raster image declaration that disagrees with the bytes is a typed refusal.
+    expect(pageMimeType('image/svg+xml', JPEG)).toBeUndefined();
   });
 
   it('refuses both raw and boxed JXL and unsupported AVIF profiles typed', () => {

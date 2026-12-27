@@ -797,3 +797,233 @@ test("a repeated parameter holds 100 values, and one that carries languages hold
   assert.equal(languages(16), true);
   assert.equal(languages(17), false);
 });
+
+test("extended browse operations (browseTrending/Recent/TopRated/Finished/Genre) compile and enforce genre safety", async () => {
+  const extendedDoc = {
+    schemaVersion: 2,
+    id: "extended-shop",
+    name: "Extended shop gateway descriptor",
+    version: "1.0.0",
+    source: "https://api.example.com",
+    domains: ["api.example.com"],
+    languages: ["en", "es"],
+    contentFlags: { nsfw: false, suggestive: false, violence: false },
+    capabilities: [
+      "browseLatest",
+      "browsePopular",
+      "browseTrending",
+      "browseRecent",
+      "browseTopRated",
+      "browseFinished",
+      "browseGenre",
+    ],
+    operations: {
+      browseLatest: {
+        response: "json",
+        contentTypes: ["application/json"],
+        request: { method: "GET", url: "https://api.example.com/titles?sort=latest&page={page}" },
+      },
+      browsePopular: {
+        response: "json",
+        contentTypes: ["application/json"],
+        request: { method: "GET", url: "https://api.example.com/titles?sort=popular&page={page}" },
+      },
+      browseTrending: {
+        response: "json",
+        contentTypes: ["application/json"],
+        request: { method: "GET", url: "https://api.example.com/titles?sort=trending&page={page}" },
+      },
+      browseRecent: {
+        response: "json",
+        contentTypes: ["application/json"],
+        request: { method: "GET", url: "https://api.example.com/titles?sort=recent&page={page}" },
+      },
+      browseTopRated: {
+        response: "json",
+        contentTypes: ["application/json"],
+        request: { method: "GET", url: "https://api.example.com/titles?sort=rating&page={page}" },
+      },
+      browseFinished: {
+        response: "json",
+        contentTypes: ["application/json"],
+        request: {
+          method: "GET",
+          url: "https://api.example.com/titles?status=completed&page={page}",
+        },
+      },
+      browseGenre: {
+        response: "json",
+        contentTypes: ["application/json"],
+        request: {
+          method: "GET",
+          url: "https://api.example.com/genres/{genre}?page={page}",
+          params: {
+            genre: { type: "string", maxLength: 64, enum: ["action", "slice-of-life"] },
+            page: { type: "integer" },
+          },
+        },
+      },
+    },
+  };
+  const doc = compiled(extendedDoc);
+  assert.ok(doc.operations.get("browseTrending"));
+  assert.ok(doc.operations.get("browseRecent"));
+  assert.ok(doc.operations.get("browseTopRated"));
+  const finished = doc.operations.get("browseFinished");
+  const genre = doc.operations.get("browseGenre");
+  assert.ok(finished);
+  assert.ok(genre);
+
+  assert.equal(
+    validatePlanIntent(
+      doc,
+      finished,
+      intent("https://api.example.com/titles?status=completed&page=2"),
+    ).ok,
+    true,
+  );
+  assert.equal(
+    validatePlanIntent(
+      doc,
+      finished,
+      intent("https://api.example.com/titles?status=ongoing&page=2"),
+    ).ok,
+    false,
+  );
+
+  // Valid path-based browseGenre
+  assert.equal(
+    validatePlanIntent(doc, genre, intent("https://api.example.com/genres/action?page=1")).ok,
+    true,
+  );
+  assert.equal(
+    validatePlanIntent(doc, genre, intent("https://api.example.com/genres/slice-of-life?page=1"))
+      .ok,
+    true,
+  );
+  // Rejects value outside enum, path traversal, double encoding, extra segment, host override
+  for (const badUrl of [
+    "https://api.example.com/genres/horror?page=1",
+    "https://api.example.com/genres/../admin?page=1",
+    "https://api.example.com/genres/%2e%2e?page=1",
+    "https://api.example.com/genres/%252e%252e?page=1",
+    "https://api.example.com/genres/action%2f..%2fadmin?page=1",
+    "https://api.example.com/genres/action/extra?page=1",
+    "https://evil.example/genres/action?page=1",
+    "https://api.example.com@evil.example/genres/action?page=1",
+  ]) {
+    assert.equal(validatePlanIntent(doc, genre, intent(badUrl)).ok, false, badUrl);
+  }
+
+  // Query-based browseGenre rejects path traversal, URL injection, missing/repeated genre
+  const queryGenreDoc = compiled({
+    schemaVersion: 2,
+    id: "query-genre-shop",
+    version: "1.0.0",
+    domains: ["api.example.com"],
+    operations: {
+      browseGenre: {
+        response: "json",
+        contentTypes: ["application/json"],
+        request: {
+          method: "GET",
+          url: "https://api.example.com/titles?genre={genre}&page={page}",
+          params: { genre: { type: "string" }, page: { type: "integer" } },
+        },
+      },
+    },
+  });
+  const queryGenre = queryGenreDoc.operations.get("browseGenre");
+  assert.ok(queryGenre);
+  assert.equal(
+    validatePlanIntent(
+      queryGenreDoc,
+      queryGenre,
+      intent("https://api.example.com/titles?genre=Slice%20of%20Life&page=1"),
+    ).ok,
+    true,
+  );
+  for (const badUrl of [
+    "https://api.example.com/titles?genre=../admin&page=1",
+    "https://api.example.com/titles?genre=action/../../etc&page=1",
+    "https://api.example.com/titles?genre=https://evil.example&page=1",
+    "https://api.example.com/titles?genre=%2e%2e%2fadmin&page=1",
+    "https://api.example.com/titles?genre=&page=1",
+    "https://api.example.com/titles?page=1",
+    "https://api.example.com/titles?genre=action&genre=romance&page=1",
+  ]) {
+    assert.equal(validatePlanIntent(queryGenreDoc, queryGenre, intent(badUrl)).ok, false, badUrl);
+  }
+
+  // Missing {genre} placeholder in browseGenre fails compile
+  const missingPlaceholder = compileReviewedDocument({
+    schemaVersion: 2,
+    id: "bad-genre-shop",
+    version: "1.0.0",
+    domains: ["api.example.com"],
+    operations: {
+      browseGenre: {
+        response: "json",
+        request: { method: "GET", url: "https://api.example.com/titles?page={page}" },
+      },
+    },
+  });
+  assert.equal(missingPlaceholder.ok, false);
+
+  // Full gateway /fetch routing allows browseFinished & browseGenre (and caches them), refuses traversal
+  const policy = await createPolicyArtifact([
+    {
+      providerId: "extended-shop",
+      version: "1.0.0",
+      revision: 1,
+      enabled: true,
+      document: extendedDoc,
+    },
+  ]);
+  const harness = await createHarness({
+    policy,
+    handler: () => Response.json({ data: [{ id: "1", title: "One" }] }),
+  });
+  const okFinished = await harness.gateway.handle(
+    targetRequest(
+      "https://api.example.com/titles?status=completed&page=1",
+      harness.token,
+      {},
+      {
+        providerId: "extended-shop",
+        version: "1.0.0",
+        operation: "browseFinished",
+      },
+    ),
+  );
+  assert.equal(okFinished.status, 200);
+
+  const okGenre = await harness.gateway.handle(
+    targetRequest(
+      "https://api.example.com/genres/action?page=1",
+      harness.token,
+      {},
+      {
+        providerId: "extended-shop",
+        version: "1.0.0",
+        operation: "browseGenre",
+      },
+    ),
+  );
+  assert.equal(okGenre.status, 200);
+
+  const deniedTraversal = await harness.gateway.handle(
+    targetRequest(
+      "https://api.example.com/genres/%2e%2e?page=1",
+      harness.token,
+      {},
+      {
+        providerId: "extended-shop",
+        version: "1.0.0",
+        operation: "browseGenre",
+      },
+    ),
+  );
+  assert.equal(deniedTraversal.status, 403);
+  assert.equal(upstreamCalls(harness.calls, "api.example.com").length, 2);
+});

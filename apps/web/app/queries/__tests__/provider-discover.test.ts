@@ -189,4 +189,95 @@ describe('fetchDiscoverProviders', () => {
 
     expect(descriptors[0]?.sections).toMatchObject([{ id: 'editor-picks', title: 'Editor picks' }]);
   });
+
+  it('localizes extended sections and canonical genre tiles for a recipe shop', async () => {
+    mocks.bindings = [
+      {
+        ...mocks.binding,
+        providerId: 'recipe-shop',
+        sections: [
+          {
+            id: 'latest',
+            title: 'Latest updates',
+            capability: 'discovery.latest',
+            browse: 'browseLatest',
+          },
+          {
+            id: 'trending',
+            title: 'Trending this month',
+            capability: 'discovery.browse',
+            browse: 'browseTrending',
+          },
+          {
+            id: 'recent',
+            title: 'Recently added',
+            capability: 'discovery.browse',
+            browse: 'browseRecent',
+          },
+          {
+            id: 'top-rated',
+            title: 'Top rated',
+            capability: 'discovery.browse',
+            browse: 'browseTopRated',
+          },
+          {
+            id: 'finished',
+            title: 'Finished: read in one go',
+            capability: 'discovery.browse',
+            browse: 'browseFinished',
+          },
+        ],
+        genres: [
+          {
+            id: 'genre-action',
+            title: 'Action',
+            capability: 'discovery.browse',
+            browse: 'browseGenre',
+            tagId: 'accion',
+          },
+          {
+            id: 'genre-horror',
+            title: 'Horror',
+            capability: 'discovery.browse',
+            browse: 'browseGenre',
+            tagId: 'terror',
+          },
+          {
+            id: 'genre-isekai',
+            title: 'Isekai',
+            capability: 'discovery.browse',
+            browse: 'browseGenre',
+            tagId: 'isekai',
+          },
+        ],
+      } as unknown as typeof mocks.binding,
+    ];
+    mocks.resolveInstalledProviderFrom.mockImplementation((_installed, providerId) =>
+      providerId === 'recipe-shop'
+        ? ({
+            manifest: {
+              id: 'recipe-shop',
+              name: 'Recipe Shop',
+              capabilities: { 'discovery.latest': true, 'discovery.browse': true },
+            },
+          } as unknown as ProviderContract)
+        : null,
+    );
+    await activateLocale('es');
+
+    const descriptors = await fetchDiscoverProviders(db);
+
+    expect(descriptors[0]?.sections.map((section) => [section.id, section.title])).toEqual([
+      ['latest', 'Recientes'],
+      ['trending', 'Tendencias del mes'],
+      ['recent', 'Añadidos recientemente'],
+      ['top-rated', 'Mejor valorados'],
+      ['finished', 'Terminadas: léelas de un tirón'],
+    ]);
+    expect(descriptors[0]?.genres?.map((genre) => [genre.id, genre.title, genre.tagId])).toEqual([
+      ['genre-action', 'Acción', 'accion'],
+      ['genre-horror', 'Terror', 'terror'],
+      ['genre-isekai', 'Isekai', 'isekai'],
+    ]);
+  });
 });

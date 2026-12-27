@@ -1,9 +1,10 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
+import { RefreshCw } from 'lucide-react';
 import { ResultCard } from '@/features/search/components/ResultCard.js';
-import { EmptyNote, LoadingState, RELATED_GRID_CLASSES } from '@app/design-system';
-import { ErrorState } from '@/components/LocalizedStates';
+import { Button, EmptyNote, LoadingState, RELATED_GRID_CLASSES } from '@app/design-system';
+import { ThemedStatusPage } from '@/components/StatusPage.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { MangaId, MangaIdentity } from '@app/shared';
 
@@ -69,7 +70,7 @@ function LocalizedMangaRelatedTitles({
   onOpenManga,
   onCardAction,
 }: MangaRelatedTitlesProps) {
-  const { i18n: active } = useLingui();
+  const { t, i18n: active } = useLingui();
   const copy = RELATED_COPY[kind];
   const heading = active._(copy.heading);
   const errorTitle = active._(copy.errorTitle);
@@ -81,10 +82,20 @@ function LocalizedMangaRelatedTitles({
       {isLoading ? (
         <LoadingState type="grid" count={4} columns="related" />
       ) : error !== undefined ? (
-        <ErrorState
+        <ThemedStatusPage
+          scene="error"
+          size="compact"
+          headingLevel={2}
           title={errorTitle}
-          message={error}
-          {...(onRetry !== undefined ? { onRetry } : {})}
+          description={error}
+          actions={
+            onRetry === undefined ? undefined : (
+              <Button type="button" size="lg" onClick={onRetry}>
+                <RefreshCw aria-hidden />
+                {t({ id: 'state.error.retry', message: 'Retry' })}
+              </Button>
+            )
+          }
         />
       ) : items === undefined ? null : items.length === 0 ? (
         <EmptyNote>{emptyText}</EmptyNote>

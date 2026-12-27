@@ -31,11 +31,13 @@ import {
   useStateReducer,
 } from '@app/design-system';
 import { ExpandableText, TabsList, Select } from '@/components/LocalizedChrome';
-import { EmptyState, ErrorState } from '@/components/LocalizedStates';
+import { EmptyState } from '@/components/LocalizedStates';
+import { ThemedStatusPage } from '@/components/StatusPage.js';
 import { useGSAP } from '@gsap/react';
 import { useCoverMorph, useSkeletonReveal } from '@app/design-system/motion';
 import {
   ArrowDownToLine,
+  ArrowLeft,
   ArrowRightLeft,
   ArrowUpToLine,
   ChevronLeft,
@@ -45,6 +47,7 @@ import {
   Image,
   MoreHorizontal,
   Play,
+  RefreshCw,
   Settings,
   Star,
   SlidersHorizontal,
@@ -1196,6 +1199,7 @@ function MangaDetailCover({
             remoteUrl={coverUrl}
             alt={manga.canonicalTitle}
             className={HERO_COVER_IMAGE}
+            formatFailureFallback="initial"
             {...(coverIsCustom ? { userProvided: true } : {})}
           />
         ) : (
@@ -2317,16 +2321,43 @@ function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefi
 /** The page's states before there is a title to show: a failure, or not found. */
 function MangaDetailStatus({ props }: { readonly props: MangaDetailPageProps }) {
   const { t } = useLingui();
+  const statusActions = (
+    onRetry: (() => void) | undefined,
+    onBack: (() => void) | undefined,
+  ): ReactNode =>
+    onRetry === undefined && onBack === undefined ? undefined : (
+      <>
+        {onRetry !== undefined ? (
+          <Button type="button" size="lg" onClick={onRetry}>
+            <RefreshCw aria-hidden />
+            {t({ id: 'state.error.retry', message: 'Retry' })}
+          </Button>
+        ) : null}
+        {onBack !== undefined ? (
+          <Button
+            type="button"
+            size="lg"
+            variant={onRetry === undefined ? 'default' : 'outline'}
+            onClick={onBack}
+          >
+            <ArrowLeft aria-hidden />
+            {t({ id: 'state.error.back', message: 'Go Back' })}
+          </Button>
+        ) : null}
+      </>
+    );
+
   if (props.isError) {
     return (
-      <ErrorState
+      <ThemedStatusPage
+        scene="error"
+        eyebrow={t({ id: 'detail.label', message: 'Manga details' })}
         title={t({ id: 'detail.loadError', message: 'Could not load manga' })}
-        message={t({
+        description={t({
           id: 'library.localLoadError',
           message: 'Local data failed to load. Try again in a moment.',
         })}
-        {...(props.onRetry === undefined ? {} : { onRetry: props.onRetry })}
-        {...(props.onBack === undefined ? {} : { onBack: props.onBack })}
+        actions={statusActions(props.onRetry, props.onBack)}
       />
     );
   }
@@ -2334,11 +2365,12 @@ function MangaDetailStatus({ props }: { readonly props: MangaDetailPageProps }) 
   // Nothing is saved locally and the source failed: retryable, unlike a missing title.
   if (props.sourceError !== undefined) {
     return (
-      <ErrorState
+      <ThemedStatusPage
+        scene="error"
+        eyebrow={t({ id: 'detail.label', message: 'Manga details' })}
         title={t({ id: 'detail.loadSourceError', message: 'Could not load this title' })}
-        message={props.sourceError}
-        {...(props.onRetrySource === undefined ? {} : { onRetry: props.onRetrySource })}
-        {...(props.onBack === undefined ? {} : { onBack: props.onBack })}
+        description={props.sourceError}
+        actions={statusActions(props.onRetrySource, props.onBack)}
       />
     );
   }

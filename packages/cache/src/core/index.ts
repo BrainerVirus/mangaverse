@@ -31,6 +31,8 @@ export {
   type CoverCacheUsageSummary,
 } from '../cover-cache-store.js';
 
+export { clearCoverMemoryCache, hasCachedCoverMemoryUrl } from '../cover-memory-cache.js';
+
 export {
   imageDecodeCapabilities,
   isImageFormatFailureCode,

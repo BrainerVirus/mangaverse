@@ -154,21 +154,65 @@ describe('gateImageBytes', () => {
     expect(jxlNative.ok).toBe(true);
   });
 
-  it('refuses a lying specific image type even when the bytes are a supported format', () => {
+  it('accepts benign raster MIME aliases when the sniffed format is supported, normalizing to the sniffed MIME', () => {
+    expect(
+      gateImageBytes({
+        bytes: WEBP,
+        declaredMimeType: 'image/jpeg',
+        capabilities: DESKTOP,
+      }),
+    ).toEqual({
+      ok: true,
+      format: 'webp',
+      mimeType: 'image/webp',
+    });
     expect(
       gateImageBytes({
         bytes: PNG,
         declaredMimeType: 'image/jpeg',
         capabilities: DESKTOP,
       }),
-    ).toMatchObject({
-      ok: false,
-      failure: {
-        code: IMAGE_FORMAT_ERROR_CODES.mismatch,
-        format: 'png',
-        declaredMimeType: 'image/jpeg',
-      },
+    ).toEqual({
+      ok: true,
+      format: 'png',
+      mimeType: 'image/png',
     });
+    expect(
+      gateImageBytes({
+        bytes: JPEG,
+        declaredMimeType: 'image/jpg',
+        capabilities: DESKTOP,
+      }),
+    ).toEqual({
+      ok: true,
+      format: 'jpeg',
+      mimeType: 'image/jpeg',
+    });
+    expect(
+      gateImageBytes({
+        bytes: AVIF,
+        declaredMimeType: 'image/png',
+        capabilities: DESKTOP,
+      }),
+    ).toEqual({
+      ok: true,
+      format: 'avif',
+      mimeType: 'image/avif',
+    });
+    expect(
+      gateImageBytes({
+        bytes: GIF,
+        declaredMimeType: 'image/webp',
+        capabilities: NO_AVIF,
+      }),
+    ).toEqual({
+      ok: true,
+      format: 'gif',
+      mimeType: 'image/gif',
+    });
+  });
+
+  it('refuses unsupported sniffed formats and non-raster declared types as mime-mismatch', () => {
     expect(
       gateImageBytes({
         bytes: JXL_RAW,
@@ -177,17 +221,73 @@ describe('gateImageBytes', () => {
       }),
     ).toMatchObject({
       ok: false,
-      failure: { code: IMAGE_FORMAT_ERROR_CODES.mismatch, format: 'jxl' },
+      failure: {
+        code: IMAGE_FORMAT_ERROR_CODES.mismatch,
+        format: 'jxl',
+        declaredMimeType: 'image/jpeg',
+      },
+    });
+    expect(
+      gateImageBytes({
+        bytes: JXL_RAW,
+        declaredMimeType: 'image/jpeg',
+        capabilities: WITH_JXL,
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: {
+        code: IMAGE_FORMAT_ERROR_CODES.mismatch,
+        format: 'jxl',
+        declaredMimeType: 'image/jpeg',
+      },
     });
     expect(
       gateImageBytes({
         bytes: AVIF,
         declaredMimeType: 'image/png',
+        capabilities: NO_AVIF,
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: {
+        code: IMAGE_FORMAT_ERROR_CODES.mismatch,
+        format: 'avif',
+        declaredMimeType: 'image/png',
+      },
+    });
+    expect(
+      gateImageBytes({
+        bytes: PNG,
+        declaredMimeType: 'image/svg+xml',
         capabilities: DESKTOP,
       }),
     ).toMatchObject({
       ok: false,
-      failure: { code: IMAGE_FORMAT_ERROR_CODES.mismatch, format: 'avif' },
+      failure: { code: IMAGE_FORMAT_ERROR_CODES.mismatch, format: 'png' },
+    });
+    expect(
+      gateImageBytes({
+        bytes: WEBP,
+        declaredMimeType: 'image/x-icon',
+        capabilities: DESKTOP,
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: { code: IMAGE_FORMAT_ERROR_CODES.mismatch, format: 'webp' },
+    });
+    expect(
+      gateImageBytes({
+        bytes: PNG,
+        declaredMimeType: 'image/jxl',
+        capabilities: DESKTOP,
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: {
+        code: IMAGE_FORMAT_ERROR_CODES.mismatch,
+        format: 'png',
+        declaredMimeType: 'image/jxl',
+      },
     });
   });
 

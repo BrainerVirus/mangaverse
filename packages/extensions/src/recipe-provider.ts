@@ -12,6 +12,7 @@ import type {
   ProviderDetails,
   ProviderPage,
   ProviderSearchResult,
+  ProviderSectionDefinition,
 } from '@app/extensions-sdk';
 import {
   defineProvider,
@@ -88,10 +89,118 @@ function runtimeContext(ctx: ProviderContext, continuation?: string): RecipeRunt
   };
 }
 
+const RECIPE_SECTION_SPECS: readonly {
+  readonly key: 'latest' | 'trending' | 'popular' | 'recent' | 'topRated' | 'finished';
+  readonly operation:
+    | 'browseLatest'
+    | 'browseTrending'
+    | 'browsePopular'
+    | 'browseRecent'
+    | 'browseTopRated'
+    | 'browseFinished';
+  readonly definition: ProviderSectionDefinition;
+}[] = [
+  {
+    key: 'latest',
+    operation: 'browseLatest',
+    definition: {
+      id: 'latest',
+      title: 'Latest updates',
+      capability: 'discovery.latest',
+      browse: 'browseLatest',
+    },
+  },
+  {
+    key: 'trending',
+    operation: 'browseTrending',
+    definition: {
+      id: 'trending',
+      title: 'Trending this month',
+      capability: 'discovery.browse',
+      browse: 'browseTrending',
+    },
+  },
+  {
+    key: 'popular',
+    operation: 'browsePopular',
+    definition: {
+      id: 'popular',
+      title: 'Popular',
+      capability: 'discovery.popular',
+      browse: 'browsePopular',
+    },
+  },
+  {
+    key: 'recent',
+    operation: 'browseRecent',
+    definition: {
+      id: 'recent',
+      title: 'Recently added',
+      capability: 'discovery.browse',
+      browse: 'browseRecent',
+    },
+  },
+  {
+    key: 'topRated',
+    operation: 'browseTopRated',
+    definition: {
+      id: 'top-rated',
+      title: 'Top rated',
+      capability: 'discovery.browse',
+      browse: 'browseTopRated',
+    },
+  },
+  {
+    key: 'finished',
+    operation: 'browseFinished',
+    definition: {
+      id: 'finished',
+      title: 'Finished: read in one go',
+      capability: 'discovery.browse',
+      browse: 'browseFinished',
+    },
+  },
+];
+
+/**
+ * Discover sections a v2 recipe explicitly declares, in fixed order. Each section
+ * must match its declared browse operation and capability; an absent declaration
+ * is omitted rather than guessed.
+ */
+export function recipeDiscoverSections(recipe: Recipe): readonly ProviderSectionDefinition[] {
+  if (recipe.schemaVersion !== 2 || recipe.sections === undefined) return [];
+  const sections: ProviderSectionDefinition[] = [];
+  for (const spec of RECIPE_SECTION_SPECS) {
+    if (recipe.sections[spec.key]?.operation !== spec.operation) continue;
+    if (recipe.operations[spec.operation] === undefined) continue;
+    if (!recipe.capabilities.includes(spec.operation)) continue;
+    sections.push(spec.definition);
+  }
+  return sections;
+}
+
+/**
+ * Discover genre tiles a v2 recipe explicitly declares under `sections.genres`.
+ * Each tile references `browseGenre` and carries the source's genre parameter in `tagId`.
+ */
+export function recipeDiscoverGenres(recipe: Recipe): readonly ProviderSectionDefinition[] {
+  if (recipe.schemaVersion !== 2 || recipe.sections?.genres === undefined) return [];
+  if (recipe.sections.genres.operation !== 'browseGenre') return [];
+  if (recipe.operations.browseGenre === undefined) return [];
+  if (!recipe.capabilities.includes('browseGenre')) return [];
+  return recipe.sections.genres.items.map((item) => ({
+    id: item.id,
+    title: item.title,
+    capability: 'discovery.browse',
+    browse: 'browseGenre',
+    tagId: item.genre,
+  }));
+}
+
 /**
  * A recipe as a normal provider contract. Every call runs the validated recipe
  * in the dedicated worker through the host's request gate and transport, so
- * search/detail/chapters/pages/browseLatest/browsePopular use the same
+ * search/detail/chapters/pages and declared browse operations use the same
  * allowlist, limits and cancellation as a code provider. The renderer never
  * parses provider documents or maps them on the UI thread.
  */
@@ -195,8 +304,37 @@ export function createRecipeProvider(
     return hasParam((entry as { readonly request?: unknown }).request);
   };
 
+  const pagedBrowse =
+    (
+      operation:
+        | 'browseLatest'
+        | 'browsePopular'
+        | 'browseTrending'
+        | 'browseRecent'
+        | 'browseTopRated'
+        | 'browseFinished',
+    ) =>
+    async (
+      ctx: ProviderContext,
+      input: { readonly page?: number; readonly limit?: number; readonly offset?: number },
+    ): Promise<ProviderSearchResult> =>
+      invoke(operation, ctx, {
+        ...(input.page !== undefined && declares(operation, 'page') ? { page: input.page } : {}),
+        ...(input.limit !== undefined && declares(operation, 'limit')
+          ? { limit: input.limit }
+          : {}),
+        ...(input.offset !== undefined && declares(operation, 'offset')
+          ? { offset: input.offset }
+          : {}),
+      });
+
+  const discoverSections = recipeDiscoverSections(recipe);
+  const discoverGenres = recipeDiscoverGenres(recipe);
+
   const provider: ProviderContract = {
     manifest: options.manifest,
+    ...(discoverSections.length > 0 ? { discoverSections } : {}),
+    ...(discoverGenres.length > 0 ? { discoverGenres } : {}),
     ...(recipe.operations['search'] !== undefined
       ? {
           search: async (ctx: ProviderContext, input): Promise<ProviderSearchResult> =>
@@ -211,30 +349,29 @@ export function createRecipeProvider(
             }),
         }
       : {}),
-    ...(hasOperation('browseLatest')
+    ...(hasOperation('browseLatest') ? { browseLatest: pagedBrowse('browseLatest') } : {}),
+    ...(hasOperation('browsePopular') ? { browsePopular: pagedBrowse('browsePopular') } : {}),
+    ...(hasOperation('browseTrending') ? { browseTrending: pagedBrowse('browseTrending') } : {}),
+    ...(hasOperation('browseRecent') ? { browseRecent: pagedBrowse('browseRecent') } : {}),
+    ...(hasOperation('browseTopRated') ? { browseTopRated: pagedBrowse('browseTopRated') } : {}),
+    ...(hasOperation('browseFinished') ? { browseFinished: pagedBrowse('browseFinished') } : {}),
+    ...(hasOperation('browseGenre')
       ? {
-          browseLatest: async (ctx: ProviderContext, input): Promise<ProviderSearchResult> =>
-            invoke('browseLatest', ctx, {
-              ...(input.page !== undefined && declares('browseLatest', 'page')
+          browseGenre: async (ctx: ProviderContext, input): Promise<ProviderSearchResult> => {
+            const genre = input.genre ?? input.tagId;
+            return invoke('browseGenre', ctx, {
+              ...(genre !== undefined ? { genre } : {}),
+              ...(input.page !== undefined && declares('browseGenre', 'page')
                 ? { page: input.page }
                 : {}),
-              ...(input.limit !== undefined && declares('browseLatest', 'limit')
+              ...(input.limit !== undefined && declares('browseGenre', 'limit')
                 ? { limit: input.limit }
                 : {}),
-            }),
-        }
-      : {}),
-    ...(hasOperation('browsePopular')
-      ? {
-          browsePopular: async (ctx: ProviderContext, input): Promise<ProviderSearchResult> =>
-            invoke('browsePopular', ctx, {
-              ...(input.page !== undefined && declares('browsePopular', 'page')
-                ? { page: input.page }
+              ...(input.offset !== undefined && declares('browseGenre', 'offset')
+                ? { offset: input.offset }
                 : {}),
-              ...(input.limit !== undefined && declares('browsePopular', 'limit')
-                ? { limit: input.limit }
-                : {}),
-            }),
+            });
+          },
         }
       : {}),
     ...(recipe.operations['detail'] !== undefined
