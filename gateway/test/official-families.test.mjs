@@ -600,3 +600,232 @@ test("Asura Scans 1.1.0 JSON pages gateway descriptor coexists with 1.0.0 and ma
   );
   assert.equal(htmlOn100.status, 200);
 });
+
+test("nightly policy drafts Weeb Central, MangaPill, TmoManhwa and ZonaTMO with valid digests, routes, Referer and host isolation", async () => {
+  const nightly = JSON.parse(
+    readFileSync(new URL("../policy.nightly.json", import.meta.url), "utf8"),
+  );
+  assert.ok(nightly.revision >= 5, "nightly policy revision bumped for the 4 new web shops");
+
+  const shops = [
+    {
+      providerId: "weebcentral",
+      version: "1.0.0",
+      fixture:
+        "../../packages/extensions-sdk/src/recipe/fixtures/weebcentral/gateway-descriptor.unsigned.json",
+      referer: "https://weebcentral.com/",
+      operations: [
+        {
+          operation: "search",
+          url: "https://weebcentral.com/search/data?text=naruto&sort=Best%20Match&order=Descending&display_mode=Full%20Display&limit=20&offset=0",
+        },
+        {
+          operation: "detail",
+          url: "https://weebcentral.com/series/01J76XY7E827QQQT0ERKCGH4CD",
+        },
+        {
+          operation: "chapters",
+          url: "https://weebcentral.com/series/01J76XY7E827QQQT0ERKCGH4CD/full-chapter-list",
+        },
+        {
+          operation: "pages",
+          url: "https://weebcentral.com/chapters/01J76XYZY082SV13G02H90QZB1/images?is_prev=False&current_page=1&reading_style=long_strip",
+        },
+      ],
+      resources: [
+        {
+          operation: "cover",
+          url: "https://temp.compsci88.com/cover/fallback/01J76XY7E827QQQT0ERKCGH4CD.jpg",
+        },
+        {
+          operation: "page",
+          url: "https://hot.planeptune.us/manga/Naruto/0001-001.webp",
+        },
+      ],
+    },
+    {
+      providerId: "mangapill",
+      version: "1.0.0",
+      fixture:
+        "../../packages/extensions-sdk/src/recipe/fixtures/mangapill/gateway-descriptor.unsigned.json",
+      referer: "https://mangapill.com/",
+      operations: [
+        { operation: "search", url: "https://mangapill.com/search?q=naruto&page=1" },
+        { operation: "detail", url: "https://mangapill.com/manga/3069" },
+        { operation: "chapters", url: "https://mangapill.com/manga/3069" },
+        { operation: "pages", url: "https://mangapill.com/chapters/3069-10001000" },
+      ],
+      resources: [
+        {
+          operation: "cover",
+          url: "https://cdn.readdetectiveconan.com/file/mangapill/i/3069.jpg",
+        },
+        {
+          operation: "page",
+          url: "https://cdn.readdetectiveconan.com/file/mangap/3069/10001000/1.jpg",
+        },
+      ],
+    },
+    {
+      providerId: "tmomanhwa",
+      version: "1.0.0",
+      fixture:
+        "../../packages/extensions-sdk/src/recipe/fixtures/tmomanhwa/gateway-descriptor.unsigned.json",
+      referer: "https://tmomanhwa.com/",
+      operations: [
+        { operation: "search", url: "https://tmomanhwa.com/search/?s=rebelde" },
+        { operation: "detail", url: "https://tmomanhwa.com/manhwa/domando-la-chica-rebelde/" },
+        { operation: "chapters", url: "https://tmomanhwa.com/manhwa/domando-la-chica-rebelde/" },
+        {
+          operation: "pages",
+          url: "https://tmomanhwa.com/manhwa/domando-la-chica-rebelde/capitulo-1/",
+        },
+      ],
+      resources: [
+        {
+          operation: "cover",
+          url: "https://tmomanhwa.com/uploads/domando-la-chica-rebelde-thumbnail.jpg",
+        },
+        {
+          operation: "page",
+          url: "https://img03.tmomanhwa.com/chapters/169/1/1-37b.jpg",
+        },
+      ],
+    },
+    {
+      providerId: "zonatmo",
+      version: "1.0.0",
+      fixture:
+        "../../packages/extensions-sdk/src/recipe/fixtures/zonatmo/gateway-descriptor.unsigned.json",
+      referer: "https://zonatmo.org/",
+      operations: [
+        { operation: "search", url: "https://zonatmo.org/biblioteca?title=one&page=1" },
+        { operation: "detail", url: "https://zonatmo.org/library/manga/8232/x" },
+        { operation: "chapters", url: "https://zonatmo.org/library/manga/8232/x" },
+        { operation: "pages", url: "https://zonatmo.org/view_uploads/495525" },
+      ],
+      resources: [
+        { operation: "cover", url: "https://zonatmo.org/tc/8232-36cd004627.webp" },
+        {
+          operation: "page",
+          url: "https://storage2.zonatmo.org/chapters/495525/1f3abd1ce9c5bdb4114c09021280f2ed.webp",
+        },
+      ],
+    },
+  ];
+
+  const entries = [];
+  for (const shop of shops) {
+    const fixtureDoc = JSON.parse(readFileSync(new URL(shop.fixture, import.meta.url), "utf8"));
+    const entry = nightly.entries.find(
+      (candidate) => candidate.providerId === shop.providerId && candidate.version === shop.version,
+    );
+    assert.ok(entry, `nightly policy must include ${shop.providerId} ${shop.version}`);
+    assert.equal(entry.revision, 1);
+    assert.equal(entry.enabled, true);
+    const expectedDigest = await documentDigest(fixtureDoc);
+    assert.equal(entry.digest, expectedDigest, `${shop.providerId} digest matches fixture`);
+    assert.equal(await documentDigest(entry.document), expectedDigest);
+    assert.equal(
+      compileReviewedDocument(entry.document).ok,
+      true,
+      `${shop.providerId} compiles cleanly`,
+    );
+    entries.push({
+      providerId: entry.providerId,
+      version: entry.version,
+      revision: entry.revision,
+      enabled: entry.enabled,
+      document: entry.document,
+    });
+  }
+
+  const policy = await createPolicyArtifact(entries);
+  const seen = [];
+  const harness = await createHarness({
+    policy,
+    env: {
+      ...HIGH_LIMITS,
+      GATEWAY_TRUST_ROOT: JSON.stringify({ publisherKeys: policy.publisherKeys }),
+    },
+    handler: (url, init) => {
+      seen.push({ url, headers: init?.headers ?? {} });
+      if (/\.(?:jpg|jpeg|png|webp)$/.test(url)) return imageResponse();
+      return htmlResponse("<html>ok</html>");
+    },
+  });
+
+  for (const shop of shops) {
+    const entry = nightly.entries.find(
+      (candidate) => candidate.providerId === shop.providerId && candidate.version === shop.version,
+    );
+    for (const op of shop.operations) {
+      const before = seen.length;
+      const response = await harness.gateway.handle(
+        targetRequest(
+          op.url,
+          harness.token,
+          { headers: { referer: "https://attacker.example/spoof" } },
+          {
+            providerId: shop.providerId,
+            version: shop.version,
+            digest: entry.digest,
+            operation: op.operation,
+          },
+        ),
+      );
+      assert.equal(
+        response.status,
+        200,
+        `${shop.providerId}/${op.operation} failed: ${await response.clone().text()}`,
+      );
+      assert.equal(seen.length, before + 1);
+      assert.equal(seen[seen.length - 1].headers["referer"], undefined);
+    }
+
+    for (const res of shop.resources) {
+      const before = seen.length;
+      const response = await harness.gateway.handle(
+        targetRequest(
+          res.url,
+          harness.token,
+          { headers: { referer: "https://attacker.example/spoof" } },
+          {
+            providerId: shop.providerId,
+            version: shop.version,
+            digest: entry.digest,
+            operation: res.operation,
+          },
+        ),
+      );
+      assert.equal(
+        response.status,
+        200,
+        `${shop.providerId}/${res.operation} failed: ${await response.clone().text()}`,
+      );
+      assert.equal(seen.length, before + 1);
+      assert.equal(
+        seen[seen.length - 1].headers["referer"],
+        shop.referer,
+        `${shop.providerId}/${res.operation} sends policy Referer`,
+      );
+    }
+
+    // Undeclared host is refused fail-closed with zero upstream calls.
+    const refused = await harness.gateway.handle(
+      targetRequest(
+        "https://undeclared.example/search?q=test",
+        harness.token,
+        {},
+        {
+          providerId: shop.providerId,
+          version: shop.version,
+          digest: entry.digest,
+          operation: "search",
+        },
+      ),
+    );
+    assert.equal(refused.status, 403);
+    assert.equal(upstreamCalls(harness.calls, "undeclared.example").length, 0);
+  }
+});

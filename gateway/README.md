@@ -309,7 +309,33 @@ would send a new isolate back to a `policy.json` that may still list a source yo
 
 ### Adding a source without a deploy
 
-Nightly first, then production. Only the owner has the gateway key, so only the owner can run `sign`.
+Nightly first, then production.
+
+#### Automated CI signing and KV publishing (preferred)
+
+`.github/workflows/gateway-policy.yml` signs every unsigned entry and the channel-bound `PolicyBundle`, verifies the
+result with `verifyPolicyBundle()`, and publishes `policy:active` to Cloudflare KV without any manual local signing or
+write-back commits to git:
+
+- **Nightly (`gateway-nightly` environment):** runs automatically when a push to `main` changes
+  `gateway/policy.nightly.json` (and can be triggered on demand via `workflow_dispatch` with `channel: nightly` and
+  optional `dry_run: true`).
+- **Production (`gateway-production` environment):** runs when a push to `main` changes `gateway/policy.json` (gated
+  by the `gateway-production` GitHub Environment approval rules) or via `workflow_dispatch` with `channel: stable`.
+- **Secrets (per environment):** `GATEWAY_SIGNING_KEY` (the Ed25519 PEM matching `bundleKeys` in `gateway/policy.json`),
+  `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_ACCOUNT_ID`.
+- **Revision rule:** Bump `revision` in `gateway/policy.nightly.json` or `gateway/policy.json` in the PR (`pnpm lint`
+  enforces this via `pnpm gateway:policy check`). CI reads the current `policy:active` revision from KV and signs at
+  `max(policy.revision, originMainRevision, deployedFloor, currentKvRevision + 1)` with `--no-write-policy` so KV
+  always carries signed entries and strictly beats both the deployed `policy.json` and any prior KV bundle.
+- **Important note on `gateway/policy.json`:** `gateway/src/gateway.ts` imports `gateway/policy.json` directly as the
+  bundled fallback, and `createPolicyRegistry` drops unsigned entries unless they are signed. Keep existing signed
+  entries in `gateway/policy.json` intact; CI signs every entry (including unsigned drafts) and the bundle into KV
+  `policy:active` at a revision strictly above the deployed `policy.json`.
+
+#### Local manual signing (fallback)
+
+Only the owner has the gateway key locally, so only the owner can run interactive `sign`:
 
 ```sh
 pnpm gateway:policy draft path/to/source.recipe.json --channel nightly
@@ -322,11 +348,13 @@ pnpm gateway:policy sign --key path/to/gateway-key.pem
 
 - `draft` takes the requests from the recipe and asks for what a recipe cannot say: image hosts, image paths, redirects
   and whether images need a `Referer`. Review the diff before signing; an unsigned entry opens nothing.
-- `sign` shows what the bundle opens, closes and changes, and which revocations it drops. It compares with the last bundle
-  signed on this computer (`gateway/.policy/`); without one, it lists every entry. If there is none, or `origin/main` has
-  a higher revision, it also compares with `origin/main`, so run `git fetch` first. A draft or promoted source merged to
-  `main` is still shown as opened until you sign it. Then it asks for confirmation, raises the revision and checks the
-  bundle with the Worker's own code. It uses no network and never prints the key.
+- `sign` supports both local interactive mode (`--key <file.pem>`) and CI non-interactive mode
+  (`--key-env <VAR> --channel <nightly|stable> --yes [--out <file>] [--no-write-policy]`). Local interactive mode shows
+  what the bundle opens, closes and changes, compares with the last bundle signed on this computer (`gateway/.policy/`)
+  and `origin/main`, asks for confirmation, raises the revision, verifies with the Worker's own code, and updates the
+  working policy file. Non-interactive `--key-env --yes --no-write-policy` reads the PEM from an environment variable
+  without printing it, verifies with `verifyPolicyBundle()`, writes the signed bundle, and leaves `gateway/policy*.json`
+  untouched. Neither mode uses the network.
 - The nightly policy lives in `policy.nightly.json`, which the first nightly draft creates from `policy.json`. A deploy
   bundles only `policy.json`. If its revision passes nightly's, nightly-only sources close until nightly is signed again.
 - Keep the entry of every version still listed in the catalogue's `webReleases`; a request selects by provider, version
