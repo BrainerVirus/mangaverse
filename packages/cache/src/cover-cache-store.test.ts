@@ -1461,7 +1461,12 @@ describe('cover cache store image referer', () => {
       const { db } = await createSqlJsHarness();
       const order: string[] = [];
       let largeCalls = 0;
-      const fetchBytes = vi.fn(async (url: string) => {
+      const fetchBytes = vi.fn<
+        (
+          url: string,
+          options?: PlatformNetworkFetchOptions,
+        ) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
+      >(async (url: string) => {
         order.push(url);
         if (url.endsWith('.512.jpg')) {
           largeCalls += 1;
@@ -1475,11 +1480,10 @@ describe('cover cache store image referer', () => {
             },
           };
         }
-        return { ok: true as const, value: { data: jpegBytes(), mimeType: 'image/jpeg' } };
+        return ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
       });
-      const adapter = createMockAdapter({
-        network: { fetchBytes },
-      });
+      const base = createMockAdapter();
+      const adapter: PlatformAdapter = { ...base, network: { fetchBytes } };
 
       const largePromise = resolveCoverObjectUrlOutcome({
         db,
@@ -1499,10 +1503,10 @@ describe('cover cache store image referer', () => {
       });
 
       const largeOutcome = await largePromise;
-      expect(largeOutcome.kind).toBe('failed');
-      if (largeOutcome.kind === 'failed') {
-        expect(largeOutcome.failure.rateLimited).toBe(true);
-      }
+      expect(largeOutcome).toMatchObject({
+        kind: 'failed',
+        failure: { rateLimited: true },
+      });
 
       await vi.advanceTimersByTimeAsync(1_000);
       const smallOutcome = await smallPromise;
