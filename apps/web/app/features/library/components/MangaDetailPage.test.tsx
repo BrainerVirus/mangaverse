@@ -4,8 +4,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { MergePreview, UnmergeMappingPreview } from '@/data/testing';
 import {
+  configureByteFetchScheduler,
+  CoverCacheProvider,
+  resetByteFetchScheduler,
+} from '@app/cache';
+import type { MergePreview, UnmergeMappingPreview } from '@/data/testing';
+import { createImageCacheFixture } from '@/__tests__/fixtures/image-cache.js';
+import {
+  ok,
   toCategoryId,
   toChapterId,
   toLibraryEntryId,
@@ -260,11 +267,11 @@ describe('MangaDetailPage', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('Given nothing saved locally and a failed source load, Then a retryable error shows instead of not found', () => {
+  it('Given nothing saved locally and a failed source load, Then a calm status surface shows instead of a red alert box or not found', () => {
     const onRetrySource = vi.fn<() => void>();
     const onBack = vi.fn<() => void>();
 
-    render(
+    const { container } = render(
       <MangaDetailPage
         mangaId={MANGA_ID}
         data={null}
@@ -277,6 +284,9 @@ describe('MangaDetailPage', () => {
       />,
     );
 
+    expect(container.querySelector('[data-slot="status-page"]')).not.toBeNull();
+    expect(container.querySelector('[data-slot="theme-pet"]')).not.toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('Could not load this title')).toBeInTheDocument();
     expect(screen.getByText("The source isn't responding. Try again in a moment.")).toBeVisible();
     expect(screen.queryByText('Manga not found')).toBeNull();
@@ -287,11 +297,11 @@ describe('MangaDetailPage', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('Given the local read failed, Then the error offers retry and a way back', () => {
+  it('Given the local read failed, Then the calm status surface offers retry and a way back', () => {
     const onRetry = vi.fn<() => void>();
     const onBack = vi.fn<() => void>();
 
-    render(
+    const { container } = render(
       <MangaDetailPage
         mangaId={MANGA_ID}
         data={undefined}
@@ -303,6 +313,9 @@ describe('MangaDetailPage', () => {
       />,
     );
 
+    expect(container.querySelector('[data-slot="status-page"]')).not.toBeNull();
+    expect(container.querySelector('[data-slot="theme-pet"]')).not.toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('Could not load manga')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
@@ -958,6 +971,54 @@ describe('MangaDetailPage', () => {
     const cover = container.querySelector('[data-detail-cover]');
     expect(cover?.querySelector('.texture-cover')).not.toBeNull();
     expect(cover?.querySelector('img')).toBeNull();
+  });
+
+  it('Given a detail hero cover refused by the image format gate, Then it renders the calm cover initial and never a destructive alert box', async () => {
+    resetByteFetchScheduler();
+    configureByteFetchScheduler({ minSpacingMs: 0 });
+    const { db, adapter, fetchBytes } = await createImageCacheFixture();
+    fetchBytes.mockResolvedValue(
+      ok({
+        data: new Uint8Array([0xff, 0x0a, 0x00, 0x01]).buffer,
+        mimeType: 'image/jpeg',
+      }),
+    );
+
+    const detail = makeDetail({
+      manga: {
+        ...makeDetail().manga,
+        canonicalTitle: 'Kuro no Shoukanshi',
+        coverImageUrl: 'https://uploads.mangadex.org/covers/jxl-as-jpg.jpg',
+        providerMappings: [
+          {
+            id: toProviderMappingId('map-1'),
+            providerId: toProviderId('mangadex'),
+            providerMangaId: toProviderMangaId('remote-1'),
+          },
+        ],
+      },
+    });
+
+    const { container } = render(
+      <CoverCacheProvider db={db} adapter={adapter}>
+        <MangaDetailPage
+          mangaId={MANGA_ID}
+          data={detail}
+          isLoading={false}
+          isError={false}
+          onOpenChapter={() => {}}
+        />
+      </CoverCacheProvider>,
+    );
+
+    await waitFor(() => {
+      const cover = container.querySelector('[data-detail-cover]');
+      expect(cover?.querySelector('[data-cover-initial]')?.textContent).toBe('K');
+    });
+    const cover = container.querySelector('[data-detail-cover]');
+    expect(cover?.querySelector('[data-cover-failure]')).toBeNull();
+    expect(cover?.querySelector('[role="alert"]')).toBeNull();
+    resetByteFetchScheduler();
   });
 
   it('Given a title page, Then the solid bar repeats the title for sight only and icon actions keep their names', () => {

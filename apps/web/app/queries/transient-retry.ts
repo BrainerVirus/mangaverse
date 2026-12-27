@@ -58,3 +58,19 @@ export function transientRecoveryInterval(query: {
   const backoff = Math.min(RECOVERY_MAX_MS, RECOVERY_BASE_MS * 2 ** (errorUpdateCount - 1));
   return Math.max(backoff, (failure.retryAfterMs ?? 0) + 1_000);
 }
+
+/**
+ * Re-checks an empty query that stopped on a transient failure as soon as the
+ * connection or window comes back, even when `staleTime` is `Infinity`.
+ */
+export function transientRecoveryOnResume(query: {
+  readonly state: {
+    readonly status: string;
+    readonly data: unknown;
+    readonly error: unknown;
+  };
+}): 'always' | false {
+  const { status, data, error } = query.state;
+  if (status !== 'error' || data !== undefined) return false;
+  return isTransientFailure(describeProviderFailure(error)) ? 'always' : false;
+}
