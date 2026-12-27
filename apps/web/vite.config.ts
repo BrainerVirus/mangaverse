@@ -84,46 +84,9 @@ export default defineConfig({
   },
   // Keep the deployed browser bundle on Vite's Baseline preset (see docs/browser-compat.md).
   // This is a syntax target, not a runtime API polyfill or an Electron version policy.
-  environments: {
-    client: {
-      build: {
-        ...(staticShell ? {} : { target: 'baseline-widely-available' }),
-        rolldownOptions: {
-          output: {
-            codeSplitting: {
-              groups: [
-                // Keep initial icons and design-system modules out of lazy consolidation groups
-                // so merging tiny lazy subgroups never pulls non-initial code into the entry.
-                {
-                  name: 'initial-ui',
-                  test: /(?:node_modules[\\/]lucide-react|packages[\\/]design-system)[\\/]/,
-                  tags: ['$initial'],
-                  priority: 30,
-                },
-                // Consolidate lazy-only icons shared across routes instead of emitting one file per icon.
-                {
-                  name: 'lazy-icons',
-                  test: /node_modules[\\/]lucide-react[\\/]/,
-                  minShareCount: 2,
-                  priority: 20,
-                },
-                // Consolidate small lazy-only design-system primitives by route affinity.
-                {
-                  name: 'lazy-ui',
-                  test: /packages[\\/]design-system[\\/]/,
-                  minShareCount: 2,
-                  maxModuleSize: 16_384,
-                  entriesAware: true,
-                  entriesAwareMergeThreshold: 12_288,
-                  priority: 15,
-                },
-              ],
-            },
-          },
-        },
-      },
-    },
-  },
+  ...(staticShell
+    ? {}
+    : { environments: { client: { build: { target: 'baseline-widely-available' } } } }),
   define: {
     // Off in the stable site, where the bundler then drops the developer tools altogether.
     'import.meta.env.DEVELOPER_TOOLS': JSON.stringify(desktopShell || channel === 'nightly'),
