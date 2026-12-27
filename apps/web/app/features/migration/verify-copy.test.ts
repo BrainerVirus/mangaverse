@@ -79,12 +79,12 @@ describe('verify-copy', () => {
     expect(verificationItemLines(item(), 'applied', i18n).map((line) => line.text)).toEqual(
       expect.arrayContaining([
         'La asignación de destino está presente.',
-        'Los proveedores predeterminado y activo apuntan al destino.',
-        'Capítulos de origen conservados: 2. Capítulos de destino: 0.',
-        'El destino aún no tiene capítulos; se cargan del nuevo origen al abrir el título.',
+        'Las tiendas predeterminada y activa apuntan al destino.',
+        'Capítulos originales conservados: 2. Capítulos del destino: 0.',
+        'El destino aún no tiene capítulos; se cargan desde la nueva tienda al abrir el título.',
         'La entrada de la biblioteca se puede leer; continuar se resuelve.',
-        'El progreso de lectura se queda en el origen (Cap. 2, 42%).',
-        'Descargas conservadas en el origen: 1 (1 sin conexión).',
+        'El progreso de lectura permanece en la tienda anterior (Cap. 2, 42%).',
+        'Descargas conservadas en la tienda anterior: 1 (1 sin conexión).',
       ]),
     );
   });
@@ -121,15 +121,15 @@ describe('verify-copy', () => {
     expect(lines.map((line) => line.text)).toEqual(
       expect.arrayContaining([
         'Target mapping is missing.',
-        'The default provider does not point to the target.',
-        'The active provider does not point to the target.',
-        'Source chapters are missing (found 2, expected 3).',
+        'The default shop does not point to the target.',
+        'The active shop does not point to the target.',
+        'Original chapters are missing (found 2, expected 3).',
         'Target chapters are missing (found 1, expected 2).',
         'Library entry is missing.',
         'Reading progress expected from preflight is missing.',
         'The last-read chapter changed since preflight.',
         "The target chapter's existing progress changed since preflight.",
-        'Downloads on the old source are missing (found 0, expected 2).',
+        'Downloads on the old shop are missing (found 0, expected 2).',
         'Downloads are missing their chapters.',
       ]),
     );
@@ -152,9 +152,9 @@ describe('verify-copy', () => {
     expect(rollback.map((line) => line.text)).toEqual(
       expect.arrayContaining([
         'Target mapping is no longer present.',
-        'Provider mappings were not restored to their previous state.',
+        'Shop links were not restored to their previous state.',
         'Reading progress changed since preflight.',
-        'Downloads on the old source changed since preflight (now 1, expected 0).',
+        'Downloads on the old shop changed since preflight (now 1, expected 0).',
       ]),
     );
 
@@ -170,8 +170,8 @@ describe('verify-copy', () => {
     );
     expect(observed.map((line) => line.text)).toEqual(
       expect.arrayContaining([
-        '3 reading progress record(s) stay on the old source; progress is not copied to the target.',
-        'No downloads on the old source; nothing to retain.',
+        '3 reading progress record(s) stay on the old shop; progress is not copied to the target.',
+        'No downloads on the old shop; nothing to retain.',
       ]),
     );
     const empty = verificationItemLines(
@@ -190,7 +190,7 @@ describe('verify-copy', () => {
     expect(empty.map((line) => line.text)).toEqual(
       expect.arrayContaining([
         'Continue chapter could not be resolved.',
-        'No reading progress to compare; existing progress stays on the old source.',
+        'No reading progress to compare; existing progress stays on the old shop.',
       ]),
     );
   });

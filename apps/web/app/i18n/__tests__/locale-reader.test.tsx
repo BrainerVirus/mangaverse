@@ -234,7 +234,7 @@ describe('Spanish reader package seam', () => {
     );
     expect(es.offlinePages([3])).toBe('Sin conexión: la página 3 no está guardada localmente.');
     expect(es.formatFailure('mime-mismatch')).toBe(
-      'Esta imagen no coincide con el tipo que declaró su origen.',
+      'Esta imagen no coincide con el tipo que declaró su tienda.',
     );
     expect(readerScreenLabels(i18n).offlinePages([1, 4, 5])).toBe(es.offlinePages([1, 4, 5]));
   });

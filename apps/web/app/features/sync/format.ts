@@ -43,7 +43,7 @@ export interface UploadRow {
 export function uploadRows(counts: SyncLocalCounts): readonly UploadRow[] {
   const rows = [
     [msg({ id: 'sync.rows.titles', message: `Titles` }), counts.identities],
-    [msg({ id: 'sync.rows.mappings', message: `Provider links` }), counts.mappings],
+    [msg({ id: 'sync.rows.mappings', message: `Shop links` }), counts.mappings],
     [msg({ id: 'sync.rows.library', message: `Library entries` }), counts.libraryEntries],
     [msg({ id: 'sync.rows.categories', message: `Categories` }), counts.categories],
     [msg({ id: 'sync.rows.memberships', message: `Category links` }), counts.memberships],
@@ -52,7 +52,7 @@ export function uploadRows(counts: SyncLocalCounts): readonly UploadRow[] {
     [msg({ id: 'sync.rows.theme', message: `Theme settings` }), counts.themePreferences],
     [msg({ id: 'sync.rows.themes', message: `Custom themes` }), counts.themes],
     [msg({ id: 'sync.rows.app', message: `App settings` }), counts.appSettings],
-    [msg({ id: 'sync.rows.providers', message: `Provider settings` }), counts.providerSettings],
+    [msg({ id: 'sync.rows.providers', message: `Shop settings` }), counts.providerSettings],
   ] as const;
   return rows.map(([label, count]) => ({ label: i18n._(label), count }));
 }

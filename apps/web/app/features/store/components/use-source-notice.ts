@@ -22,24 +22,24 @@ export function useSourceNotice(source: StoreSource): string | null {
         state.reason ??
         t({
           id: 'store.notice.paused',
-          message: 'MangaVerse paused this source. Your downloaded chapters still open.',
+          message: 'MangaVerse paused this shop. Your downloaded chapters still open.',
         })
       );
     case 'desktop-only':
       return t({
         id: 'store.notice.desktopOnly',
-        message: 'This source works only in the desktop app.',
+        message: 'This shop works only in the desktop app.',
       });
     case 'needs-refresh':
       return t({
         id: 'store.notice.needsRefresh',
-        message: 'The saved list is too old to use this source here. Refresh it to go on.',
+        message: 'The saved list is too old to use this shop here. Refresh it to go on.',
       });
     case 'needs-app-update': {
       const version = state.minVersion;
       return t({
         id: 'store.notice.needsAppUpdate',
-        message: `This source needs MangaVerse ${version} or newer.`,
+        message: `This shop needs MangaVerse ${version} or newer.`,
       });
     }
     case 'stopped':
@@ -52,11 +52,11 @@ export function useSourceNotice(source: StoreSource): string | null {
       return state.reason === 'held'
         ? t({
             id: 'store.notice.held',
-            message: 'The app does not use this source until you allow it in its settings.',
+            message: 'The app does not use this shop until you allow it in its settings.',
           })
         : t({
             id: 'store.notice.disabled',
-            message: 'You turned this source off. Turn it on again in its settings.',
+            message: 'You turned this shop off. Turn it on again in its settings.',
           });
     case 'update':
       return state.needsReview

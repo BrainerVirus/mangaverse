@@ -443,7 +443,7 @@ describe('Discover page composition', () => {
 
   it('names the source on the floating switcher, with a single one too', () => {
     renderPage();
-    expect(screen.getByRole('button', { name: 'Source: Provider' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Shop: Provider' })).toBeInTheDocument();
   });
 
   it('Given a rail result, When its overflow menu opens, Then it offers quick look and the library state menu items', () => {
@@ -987,7 +987,7 @@ describe('DiscoverPage failure surfaces', () => {
     expect(back.parentElement).toContainElement(heading);
     expect(screen.queryByRole('heading', { name: 'Discover' })).toBeNull();
     expect(
-      screen.queryByText('Browse trending, popular, latest and more from your enabled providers.'),
+      screen.queryByText('Browse trending, popular, latest and more from your enabled shops.'),
     ).toBeNull();
 
     fireEvent.click(back);
@@ -1057,10 +1057,10 @@ describe('DiscoverPage failure surfaces', () => {
       onSetHomeProvider,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Source: MangaDex' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Source' }));
-    const home = dialog.getByRole('button', { name: 'MangaDex is your home source' });
-    const setAsura = dialog.getByRole('button', { name: 'Set Asura Scans as home source' });
+    fireEvent.click(screen.getByRole('button', { name: 'Shop: MangaDex' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Shop' }));
+    const home = dialog.getByRole('button', { name: 'MangaDex is your home shop' });
+    const setAsura = dialog.getByRole('button', { name: 'Set Asura Scans as home shop' });
     expect(home).toHaveAttribute('aria-pressed', 'true');
     expect(setAsura).toHaveAttribute('aria-pressed', 'false');
 
@@ -1114,10 +1114,10 @@ describe('DiscoverPage session surfaces', () => {
     });
 
     const prompt = screen.getByTestId('provider-sign-in-prompt');
-    expect(prompt).toHaveTextContent('Sign in to browse providers');
+    expect(prompt).toHaveTextContent('Sign in to browse shops');
     expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Source: / })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Shop: / })).toBeNull();
 
     fireEvent.click(within(prompt).getByRole('button', { name: 'Sign in' }));
     expect(onSignIn).toHaveBeenCalledTimes(1);
@@ -1146,7 +1146,7 @@ describe('DiscoverPage session surfaces', () => {
     expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     // The provider strip and its sections are held back until the account answers.
-    expect(screen.queryByRole('button', { name: /^Source: / })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Shop: / })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Latest' })).toBeNull();
     expect(document.querySelector('[data-discover-loading]')).not.toBeNull();
   });
@@ -1217,7 +1217,7 @@ describe('DiscoverPage branch coverage', () => {
       renderCheckConnection,
     });
     const error = screen.getByTestId('discover-all-sections-error');
-    expect(error).toHaveTextContent('Every section from this provider failed to load. Try again.');
+    expect(error).toHaveTextContent('Every section from this shop failed to load. Try again.');
     expect(within(error).getByText('check p Provider')).toBeInTheDocument();
     expect(within(error).queryByRole('button', { name: 'Retry' })).toBeNull();
     unmount();
@@ -1380,7 +1380,7 @@ describe('DiscoverPage branch coverage', () => {
       },
       onSelectProvider,
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Source: Provider' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Shop: Provider' }));
     fireEvent.click(screen.getByRole('button', { name: 'Provider Two' }));
     expect(onSelectProvider).toHaveBeenCalledWith('p2');
   });

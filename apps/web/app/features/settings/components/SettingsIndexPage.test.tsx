@@ -30,7 +30,7 @@ describe('SettingsIndexPage', () => {
     for (const list of screen.getAllByRole('list')) {
       expect(list.querySelectorAll('li > button svg').length).toBeGreaterThanOrEqual(2);
       expect(list.querySelector('li')?.textContent).toMatch(
-        /preferences|sources|backup|usage|setup|tools|themes|health|providers/i,
+        /preferences|shops|sources|backup|usage|setup|tools|themes|health|providers/i,
       );
     }
   });

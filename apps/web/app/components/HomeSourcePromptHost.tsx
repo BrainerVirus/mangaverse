@@ -146,7 +146,7 @@ function LocalizedHomeSourcePromptHost() {
             {t({
               id: 'discover.homeSource.promptDescription',
               message:
-                'Choose which source Discover opens first. You can change it any time from the source button in Discover.',
+                'Choose which shop Discover opens first. You can change it any time from the shop button in Discover.',
             })}
           </SheetDescription>
         </SheetHeader>

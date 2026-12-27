@@ -73,12 +73,12 @@ export function SourceDetails({
         {source === null ? (
           <SheetHeader>
             <SheetTitle>
-              {t({ id: 'store.details.missingTitle', message: 'This source is not in the store' })}
+              {t({ id: 'store.details.missingTitle', message: 'This shop is not in the store' })}
             </SheetTitle>
             <SheetDescription>
               {t({
                 id: 'store.details.missing',
-                message: 'The link may be old, or the source is not offered any more.',
+                message: 'The link may be old, or the shop is not offered any more.',
               })}
             </SheetDescription>
           </SheetHeader>
@@ -152,7 +152,7 @@ function Loaded({
           {facts === null ? null : (
             <section className="flex flex-col gap-3">
               <h3 className="type-label font-semibold">
-                {t({ id: 'store.facts.title', message: 'About the source' })}
+                {t({ id: 'store.facts.title', message: 'About the shop' })}
               </h3>
               <SourceFactsList source={source} facts={facts}>
                 <CatalogueFacts source={source} facts={facts} />

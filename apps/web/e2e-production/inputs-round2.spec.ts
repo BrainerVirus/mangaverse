@@ -380,7 +380,7 @@ test('Given onboarding language preferences, When edited and cleared, Then the c
   await page.getByRole('radio', { name: /All languages/ }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await clickContinue(page);
-  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Shops' })).toBeVisible();
 });
 
 test('Given App settings, When languages and cache size are edited, Then saving never resets a focused draft', async ({

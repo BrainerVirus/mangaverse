@@ -2,9 +2,9 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { query, withDatabase } from './query-database.js';
 
 // #210 part 2 on the production build: the library list reads through TanStack DB collections
 // the data host keeps current, so two windows see each other's edits live, a refused edit rolls
@@ -63,14 +63,19 @@ async function seededReaderChaptersProfile(): Promise<{
   secondChapter: string;
 }> {
   const directory = await seededProfile();
-  const database = new DatabaseSync(join(directory, DATABASE), { readOnly: true });
-  const identity = database
-    .prepare('SELECT id FROM manga_identities WHERE canonical_title = ?')
-    .get(TITLES[0]) as { id: string } | undefined;
-  const mapping = database
-    .prepare('SELECT id FROM manga_provider_mappings WHERE manga_id = ?')
-    .get(identity?.id) as { id: string } | undefined;
-  database.close();
+  const [identity] = query<{ id: string }>(
+    directory,
+    'SELECT id FROM manga_identities WHERE canonical_title = ?',
+    TITLES[0],
+  );
+  const [mapping] =
+    identity === undefined
+      ? []
+      : query<{ id: string }>(
+          directory,
+          'SELECT id FROM manga_provider_mappings WHERE manga_id = ?',
+          identity.id,
+        );
   if (identity === undefined || mapping === undefined) {
     throw new Error('Cannot find the seeded title or its provider mapping.');
   }
@@ -195,14 +200,12 @@ async function setStatus(page: Page, title: string, status: string): Promise<voi
 }
 
 function storedStatus(userDataDir: string, title: string): string | undefined {
-  const database = new DatabaseSync(join(userDataDir, DATABASE), { readOnly: true });
-  const row = database
-    .prepare(
-      `SELECT e.status AS status FROM library_entries e
-       JOIN manga_identities m ON m.id = e.manga_id WHERE m.canonical_title = ?`,
-    )
-    .get(title) as { status: string } | undefined;
-  database.close();
+  const [row] = query<{ status: string }>(
+    userDataDir,
+    `SELECT e.status AS status FROM library_entries e
+     JOIN manga_identities m ON m.id = e.manga_id WHERE m.canonical_title = ?`,
+    title,
+  );
   return row?.status;
 }
 
@@ -232,9 +235,11 @@ async function hostPid(app: ElectronApplication): Promise<number | undefined> {
 }
 
 function storedReaderSettings(userDataDir: string, id: string): unknown {
-  const database = new DatabaseSync(join(userDataDir, DATABASE), { readOnly: true });
-  const row = database.prepare('SELECT settings_json FROM reader_preferences WHERE id = ?').get(id);
-  database.close();
+  const [row] = query<{ settings_json?: unknown }>(
+    userDataDir,
+    'SELECT settings_json FROM reader_preferences WHERE id = ?',
+    id,
+  );
   return typeof row?.settings_json === 'string' ? JSON.parse(row.settings_json) : undefined;
 }
 
@@ -243,11 +248,11 @@ test('two windows patch reader settings without lost edits, reset independently,
   const userDataDir = await seededProfile();
   const { app, first } = await launch(userDataDir);
   const second = await secondWindow(app);
-  const database = new DatabaseSync(join(userDataDir, DATABASE), { readOnly: true });
-  const identity = database
-    .prepare('SELECT id FROM manga_identities WHERE canonical_title = ?')
-    .get(TITLES[0]);
-  database.close();
+  const [identity] = query<{ id?: unknown }>(
+    userDataDir,
+    'SELECT id FROM manga_identities WHERE canonical_title = ?',
+    TITLES[0],
+  );
   if (typeof identity?.id !== 'string') throw new Error('Cannot find the seeded title.');
   const titleId = `title:${identity.id}`;
   const globalUrl = 'app://app/settings/reader';
@@ -278,17 +283,17 @@ test('two windows patch reader settings without lost edits, reset independently,
   expect(storedReaderSettings(userDataDir, titleId)).toEqual({ readingMode: 'rtl' });
 
   // Refuse just the reader write inside the real native transaction.
-  const inject = new DatabaseSync(join(userDataDir, DATABASE));
-  inject.exec(`CREATE TRIGGER e2e_refuse_reader_insert BEFORE INSERT ON reader_preferences
+  withDatabase(userDataDir, (inject) => {
+    inject.exec(`CREATE TRIGGER e2e_refuse_reader_insert BEFORE INSERT ON reader_preferences
     BEGIN SELECT RAISE(ABORT, 'Reader test write refused'); END`);
-  inject.close();
+  });
   await dataSaver.click();
   await expect(second.getByText('Could not save settings.', { exact: false })).toBeVisible();
   await expect(dataSaver).not.toBeChecked();
   expect(storedReaderSettings(userDataDir, 'global')).toBeUndefined();
-  const repair = new DatabaseSync(join(userDataDir, DATABASE));
-  repair.exec('DROP TRIGGER e2e_refuse_reader_insert');
-  repair.close();
+  withDatabase(userDataDir, (repair) => {
+    repair.exec('DROP TRIGGER e2e_refuse_reader_insert');
+  });
 
   const previous = await hostPid(app);
   if (previous === undefined) throw new Error('Cannot find the launched app data host.');
@@ -381,13 +386,13 @@ test('two windows edit the library live, and a refused edit rolls back in place'
   await expect(statusOf(first, TITLES[2])).toHaveText('On hold', { timeout: 10_000 });
 
   // A refused edit: SQLite aborts it, the optimistic row rolls back and the failure is reported.
-  const side = new DatabaseSync(join(userDataDir, DATABASE));
-  side.exec(
-    `CREATE TRIGGER e2e_lock_status BEFORE UPDATE OF status ON library_entries
+  withDatabase(userDataDir, (side) => {
+    side.exec(
+      `CREATE TRIGGER e2e_lock_status BEFORE UPDATE OF status ON library_entries
      WHEN OLD.manga_id = (SELECT id FROM manga_identities WHERE canonical_title = '${TITLES[1]}')
      BEGIN SELECT RAISE(ABORT, 'entry is locked by the test'); END`,
-  );
-  side.close();
+    );
+  });
   const refused = await watchStatus(first, TITLES[1]);
   await setStatus(first, TITLES[1], 'Dropped');
   // One toast with our own copy (#296): the SQLite text stays in the log, never on screen.
@@ -507,18 +512,13 @@ test('a killed host settles a pending write as outcome-unknown, restarts, reconn
   await expect(statusOf(second, TITLES[2])).toHaveText('Reading', { timeout: 10_000 });
   await app.close();
 
-  const database = new DatabaseSync(join(userDataDir, DATABASE));
-  const [integrity] = database.prepare('PRAGMA integrity_check').all() as {
-    integrity_check: string;
-  }[];
+  const [integrity] = query<{ integrity_check: string }>(userDataDir, 'PRAGMA integrity_check');
   const stored = new Set(
-    (
-      database.prepare(`SELECT key FROM app_settings WHERE key LIKE 'e2e-crash-%'`).all() as {
-        key: string;
-      }[]
+    query<{ key: string }>(
+      userDataDir,
+      `SELECT key FROM app_settings WHERE key LIKE 'e2e-crash-%'`,
     ).map((row) => row.key),
   );
-  database.close();
   expect(integrity?.integrity_check).toBe('ok');
   const lost = acked.filter((id) => !stored.has(`e2e-crash-${id}`));
   expect(lost).toEqual([]);

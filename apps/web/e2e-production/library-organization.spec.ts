@@ -310,7 +310,7 @@ test('Given two titles read in order, When a newer-added title is favorited, The
   await expectCardTitles(page, [TITLE, SECOND_TITLE]);
 
   // The other new sort options query real columns and keep both titles.
-  for (const label of ['Unread · most', 'Progress · furthest', 'Provider · A–Z']) {
+  for (const label of ['Unread · most', 'Progress · furthest', 'Shop · A–Z']) {
     await selectSort(page, label);
     await expectSortLabel(page, label);
     await expect(page.locator('[data-library-card]')).toHaveCount(2);

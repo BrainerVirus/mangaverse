@@ -12,7 +12,7 @@ export function useStepLabels(): Record<OnboardingStepId, string> {
     appearance: t({ id: 'setup.step.appearance', message: `Appearance` }),
     reading: t({ id: 'setup.step.reading', message: `Reading` }),
     languages: t({ id: 'setup.step.languages', message: `Languages` }),
-    sources: t({ id: 'setup.step.sources', message: `Sources` }),
+    sources: t({ id: 'setup.step.sources', message: `Shops` }),
     ready: t({ id: 'setup.step.ready', message: `Ready` }),
   };
 }

@@ -56,7 +56,7 @@ describe('reportBackgroundProviderFailure', () => {
       message: string;
       action: { label: string; onClick: () => void };
     };
-    expect(toast.message).toBe('Provider A is unreachable. The source had a problem.');
+    expect(toast.message).toBe('Provider A is unreachable. The shop had a problem.');
     expect(toast.message).not.toContain('secret');
     expect(toast.action.label).toBe('Details');
   });
@@ -90,7 +90,7 @@ describe('reportBackgroundProviderFailure', () => {
 
     expect(getProviderFailureDetailsSnapshot()).toEqual({
       providerName: 'Provider A',
-      message: 'The source had a problem.',
+      message: 'The shop had a problem.',
       details: 'Cause: server error · Code: provider-unavailable · Status: 503',
     });
     expect(getProviderFailureDetailsSnapshot()?.details).not.toContain('secret');

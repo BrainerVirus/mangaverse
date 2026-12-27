@@ -186,7 +186,7 @@ export function UpdateReviewSheet({
             <SheetDescription>
               {t({
                 id: 'library.updates.hint',
-                message: 'Check your providers for new chapters.',
+                message: 'Check your shops for new chapters.',
               })}
             </SheetDescription>
           </SheetHeader>

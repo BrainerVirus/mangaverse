@@ -168,21 +168,21 @@ describe('StoragePage downloads', () => {
   it('says downloads are kept when the cache is cleared', () => {
     renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear provider cache' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear shop cache' }));
     expect(screen.getByText(/Downloads are kept, along with your library/)).toBeInTheDocument();
   });
 
   it('confirms a clear in an alertdialog that names the action and opens on Cancel', async () => {
     const handlers = renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear provider cache' }));
-    const dialog = screen.getByRole('alertdialog', { name: 'Clear provider cache' });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear shop cache' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Clear shop cache' });
     expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     await waitFor(() =>
       expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus(),
     );
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Clear provider cache' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Clear shop cache' }));
     expect(handlers.onClear).toHaveBeenCalledWith('provider_cache');
   });
 
@@ -200,13 +200,13 @@ describe('StoragePage downloads', () => {
       onDismissActionStatus: vi.fn<() => void>(),
     };
     const { rerender } = render(<StoragePage {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Clear provider cache' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear shop cache' }));
     rerender(<StoragePage {...props} isClearing />);
 
-    const dialog = screen.getByRole('alertdialog', { name: 'Clear provider cache' });
+    const dialog = screen.getByRole('alertdialog', { name: 'Clear shop cache' });
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
     fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(screen.getByRole('alertdialog', { name: 'Clear provider cache' })).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog', { name: 'Clear shop cache' })).toBeInTheDocument();
   });
 });
 
@@ -363,7 +363,7 @@ describe('StoragePage states and branches', () => {
       />,
     );
     expect(screen.getByRole('button', { name: 'Clear search history' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Clear provider cache' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Clear shop cache' })).toBeEnabled();
     rerender(
       <StoragePage
         isLoading={false}
@@ -379,6 +379,6 @@ describe('StoragePage states and branches', () => {
         onDismissActionStatus={() => {}}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Clear provider cache' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Clear shop cache' })).toBeDisabled();
   });
 });

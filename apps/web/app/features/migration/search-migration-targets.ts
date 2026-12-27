@@ -17,7 +17,7 @@ function searchFailureText(error: unknown): string {
         ? {}
         : { online: globalThis.navigator.onLine }),
       fallbackMessage: i18n._(
-        msg({ id: 'migration.search.failed', message: 'Target provider search failed.' }),
+        msg({ id: 'migration.search.failed', message: 'Target shop search failed.' }),
       ),
     }),
   );

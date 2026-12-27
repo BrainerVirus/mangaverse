@@ -25,7 +25,7 @@ const RELATED_COPY: Record<
     }),
     empty: msg({
       id: 'detail.related.recommendationsEmpty',
-      message: 'No recommendations from this provider.',
+      message: 'No recommendations from this shop.',
     }),
   },
   related: {
@@ -36,7 +36,7 @@ const RELATED_COPY: Record<
     }),
     empty: msg({
       id: 'detail.related.relatedTitlesEmpty',
-      message: 'No related titles from this provider.',
+      message: 'No related titles from this shop.',
     }),
   },
 };

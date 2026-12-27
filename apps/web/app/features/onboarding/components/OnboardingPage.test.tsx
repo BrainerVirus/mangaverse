@@ -87,7 +87,7 @@ describe('OnboardingPage', () => {
       'Appearance',
       'Reading',
       'Languages',
-      'Sources',
+      'Shops',
       'Ready',
     ]);
     expect(steps[0]).toHaveAttribute('aria-current', 'step');
@@ -111,7 +111,7 @@ describe('OnboardingPage', () => {
     expect(screen.queryByText(/replay/i)).toBeNull();
     expect(screen.getByText('Works offline')).toBeInTheDocument();
     expect(screen.getByText('Private by default')).toBeInTheDocument();
-    expect(screen.getByText('Sources you choose')).toBeInTheDocument();
+    expect(screen.getByText('Shops you choose')).toBeInTheDocument();
   });
 
   it('keeps the same chrome while setup loads with disabled controls', () => {
@@ -572,7 +572,7 @@ describe('OnboardingPage', () => {
           installedSources={[{ id: 'foo', name: 'Foo', languages: [], enabled: false }]}
         />,
       );
-      expect(screen.getByText('No sources enabled yet')).toBeInTheDocument();
+      expect(screen.getByText('No shops enabled yet')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
     });
   });
@@ -644,7 +644,7 @@ describe('OnboardingPage', () => {
           onFinish={onFinish}
         />,
       );
-      await userEvent.click(screen.getByRole('button', { name: 'Find more sources in the store' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Find more shops in the store' }));
       expect(onFinish).toHaveBeenCalledExactlyOnceWith('/extensions');
     });
     it('keeps the store button mounted and disabled while saving so the layout stays still', async () => {
@@ -657,7 +657,7 @@ describe('OnboardingPage', () => {
           onFinish={onFinish}
         />,
       );
-      const button = screen.getByRole('button', { name: 'Find more sources in the store' });
+      const button = screen.getByRole('button', { name: 'Find more shops in the store' });
       expect(button).toBeInTheDocument();
       expect(button).toBeDisabled();
       await userEvent.click(button);

@@ -41,7 +41,7 @@ export function StoreStatus({
           title={t({ id: 'store.signedOut.title', message: 'Sign in with your account' })}
           description={t({
             id: 'store.signedOut.body',
-            message: 'More sources come with your account.',
+            message: 'More shops come with your account.',
           })}
           actions={
             canSignIn ? (
@@ -77,7 +77,7 @@ export function StoreStatus({
           size="compact"
           scene="empty"
           headingLevel={headingLevel}
-          title={t({ id: 'store.empty.title', message: 'No more sources yet' })}
+          title={t({ id: 'store.empty.title', message: 'No more shops yet' })}
           description={t({ id: 'store.empty.body', message: 'New ones will show up here.' })}
         />
       );
@@ -114,7 +114,7 @@ export function StoreTooNew({
   const title = t({ id: 'store.tooNew.title', message: 'The store needs a newer MangaVerse' });
   const body = t({
     id: 'store.tooNew.body',
-    message: 'Update the app to see the latest sources. Yours keep working.',
+    message: 'Update the app to see the latest shops. Yours keep working.',
   });
   const actionLabel = t({ id: 'store.action.updateApp', message: 'Update the app' });
   if (headingLevel === 1) {

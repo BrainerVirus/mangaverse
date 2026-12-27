@@ -20,7 +20,7 @@ test('Given a fresh production install, When opening the store, Then MangaDex is
     timeout: 20_000,
   });
   await page.goto('/extensions/mangadex');
-  await expect(page.getByRole('button', { name: 'Disable provider', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'Disable shop', exact: true })).toBeVisible({
     timeout: 20_000,
   });
 });
@@ -148,12 +148,12 @@ test('Given a disabled provider, When searching, Then no provider request is mad
   mockMangaDex,
 }) => {
   await page.goto('/extensions/mangadex');
-  const disableButton = page.getByRole('button', { name: 'Disable provider', exact: true });
+  const disableButton = page.getByRole('button', { name: 'Disable shop', exact: true });
   await expect(disableButton).toBeVisible({ timeout: 20_000 });
   await disableButton.click();
   // Exact: a loose 'Enable' also matches the row's own "… · Enabled" and passes before the
   // write has landed. The action flips only once the change is saved.
-  await expect(page.getByRole('button', { name: 'Enable provider', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enable shop', exact: true })).toBeVisible();
 
   await page.goto('/search');
   await page.getByRole('searchbox', { name: 'Search manga' }).fill('berserk');

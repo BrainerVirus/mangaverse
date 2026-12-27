@@ -91,7 +91,7 @@ export function StreetView({
   };
   return (
     <section
-      aria-label={t({ id: 'store.street.label', message: 'Street of sources' })}
+      aria-label={t({ id: 'store.street.label', message: 'Street of shops' })}
       className={STREET}
       data-testid="store-street"
     >

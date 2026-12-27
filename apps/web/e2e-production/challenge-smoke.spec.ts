@@ -162,7 +162,7 @@ async function walkOnboarding(page: Page): Promise<void> {
   await clickContinue(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
   await clickContinue(page);
-  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Shops' })).toBeVisible();
   await clickContinue(page);
   await expect(page.getByRole('heading', { name: "You're all set" })).toBeVisible();
   await page.getByRole('button', { name: 'Open Library' }).click();

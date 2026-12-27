@@ -171,7 +171,7 @@ test.describe('phone reader', () => {
     await expect(chapters.first()).toBeInViewport();
     await expect(sheet.getByRole('button', { name: 'Francés' })).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('chapters.png') });
-    await sheet.getByRole('button', { name: 'Cargar desde la fuente' }).click();
+    await sheet.getByRole('button', { name: 'Cargar desde la tienda' }).click();
     await expect(sheet.getByRole('button', { name: 'Francés' })).toBeVisible();
 
     await sheet.getByRole('button', { name: /^Inglés/ }).click();

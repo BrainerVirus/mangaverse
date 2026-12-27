@@ -28,20 +28,20 @@ describe('extensions package label seam catalogs', () => {
   it('resolves the extension labels deterministically in English and Spanish', async () => {
     await activateLocale('en');
     const en = extensionsPackageLabels(i18n);
-    expect(en.page.providerCount(1)).toBe('1 installed provider');
-    expect(en.page.providerCount(3)).toBe('3 installed providers');
+    expect(en.page.providerCount(1)).toBe('1 installed shop');
+    expect(en.page.providerCount(3)).toBe('3 installed shops');
     expect(en.page.capabilityCount(1)).toBe('1 declared');
     expect(en.page.capabilityCount(2)).toBe('2 declared');
     expect(en.page.retry).toBe('Retry');
-    expect(en.page.emptyNoProviderTitle).toBe('No provider installed');
+    expect(en.page.emptyNoProviderTitle).toBe('No shop installed');
     expect(en.page.emptyNoProviderDescription).toBe(
-      'Install a provider to start discovering and reading manga.',
+      'Install a shop from the store to start discovering and reading manga.',
     );
     expect(en.detail.retry).toBe('Retry');
     expect(en.detail.close).toBe('Close');
-    expect(en.detail.providerNotFoundTitle).toBe('Provider not found');
+    expect(en.detail.providerNotFoundTitle).toBe('Shop not found');
     expect(en.detail.providerNotFoundDescription).toBe(
-      'This provider is not installed on this device. It may have been removed, or the link is wrong.',
+      'This shop is not installed on this device. It may have been removed, or the link is wrong.',
     );
     expect(en.detail.uninstallBuiltInBody).toContain(
       'will not be installed again after a restart or app update',
@@ -63,11 +63,11 @@ describe('extensions package label seam catalogs', () => {
     expect(en.detail.updateCheckMessage('up-to-date', '1.0.0', undefined)).toBe(
       'Update check: up-to-date.',
     );
-    expect(en.detail.activityEmpty('warn')).toBe('No warnings recorded for this provider.');
+    expect(en.detail.activityEmpty('warn')).toBe('No warnings recorded for this shop.');
     expect(en.detail.lastCheck('Jan 2')).toBe('Last check: Jan 2');
     expect(en.detail.contentFlagAria('nsfw')).toBe('NSFW content flag');
     expect(en.detail.unreachableAria('Demo', 'timeout')).toBe(
-      'Demo unreachable: the source timed out',
+      'Demo unreachable: the shop timed out',
     );
     expect(en.settingsForm.defaultSortLabel('latest')).toBe('Latest updates');
     expect(en.settingsForm.defaultSortLabel('custom')).toBe('custom');
@@ -123,23 +123,23 @@ describe('extensions package label seam catalogs', () => {
 
     await activateLocale('es');
     const es = extensionsPackageLabels(i18n);
-    expect(es.page.providerCount(1)).toBe('1 proveedor instalado');
-    expect(es.page.providerCount(3)).toBe('3 proveedores instalados');
+    expect(es.page.providerCount(1)).toBe('1 tienda instalada');
+    expect(es.page.providerCount(3)).toBe('3 tiendas instaladas');
     expect(es.page.capabilityCount(1)).toBe('1 declarada');
     expect(es.page.capabilityCount(2)).toBe('2 declaradas');
     expect(es.page.retry).toBe('Reintentar');
-    expect(es.page.emptyNoProviderTitle).toBe('No hay ningún proveedor instalado');
+    expect(es.page.emptyNoProviderTitle).toBe('Ninguna tienda instalada');
     expect(es.page.emptyNoProviderDescription).toBe(
-      'Instala un proveedor para empezar a descubrir y leer manga.',
+      'Instala una tienda desde la tienda para empezar a descubrir y leer manga.',
     );
     expect(es.detail.retry).toBe('Reintentar');
     expect(es.detail.close).toBe('Cerrar');
-    expect(es.detail.providerNotFoundTitle).toBe('Proveedor no encontrado');
+    expect(es.detail.providerNotFoundTitle).toBe('Tienda no encontrada');
     expect(es.detail.providerNotFoundDescription).toBe(
-      'Este proveedor no está instalado en este dispositivo. Puede que se haya eliminado o que el enlace sea incorrecto.',
+      'Esta tienda no está instalada en este dispositivo. Puede haberse eliminado o el enlace es incorrecto.',
     );
     expect(es.detail.uninstallBuiltInBody).toContain(
-      'no se volverá a instalar tras reiniciar o actualizar la aplicación',
+      'no volverá a instalarse tras un reinicio o actualización de la app',
     );
     expect(es.trustNotice.close).toBe('Cerrar');
     expect(es.install.close).toBe('Cerrar');
@@ -159,12 +159,12 @@ describe('extensions package label seam catalogs', () => {
       'El proveedor está actualizado en v1.0.0.',
     );
     expect(es.detail.activityEmpty('warn')).toBe(
-      'No hay advertencias registradas para este proveedor.',
+      'No hay advertencias registradas para esta tienda.',
     );
     expect(es.detail.lastCheck('2 ene')).toBe('Última comprobación: 2 ene');
     expect(es.detail.contentFlagAria('nsfw')).toBe('Indicador de contenido: NSFW');
     expect(es.detail.unreachableAria('Demo', 'timeout')).toBe(
-      'Demo inalcanzable: la fuente agotó el tiempo de espera',
+      'Demo inalcanzable: la tienda tardó demasiado',
     );
     expect(es.settingsForm.defaultSortLabel('latest')).toBe('Últimas actualizaciones');
     expect(es.settingsForm.defaultSortLabel('popular')).toBe('Populares');
@@ -189,7 +189,7 @@ describe('extensions package label seam catalogs', () => {
     expect(es.keyTrust.heading).toBe('Verificación de la clave del editor');
     expect(es.keyTrust.status('first-use', true)).toBe('Primer uso (sin verificar)');
     expect(es.keyTrust.rotationFrom('old')).toBe('Rotación firmada desde la clave old.');
-    expect(es.trustNotice.unsignedHeldBody(true)).toContain('reinstálalo desde una fuente firmada');
+    expect(es.trustNotice.unsignedHeldBody(true)).toContain('reinstálala desde un origen firmado');
     expect(es.trustNotice.holdDialogTitle('Demo')).toBe('¿Poner Demo en espera?');
     expect(es.installPreview.signatureText('verified', 'key-1', undefined)).toBe(
       'Verificada (Ed25519, key-1)',
@@ -275,8 +275,8 @@ describe('extensions package label seam catalogs', () => {
       </LocaleScope>,
     );
     expect(screen.getByRole('region', { name: 'Extensiones' })).toBeInTheDocument();
-    expect(screen.getByText('1 proveedor instalado')).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Proveedores instalados' })).toBeInTheDocument();
+    expect(screen.getByText('1 tienda instalada')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Tiendas instaladas' })).toBeInTheDocument();
     expect(screen.getAllByText('Roto').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Integrada').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Inalcanzable: red o DNS').length).toBeGreaterThan(0);
@@ -335,10 +335,10 @@ describe('extensions package label seam catalogs', () => {
         />
       </LocaleScope>,
     );
-    expect(screen.getByRole('region', { name: 'Detalles del proveedor' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Detalles de la tienda' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Volver a la tienda' })).toBeInTheDocument();
     expect(screen.getAllByText('Degradado').length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Desactivar proveedor' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Desactivar tienda' })).toBeInTheDocument();
     expect(screen.getByText('Resumen')).toBeInTheDocument();
     expect(
       screen.getByText('Metadatos de instalación y plataformas compatibles.'),
@@ -351,10 +351,10 @@ describe('extensions package label seam catalogs', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'No hay ninguna URL de manifiesto registrada para este proveedor, por lo que no se pueden comprobar actualizaciones.',
+        'No hay ningún origen de actualización registrado para esta tienda, así que no se pueden comprobar actualizaciones.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Ajustes del proveedor')).toBeInTheDocument();
+    expect(screen.getByText('Ajustes de la tienda')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Guardar ajustes' })).toBeInTheDocument();
   });
 
@@ -420,9 +420,9 @@ describe('extensions package label seam catalogs', () => {
         />
       </LocaleScope>,
     );
-    expect(screen.getByText('No hay ningún proveedor instalado')).toBeInTheDocument();
+    expect(screen.getByText('Ninguna tienda instalada')).toBeInTheDocument();
     expect(
-      screen.getByText('Instala un proveedor para empezar a descubrir y leer manga.'),
+      screen.getByText('Instala una tienda desde la tienda para empezar a descubrir y leer manga.'),
     ).toBeInTheDocument();
     empty.unmount();
 

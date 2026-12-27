@@ -60,7 +60,7 @@ async function openRecipeReview(page: Page, document: string) {
   // The dialog opens from the URL param before the local database is ready; the
   // Review actions stay disabled until then, so wait for the loaded list first.
   await expect(
-    page.getByRole('navigation', { name: 'Installed providers' }).locator('li').first(),
+    page.getByRole('navigation', { name: 'Installed shops' }).locator('li').first(),
   ).toBeVisible({ timeout: 30_000 });
   await dialog.getByLabel('Recipe JSON').fill(document);
   await dialog.getByRole('button', { name: 'Review recipe' }).click();
@@ -137,11 +137,11 @@ test('Given a web session, cancelling review writes nothing; an add link cannot 
   ]) {
     await page.goto(`/providers/add?${new URLSearchParams(params)}`);
     await expect(
-      page.getByRole('heading', { level: 1, name: 'This source is not in the store' }),
+      page.getByRole('heading', { level: 1, name: 'This shop is not in the store' }),
     ).toBeVisible({ timeout: 20_000 });
     await expect(
       page.getByText(
-        'The link is for a source that MangaVerse does not offer. Nothing was installed or changed.',
+        'The link is for a shop that MangaVerse does not offer. Nothing was installed or changed.',
       ),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Confirm install' })).toHaveCount(0);

@@ -35,7 +35,7 @@ function Consequence({
         <p>
           {t({
             id: 'contentNoMatch.providerSave',
-            message: `Your other settings can still be saved. Requests for this source are skipped until one of its languages is selected.`,
+            message: `Your other settings can still be saved. Requests for this shop are skipped until one of its languages is selected.`,
           })}
         </p>
       );
@@ -44,7 +44,7 @@ function Consequence({
         <p>
           {t({
             id: 'contentNoMatch.installWarn',
-            message: `You can still install this source. Change the app content languages or set a provider override to use it.`,
+            message: `You can still install this shop. Change the app content languages or set a shop override to use it.`,
           })}
         </p>
       );
@@ -53,7 +53,7 @@ function Consequence({
         <p>
           {t({
             id: 'contentNoMatch.onboardingWarn',
-            message: `You can continue setup. Change the content languages later or set a provider override.`,
+            message: `You can continue setup. Change the content languages later or set a shop override.`,
           })}
         </p>
       );
@@ -71,7 +71,7 @@ function Consequence({
         <p>
           {t({
             id: 'contentNoMatch.searchSelection',
-            message: `This search skips sources whose declared languages do not match your content languages. Change the content languages in settings to include one of their languages.`,
+            message: `This search skips shops whose declared languages do not match your content languages. Change the content languages in settings to include one of their languages.`,
           })}
         </p>
       );
@@ -91,7 +91,7 @@ function OffersList({ sources }: { readonly sources: readonly ContentSelectionNo
             {source.label === undefined || source.label.length === 0
               ? t({
                   id: 'contentNoMatch.offers',
-                  message: `This source offers: ${languages}.`,
+                  message: `This shop offers: ${languages}.`,
                 })
               : t({
                   id: 'contentNoMatch.labelOffers',

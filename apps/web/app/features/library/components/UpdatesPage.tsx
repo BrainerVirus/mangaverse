@@ -64,7 +64,7 @@ function sourceName(
   i18n: I18n,
 ): string {
   if (providerId === undefined) {
-    return i18n._(msg({ id: 'library.updates.noProviderSource', message: 'No provider source' }));
+    return i18n._(msg({ id: 'library.updates.noProviderSource', message: 'No shop linked' }));
   }
   return providerDisplayName(providerId, labels) ?? humanizeProviderId(providerId);
 }
@@ -260,7 +260,7 @@ function FailuresSection({
     <section aria-labelledby="updates-failures-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="updates-failures-heading" className="type-heading">
-          {t({ id: 'releaseRadar.failures.title', message: 'Provider failures' })}
+          {t({ id: 'releaseRadar.failures.title', message: 'Shop failures' })}
         </h2>
         {failedIds.length > 0 ? (
           <Button

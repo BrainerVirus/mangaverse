@@ -206,8 +206,8 @@ test('Given two library titles and a target provider without search, When migrat
   await installTargetProvider(page);
 
   await page.goto('/migration');
-  await selectProvider(page, 'Source provider', 'MangaDex');
-  await selectProvider(page, 'Target provider', 'Demo Target');
+  await selectProvider(page, 'Source shop', 'MangaDex');
+  await selectProvider(page, 'Target shop', 'Demo Target');
   await continueToTitles(page);
 
   const candidates = page.getByRole('list', { name: 'Migration candidates' });
@@ -230,10 +230,10 @@ test('Given two library titles and a target provider without search, When migrat
 
   // Manual override is the explicit path when target search cannot run.
   await candidateRow(page, TITLES[0].title)
-    .getByLabel('Target provider manga id')
+    .getByLabel('Target shop title ID')
     .fill('solo-leveling-target');
   await candidateRow(page, TITLES[1].title)
-    .getByLabel('Target provider manga id')
+    .getByLabel('Target shop title ID')
     .fill('berserk-target');
 
   await expect(page.getByText('2 of 2 selected · 0 with matches · 0 blocked')).toBeVisible();
@@ -346,12 +346,13 @@ for (const viewport of [
 
       // Both titles came from MangaDex, so the source provider is prefilled
       // and only the handed-over candidates are listed.
-      await expect(
-        page.getByRole('combobox', { name: 'Source provider', exact: true }),
-      ).toContainText('MangaDex', { timeout: 20_000 });
+      await expect(page.getByRole('combobox', { name: 'Source shop', exact: true })).toContainText(
+        'MangaDex',
+        { timeout: 20_000 },
+      );
       await expect(page.getByText(/2 selected titles with a mapping on MangaDex/)).toBeVisible();
 
-      await selectProvider(page, 'Target provider', 'Demo Target');
+      await selectProvider(page, 'Target shop', 'Demo Target');
       await continueToTitles(page);
 
       const candidates = page.getByRole('list', { name: 'Migration candidates' });
@@ -363,7 +364,7 @@ for (const viewport of [
           candidateRow(page, title.title).getByText(/not installed or enabled/),
         ).toBeVisible({ timeout: 30_000 });
         await candidateRow(page, title.title)
-          .getByLabel('Target provider manga id')
+          .getByLabel('Target shop title ID')
           .fill(`${title.title.toLowerCase().replaceAll(' ', '-')}-target`);
       }
 
@@ -518,8 +519,8 @@ test('Given a searchable target provider, When a title is searched, Then the ran
   await restoreBackupJson(page, JSON.stringify(withDemoTargetMappings(backup)));
 
   await page.goto('/migration');
-  await selectProvider(page, 'Source provider', 'Demo Target');
-  await selectProvider(page, 'Target provider', 'MangaDex');
+  await selectProvider(page, 'Source shop', 'Demo Target');
+  await selectProvider(page, 'Target shop', 'MangaDex');
   await continueToTitles(page);
 
   const candidates = page.getByRole('list', { name: 'Migration candidates' });
@@ -624,11 +625,11 @@ test('Given a malformed hand-off link, When migration opens, Then no unfiltered 
   await page.goto('/migration?ids=not-a-title-list');
 
   await expect(page.getByText('Invalid migration link')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('combobox', { name: 'Source provider' })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Source shop' })).toHaveCount(0);
   await expect(page.getByRole('list', { name: 'Migration candidates' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Clear this link' }).click();
-  await expect(page.getByRole('combobox', { name: 'Source provider' })).toBeVisible({
+  await expect(page.getByRole('combobox', { name: 'Source shop' })).toBeVisible({
     timeout: 20_000,
   });
   await expect(page.getByText('Invalid migration link')).toHaveCount(0);
@@ -641,10 +642,10 @@ test('Given a repeated source parameter, When migration opens, Then the invalid-
   await page.goto('/migration?source=mangadex&source=other');
 
   await expect(page.getByText('Invalid migration link')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('combobox', { name: 'Source provider' })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Source shop' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Clear this link' }).click();
-  await expect(page.getByRole('combobox', { name: 'Source provider' })).toBeVisible({
+  await expect(page.getByRole('combobox', { name: 'Source shop' })).toBeVisible({
     timeout: 20_000,
   });
 });
@@ -659,10 +660,10 @@ test('Given a hand-off spanning two source providers, When migration opens, Then
     `/migration?ids=${encodeURIComponent(ids)}&sources=${encodeURIComponent(sources)}`,
   );
 
-  await expect(page.getByText('Multiple source providers in this selection')).toBeVisible({
+  await expect(page.getByText('Multiple shops in this selection')).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByRole('combobox', { name: 'Source provider' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Source shop' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Migration candidates' })).toHaveCount(0);
 });
 
@@ -691,7 +692,7 @@ test('Given a hand-off whose source provider is not installed, When migration op
   url.searchParams.set('sources', JSON.stringify(['missing-provider']));
   await page.goto(url.toString());
 
-  await expect(page.getByText('Selected source provider is unavailable')).toBeVisible({
+  await expect(page.getByText('Selected shop is unavailable')).toBeVisible({
     timeout: 30_000,
   });
   await expect(page.getByText(/missing-provider is not installed or enabled/)).toBeVisible();
@@ -777,24 +778,24 @@ test('Given a title with reading progress and an offline download, When migrated
   await waitForPingQuiet(page);
 
   await page.goto('/migration');
-  await selectProvider(page, 'Source provider', 'MangaDex');
-  await selectProvider(page, 'Target provider', 'Demo Target');
+  await selectProvider(page, 'Source shop', 'MangaDex');
+  await selectProvider(page, 'Target shop', 'Demo Target');
   await continueToTitles(page);
   const candidates = page.getByRole('list', { name: 'Migration candidates' });
   await expect(candidates.locator(':scope > li')).toHaveCount(1, { timeout: 30_000 });
-  await candidates.getByLabel('Target provider manga id').fill('solo-leveling-target');
+  await candidates.getByLabel('Target shop title ID').fill('solo-leveling-target');
   await page.getByRole('button', { name: 'Preview migration' }).click();
 
   // Preflight reports the retained download and the honest last-read situation.
   await expect(page.getByRole('heading', { name: 'Preflight review' })).toBeVisible({
     timeout: 20_000,
   });
-  await expect(page.getByText('Offline downloads stay on the old source')).toBeVisible();
-  await expect(page.getByText(/Downloads kept on the old source: 1 \(1 offline\)/)).toBeVisible();
-  await expect(page.getByText(/Last read on the old source: Ch\. 1 \(/)).toBeVisible();
+  await expect(page.getByText('Offline downloads stay on the old shop')).toBeVisible();
+  await expect(page.getByText(/Downloads kept on the old shop: 1 \(1 offline\)/)).toBeVisible();
+  await expect(page.getByText(/Last read on the old shop: Ch\. 1 \(/)).toBeVisible();
   await expect(page.getByText(/Target has no cached chapters yet/)).toBeVisible();
   await expect(
-    page.getByText(/Old chapters, reading progress and downloads stay on the old source mapping/),
+    page.getByText(/Old chapters, reading progress and downloads stay on the old shop/),
   ).toBeVisible();
 
   await page.getByRole('button', { name: 'Review and apply' }).click();
@@ -808,9 +809,9 @@ test('Given a title with reading progress and an offline download, When migrated
     timeout: 30_000,
   });
   await expect(page.getByText('Migration verified')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('Downloads kept on the old source: 1 (1 offline).')).toBeVisible();
+  await expect(page.getByText('Downloads kept on the old shop: 1 (1 offline).')).toBeVisible();
   await expect(
-    page.getByText(/Reading progress stays on the old source \(Ch\. 1, \d+%\)\./),
+    page.getByText(/Reading progress stays on the old shop \(Ch\. 1, \d+%\)\./),
   ).toBeVisible();
   await expect(page.getByText('Library entry is readable; continue resolves.')).toBeVisible();
 
@@ -849,7 +850,7 @@ test('Given a title with reading progress and an offline download, When migrated
   await expect(page.getByText('Migration undone')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/1 title\(s\) restored\./)).toBeVisible();
   await expect(page.getByText('Undo verified')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Previous provider mappings are restored.')).toBeVisible();
+  await expect(page.getByText('Previous shop links are restored.')).toBeVisible();
   await expect(history.getByText('Undone')).toBeVisible();
 
   await page.goto('/storage');

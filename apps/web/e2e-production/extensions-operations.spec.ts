@@ -31,7 +31,7 @@ async function installProvider(page: Page): Promise<void> {
   await expect(dialog).not.toBeVisible({ timeout: 20_000 });
 
   await page.goto('/extensions/ops-audit');
-  await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Shop details' })).toBeVisible({
     timeout: 20_000,
   });
 }
@@ -65,7 +65,7 @@ async function runOperationsFlow(page: Page, remote: Record<string, unknown>) {
   await expect(page.getByText(/Last check:/)).toBeVisible();
 
   // Update check: same version first, then the remote manifest moves to 2.0.0.
-  const detail = page.getByRole('region', { name: 'Provider details' });
+  const detail = page.getByRole('region', { name: 'Shop details' });
   await detail.getByRole('button', { name: 'Check for updates' }).click();
   await expect(
     detail.getByRole('status').filter({ hasText: 'Provider is up to date at v1.0.0.' }),
@@ -79,7 +79,7 @@ async function runOperationsFlow(page: Page, remote: Record<string, unknown>) {
   await detail.getByRole('button', { name: 'Update to v2.0.0' }).click();
   const confirm = page.getByRole('dialog', { name: 'Update Ops Audit Provider to v2.0.0?' });
   await expect(confirm).toContainText('Enabled state and saved settings stay as they are.');
-  await confirm.getByRole('button', { name: 'Update provider' }).click();
+  await confirm.getByRole('button', { name: 'Update shop' }).click();
   await expect(confirm).not.toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('v2.0.0 · ops-audit')).toBeVisible({ timeout: 20_000 });
 
@@ -124,7 +124,7 @@ async function runOperationsFlow(page: Page, remote: Record<string, unknown>) {
   await page.getByLabel('Filter activity by level').click();
   await page.getByRole('option', { name: 'All levels' }).click();
   await page.getByRole('button', { name: 'Clear activity' }).click();
-  await expect(page.getByText('No activity recorded for this provider.')).toBeVisible({
+  await expect(page.getByText('No activity recorded for this shop.')).toBeVisible({
     timeout: 20_000,
   });
 
@@ -173,7 +173,7 @@ test.describe('unverified provider lifecycle at 1440x900', () => {
     const notice = page.getByTestId('provider-trust-notice');
 
     // S15 cutover (proposal §6 step 5): an unsigned row is non-runnable until the user chooses.
-    await expect(notice).toContainText('Unsigned provider on hold', { timeout: 20_000 });
+    await expect(notice).toContainText('Unsigned shop on hold', { timeout: 20_000 });
     await expect(notice.getByRole('button', { name: 'Put on hold' })).toHaveCount(0);
     // A code manifest has no recipe to re-verify, so reinstall is not offered.
     await expect(
@@ -187,10 +187,10 @@ test.describe('unverified provider lifecycle at 1440x900', () => {
     const dialog = page.getByRole('dialog', { name: 'Put Ops Audit Provider on hold?' });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Put on hold' }).click();
-    await expect(notice).toContainText('Provider on hold', { timeout: 20_000 });
+    await expect(notice).toContainText('Shop on hold', { timeout: 20_000 });
 
     await page.reload();
-    await expect(page.getByTestId('provider-trust-notice')).toContainText('Provider on hold', {
+    await expect(page.getByTestId('provider-trust-notice')).toContainText('Shop on hold', {
       timeout: 20_000,
     });
 
@@ -283,9 +283,9 @@ test('Given Spanish, When a provider is installed and operated, Then extension c
   await expect(dialog).not.toBeVisible({ timeout: 20_000 });
 
   await page.goto('/extensions/ops-audit');
-  const region = page.getByRole('region', { name: 'Detalles del proveedor' });
+  const region = page.getByRole('region', { name: 'Detalles de la tienda' });
   await expect(region).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Desactivar proveedor' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Desactivar tienda' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Volver a la tienda' })).toBeVisible();
 
   // Health check: Spanish status labels, check statuses and last-check line.
@@ -314,9 +314,9 @@ test('Given Spanish, When a provider is installed and operated, Then extension c
     name: '¿Actualizar Ops Audit Provider a v2.0.0?',
   });
   await expect(confirm).toContainText(
-    'El estado activado y los ajustes guardados se mantienen tal cual.',
+    'Su estado de activación y los ajustes guardados se mantienen igual.',
   );
-  await confirm.getByRole('button', { name: 'Actualizar proveedor' }).click();
+  await confirm.getByRole('button', { name: 'Actualizar tienda' }).click();
   await expect(confirm).not.toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('v2.0.0 · ops-audit')).toBeVisible({ timeout: 20_000 });
 
@@ -330,7 +330,7 @@ test('Given Spanish, When a provider is installed and operated, Then extension c
   await page.getByLabel('Filtrar actividad por nivel').click();
   await page.getByRole('option', { name: 'Todos los niveles' }).click();
   await page.getByRole('button', { name: 'Limpiar actividad' }).click();
-  await expect(page.getByText('No hay actividad registrada para este proveedor.')).toBeVisible({
+  await expect(page.getByText('No hay actividad registrada para esta tienda.')).toBeVisible({
     timeout: 20_000,
   });
 });

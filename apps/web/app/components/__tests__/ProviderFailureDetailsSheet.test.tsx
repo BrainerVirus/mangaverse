@@ -51,7 +51,7 @@ describe('ProviderFailureDetailsSheet', () => {
 
     await user.click(screen.getByRole('button', { name: 'Show failure details' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Provider unreachable')).toBeInTheDocument();
+    expect(within(dialog).getByText('Shop unreachable')).toBeInTheDocument();
     expect(within(dialog).getByText('MangaDex could not be reached.')).toBeInTheDocument();
     expect(within(dialog).getByText(DETAILS.message)).toBeInTheDocument();
     expect(within(dialog).getByText(DETAILS.details)).toBeInTheDocument();

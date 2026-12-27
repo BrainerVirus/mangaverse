@@ -66,7 +66,7 @@ test('Given a returning signed-in profile whose session is refused, When focus/v
     .poll(async () => (await prompt.count()) + (await errorRows.count()), { timeout: 40_000 })
     .toBeGreaterThan(0);
   if (await prompt.isVisible()) {
-    await expect(prompt).toContainText(/Sign in to browse providers|Your session ended/);
+    await expect(prompt).toContainText(/Sign in to browse shops|Your session ended/);
   }
   const firstVisitCalls = calls.count;
   expect(firstVisitCalls).toBeGreaterThan(0);

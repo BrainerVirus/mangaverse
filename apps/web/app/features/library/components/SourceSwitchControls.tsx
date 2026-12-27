@@ -26,12 +26,12 @@ export function ChooseAnotherSourceButton({
       aria-label={t({
         id: 'sourceHealth.chooseSourceAria',
         comment: 'Accessible name; title follows.',
-        message: `Choose another source for ${title}`,
+        message: `Choose another shop for ${title}`,
       })}
       {...(ariaDescribedBy === undefined ? {} : { 'aria-describedby': ariaDescribedBy })}
       onClick={onChoose}
     >
-      {t({ id: 'sourceHealth.chooseSource', message: 'Choose another source' })}
+      {t({ id: 'sourceHealth.chooseSource', message: 'Choose another shop' })}
     </Button>
   );
 }
@@ -49,7 +49,8 @@ export function NoAlternateSourceHint({ id, onManageProviders }: NoAlternateSour
       <p id={id} className="text-sm text-muted-foreground">
         {t({
           id: 'sourceHealth.onlySource',
-          message: 'No other source is installed and on. Add one, then choose another source.',
+          message:
+            'No other shop is installed and on. Add one in the store, then choose another shop.',
         })}
       </p>
       {onManageProviders === undefined ? null : (

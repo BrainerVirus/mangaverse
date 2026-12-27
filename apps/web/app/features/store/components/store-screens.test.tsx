@@ -179,7 +179,7 @@ describe('SourceDetails', () => {
   });
 
   it('explains a link to a source the store does not have', () => {
-    expect(details(null).panel).toHaveTextContent('This source is not in the store');
+    expect(details(null).panel).toHaveTextContent('This shop is not in the store');
   });
 });
 

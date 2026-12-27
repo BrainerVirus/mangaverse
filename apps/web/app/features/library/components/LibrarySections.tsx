@@ -257,7 +257,7 @@ function failureSource(
   i18n: I18n,
 ): string {
   if (providerId === undefined) {
-    return i18n._(msg({ id: 'library.updates.noProviderSource', message: 'No provider source' }));
+    return i18n._(msg({ id: 'library.updates.noProviderSource', message: 'No shop linked' }));
   }
   return providerDisplayName(providerId, providerLabels) ?? humanizeProviderId(providerId);
 }

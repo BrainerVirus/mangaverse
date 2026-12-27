@@ -82,7 +82,7 @@ describe('MangaCustomCoverDialog', () => {
       }),
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to provider cover' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to shop cover' }));
 
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -105,7 +105,7 @@ describe('MangaCustomCoverDialog', () => {
 
     expect(props.onSave).toHaveBeenCalledWith('https://example.com/new.jpg');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to provider cover' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to shop cover' }));
     expect(props.onReset).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
