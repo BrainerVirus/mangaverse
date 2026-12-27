@@ -665,7 +665,7 @@ test.describe('tablet rail', () => {
     await expect(expand).toHaveAttribute('aria-expanded', 'true');
     // An overlay: the content column does not move or shrink.
     expect(await mainBox()).toEqual(before);
-    for (const label of ['Discover', 'Library', 'Search', 'Extensions', 'Settings']) {
+    for (const label of ['Discover', 'Library', 'Search', 'Store', 'Settings']) {
       await expect(dialog.getByRole('link', { name: label })).toBeVisible();
     }
 
@@ -677,9 +677,9 @@ test.describe('tablet rail', () => {
     await expand.click();
     await page
       .getByRole('dialog', { name: 'MangaVerse' })
-      .getByRole('link', { name: 'Extensions' })
+      .getByRole('link', { name: 'Store' })
       .click();
-    await expect(page.getByRole('heading', { name: 'Extensions' }).first()).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Store' }).first()).toBeVisible({
       timeout: 30_000,
     });
     await expect(page.getByRole('dialog')).toHaveCount(0);

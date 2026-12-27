@@ -272,9 +272,7 @@ test('Given provider traffic, When it leaves the renderer, Then main enforces th
 
   // Install preview: the manifest's declared network domains are shown before any
   // install is confirmed. Main fetches the manifest through the same transport.
-  await page.goto('app://app/extensions');
-  await page.getByRole('button', { name: 'Add source' }).click();
-  await page.getByRole('menuitem', { name: 'From a URL' }).click();
+  await page.goto('app://app/extensions?install=1');
   await page.getByLabel('Manifest URL').fill('https://api.mangadex.org/provider-manifest.json');
   await page.getByRole('button', { name: 'Review manifest' }).click();
   await expect(page.getByText('Network domains')).toBeVisible({ timeout: 20_000 });

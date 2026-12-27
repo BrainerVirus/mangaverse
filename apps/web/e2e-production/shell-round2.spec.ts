@@ -269,7 +269,7 @@ async function tapDuringExit(page: Page, target: Locator): Promise<void> {
 const TABS = [
   { name: 'Discover', path: /\/discover$/, heading: 'Discover' },
   { name: 'Search', path: /\/search$/, heading: 'Search' },
-  { name: 'Settings', path: /\/settings$/, heading: 'Settings' },
+  { name: 'Store', path: /\/extensions(\?.*)?$/, heading: 'Store' },
   { name: 'Library', path: /\/library$/, heading: 'Library' },
 ] as const;
 
@@ -322,7 +322,7 @@ test('Given the phone tab bar, When tabs are tapped back and forth faster than p
 }, testInfo) => {
   await startFrames(page);
   // Taps land 40 ms apart: inside one route enter, and before a lazy chunk can resolve.
-  const sequence = ['Search', 'Library', 'Discover', 'Search', 'Settings', 'Library', 'Search'];
+  const sequence = ['Search', 'Library', 'Discover', 'Search', 'Store', 'Library', 'Search'];
   for (const name of sequence) {
     await tab(page, name).tap({ noWaitAfter: true });
     await page.waitForTimeout(40);
@@ -400,7 +400,7 @@ for (const [how, dismiss] of DISMISSALS) {
 for (const link of [
   { name: 'Backup', path: /\/backup$/, heading: 'Backup & Restore' },
   { name: 'Diagnostics', path: /\/advanced\/diagnostics$/, heading: 'Diagnostics' },
-  { name: 'Extensions', path: /\/extensions(\?.*)?$/, heading: 'Extensions' },
+  { name: 'Settings', path: /\/settings$/, heading: 'Settings' },
 ] as const) {
   test(`Given the open More sheet, When ${link.name} is tapped, Then the sheet exits once, the old page holds under it, and the next page enters after it with no blank frame`, async ({
     page,

@@ -7,7 +7,6 @@ import type { ComponentType } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  channel: 'stable',
   search: {} as Record<string, unknown>,
   matches: [] as unknown[],
 }));
@@ -21,10 +20,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   },
   Outlet: () => <p>settings page</p>,
 }));
-vi.mock('../../lib/app-channel.js', () => ({
-  currentAppChannel: () => mocks.channel,
-  currentAppVersion: () => '1.0.0',
-}));
 vi.mock('../../features/store/index.js', () => ({
   StorePage: ({ sourceId }: { readonly sourceId?: string }) => <p>store {sourceId}</p>,
 }));
@@ -33,8 +28,8 @@ import { Route } from '../extensions.lazy.js';
 
 const Page = (Route as unknown as { options: { component: ComponentType } }).options.component;
 /** Which of the three screens the address opens. */
-function opened(channel: string, search: Record<string, unknown>, matches: unknown[] = []) {
-  Object.assign(mocks, { channel, search, matches });
+function opened(search: Record<string, unknown>, matches: unknown[] = []) {
+  Object.assign(mocks, { search, matches });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   try {
     render(<Page />);
@@ -50,18 +45,16 @@ afterEach(() => {
 });
 
 describe('/extensions', () => {
-  it('is the store on nightly only', () => {
-    expect(opened('nightly', { source: 'kumo' })).toBe('store kumo');
-    cleanup();
-    expect(opened('stable', { source: 'kumo' })).toBe('classic page');
+  it('is the store', () => {
+    expect(opened({ source: 'kumo' })).toBe('store kumo');
   });
 
-  it("keeps today's install links and the settings of a source on nightly", () => {
+  it('keeps the old install links and the settings of a source', () => {
     for (const search of [{ install: true }, { recipe: true }, { key: true }, { reinstall: 'x' }]) {
-      expect(opened('nightly', search)).toBe('classic page');
+      expect(opened(search)).toBe('classic page');
       cleanup();
     }
     const match = { routeId: '/extensions/$providerId', pathname: '/extensions/kumo' };
-    expect(opened('nightly', {}, [match])).toBe('settings page');
+    expect(opened({}, [match])).toBe('settings page');
   });
 });

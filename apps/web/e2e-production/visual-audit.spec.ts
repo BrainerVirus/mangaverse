@@ -81,7 +81,7 @@ test('Given unknown ids, Then each detail page names what is missing and offers 
     timeout: 30_000,
   });
   await expect(page.getByText('No provider installed')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back to extensions' }).click();
+  await page.getByRole('button', { name: 'Back to the store' }).click();
   await expect(page).toHaveURL(/\/extensions(\?|$)/);
 });
 

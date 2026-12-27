@@ -1,8 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { isNavActive, mobileTabs, navDirection, sidebarNavGroups } from '../nav-items.js';
 
-const settings = mobileTabs.find((item) => item.to === '/settings');
-const extensions = sidebarNavGroups.flatMap((g) => g.items).find((i) => i.to === '/extensions');
+import {
+  isNavActive,
+  mobileMoreItems,
+  mobileTabs,
+  navDirection,
+  sidebarNavGroups,
+} from '../nav-items.js';
+
+const paths = (items: readonly { readonly to: string }[]) => items.map(({ to }) => to);
+const settings = sidebarNavGroups.flatMap((g) => g.items).find((i) => i.to === '/settings');
+const store = sidebarNavGroups.flatMap((g) => g.items).find((i) => i.to === '/extensions');
+
+describe('the way to the store', () => {
+  it('is a tab of its own on a phone, and Settings stays in the More sheet', () => {
+    expect(paths(mobileTabs)).toEqual(['/discover', '/library', '/search', '/extensions']);
+    expect(paths(mobileMoreItems)).toContain('/settings');
+    expect(paths(mobileMoreItems)).not.toContain('/extensions');
+    expect(store?.label.message).toBe('Store');
+    for (const { to } of mobileMoreItems) {
+      expect(
+        mobileMoreItems.filter((item) => isNavActive(to, item)).map((item) => item.to),
+      ).toEqual([to]);
+    }
+    expect(
+      mobileMoreItems.filter((item) => isNavActive('/storage', item)).map((item) => item.to),
+    ).toEqual(['/settings']);
+    expect(
+      mobileMoreItems.filter((item) => isNavActive('/theme', item)).map((item) => item.to),
+    ).toEqual(['/settings']);
+  });
+});
 
 describe('isNavActive', () => {
   it.each(['/settings', '/settings/reader', '/backup', '/advanced/diagnostics'])(
@@ -14,9 +42,9 @@ describe('isNavActive', () => {
   );
 
   it('keeps exact and child matching for items without activeFor', () => {
-    expect(isNavActive('/extensions', extensions!)).toBe(true);
-    expect(isNavActive('/extensions/demo', extensions!)).toBe(true);
-    expect(isNavActive('/backup', extensions!)).toBe(false);
+    expect(isNavActive('/extensions', store!)).toBe(true);
+    expect(isNavActive('/extensions/demo', store!)).toBe(true);
+    expect(isNavActive('/backup', store!)).toBe(false);
   });
 
   it('does not treat lookalike prefixes as hub pages', () => {

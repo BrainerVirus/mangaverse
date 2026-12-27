@@ -363,7 +363,7 @@ describe('/library/updates source health actions', () => {
     expect(
       screen.getByText('No other source is installed and on. Add one, then choose another source.'),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Manage providers' }));
+    await user.click(screen.getByRole('button', { name: 'Open the store' }));
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/extensions' });
   });
 });
