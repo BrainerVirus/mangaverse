@@ -21,17 +21,19 @@ the offline shell.
 ## Decision
 
 **1. sql.js runs in a dedicated Worker, backed by OPFS.** The owner tab starts a module Worker
-(`apps/web/app/lib/browser-data-host/worker.ts`). The Worker loads the bundled migrations and
-sql.js through the same `@app/db/browser` entry as before and opens the database over an OPFS
-`PersistedBytesStore`. The store keeps the snapshot in `mangaverse.sqlite` and the compare-and-swap
-version in `mangaverse.sqlite.meta.json`, both through `createSyncAccessHandle`. A sync access
-handle is worker-only and exclusive, so a second writer cannot open the file even if the lock is
-bypassed.
+(`apps/web/app/lib/browser-data-host/worker.ts`). The Worker loads sql.js and the lazily bundled
+migrations through `apps/web/app/lib/local-db-bootstrap.ts` and opens the database through
+`@app/db/browser` over an OPFS `PersistedBytesStore`. The store keeps the snapshot in
+`mangaverse.sqlite` and the compare-and-swap version in `mangaverse.sqlite.meta.json`, both
+through `createSyncAccessHandle`. A sync access handle is worker-only and exclusive, so a second
+writer cannot open the file even if the lock is bypassed.
 
 The Worker serves the same repository procedures as the Electron host (`PROCEDURES` from
-`packages/db/src/host/procedures.ts`). It answers every call in arrival order, flushes a write
-before replying, and broadcasts a `resync` after each call. Durability therefore does not depend
-on `pagehide` or a timer: a tab that gets its reply can reload.
+`packages/db/src/host/procedures.ts`, imported via the worker-only `@app/db/browser/worker` entry
+at `packages/db/src/browser-worker.ts` so main-thread windows do not bundle them). It answers
+every call in arrival order, flushes a write before replying, and broadcasts a `resync` after each
+call. Durability therefore does not depend on `pagehide` or a timer: a tab that gets its reply can
+reload.
 
 **2. One owning tab, elected by Web Locks.** Each tab tries
 `navigator.locks.request('mangaverse.browser-data-host', { ifAvailable: true })`. The winner

@@ -1,6 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { extensionsQueryKeys } from '@app/extensions';
-import { refreshSourceCatalog, type SourceCatalogRefreshOutcome } from '@app/extensions/core';
+import {
+  refreshSourceCatalog,
+  type SourceCatalogRefreshOutcome,
+} from '@app/extensions/core/catalog';
 
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { searchQueryKeys } from '@/features/search';

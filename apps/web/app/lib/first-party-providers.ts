@@ -45,7 +45,7 @@ export async function installFirstPartyProviders(
   db: AppDrizzleDb,
   manifests: readonly ProviderManifest[] = FIRST_PARTY_MANIFESTS,
 ): Promise<void> {
-  const { loadUninstallIntentProviderIds } = await import('@app/extensions/core');
+  const { loadUninstallIntentProviderIds } = await import('@app/extensions/core/install-lifecycle');
   const intents = await loadUninstallIntentProviderIds(db);
   // An unreadable lifecycle store must not hide the bundled provider: the same
   // fail-open posture the S15 seam keeps for non-recipe providers.

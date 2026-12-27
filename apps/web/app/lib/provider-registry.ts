@@ -266,7 +266,7 @@ async function loadProviderRefusals(
   db: AppDrizzleDb,
   installed: readonly ExtensionInstallMetadata[],
 ): Promise<ReadonlyMap<string, AppError>> {
-  const { loadInstallLifecycles } = await import('@app/extensions/core');
+  const { loadInstallLifecycles } = await import('@app/extensions/core/install-lifecycle');
   const result = await loadInstallLifecycles({ db }, installed);
   const refusals = new Map<string, AppError>();
   if (!result.ok) {

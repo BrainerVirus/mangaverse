@@ -16,9 +16,17 @@
       "types": "./dist/core/index.d.ts",
       "default": "./dist/core/index.js"
     },
+    "./core/catalog": {
+      "types": "./dist/core/catalog/index.d.ts",
+      "default": "./dist/core/catalog/index.js"
+    },
     "./core/host-version": {
       "types": "./dist/core/host-version.d.ts",
       "default": "./dist/core/host-version.js"
+    },
+    "./core/install-lifecycle": {
+      "types": "./dist/core/install-lifecycle.d.ts",
+      "default": "./dist/core/install-lifecycle.js"
     },
     "./core/install-policy": {
       "types": "./dist/core/install-policy.d.ts",

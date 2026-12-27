@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Hardened the web entry-budget guard to fail closed on zero matched entry chunks and run on `build:vercel-static`, kept the recipe schema chunk off first-visit web loads, and started the Safari/sql.js fallback's `loadLocalProcedures` in parallel with SQLite startup (#910).
 - Aligned user-facing copy across all 10 locales (`en`, `es`, `de`, `fr`, `id`, `it`, `ja`, `ko`, `pt-BR`, `zh-Hans`) to use the **Shop / Shops** and **Store** metaphor consistently across navigation, Onboarding, Discover, Search, Library, Manga Detail, Migration, Settings, Store, shop details, empty states, and toasts, while keeping technical terms (`providerId`, `recipe`, `manifest`) in Developer mode, Diagnostics, and internals (#913).
 - The source store is now on for everyone on web and desktop, replacing the legacy Extensions screen in navigation, onboarding, and `/providers/add` links while keeping installed source settings pages reachable (#788).
 - Theme editor header actions now stack cleanly below the title and description on phones so the description keeps full readable width (#871).

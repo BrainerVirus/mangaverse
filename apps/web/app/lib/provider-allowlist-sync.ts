@@ -94,14 +94,12 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
   const installed = await listInstalledExtensions(db);
   const desktop = hasDesktopBridge();
   const [
-    {
-      buildRecipeTransportPolicy,
-      checkInstalledRecipe,
-      loadInstallLifecycles,
-      validateManifestInstallPolicy,
-    },
+    { loadInstallLifecycles },
     { getBundledProviderManifest, registerInstalledRecipeProviders },
-  ] = await Promise.all([import('@app/extensions/core'), import('./provider-registry.js')]);
+  ] = await Promise.all([
+    import('@app/extensions/core/install-lifecycle'),
+    import('./provider-registry.js'),
+  ]);
   // A held or revoked row (S15) is left out like a disabled one: main drops it
   // and, per S14b, clears its partition and token slots. An unreadable trust
   // state leaves every recipe out (fail closed); the bundled provider stays.
@@ -111,6 +109,19 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
     const lifecycle = lifecycles.value.get(String(entry.id));
     return lifecycle !== undefined && lifecycle.refusal !== null;
   };
+  const activeNonBundled = installed.filter((entry) => {
+    if (!entry.enabled || refused(entry)) return false;
+    const bundled = getBundledProviderManifest(String(entry.manifest.id));
+    return bundled === undefined || entry.manifest.recipe !== undefined;
+  });
+  const needsPolicyCheck = activeNonBundled.some(
+    (entry) => desktop || entry.manifest.recipe !== undefined,
+  );
+  const needsRecipeCheck = activeNonBundled.some((entry) => entry.manifest.recipe !== undefined);
+  const [installPolicy, recipeCore] = await Promise.all([
+    needsPolicyCheck ? import('@app/extensions/core/install-policy') : null,
+    needsRecipeCheck ? import('@app/extensions/core') : null,
+  ]);
   const snapshot: ProviderNetworkRegistration[] = [];
   const reviewed = await Promise.all(
     installed.map(async (entry) => {
@@ -121,9 +132,17 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
         return { manifest: bundled, digest: undefined as string | undefined };
       }
       if (!desktop && entry.manifest.recipe === undefined) return null;
-      if (!validateManifestInstallPolicy(entry.manifest, undefined, entry.manifestUrl).ok)
+      if (
+        installPolicy !== null &&
+        !installPolicy.validateManifestInstallPolicy(entry.manifest, undefined, entry.manifestUrl)
+          .ok
+      )
         return null;
-      if (entry.manifest.recipe !== undefined && !(await checkInstalledRecipe(entry)).ok)
+      if (
+        entry.manifest.recipe !== undefined &&
+        recipeCore !== null &&
+        !(await recipeCore.checkInstalledRecipe(entry)).ok
+      )
         return null;
       return {
         manifest: entry.manifest,
@@ -154,9 +173,9 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
           : undefined;
       if (!desktop && !isBundled && !webGateway) continue;
       let transport: ProviderNetworkRegistration['transport'];
-      if (validateRecipeDocument !== null && manifest.recipe !== undefined) {
+      if (validateRecipeDocument !== null && recipeCore !== null && manifest.recipe !== undefined) {
         const parsedRecipe = validateRecipeDocument(manifest.recipe);
-        if (parsedRecipe.ok) transport = buildRecipeTransportPolicy(parsedRecipe.value);
+        if (parsedRecipe.ok) transport = recipeCore.buildRecipeTransportPolicy(parsedRecipe.value);
       }
       snapshot.push({
         providerId: String(manifest.id),

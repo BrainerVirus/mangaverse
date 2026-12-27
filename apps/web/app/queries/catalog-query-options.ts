@@ -1,5 +1,5 @@
 import type { AppDrizzleDb } from '@app/db';
-import { loadSourceCatalog } from '@app/extensions/core';
+import { loadSourceCatalog } from '@app/extensions/core/catalog';
 import { queryOptions } from '@tanstack/react-query';
 
 import { currentAppChannel } from '@/lib/app-channel';
