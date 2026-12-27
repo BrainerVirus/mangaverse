@@ -2251,6 +2251,43 @@
   }
 }
 
+/* Discover's pinned outage banner over the Spotlight hero: sits in the artwork band below the
+   header so layout never shifts and PosterCopy is never covered. On tablet+ it aligns to the right
+   artwork band; on short phone landscape (where PosterCopy fills the hero width) it drops into
+   flow right below the hero so nothing overlaps. */
+@utility discover-quiet-banner {
+  pointer-events: none;
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  padding-inline: 1rem;
+
+  @media (width >= 37.5rem) {
+    justify-content: flex-end;
+    padding-inline: 0;
+  }
+
+  @media (width >= 37.5rem) and (height <= 36rem) {
+    inset-inline-start: auto;
+    max-width: 36%;
+  }
+
+  @media (width < 37.5rem) and (height <= 30rem) {
+    position: static;
+    margin-bottom: 1rem;
+    padding-inline: 0;
+  }
+}
+
+@utility discover-spotlight-slot {
+  @media (width < 37.5rem) and (height <= 30rem) {
+    order: -1;
+  }
+}
+
 /* The page title and the poster's own text over art: smaller than a heading, on purpose. */
 @utility type-art-title {
   font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);

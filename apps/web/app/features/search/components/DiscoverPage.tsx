@@ -274,22 +274,36 @@ function SectionFailureActions({
 /** Stops the pulse of the placeholders inside: nothing is loading behind them right now. */
 const STILL_PLACEHOLDER_CLASSES = '[&_.animate-pulse]:animate-none';
 
-/** The calm note over a placeholder. It is overlaid, so the slot keeps its exact size. */
+/**
+ * The calm outage note at the top of Discover (or an expanded grid).
+ * - `banner`: overlaid over the Spotlight hero's artwork band so layout never shifts.
+ * - `inline`: in-flow above the first section when no Spotlight leads, so headings and cards are never covered.
+ * - `overlay`: overlaid over an empty expanded-grid skeleton.
+ */
 function QuietFailureNote({
   message,
   onRetry,
+  placement = 'overlay',
 }: {
   message: string;
   onRetry: (() => void) | undefined;
+  placement?: 'overlay' | 'inline' | 'banner';
 }) {
   const { t } = useLingui();
+  const wrapperClass =
+    placement === 'banner'
+      ? 'discover-quiet-banner'
+      : placement === 'inline'
+        ? 'mb-4 flex justify-center'
+        : 'pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center px-4';
   return (
-    <output className="absolute inset-x-0 top-16 flex justify-center px-4">
+    <output className={wrapperClass}>
       <ListRow
         tone="card"
         padding="row"
         data-testid="discover-quiet-note"
-        className="flex max-w-full items-center gap-3"
+        data-placement={placement}
+        className="pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2"
       >
         <p className="type-body min-w-0 break-words">{message}</p>
         {onRetry !== undefined ? (
@@ -380,7 +394,6 @@ function DiscoverSectionPreview({
   onOpenManga,
   onSeeAll,
   onRetry,
-  quietNote,
   onLoadMore,
   onRetryNextPage,
   onCopyDetails,
@@ -394,8 +407,6 @@ function DiscoverSectionPreview({
   onOpenManga: (mangaId: MangaId) => void;
   onSeeAll: () => void;
   onRetry: (() => void) | undefined;
-  /** The page's one calm note, on the first section whose transient failure outlived its retries. */
-  quietNote: ReactNode;
   onLoadMore: (() => void) | undefined;
   onRetryNextPage: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
@@ -428,9 +439,8 @@ function DiscoverSectionPreview({
       ) : null}
 
       {status === 'error' && section.error?.transient === true ? (
-        <div className={`relative ${STILL_PLACEHOLDER_CLASSES}`}>
+        <div className={STILL_PLACEHOLDER_CLASSES}>
           <DiscoverSectionSkeleton sectionId={section.id} />
-          {quietNote}
         </div>
       ) : null}
 
@@ -1576,10 +1586,7 @@ function DiscoverSpotlightSlot({
   onStartReading,
   startingMangaId,
   loadedChapters,
-  quietNote,
 }: PosterProps & {
-  /** The calm note, when the empty poster frame carries it. */
-  quietNote: ReactNode;
   provider: DiscoverProviderFeed;
   onOpenManga: (mangaId: MangaId) => void;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
@@ -1592,9 +1599,8 @@ function DiscoverSpotlightSlot({
   }
   if (section.results.length === 0 && section.error?.transient === true) {
     return (
-      <div className={cn('relative', STILL_PLACEHOLDER_CLASSES)}>
+      <div className={STILL_PLACEHOLDER_CLASSES}>
         <DiscoverPosterHeroSkeleton />
-        {quietNote}
       </div>
     );
   }
@@ -1674,12 +1680,15 @@ function DiscoverRailSections({
   const sections = pageSections(provider);
   const hasLoadingSection = provider.sections.some((section) => section.status === 'loading');
   const quietSections = quietSectionsOf(provider);
-  // Placed once every section has settled, so the note never jumps from one slot to another.
+  const spotlightLeads = hasSpotlight(provider, false, offline);
+  // Shown once every section has settled, pinned to a single top-of-Discover anchor so partial
+  // recovery never moves the note or its Retry button between section slots.
   const firstQuiet = hasLoadingSection || offline ? undefined : quietSections[0];
   const quietNote =
     firstQuiet?.error === undefined ? null : (
       <QuietFailureNote
         message={firstQuiet.error.message}
+        placement={spotlightLeads ? 'banner' : 'inline'}
         onRetry={
           onRetrySection === undefined
             ? undefined
@@ -1689,10 +1698,8 @@ function DiscoverRailSections({
         }
       />
     );
-  // The empty poster fills the first screen: the note goes over it, not under the fold.
-  const noteOnPoster = spotlightSection(provider.sections)?.results.length === 0;
   return (
-    <>
+    <div className="relative flex flex-col">
       {hasLoadingSection && !offline ? (
         <output className="sr-only" data-testid="discover-loading-status">
           {t({
@@ -1702,14 +1709,14 @@ function DiscoverRailSections({
           })}
         </output>
       ) : null}
-      <div className={SPOTLIGHT_SLOT}>
+      {quietNote}
+      <div className={cn(SPOTLIGHT_SLOT, 'discover-spotlight-slot')}>
         <DiscoverSpotlightSlot
           provider={provider}
           largeCoverUrl={largeCoverUrl}
           onStartReading={onStartReading}
           startingMangaId={startingMangaId}
           loadedChapters={loadedChapters}
-          quietNote={noteOnPoster ? quietNote : null}
           onOpenManga={onOpenManga}
           {...(onResultAction === undefined ? {} : { onResultAction })}
           {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
@@ -1740,7 +1747,6 @@ function DiscoverRailSections({
             {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
             onSeeAll={() => onSeeAllSection(provider.providerId, section.id)}
             onRetry={onRetrySection === undefined ? undefined : () => onRetrySection(section.id)}
-            quietNote={section === firstQuiet && !noteOnPoster ? quietNote : null}
             onLoadMore={
               onLoadMoreRailSection === undefined
                 ? undefined
@@ -1754,7 +1760,7 @@ function DiscoverRailSections({
           />
         ),
       )}
-    </>
+    </div>
   );
 }
 

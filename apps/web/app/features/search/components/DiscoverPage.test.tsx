@@ -324,7 +324,7 @@ describe('Discover’s poster and shaped sections', () => {
     ).toBeTruthy();
   });
 
-  it('Given an outage, Then one calm note lies on the empty poster, ahead of the sections, and retries them all', () => {
+  it('Given an outage, Then one calm note is pinned at the top of Discover, ahead of the poster and sections, and retries them all', () => {
     const onRetrySection = vi.fn<(sectionId: string) => void>();
     const error = {
       kind: 'provider-unavailable',
@@ -339,6 +339,11 @@ describe('Discover’s poster and shaped sections', () => {
       onRetrySection,
     });
     const note = screen.getByTestId('discover-quiet-note');
+    const spotlightSkeleton = screen.getByTestId('discover-spotlight-skeleton');
+    expect(spotlightSkeleton.contains(note)).toBe(false);
+    expect(
+      note.compareDocumentPosition(spotlightSkeleton) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(
       note.compareDocumentPosition(screen.getByRole('heading', { name: 'Trending' })) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -699,8 +704,175 @@ describe('DiscoverPage failure surfaces', () => {
     expect(screen.getByText('One')).toBeInTheDocument();
     const note = screen.getByTestId('discover-quiet-note');
     expect(note).toHaveTextContent('Taking longer.');
+    expect(screen.getByRole('region', { name: 'New chapters' }).contains(note)).toBe(false);
+    expect(screen.getByRole('region', { name: 'Trending' }).contains(note)).toBe(false);
     fireEvent.click(within(note).getByRole('button', { name: 'Retry' }));
     expect(onRetrySection.mock.calls).toEqual([['latest'], ['trending']]);
+  });
+
+  it('pins the calm note to the top of Discover across partial section recovery until every transient failure clears (#795)', () => {
+    const onRetrySection = vi.fn<(sectionId: string) => void>();
+    const error = { kind: 'rate-limited', message: 'Taking longer.', transient: true } as const;
+    const client = new QueryClient();
+    const makeProps = (
+      sections: Parameters<typeof pageData>[0],
+    ): Parameters<typeof DiscoverPage>[0] => ({
+      data: pageData(sections),
+      selectedProviderId: 'p',
+      expandedSection: null,
+      isLoading: false,
+      onSelectProvider: () => {},
+      onOpenManga: () => {},
+      onSeeAllSection: () => {},
+      onBackFromSection: () => {},
+      onRetrySection,
+    });
+
+    const { rerender } = render(
+      <QueryClientProvider client={client}>
+        <DiscoverPage
+          {...makeProps([
+            { id: 'trending', title: 'Trending', status: 'error', error },
+            { id: 'latest', title: 'Latest', status: 'error', error },
+            { id: 'popular', title: 'Popular', status: 'error', error },
+          ])}
+        />
+      </QueryClientProvider>,
+    );
+
+    const initialNote = screen.getByTestId('discover-quiet-note');
+    const initialParent = initialNote.parentElement;
+    expect(screen.getAllByTestId('discover-quiet-note')).toHaveLength(1);
+    expect(screen.getByTestId('discover-spotlight-skeleton').contains(initialNote)).toBe(false);
+    expect(screen.getByRole('region', { name: 'New chapters' }).contains(initialNote)).toBe(false);
+    expect(screen.getByRole('region', { name: 'Most read' }).contains(initialNote)).toBe(false);
+
+    // Trending (spotlight) recovers while Latest and Popular still fail transiently.
+    rerender(
+      <QueryClientProvider client={client}>
+        <DiscoverPage
+          {...makeProps([
+            { id: 'trending', title: 'Trending', status: 'ok', results: [MANGA] },
+            { id: 'latest', title: 'Latest', status: 'error', error },
+            { id: 'popular', title: 'Popular', status: 'error', error },
+          ])}
+        />
+      </QueryClientProvider>,
+    );
+
+    const afterTrendingNote = screen.getByTestId('discover-quiet-note');
+    expect(afterTrendingNote).toBe(initialNote);
+    expect(afterTrendingNote.parentElement).toBe(initialParent);
+    expect(
+      afterTrendingNote.compareDocumentPosition(screen.getByTestId('discover-spotlight')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(within(afterTrendingNote).getByRole('button', { name: 'Retry' }));
+    expect(onRetrySection.mock.calls).toEqual([['latest'], ['popular']]);
+
+    // Latest recovers while Popular still fails transiently: same pinned DOM element stays put.
+    onRetrySection.mockClear();
+    rerender(
+      <QueryClientProvider client={client}>
+        <DiscoverPage
+          {...makeProps([
+            { id: 'trending', title: 'Trending', status: 'ok', results: [MANGA] },
+            { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
+            { id: 'popular', title: 'Popular', status: 'error', error },
+          ])}
+        />
+      </QueryClientProvider>,
+    );
+
+    const afterLatestNote = screen.getByTestId('discover-quiet-note');
+    expect(afterLatestNote).toBe(initialNote);
+    expect(afterLatestNote.parentElement).toBe(initialParent);
+    expect(afterLatestNote).toHaveAttribute('data-placement', 'banner');
+    expect(screen.getByRole('region', { name: 'Most read' }).contains(afterLatestNote)).toBe(false);
+    fireEvent.click(within(afterLatestNote).getByRole('button', { name: 'Retry' }));
+    expect(onRetrySection.mock.calls).toEqual([['popular']]);
+
+    // Popular recovers: the calm note clears.
+    rerender(
+      <QueryClientProvider client={client}>
+        <DiscoverPage
+          {...makeProps([
+            { id: 'trending', title: 'Trending', status: 'ok', results: [MANGA] },
+            { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
+            { id: 'popular', title: 'Popular', status: 'ok', results: [MANGA] },
+          ])}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.queryByTestId('discover-quiet-note')).toBeNull();
+  });
+
+  it('renders the calm note in-flow above the first section when no Spotlight leads, never overlapping section headings or See all (#795)', () => {
+    const onRetrySection = vi.fn<(sectionId: string) => void>();
+    const error = { kind: 'rate-limited', message: 'Taking longer.', transient: true } as const;
+    const client = new QueryClient();
+    const makeProps = (
+      sections: Parameters<typeof pageData>[0],
+    ): Parameters<typeof DiscoverPage>[0] => ({
+      data: pageData(sections),
+      selectedProviderId: 'p',
+      expandedSection: null,
+      isLoading: false,
+      onSelectProvider: () => {},
+      onOpenManga: () => {},
+      onSeeAllSection: () => {},
+      onBackFromSection: () => {},
+      onRetrySection,
+    });
+
+    // Trending is empty (no Spotlight leads), Latest loaded with "See all", Popular failed transiently.
+    const { rerender } = render(
+      <QueryClientProvider client={client}>
+        <DiscoverPage
+          {...makeProps([
+            { id: 'trending', title: 'Trending', status: 'empty', results: [] },
+            { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
+            { id: 'popular', title: 'Popular', status: 'error', error },
+          ])}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.queryByTestId('discover-spotlight')).toBeNull();
+    expect(screen.queryByTestId('discover-spotlight-skeleton')).toBeNull();
+    const note = screen.getByTestId('discover-quiet-note');
+    expect(note).toHaveAttribute('data-placement', 'inline');
+    expect(note.parentElement).not.toHaveClass('absolute');
+    expect(note.parentElement).not.toHaveClass('discover-quiet-banner');
+    const firstHeading = screen.getByRole('heading', { name: 'New chapters' });
+    const seeAll = screen.getByTestId('discover-section-latest-see-all');
+    expect(
+      note.compareDocumentPosition(firstHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(note.compareDocumentPosition(seeAll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(within(note).getByRole('button', { name: 'Retry' }));
+    expect(onRetrySection.mock.calls).toEqual([['popular']]);
+
+    // Shop without Trending at all where both sections failed transiently: still inline and stable.
+    onRetrySection.mockClear();
+    rerender(
+      <QueryClientProvider client={client}>
+        <DiscoverPage
+          {...makeProps([
+            { id: 'latest', title: 'Latest', status: 'error', error },
+            { id: 'popular', title: 'Popular', status: 'error', error },
+          ])}
+        />
+      </QueryClientProvider>,
+    );
+
+    const noTrendingNote = screen.getByTestId('discover-quiet-note');
+    expect(noTrendingNote).toBe(note);
+    expect(noTrendingNote).toHaveAttribute('data-placement', 'inline');
+    expect(noTrendingNote.parentElement).not.toHaveClass('absolute');
+    fireEvent.click(within(noTrendingNote).getByRole('button', { name: 'Retry' }));
+    expect(onRetrySection.mock.calls).toEqual([['latest'], ['popular']]);
   });
 
   it('waits for every section to settle before placing the calm note', () => {

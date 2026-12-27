@@ -627,6 +627,85 @@ describe('/discover route callbacks and branches', () => {
     },
   );
 
+  it('keeps remaining transient section failures active when another section recovers, then clears once all recover (#795)', async () => {
+    const limited = Object.assign(new Error('HTTP 429'), {
+      code: 'platform.gateway-refused',
+      details: { status: 429, gatewayError: 'rate_limited', retryAfterMs: 60_000 },
+    });
+    const latestLoads: { fail: () => void; succeed: () => void }[] = [];
+    const popularLoads: { fail: () => void; succeed: () => void }[] = [];
+    mocks.previewFns = {
+      latest: () =>
+        new Promise<unknown>((resolve, reject) => {
+          latestLoads.push({
+            fail: () => reject(limited),
+            succeed: () => resolve({ results: [{ id: 'manga-1', canonicalTitle: 'One' }] }),
+          });
+        }),
+      popular: () =>
+        new Promise<unknown>((resolve, reject) => {
+          popularLoads.push({
+            fail: () => reject(limited),
+            succeed: () => resolve({ results: [{ id: 'manga-2', canonicalTitle: 'Two' }] }),
+          });
+        }),
+    };
+    const { client } = renderRoute();
+    const sections = () => {
+      const data = mocks.captured?.data as
+        | {
+            providers: {
+              sections: {
+                id: string;
+                status: string;
+                error?: { transient?: boolean };
+                results: unknown[];
+              }[];
+            }[];
+          }
+        | undefined;
+      return data?.providers[0]?.sections ?? [];
+    };
+
+    // Both sections fail transiently.
+    await waitFor(() => {
+      expect(latestLoads).toHaveLength(1);
+      expect(popularLoads).toHaveLength(1);
+    });
+    await act(async () => {
+      latestLoads[0]!.fail();
+      popularLoads[0]!.fail();
+    });
+    await waitFor(() => {
+      expect(sections().map((s) => [s.id, s.status, s.error?.transient === true])).toEqual([
+        ['latest', 'error', true],
+        ['popular', 'error', true],
+      ]);
+    });
+
+    // Latest recovers in the background while Popular stays in transient error.
+    act(() => void client.refetchQueries({ queryKey: ['preview', 'prov-a', 'latest'] }));
+    await waitFor(() => expect(latestLoads).toHaveLength(2));
+    await act(async () => latestLoads[1]!.succeed());
+    await waitFor(() => {
+      expect(sections().map((s) => [s.id, s.status, s.error?.transient === true])).toEqual([
+        ['latest', 'ok', false],
+        ['popular', 'error', true],
+      ]);
+    });
+
+    // Retrying Popular succeeds and clears all transient failures.
+    act(() => (mocks.captured!.onRetrySection as (id: string) => void)('popular'));
+    await waitFor(() => expect(popularLoads).toHaveLength(2));
+    await act(async () => popularLoads[1]!.succeed());
+    await waitFor(() => {
+      expect(sections().map((s) => [s.id, s.status, s.error?.transient === true])).toEqual([
+        ['latest', 'ok', false],
+        ['popular', 'ok', false],
+      ]);
+    });
+  });
+
   it('keeps the titles on screen when a refresh of a loaded section fails', async () => {
     const latest = vi
       .fn<() => Promise<unknown>>()
