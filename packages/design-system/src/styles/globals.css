@@ -3930,6 +3930,34 @@
   rx: var(--brand-radius);
 }
 
+/* Auto-pet logo: show the active document pet (or Pon before a theme applies) from the first
+   paint, before React hydrates (#800). */
+[data-slot="brand-mark"][data-pet="auto"] [data-brand-head] {
+  display: none;
+}
+[data-slot="brand-mark"][data-pet="auto"] [data-brand-head="pon"],
+:root[data-pet="sumi"] [data-slot="brand-mark"][data-pet="auto"] [data-brand-head="sumi"],
+:root[data-pet="pon"] [data-slot="brand-mark"][data-pet="auto"] [data-brand-head="pon"],
+:root[data-pet="kiri"] [data-slot="brand-mark"][data-pet="auto"] [data-brand-head="kiri"],
+:root[data-pet="onimaru"] [data-slot="brand-mark"][data-pet="auto"] [data-brand-head="onimaru"],
+:root[data-pet="momo"] [data-slot="brand-mark"][data-pet="auto"] [data-brand-head="momo"],
+:root[data-pet="kon"] [data-slot="brand-mark"][data-pet="auto"] [data-brand-head="kon"],
+:root[data-pet="kiko"] [data-slot="brand-mark"][data-pet="auto"] [data-brand-head="kiko"] {
+  display: inline;
+}
+:is(
+    :root[data-pet="sumi"],
+    :root[data-pet="kiri"],
+    :root[data-pet="onimaru"],
+    :root[data-pet="momo"],
+    :root[data-pet="kon"],
+    :root[data-pet="kiko"]
+  )
+  [data-slot="brand-mark"][data-pet="auto"]
+  [data-brand-head="pon"] {
+  display: none;
+}
+
 /* Ink Spine type hooks: the wordmark face and the section-label eyebrow face, kept as data
    hooks so the theme tokens (display face, wordmark case/tracking, Mecha mono eyebrow) apply
    without adding new Tailwind utilities. */
