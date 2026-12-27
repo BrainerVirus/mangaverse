@@ -10,6 +10,7 @@ import type { PlatformAdapter } from '@app/platform';
 import { deleteBlobKeys } from './blob-deletes.js';
 import { isBlobWriteInFlight } from './blob-writes.js';
 import { COVER_CACHE_KIND, CACHE_RETENTION_DOWNLOAD, PAGE_CACHE_KIND } from './constants.js';
+import { evictCoverMemoryByPrefix } from './cover-memory-cache.js';
 import { reclaimOrphanBlobs } from './orphan-blobs.js';
 import { probeReaderPresence } from './reader-locks.js';
 
@@ -179,6 +180,16 @@ export async function evictCacheToLimit(
         return entryId !== undefined && (await getCacheEntryById(db, entryId)) !== undefined;
       },
     });
+
+    const evictedCoverPrefixes = new Set<string>();
+    for (const entry of selected) {
+      if (entry.cacheKind === COVER_CACHE_KIND) {
+        evictedCoverPrefixes.add(`${entry.providerId}\u0000${entry.mangaId}\u0000`);
+      }
+    }
+    if (evictedCoverPrefixes.size > 0) {
+      evictCoverMemoryByPrefix(adapter, evictedCoverPrefixes);
+    }
 
     return { evictedCount: selected.length, failedBlobKeys: blobs.failedKeys };
   } finally {

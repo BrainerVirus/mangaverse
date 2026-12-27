@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
-import { getDefaultProviderId, isImageFormatFailureCode, useCoverObjectUrl } from '@app/cache';
+import {
+  getDefaultProviderId,
+  hasCachedCoverMemoryUrl,
+  isImageFormatFailureCode,
+  useCoverCacheContext,
+  useCoverObjectUrl,
+} from '@app/cache';
 import { Alert, AlertDescription, cn, StateFrame } from '@app/design-system';
 import { getMangaCoverUrl, type MangaId, type MangaIdentity, type ProviderId } from '@app/shared';
 import { useLingui } from '@lingui/react/macro';
@@ -33,14 +39,15 @@ const COVER_VIEWPORT_ROOT_MARGIN = '200px';
  * defers painting, so without this a cold Discover rail fetches every offscreen
  * cover on mount. Without IntersectionObserver (SSR/jsdom) the card stays eager.
  */
-function useCoverInViewport(): {
+function useCoverInViewport(eager: boolean): {
   readonly containerRef: (node: HTMLElement | null) => void;
   readonly visible: boolean;
 } {
   const [visible, reveal] = useReducer(
     (_current: boolean, intersecting: boolean) => intersecting,
-    typeof IntersectionObserver === 'undefined',
+    eager || typeof IntersectionObserver === 'undefined',
   );
+  const effectiveVisible = visible || eager;
   const nodeRef = useRef<HTMLElement | null>(null);
   const containerRef = useCallback((node: HTMLElement | null) => {
     nodeRef.current = node;
@@ -48,7 +55,7 @@ function useCoverInViewport(): {
 
   // react-doctor-disable-next-line team-conventions/no-use-effect -- external boundary: an IntersectionObserver gates the cover byte fetch until the card is near the viewport
   useEffect(() => {
-    if (visible) return;
+    if (effectiveVisible) return;
     const node = nodeRef.current;
     if (node === null || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
@@ -61,9 +68,9 @@ function useCoverInViewport(): {
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [visible]);
+  }, [effectiveVisible]);
 
-  return { containerRef, visible };
+  return { containerRef, visible: effectiveVisible };
 }
 
 type CoverFailure = ReturnType<typeof useCoverObjectUrl>['failure'];
@@ -114,7 +121,11 @@ export function CachedCoverImage({
   formatFailureFallback = 'alert',
 }: CachedCoverImageProps) {
   const name = decorative ? '' : alt;
-  const { containerRef, visible } = useCoverInViewport();
+  const cacheContext = useCoverCacheContext();
+  const hotInMemory =
+    cacheContext !== null &&
+    hasCachedCoverMemoryUrl(cacheContext.adapter, providerId, mangaId, remoteUrl);
+  const { containerRef, visible } = useCoverInViewport(hotInMemory);
   const { src, arrived, recovered, failed, failure, cacheReady } = useCoverObjectUrl({
     providerId,
     mangaId,
