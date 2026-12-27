@@ -70,7 +70,7 @@ import { useReaderStatus, type ReaderStatusShowOptions } from './use-reader-stat
 import { useReaderViewport } from './use-reader-viewport.js';
 import { useReaderZoom } from './use-reader-zoom.js';
 import { useTapZoneHint, type TapZoneHintMemory } from './use-tap-zone-hint.js';
-import { useBackPillIntroPeek } from './use-back-pill-intro-peek.js';
+import { useIntroPeekActions } from './use-back-pill-intro-peek.js';
 import { useScreenWakeLock } from './use-screen-wake-lock.js';
 import type {
   ReaderNavigationAction,
@@ -615,18 +615,11 @@ function ReaderReadyView({
 
   const handlePageMetric = useReaderChapterTiming({ data, readerState, diagnostics });
 
-  const introPeek = useBackPillIntroPeek({ chapterId: data.chapter.id });
-  const handleNavigate = useCallback(
-    (action: ReaderNavigationAction) => {
-      introPeek.dismiss();
-      navigate(action);
-    },
-    [introPeek.dismiss, navigate],
-  );
-  const handleToggleChrome = useCallback(() => {
-    introPeek.dismiss();
-    onToggleChrome();
-  }, [introPeek.dismiss, onToggleChrome]);
+  const introPeek = useIntroPeekActions({
+    chapterId: data.chapter.id,
+    navigate,
+    onToggleChrome,
+  });
 
   // Zoom lives in a ref between gestures: pointer frames write the layer style
   // directly and only the gesture's final value becomes React state.
@@ -641,8 +634,8 @@ function ReaderReadyView({
       readerState,
       surface,
       overlayInsets: chromeInsets,
-      navigate: handleNavigate,
-      onToggleChrome: handleToggleChrome,
+      navigate: introPeek.navigate,
+      onToggleChrome: introPeek.onToggleChrome,
       zoom,
     });
   useReaderWheelZoom({ sessionInput, surface, zoom });
@@ -651,14 +644,14 @@ function ReaderReadyView({
   }, []);
   useReaderKeyboard({
     sessionInput,
-    navigate: handleNavigate,
+    navigate: introPeek.navigate,
     reducedMotion,
     scrollHandleRef,
     verticalTargetRef,
     verticalTargetPendingRef,
     disabled: modalOpen,
     onClose,
-    onToggleChrome: handleToggleChrome,
+    onToggleChrome: introPeek.onToggleChrome,
     onUserNavigate: introPeek.dismiss,
     onToggleFullscreen: toggleFullscreen,
     onPreviousChapter,
@@ -746,16 +739,16 @@ function ReaderReadyView({
         verticalTargetRef={verticalTargetRef}
         verticalTargetPendingRef={verticalTargetPendingRef}
         setReaderState={setReaderState}
-        navigate={handleNavigate}
+        navigate={introPeek.navigate}
         onClose={onClose}
-        onToggleChrome={handleToggleChrome}
+        onToggleChrome={introPeek.onToggleChrome}
         onScrollChapterEnd={modalOpen ? undefined : onChapterEnd}
         onPointerUp={(event) => {
           tapHint.onTap();
           introPeek.dismiss();
           handlePointerUp(event);
         }}
-        onUserScroll={introPeek.active ? introPeek.dismiss : undefined}
+        onUserScroll={introPeek.onUserScroll}
         tapHint={tapHint.element}
         onZoomPointerDown={handleZoomPointerDown}
         onZoomPointerMove={handleZoomPointerMove}

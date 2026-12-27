@@ -61,5 +61,36 @@ export function useBackPillIntroPeek({ chapterId }: { readonly chapterId: string
     dispatch({ type: 'dismiss' });
   }, [dispatch]);
 
-  return { active, dismiss };
+  return { active, dismiss, onUserScroll: active ? dismiss : undefined };
+}
+
+/** Wraps reader navigation and chrome toggle callbacks so explicit user actions dismiss the peek. */
+export function useIntroPeekActions<TAction>({
+  chapterId,
+  navigate,
+  onToggleChrome,
+}: {
+  readonly chapterId: string;
+  readonly navigate: (action: TAction) => void;
+  readonly onToggleChrome: () => void;
+}) {
+  const { active, dismiss, onUserScroll } = useBackPillIntroPeek({ chapterId });
+  const handleNavigate = useCallback(
+    (action: TAction) => {
+      dismiss();
+      navigate(action);
+    },
+    [dismiss, navigate],
+  );
+  const handleToggleChrome = useCallback(() => {
+    dismiss();
+    onToggleChrome();
+  }, [dismiss, onToggleChrome]);
+  return {
+    active,
+    dismiss,
+    onUserScroll,
+    navigate: handleNavigate,
+    onToggleChrome: handleToggleChrome,
+  };
 }
