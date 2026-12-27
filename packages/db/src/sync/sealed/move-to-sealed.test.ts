@@ -470,10 +470,7 @@ describe('E5 move existing readable data to sealed store (#764)', () => {
       );
       expect(setup.kind).toBe('ready');
       if (setup.kind !== 'ready') throw new Error(setup.kind);
-      expect(setup.syncError).toBeDefined();
-      if (stage === 'sg009') {
-        expect(setup.syncError).toMatch(/storage is full/i);
-      }
+      expect(setup.syncError).toMatch(stage === 'sg009' ? /storage is full/i : /.+/);
       // Readable rows MUST still be intact before retry!
       expect(server.sealed).toBe(false);
       expect(server.readableRows).toBe(7);
@@ -666,13 +663,15 @@ describe('E5 move existing readable data to sealed store (#764)', () => {
     // second device's pull runs.
     const laptop = await createDevice(server, LAPTOP);
     let sealedDuringPull = false;
+    let phoneSyncOutcome: Awaited<ReturnType<typeof phone.sync>> | undefined;
+    let sealedAfterPhone = false;
     const raceFetch: typeof fetch = async (input, init) => {
       const name = new URL(String(input)).pathname.split('/').at(-1) ?? '';
       if (name === 'pull' && !sealedDuringPull) {
         sealedDuringPull = true;
         // Phone completes the entire migration first!
-        expect(await phone.sync()).toMatchObject({ kind: 'synced' });
-        expect(server.sealed).toBe(true);
+        phoneSyncOutcome = await phone.sync();
+        sealedAfterPhone = server.sealed;
       }
       return server.fetch(input, init);
     };
@@ -683,6 +682,8 @@ describe('E5 move existing readable data to sealed store (#764)', () => {
       made.recoveryCode,
       laptop.clock(),
     );
+    expect(phoneSyncOutcome).toMatchObject({ kind: 'synced' });
+    expect(sealedAfterPhone).toBe(true);
     expect(opened).toEqual({ kind: 'opened' });
     expect(readSyncState(laptop.db, ACCOUNT).sealed).toBe(true);
     expect((await listLibraryCategories(laptop.db)).map((c) => c.name)).toContain('Race Shelf');
