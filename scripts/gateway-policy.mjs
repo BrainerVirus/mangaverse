@@ -5,14 +5,17 @@
  *   pnpm gateway:policy draft <recipe.json> [--channel nightly] [--image-host h]... [--image-path p]...
  *                       [--redirect "from-host https://to-host/path"]... [--referer | --no-referer]
  *   pnpm gateway:policy promote <provider-id>
- *   pnpm gateway:policy sign --key <file.pem> [--channel nightly] [--revision n]
+ *   pnpm gateway:policy sign --key <file.pem> [--channel nightly] [--revision n] [--out <file>] [--no-write-policy]
+ *   pnpm gateway:policy sign --key-env <VAR> --channel <nightly|stable> --yes [--revision n] [--current-kv-revision n] [--out <file>] [--no-write-policy]
  *   pnpm gateway:policy check
  *
  * `draft` adds an unsigned entry to the policy file and asks for what a recipe cannot state.
- * `promote` copies a source that was checked on nightly to the stable policy. `sign` is for the
- * owner only: it shows what changes, signs the new entries and the whole bundle, checks the
- * result with the Worker's own code, and prints the command that publishes it. `check` runs in
- * `pnpm lint` and refuses an edited policy with the old revision. Nothing here uses the network.
+ * `promote` copies a source that was checked on nightly to the stable policy. `sign` shows what
+ * changes, signs any unsigned entries and the whole bundle, checks the result with the Worker's
+ * own code, and prints the command that publishes it (interactive `--key <file.pem>` for local
+ * owner use, or non-interactive `--key-env <VAR> --yes [--no-write-policy]` for CI publishing).
+ * `check` runs in `pnpm lint` and refuses an edited policy with the old revision. Nothing here
+ * uses the network.
  */
 import { spawnSync } from "node:child_process";
 import { createPrivateKey, createPublicKey, sign as signBytes } from "node:crypto";
@@ -321,29 +324,44 @@ export async function promote({ providerId, gatewayDir, log }) {
 
 // --- sign ----------------------------------------------------------------------------------------
 
-/** Loads the owner's key and finds its id, so the wrong key is refused before anything is signed. */
-function loadSigner(keyFile, deployed) {
-  const { mode } = statSync(keyFile);
-  if ((mode & 0o077) !== 0) {
-    throw new PolicyStop(`Other users can read ${keyFile}. Fix: chmod 600 "${keyFile}"`);
-  }
+/** Parses a PEM Ed25519 private key and matches it against the deployed bundle keys without printing it. */
+function loadSignerFromPem(pem, label, deployed) {
   let key;
   try {
-    key = createPrivateKey(readFileSync(keyFile, "utf8"));
+    key = createPrivateKey(pem);
   } catch {
-    throw new PolicyStop(`${keyFile} is not a private key.`);
+    throw new PolicyStop(`${label} is not a private key.`);
   }
   const publicKey = createPublicKey(key).export({ format: "jwk" }).x;
   const record = deployed.publisherKeys.find(
     (item) => item.publicKey === publicKey && deployed.bundleKeys.includes(item.keyId),
   );
   if (key.asymmetricKeyType !== "ed25519" || !record) {
-    throw new PolicyStop(`${keyFile} is not one of: ${deployed.bundleKeys.join(", ")}`);
+    throw new PolicyStop(`${label} is not one of: ${deployed.bundleKeys.join(", ")}`);
   }
   return {
     keyId: record.keyId,
     sign: (bytes) => signBytes(null, bytes, key).toString("base64url"),
   };
+}
+
+/** Loads the owner's key file and checks its permissions before signing. */
+function loadSigner(keyFile, deployed) {
+  const { mode } = statSync(keyFile);
+  if ((mode & 0o077) !== 0) {
+    throw new PolicyStop(`Other users can read ${keyFile}. Fix: chmod 600 "${keyFile}"`);
+  }
+  return loadSignerFromPem(readFileSync(keyFile, "utf8"), keyFile, deployed);
+}
+
+/** Loads the signing key from an environment variable for CI publishing, never printing its value. */
+function loadSignerFromEnv(keyEnv, env, deployed) {
+  const raw = env?.[keyEnv];
+  if (typeof raw !== "string" || raw.trim() === "") {
+    throw new PolicyStop(`Environment variable ${keyEnv} is missing or empty.`);
+  }
+  const pem = !raw.includes("\n") && raw.includes("\\n") ? raw.replace(/\\n/g, "\n") : raw;
+  return loadSignerFromPem(pem, `Environment variable ${keyEnv}`, deployed);
 }
 
 function signEntry(entry, { keyId, sign }) {
@@ -472,23 +490,51 @@ function describeChanges(before, after, nowMs) {
 
 export async function sign({
   keyFile,
+  keyEnv,
+  env = process.env,
+  yes = false,
+  outFile,
+  writePolicy = true,
   channel,
   revision,
+  currentKvRevision = 0,
   gatewayDir,
   ask,
   log,
   nowMs = Date.now(),
 }) {
+  if (keyFile !== undefined && keyEnv !== undefined) {
+    throw new PolicyStop("Pass either --key or --key-env, not both.");
+  }
+  if (!Number.isSafeInteger(currentKvRevision) || currentKvRevision < 0) {
+    throw new PolicyStop("--current-kv-revision must be a non-negative integer.");
+  }
   const { files, deployed, policy } = readPolicies(gatewayDir, channel);
-  const signer = loadSigner(keyFile, deployed);
+  const signer =
+    keyEnv !== undefined ? loadSignerFromEnv(keyEnv, env, deployed) : loadSigner(keyFile, deployed);
   const root = await resolveTrustRoot(deployed, undefined);
   if (!root.ok) throw new PolicyStop(`policy.json has unusable keys: ${root.reason}`);
   const trust = { channel, trustRoot: root.value, bundleKeys: deployed.bundleKeys, nowMs };
 
   const signed = await readSigned(files, trust, log);
   const main = await readMain(files, nowMs);
-  const used = [deployed, policy, signed, main?.policy].map(revisionOf);
-  const lowest = Math.max(...used) + 1;
+  const hasUnsigned = policy.entries.some((entry) => entry.signature === undefined);
+  // In local mode (`writePolicy: true`), `sign` bumps the revision and writes it back into
+  // `gateway/policy*.json`. In CI mode (`--no-write-policy`), the PR already bumped `policy.revision`,
+  // while the bundle must still strictly exceed the deployed policy (when nightly or when unsigned
+  // entries exist) and any existing KV revision so the Worker never refuses it as older.
+  const deployedFloor =
+    hasUnsigned || channel === "nightly" ? revisionOf(deployed) + 1 : revisionOf(deployed);
+  const lowest = writePolicy
+    ? Math.max(...[deployed, policy, signed, main?.policy].map(revisionOf)) + 1
+    : Math.max(
+        1,
+        revisionOf(policy),
+        revisionOf(main?.policy),
+        deployedFloor,
+        revisionOf(signed) > 0 ? revisionOf(signed) + 1 : 0,
+        currentKvRevision > 0 ? currentKvRevision + 1 : 0,
+      );
   const next = revision ?? lowest;
   if (!Number.isSafeInteger(next) || next < lowest) {
     throw new PolicyStop(`--revision must be ${lowest} or higher.`);
@@ -501,8 +547,11 @@ export async function sign({
     .filter(({ text }) => text !== "")
     .map(({ title, text }) => `${title}\n${text}`);
   log(changes.length > 0 ? changes.join("\n\n") : "No changes.");
-  if (!/^yes$/i.test((await ask('\nType "yes" to sign: ')).trim())) {
-    throw new PolicyStop("Nothing was signed.");
+  if (!yes) {
+    if (!ask) throw new PolicyStop("Pass --yes to sign without a confirmation prompt.");
+    if (!/^yes$/i.test((await ask('\nType "yes" to sign: ')).trim())) {
+      throw new PolicyStop("Nothing was signed.");
+    }
   }
 
   const entries = current.entries.map((entry) =>
@@ -537,18 +586,34 @@ export async function sign({
     throw new PolicyStop(`The gateway would refuse these entries: ${bad.join(", ")}`);
   }
 
-  mkdirSync(path.dirname(files.bundle), { recursive: true });
-  writeFileSync(files.bundle, bundle);
-  writeJson(files.working, { ...policy, revision: next, entries });
+  const bundleFile = outFile ?? files.bundle;
+  mkdirSync(path.dirname(bundleFile), { recursive: true });
+  writeFileSync(bundleFile, bundle);
+  if (writePolicy) {
+    writeJson(files.working, { ...policy, revision: next, entries });
+  }
   const target = channel === "nightly" ? " --env nightly" : "";
-  log(`
+  if (writePolicy) {
+    log(`
 Signed and checked. What is left for you:
 
 1. Publish it, from the gateway folder. --remote matters: without it wrangler writes a local copy.
      cd "${gatewayDir}"
-     ${WRANGLER} kv key put policy:active --path "${files.bundle}" --binding GATEWAY_KV --remote${target}
+     ${WRANGLER} kv key put policy:active --path "${bundleFile}" --binding GATEWAY_KV --remote${target}
 2. After about two minutes, check that /health reports policy revision ${next} and "rejected": null.
 3. Run pnpm format and commit ${path.basename(files.working)}.`);
+  } else {
+    log(
+      `Signed and checked (${channel} revision ${next}, ${entries.length} entries -> ${bundleFile}; ${path.basename(files.working)} left unchanged).`,
+    );
+  }
+  return {
+    channel,
+    revision: next,
+    bundleFile,
+    keyId: signer.keyId,
+    entryCount: entries.length,
+  };
 }
 
 // --- check ---------------------------------------------------------------------------------------
@@ -582,8 +647,21 @@ export function checkRevisions({ gatewayDir, log }) {
 
 const USAGE = `Usage: pnpm gateway:policy draft <recipe.json> [options]
        pnpm gateway:policy promote <provider-id>
-       pnpm gateway:policy sign --key <file.pem> [--channel nightly] [--revision n]
+       pnpm gateway:policy sign --key <file.pem> [--channel nightly] [--revision n] [--out <file>] [--no-write-policy]
+       pnpm gateway:policy sign --key-env <VAR> --channel <nightly|stable> --yes [--revision n] [--current-kv-revision n] [--out <file>] [--no-write-policy]
        pnpm gateway:policy check`;
+
+function parseOptionalIntFlag(raw, flagName) {
+  if (raw === undefined) return undefined;
+  if (!/^\d+$/.test(raw)) {
+    throw new PolicyStop(`${flagName} must be a non-negative integer.`);
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value)) {
+    throw new PolicyStop(`${flagName} must be a safe integer.`);
+  }
+  return value;
+}
 
 export function parseCommand(argv) {
   let parsed;
@@ -599,7 +677,12 @@ export function parseCommand(argv) {
         redirect: { type: "string", multiple: true },
         referer: { type: "boolean" },
         key: { type: "string" },
+        "key-env": { type: "string" },
+        yes: { type: "boolean", default: false },
+        out: { type: "string" },
+        "write-policy": { type: "boolean", default: true },
         revision: { type: "string" },
+        "current-kv-revision": { type: "string" },
       },
     });
   } catch (error) {
@@ -607,10 +690,21 @@ export function parseCommand(argv) {
   }
   const { values: flags, positionals } = parsed;
   const [command, target, ...rest] = positionals;
+  const hasKey = flags.key !== undefined;
+  const hasKeyEnv = flags["key-env"] !== undefined;
+  if (command === "sign" && hasKey && hasKeyEnv) {
+    throw new PolicyStop("Pass either --key or --key-env, not both.");
+  }
+  if (hasKeyEnv && flags["key-env"].trim() === "") {
+    throw new PolicyStop("--key-env must name an environment variable.");
+  }
+  if (flags.out !== undefined && flags.out.trim() === "") {
+    throw new PolicyStop("--out must name a file path.");
+  }
   const complete = {
     draft: target !== undefined,
     promote: target !== undefined,
-    sign: target === undefined && flags.key !== undefined,
+    sign: target === undefined && (hasKey || hasKeyEnv),
     check: target === undefined,
   }[command];
   if (!complete || rest.length > 0) throw new PolicyStop(USAGE);
@@ -627,8 +721,15 @@ async function main(argv) {
     return;
   }
   const interactive = !process.env.CI && process.stdin.isTTY && process.stdout.isTTY;
-  if (command === "sign" && !interactive) {
-    throw new PolicyStop("Run sign yourself in your own terminal, not in CI or an agent session.");
+  if (command === "sign") {
+    const ciMode = flags["key-env"] !== undefined && flags.yes === true;
+    if (!interactive && !ciMode) {
+      throw new PolicyStop(
+        flags["key-env"] !== undefined
+          ? "Pass --yes to run sign non-interactively with --key-env."
+          : "Run sign yourself in your own terminal, not in CI or an agent session.",
+      );
+    }
   }
   // pnpm runs scripts from the repository root; paths belong to the folder the user is in.
   const resolve = (file) => path.resolve(process.env.INIT_CWD ?? process.cwd(), file);
@@ -641,8 +742,20 @@ async function main(argv) {
     if (command === "draft") await draft({ ...shared, recipeFile: resolve(target), flags });
     else if (command === "promote") await promote({ ...shared, providerId: target });
     else {
-      const revision = flags.revision === undefined ? undefined : Number(flags.revision);
-      await sign({ ...shared, keyFile: resolve(flags.key), revision });
+      const revision = parseOptionalIntFlag(flags.revision, "--revision");
+      const currentKvRevision =
+        parseOptionalIntFlag(flags["current-kv-revision"], "--current-kv-revision") ?? 0;
+      const outFile = flags.out === undefined ? undefined : resolve(flags.out);
+      await sign({
+        ...shared,
+        keyFile: flags.key === undefined ? undefined : resolve(flags.key),
+        keyEnv: flags["key-env"],
+        yes: flags.yes,
+        outFile,
+        writePolicy: flags["write-policy"],
+        revision,
+        currentKvRevision,
+      });
     }
   } finally {
     terminal?.close();

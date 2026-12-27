@@ -126,6 +126,7 @@ function workspace(t) {
   return {
     dir,
     keyFile,
+    pem,
     deployed,
     read,
     output: () => lines.join("\n"),
@@ -147,10 +148,19 @@ function workspace(t) {
     check: () => checkRevisions(base),
     draft: (options) => draft({ ...base, recipeFile, flags: FLAGS, ...options }),
     sign: (options) => sign({ ...base, keyFile, ask: async () => "yes", ...options }),
+    signCi: (options) =>
+      sign({
+        ...base,
+        keyEnv: "GATEWAY_SIGNING_KEY",
+        env: { GATEWAY_SIGNING_KEY: pem },
+        yes: true,
+        writePolicy: false,
+        ...options,
+      }),
     promote: () => promote({ ...base, providerId: "kumo" }),
-    async verify(channel = "stable") {
+    async verify(channel = "stable", bundlePath = join(dir, ".policy", `${channel}.json`)) {
       const root = await resolveTrustRoot(deployed);
-      const text = readFileSync(join(dir, ".policy", `${channel}.json`), "utf8");
+      const text = readFileSync(bundlePath, "utf8");
       const trust = { channel, trustRoot: root.value, bundleKeys: ["test-key"], nowMs: Date.now() };
       return verifyPolicyBundle(text, trust);
     },
@@ -439,10 +449,186 @@ test("a policy edit without a higher revision fails the check", async (t) => {
 test("the command line is checked", () => {
   assert.equal(parseCommand(["draft", "a.json", "--no-referer"]).flags.referer, false);
   assert.equal(parseCommand(["check"]).command, "check");
-  for (const argv of [[], ["draft"], ["sign"], ["promote"], ["draft", "a", "b"], ["sign", "--x"]]) {
+  const ci = parseCommand([
+    "sign",
+    "--key-env",
+    "GATEWAY_SIGNING_KEY",
+    "--channel",
+    "nightly",
+    "--yes",
+    "--no-write-policy",
+    "--out",
+    "bundle.json",
+    "--current-kv-revision",
+    "4",
+  ]);
+  assert.equal(ci.command, "sign");
+  assert.equal(ci.flags["key-env"], "GATEWAY_SIGNING_KEY");
+  assert.equal(ci.flags.channel, "nightly");
+  assert.equal(ci.flags.yes, true);
+  assert.equal(ci.flags["write-policy"], false);
+  assert.equal(ci.flags.out, "bundle.json");
+  assert.equal(ci.flags["current-kv-revision"], "4");
+  for (const argv of [
+    [],
+    ["draft"],
+    ["sign"],
+    ["promote"],
+    ["draft", "a", "b"],
+    ["sign", "--x"],
+    ["sign", "--key", "a.pem", "--key-env", "K"],
+    ["sign", "--key-env", ""],
+    ["sign", "--key-env", "K", "--out", ""],
+  ]) {
     assert.throws(() => parseCommand(argv), PolicyStop, argv.join(" "));
   }
   assert.throws(() => parseCommand(["draft", "a", "--channel", "prod"]), /stable or nightly/);
+});
+
+test("CI mode (--key-env + --yes + --no-write-policy) signs drafts, verifies with Worker code, binds channel, and leaves policy files untouched", async (t) => {
+  const w = workspace(t);
+  await w.draft({ channel: "nightly" });
+  // Simulate a hand-edited draft with a stale digest and a PR-bumped revision.
+  w.edit((policy) => {
+    policy.revision = 5;
+    policy.entries[0].digest = "0".repeat(64);
+  }, "policy.nightly.json");
+  const beforeNightly = readFileSync(join(w.dir, "policy.nightly.json"), "utf8");
+  const beforeStable = readFileSync(join(w.dir, "policy.json"), "utf8");
+  const customOut = join(w.dir, "out", "nightly-bundle.json");
+
+  const summary = await w.signCi({
+    channel: "nightly",
+    outFile: customOut,
+    // Also verify single-line escaped-\n PEM secrets work cleanly.
+    env: { GATEWAY_SIGNING_KEY: w.pem.replace(/\n/g, "\\n") },
+  });
+
+  assert.equal(summary.channel, "nightly");
+  assert.equal(summary.revision, 5);
+  assert.equal(summary.bundleFile, customOut);
+  assert.equal(summary.entryCount, 1);
+  // Policy files on disk must remain untouched when --no-write-policy is set.
+  assert.equal(readFileSync(join(w.dir, "policy.nightly.json"), "utf8"), beforeNightly);
+  assert.equal(readFileSync(join(w.dir, "policy.json"), "utf8"), beforeStable);
+  // Private key must never appear in logs.
+  assert.doesNotMatch(w.output(), /PRIVATE KEY/);
+
+  const nightlyResult = await w.verify("nightly", customOut);
+  assert.equal(nightlyResult.ok, true);
+  assert.equal(nightlyResult.revision, 5);
+  const [entry] = (await nightlyResult.registry.summary()).entries;
+  assert.equal(entry.providerId, "kumo");
+  assert.equal(
+    entry.digest,
+    await documentDigest(w.read("policy.nightly.json").entries[0].document),
+  );
+
+  // Channel binding: a nightly bundle must be refused by stable trust.
+  const stableResult = await w.verify("stable", customOut);
+  assert.equal(stableResult.ok, false);
+  assert.equal(stableResult.reason, "channel");
+});
+
+test("CI mode refuses missing env var, invalid PEM, wrong key, and missing --yes without leaking the key", async (t) => {
+  const w = workspace(t);
+  await w.draft({ channel: "nightly" });
+  const { privateKey: wrongKey } = generateKeyPairSync("ed25519");
+  const wrongPem = wrongKey.export({ type: "pkcs8", format: "pem" });
+  const bogusSecret = "SUPER-SECRET-NOT-A-KEY-12345";
+
+  await assert.rejects(
+    w.signCi({ channel: "nightly", env: {} }),
+    /Environment variable GATEWAY_SIGNING_KEY is missing or empty/,
+  );
+  await assert.rejects(
+    w.signCi({ channel: "nightly", env: { GATEWAY_SIGNING_KEY: "   " } }),
+    /Environment variable GATEWAY_SIGNING_KEY is missing or empty/,
+  );
+  await assert.rejects(
+    w.signCi({ channel: "nightly", env: { GATEWAY_SIGNING_KEY: bogusSecret } }),
+    (error) => {
+      assert.match(error.message, /Environment variable GATEWAY_SIGNING_KEY is not a private key/);
+      assert.doesNotMatch(error.message, /SUPER-SECRET/);
+      return true;
+    },
+  );
+  await assert.rejects(
+    w.signCi({ channel: "nightly", env: { GATEWAY_SIGNING_KEY: wrongPem } }),
+    (error) => {
+      assert.match(
+        error.message,
+        /Environment variable GATEWAY_SIGNING_KEY is not one of: test-key/,
+      );
+      assert.doesNotMatch(error.message, /PRIVATE KEY/);
+      return true;
+    },
+  );
+  await assert.rejects(
+    w.signCi({ channel: "nightly", yes: false, ask: undefined }),
+    /Pass --yes to sign without a confirmation prompt/,
+  );
+  assert.equal(existsSync(join(w.dir, ".policy")), false);
+});
+
+test("CI mode computes revisions above current KV and deployed policy without mutating policy files", async (t) => {
+  const w = workspace(t);
+  await w.draft({ channel: "nightly" });
+  w.edit((policy) => (policy.revision = 5), "policy.nightly.json");
+
+  // With KV at revision 4, nightly policy revision 5 wins.
+  const first = await w.signCi({ channel: "nightly", currentKvRevision: 4 });
+  assert.equal(first.revision, 5);
+  assert.equal((await w.verify("nightly")).revision, 5);
+
+  // Remove local .policy so we test pure CI behavior where KV is already at 5.
+  rmSync(join(w.dir, ".policy"), { recursive: true, force: true });
+  const bumped = await w.signCi({ channel: "nightly", currentKvRevision: 5 });
+  assert.equal(bumped.revision, 6);
+  assert.equal((await w.verify("nightly")).revision, 6);
+
+  // Explicit --revision below the floor is refused; above is honored.
+  rmSync(join(w.dir, ".policy"), { recursive: true, force: true });
+  await assert.rejects(
+    w.signCi({ channel: "nightly", currentKvRevision: 5, revision: 5 }),
+    /6 or higher/,
+  );
+  const explicit = await w.signCi({ channel: "nightly", currentKvRevision: 5, revision: 9 });
+  assert.equal(explicit.revision, 9);
+  assert.equal((await w.verify("nightly")).revision, 9);
+
+  // Stable policy with an unsigned draft strictly exceeds deployed.revision so KV wins over deploy.
+  await w.draft({ channel: "stable" });
+  const stableSummary = await w.signCi({ channel: "stable" });
+  assert.equal(stableSummary.revision, 4);
+  assert.equal(w.read("policy.json").revision, 3);
+  assert.equal((await w.verify("stable")).ok, true);
+});
+
+test("CLI refuses interactive --key mode and unconfirmed --key-env in CI", () => {
+  const run = (args, extraEnv = {}) => {
+    try {
+      execFileSync(process.execPath, ["scripts/gateway-policy.mjs", ...args], {
+        env: { ...process.env, CI: "true", ...extraEnv },
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      return { ok: true, stderr: "" };
+    } catch (error) {
+      return { ok: false, stderr: String(error.stderr ?? "") };
+    }
+  };
+  const fileInCi = run(["sign", "--key", "fake.pem", "--yes"]);
+  assert.equal(fileInCi.ok, false);
+  assert.match(fileInCi.stderr, /Run sign yourself in your own terminal/);
+
+  const envWithoutYes = run(["sign", "--key-env", "GATEWAY_SIGNING_KEY"]);
+  assert.equal(envWithoutYes.ok, false);
+  assert.match(envWithoutYes.stderr, /Pass --yes to run sign non-interactively/);
+
+  const envMissing = run(["sign", "--key-env", "MISSING_TEST_KEY", "--yes", "--no-write-policy"]);
+  assert.equal(envMissing.ok, false);
+  assert.match(envMissing.stderr, /Environment variable MISSING_TEST_KEY is missing or empty/);
 });
 
 test("the committed policy can be signed over: revision, key and unique revisions", () => {
