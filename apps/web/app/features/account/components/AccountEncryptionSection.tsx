@@ -368,36 +368,12 @@ export function AccountEncryptionSection(props: AccountEncryptionSectionProps) {
   );
 }
 
-function LocalizedAccountEncryptionSection({
-  db,
-  config,
-  keyNeededLocally,
-}: AccountEncryptionSectionProps) {
-  const { t } = useLingui();
-  const state = useAccountEncryptionState(db, config, keyNeededLocally);
-  const { ui, dispatch, keyOverview } = state;
+function errorOf(result: { readonly kind: string; readonly message?: string } | undefined) {
+  return result?.kind === 'error' ? (result.message ?? null) : null;
+}
 
-  const recoveryTitles = {
-    change: t({ id: 'account.changeKey.newCodeTitle', message: `Save your new recovery code` }),
-    renew: t({ id: 'account.renew.title', message: `Your new recovery code` }),
-    setup: t({ id: 'account.protect.saveTitle', message: `Save your recovery code` }),
-  };
-  const recoveryTitle = recoveryTitles[ui.recoveryModal?.kind ?? 'setup'];
-  const setupError =
-    state.setupOrRenewMutation.data?.result.kind === 'error'
-      ? state.setupOrRenewMutation.data.result.message
-      : null;
-  const changeError =
-    state.changeKeyMutation.data?.kind === 'error' ? state.changeKeyMutation.data.message : null;
-  const createError =
-    state.createTransferMutation.data?.kind === 'error'
-      ? state.createTransferMutation.data.message
-      : null;
-  const revokeError =
-    state.revokeTransferMutation.data?.kind === 'error'
-      ? state.revokeTransferMutation.data.message
-      : null;
-
+function deriveEncryptionView(state: ReturnType<typeof useAccountEncryptionState>) {
+  const { ui, keyOverview } = state;
   const waitingCopies = keyOverview?.waitingCopies ?? [];
   const canSetUpKey = keyOverview?.canSetUpKey === true;
   const hasKey = keyOverview?.hasKey === true;
@@ -406,23 +382,56 @@ function LocalizedAccountEncryptionSection({
     state.keyNeeded ||
     (supported && (waitingCopies.some((copy) => copy.canCancel) || canSetUpKey || hasKey));
   const hasOpenDialog = ui.addDeviceOpen || ui.confirmChangeKey || ui.recoveryModal !== null;
+  const setupError = errorOf(state.setupOrRenewMutation.data?.result);
+  const changeError = errorOf(state.changeKeyMutation.data);
+  const transferError =
+    errorOf(state.createTransferMutation.data) ?? errorOf(state.revokeTransferMutation.data);
+  return {
+    waitingCopies,
+    canSetUpKey,
+    hasKey,
+    supported,
+    hasVisibleBody,
+    shouldRender: hasVisibleBody || hasOpenDialog,
+    actionError: setupError ?? changeError,
+    changeError,
+    transferError,
+  };
+}
 
-  if (!hasVisibleBody && !hasOpenDialog) return null;
+function LocalizedAccountEncryptionSection({
+  db,
+  config,
+  keyNeededLocally,
+}: AccountEncryptionSectionProps) {
+  const { t } = useLingui();
+  const state = useAccountEncryptionState(db, config, keyNeededLocally);
+  const { ui, dispatch } = state;
+  const view = deriveEncryptionView(state);
+
+  const recoveryTitles = {
+    change: t({ id: 'account.changeKey.newCodeTitle', message: `Save your new recovery code` }),
+    renew: t({ id: 'account.renew.title', message: `Your new recovery code` }),
+    setup: t({ id: 'account.protect.saveTitle', message: `Save your recovery code` }),
+  };
+  const recoveryTitle = recoveryTitles[ui.recoveryModal?.kind ?? 'setup'];
+
+  if (!view.shouldRender) return null;
 
   return (
     <>
-      {hasVisibleBody ? (
+      {view.hasVisibleBody ? (
         <div className="flex flex-col gap-3" data-slot="account-encryption-section">
           <AccountEncryptionBody
             db={db}
             config={config}
             keyNeeded={state.keyNeeded}
-            waitingCopies={waitingCopies}
-            canSetUpKey={canSetUpKey}
-            hasKey={hasKey}
-            supported={supported}
+            waitingCopies={view.waitingCopies}
+            canSetUpKey={view.canSetUpKey}
+            hasKey={view.hasKey}
+            supported={view.supported}
             isMutatingCode={state.setupOrRenewMutation.isPending}
-            actionError={setupError ?? changeError}
+            actionError={view.actionError}
             onRefresh={state.refresh}
             onProtect={() => state.setupOrRenewMutation.mutate('setup')}
             onAddDevice={state.openAddDeviceDialog}
@@ -441,7 +450,7 @@ function LocalizedAccountEncryptionSection({
         isRevoking={state.revokeTransferMutation.isPending}
         activeTransfer={ui.activeTransfer}
         copied={ui.transferCopied}
-        error={createError ?? revokeError}
+        error={view.transferError}
         onCopy={() => {
           if (ui.activeTransfer === null) return;
           void copySecretToClipboard(ui.activeTransfer.code).then((ok) => {
@@ -467,7 +476,7 @@ function LocalizedAccountEncryptionSection({
         })}
         confirmLabel={t({ id: 'account.changeKey.confirm', message: `Change encryption key` })}
         pendingLabel={t({ id: 'account.changeKey.changing', message: `Changing key…` })}
-        error={changeError}
+        error={view.changeError}
         onCancel={() => dispatch({ type: 'confirmChangeKey', open: false })}
         onConfirm={() => state.changeKeyMutation.mutate()}
       />
