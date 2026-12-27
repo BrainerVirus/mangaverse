@@ -58,6 +58,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Discover now pins a single calm outage banner at the top of the feed instead of overlaying it on whichever failed section comes first, so partial section recovery never moves the note or its Retry button off screen (#795).
 - Discover hero 512px cover upgrades now fetch at background priority without retrying after a 429 ahead of small covers on the same host, and short landscape viewports (such as 568x320) lower the hero minimum height so the primary action stays above the fold (#836).
 - Going Back from a title detail page to Search now restores the scrolled position accurately instead of briefly squeezing the grid into one column and shifting upward, and library list row height estimation now matches the measured 134px row height (#812).
 - Fixed four UI race conditions surfaced by mobile and cross-engine E2E runs: pending navigation-sheet picks now cancel immediately on `onBeforeNavigate` and primary tab/rail clicks (#909); Search renders its "Searching shops…" status below existing results so typing at 200% text no longer jumps WebKit's scroll position (#897); `TabsContent` hides outgoing panels immediately via `data-ending-style:hidden` so descendant transitions cannot hold stale panels in layout and collapse scroll under a tap (#890); and phone drawers wait for their entry slide animation to finish before attaching GSAP `Draggable` (#791).
