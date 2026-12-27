@@ -73,8 +73,8 @@ export function StoreDirectory({
             data-testid="search-input"
             value={filter.text}
             onChange={(event) => change({ text: event.target.value })}
-            placeholder={t({ id: 'store.search.placeholder', message: 'Find a source' })}
-            aria-label={t({ id: 'store.search.label', message: 'Find a source' })}
+            placeholder={t({ id: 'store.search.placeholder', message: 'Find a shop' })}
+            aria-label={t({ id: 'store.search.label', message: 'Find a shop' })}
           />
           {languages.length < 2 ? null : (
             <ChipGroup
@@ -116,7 +116,7 @@ export function StoreDirectory({
         <EmptyNote aria-live="polite">
           {t({
             id: 'store.search.empty',
-            message: 'No source matches. Try another name, language or type.',
+            message: 'No shop matches. Try another name, language or type.',
           })}
         </EmptyNote>
       ) : (

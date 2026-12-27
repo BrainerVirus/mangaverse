@@ -141,10 +141,10 @@ const CLEAR_COPY: Record<
   { label: MessageDescriptor; description: MessageDescriptor }
 > = {
   provider_cache: {
-    label: msg({ id: 'storage.clear.providerCache.label', message: `Clear provider cache` }),
+    label: msg({ id: 'storage.clear.providerCache.label', message: `Clear shop cache` }),
     description: msg({
       id: 'storage.clear.providerCache.description',
-      message: `Removes cached chapter metadata and cached image data from local storage. Downloads are kept, along with your library, reading progress, and installed providers.`,
+      message: `Removes cached chapter metadata and cached image data from local storage. Downloads are kept, along with your library, reading progress, and installed shops.`,
     }),
   },
   search_history: {
@@ -528,7 +528,7 @@ function LocalizedStoragePage({
           </PageColumn>
           <PageColumn>
             <SettingsSection
-              title={t({ id: 'storage.cache.title', message: `Provider cache` })}
+              title={t({ id: 'storage.cache.title', message: `Shop cache` })}
               description={t({
                 id: 'storage.cache.description',
                 message: `Local records of cached chapters and images. Clearing this does not remove library entries or downloads.`,
@@ -561,7 +561,7 @@ function LocalizedStoragePage({
                   className="mt-4"
                   aria-label={t({
                     id: 'storage.cache.byProvider',
-                    message: `Cache entries by provider`,
+                    message: `Cache entries by shop`,
                   })}
                 >
                   {summary.cacheByProvider.map((entry) => (
@@ -575,7 +575,7 @@ function LocalizedStoragePage({
                 <p className="mt-4 text-sm text-muted-foreground">
                   {t({
                     id: 'storage.cache.empty',
-                    message: `No provider cache metadata stored yet.`,
+                    message: `No shop cache metadata stored yet.`,
                   })}
                 </p>
               )}

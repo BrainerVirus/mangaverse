@@ -82,7 +82,7 @@ async function mergeThenUnmerge(page: Page): Promise<void> {
 
   // Duplicate review and provider mappings live on the Sources tab since the W3.2
   // detail redesign (§3.5 tabs); the merge and split flows below run there.
-  await page.getByRole('tab', { name: 'Sources' }).click();
+  await page.getByRole('tab', { name: 'Shops' }).click();
   const duplicates = page.getByRole('region', { name: 'Possible duplicates' });
   await expect(duplicates.getByRole('button', { name: 'Merge' })).toHaveCount(0);
   await duplicates.getByRole('button', { name: 'Possible duplicates' }).click();
@@ -102,7 +102,7 @@ async function mergeThenUnmerge(page: Page): Promise<void> {
   await mergeDialog.getByRole('button', { name: 'Merge titles' }).click();
   await expect(mergeDialog).toBeHidden({ timeout: 20_000 });
 
-  const providers = page.getByRole('region', { name: 'Providers' });
+  const providers = page.getByRole('region', { name: 'Shops' });
   await expect(providers.locator('li')).toHaveCount(2);
   await expect(duplicates.getByText('No possible duplicates found.')).toBeVisible();
 
@@ -111,11 +111,11 @@ async function mergeThenUnmerge(page: Page): Promise<void> {
   await duplicateRow.getByRole('button', { name: 'Split title' }).click();
 
   const splitDialog = page.getByRole('dialog');
-  await expect(splitDialog.getByText('Split provider source into a new title?')).toBeVisible();
+  await expect(splitDialog.getByText('Split shop into a new title?')).toBeVisible();
   await expect(
     splitDialog.getByText('The new title is not added to your library automatically.'),
   ).toBeVisible();
-  await splitDialog.getByRole('button', { name: 'Split source' }).click();
+  await splitDialog.getByRole('button', { name: 'Split shop' }).click();
   await expect(splitDialog).toBeHidden({ timeout: 20_000 });
   await expect(providers.locator('li')).toHaveCount(1);
   await waitForPingQuiet(page);
@@ -123,8 +123,8 @@ async function mergeThenUnmerge(page: Page): Promise<void> {
   await page.reload();
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
   // The reload starts on the Chapters tab by default; reopen Sources to read the mappings.
-  await page.getByRole('tab', { name: 'Sources' }).click();
-  await expect(page.getByRole('region', { name: 'Providers' }).locator('li')).toHaveCount(1);
+  await page.getByRole('tab', { name: 'Shops' }).click();
+  await expect(page.getByRole('region', { name: 'Shops' }).locator('li')).toHaveCount(1);
 
   await page.goto(ONE_TITLE_GRID);
   const titles = page.getByRole('region', { name: 'Library titles' });

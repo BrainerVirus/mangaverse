@@ -17,11 +17,13 @@ const collision = {
 } as const;
 
 it('renders preview issues by their stable code, in English and Spanish', async () => {
-  expect(migrationIssueText(collision, i18n)).toBe(collision.message);
+  expect(migrationIssueText(collision, i18n)).toBe(
+    'Target shop title ID is already linked to a different title.',
+  );
 
   await activateLocale('es');
   expect(migrationIssueText(collision, i18n)).toBe(
-    'El id del manga en el proveedor de destino ya está vinculado a otro título.',
+    'El ID de título de la tienda de destino ya está vinculado a otro título.',
   );
   expect(migrationSeverityLabel('warning', i18n)).toBe('aviso');
   expect(migrationBandLabel('exact', i18n)).toBe('exacta');

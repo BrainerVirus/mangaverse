@@ -288,16 +288,16 @@ function ProviderFilter({
       : [];
   return (
     <section
-      aria-label={t({ id: 'detail.providers.title', message: 'Providers' })}
+      aria-label={t({ id: 'detail.providers.title', message: 'Shops' })}
       className="flex flex-col gap-1.5"
     >
       <span className="type-label text-muted-foreground">
-        {t({ id: 'detail.providers.title', message: 'Providers' })}
+        {t({ id: 'detail.providers.title', message: 'Shops' })}
       </span>
       <ChipGroup
-        label={t({ id: 'detail.providers.title', message: 'Providers' })}
+        label={t({ id: 'detail.providers.title', message: 'Shops' })}
         selection="multiple"
-        all={{ label: t({ id: 'discover.allProviders', message: 'All providers' }) }}
+        all={{ label: t({ id: 'discover.allProviders', message: 'All shops' }) }}
         value={selected}
         onValueChange={(next) => {
           const picked = next.find((value) => value !== selectedProviderId);
@@ -611,7 +611,7 @@ function buildActiveFilterChips(
       key: 'provider',
       label,
       ariaLabel: i18n._(
-        msg({ id: 'search.chip.removeProvider', message: `Remove provider filter ${label}` }),
+        msg({ id: 'search.chip.removeProvider', message: `Remove shop filter ${label}` }),
       ),
       onRemove: () => patch({ providerId: undefined }),
     });
@@ -749,7 +749,7 @@ function FiltersSheet({
           <SheetDescription>
             {t({
               id: 'search.filters.description',
-              message: 'Narrow results across your library and your enabled providers.',
+              message: 'Narrow results across your library and your enabled shops.',
             })}
           </SheetDescription>
         </SheetHeader>
@@ -1073,7 +1073,7 @@ function SettledSearch({
   const emptyAction =
     filters.providerId !== undefined
       ? {
-          label: t({ id: 'search.searchAllSources', message: 'Search all sources' }),
+          label: t({ id: 'search.searchAllSources', message: 'Search all shops' }),
           onClick: () => setFilters({ ...filters, providerId: undefined }),
         }
       : hasActiveFilters(filters)
@@ -1161,7 +1161,7 @@ function statusesFor(
   i18n: I18n,
 ): readonly SearchProviderStatus[] {
   if (providerStatuses !== undefined) return providerStatuses;
-  const label = i18n._(msg({ id: 'library.provider', message: 'Provider' }));
+  const label = i18n._(msg({ id: 'library.provider', message: 'Shop' }));
   if (isError) {
     return [
       {
@@ -1173,7 +1173,7 @@ function statusesFor(
           message: i18n._(
             msg({
               id: 'error.kind.providerUnavailable',
-              message: "The source isn't responding. Try again in a moment.",
+              message: "The shop isn't responding. Try again in a moment.",
             }),
           ),
           details: 'Cause: unknown · Code: provider-unavailable',
@@ -1273,7 +1273,7 @@ function SearchHeading({
         : {
             description: t({
               id: 'search.description',
-              message: 'Search your library and your enabled providers.',
+              message: 'Search your library and your enabled shops.',
             }),
           })}
       countReserve={`888 ${resultCountLabel(888, i18n)}`}
@@ -1625,7 +1625,7 @@ function LocalizedSearchPage({
       : i18n._(
           msg({
             id: 'search.providerSummary',
-            message: `${answeredCount} of ${statusCount} sources answered`,
+            message: `${answeredCount} of ${statusCount} shops answered`,
           }),
         ) +
         (visibleFailed.length > 0
@@ -1735,7 +1735,7 @@ function ProviderPending({ providerSummary }: { readonly providerSummary?: strin
   const { t } = useLingui();
   return (
     <output className="text-sm text-muted-foreground">
-      <span>{t({ id: 'search.searchingProviders', message: 'Searching providers…' })}</span>
+      <span>{t({ id: 'search.searchingProviders', message: 'Searching shops…' })}</span>
       {providerSummary !== undefined ? <span>{` ${providerSummary}`}</span> : null}
     </output>
   );
@@ -1771,11 +1771,11 @@ function ProviderErrorNotice({
   const first = failedStatuses[0];
   const fallbackMessage = t({
     id: 'search.providerFailedFallback',
-    message: 'Provider search failed.',
+    message: 'Shop search failed.',
   });
   const providerErrorTitle = t({
     id: 'search.providerUnavailable',
-    message: 'Provider search unavailable',
+    message: 'Shop search unavailable',
   });
 
   return (
@@ -1953,7 +1953,7 @@ function ProviderUnavailable({
   const details = copyDetailsOf(failedStatuses);
   const fallbackMessage = t({
     id: 'search.providerFailedFallback',
-    message: 'Provider search failed.',
+    message: 'Shop search failed.',
   });
 
   return (
@@ -1962,7 +1962,7 @@ function ProviderUnavailable({
         <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
         <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
           <p className="type-label text-foreground">
-            {t({ id: 'search.providerUnavailable', message: 'Provider search unavailable' })}
+            {t({ id: 'search.providerUnavailable', message: 'Shop search unavailable' })}
           </p>
           <p className="type-meta break-words text-muted-foreground">
             {providerSummary !== undefined ? <span>{`${providerSummary}. `}</span> : null}
@@ -1971,8 +1971,8 @@ function ProviderUnavailable({
               : t({
                   id: 'search.providerUnavailableSummary',
                   message: plural(failedStatuses.length, {
-                    one: 'Local results found no match and # provider failed.',
-                    other: 'Local results found no match and # providers failed.',
+                    one: 'Local results found no match and # shop failed.',
+                    other: 'Local results found no match and # shops failed.',
                   }),
                 })}
           </p>
@@ -2112,7 +2112,7 @@ function QueryEmptyState({
       : narrowed
         ? t({
             id: 'state.empty.noResults.widen',
-            message: 'Check the spelling, or widen the search to every source.',
+            message: 'Check the spelling, or widen the search to every shop.',
           })
         : t({
             id: 'state.empty.noResults.spelling',

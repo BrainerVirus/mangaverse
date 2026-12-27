@@ -102,7 +102,7 @@ test('Given a source DNS failure, When the user explicitly tries Cloudflare and 
     const suggestion = page.getByRole('button', { name: 'Try Cloudflare DNS' });
     await expect(suggestion).toBeVisible();
     await suggestion.click();
-    await expect(page.getByText(/Cloudflare could not resolve the source/)).toBeVisible();
+    await expect(page.getByText(/Cloudflare could not resolve the shop/)).toBeVisible();
 
     await page.goto('app://app/discover');
     await expect(suggestion).toBeVisible();

@@ -120,7 +120,7 @@ function LocalizedMangaCustomCoverDialog({
         <DialogFooter>
           {hasCustomCover ? (
             <Button type="button" variant="ghost" disabled={isSaving} onClick={() => run(onReset)}>
-              {t({ id: 'detail.cover.reset', message: 'Reset to provider cover' })}
+              {t({ id: 'detail.cover.reset', message: 'Reset to shop cover' })}
             </Button>
           ) : null}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

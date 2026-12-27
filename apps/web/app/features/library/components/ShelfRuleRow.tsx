@@ -51,7 +51,7 @@ export function ShelfRuleRow({
     { value: 'category', label: t({ id: 'library.shelves.field.category', message: 'Category' }) },
     { value: 'status', label: t({ id: 'library.shelves.field.status', message: 'Status' }) },
     { value: 'favorite', label: t({ id: 'library.shelves.field.favorite', message: 'Favorite' }) },
-    { value: 'provider', label: t({ id: 'library.shelves.field.provider', message: 'Provider' }) },
+    { value: 'provider', label: t({ id: 'library.shelves.field.provider', message: 'Shop' }) },
     {
       value: 'unreadCount',
       label: t({ id: 'library.shelves.field.unreadCount', message: 'Unread chapters' }),
@@ -284,7 +284,7 @@ function RuleValueControl({
   if (rule.field === 'provider') {
     return providers.length === 0 ? (
       <p className="text-sm text-muted-foreground">
-        {t({ id: 'library.shelves.noProviders', message: 'No providers in your library yet.' })}
+        {t({ id: 'library.shelves.noProviders', message: 'No shops in your library yet.' })}
       </p>
     ) : (
       <ChipGroup

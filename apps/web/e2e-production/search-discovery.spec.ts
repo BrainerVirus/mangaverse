@@ -18,7 +18,7 @@ async function openMangaDexSettings(page: Page): Promise<void> {
   const details = page.getByTestId('source-details');
   await expect(details).toBeVisible({ timeout: 20_000 });
   await details.getByRole('button', { name: 'Settings' }).click();
-  await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Shop details' })).toBeVisible({
     timeout: 20_000,
   });
 }
@@ -42,7 +42,7 @@ const VIEWPORTS = [
  * (bottom sheet) on a phone (W3.5). Either way they are one tap away and labelled the same.
  */
 async function expectProvidersReachable(page: Page, viewportLabel: string): Promise<void> {
-  const allProviders = page.getByRole('button', { name: 'All providers' });
+  const allProviders = page.getByRole('button', { name: 'All shops' });
   const mangaDex = page.getByRole('button', { name: 'MangaDex' });
   if (viewportLabel === '390') {
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
@@ -208,7 +208,7 @@ for (const viewport of VIEWPORTS) {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await searchbox.fill('berserk');
       try {
-        await expect(page.getByText('Provider search unavailable')).toBeVisible({
+        await expect(page.getByText('Shop search unavailable')).toBeVisible({
           timeout: 6_000,
         });
         break;
@@ -218,9 +218,9 @@ for (const viewport of VIEWPORTS) {
     }
 
     // The provider retries on its own (one automatic retry) before settling as failed.
-    await expect(page.getByText('Provider search unavailable')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Shop search unavailable')).toBeVisible({ timeout: 30_000 });
     // The inline state names the cause instead of the raw HTTP response.
-    await expect(page.getByText('The source had a problem.')).toBeVisible();
+    await expect(page.getByText('The shop had a problem.')).toBeVisible();
     await expect(page.locator('body')).not.toContainText('503');
 
     // Clipboard permissions differ per engine (WebKit rejects clipboard-write), so
@@ -250,7 +250,7 @@ for (const viewport of VIEWPORTS) {
     // The route's URL is the empty search after navigating away; ask again so the
     // provider query is in its failed state with Retry on screen.
     await searchbox.fill('berserk');
-    await expect(page.getByText('Provider search unavailable')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Shop search unavailable')).toBeVisible({ timeout: 30_000 });
 
     recovering = true;
     // The failure is attributed and retried per provider, not by reloading the page.
@@ -266,7 +266,7 @@ for (const viewport of VIEWPORTS) {
       timeout: 30_000,
     });
     expect(searchCalls).toBeGreaterThanOrEqual(2);
-    await expect(page.getByText('Provider search unavailable')).toHaveCount(0);
+    await expect(page.getByText('Shop search unavailable')).toHaveCount(0);
 
     // A later successful call clears the badge live, on the same session's other surface.
     await openMangaDexSettings(page);
@@ -395,7 +395,7 @@ test('Given a selected provider and a tag draft, When both are edited, Then the 
   await mangadex.click();
   await expect(mangadex).toHaveAttribute('aria-pressed', 'true');
 
-  const allProviders = page.getByRole('button', { name: 'All providers' });
+  const allProviders = page.getByRole('button', { name: 'All shops' });
   await allProviders.click();
   await expect(allProviders).toHaveAttribute('aria-pressed', 'true');
   await expect(mangadex).toHaveAttribute('aria-pressed', 'false');

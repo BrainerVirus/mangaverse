@@ -99,17 +99,17 @@ msgid "account.changeKey.action"
 msgstr "Ubah kunci enkripsi…"
 
 #. js-lingui-explicit-id
-#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/AccountEncryptionSection.tsx
 msgid "account.changeKey.body"
 msgstr "Gunakan ini jika Anda kehilangan perangkat yang masih menyimpan kunci Anda. Pustaka Anda akan dienkripsi ulang dengan kunci baru, salinan server lama akan segera dihapus, dan perangkat lain harus membuka data Anda lagi."
 
 #. js-lingui-explicit-id
-#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/AccountEncryptionSection.tsx
 msgid "account.changeKey.changing"
 msgstr "Mengubah kunci…"
 
 #. js-lingui-explicit-id
-#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/AccountEncryptionSection.tsx
 msgid "account.changeKey.confirm"
 msgstr "Ubah kunci enkripsi"
 
@@ -119,7 +119,7 @@ msgid "account.changeKey.newCodeTitle"
 msgstr "Simpan kode pemulihan baru Anda"
 
 #. js-lingui-explicit-id
-#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/AccountEncryptionSection.tsx
 msgid "account.changeKey.title"
 msgstr "Ubah kunci enkripsi?"
 
@@ -528,7 +528,7 @@ msgstr "Nonaktifkan ringkasan"
 #. js-lingui-explicit-id
 #: app/routes/advanced.lazy.tsx
 msgid "advanced.description"
-msgstr "Alat untuk menyesuaikan tema, memecahkan masalah, dan memindahkan judul antar penyedia."
+msgstr "Alat untuk menyesuaikan tema, pemecahan masalah, dan memindahkan judul antar toko."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -563,7 +563,7 @@ msgstr "Hapus pratinjau"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.confirm.description"
-msgstr "Tindakan ini akan mengganti perpustakaan, kategori, dan tautan kategori, progres bab, riwayat baca, riwayat migrasi, catatan penyedia terpasang, serta pengaturan yang tercakup dalam cadangan saat ini. Cadangan lama yang tidak memuat bagian yang lebih baru tetap mempertahankan catatan lokalnya. Tindakan ini tidak dapat dibatalkan secara otomatis."
+msgstr "Ini akan menggantikan pustaka Anda saat ini, kategori dan tautan kategori, progres bab, riwayat bacaan, riwayat migrasi, catatan toko terpasang, serta pengaturan yang tercakup dalam cadangan. Cadangan lama tanpa bagian baru tetap mempertahankan catatan lokalnya. Tindakan ini tidak dapat dibatalkan secara otomatis."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -638,7 +638,7 @@ msgstr "Tampilan tersimpan"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.description"
-msgstr "Ekspor perpustakaan, kategori, progres baca, penyedia, dan pengaturan ke file lokal. Impor cadangan untuk mengganti data lokal saat ini."
+msgstr "Ekspor pustaka, kategori, progres bacaan, toko, dan pengaturan Anda ke berkas lokal. Impor cadangan untuk mengganti data lokal saat ini."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -678,7 +678,7 @@ msgstr "Membuat cadangan…"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.export.description"
-msgstr "Unduh snapshot JSON berisi entri perpustakaan, kategori, progres bab, riwayat baca, riwayat migrasi, identitas manga, penyedia terpasang, dan pengaturan."
+msgstr "Unduh salinan JSON berisi entri pustaka, kategori, progres bab, riwayat bacaan, riwayat migrasi, identitas manga, toko terpasang, dan pengaturan."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -728,7 +728,7 @@ msgstr "Kategori dan tautan"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.included.providers"
-msgstr "Penyedia dan pengaturan"
+msgstr "Toko dan pengaturan"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -1044,7 +1044,7 @@ msgstr "{0, plural, one {# catatan} other {# catatan}}"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.providers"
-msgstr "Penyedia"
+msgstr "Toko"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -1292,7 +1292,7 @@ msgstr "Belum ada bab yang dibaca."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.emptySource"
-msgstr "Belum ada bab dari sumber ini."
+msgstr "Belum ada bab dari toko ini."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1346,12 +1346,12 @@ msgstr "Hanya untuk judul ini. Pengaturan umum Anda tidak berubah."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.language.empty"
-msgstr "Sumber ini tidak punya bab dalam bahasa ini. Pilih bahasa lain di atas."
+msgstr "Toko ini tidak memiliki bab dalam bahasa ini. Pilih bahasa lain di atas."
 
 #. js-lingui-explicit-id
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.fromSource"
-msgstr "Muat dari sumber"
+msgstr "Muat dari toko"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
@@ -1414,19 +1414,19 @@ msgstr "Tindakan lainnya untuk bab {0}"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.changeLanguages"
-msgstr "Ubah bahasa konten di pengaturan aplikasi atau pengaturan sumber ini untuk melihat bab."
+msgstr "Ubah bahasa konten di pengaturan aplikasi atau pengaturan toko ini untuk melihat bab."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.noDeclaredLanguages"
-msgstr "Sumber ini tidak menyatakan bahasa konten apa pun."
+msgstr "Toko ini tidak mencantumkan bahasa konten."
 
 #. Content language codes offered by the source.
 #. js-lingui-explicit-id
 #. placeholder {0}: choices.join(', ')
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.sourceOffers"
-msgstr "Sumber ini menyediakan: {0}."
+msgstr "Toko ini menyediakan: {0}."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1888,7 +1888,7 @@ msgstr "Tidak ada hasil yang cocok dengan filter bahasa"
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.installWarn"
-msgstr "Sumber ini tetap dapat dipasang. Ubah bahasa konten aplikasi atau atur penggantian penyedia untuk menggunakannya."
+msgstr "Anda tetap dapat memasang toko ini. Ubah bahasa konten aplikasi atau atur pengecualian toko untuk menggunakannya."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.label
@@ -1899,22 +1899,22 @@ msgstr "{0} menyediakan: {languages}."
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.offers"
-msgstr "Sumber ini menyediakan: {languages}."
+msgstr "Toko ini menyediakan: {languages}."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.onboardingWarn"
-msgstr "Penyiapan dapat dilanjutkan. Ubah bahasa konten nanti atau atur penggantian penyedia."
+msgstr "Anda dapat melanjutkan penyiapan. Ubah bahasa konten nanti atau atur pengecualian per toko."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.providerSave"
-msgstr "Pengaturan lain tetap dapat disimpan. Permintaan untuk sumber ini dilewati hingga salah satu bahasanya dipilih."
+msgstr "Pengaturan lainnya tetap dapat disimpan. Permintaan untuk toko ini dilewati sampai salah satu bahasanya dipilih."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.searchSelection"
-msgstr "Pencarian ini melewati sumber yang bahasa deklarasinya tidak cocok dengan bahasa konten. Ubah bahasa konten di pengaturan agar mencakup salah satu bahasa sumber tersebut."
+msgstr "Pencarian ini melewati toko yang bahasa kontennya tidak cocok dengan bahasa konten Anda. Ubah bahasa konten di pengaturan untuk menyertakan salah satu bahasanya."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
@@ -1991,7 +1991,7 @@ msgstr "URL gambar sampul harus diawali http:// atau https://."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 msgid "detail.cover.reset"
-msgstr "Atur ulang ke sampul penyedia"
+msgstr "Kembalikan ke sampul toko"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaCustomCoverDialog.tsx
@@ -2114,7 +2114,7 @@ msgstr "Judul lain"
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
-msgstr "Sumber"
+msgstr "Toko"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2185,7 +2185,7 @@ msgstr "Migrasikan"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.providerSettings"
-msgstr "Pengaturan penyedia"
+msgstr "Pengaturan toko"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2236,12 +2236,12 @@ msgstr "Sampul atau metadata kustom"
 #. placeholder {1}: mappingLabel(preview.resultPreferredMappingId)
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.defaultAndChapterSource"
-msgstr "Sumber bawaan: {0} · Sumber bab: {1}"
+msgstr "Toko default: {0} · Toko bab: {1}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.description"
-msgstr "Tinjau kedua judul sebelum menggabungkan. Judul yang dipertahankan menerima setiap sumber penyedia, bab, baris progres baca, dan detail perpustakaan. Tidak ada yang berubah sampai dikonfirmasi."
+msgstr "Tinjau kedua judul sebelum menggabungkan. Judul yang dipertahankan menerima setiap tautan toko, bab, progres bacaan, dan detail pustaka. Tidak ada yang berubah sampai Anda mengonfirmasi."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: preview.duplicateChapterCount
@@ -2258,7 +2258,7 @@ msgstr "Duplikat dihapus"
 #. placeholder {0}: preview.duplicateMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.duplicateSources"
-msgstr "{0, plural, one {# sumber duplikat} other {# sumber duplikat}}"
+msgstr "{0, plural, one {# toko duplikat} other {# toko duplikat}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2308,7 +2308,7 @@ msgstr "Masuk ke"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.noDuplicates"
-msgstr "Sumber penyedia dan bab digabungkan tanpa duplikat."
+msgstr "Toko dan bab digabungkan tanpa duplikat."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2328,7 +2328,7 @@ msgstr "Tidak dapat membuat pratinjau penggabungan."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.providerSources"
-msgstr "Sumber penyedia"
+msgstr "Toko"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: side.readChapterCount
@@ -2345,7 +2345,7 @@ msgstr "Posisi tersimpan"
 #. placeholder {0}: side.mappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.sourceCount"
-msgstr "{0, plural, one {# sumber} other {# sumber}}"
+msgstr "{0, plural, one {# toko} other {# toko}}"
 
 #. Provider source identifier shown after the label.
 #. Provider source identifier shown after the label.
@@ -2379,7 +2379,7 @@ msgstr "Peringatan penggabungan"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.migrationUnavailable"
-msgstr "Judul ini tidak memiliki pemetaan penyedia untuk dimigrasikan."
+msgstr "Judul ini tidak memiliki tautan toko untuk dimigrasi."
 
 #. More actions button accessible name; title follows.
 #. js-lingui-explicit-id
@@ -2395,13 +2395,13 @@ msgstr "Belum dimulai"
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.providerRequestFailed"
-msgstr "Permintaan penyedia gagal."
+msgstr "Permintaan ke toko gagal."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 #: app/features/library/components/MangaProviderSwitcher.tsx
 msgid "detail.providers.chapterSource"
-msgstr "Sumber bab"
+msgstr "Toko bab"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2412,7 +2412,7 @@ msgstr "Bawaan"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
 msgid "detail.providers.empty"
-msgstr "Tidak ada sumber penyedia yang terlampir pada judul ini."
+msgstr "Tidak ada toko yang terhubung ke judul ini."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
@@ -2433,7 +2433,7 @@ msgstr "Pisahkan judul"
 #: app/features/library/components/MangaProviderSwitcher.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "detail.providers.title"
-msgstr "Penyedia"
+msgstr "Toko"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
@@ -2486,7 +2486,7 @@ msgstr "Rekomendasi"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
 msgid "detail.related.recommendationsEmpty"
-msgstr "Tidak ada rekomendasi dari penyedia ini."
+msgstr "Tidak ada rekomendasi dari toko ini."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
@@ -2501,7 +2501,7 @@ msgstr "Judul terkait"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
 msgid "detail.related.relatedTitlesEmpty"
-msgstr "Tidak ada judul terkait dari penyedia ini."
+msgstr "Tidak ada judul terkait dari toko ini."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
@@ -2534,12 +2534,12 @@ msgstr "Bagikan {title}"
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.sourceLoadError"
-msgstr "Judul ini tidak dapat dimuat dari sumbernya. Coba lagi."
+msgstr "Judul ini tidak dapat dimuat dari tokonya. Coba lagi."
 
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.sourceUpdateError"
-msgstr "Tidak dapat memperbarui sumber."
+msgstr "Tidak dapat memperbarui toko."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2591,7 +2591,7 @@ msgstr "Terkait"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.tab.sources"
-msgstr "Sumber"
+msgstr "Toko"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2618,22 +2618,22 @@ msgstr "{chapterCount} dan {readStateCount} dipindahkan."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.confirm"
-msgstr "Pisahkan sumber"
+msgstr "Pisahkan toko"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.description"
-msgstr "Sumber yang dipilih, bab-babnya, dan progres bacanya dipindahkan ke judul lokal baru. Judul asli mempertahankan entri perpustakaan dan hal lainnya."
+msgstr "Toko yang dipilih, bab-babnya, dan progres bacaannya dipindahkan ke judul lokal baru. Judul asli mempertahankan entri pustakanya dan semua data lainnya."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.error"
-msgstr "Tidak dapat memisahkan sumber penyedia."
+msgstr "Tidak dapat memisahkan toko."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/use-unmerge-request.ts
 msgid "detail.unmerge.missing"
-msgstr "Sumber penyedia itu sudah tidak ada."
+msgstr "Tautan toko tersebut sudah tidak ada."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2655,7 +2655,7 @@ msgstr "{0, plural, one {# status baca} other {# status baca}}"
 #. placeholder {0}: preview.remainingMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.remainingSources"
-msgstr "{0, plural, one {# sumber tetap di judul ini.} other {# sumber tetap di judul ini.}}"
+msgstr "{0, plural, one {# toko tetap pada judul ini.} other {# toko tetap pada judul ini.}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2665,7 +2665,7 @@ msgstr "Memisahkan…"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.title"
-msgstr "Pisahkan sumber penyedia menjadi judul baru?"
+msgstr "Pisahkan toko menjadi judul baru?"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/use-unmerge-request.ts
@@ -3226,12 +3226,12 @@ msgstr "Tambah ke perpustakaan"
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.allProviders"
-msgstr "Semua penyedia"
+msgstr "Semua toko"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.allSectionsFailed"
-msgstr "Setiap bagian dari penyedia ini gagal dimuat. Coba lagi."
+msgstr "Semua bagian dari toko ini gagal dimuat. Coba lagi."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -3259,7 +3259,7 @@ msgstr "Gagal menyalin"
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.description"
-msgstr "Jelajahi tren, populer, terbaru, dan lainnya dari penyedia yang diaktifkan."
+msgstr "Jelajahi yang sedang tren, populer, terbaru, dan lainnya dari toko yang Anda aktifkan."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -3336,12 +3336,12 @@ msgstr "Saat ini"
 #. placeholder {0}: option.label
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.homeSource.isHome"
-msgstr "{0} adalah sumber utama Anda"
+msgstr "{0} adalah toko utama Anda"
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
 msgid "discover.homeSource.promptDescription"
-msgstr "Pilih sumber yang dibuka Jelajah terlebih dahulu. Anda dapat mengubahnya kapan saja dari tombol sumber di Jelajah."
+msgstr "Pilih toko mana yang dibuka Jelajah terlebih dahulu. Anda dapat mengubahnya kapan saja dari tombol toko di Jelajah."
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
@@ -3353,7 +3353,7 @@ msgstr "Mana sumber utamanya?"
 #. placeholder {0}: option.label
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.homeSource.setHome"
-msgstr "Jadikan {0} sumber utama"
+msgstr "Jadikan {0} toko utama"
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
@@ -3417,7 +3417,7 @@ msgstr "{summary} · Jaringan: {networkCause}"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.noSource"
-msgstr "Tidak ada sumber yang cocok"
+msgstr "Tidak ada toko yang cocok"
 
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
@@ -3480,7 +3480,7 @@ msgstr "Coba muat judul lainnya lagi"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.searchSource"
-msgstr "Cari sumber…"
+msgstr "Cari toko…"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverShapedSections.tsx
@@ -3551,7 +3551,7 @@ msgstr "Lihat semua"
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.sessionExpired.body"
-msgstr "Masuk lagi untuk terus menjelajahi judul penyedia."
+msgstr "Masuk lagi untuk terus menjelajahi judul dari toko."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
@@ -3577,17 +3577,17 @@ msgstr "Tampilkan judul {number} dari {total}"
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.body"
-msgstr "Judul penyedia memerlukan akun. Perpustakaan tetap di perangkat ini."
+msgstr "Judul dari toko memerlukan akun. Pustaka Anda tetap tersimpan di perangkat ini."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.region"
-msgstr "Masuk ke penyedia"
+msgstr "Masuk toko"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.title"
-msgstr "Masuk untuk menjelajahi penyedia"
+msgstr "Masuk untuk menjelajahi toko"
 
 #. Names the floating button that switches the source Discover shows.
 #. Names the floating button that switches the source Discover shows.
@@ -3595,7 +3595,7 @@ msgstr "Masuk untuk menjelajahi penyedia"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.source"
-msgstr "Sumber"
+msgstr "Toko"
 
 #. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
@@ -3683,7 +3683,7 @@ msgstr "DNS berubah selama pengujian. Pengaturan saat ini dipertahankan."
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.checking"
-msgstr "Memeriksa hostname sumber dengan Cloudflare…"
+msgstr "Memeriksa nama host toko dengan Cloudflare…"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
@@ -3698,7 +3698,7 @@ msgstr "Cloudflare akan menerima pencarian ini. Jika berhasil, aplikasi akan men
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.saved"
-msgstr "Hostname sumber berhasil di-resolve dengan Cloudflare. DNS Cloudflare disimpan."
+msgstr "Nama host toko berhasil diatasi dengan Cloudflare. Cloudflare DNS disimpan."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
@@ -3708,7 +3708,7 @@ msgstr "Coba DNS Cloudflare"
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.unresolved"
-msgstr "Cloudflare tidak dapat me-resolve sumber. Pengaturan DNS sebelumnya dipertahankan."
+msgstr "Cloudflare tidak dapat mengatasi toko tersebut. Pengaturan DNS sebelumnya dipertahankan."
 
 #. js-lingui-explicit-id
 #: app/features/downloads/download-engine.ts
@@ -3724,7 +3724,7 @@ msgstr "Kelola penyimpanan"
 #. js-lingui-explicit-id
 #: app/features/downloads/download-engine.ts
 msgid "downloads.noProvider"
-msgstr "Bab ini tidak memiliki penyedia untuk diunduh."
+msgstr "Bab ini tidak memiliki toko untuk diunduh."
 
 #. js-lingui-explicit-id
 #: app/components/DownloadSelectionNotice.tsx
@@ -3780,12 +3780,12 @@ msgstr "Posisi di bab sudah terbaru."
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.badges.providerUnavailable"
-msgstr "Penyedia tidak tersedia"
+msgstr "Toko tidak tersedia"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.badges.providerUnavailableDescription"
-msgstr "Coba lagi saat sumber dapat dijangkau."
+msgstr "Coba lagi saat toko dapat dijangkau."
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
@@ -4177,12 +4177,12 @@ msgstr "Buka perpustakaan"
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.blocked"
-msgstr "Jaringan ini memblokir sumber."
+msgstr "Jaringan ini memblokir toko tersebut."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.dns"
-msgstr "Tidak dapat menjangkau sumber. Jaringan atau DNS mungkin memblokirnya."
+msgstr "Tidak dapat menjangkau toko. Jaringan atau DNS Anda mungkin memblokirnya."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -4192,12 +4192,12 @@ msgstr "Koneksi ditolak atau terputus."
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.server"
-msgstr "Sumber mengalami masalah."
+msgstr "Toko mengalami masalah."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.timeout"
-msgstr "Sumber terlalu lama merespons."
+msgstr "Toko terlalu lama merespons."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -4228,12 +4228,12 @@ msgstr "Perpustakaan lokal dimulai ulang, jadi perubahan ini mungkin sudah atau 
 #: app/features/search/components/SearchPage.tsx
 #: app/lib/failure-copy.ts
 msgid "error.kind.providerUnavailable"
-msgstr "Sumber tidak merespons. Coba lagi sebentar lagi."
+msgstr "Toko tidak merespons. Coba lagi sebentar lagi."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.kind.rateLimited"
-msgstr "Sumber membatasi permintaan. Tunggu sebentar lalu coba lagi."
+msgstr "Toko membatasi permintaan. Tunggu sebentar lalu coba lagi."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -4267,7 +4267,7 @@ msgstr "offline"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.rateLimited"
-msgstr "sumber membatasi laju permintaan"
+msgstr "toko membatasi permintaan"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4279,13 +4279,13 @@ msgstr "koneksi ditolak"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.server"
-msgstr "sumber mengembalikan kesalahan"
+msgstr "toko mengembalikan kesalahan"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.timeout"
-msgstr "sumber kehabisan waktu"
+msgstr "waktu tunggu toko habis"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4297,7 +4297,7 @@ msgstr "koneksi aman gagal"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.unknown"
-msgstr "sumber tidak merespons"
+msgstr "toko tidak merespons"
 
 #. Gateway per-account allowance; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -4325,7 +4325,7 @@ msgstr "Gateway bersama sedang mencapai batasnya. Tunggu sebentar lalu coba lagi
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.rateLimit.source"
-msgstr "Sumber membatasi permintaan. Coba lagi dalam {seconds} dtk."
+msgstr "Toko membatasi permintaan. Coba lagi dalam {seconds} dtk."
 
 #. Upstream MangaDex rate limit/park; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -5066,32 +5066,32 @@ msgstr "Pembaruan berubah atau belum ditinjau. Periksa pembaruan lagi."
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityDescription"
-msgstr "Operasi penyedia, kegagalan, dan pemeriksaan kesehatan yang disimpan di perangkat ini."
+msgstr "Operasi, kegagalan, dan pemeriksaan kondisi toko yang tersimpan di perangkat ini."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.all"
-msgstr "Tidak ada aktivitas yang tercatat untuk penyedia ini."
+msgstr "Belum ada aktivitas tercatat untuk toko ini."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.error"
-msgstr "Tidak ada kesalahan yang tercatat untuk penyedia ini."
+msgstr "Tidak ada kesalahan tercatat untuk toko ini."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.info"
-msgstr "Tidak ada info yang tercatat untuk penyedia ini."
+msgstr "Tidak ada info tercatat untuk toko ini."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.warn"
-msgstr "Tidak ada peringatan yang tercatat untuk penyedia ini."
+msgstr "Tidak ada peringatan tercatat untuk toko ini."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEntries"
-msgstr "Entri aktivitas penyedia"
+msgstr "Entri aktivitas toko"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5106,17 +5106,17 @@ msgstr "Aktivitas terbaru"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesCount"
-msgstr "{count, plural, one {# judul perpustakaan memakai penyedia ini} other {# judul perpustakaan memakai penyedia ini}}"
+msgstr "{count, plural, one {# judul pustaka menggunakan toko ini} other {# judul pustaka menggunakan toko ini}}"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesDescription"
-msgstr "Judul perpustakaan yang memakai penyedia ini. Pilih sumber lain untuk memindahkan satu judul ke penyedia lain."
+msgstr "Judul pustaka yang menggunakan toko ini. Pilih toko lain untuk memindahkannya."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesEmpty"
-msgstr "Tidak ada judul perpustakaan yang memakai penyedia ini."
+msgstr "Tidak ada judul pustaka yang menggunakan toko ini."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5152,7 +5152,7 @@ msgstr "Kembali ke toko"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.capabilitiesDescription"
-msgstr "Fitur yang diekspos oleh penyedia ini."
+msgstr "Fitur yang ditawarkan oleh toko ini."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5252,7 +5252,7 @@ msgstr "Peringatan"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.healthCheckDescription"
-msgstr "Menjalankan pemeriksaan statis pada instalasi, pengikatan runtime, dan kemampuan yang dinyatakan. Pemeriksaan jaringan opsional menjalankan pencarian penyedia sekali dan nonaktif secara bawaan."
+msgstr "Menjalankan pemeriksaan statis pada pemasangan, pengikatan runtime, dan kemampuan yang dideklarasikan. Pemeriksaan jaringan opsional menjalankan pencarian toko sekali dan nonaktif secara default."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5272,7 +5272,7 @@ msgstr "Pemeriksaan kesehatan"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.includeNetworkCheck"
-msgstr "Sertakan pemeriksaan jaringan (menjalankan pencarian penyedia)"
+msgstr "Sertakan pemeriksaan jaringan (jalankan pencarian toko)"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5287,12 +5287,12 @@ msgstr "Pemeriksaan terakhir: {formattedDate}"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.loadErrorMessage"
-msgstr "Detail penyedia gagal dimuat. Coba lagi sebentar lagi."
+msgstr "Detail toko gagal dimuat. Coba lagi sebentar lagi."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.loadErrorTitle"
-msgstr "Tidak dapat memuat penyedia"
+msgstr "Tidak dapat memuat toko"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5322,7 +5322,7 @@ msgstr "Belum ada pemeriksaan kesehatan yang dijalankan."
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.noManifestUrl"
-msgstr "Tidak ada URL manifes yang tercatat untuk penyedia ini, sehingga pembaruan tidak dapat diperiksa."
+msgstr "Tidak ada sumber pembaruan yang tercatat untuk toko ini, sehingga pembaruan tidak dapat diperiksa."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5347,17 +5347,17 @@ msgstr "Ikhtisar"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.permissionsDescription"
-msgstr "Akses jaringan dan penyimpanan yang diminta oleh penyedia."
+msgstr "Akses jaringan dan penyimpanan yang diminta oleh toko ini."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.providerDetails"
-msgstr "Detail penyedia"
+msgstr "Detail toko"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.providerWarningsTitle"
-msgstr "Peringatan penyedia"
+msgstr "Peringatan toko"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5397,12 +5397,12 @@ msgstr "Copot pemasangan"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallBody"
-msgstr "Ini menghapus catatan penyedia dan pengaturan tersimpannya dari perangkat ini. Perpustakaan, entri manga, dan progres baca tetap ada. Penyedia dapat dipasang lagi dari URL manifesnya."
+msgstr "Ini menghapus toko beserta pengaturannya yang tersimpan dari perangkat ini. Pustaka, entri manga, dan progres bacaan Anda tetap ada. Anda dapat memasang toko ini lagi dari toko."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallBuiltInBody"
-msgstr "Ini menghapus catatan penyedia dan pengaturan tersimpannya dari perangkat ini. Perpustakaan, entri manga, dan progres baca tetap ada. Karena penyedia ini bawaan, ia tidak akan dipasang lagi setelah restart atau pembaruan aplikasi, dan pemulihan cadangan tidak mengembalikannya. Hanya menghapus data lokal aplikasi yang mengembalikannya."
+msgstr "Ini menghapus toko beserta pengaturannya yang tersimpan dari perangkat ini. Pustaka, entri manga, dan progres bacaan Anda tetap ada. Karena toko ini bawaan, toko tidak akan terpasang ulang setelah memulai ulang atau memperbarui aplikasi, dan pemulihan cadangan tidak mengembalikannya. Hanya menghapus data lokal aplikasi yang memulihkannya."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5412,7 +5412,7 @@ msgstr "Mencopot pemasangan…"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallProvider"
-msgstr "Copot pemasangan penyedia"
+msgstr "Copot pemasangan toko"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5482,7 +5482,7 @@ msgstr "Pemeriksaan pembaruan gagal"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateConfirmBody"
-msgstr "Manifes penyedia diganti dengan manifes remote yang telah divalidasi. Status aktif dan pengaturan tersimpan tetap seperti semula."
+msgstr "Toko diperbarui ke versi tervalidasi. Status aktif dan pengaturan tersimpan tetap sama."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5492,7 +5492,7 @@ msgstr "Perbarui {providerName} ke v{version}?"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateProvider"
-msgstr "Perbarui penyedia"
+msgstr "Perbarui toko"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5555,7 +5555,7 @@ msgstr "Tidak dapat memuat dokumen."
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.error.removeProvider"
-msgstr "Tidak dapat menghapus penyedia."
+msgstr "Tidak dapat menghapus toko."
 
 #. js-lingui-explicit-id
 #: app/routes/extensions.lazy.tsx
@@ -5570,7 +5570,7 @@ msgstr "Tidak dapat meninjau resep."
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.error.saveSettings"
-msgstr "Tidak dapat menyimpan pengaturan penyedia."
+msgstr "Tidak dapat menyimpan pengaturan toko."
 
 #. js-lingui-explicit-id
 #: app/lib/use-manual-publisher-key.ts
@@ -5581,7 +5581,7 @@ msgstr "Tidak dapat memercayai kunci penerbit."
 #: app/routes/extensions.$providerId.lazy.tsx
 #: app/routes/extensions.lazy.tsx
 msgid "extensions.error.updateProvider"
-msgstr "Tidak dapat memperbarui penyedia."
+msgstr "Tidak dapat memperbarui toko."
 
 #. js-lingui-explicit-id
 #: app/lib/use-manual-publisher-key.ts
@@ -6203,12 +6203,12 @@ msgstr "Tidak ada bahasa yang dinyatakan"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.providerCount.one"
-msgstr "1 penyedia terpasang"
+msgstr "1 toko terpasang"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.providerCount.other"
-msgstr "{count} penyedia terpasang"
+msgstr "{count} toko terpasang"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6713,7 +6713,7 @@ msgstr "Izinkan konten dewasa"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.allowMatureContentDescription"
-msgstr "Meminta rating dewasa dari penyedia saat aplikasi juga mengizinkan konten eksplisit."
+msgstr "Minta peringkat dewasa dari toko saat aplikasi juga mengizinkan konten eksplisit."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6723,12 +6723,12 @@ msgstr "Autentikasi"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.authenticationPlaceholder"
-msgstr "Masuk ke penyedia tidak tersedia di build ini. Placeholder ini disimpan untuk saat tersedia."
+msgstr "Masuk toko belum tersedia di versi ini. Placeholder ini disimpan untuk saat fitur tersedia."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.authenticationSession"
-msgstr "Penyedia melaporkan sesi aktif di perangkat ini."
+msgstr "Toko ini melaporkan sesi aktif di perangkat ini."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6738,7 +6738,7 @@ msgstr "Bahasa konten"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.contentLanguagesDescription"
-msgstr "Warisi mengikuti pengaturan aplikasi. Daftar hanya meminta terjemahan tersebut; semua menerima setiap terjemahan yang diterbitkan penyedia."
+msgstr "Ikuti aplikasi mengikuti pengaturan aplikasi. Daftar hanya meminta terjemahan tersebut; semua menerima setiap terjemahan yang diterbitkan toko."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6763,7 +6763,7 @@ msgstr "Tag yang dikecualikan"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.excludedTagsDescription"
-msgstr "Pengenal tag yang dipisahkan koma untuk disembunyikan dari hasil penyedia ini."
+msgstr "Pengenal tag dipisahkan koma untuk disembunyikan dari hasil toko ini."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6778,7 +6778,7 @@ msgstr "Tag yang disertakan"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.includedTagsDescription"
-msgstr "Pengenal tag yang dipahami penyedia, dipisahkan koma. Kosong mencakup semua tag."
+msgstr "Pengenal tag dipisahkan koma yang dipahami toko. Kosong berarti semua tag disertakan."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6793,12 +6793,12 @@ msgstr "Pengaturan tidak tersimpan"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.providerDefault"
-msgstr "Bawaan penyedia"
+msgstr "Default toko"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.providerOptions"
-msgstr "Opsi penyedia"
+msgstr "Opsi toko"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6808,12 +6808,12 @@ msgstr "Penggantian batas laju (permintaan per menit)"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.rateLimitDescription"
-msgstr "Permintaan yang diizinkan per menit. Kosong menggunakan bawaan penyedia."
+msgstr "Permintaan yang diizinkan per menit. Kosong menggunakan default toko."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.rateLimitDescriptionWithDefault"
-msgstr "Permintaan yang diizinkan per menit. Kosong menggunakan bawaan penyedia sebesar {requestsPerMinute}."
+msgstr "Permintaan yang diizinkan per menit. Kosong menggunakan default toko sebesar {requestsPerMinute}."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6838,7 +6838,7 @@ msgstr "Sugestif"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.ratingsDescription"
-msgstr "Biarkan semua rating mati untuk menggunakan bawaan penyedia. Menonaktifkan NSFW di pengaturan aplikasi tetap membatasi hasil ke aman dan sugestif."
+msgstr "Biarkan semua peringkat nonaktif untuk menggunakan default toko. Menonaktifkan NSFW di pengaturan aplikasi tetap membatasi hasil pada aman dan sugestif."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6848,7 +6848,7 @@ msgstr "Wilayah / locale"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.regionLocaleDescription"
-msgstr "Wilayah pilihan untuk katalog penyedia ini."
+msgstr "Wilayah pilihan untuk katalog toko ini."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6868,12 +6868,12 @@ msgstr "Simpan pengaturan"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.sectionDescription"
-msgstr "Hanya pengaturan yang dinyatakan penyedia ini yang ditampilkan; nilai tersimpan berlaku untuk permintaan penyedia berikutnya."
+msgstr "Hanya pengaturan yang dideklarasikan toko ini yang ditampilkan; nilai tersimpan berlaku pada permintaan toko berikutnya."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.sectionTitle"
-msgstr "Pengaturan penyedia"
+msgstr "Pengaturan toko"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6883,7 +6883,7 @@ msgstr "Bahasa yang dipilih"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.selectedLanguagesDescription"
-msgstr "Kode bahasa yang dipisahkan koma untuk bab dan terjemahan penyedia ini."
+msgstr "Kode bahasa dipisahkan koma untuk bab dan terjemahan toko ini."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6943,7 +6943,7 @@ msgstr "Dinonaktifkan"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.disableProvider"
-msgstr "Nonaktifkan penyedia"
+msgstr "Nonaktifkan toko"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6953,7 +6953,7 @@ msgstr "Diaktifkan"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.enableProvider"
-msgstr "Aktifkan penyedia"
+msgstr "Aktifkan toko"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6978,7 +6978,7 @@ msgstr "Tidak diketahui"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.installedProviders"
-msgstr "Penyedia terpasang"
+msgstr "Toko terpasang"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7078,12 +7078,12 @@ msgstr "Lihat sumber"
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.trust.declineFailed"
-msgstr "Tidak dapat menyimpan pilihan untuk penyedia ini."
+msgstr "Tidak dapat menyimpan pilihan Anda untuk toko ini."
 
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.trust.holdFailed"
-msgstr "Tidak dapat menahan penyedia ini."
+msgstr "Tidak dapat menangguhkan toko ini."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7108,27 +7108,27 @@ msgstr "Dicabut"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldBody.keep"
-msgstr "Penyedia ditahan, sehingga panggilan penyedia baru ditolak hingga dipertahankan. Memercayai kunci penerbitnya nanti tidak mengangkat penahanan. Bab yang sudah tersimpan di perangkat ini tetap dapat dibaca."
+msgstr "Anda menangguhkannya, sehingga permintaan toko baru ditolak sampai Anda mempertahankannya. Mempercayai kunci penerbitnya nanti tidak mengangkat penangguhan. Bab yang sudah tersimpan di perangkat ini tetap dapat dibaca."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldBody.reinstall"
-msgstr "Penyedia ditahan, sehingga panggilan penyedia baru ditolak hingga dipertahankan atau dipasang ulang dari sumber bertanda tangan. Memercayai kunci penerbitnya nanti tidak mengangkat penahanan. Bab yang sudah tersimpan di perangkat ini tetap dapat dibaca."
+msgstr "Anda menangguhkannya, sehingga permintaan toko baru ditolak sampai Anda mempertahankannya atau memasang ulang dari sumber bertanda tangan. Mempercayai kunci penerbitnya nanti tidak mengangkat penangguhan. Bab yang sudah tersimpan di perangkat ini tetap dapat dibaca."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldTitle"
-msgstr "Penyedia ditahan"
+msgstr "Toko ditangguhkan"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.holdDialogBody.keep"
-msgstr "Penyedia tetap terpasang dan bab tersimpannya tetap dapat dibaca, tetapi tidak melakukan panggilan penyedia baru hingga dipertahankan. Menyalakannya lagi tidak mengangkat penahanan."
+msgstr "Toko tetap terpasang dan bab yang tersimpan tetap dapat dibaca, tetapi tidak membuat permintaan baru sampai Anda mempertahankannya. Mengaktifkannya lagi tidak mengangkat penangguhan."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.holdDialogBody.reinstall"
-msgstr "Penyedia tetap terpasang dan bab tersimpannya tetap dapat dibaca, tetapi tidak melakukan panggilan penyedia baru hingga dipertahankan atau dipasang ulang dari sumber terverifikasi. Menyalakannya lagi tidak mengangkat penahanan."
+msgstr "Toko tetap terpasang dan bab yang tersimpan tetap dapat dibaca, tetapi tidak membuat permintaan baru sampai Anda mempertahankannya atau memasang ulang dari sumber terverifikasi. Mengaktifkannya lagi tidak mengangkat penangguhan."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7158,12 +7158,12 @@ msgstr "Dipertahankan sebagai belum terverifikasi"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.pausedBody"
-msgstr "MangaVerse menjeda sumber ini, jadi untuk sementara tidak ada permintaan baru. Bab yang sudah tersimpan di perangkat ini tetap bisa dibaca."
+msgstr "MangaVerse menjeda toko ini, sehingga tidak membuat permintaan baru untuk saat ini. Bab yang sudah tersimpan di perangkat ini tetap dapat dibaca."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.pausedTitle"
-msgstr "Sumber dijeda"
+msgstr "Toko dijeda"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7183,22 +7183,22 @@ msgstr "Versi atau kunci penerbitnya ada dalam daftar pencabutan, sehingga penca
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.revokedTitle"
-msgstr "Penyedia dicabut"
+msgstr "Toko dicabut"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldBody.keep"
-msgstr "Penyedia dipasang tanpa tanda tangan penerbit, sehingga tidak melakukan panggilan penyedia baru sampai dipilih. Pertahankan apa adanya untuk menggunakannya. Bab yang sudah tersimpan di perangkat ini tetap dapat dibaca."
+msgstr "Toko ini dipasang tanpa tanda tangan penerbit, sehingga tidak membuat permintaan baru sampai Anda memilih. Pertahankan apa adanya untuk menggunakannya. Bab yang sudah tersimpan di perangkat ini tetap dapat dibaca."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldBody.reinstall"
-msgstr "Penyedia dipasang tanpa tanda tangan penerbit, sehingga tidak melakukan panggilan penyedia baru sampai dipilih. Pertahankan apa adanya untuk menggunakannya, atau pasang ulang dari sumber bertanda tangan. Bab yang sudah tersimpan di perangkat ini tetap dapat dibaca."
+msgstr "Toko ini dipasang tanpa tanda tangan penerbit, sehingga tidak membuat permintaan baru sampai Anda memilih. Pertahankan apa adanya untuk menggunakannya, atau pasang ulang dari sumber bertanda tangan. Bab yang sudah tersimpan di perangkat ini tetap dapat dibaca."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldTitle"
-msgstr "Penyedia tidak ditandatangani ditahan"
+msgstr "Toko tak bertanda tangan ditangguhkan"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7208,7 +7208,7 @@ msgstr "Penyedia dipasang tanpa tanda tangan penerbit."
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unverifiedBody"
-msgstr "{reason} Tidak ada yang berubah sampai dipilih: pasang ulang dari sumber bertanda tangan, pertahankan apa adanya, atau tahan agar tidak melakukan panggilan penyedia baru."
+msgstr "{reason} Tidak ada yang berubah sampai Anda memilih: pasang ulang dari sumber bertanda tangan, pertahankan apa adanya, atau tangguhkan agar tidak membuat permintaan toko baru."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7218,7 +7218,7 @@ msgstr "Kunci penerbitnya belum diverifikasi secara out-of-band di perangkat ini
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unverifiedTitle"
-msgstr "Penyedia belum diverifikasi"
+msgstr "Toko belum terverifikasi"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts
@@ -7956,7 +7956,7 @@ msgstr "Utamakan lokal"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateBody"
-msgstr "Tanpa iklan, tanpa pelacakan, sumber pilihan Anda."
+msgstr "Tanpa iklan, tanpa pelacakan, toko pilihan Anda."
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
@@ -8322,7 +8322,7 @@ msgstr "Favoritkan pilihan"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.filterByProvider"
-msgstr "Filter berdasarkan penyedia"
+msgstr "Filter berdasarkan toko"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -8474,7 +8474,7 @@ msgstr "{progressValue}% dibaca"
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.provider"
-msgstr "Penyedia"
+msgstr "Toko"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryUpdates.tsx
@@ -8831,7 +8831,7 @@ msgstr "Progres membaca"
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
 msgid "library.shelves.field.provider"
-msgstr "Penyedia"
+msgstr "Toko"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
@@ -8901,7 +8901,7 @@ msgstr "Belum ada kategori perpustakaan."
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
 msgid "library.shelves.noProviders"
-msgstr "Belum ada penyedia di perpustakaan Anda."
+msgstr "Belum ada toko di pustaka Anda."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelvesSettingsPage.tsx
@@ -9067,7 +9067,7 @@ msgstr "Progres · terjauh"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.sort.provider"
-msgstr "Penyedia · A–Z"
+msgstr "Toko · A–Z"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -9270,7 +9270,7 @@ msgstr "Kegagalan pembaruan"
 #: app/features/library/components/LibraryUpdates.tsx
 #: app/features/library/update-labels.ts
 msgid "library.updates.hint"
-msgstr "Periksa penyedia untuk bab baru."
+msgstr "Periksa toko Anda untuk bab baru."
 
 #. Badge on a new-chapter digest row.
 #. js-lingui-explicit-id
@@ -9299,7 +9299,7 @@ msgstr "Bab baru"
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.noProviderSource"
-msgstr "Tanpa sumber penyedia"
+msgstr "Tidak ada toko terhubung"
 
 #. Update check progress; titles checked, then all titles.
 #. js-lingui-explicit-id
@@ -9547,7 +9547,7 @@ msgstr "{offlineChapters}/{totalChapters} offline"
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openSource"
-msgstr "Buka sumber"
+msgstr "Buka toko"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -9633,7 +9633,7 @@ msgstr "Menerapkan…"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.applying.description"
-msgstr "Memperbarui pemetaan penyedia di perpustakaan lokal. Biarkan tab ini tetap terbuka."
+msgstr "Memperbarui tautan toko di pustaka lokal. Biarkan tab ini tetap terbuka."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9741,7 +9741,7 @@ msgstr "Id sumber: {0}"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidate.targetId"
-msgstr "Id manga penyedia target"
+msgstr "ID judul di toko tujuan"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9756,7 +9756,7 @@ msgstr "Kandidat migrasi"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.description"
-msgstr "Cari penyedia target untuk setiap judul, tinjau kecocokannya, lalu pilih yang akan dimigrasikan."
+msgstr "Cari setiap judul di toko tujuan, tinjau kecocokannya, lalu pilih yang akan dimigrasi."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9766,7 +9766,7 @@ msgstr "Batal pilih semua"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.downloadsBody"
-msgstr "File bab yang di-cache atau diunduh dan data khusus penyedia tetap di penyedia sumber. Ekspor cadangan sebelum migrasi besar."
+msgstr "Berkas bab yang di-cache atau diunduh serta data khusus toko tetap berada di toko asal. Ekspor cadangan sebelum migrasi besar."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9776,7 +9776,7 @@ msgstr "Bab yang diunduh mungkin tidak ikut termigrasi"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.empty"
-msgstr "Tidak ada judul perpustakaan yang tertaut ke penyedia sumber yang dipilih."
+msgstr "Tidak ada judul pustaka yang terhubung ke toko yang dipilih."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9815,7 +9815,7 @@ msgstr "Konfirmasi migrasi"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.description"
-msgstr "Pindahkan judul perpustakaan dari satu penyedia ke penyedia lain. Tinjau kecocokan sebelum menerapkan perubahan."
+msgstr "Pindahkan judul pustaka dari satu toko ke toko lain. Tinjau kecocokan sebelum menerapkan perubahan."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -9827,7 +9827,7 @@ msgstr "Tutup"
 #. placeholder {1}: downloads.offline
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.body"
-msgstr "Unduhan yang dipertahankan di sumber: {0} ({1} offline). Unduhan tetap tersimpan dan dapat dibaca offline pada pemetaan sumber; migrasi tidak pernah menghapus unduhan atau halaman cache."
+msgstr "Unduhan yang dipertahankan di toko lama: {0} ({1} offline). Semuanya tetap tersimpan dan dapat dibaca offline di toko lama; migrasi tidak pernah menghapus unduhan atau halaman cache."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9837,7 +9837,7 @@ msgstr "Anda dapat meninjau atau menghapusnya nanti di Penyimpanan."
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.none"
-msgstr "Tidak ada bab yang diunduh yang terpengaruh. Tidak ada yang dihapus dari sumber."
+msgstr "Tidak ada bab terunduh yang terdampak. Tidak ada yang dihapus dari toko lama."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9849,12 +9849,12 @@ msgstr "Buka Penyimpanan"
 #. placeholder {1}: downloads.offlineCount
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.perTitle"
-msgstr "Unduhan di sumber: {0} ({1} offline)."
+msgstr "Unduhan di toko lama: {0} ({1} offline)."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.title"
-msgstr "Unduhan offline tetap di sumber"
+msgstr "Unduhan offline tetap di toko lama"
 
 #. js-lingui-explicit-id
 #: app/queries/migration-mutations.ts
@@ -9891,17 +9891,17 @@ msgstr "Tautan migrasi tidak valid"
 #. placeholder {0}: sourceNames.join(', ')
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.multipleBody"
-msgstr "Batch ini mengelompokkan judul berdasarkan pemetaan penyedia pilihannya di {0}. Migrasi bekerja per pemetaan sumber: pilih penyedia yang pemetaannya akan dimigrasikan. Judul tanpa pemetaan pada penyedia itu dilewati dan dicantumkan di bawah."
+msgstr "Batch ini mengelompokkan judul berdasarkan toko pilihannya di {0}. Migrasi bekerja satu toko pada satu waktu: pilih toko yang judulnya ingin Anda migrasi. Judul yang tidak terhubung ke toko itu dilewati dan dicantumkan di bawah."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.multipleTitle"
-msgstr "Beberapa penyedia sumber dalam pilihan ini"
+msgstr "Beberapa toko dalam pilihan ini"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.selectedSource"
-msgstr "penyedia sumber yang dipilih"
+msgstr "toko yang dipilih"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: requestedMangaIds.length
@@ -9960,12 +9960,12 @@ msgstr "Tautan ini membawa terlalu banyak judul; satu batch menerima paling bany
 #. placeholder {0}: requestedMangaIds.length
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.unavailableBody"
-msgstr "{0, plural, one {{providerId} tidak terpasang atau tidak aktif, sehingga # judul terpilih tidak dapat dimigrasikan darinya. Pasang atau aktifkan penyedia, pilih sumber lain, atau mulai lagi dari perpustakaan.} other {{providerId} tidak terpasang atau tidak aktif, sehingga # judul terpilih tidak dapat dimigrasikan darinya. Pasang atau aktifkan penyedia, pilih sumber lain, atau mulai lagi dari perpustakaan.}}"
+msgstr "{0, plural, one {{providerId} tidak terpasang atau tidak aktif, sehingga # judul terpilih tidak dapat dimigrasi darinya. Pasang atau aktifkan toko, pilih toko lain, atau mulai lagi dari pustaka.} other {{providerId} tidak terpasang atau tidak aktif, sehingga # judul terpilih tidak dapat dimigrasi darinya. Pasang atau aktifkan toko, pilih toko lain, atau mulai lagi dari pustaka.}}"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.unavailableTitle"
-msgstr "Penyedia sumber yang dipilih tidak tersedia"
+msgstr "Toko yang dipilih tidak tersedia"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10011,34 +10011,34 @@ msgstr "Identitas manga tidak ditemukan."
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sameProvider"
-msgstr "Penyedia sumber dan target harus berbeda."
+msgstr "Toko asal dan toko tujuan harus berbeda."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sourceChapters"
-msgstr "Bab yang diunduh atau di-cache dari penyedia sumber mungkin tidak ikut berpindah otomatis."
+msgstr "Bab yang diunduh atau di-cache dari toko asal mungkin tidak berpindah secara otomatis."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sourceMappingMissing"
-msgstr "Judul ini tidak tertaut ke penyedia sumber yang dipilih."
+msgstr "Judul ini tidak terhubung ke toko yang dipilih."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.targetCollision"
-msgstr "Id manga penyedia target sudah tertaut ke judul lain."
+msgstr "ID judul di toko tujuan sudah terhubung ke judul lain."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.targetExists"
-msgstr "Pemetaan penyedia target sudah ada untuk judul ini."
+msgstr "Judul ini sudah terhubung ke toko tujuan."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
 #. placeholder {1}: comparison.target.index
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.comparable"
-msgstr "Terakhir dibaca di sumber: Bab {0} ({sourcePercent}%). Target memiliki Bab {1}; progres tidak disalin, jadi bab lama tetap menyimpannya dan target dimulai dari statusnya sendiri."
+msgstr "Terakhir dibaca di toko lama: Bab {0} ({sourcePercent}%). Tujuan memiliki Bab {1}; progres tidak disalin, sehingga bab lama menyimpannya dan tujuan mulai dari statusnya sendiri."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -10048,7 +10048,7 @@ msgstr "Terakhir dibaca"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.none"
-msgstr "Tidak ada progres baca di sumber untuk dibandingkan."
+msgstr "Tidak ada progres bacaan di toko lama untuk dibandingkan."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
@@ -10056,13 +10056,13 @@ msgstr "Tidak ada progres baca di sumber untuk dibandingkan."
 #. placeholder {2}: comparison.targetChapterCount
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.targetMissingChapter"
-msgstr "Terakhir dibaca di sumber: Bab {0} ({sourcePercent}%). Target tidak memiliki Bab {1} (hanya {2}); progres tetap di bab lama dan tidak dicocokkan di target."
+msgstr "Terakhir dibaca di toko lama: Bab {0} ({sourcePercent}%). Tujuan tidak memiliki Bab {1} (memiliki {2}); progres tetap di bab lama dan tidak dicocokkan di tujuan."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.targetNoChapters"
-msgstr "Terakhir dibaca di sumber: Bab {0} ({sourcePercent}%). Target belum memiliki bab yang di-cache; progres tetap di bab lama dan bab target dimuat dari sumber baru setelah beralih."
+msgstr "Terakhir dibaca di toko lama: Bab {0} ({sourcePercent}%). Tujuan belum memiliki bab dalam cache; progres tetap di bab lama, dan bab tujuan dimuat dari toko baru setelah beralih."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10082,22 +10082,22 @@ msgstr "File bab yang diunduh atau di-cache"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.providerData"
-msgstr "Id penyedia sumber, autentikasi, dan metadata khusus penyedia"
+msgstr "ID toko, login, dan detail khusus toko"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.urls"
-msgstr "URL khusus penyedia dan cache halaman"
+msgstr "URL dan cache halaman khusus toko"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.activeMoved"
-msgstr "Sumber aktif dipindahkan"
+msgstr "Toko aktif dipindahkan"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.defaultsMoved"
-msgstr "Penyedia default dipindahkan"
+msgstr "Toko default dipindahkan"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -10134,12 +10134,12 @@ msgstr "Progres baca yang disalin"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.progressValue"
-msgstr "Tidak ada — tetap di sumber"
+msgstr "Tidak ada — tetap di toko lama"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.providersNote"
-msgstr "Memindahkan judul dari {sourceProviderName} ke {targetProviderName}. Bab lama, progres baca, dan unduhan tetap di pemetaan sumber."
+msgstr "Memindahkan judul dari {sourceProviderName} ke {targetProviderName}. Bab lama, progres bacaan, dan unduhan tetap berada di toko lama."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -10154,7 +10154,7 @@ msgstr "Pratinjau awal"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.sourceChapters"
-msgstr "Bab sumber dipertahankan"
+msgstr "Bab asli dipertahankan"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -10233,42 +10233,42 @@ msgstr "Pilih dari mana judul berasal dan ke mana harus dipindahkan."
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.needTwo"
-msgstr "Pasang atau aktifkan setidaknya dua penyedia untuk memigrasikan judul."
+msgstr "Pasang atau aktifkan setidaknya dua toko untuk memigrasi judul."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.needTwoTitle"
-msgstr "Diperlukan dua penyedia"
+msgstr "Perlu dua toko"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.selectSource"
-msgstr "Pilih penyedia sumber"
+msgstr "Pilih toko asal"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.selectTarget"
-msgstr "Pilih penyedia target"
+msgstr "Pilih toko tujuan"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.source"
-msgstr "Penyedia sumber"
+msgstr "Toko asal"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.target"
-msgstr "Penyedia target"
+msgstr "Toko tujuan"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.title"
-msgstr "Penyedia"
+msgstr "Toko"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.validation"
-msgstr "Pilih penyedia sumber dan target yang berbeda untuk melanjutkan."
+msgstr "Pilih toko asal dan toko tujuan yang berbeda untuk melanjutkan."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -10328,7 +10328,7 @@ msgstr "Tinjau"
 #. js-lingui-explicit-id
 #: app/features/migration/search-migration-targets.ts
 msgid "migration.search.failed"
-msgstr "Pencarian penyedia target gagal."
+msgstr "Pencarian di toko tujuan gagal."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10343,7 +10343,7 @@ msgstr "{providerId} tidak mendukung pencarian."
 #. js-lingui-explicit-id
 #: app/queries/migration-query-options.ts
 msgid "migration.search.noTarget"
-msgstr "Pilih penyedia target terlebih dahulu."
+msgstr "Pilih toko tujuan terlebih dahulu."
 
 #. js-lingui-explicit-id
 #: app/queries/migration-query-options.ts
@@ -10425,7 +10425,7 @@ msgstr "Verifikasi"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationStepper.tsx
 msgid "migration.steps.source"
-msgstr "Penyedia"
+msgstr "Toko"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationStepper.tsx
@@ -10509,7 +10509,7 @@ msgstr "Tinjau migrasi"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.targetFallback"
-msgstr "penyedia target"
+msgstr "toko tujuan"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10549,7 +10549,7 @@ msgstr "Pertahankan migrasi"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.undo.confirm.description"
-msgstr "Ini memulihkan pemetaan penyedia default dan aktif sebelumnya untuk batch migrasi ini. Pemetaan target, bab, progres baca, dan unduhan offline tetap di tempatnya."
+msgstr "Ini memulihkan toko default dan aktif sebelumnya untuk batch migrasi ini. Tautan toko tujuan, bab, progres bacaan, dan unduhan offline tetap berada di tempatnya."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10643,7 +10643,7 @@ msgstr "Hasil verifikasi"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.lostSource"
-msgstr "Bab sumber hilang (ditemukan {actual}, diharapkan {expected})."
+msgstr "Bab asli hilang (ditemukan {actual}, diharapkan {expected})."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10653,12 +10653,12 @@ msgstr "Bab target hilang (ditemukan {actual}, diharapkan {expected})."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.ok"
-msgstr "Bab sumber dipertahankan: {sourceCount}. Bab target: {targetCount}."
+msgstr "Bab asli dipertahankan: {sourceCount}. Bab tujuan: {targetCount}."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.targetEmpty"
-msgstr "Target belum memiliki bab; bab dimuat dari sumber baru saat judul dibuka."
+msgstr "Tujuan belum memiliki bab; bab dimuat dari toko baru saat judul dibuka."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -10673,17 +10673,17 @@ msgstr "Verifikasi tidak dapat dijalankan"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.changed"
-msgstr "Unduhan di sumber berubah sejak pratinjau awal (sekarang {actual}, diharapkan {expected})."
+msgstr "Unduhan di toko lama berubah sejak pemeriksaan awal (sekarang {actual}, diharapkan {expected})."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.lost"
-msgstr "Unduhan di sumber hilang (ditemukan {actual}, diharapkan {expected})."
+msgstr "Unduhan di toko lama hilang (ditemukan {actual}, diharapkan {expected})."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.none"
-msgstr "Tidak ada unduhan di sumber; tidak ada yang perlu dipertahankan."
+msgstr "Tidak ada unduhan di toko lama; tidak ada yang perlu dipertahankan."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10693,7 +10693,7 @@ msgstr "Unduhan kehilangan babnya."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.retained"
-msgstr "Unduhan dipertahankan di sumber: {count} ({offline} offline)."
+msgstr "Unduhan dipertahankan di toko lama: {count} ({offline} offline)."
 
 #. js-lingui-explicit-id
 #: app/queries/migration-mutations.ts
@@ -10753,17 +10753,17 @@ msgstr "Pemetaan target ada."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.activeMismatch"
-msgstr "Penyedia aktif tidak mengarah ke target."
+msgstr "Toko aktif tidak mengarah ke tujuan."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.defaultMismatch"
-msgstr "Penyedia default tidak mengarah ke target."
+msgstr "Toko default tidak mengarah ke tujuan."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.ok"
-msgstr "Penyedia default dan aktif mengarah ke target."
+msgstr "Toko default dan aktif mengarah ke tujuan."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10783,22 +10783,22 @@ msgstr "Progres baca yang diharapkan dari pratinjau awal hilang."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.none"
-msgstr "Tidak ada progres baca untuk dibandingkan; progres yang ada tetap di sumber."
+msgstr "Tidak ada progres bacaan untuk dibandingkan; progres yang ada tetap di toko lama."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.observed"
-msgstr "{count} catatan progres baca tetap di sumber; progres tidak disalin ke target."
+msgstr "{count} catatan progres bacaan tetap di toko lama; progres tidak disalin ke tujuan."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.preserved"
-msgstr "Progres baca tetap di sumber (Bab {index}, {percent}%)."
+msgstr "Progres bacaan tetap di toko lama (Bab {index}, {percent}%)."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.preservedGeneric"
-msgstr "Progres baca tetap di sumber."
+msgstr "Progres bacaan tetap di toko lama."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10813,12 +10813,12 @@ msgstr "Coba verifikasi lagi"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.rollback.pointers.mismatch"
-msgstr "Pemetaan penyedia tidak dipulihkan ke status sebelumnya."
+msgstr "Tautan toko tidak dipulihkan ke keadaan sebelumnya."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.rollback.pointers.ok"
-msgstr "Pemetaan penyedia sebelumnya telah dipulihkan."
+msgstr "Tautan toko sebelumnya telah dipulihkan."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10833,7 +10833,7 @@ msgstr "Pemetaan target tidak lagi ada."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.sourceMissing"
-msgstr "Pemetaan sumber hilang."
+msgstr "Tautan toko asal tidak ditemukan."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10878,7 +10878,7 @@ msgstr "Verifikasi"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.verifying.live"
-msgstr "Memeriksa pemetaan penyedia, bab, progres baca, dan unduhan."
+msgstr "Memeriksa tautan toko, bab, progres bacaan, dan unduhan."
 
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
@@ -11263,12 +11263,12 @@ msgstr "{name} tidak dapat dijangkau."
 #. js-lingui-explicit-id
 #: app/components/ProviderFailureDetailsSheet.tsx
 msgid "providerFailure.sheet.generic"
-msgstr "Panggilan penyedia gagal."
+msgstr "Permintaan ke toko gagal."
 
 #. js-lingui-explicit-id
 #: app/components/ProviderFailureDetailsSheet.tsx
 msgid "providerFailure.sheet.title"
-msgstr "Penyedia tidak dapat dijangkau"
+msgstr "Toko tidak terjangkau"
 
 #. Background provider failure toast; the classified cause sentence follows.
 #. js-lingui-explicit-id
@@ -11586,7 +11586,7 @@ msgstr "Diagnostik pembaca"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.gate.error.hydrationMessage"
-msgstr "Bab tersimpan secara lokal, tetapi halamannya tidak dapat diambil dari penyedia."
+msgstr "Bab tersimpan secara lokal, tetapi halamannya tidak dapat diambil dari toko."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11646,7 +11646,7 @@ msgstr "Halaman ini tidak dapat ditampilkan"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.format.mismatch"
-msgstr "Gambar ini tidak cocok dengan tipe yang dinyatakan sumbernya."
+msgstr "Gambar ini tidak sesuai dengan tipe yang dinyatakan tokonya."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -12439,7 +12439,7 @@ msgstr "Pramuat ke belakang"
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
 msgid "readerSettings.setting.readingMode.description"
-msgstr "Otomatis menggunakan pilihan judul, bentuk halaman, tag penyedia, lalu bawaan global."
+msgstr "Otomatis menggunakan pilihan judul, bentuk halaman, tag toko, lalu default global."
 
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
@@ -12594,7 +12594,7 @@ msgstr "bawaan global"
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.source.metadata"
-msgstr "tag penyedia"
+msgstr "tag toko"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
@@ -12893,7 +12893,7 @@ msgstr "Kegagalan dari {provider}"
 #. js-lingui-explicit-id
 #: app/features/library/components/UpdatesPage.tsx
 msgid "releaseRadar.failures.title"
-msgstr "Kegagalan penyedia"
+msgstr "Kegagalan toko"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/UpdatesPage.tsx
@@ -13062,7 +13062,7 @@ msgstr "Hapus filter bahasa {label}"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.chip.removeProvider"
-msgstr "Hapus filter penyedia {label}"
+msgstr "Hapus filter toko {label}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13103,7 +13103,7 @@ msgstr "Hapus pencarian tersimpan {0}"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.description"
-msgstr "Cari di perpustakaan dan penyedia yang diaktifkan."
+msgstr "Cari di pustaka Anda dan toko yang diaktifkan."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13128,7 +13128,7 @@ msgstr "Filter pencarian"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.filters.description"
-msgstr "Persempit hasil di perpustakaan dan penyedia yang diaktifkan."
+msgstr "Persempit hasil di pustaka Anda dan toko yang diaktifkan."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13178,12 +13178,12 @@ msgstr "Tidak dapat memuat pencarian"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerFailedFallback"
-msgstr "Pencarian penyedia gagal."
+msgstr "Pencarian toko gagal."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerSummary"
-msgstr "{answeredCount} dari {statusCount} sumber menjawab"
+msgstr "{answeredCount} dari {statusCount} toko merespons"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13193,13 +13193,13 @@ msgstr "{failedNames} gagal"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerUnavailable"
-msgstr "Pencarian penyedia tidak tersedia"
+msgstr "Pencarian toko tidak tersedia"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: failedStatuses.length
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerUnavailableSummary"
-msgstr "{0, plural, one {Hasil lokal tidak menemukan kecocokan dan # penyedia gagal.} other {Hasil lokal tidak menemukan kecocokan dan # penyedia gagal.}}"
+msgstr "{0, plural, one {Hasil lokal tidak menemukan kecocokan dan # toko gagal.} other {Hasil lokal tidak menemukan kecocokan dan # toko gagal.}}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13254,12 +13254,12 @@ msgstr "Simpan pencarian"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.searchAllSources"
-msgstr "Cari semua sumber"
+msgstr "Cari di semua toko"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.searchingProviders"
-msgstr "Mencari penyedia…"
+msgstr "Mencari di toko…"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13328,7 +13328,7 @@ msgstr "Bahasa konten"
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentLanguagesHelp"
-msgstr "Terjemahan bab mana yang ditampilkan. Penyedia dapat mengganti ini, dan filter pencarian hanya berlaku untuk pencarian itu."
+msgstr "Terjemahan bab mana yang ditampilkan. Toko dapat mengganti pilihan ini, dan filter pencarian hanya berlaku untuk pencarian tersebut."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13338,12 +13338,12 @@ msgstr "Preferensi global untuk konten, performa, dan lokalisasi."
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.errors"
-msgstr "Tampilkan kesalahan penyedia di pencarian"
+msgstr "Tampilkan kesalahan toko di pencarian"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.errorsHelp"
-msgstr "Munculkan kegagalan penyedia di hasil pencarian alih-alih menyembunyikannya diam-diam."
+msgstr "Tampilkan kegagalan toko di hasil pencarian alih-alih menyembunyikannya diam-diam."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13462,7 +13462,7 @@ msgstr "Pemeriksaan kesehatan dan pemecahan masalah"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.extensionsHint"
-msgstr "Sumber terpasang dan pengaturan penyedia"
+msgstr "Toko terpasang dan pengaturan toko"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13484,7 +13484,7 @@ msgstr "Migrasi"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.migrationHint"
-msgstr "Pindahkan judul antar penyedia"
+msgstr "Pindahkan judul antar toko"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13703,7 +13703,7 @@ msgstr "Semua bahasa"
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.contentLanguages.allHint"
-msgstr "Semua yang ditawarkan sumber"
+msgstr "Semua yang ditawarkan toko"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
@@ -13865,7 +13865,7 @@ msgstr "Tampilkan konten dewasa"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.matureContentHelp"
-msgstr "Judul yang ditandai 18+ oleh sumbernya. Nonaktif secara bawaan."
+msgstr "Judul yang ditandai 18+ oleh tokonya. Nonaktif secara default."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -14008,17 +14008,17 @@ msgstr "Siap"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesEmptyTitle"
-msgstr "Belum ada sumber yang diaktifkan"
+msgstr "Belum ada toko yang diaktifkan"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesLater"
-msgstr "Anda bisa melanjutkan dan menambahkan sumber nanti."
+msgstr "Anda tetap dapat melanjutkan dan menambahkan toko nanti."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesLead"
-msgstr "Sumber adalah asal judul. MangaVerse menyertakan satu; Lanjutkan selalu berfungsi."
+msgstr "Toko adalah tempat asal judul-judul komik. MangaVerse sudah menyertakan satu; Lanjutkan selalu bisa dipilih."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -14028,7 +14028,7 @@ msgstr "Belum ada yang diaktifkan"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesTitle"
-msgstr "Sumber"
+msgstr "Toko"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -14056,7 +14056,7 @@ msgstr "Siap"
 #: app/features/onboarding/components/OnboardingChrome.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.step.sources"
-msgstr "Sumber"
+msgstr "Toko"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -14071,7 +14071,7 @@ msgstr "Langkah penyiapan awal"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.storeBody"
-msgstr "Ini jalan dengan satu toko untuk tiap sumber, diurutkan menurut bahasa. Anda bisa mengunjunginya di akhir."
+msgstr "Ini adalah jalan berisi deretan toko yang diurutkan menurut bahasa. Anda bisa mengunjunginya di akhir."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -14127,7 +14127,7 @@ msgstr "Penyiapan awal"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.visitStore"
-msgstr "Cari sumber lain di toko"
+msgstr "Temukan toko lainnya di toko"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -14356,29 +14356,29 @@ msgstr "Memverifikasi…"
 #: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.chooseSource"
-msgstr "Pilih sumber lain"
+msgstr "Pilih toko lain"
 
 #. Accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.chooseSourceAria"
-msgstr "Pilih sumber lain untuk {title}"
+msgstr "Pilih toko lain untuk {title}"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "sourceHealth.manageProviders"
-msgstr "Kelola penyedia"
+msgstr "Buka toko"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "sourceHealth.noAlternate"
-msgstr "Tidak ada penyedia lain yang terpasang dan aktif. Tambahkan satu di Ekstensi, lalu pilih sumber lain."
+msgstr "Tidak ada toko lain yang terpasang dan aktif. Tambahkan satu di toko, lalu pilih toko lain."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.onlySource"
-msgstr "Tidak ada sumber lain yang terpasang dan aktif. Tambahkan satu, lalu pilih sumber lain."
+msgstr "Tidak ada toko lain yang terpasang dan aktif. Tambahkan satu di toko, lalu pilih toko lain."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14416,7 +14416,7 @@ msgstr "Tidak ada cadangan ditemukan"
 #: app/components/LocalizedStates.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.description"
-msgstr "Manga ini belum memiliki bab dari penyedia ini."
+msgstr "Manga ini belum memiliki bab dari toko ini."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14438,13 +14438,13 @@ msgstr "Rak Anda kosong"
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.noProvider.description"
-msgstr "Pasang penyedia untuk mulai menemukan dan membaca manga."
+msgstr "Pasang toko dari toko untuk mulai menjelajahi dan membaca manga."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.noProvider.title"
-msgstr "Belum ada penyedia terpasang"
+msgstr "Belum ada toko terpasang"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14470,24 +14470,24 @@ msgstr "Tidak ada hasil ditemukan"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "state.empty.noResults.widen"
-msgstr "Periksa ejaan atau perluas pencarian ke semua sumber."
+msgstr "Periksa ejaan, atau perluas pencarian ke semua toko."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.providerNotFound.description"
-msgstr "Penyedia ini tidak terpasang di perangkat ini. Mungkin telah dihapus, atau tautannya salah."
+msgstr "Toko ini tidak terpasang di perangkat ini. Mungkin sudah dihapus atau tautannya salah."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.providerNotFound.title"
-msgstr "Penyedia tidak ditemukan"
+msgstr "Toko tidak ditemukan"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.searchPrompt.description"
-msgstr "Ketik judul untuk mencari di perpustakaan dan sumber yang diaktifkan."
+msgstr "Ketik judul untuk mencari di pustaka dan toko Anda yang aktif."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14698,7 +14698,7 @@ msgstr "Penyimpanan browser"
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.byProvider"
-msgstr "Entri cache menurut penyedia"
+msgstr "Entri cache menurut toko"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14708,7 +14708,7 @@ msgstr "Catatan lokal bab dan gambar yang di-cache. Menghapus ini tidak menghapu
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.empty"
-msgstr "Belum ada metadata cache penyedia yang tersimpan."
+msgstr "Belum ada metadata cache toko yang tersimpan."
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14733,7 +14733,7 @@ msgstr "Cache yang dapat diklaim kembali"
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.title"
-msgstr "Cache penyedia"
+msgstr "Cache toko"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14749,12 +14749,12 @@ msgstr "{0, plural, one {, tetapi # tidak dapat dihapus karena gambar cache-nya 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.clear.providerCache.description"
-msgstr "Menghapus metadata bab yang di-cache dan data gambar yang di-cache dari penyimpanan lokal. Unduhan dipertahankan, bersama perpustakaan, progres baca, dan penyedia terpasang."
+msgstr "Menghapus metadata bab dan data gambar cache dari penyimpanan lokal. Unduhan tetap disimpan, beserta pustaka, progres bacaan, dan toko terpasang Anda."
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.clear.providerCache.label"
-msgstr "Hapus cache penyedia"
+msgstr "Bersihkan cache toko"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: result.clearedCount
@@ -15173,12 +15173,12 @@ msgstr "Ya"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.missing"
-msgstr "Tautannya mungkin sudah lama, atau sumber ini tidak ditawarkan lagi."
+msgstr "Tautan mungkin sudah lama, atau toko tidak lagi tersedia."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.missingTitle"
-msgstr "Sumber ini tidak ada di toko"
+msgstr "Toko ini tidak ada di toko"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceBadges.tsx
@@ -15217,7 +15217,7 @@ msgstr "Sumber baru akan muncul di sini."
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.empty.title"
-msgstr "Belum ada sumber lain"
+msgstr "Belum ada toko lainnya"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -15298,7 +15298,7 @@ msgstr "Situs yang dihubungi"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.facts.title"
-msgstr "Tentang sumber"
+msgstr "Tentang toko"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -15380,12 +15380,12 @@ msgstr "Webtoon"
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
 msgid "store.link.body"
-msgstr "Tautan ini untuk sumber yang tidak ditawarkan MangaVerse. Tidak ada yang dipasang atau diubah."
+msgstr "Tautan ini untuk toko yang tidak ditawarkan MangaVerse. Tidak ada yang dipasang atau diubah."
 
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
 msgid "store.link.title"
-msgstr "Sumber ini tidak ada di toko"
+msgstr "Toko ini tidak ada di toko"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15411,17 +15411,17 @@ msgstr "Jangan tampilkan di toko"
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.desktopOnly"
-msgstr "Sumber ini hanya berfungsi di aplikasi desktop."
+msgstr "Toko ini hanya berfungsi di aplikasi desktop."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.disabled"
-msgstr "Kamu menonaktifkan sumber ini. Aktifkan lagi di pengaturannya."
+msgstr "Anda menonaktifkan toko ini. Aktifkan kembali di pengaturannya."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.held"
-msgstr "Aplikasi tidak memakai sumber ini sampai kamu mengizinkannya di pengaturannya."
+msgstr "Aplikasi tidak menggunakan toko ini sampai Anda mengizinkannya di pengaturannya."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -15431,17 +15431,17 @@ msgstr "Bab yang diunduh dan progresmu masih ada di sini."
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsAppUpdate"
-msgstr "Sumber ini memerlukan MangaVerse {version} atau yang lebih baru."
+msgstr "Toko ini memerlukan MangaVerse {version} atau yang lebih baru."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsRefresh"
-msgstr "Daftar tersimpan terlalu lama untuk memakai sumber ini di sini. Muat ulang untuk melanjutkan."
+msgstr "Daftar tersimpan terlalu lama untuk menggunakan toko ini di sini. Muat ulang untuk melanjutkan."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.paused"
-msgstr "MangaVerse menjeda sumber ini. Bab yang diunduh tetap bisa dibuka."
+msgstr "MangaVerse menjeda toko ini. Bab yang sudah Anda unduh tetap bisa dibuka."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -15492,17 +15492,17 @@ msgstr "Batal"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.changed"
-msgstr "Daftar sudah berubah. Tinjau lagi sumber ini sebelum melanjutkan."
+msgstr "Daftar telah berubah. Tinjau lagi toko ini sebelum melanjutkan."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.failed"
-msgstr "Sumber belum bisa diperiksa sekarang. Tidak ada yang diubah."
+msgstr "Toko tidak dapat diperiksa saat ini. Tidak ada yang diubah."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.gone"
-msgstr "Sumber ini sedang tidak ditawarkan."
+msgstr "Toko ini tidak tersedia saat ini."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15512,7 +15512,7 @@ msgstr "Tinjau sebelum memasang"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.installBody"
-msgstr "Sumber adalah daftar petunjuk, bukan program. Sumber hanya bisa terhubung ke situs di bawah."
+msgstr "Toko adalah daftar instruksi, bukan program. Toko ini hanya dapat terhubung ke situs di bawah."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15522,7 +15522,7 @@ msgstr "Nanti saja"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.preparing"
-msgstr "Memeriksa sumber…"
+msgstr "Memeriksa toko…"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15557,7 +15557,7 @@ msgstr "Versi Anda sedang ditahan atau diblokir."
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.reason.web"
-msgstr "Versi baru tidak berfungsi di web, jadi sumber ini akan berhenti di sini."
+msgstr "Versi baru tidak berjalan di web, jadi toko ini akan berhenti bekerja di sini."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15605,7 +15605,7 @@ msgstr "Semua bahasa"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 msgid "store.search.empty"
-msgstr "Tidak ada sumber yang cocok. Coba nama, bahasa, atau jenis lain."
+msgstr "Tidak ada toko yang cocok. Coba nama, bahasa, atau jenis lain."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15616,7 +15616,7 @@ msgstr "Jenis"
 #: app/features/store/components/StoreDirectory.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.search.label"
-msgstr "Cari sumber"
+msgstr "Cari toko"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15626,7 +15626,7 @@ msgstr "Bahasa"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 msgid "store.search.placeholder"
-msgstr "Cari sumber"
+msgstr "Cari toko"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
@@ -15733,7 +15733,7 @@ msgstr "Masuk"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.signedOut.body"
-msgstr "Lebih banyak sumber tersedia dengan akunmu."
+msgstr "Lebih banyak toko tersedia bersama akun Anda."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -15753,7 +15753,7 @@ msgstr "Jalan"
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.street.label"
-msgstr "Jalan sumber"
+msgstr "Jalan toko"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-place-names.ts
@@ -15864,7 +15864,7 @@ msgstr "{name} belum diperbarui. Versi barunya meminta sesuatu yang lebih, jadi 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.tooNew.body"
-msgstr "Perbarui aplikasi untuk melihat sumber terbaru. Milikmu tetap berfungsi."
+msgstr "Perbarui aplikasi untuk melihat toko terbaru. Toko Anda tetap berfungsi."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -15901,7 +15901,6 @@ msgstr "Akun"
 
 #. js-lingui-explicit-id
 #: app/features/account/components/AccountEncryptionDialogs.tsx
-#: app/features/account/components/OpenAccountDataPanel.tsx
 #: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
@@ -15921,7 +15920,7 @@ msgstr "Batal"
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.cleanupFailed"
-msgstr "Tidak dapat menyelesaikan keluar. Kunci sinkronisasi mungkin masih tersimpan di perangkat ini."
+msgstr "Proses keluar gagal diselesaikan. Kunci sinkronisasi mungkin masih ada di perangkat ini."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -16113,7 +16112,7 @@ msgstr "akun lain"
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
 msgid "sync.preview.body"
-msgstr "Baris ini akan ditambahkan ke {email}. Gambar halaman dan riwayat bacaan tetap berada di perangkat ini. Pemilik proyek dapat membaca data yang disinkronkan."
+msgstr "Baris-baris ini akan ditambahkan ke {email}. Gambar halaman dan riwayat baca tetap di perangkat ini. Pemilik proyek dapat membaca apa yang disinkronkan."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
@@ -16231,7 +16230,7 @@ msgstr "Entri perpustakaan"
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
 msgid "sync.rows.mappings"
-msgstr "Tautan penyedia"
+msgstr "Tautan toko"
 
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
@@ -16246,7 +16245,7 @@ msgstr "Progres baca"
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
 msgid "sync.rows.providers"
-msgstr "Pengaturan penyedia"
+msgstr "Pengaturan toko"
 
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
@@ -17806,7 +17805,7 @@ msgstr "MangaDex sudah tersedia; tambahkan yang lain saat siap."
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.sourcesTitle"
-msgstr "Sumber pilihan Anda"
+msgstr "Toko pilihan Anda"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

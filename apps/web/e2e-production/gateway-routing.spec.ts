@@ -506,7 +506,7 @@ test('Given a signed-out session, When a provider search deep link opens, Then t
   });
   await expect(page.getByRole('searchbox', { name: 'Search manga' })).toHaveCount(0);
   await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
-  await expect(page.getByText(/Provider search unavailable/)).toHaveCount(0);
+  await expect(page.getByText(/Shop search unavailable/)).toHaveCount(0);
   await expect(page.getByText(/blocking/i)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Solo Leveling' })).toHaveCount(0);
   expect(gateway).toHaveLength(0);
@@ -620,7 +620,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' }).first()).toBeVisible({
         timeout: 30_000,
       });
-      await expect(page.getByText(/Provider search unavailable/)).toHaveCount(0);
+      await expect(page.getByText(/Shop search unavailable/)).toHaveCount(0);
 
       expect(direct.size).toBe(0);
       const searches = gateway.filter(isMangaDexSearch);

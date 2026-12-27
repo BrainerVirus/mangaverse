@@ -37,7 +37,7 @@ const NO_CHAPTERS_TITLE = msg({
 });
 const NO_CHAPTERS_DESCRIPTION = msg({
   id: 'state.empty.noChapters.description',
-  message: "This manga doesn't have any chapters from this provider yet.",
+  message: "This manga doesn't have any chapters from this shop yet.",
 });
 
 const READER_COPY = {
@@ -182,7 +182,7 @@ const READER_COPY = {
   }),
   errorHydrationMessage: msg({
     id: 'reader.gate.error.hydrationMessage',
-    message: 'The chapter is saved locally, but its pages could not be fetched from the provider.',
+    message: 'The chapter is saved locally, but its pages could not be fetched from the shop.',
   }),
   offlineTitle: msg({ id: 'reader.gate.offline.title', message: 'You are offline' }),
   offlineMessage: msg({
@@ -227,7 +227,7 @@ const READER_COPY = {
   }),
   formatMismatch: msg({
     id: 'reader.pageImage.format.mismatch',
-    message: "This image doesn't match the type its source declared.",
+    message: "This image doesn't match the type its shop declared.",
   }),
   offlineAnd: msg({ id: 'reader.offline.and', message: 'and' }),
   offlineDownloaded: msg({

@@ -100,9 +100,7 @@ describe('Spanish batch 6 render probes', () => {
     expect(screen.getByLabelText('Etiquetas incluidas')).toBeVisible();
     expect(screen.getByLabelText('Etiquetas excluidas')).toBeVisible();
     expect(screen.getByRole('combobox', { name: 'Clasificación de contenido' })).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Quitar filtro de proveedor Fuente A' }),
-    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Quitar filtro de tienda Fuente A' })).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Quitar filtro de clasificación Seguro' }),
     ).toBeVisible();

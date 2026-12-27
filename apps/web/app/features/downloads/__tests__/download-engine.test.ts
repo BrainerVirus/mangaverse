@@ -549,7 +549,7 @@ describe('download engine queue guards', () => {
     });
 
     await expect(engine.enqueue(CHAPTER_ID)).rejects.toThrow(
-      'This chapter has no provider to download from.',
+      'This chapter has no shop to download from.',
     );
     expect(await getDownload(db, CHAPTER_ID)).toBeUndefined();
   });

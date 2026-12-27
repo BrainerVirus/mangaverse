@@ -332,7 +332,7 @@ test('Given a 429 with Retry-After, When two searches run, Then the second waits
   // First search: the fixture answers 429 with Retry-After: 2, and the search
   // query does not retry a rate-limit failure, so it reaches the UI.
   await input.fill('berserk');
-  await expect(page.getByText(/provider search unavailable/i)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/shop search unavailable/i)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/limiting requests/i)).toBeVisible();
   expect(fixtureServer.searchStatuses[0]).toBe(429);
 

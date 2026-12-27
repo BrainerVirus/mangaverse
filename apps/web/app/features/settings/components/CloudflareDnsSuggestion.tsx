@@ -65,7 +65,7 @@ function LocalizedCloudflareDnsSuggestion({
       notify.success(
         t({
           id: 'dns.trial.saved',
-          message: `The source hostname resolved with Cloudflare. Cloudflare DNS was saved.`,
+          message: `The shop hostname resolved with Cloudflare. Cloudflare DNS was saved.`,
         }),
       );
       void queryClient.invalidateQueries({ queryKey: settingsQueryKeys.app() });
@@ -83,11 +83,11 @@ function LocalizedCloudflareDnsSuggestion({
   }
 
   const message = trial.isPending
-    ? t({ id: 'dns.trial.checking', message: `Checking the source hostname with Cloudflare…` })
+    ? t({ id: 'dns.trial.checking', message: `Checking the shop hostname with Cloudflare…` })
     : trial.data === 'not-resolved'
       ? t({
           id: 'dns.trial.unresolved',
-          message: `Cloudflare could not resolve the source. Your previous DNS setting was kept.`,
+          message: `Cloudflare could not resolve the shop. Your previous DNS setting was kept.`,
         })
       : trial.data === 'changed'
         ? t({

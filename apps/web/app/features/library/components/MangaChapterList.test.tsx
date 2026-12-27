@@ -132,7 +132,7 @@ describe('MangaChapterList', () => {
     );
     const alert = screen.getByTestId('chapter-no-match');
     expect(alert).toHaveTextContent('No chapters in your selected languages');
-    expect(alert).toHaveTextContent('This source offers: en, ja.');
+    expect(alert).toHaveTextContent('This shop offers: en, ja.');
     expect(screen.queryByText('No chapters available')).not.toBeInTheDocument();
   });
 
@@ -150,7 +150,7 @@ describe('MangaChapterList', () => {
     );
     const alert = screen.getByTestId('chapter-no-match');
     expect(alert).toHaveTextContent('2 chapters have unknown language (und).');
-    expect(alert).toHaveTextContent('This source offers: en, ja, und.');
+    expect(alert).toHaveTextContent('This shop offers: en, ja, und.');
     expect(screen.getByTestId('chapter-summary')).toHaveTextContent(
       '2 chapters have unknown language.',
     );

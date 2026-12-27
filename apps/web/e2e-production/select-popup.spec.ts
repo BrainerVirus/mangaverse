@@ -142,7 +142,7 @@ test.describe('select popup', () => {
     // Keyboard navigation still reaches and selects the last option.
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
-    await expect(trigger).toHaveText(/Provider · A–Z/);
+    await expect(trigger).toHaveText(/Shop · A–Z/);
 
     await testInfo.attach('select-popup-scroll.json', {
       body: JSON.stringify({ metrics, scrollState }, null, 2),

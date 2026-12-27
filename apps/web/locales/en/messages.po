@@ -528,7 +528,7 @@ msgstr "Turn off recap"
 #. js-lingui-explicit-id
 #: app/routes/advanced.lazy.tsx
 msgid "advanced.description"
-msgstr "Tools for customizing themes, troubleshooting, and moving titles between providers."
+msgstr "Tools for customizing themes, troubleshooting, and moving titles between shops."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -563,7 +563,7 @@ msgstr "Clear preview"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.confirm.description"
-msgstr "This will replace your current library, categories and category links, chapter progress, reading history, migration history, installed provider records, and backup-covered settings. Older backups that do not carry the newer sections keep their local records. This action cannot be undone automatically."
+msgstr "This will replace your current library, categories and category links, chapter progress, reading history, migration history, installed shop records, and backup-covered settings. Older backups that do not carry the newer sections keep their local records. This action cannot be undone automatically."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -638,7 +638,7 @@ msgstr "Saved views"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.description"
-msgstr "Export your library, categories, reading progress, providers, and settings to a local file. Import a backup to replace current local data."
+msgstr "Export your library, categories, reading progress, shops, and settings to a local file. Import a backup to replace current local data."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -678,7 +678,7 @@ msgstr "Creating backup…"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.export.description"
-msgstr "Download a JSON snapshot of library entries, categories, chapter progress, reading history, migration history, manga identities, installed providers, and settings."
+msgstr "Download a JSON snapshot of library entries, categories, chapter progress, reading history, migration history, manga identities, installed shops, and settings."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -728,7 +728,7 @@ msgstr "Categories and links"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.included.providers"
-msgstr "Providers and settings"
+msgstr "Shops and settings"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -1044,7 +1044,7 @@ msgstr "{0, plural, one {# notes} other {# notes}}"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.providers"
-msgstr "Providers"
+msgstr "Shops"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -1292,7 +1292,7 @@ msgstr "No read chapters yet."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.emptySource"
-msgstr "No chapters from this source yet."
+msgstr "No chapters from this shop yet."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1346,12 +1346,12 @@ msgstr "Only for this title. Your general setting stays the same."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.language.empty"
-msgstr "This source has no chapters in this language. Choose another one above."
+msgstr "This shop has no chapters in this language. Choose another one above."
 
 #. js-lingui-explicit-id
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.fromSource"
-msgstr "Load from the source"
+msgstr "Load from the shop"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
@@ -1414,19 +1414,19 @@ msgstr "More actions for chapter {0}"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.changeLanguages"
-msgstr "Change the content languages in app settings or this source's settings to see chapters."
+msgstr "Change the content languages in app settings or this shop's settings to see chapters."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.noDeclaredLanguages"
-msgstr "This source does not declare any content languages."
+msgstr "This shop does not declare any content languages."
 
 #. Content language codes offered by the source.
 #. js-lingui-explicit-id
 #. placeholder {0}: choices.join(', ')
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.sourceOffers"
-msgstr "This source offers: {0}."
+msgstr "This shop offers: {0}."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1888,7 +1888,7 @@ msgstr "No results match the language filter"
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.installWarn"
-msgstr "You can still install this source. Change the app content languages or set a provider override to use it."
+msgstr "You can still install this shop. Change the app content languages or set a shop override to use it."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.label
@@ -1899,22 +1899,22 @@ msgstr "{0} offers: {languages}."
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.offers"
-msgstr "This source offers: {languages}."
+msgstr "This shop offers: {languages}."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.onboardingWarn"
-msgstr "You can continue setup. Change the content languages later or set a provider override."
+msgstr "You can continue setup. Change the content languages later or set a shop override."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.providerSave"
-msgstr "Your other settings can still be saved. Requests for this source are skipped until one of its languages is selected."
+msgstr "Your other settings can still be saved. Requests for this shop are skipped until one of its languages is selected."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.searchSelection"
-msgstr "This search skips sources whose declared languages do not match your content languages. Change the content languages in settings to include one of their languages."
+msgstr "This search skips shops whose declared languages do not match your content languages. Change the content languages in settings to include one of their languages."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
@@ -1991,7 +1991,7 @@ msgstr "Cover image URL must start with http:// or https://."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 msgid "detail.cover.reset"
-msgstr "Reset to provider cover"
+msgstr "Reset to shop cover"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaCustomCoverDialog.tsx
@@ -2114,7 +2114,7 @@ msgstr "Other titles"
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
-msgstr "Source"
+msgstr "Shop"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2185,7 +2185,7 @@ msgstr "Migrate"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.providerSettings"
-msgstr "Provider settings"
+msgstr "Shop settings"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2236,12 +2236,12 @@ msgstr "Custom cover or metadata"
 #. placeholder {1}: mappingLabel(preview.resultPreferredMappingId)
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.defaultAndChapterSource"
-msgstr "Default source: {0} · Chapter source: {1}"
+msgstr "Default shop: {0} · Chapter shop: {1}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.description"
-msgstr "Review both titles before merging. The kept title receives every provider source, chapter, reading-progress row and library detail. Nothing changes until you confirm."
+msgstr "Review both titles before merging. The kept title receives every shop link, chapter, reading-progress row and library detail. Nothing changes until you confirm."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: preview.duplicateChapterCount
@@ -2258,7 +2258,7 @@ msgstr "Duplicate removed"
 #. placeholder {0}: preview.duplicateMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.duplicateSources"
-msgstr "{0, plural, one {# duplicate source} other {# duplicate sources}}"
+msgstr "{0, plural, one {# duplicate shop} other {# duplicate shops}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2308,7 +2308,7 @@ msgstr "Moves in"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.noDuplicates"
-msgstr "Provider sources and chapters are combined without duplicates."
+msgstr "Shops and chapters are combined without duplicates."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2328,7 +2328,7 @@ msgstr "Could not build the merge preview."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.providerSources"
-msgstr "Provider sources"
+msgstr "Shops"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: side.readChapterCount
@@ -2345,7 +2345,7 @@ msgstr "Saved position"
 #. placeholder {0}: side.mappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.sourceCount"
-msgstr "{0, plural, one {# source} other {# sources}}"
+msgstr "{0, plural, one {# shop} other {# shops}}"
 
 #. Provider source identifier shown after the label.
 #. Provider source identifier shown after the label.
@@ -2379,7 +2379,7 @@ msgstr "Merge warnings"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.migrationUnavailable"
-msgstr "This title has no provider mapping to migrate from."
+msgstr "This title has no shop linked to migrate from."
 
 #. More actions button accessible name; title follows.
 #. js-lingui-explicit-id
@@ -2395,13 +2395,13 @@ msgstr "Not started"
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.providerRequestFailed"
-msgstr "The provider request failed."
+msgstr "The shop request failed."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 #: app/features/library/components/MangaProviderSwitcher.tsx
 msgid "detail.providers.chapterSource"
-msgstr "Chapter source"
+msgstr "Chapter shop"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2412,7 +2412,7 @@ msgstr "Default"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
 msgid "detail.providers.empty"
-msgstr "No provider source is attached to this title."
+msgstr "No shop is attached to this title."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
@@ -2433,7 +2433,7 @@ msgstr "Split title"
 #: app/features/library/components/MangaProviderSwitcher.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "detail.providers.title"
-msgstr "Providers"
+msgstr "Shops"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
@@ -2486,7 +2486,7 @@ msgstr "Recommendations"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
 msgid "detail.related.recommendationsEmpty"
-msgstr "No recommendations from this provider."
+msgstr "No recommendations from this shop."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
@@ -2501,7 +2501,7 @@ msgstr "Related titles"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
 msgid "detail.related.relatedTitlesEmpty"
-msgstr "No related titles from this provider."
+msgstr "No related titles from this shop."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
@@ -2534,12 +2534,12 @@ msgstr "Share {title}"
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.sourceLoadError"
-msgstr "This title could not be loaded from its source. Try again."
+msgstr "This title could not be loaded from its shop. Try again."
 
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.sourceUpdateError"
-msgstr "Could not update the source."
+msgstr "Could not update the shop."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2591,7 +2591,7 @@ msgstr "Related"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.tab.sources"
-msgstr "Sources"
+msgstr "Shops"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2618,22 +2618,22 @@ msgstr "{chapterCount} and {readStateCount} move."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.confirm"
-msgstr "Split source"
+msgstr "Split shop"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.description"
-msgstr "The selected source, its chapters and their reading progress move to a new local title. The original title keeps its library entry and everything else."
+msgstr "The selected shop, its chapters and their reading progress move to a new local title. The original title keeps its library entry and everything else."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.error"
-msgstr "Could not split the provider source."
+msgstr "Could not split the shop."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/use-unmerge-request.ts
 msgid "detail.unmerge.missing"
-msgstr "That provider source no longer exists."
+msgstr "That shop link no longer exists."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2655,7 +2655,7 @@ msgstr "{0, plural, one {# read state} other {# read states}}"
 #. placeholder {0}: preview.remainingMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.remainingSources"
-msgstr "{0, plural, one {# source stays on this title.} other {# sources stay on this title.}}"
+msgstr "{0, plural, one {# shop stays on this title.} other {# shops stay on this title.}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2665,7 +2665,7 @@ msgstr "Splitting…"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.title"
-msgstr "Split provider source into a new title?"
+msgstr "Split shop into a new title?"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/use-unmerge-request.ts
@@ -3226,12 +3226,12 @@ msgstr "Add to library"
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.allProviders"
-msgstr "All providers"
+msgstr "All shops"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.allSectionsFailed"
-msgstr "Every section from this provider failed to load. Try again."
+msgstr "Every section from this shop failed to load. Try again."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -3259,7 +3259,7 @@ msgstr "Couldn’t copy"
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.description"
-msgstr "Browse trending, popular, latest and more from your enabled providers."
+msgstr "Browse trending, popular, latest and more from your enabled shops."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -3336,12 +3336,12 @@ msgstr "Current"
 #. placeholder {0}: option.label
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.homeSource.isHome"
-msgstr "{0} is your home source"
+msgstr "{0} is your home shop"
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
 msgid "discover.homeSource.promptDescription"
-msgstr "Choose which source Discover opens first. You can change it any time from the source button in Discover."
+msgstr "Choose which shop Discover opens first. You can change it any time from the shop button in Discover."
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
@@ -3353,7 +3353,7 @@ msgstr "Which one is home?"
 #. placeholder {0}: option.label
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.homeSource.setHome"
-msgstr "Set {0} as home source"
+msgstr "Set {0} as home shop"
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
@@ -3417,7 +3417,7 @@ msgstr "{summary} · Network: {networkCause}"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.noSource"
-msgstr "No source matches"
+msgstr "No shop matches"
 
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
@@ -3480,7 +3480,7 @@ msgstr "Retry loading more titles"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.searchSource"
-msgstr "Search sources…"
+msgstr "Search shops…"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverShapedSections.tsx
@@ -3551,7 +3551,7 @@ msgstr "See all"
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.sessionExpired.body"
-msgstr "Sign in again to keep browsing provider titles."
+msgstr "Sign in again to keep browsing shop titles."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
@@ -3577,17 +3577,17 @@ msgstr "Show title {number} of {total}"
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.body"
-msgstr "Provider titles need an account. Your library stays on this device."
+msgstr "Shop titles need an account. Your library stays on this device."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.region"
-msgstr "Provider sign-in"
+msgstr "Shop sign-in"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.title"
-msgstr "Sign in to browse providers"
+msgstr "Sign in to browse shops"
 
 #. Names the floating button that switches the source Discover shows.
 #. Names the floating button that switches the source Discover shows.
@@ -3595,7 +3595,7 @@ msgstr "Sign in to browse providers"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.source"
-msgstr "Source"
+msgstr "Shop"
 
 #. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
@@ -3683,7 +3683,7 @@ msgstr "DNS changed during the test. Your current setting was kept."
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.checking"
-msgstr "Checking the source hostname with Cloudflare…"
+msgstr "Checking the shop hostname with Cloudflare…"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
@@ -3698,7 +3698,7 @@ msgstr "Cloudflare will receive this lookup. If it succeeds, the app will use Cl
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.saved"
-msgstr "The source hostname resolved with Cloudflare. Cloudflare DNS was saved."
+msgstr "The shop hostname resolved with Cloudflare. Cloudflare DNS was saved."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
@@ -3708,7 +3708,7 @@ msgstr "Try Cloudflare DNS"
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.unresolved"
-msgstr "Cloudflare could not resolve the source. Your previous DNS setting was kept."
+msgstr "Cloudflare could not resolve the shop. Your previous DNS setting was kept."
 
 #. js-lingui-explicit-id
 #: app/features/downloads/download-engine.ts
@@ -3724,7 +3724,7 @@ msgstr "Manage storage"
 #. js-lingui-explicit-id
 #: app/features/downloads/download-engine.ts
 msgid "downloads.noProvider"
-msgstr "This chapter has no provider to download from."
+msgstr "This chapter has no shop to download from."
 
 #. js-lingui-explicit-id
 #: app/components/DownloadSelectionNotice.tsx
@@ -3780,12 +3780,12 @@ msgstr "Your place in the chapter is up to date."
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.badges.providerUnavailable"
-msgstr "Provider unavailable"
+msgstr "Shop unavailable"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.badges.providerUnavailableDescription"
-msgstr "Try again when the source is reachable."
+msgstr "Try again when the shop is reachable."
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
@@ -4177,12 +4177,12 @@ msgstr "Open your library"
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.blocked"
-msgstr "This network is blocking the source."
+msgstr "This network is blocking the shop."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.dns"
-msgstr "Can't reach the source. Your network or DNS may be blocking it."
+msgstr "Can't reach the shop. Your network or DNS may be blocking it."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -4192,12 +4192,12 @@ msgstr "The connection was refused or dropped."
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.server"
-msgstr "The source had a problem."
+msgstr "The shop had a problem."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.timeout"
-msgstr "The source took too long to respond."
+msgstr "The shop took too long to respond."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -4228,12 +4228,12 @@ msgstr "The local library restarted, so this change may or may not have been sav
 #: app/features/search/components/SearchPage.tsx
 #: app/lib/failure-copy.ts
 msgid "error.kind.providerUnavailable"
-msgstr "The source isn't responding. Try again in a moment."
+msgstr "The shop isn't responding. Try again in a moment."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.kind.rateLimited"
-msgstr "The source is limiting requests. Wait a moment and try again."
+msgstr "The shop is limiting requests. Wait a moment and try again."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -4267,7 +4267,7 @@ msgstr "you're offline"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.rateLimited"
-msgstr "the source is rate limiting requests"
+msgstr "the shop is rate limiting requests"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4279,13 +4279,13 @@ msgstr "the connection was refused"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.server"
-msgstr "the source returned an error"
+msgstr "the shop returned an error"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.timeout"
-msgstr "the source timed out"
+msgstr "the shop timed out"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4297,7 +4297,7 @@ msgstr "the secure connection failed"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.unknown"
-msgstr "the source did not respond"
+msgstr "the shop did not respond"
 
 #. Gateway per-account allowance; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -4325,7 +4325,7 @@ msgstr "The shared gateway is at its limit right now. Wait a moment and try agai
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.rateLimit.source"
-msgstr "The source is limiting requests. Try again in {seconds}s."
+msgstr "The shop is limiting requests. Try again in {seconds}s."
 
 #. Upstream MangaDex rate limit/park; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -5066,32 +5066,32 @@ msgstr "The update changed or was not reviewed. Check for updates again."
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityDescription"
-msgstr "Provider operations, failures and health checks stored on this device."
+msgstr "Shop operations, failures and health checks stored on this device."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.all"
-msgstr "No activity recorded for this provider."
+msgstr "No activity recorded for this shop."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.error"
-msgstr "No errors recorded for this provider."
+msgstr "No errors recorded for this shop."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.info"
-msgstr "No info recorded for this provider."
+msgstr "No info recorded for this shop."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.warn"
-msgstr "No warnings recorded for this provider."
+msgstr "No warnings recorded for this shop."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEntries"
-msgstr "Provider activity entries"
+msgstr "Shop activity entries"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5106,17 +5106,17 @@ msgstr "Recent activity"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesCount"
-msgstr "{count, plural, one {# library title uses this provider} other {# library titles use this provider}}"
+msgstr "{count, plural, one {# library title uses this shop} other {# library titles use this shop}}"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesDescription"
-msgstr "Library titles that use this provider. Choose another source to switch one to another provider."
+msgstr "Library titles that use this shop. Choose another shop to switch one."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesEmpty"
-msgstr "No library titles use this provider."
+msgstr "No library titles use this shop."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5152,7 +5152,7 @@ msgstr "Back to the store"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.capabilitiesDescription"
-msgstr "Features exposed by this provider."
+msgstr "Features offered by this shop."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5252,7 +5252,7 @@ msgstr "Warnings"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.healthCheckDescription"
-msgstr "Runs static checks on the install, runtime binding and declared capabilities. The optional network check runs the provider's search once and is off by default."
+msgstr "Runs static checks on the install, runtime binding and declared capabilities. The optional network check runs the shop's search once and is off by default."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5272,7 +5272,7 @@ msgstr "Health check"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.includeNetworkCheck"
-msgstr "Include network check (runs provider search)"
+msgstr "Include network check (runs shop search)"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5287,12 +5287,12 @@ msgstr "Last check: {formattedDate}"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.loadErrorMessage"
-msgstr "Provider details failed to load. Try again in a moment."
+msgstr "Shop details failed to load. Try again in a moment."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.loadErrorTitle"
-msgstr "Could not load provider"
+msgstr "Could not load shop"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5322,7 +5322,7 @@ msgstr "No health check has run yet."
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.noManifestUrl"
-msgstr "No manifest URL is recorded for this provider, so updates cannot be checked."
+msgstr "No update source is recorded for this shop, so updates cannot be checked."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5347,17 +5347,17 @@ msgstr "Overview"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.permissionsDescription"
-msgstr "Network and storage access requested by the provider."
+msgstr "Network and storage access requested by this shop."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.providerDetails"
-msgstr "Provider details"
+msgstr "Shop details"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.providerWarningsTitle"
-msgstr "Provider warnings"
+msgstr "Shop warnings"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5397,12 +5397,12 @@ msgstr "Uninstall"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallBody"
-msgstr "This removes the provider record and its saved settings from this device. Your library, manga entries, and reading progress stay. You can install the provider again from its manifest URL."
+msgstr "This removes the shop and its saved settings from this device. Your library, manga entries, and reading progress stay. You can install the shop again from the store."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallBuiltInBody"
-msgstr "This removes the provider record and its saved settings from this device. Your library, manga entries, and reading progress stay. Because this provider is built in, it will not be installed again after a restart or app update, and a backup restore does not bring it back. Only clearing the app’s local data restores it."
+msgstr "This removes the shop and its saved settings from this device. Your library, manga entries, and reading progress stay. Because this shop is built in, it will not be installed again after a restart or app update, and a backup restore does not bring it back. Only clearing the app’s local data restores it."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5412,7 +5412,7 @@ msgstr "Uninstalling…"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallProvider"
-msgstr "Uninstall provider"
+msgstr "Uninstall shop"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5482,7 +5482,7 @@ msgstr "Update check failed"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateConfirmBody"
-msgstr "The provider manifest is replaced with the validated remote manifest. Enabled state and saved settings stay as they are."
+msgstr "The shop is updated to the validated version. Enabled state and saved settings stay as they are."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5492,7 +5492,7 @@ msgstr "Update {providerName} to v{version}?"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateProvider"
-msgstr "Update provider"
+msgstr "Update shop"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5555,7 +5555,7 @@ msgstr "Could not load the document."
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.error.removeProvider"
-msgstr "Could not remove the provider."
+msgstr "Could not remove the shop."
 
 #. js-lingui-explicit-id
 #: app/routes/extensions.lazy.tsx
@@ -5570,7 +5570,7 @@ msgstr "Could not review the recipe."
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.error.saveSettings"
-msgstr "Could not save provider settings."
+msgstr "Could not save shop settings."
 
 #. js-lingui-explicit-id
 #: app/lib/use-manual-publisher-key.ts
@@ -5581,7 +5581,7 @@ msgstr "Could not trust the publisher key."
 #: app/routes/extensions.$providerId.lazy.tsx
 #: app/routes/extensions.lazy.tsx
 msgid "extensions.error.updateProvider"
-msgstr "Could not update the provider."
+msgstr "Could not update the shop."
 
 #. js-lingui-explicit-id
 #: app/lib/use-manual-publisher-key.ts
@@ -6203,12 +6203,12 @@ msgstr "No languages declared"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.providerCount.one"
-msgstr "1 installed provider"
+msgstr "1 installed shop"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.providerCount.other"
-msgstr "{count} installed providers"
+msgstr "{count} installed shops"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6713,7 +6713,7 @@ msgstr "Allow mature content"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.allowMatureContentDescription"
-msgstr "Request the provider's mature ratings when the app also allows explicit content."
+msgstr "Request the shop's mature ratings when the app also allows explicit content."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6723,12 +6723,12 @@ msgstr "Authentication"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.authenticationPlaceholder"
-msgstr "Provider sign-in is not available in this build. This placeholder is saved for when it is."
+msgstr "Shop sign-in is not available in this build. This placeholder is saved for when it is."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.authenticationSession"
-msgstr "The provider reports an active session on this device."
+msgstr "This shop reports an active session on this device."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6738,7 +6738,7 @@ msgstr "Content languages"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.contentLanguagesDescription"
-msgstr "Inherit follows the app setting. A list requests only those translations; all accepts every translation the provider publishes."
+msgstr "Inherit follows the app setting. A list requests only those translations; all accepts every translation the shop publishes."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6763,7 +6763,7 @@ msgstr "Excluded tags"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.excludedTagsDescription"
-msgstr "Comma-separated tag identifiers to hide from this provider's results."
+msgstr "Comma-separated tag identifiers to hide from this shop's results."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6778,7 +6778,7 @@ msgstr "Included tags"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.includedTagsDescription"
-msgstr "Comma-separated tag identifiers the provider understands. Empty includes every tag."
+msgstr "Comma-separated tag identifiers the shop understands. Empty includes every tag."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6793,12 +6793,12 @@ msgstr "Settings not saved"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.providerDefault"
-msgstr "Provider default"
+msgstr "Shop default"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.providerOptions"
-msgstr "Provider options"
+msgstr "Shop options"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6808,12 +6808,12 @@ msgstr "Rate limit override (requests per minute)"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.rateLimitDescription"
-msgstr "Requests allowed per minute. Empty uses the provider default."
+msgstr "Requests allowed per minute. Empty uses the shop default."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.rateLimitDescriptionWithDefault"
-msgstr "Requests allowed per minute. Empty uses the provider default of {requestsPerMinute}."
+msgstr "Requests allowed per minute. Empty uses the shop default of {requestsPerMinute}."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6838,7 +6838,7 @@ msgstr "Suggestive"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.ratingsDescription"
-msgstr "Leave every rating off to use the provider default. Turning NSFW off in app settings still limits results to safe and suggestive."
+msgstr "Leave every rating off to use the shop default. Turning NSFW off in app settings still limits results to safe and suggestive."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6848,7 +6848,7 @@ msgstr "Region / locale"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.regionLocaleDescription"
-msgstr "Preferred region for this provider's catalog."
+msgstr "Preferred region for this shop's catalog."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6868,12 +6868,12 @@ msgstr "Save settings"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.sectionDescription"
-msgstr "Only settings this provider declares are shown; saved values apply to the next provider request."
+msgstr "Only settings this shop declares are shown; saved values apply to the next shop request."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.sectionTitle"
-msgstr "Provider settings"
+msgstr "Shop settings"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6883,7 +6883,7 @@ msgstr "Selected languages"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.selectedLanguagesDescription"
-msgstr "Comma-separated language codes for this provider's chapters and translations."
+msgstr "Comma-separated language codes for this shop's chapters and translations."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6943,7 +6943,7 @@ msgstr "Disabled"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.disableProvider"
-msgstr "Disable provider"
+msgstr "Disable shop"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6953,7 +6953,7 @@ msgstr "Enabled"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.enableProvider"
-msgstr "Enable provider"
+msgstr "Enable shop"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6978,7 +6978,7 @@ msgstr "Unknown"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.installedProviders"
-msgstr "Installed providers"
+msgstr "Installed shops"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7078,12 +7078,12 @@ msgstr "View source"
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.trust.declineFailed"
-msgstr "Could not save your choice for this provider."
+msgstr "Could not save your choice for this shop."
 
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.trust.holdFailed"
-msgstr "Could not put this provider on hold."
+msgstr "Could not put this shop on hold."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7108,27 +7108,27 @@ msgstr "Revoked"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldBody.keep"
-msgstr "You put it on hold, so new provider calls are refused until you keep it. Trusting its publisher key later does not lift the hold. Chapters already stored on this device stay readable."
+msgstr "You put it on hold, so new shop requests are refused until you keep it. Trusting its publisher key later does not lift the hold. Chapters already stored on this device stay readable."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldBody.reinstall"
-msgstr "You put it on hold, so new provider calls are refused until you keep it or reinstall it from a signed source. Trusting its publisher key later does not lift the hold. Chapters already stored on this device stay readable."
+msgstr "You put it on hold, so new shop requests are refused until you keep it or reinstall it from a signed source. Trusting its publisher key later does not lift the hold. Chapters already stored on this device stay readable."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldTitle"
-msgstr "Provider on hold"
+msgstr "Shop on hold"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.holdDialogBody.keep"
-msgstr "It stays installed and its stored chapters stay readable, but it makes no new provider calls until you keep it. Turning it on again does not lift the hold."
+msgstr "It stays installed and its stored chapters stay readable, but it makes no new shop requests until you keep it. Turning it on again does not lift the hold."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.holdDialogBody.reinstall"
-msgstr "It stays installed and its stored chapters stay readable, but it makes no new provider calls until you keep it or reinstall it from a verified source. Turning it on again does not lift the hold."
+msgstr "It stays installed and its stored chapters stay readable, but it makes no new shop requests until you keep it or reinstall it from a verified source. Turning it on again does not lift the hold."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7158,12 +7158,12 @@ msgstr "Kept as unverified"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.pausedBody"
-msgstr "MangaVerse paused this source, so it makes no new calls for now. Chapters already stored on this device stay readable."
+msgstr "MangaVerse paused this shop, so it makes no new requests for now. Chapters already stored on this device stay readable."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.pausedTitle"
-msgstr "Source paused"
+msgstr "Shop paused"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7183,22 +7183,22 @@ msgstr "Its version or publisher key is on a revocation list, so new searches, u
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.revokedTitle"
-msgstr "Provider revoked"
+msgstr "Shop revoked"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldBody.keep"
-msgstr "It was installed without a publisher signature, so it makes no new provider calls until you choose. Keep it as it is to use it. Chapters already stored on this device stay readable."
+msgstr "It was installed without a publisher signature, so it makes no new shop requests until you choose. Keep it as it is to use it. Chapters already stored on this device stay readable."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldBody.reinstall"
-msgstr "It was installed without a publisher signature, so it makes no new provider calls until you choose. Keep it as it is to use it, or reinstall it from a signed source. Chapters already stored on this device stay readable."
+msgstr "It was installed without a publisher signature, so it makes no new shop requests until you choose. Keep it as it is to use it, or reinstall it from a signed source. Chapters already stored on this device stay readable."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldTitle"
-msgstr "Unsigned provider on hold"
+msgstr "Unsigned shop on hold"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7208,7 +7208,7 @@ msgstr "It was installed without a publisher signature."
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unverifiedBody"
-msgstr "{reason} Nothing changes until you choose: reinstall it from a signed source, keep it as it is, or put it on hold so it makes no new provider calls."
+msgstr "{reason} Nothing changes until you choose: reinstall it from a signed source, keep it as it is, or put it on hold so it makes no new shop requests."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7218,7 +7218,7 @@ msgstr "Its publisher key has not been verified out of band on this device."
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unverifiedTitle"
-msgstr "Unverified provider"
+msgstr "Unverified shop"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts
@@ -7956,7 +7956,7 @@ msgstr "Local-first"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateBody"
-msgstr "No ads, no tracking, sources you choose."
+msgstr "No ads, no tracking, shops you choose."
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
@@ -8322,7 +8322,7 @@ msgstr "Favorite selected"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.filterByProvider"
-msgstr "Filter by provider"
+msgstr "Filter by shop"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -8474,7 +8474,7 @@ msgstr "{progressValue}% read"
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.provider"
-msgstr "Provider"
+msgstr "Shop"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryUpdates.tsx
@@ -8831,7 +8831,7 @@ msgstr "Reading progress"
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
 msgid "library.shelves.field.provider"
-msgstr "Provider"
+msgstr "Shop"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
@@ -8901,7 +8901,7 @@ msgstr "No library categories yet."
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
 msgid "library.shelves.noProviders"
-msgstr "No providers in your library yet."
+msgstr "No shops in your library yet."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelvesSettingsPage.tsx
@@ -9067,7 +9067,7 @@ msgstr "Progress · furthest"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.sort.provider"
-msgstr "Provider · A–Z"
+msgstr "Shop · A–Z"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -9270,7 +9270,7 @@ msgstr "Update failures"
 #: app/features/library/components/LibraryUpdates.tsx
 #: app/features/library/update-labels.ts
 msgid "library.updates.hint"
-msgstr "Check your providers for new chapters."
+msgstr "Check your shops for new chapters."
 
 #. Badge on a new-chapter digest row.
 #. js-lingui-explicit-id
@@ -9299,7 +9299,7 @@ msgstr "New chapters"
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.noProviderSource"
-msgstr "No provider source"
+msgstr "No shop linked"
 
 #. Update check progress; titles checked, then all titles.
 #. js-lingui-explicit-id
@@ -9547,7 +9547,7 @@ msgstr "{offlineChapters}/{totalChapters} offline"
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openSource"
-msgstr "Open source"
+msgstr "Open shop"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -9633,7 +9633,7 @@ msgstr "Applying…"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.applying.description"
-msgstr "Updating provider mappings in the local library. Keep this tab open."
+msgstr "Updating shop links in the local library. Keep this tab open."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9741,7 +9741,7 @@ msgstr "Source id: {0}"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidate.targetId"
-msgstr "Target provider manga id"
+msgstr "Target shop title ID"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9756,7 +9756,7 @@ msgstr "Migration candidates"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.description"
-msgstr "Search the target provider for each title, review the match, then choose what to migrate."
+msgstr "Search the target shop for each title, review the match, then choose what to migrate."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9766,7 +9766,7 @@ msgstr "Deselect all"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.downloadsBody"
-msgstr "Cached or downloaded chapter files and provider-specific data stay with the source provider. Export a backup before a large migration."
+msgstr "Cached or downloaded chapter files and shop-specific data stay with the original shop. Export a backup before a large migration."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9776,7 +9776,7 @@ msgstr "Downloaded chapters may not migrate"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.empty"
-msgstr "No library titles are linked to the selected source provider."
+msgstr "No library titles are linked to the selected shop."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9815,7 +9815,7 @@ msgstr "Confirm migration"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.description"
-msgstr "Move library titles from one provider to another. Review matches before applying changes."
+msgstr "Move library titles from one shop to another. Review matches before applying changes."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -9827,7 +9827,7 @@ msgstr "Dismiss"
 #. placeholder {1}: downloads.offline
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.body"
-msgstr "Downloads kept on the old source: {0} ({1} offline). They stay saved and readable offline on the old source mapping; migration never deletes downloads or cached pages."
+msgstr "Downloads kept on the old shop: {0} ({1} offline). They stay saved and readable offline on the old shop; migration never deletes downloads or cached pages."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9837,7 +9837,7 @@ msgstr "You can review or remove them later in Storage."
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.none"
-msgstr "No downloaded chapters are affected. Nothing is deleted from the old source."
+msgstr "No downloaded chapters are affected. Nothing is deleted from the old shop."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9849,12 +9849,12 @@ msgstr "Open Storage"
 #. placeholder {1}: downloads.offlineCount
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.perTitle"
-msgstr "Downloads on the old source: {0} ({1} offline)."
+msgstr "Downloads on the old shop: {0} ({1} offline)."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.title"
-msgstr "Offline downloads stay on the old source"
+msgstr "Offline downloads stay on the old shop"
 
 #. js-lingui-explicit-id
 #: app/queries/migration-mutations.ts
@@ -9891,17 +9891,17 @@ msgstr "Invalid migration link"
 #. placeholder {0}: sourceNames.join(', ')
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.multipleBody"
-msgstr "This batch groups titles by their preferred provider mapping across {0}. Migration works one source mapping at a time: choose the provider whose mappings you want to migrate. Titles without a mapping on that provider are skipped and listed below."
+msgstr "This batch groups titles by their preferred shop across {0}. Migration works one shop at a time: choose the shop whose titles you want to migrate. Titles not linked to that shop are skipped and listed below."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.multipleTitle"
-msgstr "Multiple source providers in this selection"
+msgstr "Multiple shops in this selection"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.selectedSource"
-msgstr "the selected source provider"
+msgstr "the selected shop"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: requestedMangaIds.length
@@ -9960,12 +9960,12 @@ msgstr "This link carries too many titles; one batch accepts at most {limit}. Re
 #. placeholder {0}: requestedMangaIds.length
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.unavailableBody"
-msgstr "{0, plural, one {{providerId} is not installed or enabled, so the # selected title cannot be migrated from it. Install or enable the provider, choose another source, or start again from the library.} other {{providerId} is not installed or enabled, so the # selected titles cannot be migrated from it. Install or enable the provider, choose another source, or start again from the library.}}"
+msgstr "{0, plural, one {{providerId} is not installed or enabled, so the # selected title cannot be migrated from it. Install or enable the shop, choose another shop, or start again from the library.} other {{providerId} is not installed or enabled, so the # selected titles cannot be migrated from it. Install or enable the shop, choose another shop, or start again from the library.}}"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.unavailableTitle"
-msgstr "Selected source provider is unavailable"
+msgstr "Selected shop is unavailable"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10011,34 +10011,34 @@ msgstr "Manga identity was not found."
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sameProvider"
-msgstr "Source and target providers must be different."
+msgstr "Source and target shops must be different."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sourceChapters"
-msgstr "Downloaded or cached chapters from the source provider may not transfer automatically."
+msgstr "Downloaded or cached chapters from the original shop may not transfer automatically."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sourceMappingMissing"
-msgstr "This title is not linked to the selected source provider."
+msgstr "This title is not linked to the selected shop."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.targetCollision"
-msgstr "Target provider manga id is already linked to a different title."
+msgstr "Target shop title ID is already linked to a different title."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.targetExists"
-msgstr "Target provider mapping already exists for this title."
+msgstr "This title is already linked to the target shop."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
 #. placeholder {1}: comparison.target.index
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.comparable"
-msgstr "Last read on the old source: Ch. {0} ({sourcePercent}%). Target has Ch. {1}; progress is not copied, so the old chapter keeps it and the target starts from its own state."
+msgstr "Last read on the old shop: Ch. {0} ({sourcePercent}%). Target has Ch. {1}; progress is not copied, so the old chapter keeps it and the target starts from its own state."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -10048,7 +10048,7 @@ msgstr "Last read"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.none"
-msgstr "No reading progress on the old source to compare."
+msgstr "No reading progress on the old shop to compare."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
@@ -10056,13 +10056,13 @@ msgstr "No reading progress on the old source to compare."
 #. placeholder {2}: comparison.targetChapterCount
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.targetMissingChapter"
-msgstr "Last read on the old source: Ch. {0} ({sourcePercent}%). Target has no Ch. {1} (it has {2}); progress stays on the old chapter and is not matched on the target."
+msgstr "Last read on the old shop: Ch. {0} ({sourcePercent}%). Target has no Ch. {1} (it has {2}); progress stays on the old chapter and is not matched on the target."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.targetNoChapters"
-msgstr "Last read on the old source: Ch. {0} ({sourcePercent}%). Target has no cached chapters yet; progress stays on the old chapter, and target chapters load from the new source after switching."
+msgstr "Last read on the old shop: Ch. {0} ({sourcePercent}%). Target has no cached chapters yet; progress stays on the old chapter, and target chapters load from the new shop after switching."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10082,22 +10082,22 @@ msgstr "Downloaded or cached chapter files"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.providerData"
-msgstr "Source provider ids, auth and provider-only metadata"
+msgstr "Shop IDs, sign-in and shop-only details"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.urls"
-msgstr "Provider-specific URLs and page caches"
+msgstr "Shop-specific URLs and page caches"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.activeMoved"
-msgstr "Active sources moved"
+msgstr "Active shops moved"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.defaultsMoved"
-msgstr "Default providers moved"
+msgstr "Default shops moved"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -10134,12 +10134,12 @@ msgstr "Reading progress copied"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.progressValue"
-msgstr "None — stays on the old source"
+msgstr "None — stays on the old shop"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.providersNote"
-msgstr "Moving titles from {sourceProviderName} to {targetProviderName}. Old chapters, reading progress and downloads stay on the old source mapping."
+msgstr "Moving titles from {sourceProviderName} to {targetProviderName}. Old chapters, reading progress and downloads stay on the old shop."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -10154,7 +10154,7 @@ msgstr "Preflight review"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.sourceChapters"
-msgstr "Source chapters kept"
+msgstr "Original chapters kept"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -10233,42 +10233,42 @@ msgstr "Choose where titles come from and where they should move."
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.needTwo"
-msgstr "Install or enable at least two providers to migrate titles."
+msgstr "Install or enable at least two shops to migrate titles."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.needTwoTitle"
-msgstr "Two providers needed"
+msgstr "Two shops needed"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.selectSource"
-msgstr "Select source provider"
+msgstr "Select source shop"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.selectTarget"
-msgstr "Select target provider"
+msgstr "Select target shop"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.source"
-msgstr "Source provider"
+msgstr "Source shop"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.target"
-msgstr "Target provider"
+msgstr "Target shop"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.title"
-msgstr "Providers"
+msgstr "Shops"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.validation"
-msgstr "Choose different source and target providers to continue."
+msgstr "Choose different source and target shops to continue."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -10328,7 +10328,7 @@ msgstr "Review"
 #. js-lingui-explicit-id
 #: app/features/migration/search-migration-targets.ts
 msgid "migration.search.failed"
-msgstr "Target provider search failed."
+msgstr "Target shop search failed."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10343,7 +10343,7 @@ msgstr "{providerId} does not support search."
 #. js-lingui-explicit-id
 #: app/queries/migration-query-options.ts
 msgid "migration.search.noTarget"
-msgstr "Select a target provider first."
+msgstr "Select a target shop first."
 
 #. js-lingui-explicit-id
 #: app/queries/migration-query-options.ts
@@ -10425,7 +10425,7 @@ msgstr "Verify"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationStepper.tsx
 msgid "migration.steps.source"
-msgstr "Providers"
+msgstr "Shops"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationStepper.tsx
@@ -10509,7 +10509,7 @@ msgstr "Review migration"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.targetFallback"
-msgstr "the target provider"
+msgstr "the target shop"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10549,7 +10549,7 @@ msgstr "Keep migration"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.undo.confirm.description"
-msgstr "This restores the previous default and active provider mappings for this migration batch. Target mappings, chapters, reading progress and offline downloads stay in place."
+msgstr "This restores the previous default and active shops for this migration batch. Target shop links, chapters, reading progress and offline downloads stay in place."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10643,7 +10643,7 @@ msgstr "Verification results"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.lostSource"
-msgstr "Source chapters are missing (found {actual}, expected {expected})."
+msgstr "Original chapters are missing (found {actual}, expected {expected})."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10653,12 +10653,12 @@ msgstr "Target chapters are missing (found {actual}, expected {expected})."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.ok"
-msgstr "Source chapters kept: {sourceCount}. Target chapters: {targetCount}."
+msgstr "Original chapters kept: {sourceCount}. Target chapters: {targetCount}."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.targetEmpty"
-msgstr "Target has no chapters yet; they load from the new source when the title opens."
+msgstr "Target has no chapters yet; they load from the new shop when the title opens."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -10673,17 +10673,17 @@ msgstr "Verification could not run"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.changed"
-msgstr "Downloads on the old source changed since preflight (now {actual}, expected {expected})."
+msgstr "Downloads on the old shop changed since preflight (now {actual}, expected {expected})."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.lost"
-msgstr "Downloads on the old source are missing (found {actual}, expected {expected})."
+msgstr "Downloads on the old shop are missing (found {actual}, expected {expected})."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.none"
-msgstr "No downloads on the old source; nothing to retain."
+msgstr "No downloads on the old shop; nothing to retain."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10693,7 +10693,7 @@ msgstr "Downloads are missing their chapters."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.retained"
-msgstr "Downloads kept on the old source: {count} ({offline} offline)."
+msgstr "Downloads kept on the old shop: {count} ({offline} offline)."
 
 #. js-lingui-explicit-id
 #: app/queries/migration-mutations.ts
@@ -10753,17 +10753,17 @@ msgstr "Target mapping is present."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.activeMismatch"
-msgstr "The active provider does not point to the target."
+msgstr "The active shop does not point to the target."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.defaultMismatch"
-msgstr "The default provider does not point to the target."
+msgstr "The default shop does not point to the target."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.ok"
-msgstr "Default and active providers point to the target."
+msgstr "Default and active shops point to the target."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10783,22 +10783,22 @@ msgstr "Reading progress expected from preflight is missing."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.none"
-msgstr "No reading progress to compare; existing progress stays on the old source."
+msgstr "No reading progress to compare; existing progress stays on the old shop."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.observed"
-msgstr "{count} reading progress record(s) stay on the old source; progress is not copied to the target."
+msgstr "{count} reading progress record(s) stay on the old shop; progress is not copied to the target."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.preserved"
-msgstr "Reading progress stays on the old source (Ch. {index}, {percent}%)."
+msgstr "Reading progress stays on the old shop (Ch. {index}, {percent}%)."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.preservedGeneric"
-msgstr "Reading progress stays on the old source."
+msgstr "Reading progress stays on the old shop."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10813,12 +10813,12 @@ msgstr "Retry verification"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.rollback.pointers.mismatch"
-msgstr "Provider mappings were not restored to their previous state."
+msgstr "Shop links were not restored to their previous state."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.rollback.pointers.ok"
-msgstr "Previous provider mappings are restored."
+msgstr "Previous shop links are restored."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10833,7 +10833,7 @@ msgstr "Target mapping is no longer present."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.sourceMissing"
-msgstr "Source mapping is missing."
+msgstr "Source shop link is missing."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10878,7 +10878,7 @@ msgstr "Verification"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.verifying.live"
-msgstr "Checking provider mappings, chapters, reading progress and downloads."
+msgstr "Checking shop links, chapters, reading progress and downloads."
 
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
@@ -11263,12 +11263,12 @@ msgstr "{name} could not be reached."
 #. js-lingui-explicit-id
 #: app/components/ProviderFailureDetailsSheet.tsx
 msgid "providerFailure.sheet.generic"
-msgstr "A provider call failed."
+msgstr "A shop request failed."
 
 #. js-lingui-explicit-id
 #: app/components/ProviderFailureDetailsSheet.tsx
 msgid "providerFailure.sheet.title"
-msgstr "Provider unreachable"
+msgstr "Shop unreachable"
 
 #. Background provider failure toast; the classified cause sentence follows.
 #. js-lingui-explicit-id
@@ -11586,7 +11586,7 @@ msgstr "Reader diagnostics"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.gate.error.hydrationMessage"
-msgstr "The chapter is saved locally, but its pages could not be fetched from the provider."
+msgstr "The chapter is saved locally, but its pages could not be fetched from the shop."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11646,7 +11646,7 @@ msgstr "This page can’t be displayed"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.format.mismatch"
-msgstr "This image doesn't match the type its source declared."
+msgstr "This image doesn't match the type its shop declared."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -12439,7 +12439,7 @@ msgstr "Preload behind"
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
 msgid "readerSettings.setting.readingMode.description"
-msgstr "Auto uses the title choice, page shape, provider tags, then the global default."
+msgstr "Auto uses the title choice, page shape, shop tags, then the global default."
 
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
@@ -12594,7 +12594,7 @@ msgstr "global default"
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.source.metadata"
-msgstr "provider tags"
+msgstr "shop tags"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
@@ -12893,7 +12893,7 @@ msgstr "Failures from {provider}"
 #. js-lingui-explicit-id
 #: app/features/library/components/UpdatesPage.tsx
 msgid "releaseRadar.failures.title"
-msgstr "Provider failures"
+msgstr "Shop failures"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/UpdatesPage.tsx
@@ -13062,7 +13062,7 @@ msgstr "Remove language filter {label}"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.chip.removeProvider"
-msgstr "Remove provider filter {label}"
+msgstr "Remove shop filter {label}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13103,7 +13103,7 @@ msgstr "Delete saved search {0}"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.description"
-msgstr "Search your library and your enabled providers."
+msgstr "Search your library and your enabled shops."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13128,7 +13128,7 @@ msgstr "Search filters"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.filters.description"
-msgstr "Narrow results across your library and your enabled providers."
+msgstr "Narrow results across your library and your enabled shops."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13178,12 +13178,12 @@ msgstr "Could not load search"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerFailedFallback"
-msgstr "Provider search failed."
+msgstr "Shop search failed."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerSummary"
-msgstr "{answeredCount} of {statusCount} sources answered"
+msgstr "{answeredCount} of {statusCount} shops answered"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13193,13 +13193,13 @@ msgstr "{failedNames} failed"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerUnavailable"
-msgstr "Provider search unavailable"
+msgstr "Shop search unavailable"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: failedStatuses.length
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerUnavailableSummary"
-msgstr "{0, plural, one {Local results found no match and # provider failed.} other {Local results found no match and # providers failed.}}"
+msgstr "{0, plural, one {Local results found no match and # shop failed.} other {Local results found no match and # shops failed.}}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13254,12 +13254,12 @@ msgstr "Save search"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.searchAllSources"
-msgstr "Search all sources"
+msgstr "Search all shops"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.searchingProviders"
-msgstr "Searching providers…"
+msgstr "Searching shops…"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13328,7 +13328,7 @@ msgstr "Content languages"
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentLanguagesHelp"
-msgstr "Which chapter translations to show. A provider can override this, and a search filter applies only to that search."
+msgstr "Which chapter translations to show. A shop can override this, and a search filter applies only to that search."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13338,12 +13338,12 @@ msgstr "Global preferences for content, performance, and localization."
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.errors"
-msgstr "Show provider errors in search"
+msgstr "Show shop errors in search"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.errorsHelp"
-msgstr "Surface provider failures in search results instead of hiding them silently."
+msgstr "Surface shop failures in search results instead of hiding them silently."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13462,7 +13462,7 @@ msgstr "Health checks and troubleshooting"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.extensionsHint"
-msgstr "Installed sources and provider settings"
+msgstr "Installed shops and shop settings"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13484,7 +13484,7 @@ msgstr "Migration"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.migrationHint"
-msgstr "Move titles between providers"
+msgstr "Move titles between shops"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13703,7 +13703,7 @@ msgstr "All languages"
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.contentLanguages.allHint"
-msgstr "Everything a source offers"
+msgstr "Everything a shop offers"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
@@ -13865,7 +13865,7 @@ msgstr "Show mature content"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.matureContentHelp"
-msgstr "Titles marked 18+ by their source. Off by default."
+msgstr "Titles marked 18+ by their shop. Off by default."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -14008,17 +14008,17 @@ msgstr "Ready"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesEmptyTitle"
-msgstr "No sources enabled yet"
+msgstr "No shops enabled yet"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesLater"
-msgstr "You can still continue and add sources later."
+msgstr "You can still continue and add shops later."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesLead"
-msgstr "Sources are where titles come from. MangaVerse ships with one; Continue always works."
+msgstr "Shops are where titles come from. MangaVerse ships with one; Continue always works."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -14028,7 +14028,7 @@ msgstr "None enabled yet"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesTitle"
-msgstr "Sources"
+msgstr "Shops"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -14056,7 +14056,7 @@ msgstr "Ready"
 #: app/features/onboarding/components/OnboardingChrome.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.step.sources"
-msgstr "Sources"
+msgstr "Shops"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -14071,7 +14071,7 @@ msgstr "Onboarding steps"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.storeBody"
-msgstr "It is a street of shops, one for each source, sorted by language. You can visit it at the end."
+msgstr "It is a street of shops sorted by language. You can visit it at the end."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -14127,7 +14127,7 @@ msgstr "Onboarding"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.visitStore"
-msgstr "Find more sources in the store"
+msgstr "Find more shops in the store"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -14356,29 +14356,29 @@ msgstr "Verifying…"
 #: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.chooseSource"
-msgstr "Choose another source"
+msgstr "Choose another shop"
 
 #. Accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.chooseSourceAria"
-msgstr "Choose another source for {title}"
+msgstr "Choose another shop for {title}"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "sourceHealth.manageProviders"
-msgstr "Manage providers"
+msgstr "Open the store"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "sourceHealth.noAlternate"
-msgstr "No other provider is installed and enabled. Add one in Extensions, then choose another source."
+msgstr "No other shop is installed and enabled. Add one in the store, then choose another shop."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.onlySource"
-msgstr "No other source is installed and on. Add one, then choose another source."
+msgstr "No other shop is installed and on. Add one in the store, then choose another shop."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14416,7 +14416,7 @@ msgstr "No backups found"
 #: app/components/LocalizedStates.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.description"
-msgstr "This manga doesn't have any chapters from this provider yet."
+msgstr "This manga doesn't have any chapters from this shop yet."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14438,13 +14438,13 @@ msgstr "Your shelf is empty"
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.noProvider.description"
-msgstr "Install a provider to start discovering and reading manga."
+msgstr "Install a shop from the store to start discovering and reading manga."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.noProvider.title"
-msgstr "No provider installed"
+msgstr "No shop installed"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14470,24 +14470,24 @@ msgstr "No results found"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "state.empty.noResults.widen"
-msgstr "Check the spelling, or widen the search to every source."
+msgstr "Check the spelling, or widen the search to every shop."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.providerNotFound.description"
-msgstr "This provider is not installed on this device. It may have been removed, or the link is wrong."
+msgstr "This shop is not installed on this device. It may have been removed, or the link is wrong."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.providerNotFound.title"
-msgstr "Provider not found"
+msgstr "Shop not found"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.searchPrompt.description"
-msgstr "Type a title to search your library and your enabled sources."
+msgstr "Type a title to search your library and your enabled shops."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14698,7 +14698,7 @@ msgstr "Browser storage"
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.byProvider"
-msgstr "Cache entries by provider"
+msgstr "Cache entries by shop"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14708,7 +14708,7 @@ msgstr "Local records of cached chapters and images. Clearing this does not remo
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.empty"
-msgstr "No provider cache metadata stored yet."
+msgstr "No shop cache metadata stored yet."
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14733,7 +14733,7 @@ msgstr "Reclaimable cache"
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.title"
-msgstr "Provider cache"
+msgstr "Shop cache"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14749,12 +14749,12 @@ msgstr "{0, plural, one {, but # could not be cleared because their cached image
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.clear.providerCache.description"
-msgstr "Removes cached chapter metadata and cached image data from local storage. Downloads are kept, along with your library, reading progress, and installed providers."
+msgstr "Removes cached chapter metadata and cached image data from local storage. Downloads are kept, along with your library, reading progress, and installed shops."
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.clear.providerCache.label"
-msgstr "Clear provider cache"
+msgstr "Clear shop cache"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: result.clearedCount
@@ -15173,12 +15173,12 @@ msgstr "Yes"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.missing"
-msgstr "The link may be old, or the source is not offered any more."
+msgstr "The link may be old, or the shop is not offered any more."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.missingTitle"
-msgstr "This source is not in the store"
+msgstr "This shop is not in the store"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceBadges.tsx
@@ -15217,7 +15217,7 @@ msgstr "New ones will show up here."
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.empty.title"
-msgstr "No more sources yet"
+msgstr "No more shops yet"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -15298,7 +15298,7 @@ msgstr "Sites it connects to"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.facts.title"
-msgstr "About the source"
+msgstr "About the shop"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -15380,12 +15380,12 @@ msgstr "Webtoon"
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
 msgid "store.link.body"
-msgstr "The link is for a source that MangaVerse does not offer. Nothing was installed or changed."
+msgstr "The link is for a shop that MangaVerse does not offer. Nothing was installed or changed."
 
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
 msgid "store.link.title"
-msgstr "This source is not in the store"
+msgstr "This shop is not in the store"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15411,17 +15411,17 @@ msgstr "Do not show in the store"
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.desktopOnly"
-msgstr "This source works only in the desktop app."
+msgstr "This shop works only in the desktop app."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.disabled"
-msgstr "You turned this source off. Turn it on again in its settings."
+msgstr "You turned this shop off. Turn it on again in its settings."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.held"
-msgstr "The app does not use this source until you allow it in its settings."
+msgstr "The app does not use this shop until you allow it in its settings."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -15431,17 +15431,17 @@ msgstr "Your downloaded chapters and your progress are still here."
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsAppUpdate"
-msgstr "This source needs MangaVerse {version} or newer."
+msgstr "This shop needs MangaVerse {version} or newer."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsRefresh"
-msgstr "The saved list is too old to use this source here. Refresh it to go on."
+msgstr "The saved list is too old to use this shop here. Refresh it to go on."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.paused"
-msgstr "MangaVerse paused this source. Your downloaded chapters still open."
+msgstr "MangaVerse paused this shop. Your downloaded chapters still open."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -15492,17 +15492,17 @@ msgstr "Cancel"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.changed"
-msgstr "The list has changed. Review this source again before you go on."
+msgstr "The list has changed. Review this shop again before you go on."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.failed"
-msgstr "The source could not be checked now. Nothing was changed."
+msgstr "The shop could not be checked now. Nothing was changed."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.gone"
-msgstr "This source is not offered right now."
+msgstr "This shop is not offered right now."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15512,7 +15512,7 @@ msgstr "Review before you install"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.installBody"
-msgstr "A source is a list of instructions, not a program. It can connect only to the sites below."
+msgstr "A shop is a list of instructions, not a program. It can connect only to the sites below."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15522,7 +15522,7 @@ msgstr "Not now"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.preparing"
-msgstr "Checking the source…"
+msgstr "Checking the shop…"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15557,7 +15557,7 @@ msgstr "The version you have is on hold or blocked."
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.reason.web"
-msgstr "The new version does not work on the web, so this source would stop here."
+msgstr "The new version does not work on the web, so this shop would stop here."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15605,7 +15605,7 @@ msgstr "All languages"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 msgid "store.search.empty"
-msgstr "No source matches. Try another name, language or type."
+msgstr "No shop matches. Try another name, language or type."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15616,7 +15616,7 @@ msgstr "Type"
 #: app/features/store/components/StoreDirectory.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.search.label"
-msgstr "Find a source"
+msgstr "Find a shop"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15626,7 +15626,7 @@ msgstr "Language"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 msgid "store.search.placeholder"
-msgstr "Find a source"
+msgstr "Find a shop"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
@@ -15733,7 +15733,7 @@ msgstr "Sign in"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.signedOut.body"
-msgstr "More sources come with your account."
+msgstr "More shops come with your account."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -15753,7 +15753,7 @@ msgstr "Streets"
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.street.label"
-msgstr "Street of sources"
+msgstr "Street of shops"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-place-names.ts
@@ -15864,7 +15864,7 @@ msgstr "{name} was not updated. Its new version asks for something more, so revi
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.tooNew.body"
-msgstr "Update the app to see the latest sources. Yours keep working."
+msgstr "Update the app to see the latest shops. Yours keep working."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -16231,7 +16231,7 @@ msgstr "Library entries"
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
 msgid "sync.rows.mappings"
-msgstr "Provider links"
+msgstr "Shop links"
 
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
@@ -16246,7 +16246,7 @@ msgstr "Reading progress"
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
 msgid "sync.rows.providers"
-msgstr "Provider settings"
+msgstr "Shop settings"
 
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
@@ -17806,7 +17806,7 @@ msgstr "MangaDex is built in; add others when you're ready."
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.sourcesTitle"
-msgstr "Sources you choose"
+msgstr "Shops you choose"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

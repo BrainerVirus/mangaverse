@@ -77,7 +77,7 @@ function AdvancedIndex() {
           description={t({
             id: 'advanced.description',
             message:
-              'Tools for customizing themes, troubleshooting, and moving titles between providers.',
+              'Tools for customizing themes, troubleshooting, and moving titles between shops.',
           })}
         />
         <NavList>

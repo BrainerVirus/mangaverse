@@ -58,7 +58,7 @@ describe('failure surfaces', () => {
     expect(onProviderFailure).toHaveBeenCalledWith({
       providerId: 'provider-a',
       cause: 'server',
-      message: 'The source had a problem.',
+      message: 'The shop had a problem.',
       details: 'Cause: server error · Code: provider-unavailable · Status: 503',
     });
   });

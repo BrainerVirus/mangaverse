@@ -33,7 +33,7 @@ export function useUnmergeRequest({ loadPreview, onUnmerge }: UseUnmergeRequestI
         setError(
           t({
             id: 'detail.unmerge.missing',
-            message: 'That provider source no longer exists.',
+            message: 'That shop link no longer exists.',
           }),
         );
         return;

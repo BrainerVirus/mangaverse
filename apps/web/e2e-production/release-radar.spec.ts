@@ -182,9 +182,7 @@ test('Given two titles and a failing provider, When updates are checked, Then ev
 
   // Failures are grouped per provider with the affected title, reason and Retry.
   const failures = page.locator('section[aria-labelledby="updates-failures-heading"]');
-  await expect(
-    failures.getByRole('heading', { level: 2, name: 'Provider failures' }),
-  ).toBeVisible();
+  await expect(failures.getByRole('heading', { level: 2, name: 'Shop failures' })).toBeVisible();
   await expect(failures.getByRole('heading', { level: 3, name: 'MangaDex' })).toBeVisible();
   const failureList = failures.getByRole('list', { name: 'Failures from MangaDex' });
   await expect(failureList).toContainText(SECOND_TITLE);

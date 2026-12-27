@@ -131,7 +131,7 @@ export function migrationTargetSearchQueryOptions(
         return searchMigrationTargets(trimmed, async () => {
           throw new UserFacingError(
             i18n._(
-              msg({ id: 'migration.search.noTarget', message: 'Select a target provider first.' }),
+              msg({ id: 'migration.search.noTarget', message: 'Select a target shop first.' }),
             ),
           );
         });

@@ -51,7 +51,7 @@ function Highlights() {
       title: t({ id: 'landing.highlightPrivateTitle', message: `Private` }),
       body: t({
         id: 'landing.highlightPrivateBody',
-        message: `No ads, no tracking, sources you choose.`,
+        message: `No ads, no tracking, shops you choose.`,
       }),
     },
   ] as const;

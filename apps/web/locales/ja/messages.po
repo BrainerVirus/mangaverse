@@ -99,17 +99,17 @@ msgid "account.changeKey.action"
 msgstr "暗号化キーを変更…"
 
 #. js-lingui-explicit-id
-#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/AccountEncryptionSection.tsx
 msgid "account.changeKey.body"
 msgstr "鍵を保持したデバイスを紛失した場合に使用してください。ライブラリは新しい鍵で再暗号化され、サーバー上の古いコピーは即座に削除されます。他のデバイスではデータをもう一度開く必要があります。"
 
 #. js-lingui-explicit-id
-#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/AccountEncryptionSection.tsx
 msgid "account.changeKey.changing"
 msgstr "キーを変更中…"
 
 #. js-lingui-explicit-id
-#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/AccountEncryptionSection.tsx
 msgid "account.changeKey.confirm"
 msgstr "暗号化キーを変更"
 
@@ -119,7 +119,7 @@ msgid "account.changeKey.newCodeTitle"
 msgstr "新しいリカバリーコードを保存"
 
 #. js-lingui-explicit-id
-#: app/features/account/components/AccountEncryptionDialogs.tsx
+#: app/features/account/components/AccountEncryptionSection.tsx
 msgid "account.changeKey.title"
 msgstr "暗号化キーを変更しますか？"
 
@@ -528,7 +528,7 @@ msgstr "要約をオフにする"
 #. js-lingui-explicit-id
 #: app/routes/advanced.lazy.tsx
 msgid "advanced.description"
-msgstr "テーマのカスタマイズ、問題の診断、プロバイダー間の作品移動のためのツール。"
+msgstr "テーマのカスタマイズ、トラブルシューティング、お店間での作品移行ツール。"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -563,7 +563,7 @@ msgstr "プレビューをクリア"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.confirm.description"
-msgstr "現在のライブラリ、カテゴリとカテゴリリンク、チャプターの進捗、閲覧履歴、移行履歴、インストール済みプロバイダーの記録、およびバックアップ対象の設定を置き換えます。新しいセクションを含まない古いバックアップでは、該当するローカル記録がそのまま維持されます。この操作は自動的に元に戻せません。"
+msgstr "現在のライブラリ、カテゴリーとカテゴリーの関連付け、チャプターの進捗、閲覧履歴、移行履歴、インストール済みのお店の記録、バックアップ対象の設定が置き換えられます。新しいセクションを含まない古いバックアップでは、ローカルの記録がそのまま残ります。この操作は自動的に元に戻せません。"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -638,7 +638,7 @@ msgstr "保存済みビュー"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.description"
-msgstr "ライブラリ、カテゴリ、読書の進捗、プロバイダー、設定をローカルファイルにエクスポートします。バックアップをインポートすると現在のローカルデータを置き換えます。"
+msgstr "ライブラリ、カテゴリー、読書進捗、お店、設定をローカルファイルにエクスポートします。バックアップをインポートすると現在のローカルデータが置き換わります。"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -678,7 +678,7 @@ msgstr "バックアップを作成中…"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.export.description"
-msgstr "ライブラリの項目、カテゴリ、チャプターの進捗、閲覧履歴、移行履歴、漫画の識別情報、インストール済みプロバイダー、設定の JSON スナップショットをダウンロードします。"
+msgstr "ライブラリ項目、カテゴリー、チャプター進捗、閲覧履歴、移行履歴、作品ID、インストール済みのお店、設定のJSONスナップショットをダウンロードします。"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -728,7 +728,7 @@ msgstr "カテゴリとリンク"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.included.providers"
-msgstr "プロバイダーと設定"
+msgstr "お店と設定"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -1044,7 +1044,7 @@ msgstr "{0, plural, one {# 件のメモ} other {# 件のメモ}}"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.providers"
-msgstr "プロバイダー"
+msgstr "お店"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -1292,7 +1292,7 @@ msgstr "読んだチャプターはまだありません。"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.emptySource"
-msgstr "このソースのチャプターはまだありません。"
+msgstr "このお店にはまだチャプターがありません。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1346,12 +1346,12 @@ msgstr "この作品だけに適用されます。全体の設定は変わりま
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.language.empty"
-msgstr "このソースにはこの言語のチャプターがありません。上から別の言語を選んでください。"
+msgstr "このお店にはこの言語のチャプターがありません。上から別の言語を選んでください。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.fromSource"
-msgstr "ソースから読み込む"
+msgstr "お店から読み込む"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
@@ -1414,19 +1414,19 @@ msgstr "チャプター {0} のその他の操作"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.changeLanguages"
-msgstr "チャプターを表示するには、アプリ設定またはこのソースの設定でコンテンツ言語を変更してください。"
+msgstr "チャプターを表示するには、アプリ設定またはこのお店の設定でコンテンツ言語を変更してください。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.noDeclaredLanguages"
-msgstr "このソースはコンテンツ言語を宣言していません。"
+msgstr "このお店はコンテンツ言語を宣言していません。"
 
 #. Content language codes offered by the source.
 #. js-lingui-explicit-id
 #. placeholder {0}: choices.join(', ')
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.sourceOffers"
-msgstr "このソースの提供言語: {0}。"
+msgstr "このお店が提供している言語: {0}。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1888,7 +1888,7 @@ msgstr "言語フィルターに一致する結果はありません"
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.installWarn"
-msgstr "このソースは引き続きインストールできます。使用するにはアプリのコンテンツ言語を変更するか、プロバイダーのオーバーライドを設定してください。"
+msgstr "このままこのお店をインストールできます。利用するにはアプリのコンテンツ言語を変更するか、お店ごとの設定を指定してください。"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.label
@@ -1899,22 +1899,22 @@ msgstr "{0} の提供言語: {languages}。"
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.offers"
-msgstr "このソースの提供言語: {languages}。"
+msgstr "このお店が提供している言語: {languages}。"
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.onboardingWarn"
-msgstr "セットアップを続けられます。後でコンテンツ言語を変更するか、プロバイダーのオーバーライドを設定してください。"
+msgstr "このまま設定を続けられます。あとからコンテンツ言語を変更するか、お店ごとの設定を指定してください。"
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.providerSave"
-msgstr "他の設定は引き続き保存できます。このソースの言語のいずれかが選択されるまで、このソースへのリクエストはスキップされます。"
+msgstr "ほかの設定はそのまま保存できます。このお店の言語のいずれかを選ぶまで、このお店へのリクエストはスキップされます。"
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.searchSelection"
-msgstr "この検索では、宣言言語がコンテンツ言語と一致しないソースをスキップします。設定でコンテンツ言語を変更し、いずれかの言語を含めてください。"
+msgstr "この検索では、あなたのコンテンツ言語と一致しないお店をスキップします。いずれかの言語を含めるには、設定でコンテンツ言語を変更してください。"
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
@@ -1991,7 +1991,7 @@ msgstr "カバー画像の URL は http:// または https:// で始まる必要
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 msgid "detail.cover.reset"
-msgstr "プロバイダーのカバーにリセット"
+msgstr "お店の表紙に戻す"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaCustomCoverDialog.tsx
@@ -2114,7 +2114,7 @@ msgstr "別のタイトル"
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
-msgstr "ソース"
+msgstr "お店"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2185,7 +2185,7 @@ msgstr "移行"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.providerSettings"
-msgstr "プロバイダー設定"
+msgstr "お店の設定"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2236,12 +2236,12 @@ msgstr "カスタムカバーまたはメタデータ"
 #. placeholder {1}: mappingLabel(preview.resultPreferredMappingId)
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.defaultAndChapterSource"
-msgstr "既定のソース: {0} · チャプターのソース: {1}"
+msgstr "既定のお店: {0} · チャプターのお店: {1}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.description"
-msgstr "結合する前に両方の作品を確認してください。保持する作品に、すべてのプロバイダーソース、チャプター、読書の進捗行、ライブラリの詳細が引き継がれます。確認するまで変更は反映されません。"
+msgstr "統合する前に両方の作品を確認してください。残す作品にすべてのお店のリンク、チャプター、読書進捗、ライブラリ情報が引き継がれます。確定するまで変更されません。"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: preview.duplicateChapterCount
@@ -2258,7 +2258,7 @@ msgstr "重複を削除しました"
 #. placeholder {0}: preview.duplicateMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.duplicateSources"
-msgstr "{0, plural, one {# 件の重複ソース} other {# 件の重複ソース}}"
+msgstr "{0, plural, one {# 件の重複するお店} other {# 件の重複するお店}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2308,7 +2308,7 @@ msgstr "取り込み"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.noDuplicates"
-msgstr "プロバイダーソースとチャプターは重複なく統合されます。"
+msgstr "お店とチャプターは重複なく統合されます。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2328,7 +2328,7 @@ msgstr "結合プレビューを作成できませんでした。"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.providerSources"
-msgstr "プロバイダーソース"
+msgstr "お店"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: side.readChapterCount
@@ -2345,7 +2345,7 @@ msgstr "保存された位置"
 #. placeholder {0}: side.mappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.sourceCount"
-msgstr "{0, plural, one {# 件のソース} other {# 件のソース}}"
+msgstr "{0, plural, one {# 店} other {# 店}}"
 
 #. Provider source identifier shown after the label.
 #. Provider source identifier shown after the label.
@@ -2379,7 +2379,7 @@ msgstr "結合の警告"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.migrationUnavailable"
-msgstr "この作品には移行元のプロバイダーマッピングがありません。"
+msgstr "この作品には移行元となるお店が紐づいていません。"
 
 #. More actions button accessible name; title follows.
 #. js-lingui-explicit-id
@@ -2395,13 +2395,13 @@ msgstr "未開始"
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.providerRequestFailed"
-msgstr "プロバイダーのリクエストに失敗しました。"
+msgstr "お店へのリクエストに失敗しました。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 #: app/features/library/components/MangaProviderSwitcher.tsx
 msgid "detail.providers.chapterSource"
-msgstr "チャプターのソース"
+msgstr "チャプターのお店"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2412,7 +2412,7 @@ msgstr "既定"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
 msgid "detail.providers.empty"
-msgstr "この作品にはプロバイダーソースが紐付いていません。"
+msgstr "この作品に紐づくお店はありません。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
@@ -2433,7 +2433,7 @@ msgstr "作品を分割"
 #: app/features/library/components/MangaProviderSwitcher.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "detail.providers.title"
-msgstr "プロバイダー"
+msgstr "お店"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
@@ -2486,7 +2486,7 @@ msgstr "おすすめ"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
 msgid "detail.related.recommendationsEmpty"
-msgstr "このプロバイダーからのおすすめはありません。"
+msgstr "このお店からのおすすめはありません。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
@@ -2501,7 +2501,7 @@ msgstr "関連作品"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
 msgid "detail.related.relatedTitlesEmpty"
-msgstr "このプロバイダーからの関連作品はありません。"
+msgstr "このお店からの関連作品はありません。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
@@ -2534,12 +2534,12 @@ msgstr "{title}を共有"
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.sourceLoadError"
-msgstr "この作品をソースから読み込めませんでした。もう一度お試しください。"
+msgstr "この作品をお店から読み込めませんでした。もう一度お試しください。"
 
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.sourceUpdateError"
-msgstr "ソースを更新できませんでした。"
+msgstr "お店を更新できませんでした。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2591,7 +2591,7 @@ msgstr "関連"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.tab.sources"
-msgstr "ソース"
+msgstr "お店"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2618,22 +2618,22 @@ msgstr "{chapterCount} と {readStateCount} が移動します。"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.confirm"
-msgstr "ソースを分割"
+msgstr "お店を分離"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.description"
-msgstr "選択したソース、そのチャプター、および閲覧の進捗が新しいローカル作品に移動します。元の作品にはライブラリ項目とその他すべてが残ります。"
+msgstr "選択したお店とそのチャプターおよび読書進捗が新しいローカル作品へ移動します。元の作品にはライブラリ登録やその他の情報が残ります。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.error"
-msgstr "プロバイダーソースを分割できませんでした。"
+msgstr "お店を分離できませんでした。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/use-unmerge-request.ts
 msgid "detail.unmerge.missing"
-msgstr "そのプロバイダーソースは存在しません。"
+msgstr "そのお店のリンクはもう存在しません。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2655,7 +2655,7 @@ msgstr "{0, plural, one {# 件の閲覧状態} other {# 件の閲覧状態}}"
 #. placeholder {0}: preview.remainingMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.remainingSources"
-msgstr "{0, plural, one {# 件のソースがこの作品に残ります。} other {# 件のソースがこの作品に残ります。}}"
+msgstr "{0, plural, one {# 店がこの作品に残ります。} other {# 店がこの作品に残ります。}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2665,7 +2665,7 @@ msgstr "分割中…"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.title"
-msgstr "プロバイダーソースを新しい作品に分割しますか？"
+msgstr "お店を新しい作品に分離しますか？"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/use-unmerge-request.ts
@@ -3226,12 +3226,12 @@ msgstr "ライブラリに追加"
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.allProviders"
-msgstr "すべてのプロバイダー"
+msgstr "すべてのお店"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.allSectionsFailed"
-msgstr "このプロバイダーのすべてのセクションの読み込みに失敗しました。もう一度お試しください。"
+msgstr "このお店のすべてのセクションを読み込めませんでした。もう一度お試しください。"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -3259,7 +3259,7 @@ msgstr "コピーできませんでした"
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.description"
-msgstr "有効なプロバイダーのトレンド、人気、最新などを閲覧します。"
+msgstr "有効なお店から人気作、注目作、新着などを探せます。"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -3336,12 +3336,12 @@ msgstr "現在"
 #. placeholder {0}: option.label
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.homeSource.isHome"
-msgstr "{0}がホームソースです"
+msgstr "{0} はホームのお店です"
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
 msgid "discover.homeSource.promptDescription"
-msgstr "見つけるで最初に開くソースを選んでください。見つけるのソースボタンからいつでも変更できます。"
+msgstr "「見つける」で最初に開くお店を選びます。「見つける」のお店ボタンからいつでも変更できます。"
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
@@ -3353,7 +3353,7 @@ msgstr "ホームにするソースは？"
 #. placeholder {0}: option.label
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.homeSource.setHome"
-msgstr "{0}をホームソースに設定"
+msgstr "{0} をホームのお店に設定"
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
@@ -3417,7 +3417,7 @@ msgstr "{summary} · ネットワーク: {networkCause}"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.noSource"
-msgstr "一致するソースはありません"
+msgstr "一致するお店がありません"
 
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
@@ -3480,7 +3480,7 @@ msgstr "続きの作品をもう一度読み込む"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.searchSource"
-msgstr "ソースを検索…"
+msgstr "お店を検索…"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverShapedSections.tsx
@@ -3551,7 +3551,7 @@ msgstr "すべて表示"
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.sessionExpired.body"
-msgstr "プロバイダーの作品を閲覧し続けるには再度サインインしてください。"
+msgstr "お店の作品を引き続き見るには、もう一度サインインしてください。"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
@@ -3577,17 +3577,17 @@ msgstr "{total}作品中{number}番目を表示"
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.body"
-msgstr "プロバイダーの作品にはアカウントが必要です。ライブラリはこのデバイスに残ります。"
+msgstr "お店の作品を見るにはアカウントが必要です。ライブラリはこのデバイスに残ります。"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.region"
-msgstr "プロバイダーにサインイン"
+msgstr "お店のサインイン"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.title"
-msgstr "サインインしてプロバイダーを閲覧"
+msgstr "サインインしてお店を見る"
 
 #. Names the floating button that switches the source Discover shows.
 #. Names the floating button that switches the source Discover shows.
@@ -3595,7 +3595,7 @@ msgstr "サインインしてプロバイダーを閲覧"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.source"
-msgstr "ソース"
+msgstr "お店"
 
 #. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
@@ -3683,7 +3683,7 @@ msgstr "テスト中に DNS が変更されました。現在の設定は保持�
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.checking"
-msgstr "Cloudflare でソースのホスト名を確認中…"
+msgstr "Cloudflare でお店のホスト名を確認しています…"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
@@ -3698,7 +3698,7 @@ msgstr "このルックアップは Cloudflare に送信されます。成功す
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.saved"
-msgstr "ソースのホスト名が Cloudflare で解決されました。Cloudflare DNS を保存しました。"
+msgstr "Cloudflare でお店のホスト名を解決できました。Cloudflare DNS を保存しました。"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
@@ -3708,7 +3708,7 @@ msgstr "Cloudflare DNS を試す"
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.unresolved"
-msgstr "Cloudflare でソースを解決できませんでした。以前の DNS 設定は保持されました。"
+msgstr "Cloudflare でお店を解決できませんでした。以前の DNS 設定を維持します。"
 
 #. js-lingui-explicit-id
 #: app/features/downloads/download-engine.ts
@@ -3724,7 +3724,7 @@ msgstr "ストレージを管理"
 #. js-lingui-explicit-id
 #: app/features/downloads/download-engine.ts
 msgid "downloads.noProvider"
-msgstr "このチャプターにはダウンロード元のプロバイダーがありません。"
+msgstr "このチャプターにはダウンロード元のお店がありません。"
 
 #. js-lingui-explicit-id
 #: app/components/DownloadSelectionNotice.tsx
@@ -3780,12 +3780,12 @@ msgstr "チャプター内の位置は最新です。"
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.badges.providerUnavailable"
-msgstr "プロバイダーを利用できません"
+msgstr "お店を利用できません"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.badges.providerUnavailableDescription"
-msgstr "ソースに到達できるようになってからもう一度お試しください。"
+msgstr "お店に接続できるようになってからもう一度お試しください。"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
@@ -4177,12 +4177,12 @@ msgstr "ライブラリを開く"
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.blocked"
-msgstr "このネットワークがソースをブロックしています。"
+msgstr "このネットワークがお店をブロックしています。"
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.dns"
-msgstr "ソースに到達できません。ネットワークまたは DNS がブロックしている可能性があります。"
+msgstr "お店に接続できません。ネットワークまたは DNS がブロックしている可能性があります。"
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -4192,12 +4192,12 @@ msgstr "接続が拒否されたか切断されました。"
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.server"
-msgstr "ソースに問題がありました。"
+msgstr "お店で問題が発生しました。"
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.timeout"
-msgstr "ソースからの応答に時間がかかりすぎました。"
+msgstr "お店からの応答がタイムアウトしました。"
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -4228,12 +4228,12 @@ msgstr "ローカルライブラリが再起動したため、この変更が保
 #: app/features/search/components/SearchPage.tsx
 #: app/lib/failure-copy.ts
 msgid "error.kind.providerUnavailable"
-msgstr "ソースが応答していません。しばらくしてからもう一度お試しください。"
+msgstr "お店が応答していません。少し待ってからもう一度お試しください。"
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.kind.rateLimited"
-msgstr "ソースがリクエストを制限しています。しばらく待ってからもう一度お試しください。"
+msgstr "お店がリクエストを制限しています。少し待ってからもう一度お試しください。"
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -4267,7 +4267,7 @@ msgstr "オフラインです"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.rateLimited"
-msgstr "ソースがリクエストをレート制限しています"
+msgstr "お店がリクエストを制限しています"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4279,13 +4279,13 @@ msgstr "接続が拒否されました"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.server"
-msgstr "ソースがエラーを返しました"
+msgstr "お店がエラーを返しました"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.timeout"
-msgstr "ソースがタイムアウトしました"
+msgstr "お店がタイムアウトしました"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4297,7 +4297,7 @@ msgstr "安全な接続に失敗しました"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.unknown"
-msgstr "ソースが応答しませんでした"
+msgstr "お店が応答しませんでした"
 
 #. Gateway per-account allowance; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -4325,7 +4325,7 @@ msgstr "共有ゲートウェイが現在上限に達しています。しばら
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.rateLimit.source"
-msgstr "送信元がリクエストを制限しています。{seconds} 秒後にもう一度お試しください。"
+msgstr "お店がリクエストを制限しています。{seconds}秒後にもう一度お試しください。"
 
 #. Upstream MangaDex rate limit/park; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -5066,32 +5066,32 @@ msgstr "更新が変更されたか、確認されていません。更新を再
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityDescription"
-msgstr "このデバイスに保存されたプロバイダーの操作、失敗、ヘルスチェック。"
+msgstr "このデバイスに保存されたお店の操作、エラー、ヘルスチェックの履歴。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.all"
-msgstr "このプロバイダーのアクティビティは記録されていません。"
+msgstr "このお店のアクティビティはまだ記録されていません。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.error"
-msgstr "このプロバイダーのエラーは記録されていません。"
+msgstr "このお店のエラーはまだ記録されていません。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.info"
-msgstr "このプロバイダーの情報は記録されていません。"
+msgstr "このお店の情報はまだ記録されていません。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.warn"
-msgstr "このプロバイダーの警告は記録されていません。"
+msgstr "このお店の警告はまだ記録されていません。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEntries"
-msgstr "プロバイダーのアクティビティ項目"
+msgstr "お店のアクティビティ項目"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5106,17 +5106,17 @@ msgstr "最近のアクティビティ"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesCount"
-msgstr "{count, plural, one {# 件のライブラリタイトルがこのプロバイダーを使用しています} other {# 件のライブラリタイトルがこのプロバイダーを使用しています}}"
+msgstr "{count, plural, one {# 件のライブラリ作品がこのお店を使用しています} other {# 件のライブラリ作品がこのお店を使用しています}}"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesDescription"
-msgstr "このプロバイダーを使っているライブラリのタイトルです。別のプロバイダーへ移すには、別のソースを選んでください。"
+msgstr "このお店を使用しているライブラリ作品です。別のお店を選ぶと切り替えられます。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesEmpty"
-msgstr "このプロバイダーを使っているライブラリタイトルはありません。"
+msgstr "このお店を使用しているライブラリ作品はありません。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5152,7 +5152,7 @@ msgstr "ストアに戻る"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.capabilitiesDescription"
-msgstr "このプロバイダーが公開する機能。"
+msgstr "このお店が提供する機能。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5252,7 +5252,7 @@ msgstr "警告"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.healthCheckDescription"
-msgstr "インストール、ランタイムバインディング、宣言された機能に対して静的チェックを実行します。オプションのネットワークチェックはプロバイダーの検索を一度実行し、既定ではオフです。"
+msgstr "インストール状態、ランタイム接続、宣言された機能の静的チェックを実行します。任意のネットワークチェックはお店の検索を1回実行し、既定ではオフです。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5272,7 +5272,7 @@ msgstr "ヘルスチェック"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.includeNetworkCheck"
-msgstr "ネットワークチェックを含める（プロバイダーの検索を実行）"
+msgstr "ネットワークチェックを含める（お店の検索を実行）"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5287,12 +5287,12 @@ msgstr "最後のチェック: {formattedDate}"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.loadErrorMessage"
-msgstr "プロバイダーの詳細を読み込めませんでした。しばらくしてからもう一度お試しください。"
+msgstr "お店の詳細を読み込めませんでした。少し待ってからもう一度お試しください。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.loadErrorTitle"
-msgstr "プロバイダーを読み込めませんでした"
+msgstr "お店を読み込めませんでした"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5322,7 +5322,7 @@ msgstr "ヘルスチェックはまだ実行されていません。"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.noManifestUrl"
-msgstr "このプロバイダーにはマニフェスト URL が記録されていないため、更新を確認できません。"
+msgstr "このお店には更新元が記録されていないため、更新を確認できません。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5347,17 +5347,17 @@ msgstr "概要"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.permissionsDescription"
-msgstr "プロバイダーが要求するネットワークとストレージへのアクセス。"
+msgstr "このお店が要求するネットワークおよびストレージへのアクセス権限。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.providerDetails"
-msgstr "プロバイダーの詳細"
+msgstr "お店の詳細"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.providerWarningsTitle"
-msgstr "プロバイダーの警告"
+msgstr "お店の警告"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5397,12 +5397,12 @@ msgstr "アンインストール"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallBody"
-msgstr "このデバイスからプロバイダーの記録と保存された設定を削除します。ライブラリ、漫画の項目、閲覧の進捗は残ります。プロバイダーはマニフェスト URL から再度インストールできます。"
+msgstr "このデバイスからお店と保存済みの設定を削除します。ライブラリ、作品データ、読書進捗はそのまま残ります。ストアからいつでも再インストールできます。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallBuiltInBody"
-msgstr "このデバイスからプロバイダーの記録と保存された設定を削除します。ライブラリ、漫画の項目、閲覧の進捗は残ります。このプロバイダーは組み込みのため、再起動やアプリの更新後に再インストールされず、バックアップの復元でも戻りません。アプリのローカルデータを消去した場合のみ復元されます。"
+msgstr "このデバイスからお店と保存済みの設定を削除します。ライブラリ、作品データ、読書進捗はそのまま残ります。このお店はアプリに内蔵されているため、再起動やアップデート後は自動では戻らず、バックアップ復元でも戻りません。アプリのローカルデータを消去した場合のみ復元されます。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5412,7 +5412,7 @@ msgstr "アンインストール中…"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallProvider"
-msgstr "プロバイダーをアンインストール"
+msgstr "お店をアンインストール"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5482,7 +5482,7 @@ msgstr "更新確認に失敗しました"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateConfirmBody"
-msgstr "プロバイダーマニフェストが検証済みのリモートマニフェストに置き換えられます。有効状態と保存された設定はそのまま維持されます。"
+msgstr "お店を検証済みのバージョンへ更新します。有効状態と保存済みの設定はそのまま維持されます。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5492,7 +5492,7 @@ msgstr "{providerName} を v{version} に更新しますか？"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateProvider"
-msgstr "プロバイダーを更新"
+msgstr "お店を更新"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5555,7 +5555,7 @@ msgstr "文書を読み込めませんでした。"
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.error.removeProvider"
-msgstr "プロバイダーを削除できませんでした。"
+msgstr "お店を削除できませんでした。"
 
 #. js-lingui-explicit-id
 #: app/routes/extensions.lazy.tsx
@@ -5570,7 +5570,7 @@ msgstr "レシピを確認できませんでした。"
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.error.saveSettings"
-msgstr "プロバイダー設定を保存できませんでした。"
+msgstr "お店の設定を保存できませんでした。"
 
 #. js-lingui-explicit-id
 #: app/lib/use-manual-publisher-key.ts
@@ -5581,7 +5581,7 @@ msgstr "発行元キーを信頼できませんでした。"
 #: app/routes/extensions.$providerId.lazy.tsx
 #: app/routes/extensions.lazy.tsx
 msgid "extensions.error.updateProvider"
-msgstr "プロバイダーを更新できませんでした。"
+msgstr "お店を更新できませんでした。"
 
 #. js-lingui-explicit-id
 #: app/lib/use-manual-publisher-key.ts
@@ -6203,12 +6203,12 @@ msgstr "宣言された言語なし"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.providerCount.one"
-msgstr "インストール済みプロバイダー 1 件"
+msgstr "インストール済みのお店 1 店"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.providerCount.other"
-msgstr "インストール済みプロバイダー {count} 件"
+msgstr "インストール済みのお店 {count} 店"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6713,7 +6713,7 @@ msgstr "成人向けコンテンツを許可"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.allowMatureContentDescription"
-msgstr "アプリでも露骨なコンテンツが許可されている場合に、プロバイダーの成人向けレーティングをリクエストします。"
+msgstr "アプリが成人向けコンテンツを許可している場合に、お店の成人向けレーティングを取得します。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6723,12 +6723,12 @@ msgstr "認証"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.authenticationPlaceholder"
-msgstr "このビルドではプロバイダーのサインインを利用できません。このプレースホルダーは利用可能になったときのために保存されます。"
+msgstr "このビルドではお店へのサインインは利用できません。利用可能になったときのためにプレースホルダーを保存しています。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.authenticationSession"
-msgstr "プロバイダーはこのデバイスでアクティブなセッションを報告しています。"
+msgstr "このお店はこのデバイス上で有効なセッションを報告しています。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6738,7 +6738,7 @@ msgstr "コンテンツ言語"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.contentLanguagesDescription"
-msgstr "継承はアプリ設定に従います。リストはその翻訳のみをリクエストします。すべてはプロバイダーが公開するすべての翻訳を受け入れます。"
+msgstr "「アプリ設定を使う」はアプリの設定に従います。リスト指定ではその翻訳のみを取得し、「すべての言語」はお店が公開するすべての翻訳を受け取ります。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6763,7 +6763,7 @@ msgstr "除外タグ"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.excludedTagsDescription"
-msgstr "このプロバイダーの結果から非表示にする、カンマ区切りのタグ識別子。"
+msgstr "このお店の結果から非表示にするタグIDをカンマ区切りで入力します。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6778,7 +6778,7 @@ msgstr "含めるタグ"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.includedTagsDescription"
-msgstr "プロバイダーが認識するカンマ区切りのタグ識別子。空の場合はすべてのタグを含みます。"
+msgstr "このお店が認識するタグIDをカンマ区切りで入力します。空欄の場合はすべてのタグを含みます。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6793,12 +6793,12 @@ msgstr "設定が保存されていません"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.providerDefault"
-msgstr "プロバイダーの既定"
+msgstr "お店の既定値"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.providerOptions"
-msgstr "プロバイダーのオプション"
+msgstr "お店のオプション"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6808,12 +6808,12 @@ msgstr "レート制限の上書き（1 分あたりのリクエスト数）"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.rateLimitDescription"
-msgstr "1 分あたりに許可されるリクエスト数。空欄はプロバイダーの既定を使用します。"
+msgstr "1分あたりの許可リクエスト数。空欄の場合はお店の既定値を使います。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.rateLimitDescriptionWithDefault"
-msgstr "1 分あたりに許可されるリクエスト数。空欄はプロバイダーの既定 {requestsPerMinute} を使用します。"
+msgstr "1分あたりの許可リクエスト数。空欄の場合はお店の既定値（{requestsPerMinute}）を使います。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6838,7 +6838,7 @@ msgstr "示唆的"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.ratingsDescription"
-msgstr "すべてのレーティングをオフにするとプロバイダーの既定を使用します。アプリ設定で NSFW をオフにしても、結果は安全と示唆的に制限されます。"
+msgstr "すべてのレーティングをオフにするとお店の既定値を使います。アプリ設定で NSFW をオフにしている場合は、安全と軽微な表現に制限されます。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6848,7 +6848,7 @@ msgstr "地域 / ロケール"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.regionLocaleDescription"
-msgstr "このプロバイダーのカタログの優先地域。"
+msgstr "このお店のカタログで優先する地域。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6868,12 +6868,12 @@ msgstr "設定を保存"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.sectionDescription"
-msgstr "このプロバイダーが宣言した設定のみ表示されます。保存された値は次のプロバイダーリクエストに適用されます。"
+msgstr "このお店が対応している設定のみが表示されます。保存した値は次のお店へのリクエストから反映されます。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.sectionTitle"
-msgstr "プロバイダー設定"
+msgstr "お店の設定"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6883,7 +6883,7 @@ msgstr "選択した言語"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.selectedLanguagesDescription"
-msgstr "このプロバイダーのチャプターと翻訳用の、カンマ区切りの言語コード。"
+msgstr "このお店のチャプターや翻訳に使う言語コードをカンマ区切りで入力します。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6943,7 +6943,7 @@ msgstr "無効"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.disableProvider"
-msgstr "プロバイダーを無効化"
+msgstr "お店を無効にする"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6953,7 +6953,7 @@ msgstr "有効"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.enableProvider"
-msgstr "プロバイダーを有効化"
+msgstr "お店を有効にする"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6978,7 +6978,7 @@ msgstr "不明"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.installedProviders"
-msgstr "インストール済みプロバイダー"
+msgstr "インストール済みのお店"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7078,12 +7078,12 @@ msgstr "ソースを表示"
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.trust.declineFailed"
-msgstr "このプロバイダーの選択を保存できませんでした。"
+msgstr "このお店の選択を保存できませんでした。"
 
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.trust.holdFailed"
-msgstr "このプロバイダーを保留にできませんでした。"
+msgstr "このお店を保留にできませんでした。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7108,27 +7108,27 @@ msgstr "失効"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldBody.keep"
-msgstr "保留にしたため、保持するまで新しいプロバイダー呼び出しは拒否されます。後で発行元キーを信頼しても保留は解除されません。このデバイスにすでに保存されているチャプターは引き続き読めます。"
+msgstr "保留にしているため、そのまま使うを選ぶまで新しいお店リクエストは拒否されます。あとから発行者キーを信頼しても保留は解除されません。このデバイスに保存済みのチャプターは引き続き読めます。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldBody.reinstall"
-msgstr "保留にしたため、保持するか署名済みソースから再インストールするまで新しいプロバイダー呼び出しは拒否されます。後で発行元キーを信頼しても保留は解除されません。このデバイスにすでに保存されているチャプターは引き続き読めます。"
+msgstr "保留にしているため、そのまま使うを選ぶか署名済みの提供元から再インストールするまで新しいお店リクエストは拒否されます。あとから発行者キーを信頼しても保留は解除されません。このデバイスに保存済みのチャプターは引き続き読めます。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldTitle"
-msgstr "プロバイダーは保留中"
+msgstr "お店は保留中です"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.holdDialogBody.keep"
-msgstr "インストールされたままで保存済みのチャプターも読めますが、保持するまで新しいプロバイダー呼び出しは行われません。再度有効にしても保留は解除されません。"
+msgstr "インストールは維持され、保存済みのチャプターも読めますが、そのまま使うを選ぶまで新しいお店リクエストは行いません。再び有効にしても保留は解除されません。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.holdDialogBody.reinstall"
-msgstr "インストールされたままで保存済みのチャプターも読めますが、保持するか検証済みソースから再インストールするまで新しいプロバイダー呼び出しは行われません。再度有効にしても保留は解除されません。"
+msgstr "インストールは維持され、保存済みのチャプターも読めますが、そのまま使うを選ぶか検証済みの提供元から再インストールするまで新しいお店リクエストは行いません。再び有効にしても保留は解除されません。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7158,12 +7158,12 @@ msgstr "未検証のまま保持"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.pausedBody"
-msgstr "MangaVerse がこのソースを一時停止したため、現在は新しいリクエストを行いません。このデバイスに保存済みのチャプターは引き続き読めます。"
+msgstr "MangaVerse がこのお店を一時停止しているため、現在は新しいリクエストを行いません。このデバイスに保存済みのチャプターは引き続き読めます。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.pausedTitle"
-msgstr "ソースは一時停止中"
+msgstr "お店は一時停止中です"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7183,22 +7183,22 @@ msgstr "バージョンまたは発行元キーが失効リストにあるため
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.revokedTitle"
-msgstr "プロバイダーが失効"
+msgstr "お店は失効しました"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldBody.keep"
-msgstr "発行元の署名なしでインストールされたため、選択するまで新しいプロバイダー呼び出しは行われません。使用するにはそのまま保持してください。このデバイスにすでに保存されているチャプターは引き続き読めます。"
+msgstr "発行者の署名なしでインストールされたため、選択するまで新しいお店リクエストは行いません。利用するにはそのまま残してください。このデバイスに保存済みのチャプターは引き続き読めます。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldBody.reinstall"
-msgstr "発行元の署名なしでインストールされたため、選択するまで新しいプロバイダー呼び出しは行われません。使用するにはそのまま保持するか、署名済みソースから再インストールしてください。このデバイスにすでに保存されているチャプターは引き続き読めます。"
+msgstr "発行者の署名なしでインストールされたため、選択するまで新しいお店リクエストは行いません。利用するにはそのまま残すか、署名済みの提供元から再インストールしてください。このデバイスに保存済みのチャプターは引き続き読めます。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldTitle"
-msgstr "署名されていないプロバイダーは保留中"
+msgstr "未署名のお店が保留中です"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7208,7 +7208,7 @@ msgstr "発行元の署名なしでインストールされました。"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unverifiedBody"
-msgstr "{reason} 選択するまで何も変わりません。署名済みソースから再インストールする、そのまま保持する、または新しいプロバイダー呼び出しを行わないよう保留にしてください。"
+msgstr "{reason} 選択するまで何も変更されません：署名済みの提供元から再インストールするか、そのまま残すか、新しいお店リクエストを行わないよう保留にしてください。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -7218,7 +7218,7 @@ msgstr "このデバイスでは発行元キーが別経路で検証されてい
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unverifiedTitle"
-msgstr "未検証プロバイダー"
+msgstr "未検証のお店"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts
@@ -7956,7 +7956,7 @@ msgstr "ローカル優先"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateBody"
-msgstr "広告なし、追跡なし。ソースは自分で選べます。"
+msgstr "広告なし、追跡なし。選ぶのはあなたのお店だけ。"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
@@ -8322,7 +8322,7 @@ msgstr "選択項目をお気に入りに"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.filterByProvider"
-msgstr "プロバイダーでフィルター"
+msgstr "お店で絞り込む"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -8474,7 +8474,7 @@ msgstr "{progressValue}% 閲覧済み"
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.provider"
-msgstr "プロバイダー"
+msgstr "お店"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryUpdates.tsx
@@ -8831,7 +8831,7 @@ msgstr "読書の進捗"
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
 msgid "library.shelves.field.provider"
-msgstr "プロバイダー"
+msgstr "お店"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
@@ -8901,7 +8901,7 @@ msgstr "ライブラリのカテゴリはまだありません。"
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
 msgid "library.shelves.noProviders"
-msgstr "ライブラリにプロバイダーはまだありません。"
+msgstr "ライブラリにはまだお店がありません。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelvesSettingsPage.tsx
@@ -9067,7 +9067,7 @@ msgstr "進捗 · 進んでいる順"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.sort.provider"
-msgstr "プロバイダー · A–Z"
+msgstr "お店 · A–Z"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -9270,7 +9270,7 @@ msgstr "更新の失敗"
 #: app/features/library/components/LibraryUpdates.tsx
 #: app/features/library/update-labels.ts
 msgid "library.updates.hint"
-msgstr "プロバイダーに新しいチャプターがないか確認します。"
+msgstr "お店の新しいチャプターを確認します。"
 
 #. Badge on a new-chapter digest row.
 #. js-lingui-explicit-id
@@ -9299,7 +9299,7 @@ msgstr "新着チャプター"
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.noProviderSource"
-msgstr "プロバイダーソースなし"
+msgstr "お店が未連携"
 
 #. Update check progress; titles checked, then all titles.
 #. js-lingui-explicit-id
@@ -9547,7 +9547,7 @@ msgstr "{offlineChapters}/{totalChapters} オフライン"
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openSource"
-msgstr "ソースを開く"
+msgstr "お店を開く"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -9633,7 +9633,7 @@ msgstr "適用中…"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.applying.description"
-msgstr "ローカルライブラリのプロバイダーマッピングを更新しています。このタブを開いたままにしてください。"
+msgstr "ローカルライブラリのお店のリンクを更新しています。このタブを開いたままにしてください。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9741,7 +9741,7 @@ msgstr "ソース id: {0}"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidate.targetId"
-msgstr "ターゲットプロバイダーの漫画 id"
+msgstr "移行先のお店の作品ID"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9756,7 +9756,7 @@ msgstr "移行候補"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.description"
-msgstr "各作品をターゲットプロバイダーで検索し、一致を確認してから移行するものを選択します。"
+msgstr "移行先のお店で各作品を検索し、候補を確認してから移行する項目を選んでください。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9766,7 +9766,7 @@ msgstr "すべての選択を解除"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.downloadsBody"
-msgstr "キャッシュまたはダウンロードしたチャプターファイルとプロバイダー固有のデータはソースプロバイダーに残ります。大規模な移行の前にバックアップをエクスポートしてください。"
+msgstr "キャッシュまたはダウンロード済みのチャプターファイルとお店固有のデータは、移行元のお店に残ります。大規模な移行の前にバックアップをエクスポートしてください。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9776,7 +9776,7 @@ msgstr "ダウンロードしたチャプターは移行されない場合があ
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.empty"
-msgstr "選択したソースプロバイダーにリンクされているライブラリ作品はありません。"
+msgstr "選択したお店に紐づくライブラリ作品はありません。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9815,7 +9815,7 @@ msgstr "移行を確認"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.description"
-msgstr "ライブラリの作品をあるプロバイダーから別のプロバイダーに移動します。変更を適用する前に一致を確認してください。"
+msgstr "ライブラリ作品を別のお店へ移行します。変更を適用する前に一致候補を確認できます。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -9827,7 +9827,7 @@ msgstr "閉じる"
 #. placeholder {1}: downloads.offline
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.body"
-msgstr "元のソースに保持されたダウンロード: {0}（オフライン {1}）。元のマッピングに保存されたままでオフラインでも読めます。移行でダウンロードやキャッシュ済みページが削除されることはありません。"
+msgstr "以前のお店に残るダウンロード: {0}（オフライン {1}）。以前のお店に保存されたままオフラインで読めます。移行でダウンロードやキャッシュ済みページが削除されることはありません。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9837,7 +9837,7 @@ msgstr "後でストレージで確認または削除できます。"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.none"
-msgstr "ダウンロード済みのチャプターには影響しません。元のソースから何も削除されません。"
+msgstr "ダウンロード済みチャプターへの影響はありません。以前のお店から何も削除されません。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9849,12 +9849,12 @@ msgstr "ストレージを開く"
 #. placeholder {1}: downloads.offlineCount
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.perTitle"
-msgstr "元のソースのダウンロード: {0}（オフライン {1}）。"
+msgstr "以前のお店のダウンロード: {0}（オフライン {1}）。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.title"
-msgstr "オフラインのダウンロードは元のソースに残ります"
+msgstr "オフラインダウンロードは以前のお店に残ります"
 
 #. js-lingui-explicit-id
 #: app/queries/migration-mutations.ts
@@ -9891,17 +9891,17 @@ msgstr "無効な移行リンク"
 #. placeholder {0}: sourceNames.join(', ')
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.multipleBody"
-msgstr "このバッチは {0} 全体で優先プロバイダーマッピングごとに作品をグループ化します。移行はソースマッピングごとに行うため、マッピングを移行するプロバイダーを選択してください。そのプロバイダーにマッピングがない作品はスキップされ、下に一覧表示されます。"
+msgstr "この一括選択では、{0} の優先するお店ごとに作品がまとまっています。移行は1つのお店ずつ行うため、移行したい作品のお店を選んでください。そのお店に紐づいていない作品はスキップされ、下に表示されます。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.multipleTitle"
-msgstr "この選択に複数のソースプロバイダーがあります"
+msgstr "この選択には複数のお店が含まれています"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.selectedSource"
-msgstr "選択したソースプロバイダー"
+msgstr "選択したお店"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: requestedMangaIds.length
@@ -9960,12 +9960,12 @@ msgstr "このリンクには作品が多すぎます。1 つのバッチで受�
 #. placeholder {0}: requestedMangaIds.length
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.unavailableBody"
-msgstr "{0, plural, one {{providerId} がインストールされていないか無効なため、選択した # 件の作品をそこから移行できません。プロバイダーをインストールまたは有効化するか、別のソースを選択するか、ライブラリからやり直してください。} other {{providerId} がインストールされていないか無効なため、選択した # 件の作品をそこから移行できません。プロバイダーをインストールまたは有効化するか、別のソースを選択するか、ライブラリからやり直してください。}}"
+msgstr "{0, plural, one {{providerId} がインストールまたは有効化されていないため、選択された # 作品を移行できません。お店をインストールまたは有効にするか、別のお店を選ぶか、ライブラリからやり直してください。} other {{providerId} がインストールまたは有効化されていないため、選択された # 作品を移行できません。お店をインストールまたは有効にするか、別のお店を選ぶか、ライブラリからやり直してください。}}"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.unavailableTitle"
-msgstr "選択したソースプロバイダーを利用できません"
+msgstr "選択したお店は利用できません"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10011,34 +10011,34 @@ msgstr "漫画の識別情報が見つかりませんでした。"
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sameProvider"
-msgstr "ソースとターゲットのプロバイダーは異なる必要があります。"
+msgstr "移行元と移行先のお店は別のものを選んでください。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sourceChapters"
-msgstr "ソースプロバイダーからダウンロードまたはキャッシュしたチャプターは自動的に移行されない場合があります。"
+msgstr "移行元のお店のダウンロード済みまたはキャッシュ済みチャプターは自動では引き継がれない場合があります。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sourceMappingMissing"
-msgstr "この作品は選択したソースプロバイダーにリンクされていません。"
+msgstr "この作品は選択したお店に紐づいていません。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.targetCollision"
-msgstr "ターゲットプロバイダーの漫画 id はすでに別の作品にリンクされています。"
+msgstr "移行先のお店の作品IDはすでに別の作品に紐づいています。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.targetExists"
-msgstr "この作品のターゲットプロバイダーマッピングはすでに存在します。"
+msgstr "この作品はすでに移行先のお店に紐づいています。"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
 #. placeholder {1}: comparison.target.index
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.comparable"
-msgstr "元のソースの最後に読んだ位置: 第{0}話（{sourcePercent}%）。ターゲットには第{1}話がありますが、進捗はコピーされないため、元のチャプターに保持され、ターゲットは独自の状態から始まります。"
+msgstr "以前のお店で最後に読んだ話: Ch. {0}（{sourcePercent}%）。移行先には Ch. {1} があります。進捗はコピーされないため、元のチャプターに残り、移行先は独自の状態から始まります。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -10048,7 +10048,7 @@ msgstr "最後に読んだ位置"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.none"
-msgstr "比較できる元のソースの読書進捗はありません。"
+msgstr "以前のお店に比較できる読書進捗はありません。"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
@@ -10056,13 +10056,13 @@ msgstr "比較できる元のソースの読書進捗はありません。"
 #. placeholder {2}: comparison.targetChapterCount
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.targetMissingChapter"
-msgstr "元のソースの最後に読んだ位置: 第{0}話（{sourcePercent}%）。ターゲットに第{1}話はありません（全{2}話）。進捗は元のチャプターに残り、ターゲットでは対応しません。"
+msgstr "以前のお店で最後に読んだ話: Ch. {0}（{sourcePercent}%）。移行先には Ch. {1} がありません（全 {2} 話）。進捗は元のチャプターに残り、移行先とは対応付けられません。"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.targetNoChapters"
-msgstr "元のソースの最後に読んだ位置: 第{0}話（{sourcePercent}%）。ターゲットにはまだキャッシュされたチャプターがありません。進捗は元のチャプターに残り、ターゲットのチャプターは切り替え後に新しいソースから読み込まれます。"
+msgstr "以前のお店で最後に読んだ話: Ch. {0}（{sourcePercent}%）。移行先にはまだキャッシュ済みチャプターがありません。進捗は元のチャプターに残り、切り替え後に新しいお店からチャプターを読み込みます。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10082,22 +10082,22 @@ msgstr "ダウンロードまたはキャッシュしたチャプターファイ
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.providerData"
-msgstr "ソースプロバイダーの id、認証、プロバイダー専用メタデータ"
+msgstr "お店のID、ログイン状態、お店固有の詳細"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.urls"
-msgstr "プロバイダー固有の URL とページキャッシュ"
+msgstr "お店固有のURLとページキャッシュ"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.activeMoved"
-msgstr "移動したアクティブソース"
+msgstr "移動したアクティブなお店"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.defaultsMoved"
-msgstr "移動したデフォルトプロバイダー"
+msgstr "移動した既定のお店"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -10134,12 +10134,12 @@ msgstr "コピーされる読書進捗"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.progressValue"
-msgstr "なし — 元のソースに残ります"
+msgstr "なし — 以前のお店に残ります"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.providersNote"
-msgstr "{sourceProviderName} から {targetProviderName} へ作品を移動します。元のチャプター、読書の進捗、ダウンロードは元のソースのマッピングに残ります。"
+msgstr "{sourceProviderName} から {targetProviderName} へ作品を移動します。古いチャプター、読書進捗、ダウンロードは以前のお店に残ります。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -10154,7 +10154,7 @@ msgstr "事前確認"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.sourceChapters"
-msgstr "保持された元のチャプター"
+msgstr "保持される元のチャプター"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -10233,42 +10233,42 @@ msgstr "作品の移行元と移行先を選択します。"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.needTwo"
-msgstr "作品を移行するには、少なくとも 2 つのプロバイダーをインストールまたは有効にしてください。"
+msgstr "作品を移行するには、2つ以上のお店をインストールまたは有効にしてください。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.needTwoTitle"
-msgstr "2 つのプロバイダーが必要です"
+msgstr "お店が2つ必要です"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.selectSource"
-msgstr "ソースプロバイダーを選択"
+msgstr "移行元のお店を選択"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.selectTarget"
-msgstr "ターゲットプロバイダーを選択"
+msgstr "移行先のお店を選択"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.source"
-msgstr "ソースプロバイダー"
+msgstr "移行元のお店"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.target"
-msgstr "ターゲットプロバイダー"
+msgstr "移行先のお店"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.title"
-msgstr "プロバイダー"
+msgstr "お店"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.validation"
-msgstr "続けるには異なるソースプロバイダーとターゲットプロバイダーを選択してください。"
+msgstr "続行するには異なる移行元と移行先のお店を選んでください。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -10328,7 +10328,7 @@ msgstr "確認"
 #. js-lingui-explicit-id
 #: app/features/migration/search-migration-targets.ts
 msgid "migration.search.failed"
-msgstr "ターゲットプロバイダーの検索に失敗しました。"
+msgstr "移行先のお店での検索に失敗しました。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10343,7 +10343,7 @@ msgstr "{providerId} は検索をサポートしていません。"
 #. js-lingui-explicit-id
 #: app/queries/migration-query-options.ts
 msgid "migration.search.noTarget"
-msgstr "先にターゲットプロバイダーを選択してください。"
+msgstr "先に移行先のお店を選んでください。"
 
 #. js-lingui-explicit-id
 #: app/queries/migration-query-options.ts
@@ -10425,7 +10425,7 @@ msgstr "検証"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationStepper.tsx
 msgid "migration.steps.source"
-msgstr "プロバイダー"
+msgstr "お店"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationStepper.tsx
@@ -10509,7 +10509,7 @@ msgstr "移行を確認"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.targetFallback"
-msgstr "ターゲットプロバイダー"
+msgstr "移行先のお店"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10549,7 +10549,7 @@ msgstr "移行を維持"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.undo.confirm.description"
-msgstr "この移行バッチの以前のデフォルトおよびアクティブなプロバイダーマッピングを復元します。ターゲットのマッピング、チャプター、読書の進捗、オフラインのダウンロードはそのまま残ります。"
+msgstr "この移行バッチの以前の既定およびアクティブなお店を復元します。移行先のお店のリンク、チャプター、読書進捗、オフラインダウンロードはそのまま残ります。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10643,7 +10643,7 @@ msgstr "検証結果"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.lostSource"
-msgstr "元のチャプターが不足しています（見つかった数 {actual}、期待 {expected}）。"
+msgstr "元のチャプターが不足しています（検出 {actual}、予定 {expected}）。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10653,12 +10653,12 @@ msgstr "ターゲットのチャプターが不足しています（見つかっ
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.ok"
-msgstr "元のチャプターを保持: {sourceCount}。ターゲットのチャプター: {targetCount}。"
+msgstr "元のチャプターを保持: {sourceCount}。移行先のチャプター: {targetCount}。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.targetEmpty"
-msgstr "ターゲットにはまだチャプターがありません。作品を開くと新しいソースから読み込まれます。"
+msgstr "移行先にはまだチャプターがありません。作品を開くと新しいお店から読み込まれます。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -10673,17 +10673,17 @@ msgstr "検証を実行できませんでした"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.changed"
-msgstr "事前確認後に元のソースのダウンロードが変わりました（現在 {actual}、期待 {expected}）。"
+msgstr "以前のお店のダウンロード数が事前確認から変わりました（現在 {actual}、予定 {expected}）。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.lost"
-msgstr "元のソースのダウンロードが不足しています（見つかった数 {actual}、期待 {expected}）。"
+msgstr "以前のお店のダウンロードが不足しています（検出 {actual}、予定 {expected}）。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.none"
-msgstr "元のソースにダウンロードはありません。保持するものはありません。"
+msgstr "以前のお店にダウンロードはありません。保持対象はありません。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10693,7 +10693,7 @@ msgstr "ダウンロードに対応するチャプターがありません。"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.retained"
-msgstr "元のソースに保持されたダウンロード: {count}（オフライン {offline}）。"
+msgstr "以前のお店に保持されたダウンロード: {count}（オフライン {offline}）。"
 
 #. js-lingui-explicit-id
 #: app/queries/migration-mutations.ts
@@ -10753,17 +10753,17 @@ msgstr "ターゲットのマッピングがあります。"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.activeMismatch"
-msgstr "アクティブなプロバイダーがターゲットを指していません。"
+msgstr "アクティブなお店が移行先を指していません。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.defaultMismatch"
-msgstr "デフォルトのプロバイダーがターゲットを指していません。"
+msgstr "既定のお店が移行先を指していません。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.ok"
-msgstr "デフォルトとアクティブなプロバイダーがターゲットを指しています。"
+msgstr "既定およびアクティブなお店が移行先を指しています。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10783,22 +10783,22 @@ msgstr "事前確認で期待された読書の進捗がありません。"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.none"
-msgstr "比較する読書の進捗がありません。既存の進捗は元のソースに残ります。"
+msgstr "比較する読書進捗はありません。既存の進捗は以前のお店に残ります。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.observed"
-msgstr "{count} 件の読書進捗記録が元のソースに残ります。進捗はターゲットにコピーされません。"
+msgstr "{count} 件の読書進捗記録が以前のお店に残ります。進捗は移行先にコピーされません。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.preserved"
-msgstr "読書の進捗は元のソースに残ります（第{index}話、{percent}%）。"
+msgstr "読書進捗は以前のお店に残ります（Ch. {index}、{percent}%）。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.preservedGeneric"
-msgstr "読書の進捗は元のソースに残ります。"
+msgstr "読書進捗は以前のお店に残ります。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10813,12 +10813,12 @@ msgstr "検証を再試行"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.rollback.pointers.mismatch"
-msgstr "プロバイダーマッピングが以前の状態に復元されていません。"
+msgstr "お店のリンクを以前の状態に戻せませんでした。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.rollback.pointers.ok"
-msgstr "以前のプロバイダーマッピングが復元されました。"
+msgstr "以前のお店のリンクを復元しました。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10833,7 +10833,7 @@ msgstr "ターゲットのマッピングはもう存在しません。"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.sourceMissing"
-msgstr "ソースのマッピングがありません。"
+msgstr "移行元のお店のリンクがありません。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10878,7 +10878,7 @@ msgstr "検証"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.verifying.live"
-msgstr "プロバイダーマッピング、チャプター、読書の進捗、ダウンロードを確認しています。"
+msgstr "お店のリンク、チャプター、読書進捗、ダウンロードを確認しています。"
 
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
@@ -11263,12 +11263,12 @@ msgstr "{name} に到達できませんでした。"
 #. js-lingui-explicit-id
 #: app/components/ProviderFailureDetailsSheet.tsx
 msgid "providerFailure.sheet.generic"
-msgstr "プロバイダー呼び出しに失敗しました。"
+msgstr "お店へのリクエストに失敗しました。"
 
 #. js-lingui-explicit-id
 #: app/components/ProviderFailureDetailsSheet.tsx
 msgid "providerFailure.sheet.title"
-msgstr "プロバイダーに到達できません"
+msgstr "お店に接続できません"
 
 #. Background provider failure toast; the classified cause sentence follows.
 #. js-lingui-explicit-id
@@ -11586,7 +11586,7 @@ msgstr "リーダー診断"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.gate.error.hydrationMessage"
-msgstr "チャプターはローカルに保存されていますが、そのページをプロバイダーから取得できませんでした。"
+msgstr "チャプターはローカルに保存されていますが、お店からページを取得できませんでした。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11646,7 +11646,7 @@ msgstr "このページは表示できません"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.format.mismatch"
-msgstr "この画像はソースが宣言した種類と一致しません。"
+msgstr "この画像はお店が宣言した形式と一致しません。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -12439,7 +12439,7 @@ msgstr "後方プリロード"
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
 msgid "readerSettings.setting.readingMode.description"
-msgstr "自動は作品の選択、ページ形状、プロバイダータグ、次にグローバル既定を使用します。"
+msgstr "自動では作品の設定、ページの縦横比、お店のタグ、全体の既定値の順で決まります。"
 
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
@@ -12594,7 +12594,7 @@ msgstr "グローバル既定"
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.source.metadata"
-msgstr "プロバイダータグ"
+msgstr "お店のタグ"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
@@ -12893,7 +12893,7 @@ msgstr "{provider} の失敗"
 #. js-lingui-explicit-id
 #: app/features/library/components/UpdatesPage.tsx
 msgid "releaseRadar.failures.title"
-msgstr "プロバイダーの失敗"
+msgstr "お店のエラー"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/UpdatesPage.tsx
@@ -13062,7 +13062,7 @@ msgstr "言語フィルター {label} を削除"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.chip.removeProvider"
-msgstr "プロバイダーフィルター {label} を削除"
+msgstr "お店フィルター「{label}」を解除"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13103,7 +13103,7 @@ msgstr "保存された検索 {0} を削除"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.description"
-msgstr "ライブラリと有効なプロバイダーを検索します。"
+msgstr "ライブラリと有効なお店を検索します。"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13128,7 +13128,7 @@ msgstr "検索フィルター"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.filters.description"
-msgstr "ライブラリと有効なプロバイダー全体で結果を絞り込みます。"
+msgstr "ライブラリと有効なお店の検索結果を絞り込みます。"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13178,12 +13178,12 @@ msgstr "検索を読み込めませんでした"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerFailedFallback"
-msgstr "プロバイダー検索に失敗しました。"
+msgstr "お店での検索に失敗しました。"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerSummary"
-msgstr "{statusCount} 件のソースのうち {answeredCount} 件が応答"
+msgstr "{statusCount} 店中 {answeredCount} 店が応答"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13193,13 +13193,13 @@ msgstr "{failedNames} が失敗"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerUnavailable"
-msgstr "プロバイダー検索を利用できません"
+msgstr "お店の検索を利用できません"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: failedStatuses.length
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerUnavailableSummary"
-msgstr "{0, plural, one {ローカル結果に一致がなく、# 件のプロバイダーが失敗しました。} other {ローカル結果に一致がなく、# 件のプロバイダーが失敗しました。}}"
+msgstr "{0, plural, one {ローカルでは一致が見つからず、# 店が失敗しました。} other {ローカルでは一致が見つからず、# 店が失敗しました。}}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13254,12 +13254,12 @@ msgstr "検索を保存"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.searchAllSources"
-msgstr "すべてのソースを検索"
+msgstr "すべてのお店を検索"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.searchingProviders"
-msgstr "プロバイダーを検索中…"
+msgstr "お店を検索中…"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -13328,7 +13328,7 @@ msgstr "コンテンツ言語"
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentLanguagesHelp"
-msgstr "表示するチャプターの翻訳。プロバイダーが上書きでき、検索フィルターはその検索にのみ適用されます。"
+msgstr "表示するチャプターの翻訳言語を選びます。お店ごとに上書きでき、検索フィルターはその検索だけに適用されます。"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13338,12 +13338,12 @@ msgstr "コンテンツ、パフォーマンス、ローカライズのグロー
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.errors"
-msgstr "検索でプロバイダーエラーを表示"
+msgstr "検索でお店のエラーを表示"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.errorsHelp"
-msgstr "プロバイダーの失敗を黙って隠すのではなく、検索結果に表示します。"
+msgstr "検索時にお店のエラーを隠さず表示します。"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13462,7 +13462,7 @@ msgstr "ヘルスチェックとトラブルシューティング"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.extensionsHint"
-msgstr "インストール済みソースとプロバイダー設定"
+msgstr "インストール済みのお店とお店の設定"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13484,7 +13484,7 @@ msgstr "移行"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.migrationHint"
-msgstr "プロバイダー間で作品を移動"
+msgstr "お店間で作品を移行する"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13703,7 +13703,7 @@ msgstr "すべての言語"
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.contentLanguages.allHint"
-msgstr "ソースが提供するすべて"
+msgstr "お店が提供するすべての言語"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
@@ -13865,7 +13865,7 @@ msgstr "成人向けコンテンツを表示"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.matureContentHelp"
-msgstr "ソースが18+とマークした作品。初期設定ではオフです。"
+msgstr "お店によって 18+ に分類された作品。既定ではオフです。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -14008,17 +14008,17 @@ msgstr "準備完了"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesEmptyTitle"
-msgstr "有効なソースがまだありません"
+msgstr "有効なお店がまだありません"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesLater"
-msgstr "このまま続けて、ソースは後から追加できます。"
+msgstr "このまま進んで、あとからお店を追加できます。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesLead"
-msgstr "ソースは作品の取得元です。MangaVerse には1つ同梱されています。続けるはいつでも使えます。"
+msgstr "お店は作品が届く場所です。MangaVerse にはあらかじめ1店入っています。いつでも次へ進めます。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -14028,7 +14028,7 @@ msgstr "まだ有効なものはありません"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesTitle"
-msgstr "ソース"
+msgstr "お店"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -14056,7 +14056,7 @@ msgstr "完了"
 #: app/features/onboarding/components/OnboardingChrome.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.step.sources"
-msgstr "ソース"
+msgstr "お店"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -14071,7 +14071,7 @@ msgstr "セットアップ手順"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.storeBody"
-msgstr "ソースごとの店が言語別に並ぶ通りです。最後に訪れることができます。"
+msgstr "言語ごとに並んだお店の通りです。セットアップの最後に訪れられます。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -14127,7 +14127,7 @@ msgstr "セットアップ"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.visitStore"
-msgstr "ストアでほかのソースを探す"
+msgstr "ストアでもっとお店を探す"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -14356,29 +14356,29 @@ msgstr "確認中…"
 #: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.chooseSource"
-msgstr "別のソースを選ぶ"
+msgstr "別のお店を選ぶ"
 
 #. Accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.chooseSourceAria"
-msgstr "{title} の別のソースを選ぶ"
+msgstr "「{title}」の別のお店を選ぶ"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "sourceHealth.manageProviders"
-msgstr "プロバイダーを管理"
+msgstr "ストアを開く"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "sourceHealth.noAlternate"
-msgstr "他にインストールされて有効なプロバイダーがありません。拡張機能で追加してから、別のソースを選んでください。"
+msgstr "ほかにインストール済みで有効なお店がありません。ストアで追加してから別のお店を選んでください。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.onlySource"
-msgstr "インストール済みで有効なソースがほかにありません。追加してから別のソースを選んでください。"
+msgstr "ほかにインストール済みで有効なお店がありません。ストアで追加してから別のお店を選んでください。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14416,7 +14416,7 @@ msgstr "バックアップが見つかりません"
 #: app/components/LocalizedStates.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.description"
-msgstr "この漫画にはこのプロバイダーのチャプターがまだありません。"
+msgstr "この作品にはこのお店からのチャプターがまだありません。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14438,13 +14438,13 @@ msgstr "本棚は空です"
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.noProvider.description"
-msgstr "プロバイダーをインストールして漫画を探して読み始めましょう。"
+msgstr "ストアからお店をインストールして、作品を探したり読んだりしましょう。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.noProvider.title"
-msgstr "プロバイダーがインストールされていません"
+msgstr "お店がインストールされていません"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14470,24 +14470,24 @@ msgstr "結果が見つかりません"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "state.empty.noResults.widen"
-msgstr "つづりを確認するか、すべてのソースに検索を広げてください。"
+msgstr "つづりを確認するか、検索範囲をすべてのお店に広げてください。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.providerNotFound.description"
-msgstr "このプロバイダーはこのデバイスにインストールされていません。削除されたか、リンクが間違っている可能性があります。"
+msgstr "このお店はこのデバイスにインストールされていません。削除されたか、リンクが誤っている可能性があります。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.providerNotFound.title"
-msgstr "プロバイダーが見つかりません"
+msgstr "お店が見つかりません"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.searchPrompt.description"
-msgstr "作品名を入力してライブラリと有効なソースを検索します。"
+msgstr "作品名を入力して、ライブラリと有効なお店を検索します。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14698,7 +14698,7 @@ msgstr "ブラウザーのストレージ"
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.byProvider"
-msgstr "プロバイダー別のキャッシュ項目"
+msgstr "お店ごとのキャッシュ項目"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14708,7 +14708,7 @@ msgstr "キャッシュされたチャプターと画像のローカル記録。
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.empty"
-msgstr "プロバイダーキャッシュのメタデータはまだ保存されていません。"
+msgstr "お店のキャッシュメタデータはまだ保存されていません。"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14733,7 +14733,7 @@ msgstr "再利用可能なキャッシュ"
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.title"
-msgstr "プロバイダーキャッシュ"
+msgstr "お店のキャッシュ"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14749,12 +14749,12 @@ msgstr "{0, plural, one {、ただしキャッシュされた画像を削除で�
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.clear.providerCache.description"
-msgstr "ローカルストレージからキャッシュされたチャプターメタデータとキャッシュ画像データを削除します。ダウンロード、ライブラリ、閲覧の進捗、インストール済みプロバイダーは保持されます。"
+msgstr "ローカルストレージからキャッシュ済みのチャプター情報と画像データを削除します。ダウンロード、ライブラリ、読書進捗、インストール済みのお店は残ります。"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.clear.providerCache.label"
-msgstr "プロバイダーキャッシュをクリア"
+msgstr "お店のキャッシュを消去"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: result.clearedCount
@@ -15173,12 +15173,12 @@ msgstr "あり"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.missing"
-msgstr "リンクが古いか、このソースの提供が終了した可能性があります。"
+msgstr "リンクが古いか、そのお店は現在提供されていません。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.missingTitle"
-msgstr "このソースはストアにありません"
+msgstr "このお店はストアにありません"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceBadges.tsx
@@ -15217,7 +15217,7 @@ msgstr "新しいソースはここに表示されます。"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.empty.title"
-msgstr "ほかのソースはまだありません"
+msgstr "ほかのお店はまだありません"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -15298,7 +15298,7 @@ msgstr "接続先サイト"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.facts.title"
-msgstr "ソースについて"
+msgstr "このお店について"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -15380,12 +15380,12 @@ msgstr "ウェブトゥーン"
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
 msgid "store.link.body"
-msgstr "このリンクは、MangaVerseで提供していないソースのものです。何もインストールも変更もされていません。"
+msgstr "このリンクは MangaVerse が提供していないお店のものです。何もインストールまたは変更されていません。"
 
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
 msgid "store.link.title"
-msgstr "このソースはストアにありません"
+msgstr "このお店はストアにありません"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15411,17 +15411,17 @@ msgstr "ストアに表示しない"
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.desktopOnly"
-msgstr "このソースはデスクトップアプリでのみ使えます。"
+msgstr "このお店はデスクトップアプリ専用です。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.disabled"
-msgstr "このソースはオフになっています。ソースの設定でオンに戻せます。"
+msgstr "このお店をオフにしています。設定から再びオンにしてください。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.held"
-msgstr "ソースの設定で許可するまで、アプリはこのソースを使いません。"
+msgstr "設定で許可するまで、アプリはこのお店を使用しません。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -15431,17 +15431,17 @@ msgstr "ダウンロードした章と読書の進み具合はそのまま残っ
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsAppUpdate"
-msgstr "このソースには MangaVerse {version} 以降が必要です。"
+msgstr "このお店には MangaVerse {version} 以降が必要です。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsRefresh"
-msgstr "保存済みのリストが古いため、ここではこのソースを使えません。続けるには更新してください。"
+msgstr "保存されたリストが古いため、ここでこのお店を使えません。更新して続行してください。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.paused"
-msgstr "MangaVerse がこのソースを一時停止しました。ダウンロードした章は引き続き開けます。"
+msgstr "MangaVerse がこのお店を一時停止しています。ダウンロード済みのチャプターは引き続き開けます。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -15492,17 +15492,17 @@ msgstr "キャンセル"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.changed"
-msgstr "リストが変わりました。続ける前に、このソースをもう一度確認してください。"
+msgstr "リストが更新されました。続行する前にもう一度このお店を確認してください。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.failed"
-msgstr "今はソースを確認できませんでした。何も変更されていません。"
+msgstr "今はお店を確認できませんでした。何も変更されていません。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.gone"
-msgstr "このソースは現在提供されていません。"
+msgstr "このお店は現在提供されていません。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15512,7 +15512,7 @@ msgstr "インストール前の確認"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.installBody"
-msgstr "ソースはプログラムではなく、手順の一覧です。下記のサイトにのみ接続できます。"
+msgstr "お店はプログラムではなく手順のリストです。接続できるのは以下のサイトだけです。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15522,7 +15522,7 @@ msgstr "今はしない"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.preparing"
-msgstr "ソースを確認中…"
+msgstr "お店を確認しています…"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15557,7 +15557,7 @@ msgstr "お使いのバージョンは保留中かブロックされています
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.reason.web"
-msgstr "新しいバージョンはウェブでは動かないため、ここではこのソースが使えなくなります。"
+msgstr "新しいバージョンは Web に対応していないため、このお店はここでは使えなくなります。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15605,7 +15605,7 @@ msgstr "すべての言語"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 msgid "store.search.empty"
-msgstr "一致するソースがありません。別の名前、言語、種類をお試しください。"
+msgstr "一致するお店がありません。別の名前・言語・種類を試してください。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15616,7 +15616,7 @@ msgstr "種類"
 #: app/features/store/components/StoreDirectory.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.search.label"
-msgstr "ソースを探す"
+msgstr "お店を探す"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15626,7 +15626,7 @@ msgstr "言語"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 msgid "store.search.placeholder"
-msgstr "ソースを探す"
+msgstr "お店を探す"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
@@ -15733,7 +15733,7 @@ msgstr "サインイン"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.signedOut.body"
-msgstr "アカウントがあると、ほかのソースも使えます。"
+msgstr "アカウントにサインインすると、さらに多くのお店が表示されます。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -15753,7 +15753,7 @@ msgstr "通りの一覧"
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.street.label"
-msgstr "ソースの通り"
+msgstr "お店の通り"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-place-names.ts
@@ -15864,7 +15864,7 @@ msgstr "{name} は更新されていません。新しいバージョンは追�
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.tooNew.body"
-msgstr "最新のソースを見るにはアプリを更新してください。お使いのソースは引き続き動作します。"
+msgstr "最新のお店を見るにはアプリを更新してください。すでにあるお店はそのまま使えます。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -15901,7 +15901,6 @@ msgstr "アカウント"
 
 #. js-lingui-explicit-id
 #: app/features/account/components/AccountEncryptionDialogs.tsx
-#: app/features/account/components/OpenAccountDataPanel.tsx
 #: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
@@ -15921,7 +15920,7 @@ msgstr "キャンセル"
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.cleanupFailed"
-msgstr "サインアウトを完了できませんでした。同期キーがこのデバイスに残っている可能性があります。"
+msgstr "ログアウトを完了できませんでした。このデバイスに同期キーが残っている可能性があります。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -16113,7 +16112,7 @@ msgstr "別のアカウント"
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
 msgid "sync.preview.body"
-msgstr "これらの行は {email} に追加されます。ページ画像と閲覧履歴はこのデバイスに残ります。プロジェクト所有者は同期内容を読むことができます。"
+msgstr "これらの行が {email} に追加されます。ページ画像と閲覧履歴はこのデバイスに残ります。プロジェクト所有者は同期される内容を読めます。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
@@ -16231,7 +16230,7 @@ msgstr "ライブラリ項目"
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
 msgid "sync.rows.mappings"
-msgstr "プロバイダーリンク"
+msgstr "お店のリンク"
 
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
@@ -16246,7 +16245,7 @@ msgstr "読書の進捗"
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
 msgid "sync.rows.providers"
-msgstr "プロバイダー設定"
+msgstr "お店の設定"
 
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
@@ -17806,7 +17805,7 @@ msgstr "MangaDex は組み込み済み。必要になったら他のソースを
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.sourcesTitle"
-msgstr "選べるソース"
+msgstr "選べるお店"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

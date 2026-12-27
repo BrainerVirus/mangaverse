@@ -255,7 +255,7 @@ describe('/library/updates route', () => {
     });
     renderRoute();
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Provider failures' })).toBeInTheDocument(),
+      expect(screen.getByRole('heading', { name: 'Shop failures' })).toBeInTheDocument(),
     );
     const failures = screen.getByRole('list', { name: 'Failures from Provider Alpha' });
     expect(within(failures).getByText('Title One')).toBeInTheDocument();
@@ -318,11 +318,11 @@ describe('/library/updates source health actions', () => {
     });
     renderRoute();
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Provider failures' })).toBeInTheDocument(),
+      expect(screen.getByRole('heading', { name: 'Shop failures' })).toBeInTheDocument(),
     );
     const failures = screen.getByRole('list', { name: 'Failures from Provider Alpha' });
     await user.click(
-      within(failures).getByRole('button', { name: 'Choose another source for Title One' }),
+      within(failures).getByRole('button', { name: 'Choose another shop for Title One' }),
     );
     expect(mocks.navigate).toHaveBeenCalledWith({
       to: '/migration',
@@ -354,14 +354,16 @@ describe('/library/updates source health actions', () => {
     });
     renderRoute();
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Provider failures' })).toBeInTheDocument(),
+      expect(screen.getByRole('heading', { name: 'Shop failures' })).toBeInTheDocument(),
     );
     const button = screen.getByRole('button', {
-      name: 'Choose another source for Title One',
+      name: 'Choose another shop for Title One',
     });
     expect(button).toBeDisabled();
     expect(
-      screen.getByText('No other source is installed and on. Add one, then choose another source.'),
+      screen.getByText(
+        'No other shop is installed and on. Add one in the store, then choose another shop.',
+      ),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open the store' }));
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/extensions' });

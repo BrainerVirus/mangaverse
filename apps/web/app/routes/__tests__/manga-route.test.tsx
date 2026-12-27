@@ -442,7 +442,7 @@ describe('/manga/$id route', () => {
     const { unmount } = renderRoute();
     await waitFor(() =>
       expect(mocks.captured?.sourceError).toBe(
-        'This title could not be loaded from its source. Try again.',
+        'This title could not be loaded from its shop. Try again.',
       ),
     );
     expect(mocks.captured).toMatchObject({ data: null, isError: false });

@@ -17,7 +17,7 @@ async function shot(page: Page, name: string): Promise<void> {
 
 const pill = (page: Page) => page.locator('[data-dock-pill]');
 const panel = (page: Page) => page.locator('[data-dock-panel]');
-const list = (page: Page) => page.getByRole('dialog', { name: 'Source' });
+const list = (page: Page) => page.getByRole('dialog', { name: 'Shop' });
 
 /** An iPhone gets the one-time install strip above the page; these specs look at the page itself. */
 async function dismissInstallStrip(page: Page): Promise<void> {
@@ -62,7 +62,7 @@ for (const { name, viewport, bottom } of [
     expect(open.width).toBe(280);
     expect(rest.y - open.y - open.height).toBeCloseTo(10, 0);
     // The pill inside the list lies exactly over the one on the page.
-    expect(await settledBox(list(page).getByRole('button', { name: /^Source: / }))).toEqual(rest);
+    expect(await settledBox(list(page).getByRole('button', { name: /^Shop: / }))).toEqual(rest);
     await shot(page, `${name}-open`);
     await page.keyboard.press('Escape');
     await expect(list(page)).toHaveCount(0);
@@ -126,7 +126,7 @@ test('Given more than five choices, Then a mouse starts in the search field, the
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/design-system');
   await pill(page).click();
-  const field = list(page).getByRole('searchbox', { name: 'Search sources…' });
+  const field = list(page).getByRole('searchbox', { name: 'Search shops…' });
   await expect(field).toBeFocused();
   const rows = await settledBox(list(page).getByRole('list'));
   const box = await settledBox(field);
@@ -138,7 +138,7 @@ test('Given more than five choices, Then a mouse starts in the search field, the
   await page.keyboard.type('senal');
   await page.keyboard.press('Enter');
   await expect(list(page)).toHaveCount(0);
-  await expect(pill(page)).toHaveAccessibleName('Source: Señal');
+  await expect(pill(page)).toHaveAccessibleName('Shop: Señal');
 });
 
 test.describe('on a touch screen', () => {

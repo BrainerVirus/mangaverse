@@ -161,7 +161,7 @@ test('Given mixed-language chapters, When the app content language changes, Then
   const alert = page.getByTestId('chapter-no-match');
   await expect(alert).toBeVisible({ timeout: 20_000 });
   await expect(alert).toContainText('No chapters in your selected languages');
-  await expect(alert).toContainText('This source offers: en, ja');
+  await expect(alert).toContainText('This shop offers: en, ja');
   await expect(page.getByTestId('chapter-summary')).toHaveText(
     'No chapters in the selected languages.',
   );
