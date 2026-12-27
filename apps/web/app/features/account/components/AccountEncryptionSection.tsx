@@ -398,27 +398,42 @@ function LocalizedAccountEncryptionSection({
       ? state.revokeTransferMutation.data.message
       : null;
 
+  const waitingCopies = keyOverview?.waitingCopies ?? [];
+  const canSetUpKey = keyOverview?.canSetUpKey === true;
+  const hasKey = keyOverview?.hasKey === true;
+  const supported = keyOverview?.supported === true;
+  const hasVisibleBody =
+    state.keyNeeded ||
+    (supported && (waitingCopies.some((copy) => copy.canCancel) || canSetUpKey || hasKey));
+  const hasOpenDialog = ui.addDeviceOpen || ui.confirmChangeKey || ui.recoveryModal !== null;
+
+  if (!hasVisibleBody && !hasOpenDialog) return null;
+
   return (
-    <div className="flex flex-col gap-3" data-slot="account-encryption-section">
-      <AccountEncryptionBody
-        db={db}
-        config={config}
-        keyNeeded={state.keyNeeded}
-        waitingCopies={keyOverview?.waitingCopies ?? []}
-        canSetUpKey={keyOverview?.canSetUpKey === true}
-        hasKey={keyOverview?.hasKey === true}
-        supported={keyOverview?.supported === true}
-        isMutatingCode={state.setupOrRenewMutation.isPending}
-        actionError={setupError ?? changeError}
-        onRefresh={state.refresh}
-        onProtect={() => state.setupOrRenewMutation.mutate('setup')}
-        onAddDevice={state.openAddDeviceDialog}
-        onRenewCode={() => state.setupOrRenewMutation.mutate('renew')}
-        onChangeKey={() => {
-          state.changeKeyMutation.reset();
-          dispatch({ type: 'confirmChangeKey', open: true });
-        }}
-      />
+    <>
+      {hasVisibleBody ? (
+        <div className="flex flex-col gap-3" data-slot="account-encryption-section">
+          <AccountEncryptionBody
+            db={db}
+            config={config}
+            keyNeeded={state.keyNeeded}
+            waitingCopies={waitingCopies}
+            canSetUpKey={canSetUpKey}
+            hasKey={hasKey}
+            supported={supported}
+            isMutatingCode={state.setupOrRenewMutation.isPending}
+            actionError={setupError ?? changeError}
+            onRefresh={state.refresh}
+            onProtect={() => state.setupOrRenewMutation.mutate('setup')}
+            onAddDevice={state.openAddDeviceDialog}
+            onRenewCode={() => state.setupOrRenewMutation.mutate('renew')}
+            onChangeKey={() => {
+              state.changeKeyMutation.reset();
+              dispatch({ type: 'confirmChangeKey', open: true });
+            }}
+          />
+        </div>
+      ) : null}
 
       <AddDeviceDialog
         open={ui.addDeviceOpen}
@@ -467,6 +482,6 @@ function LocalizedAccountEncryptionSection({
           state.refresh();
         }}
       />
-    </div>
+    </>
   );
 }

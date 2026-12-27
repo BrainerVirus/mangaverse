@@ -362,7 +362,7 @@ describe('AccountEncryptionSection (Settings → Sync)', () => {
     await waitFor(() => expect(mocks.changeAccountEncryptionKey).toHaveBeenCalledWith(DB, CONFIG));
   });
 
-  it('stays inert when server reports supported: false or pre-E5 readable rows exist', async () => {
+  it('stays inert with zero DOM nodes when pending, supported: false, or pre-E5 readable rows exist', async () => {
     mocks.loadAccountKeyOverview.mockResolvedValue({
       kind: 'ready',
       overview: {
@@ -377,8 +377,13 @@ describe('AccountEncryptionSection (Settings → Sync)', () => {
         waitingCopies: [],
       },
     });
-    renderWithQuery(<AccountEncryptionSection db={DB} config={CONFIG} keyNeededLocally={false} />);
+    const first = renderWithQuery(
+      <AccountEncryptionSection db={DB} config={CONFIG} keyNeededLocally={false} />,
+    );
+    // Even while pending, renders literally null so it never adds an empty flex gap slot.
+    expect(first.container.firstChild).toBeNull();
     await waitFor(() => expect(mocks.loadAccountKeyOverview).toHaveBeenCalledTimes(1));
+    expect(first.container.firstChild).toBeNull();
     expect(screen.queryByText('Protect your account')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Account encryption' })).toBeNull();
 
@@ -397,8 +402,11 @@ describe('AccountEncryptionSection (Settings → Sync)', () => {
         waitingCopies: [],
       },
     });
-    renderWithQuery(<AccountEncryptionSection db={DB} config={CONFIG} keyNeededLocally={false} />);
+    const second = renderWithQuery(
+      <AccountEncryptionSection db={DB} config={CONFIG} keyNeededLocally={false} />,
+    );
     await waitFor(() => expect(mocks.loadAccountKeyOverview).toHaveBeenCalledTimes(2));
+    expect(second.container.firstChild).toBeNull();
     expect(screen.queryByText('Protect your account')).toBeNull();
   });
 });
