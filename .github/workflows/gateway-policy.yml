@@ -1,0 +1,366 @@
+# Signs and publishes the gateway host policy bundle to Cloudflare KV (`policy:active`)
+# for both nightly and production without manual local signing.
+#
+#   push to main touching gateway/policy.nightly.json -> publish-nightly (environment: gateway-nightly)
+#   push to main touching gateway/policy.json         -> publish-stable  (environment: gateway-production)
+#   workflow_dispatch (channel: nightly|stable, dry_run: true|false) -> sign & verify (and publish unless dry_run)
+#
+# Each job reads GATEWAY_SIGNING_KEY only in the signing step, signs any unsigned draft
+# entries plus the channel-bound PolicyBundle, verifies the result with the Worker's own
+# verifyPolicyBundle(), and uploads gateway/.policy/<channel>.json to GATEWAY_KV without
+# writing back to git. Secrets are never printed.
+name: Gateway policy
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "gateway/policy.nightly.json"
+      - "gateway/policy.json"
+      - "scripts/gateway-policy.mjs"
+      - ".github/workflows/gateway-policy.yml"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Gateway policy channel to sign and publish"
+        type: choice
+        required: true
+        default: nightly
+        options:
+          - nightly
+          - stable
+      dry_run:
+        description: "Sign and verify the bundle without uploading to Cloudflare KV"
+        type: boolean
+        default: false
+
+concurrency:
+  group: gateway-policy
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  detect:
+    name: Resolve policy channels
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      nightly: ${{ steps.channels.outputs.nightly }}
+      stable: ${{ steps.channels.outputs.stable }}
+      dry_run: ${{ steps.channels.outputs.dry_run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: channels
+        name: Determine channels to publish
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          nightly=false
+          stable=false
+          dry_run=false
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$INPUT_CHANNEL" = "nightly" ]; then
+              nightly=true
+            elif [ "$INPUT_CHANNEL" = "stable" ]; then
+              stable=true
+            else
+              echo "::error::Unsupported channel: $INPUT_CHANNEL"
+              exit 1
+            fi
+            if [ "$INPUT_DRY_RUN" = "true" ]; then
+              dry_run=true
+            fi
+          else
+            if [ -z "${BEFORE_SHA:-}" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+              changed=$(git diff-tree --no-commit-id --name-only -r "$HEAD_SHA")
+            else
+              changed=$(git diff --name-only "$BEFORE_SHA" "$HEAD_SHA")
+            fi
+            if printf '%s\n' "$changed" | grep -qx 'gateway/policy.nightly.json'; then
+              nightly=true
+            fi
+            if printf '%s\n' "$changed" | grep -qx 'gateway/policy.json'; then
+              stable=true
+            fi
+          fi
+
+          {
+            echo "nightly=$nightly"
+            echo "stable=$stable"
+            echo "dry_run=$dry_run"
+          } >> "$GITHUB_OUTPUT"
+          echo "Resolved channels: nightly=$nightly, stable=$stable, dry_run=$dry_run"
+
+  publish-nightly:
+    name: Publish nightly gateway policy
+    needs: detect
+    if: needs.detect.outputs.nightly == 'true'
+    environment: gateway-nightly
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preflight gateway policy secrets
+        env:
+          DRY_RUN: ${{ needs.detect.outputs.dry_run }}
+          GATEWAY_SIGNING_KEY: ${{ secrets.GATEWAY_SIGNING_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [ -n "${GATEWAY_SIGNING_KEY:-}" ] || missing+=("GATEWAY_SIGNING_KEY")
+          if [ "$DRY_RUN" != "true" ]; then
+            [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || missing+=("CLOUDFLARE_API_TOKEN")
+            [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ] || missing+=("CLOUDFLARE_ACCOUNT_ID")
+          fi
+          if [ "${#missing[@]}" -ne 0 ]; then
+            echo "::error::Missing required gateway-nightly secrets: ${missing[*]}. Configure them in the gateway-nightly GitHub Environment; no values are printed."
+            exit 1
+          fi
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build @app/extensions-sdk
+        run: pnpm exec turbo run build --filter=@app/extensions-sdk
+
+      - id: kv-rev
+        name: Read current nightly KV policy revision
+        env:
+          DRY_RUN: ${{ needs.detect.outputs.dry_run }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = "true" ] && { [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; }; then
+            rev=0
+          else
+            rev=$(node scripts/gateway-policy.mjs kv-revision --channel nightly)
+          fi
+          echo "revision=$rev" >> "$GITHUB_OUTPUT"
+          echo "Current nightly KV policy revision: $rev"
+
+      - id: sign
+        name: Sign and verify nightly policy bundle
+        env:
+          GATEWAY_SIGNING_KEY: ${{ secrets.GATEWAY_SIGNING_KEY }}
+          KV_REVISION: ${{ steps.kv-rev.outputs.revision }}
+        run: |
+          set -euo pipefail
+          node scripts/gateway-policy.mjs sign \
+            --key-env GATEWAY_SIGNING_KEY \
+            --channel nightly \
+            --yes \
+            --no-write-policy \
+            --current-kv-revision "$KV_REVISION"
+
+          node -e '
+            const fs = require("node:fs");
+            const bundle = JSON.parse(fs.readFileSync("gateway/.policy/nightly.json", "utf8"));
+            const providers = bundle.entries.map((e) => `${e.providerId}@${e.version}#${e.revision}`).join(", ");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `revision=${bundle.revision}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `key_id=${bundle.keyId}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `entry_count=${bundle.entries.length}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `providers=${providers}\n`);
+          '
+
+      - id: publish
+        name: Upload nightly policy bundle to Cloudflare KV
+        if: needs.detect.outputs.dry_run != 'true'
+        working-directory: gateway
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.172.1 kv key put policy:active \
+            --path .policy/nightly.json \
+            --binding GATEWAY_KV \
+            --remote \
+            --env nightly
+
+      - name: Summary
+        if: always()
+        env:
+          DRY_RUN: ${{ needs.detect.outputs.dry_run }}
+          REVISION: ${{ steps.sign.outputs.revision }}
+          KEY_ID: ${{ steps.sign.outputs.key_id }}
+          ENTRY_COUNT: ${{ steps.sign.outputs.entry_count }}
+          PROVIDERS: ${{ steps.sign.outputs.providers }}
+          PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
+        run: |
+          status="published"
+          if [ "$DRY_RUN" = "true" ]; then
+            status="dry-run (skipped KV upload)"
+          elif [ "${PUBLISH_OUTCOME:-}" != "success" ]; then
+            status="${PUBLISH_OUTCOME:-not run}"
+          fi
+          {
+            echo "### Gateway policy — nightly"
+            echo ""
+            echo "- Commit: \`${GITHUB_SHA:-unknown}\`"
+            echo "- Channel: \`nightly\`"
+            echo "- Revision: \`${REVISION:-unknown}\`"
+            echo "- Signing key: \`${KEY_ID:-unknown}\`"
+            echo "- Signed providers (${ENTRY_COUNT:-0}): ${PROVIDERS:-none}"
+            echo "- KV publish (\`policy:active\`): ${status}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-stable:
+    name: Publish stable gateway policy
+    needs: detect
+    if: needs.detect.outputs.stable == 'true'
+    environment: gateway-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preflight gateway policy secrets
+        env:
+          DRY_RUN: ${{ needs.detect.outputs.dry_run }}
+          GATEWAY_SIGNING_KEY: ${{ secrets.GATEWAY_SIGNING_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [ -n "${GATEWAY_SIGNING_KEY:-}" ] || missing+=("GATEWAY_SIGNING_KEY")
+          if [ "$DRY_RUN" != "true" ]; then
+            [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || missing+=("CLOUDFLARE_API_TOKEN")
+            [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ] || missing+=("CLOUDFLARE_ACCOUNT_ID")
+          fi
+          if [ "${#missing[@]}" -ne 0 ]; then
+            echo "::error::Missing required gateway-production secrets: ${missing[*]}. Configure them in the gateway-production GitHub Environment; no values are printed."
+            exit 1
+          fi
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build @app/extensions-sdk
+        run: pnpm exec turbo run build --filter=@app/extensions-sdk
+
+      - id: kv-rev
+        name: Read current stable KV policy revision
+        env:
+          DRY_RUN: ${{ needs.detect.outputs.dry_run }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = "true" ] && { [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; }; then
+            rev=0
+          else
+            rev=$(node scripts/gateway-policy.mjs kv-revision --channel stable)
+          fi
+          echo "revision=$rev" >> "$GITHUB_OUTPUT"
+          echo "Current stable KV policy revision: $rev"
+
+      - id: sign
+        name: Sign and verify stable policy bundle
+        env:
+          GATEWAY_SIGNING_KEY: ${{ secrets.GATEWAY_SIGNING_KEY }}
+          KV_REVISION: ${{ steps.kv-rev.outputs.revision }}
+        run: |
+          set -euo pipefail
+          node scripts/gateway-policy.mjs sign \
+            --key-env GATEWAY_SIGNING_KEY \
+            --channel stable \
+            --yes \
+            --no-write-policy \
+            --current-kv-revision "$KV_REVISION"
+
+          node -e '
+            const fs = require("node:fs");
+            const bundle = JSON.parse(fs.readFileSync("gateway/.policy/stable.json", "utf8"));
+            const providers = bundle.entries.map((e) => `${e.providerId}@${e.version}#${e.revision}`).join(", ");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `revision=${bundle.revision}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `key_id=${bundle.keyId}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `entry_count=${bundle.entries.length}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `providers=${providers}\n`);
+          '
+
+      - id: publish
+        name: Upload stable policy bundle to Cloudflare KV
+        if: needs.detect.outputs.dry_run != 'true'
+        working-directory: gateway
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.172.1 kv key put policy:active \
+            --path .policy/stable.json \
+            --binding GATEWAY_KV \
+            --remote
+
+      - name: Summary
+        if: always()
+        env:
+          DRY_RUN: ${{ needs.detect.outputs.dry_run }}
+          REVISION: ${{ steps.sign.outputs.revision }}
+          KEY_ID: ${{ steps.sign.outputs.key_id }}
+          ENTRY_COUNT: ${{ steps.sign.outputs.entry_count }}
+          PROVIDERS: ${{ steps.sign.outputs.providers }}
+          PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
+        run: |
+          status="published"
+          if [ "$DRY_RUN" = "true" ]; then
+            status="dry-run (skipped KV upload)"
+          elif [ "${PUBLISH_OUTCOME:-}" != "success" ]; then
+            status="${PUBLISH_OUTCOME:-not run}"
+          fi
+          {
+            echo "### Gateway policy — stable"
+            echo ""
+            echo "- Commit: \`${GITHUB_SHA:-unknown}\`"
+            echo "- Channel: \`stable\`"
+            echo "- Revision: \`${REVISION:-unknown}\`"
+            echo "- Signing key: \`${KEY_ID:-unknown}\`"
+            echo "- Signed providers (${ENTRY_COUNT:-0}): ${PROVIDERS:-none}"
+            echo "- KV publish (\`policy:active\`): ${status}"
+          } >> "$GITHUB_STEP_SUMMARY"
