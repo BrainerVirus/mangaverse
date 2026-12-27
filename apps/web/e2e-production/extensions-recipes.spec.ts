@@ -141,7 +141,7 @@ test('Given a web session, cancelling review writes nothing; an add link cannot 
     ).toBeVisible({ timeout: 20_000 });
     await expect(
       page.getByText(
-        'The link is for a source that MangaVerse does not offer. Nothing was installed or changed.',
+        'The link is for a shop that MangaVerse does not offer. Nothing was installed or changed.',
       ),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Confirm install' })).toHaveCount(0);

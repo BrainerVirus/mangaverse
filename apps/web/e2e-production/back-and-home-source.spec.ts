@@ -323,7 +323,7 @@ test('Given a second Discover source is installed, Then the one-time guide runs 
   // Reloading never shows the one-time guide again, and Discover opens on MangaDex.
   await page.goto('/discover');
   const pill = page.locator('[data-dock-pill]');
-  await expect(pill).toHaveAccessibleName('Source: MangaDex', { timeout: 30_000 });
+  await expect(pill).toHaveAccessibleName('Shop: MangaDex', { timeout: 30_000 });
   await expect(page.getByTestId('home-source-sheet')).toHaveCount(0);
 
   // Open the source pill: house icons sit left of each source, and the wisp stays behind the list.
@@ -354,5 +354,5 @@ test('Given a second Discover source is installed, Then the one-time guide runs 
   // Reopening Discover without a URL provider now lands on Kumo Discover.
   await page.goto('/library');
   await page.goto('/discover');
-  await expect(pill).toHaveAccessibleName('Source: Kumo Discover', { timeout: 30_000 });
+  await expect(pill).toHaveAccessibleName('Shop: Kumo Discover', { timeout: 30_000 });
 });

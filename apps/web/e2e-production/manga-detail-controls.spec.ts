@@ -149,7 +149,7 @@ for (const width of [390, 1440]) {
     await page.goto(MANGA_PATH);
     await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
     await openDetailMenu(page);
-    await overflowAction(page, 'Provider settings').click();
+    await overflowAction(page, 'Shop settings').click();
     await expect(page).toHaveURL(/\/extensions\/mangadex/);
 
     await page.goto(MANGA_PATH);

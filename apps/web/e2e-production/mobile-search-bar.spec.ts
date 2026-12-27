@@ -562,7 +562,9 @@ test.describe('from the tablet class up', () => {
     const bar = page.getByTestId('search-bar');
     await expect(bar).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save search' })).toHaveCount(0);
-    await expect(page.getByText('Search your library and your enabled shops.')).toBeVisible();
+    await expect(
+      page.getByText('Search your library and your enabled shops.', { exact: true }),
+    ).toBeVisible();
     const input = (await field(page).boundingBox())!;
     const filters = (await bar.getByRole('button', { name: /^Filters/ }).boundingBox())!;
     expect(filters.x).toBeGreaterThan(input.x + input.width);

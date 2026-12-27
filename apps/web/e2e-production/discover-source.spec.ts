@@ -138,7 +138,7 @@ test('Given more than five choices, Then a mouse starts in the search field, the
   await page.keyboard.type('senal');
   await page.keyboard.press('Enter');
   await expect(list(page)).toHaveCount(0);
-  await expect(pill(page)).toHaveAccessibleName('Source: Señal');
+  await expect(pill(page)).toHaveAccessibleName('Shop: Señal');
 });
 
 test.describe('on a touch screen', () => {

@@ -199,7 +199,7 @@ function sampleSearchFrames(): void {
         `header=${text('[data-page-header]')}`,
         `query=${input?.value ?? ''}`,
         `grid=${document.querySelector('[data-testid="search-results-grid"]') !== null}`,
-        `pending=${document.documentElement.textContent.includes('Searching providers…')}`,
+        `pending=${document.documentElement.textContent.includes('Searching shops…')}`,
       ].join('|');
       if (seen[seen.length - 1] !== signature) seen.push(signature);
     }
