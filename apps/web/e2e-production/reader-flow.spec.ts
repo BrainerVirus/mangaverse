@@ -27,11 +27,9 @@ async function openReader(page: Page) {
   await showReaderControls(page);
 }
 
-/** Toggles the installed MangaDex provider from the Extensions page. */
+/** Toggles the installed MangaDex provider from its settings. */
 async function setProviderEnabled(page: Page, enabled: boolean) {
-  await page.goto('/extensions');
-  // Exact provider-action names: the summary row's "Enabled" badge button also
-  // contains the Enable substring, so a substring match would skip the wait.
+  await page.goto('/extensions/mangadex');
   const button = page.getByRole('button', {
     name: enabled ? 'Enable provider' : 'Disable provider',
     exact: true,

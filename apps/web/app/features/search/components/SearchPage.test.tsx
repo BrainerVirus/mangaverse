@@ -1411,7 +1411,7 @@ describe('SearchPage branch coverage', () => {
         onBrowseProviders={onBrowseProviders}
       />,
     );
-    const prompt = await screen.findByRole('button', { name: 'Browse providers' });
+    const prompt = await screen.findByRole('button', { name: 'Open the store' });
     await user.click(prompt);
     expect(onBrowseProviders).toHaveBeenCalled();
   });

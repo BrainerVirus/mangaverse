@@ -111,13 +111,13 @@ must meet the web policy. See the [feature audit and production test coverage](b
 - Local-first builds keep "Start reading locally" available and offer invited sign-in only as an option; a build without sync explains itself instead of showing a dead sign-in form.
 - The first sign-in preview shows what will upload to the account and offers explicit choices (keep local only, upload library, or for another account keep unsynced / remove local data), with a wrapping footer at every width.
 
-### Install Provider
+### Install A Source
 
-- User opens a provider install link or registry page.
-- App validates manifest, compatibility, checksum/signature if available, capabilities, permissions, and source URL.
-- App shows a confirmation screen with provider name, version, publisher/source, capabilities, permissions, supported languages, NSFW flag, and warnings.
-- User confirms installation.
-- Provider becomes available only after successful validation and explicit user consent.
+- User opens the store, on the phone's bar or in the sidebar, and picks a source.
+- App downloads the source and checks its signature, version and app compatibility against the signed catalogue.
+- A source for all readers installs at once. A review comes first when the source is for adults, or when an update needs more than before (new sites, permissions or content, or another key).
+- An add link opens that source in the store. An address the store does not know installs nothing and is not contacted.
+- A source becomes available only after it passes every check.
 
 ### Search And Add Manga
 
@@ -292,24 +292,17 @@ It must include:
 
 ### Extension Installation
 
-The app must support three install paths:
-
-- Electron custom protocol, for example `myreader://install-extension?url=https%3A%2F%2Fexample.com%2Fprovider.json`.
-- Browser/PWA protocol handler where supported.
-- Universal fallback with manual URL paste or import from a registry page.
+Sources come from one place: the store, which shows the signed MangaVerse catalogue ([`source-catalog.md`](source-catalog.md)). Links (`mangaverse://install-extension` and `/providers/add`) only open a source that is in it.
 
 Safety requirements:
 
 - Do not bundle third-party source extensions by default unless explicitly approved.
-- Allow user-provided extension registries.
-- Require explicit confirmation before installing provider code.
-- Show capabilities and permissions before install.
-- Validate extension manifests.
-- Support checksums or signatures where feasible.
-- Support disabling broken or dangerous providers.
+- Install only what the catalogue lists and its signatures prove. Say "Verified publisher" only when that check passed.
+- Show capabilities, sites, languages and content before install, and ask when an update needs more.
+- No registries, publisher keys or addresses typed by a reader. Developer mode, on desktop only, installs a recipe file from this computer after a full review.
+- Support pausing, disabling and revoking a source.
 - Keep provider distribution separate from the app shell.
-- Allow manual install from URL.
-- Allow import/export of installed extension lists.
+- Sources installed before the store keep working. Those that are not in the catalogue get no updates.
 
 ### Provider Settings
 

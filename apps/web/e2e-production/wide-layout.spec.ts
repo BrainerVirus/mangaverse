@@ -199,8 +199,12 @@ const GUTTER = 72;
 /** Pages with the art on the left and a few words on the right: the words need not reach the edge. */
 const SPLIT = new Set(['not-found', 'library-empty', 'invite', 'landing', 'sign-in']);
 const LINE = 120;
-/** A page that is one short message in its middle: it fills nothing. */
-const MESSAGE = new Set(['title-missing']);
+/**
+ * A page that is one short message in its middle (or the store without a catalogue, which shows
+ * only the bundled source row plus a compact status message; the populated store is proved in
+ * `store.spec.ts`): it fills nothing.
+ */
+const MESSAGE = new Set(['title-missing', 'extensions', 'extensions-missing']);
 /** `--container-page`: the widest a page's content gets. */
 const CAP = 2400;
 /** `--container-compact`: a page with too little on it for columns stays this narrow. */

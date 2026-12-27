@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { test } from './helpers.js';
+import { goToSettings, test } from './helpers.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -67,7 +67,7 @@ test('Given the connection drops, Then local pages stay put, a quiet chip appear
   expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThanOrEqual(1);
   expect(Math.abs((after?.x ?? 0) - (before?.x ?? 0))).toBeLessThanOrEqual(1);
   // Local routes keep working while offline.
-  await page.getByRole('link', { name: 'Settings' }).first().click();
+  await goToSettings(page);
   await expect(page).toHaveURL(/\/settings/);
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   await expect(page.locator('[data-slot="connectivity-chip"]').first()).toHaveText('Offline');
@@ -172,7 +172,7 @@ test('Given offline, When Settings and Backup are opened, Then those local surfa
   await expect(chip).toBeVisible({ timeout: 10_000 });
   await expect(chip).toHaveText('Offline');
 
-  await page.getByRole('link', { name: 'Settings' }).first().click();
+  await goToSettings(page);
   await expect(page).toHaveURL(/\/settings/);
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   await expect(page.locator('[data-slot="connectivity-chip"]').first()).toHaveText('Offline');
