@@ -48,6 +48,8 @@ export interface ReaderPhoneDeckProps {
   readonly shortcuts: readonly KeyboardShortcut[] | undefined;
   readonly settingsButtonRef: Ref<HTMLButtonElement> | undefined;
   readonly chaptersButtonRef: Ref<HTMLButtonElement> | undefined;
+  /** Omit the duplicate title and close button when the top-left ReaderBackPill owns them. */
+  readonly hideTitleControl?: boolean | undefined;
   readonly labels: ReaderChromeLabels;
 }
 
@@ -85,16 +87,29 @@ function DeckTitleLines({
 
 /**
  * The deck's box without its controls, for the loading stage to measure. Its rows match
- * `ReaderPhoneDeck`'s: the title beside 44px buttons, the filmstrip, then the chapter steps.
+ * `ReaderPhoneDeck`'s: the top row beside 44px buttons, the filmstrip, then the chapter steps.
  */
-export function ReaderPhoneDeckSpacer(props: DeckTitleLinesProps) {
+export function ReaderPhoneDeckSpacer({
+  hideTitleControl = false,
+  ...props
+}: DeckTitleLinesProps & { readonly hideTitleControl?: boolean }) {
   return (
     <div className="pb-3">
       <div className="flex flex-col gap-1 p-1.5">
         <div className="flex min-h-11 items-center">
-          <div className="flex min-w-0 flex-1 flex-col ps-2.5">
-            <DeckTitleLines {...props} />
-          </div>
+          {hideTitleControl ? (
+            <div className="flex min-w-0 flex-1 items-center ps-2.5">
+              {props.chapterLanguage ? (
+                <span className="rounded-badge bg-stage-tile px-2 py-0.5 type-meta text-stage-foreground uppercase">
+                  {props.chapterLanguage}
+                </span>
+              ) : null}
+            </div>
+          ) : (
+            <div className="flex min-w-0 flex-1 flex-col ps-2.5">
+              <DeckTitleLines {...props} />
+            </div>
+          )}
         </div>
         <div className="h-19" />
         <div className="h-11" />
@@ -104,9 +119,10 @@ export function ReaderPhoneDeckSpacer(props: DeckTitleLinesProps) {
 }
 
 /**
- * Phones (§7.6): every control in thumb reach, on one stage plate. What is being read with
- * chapters, settings and the way out; the pages as a filmstrip; then the chapter steps around the
- * page count.
+ * Phones (§7.6): thumb-reach controls on one stage plate complementing the persistent top-left
+ * back pill. Chapters, settings (and chapter language when known); the pages as a filmstrip;
+ * then the chapter steps around the page count. When rendered standalone without the top-left
+ * back pill (`hideTitleControl = false`), row one also carries the title and exit button.
  */
 export function ReaderPhoneDeck({
   visible,
@@ -127,6 +143,7 @@ export function ReaderPhoneDeck({
   shortcuts,
   settingsButtonRef,
   chaptersButtonRef,
+  hideTitleControl = false,
   labels: copy,
 }: ReaderPhoneDeckProps) {
   return (
@@ -136,15 +153,31 @@ export function ReaderPhoneDeck({
         className="relative isolate flex flex-col gap-1 p-1.5"
       >
         <StagePlate />
-        <div data-reader-chrome-row="title" className="flex items-center">
-          <div data-testid="reader-deck-title" className="flex min-w-0 flex-1 flex-col ps-2.5">
-            <DeckTitleLines
-              chapterTitle={chapterTitle}
-              seriesTitle={seriesTitle}
-              chapterLanguage={chapterLanguage}
-              chapterNumber={copy.chapterNumber}
-            />
-          </div>
+        <div
+          data-reader-chrome-row={hideTitleControl ? 'actions' : 'title'}
+          className="flex min-h-11 items-center"
+        >
+          {hideTitleControl ? (
+            <div className="flex min-w-0 flex-1 items-center ps-2.5">
+              {chapterLanguage ? (
+                <span
+                  data-testid="reader-deck-language"
+                  className="rounded-badge bg-stage-tile px-2 py-0.5 type-meta text-stage-foreground uppercase"
+                >
+                  {chapterLanguage}
+                </span>
+              ) : null}
+            </div>
+          ) : (
+            <div data-testid="reader-deck-title" className="flex min-w-0 flex-1 flex-col ps-2.5">
+              <DeckTitleLines
+                chapterTitle={chapterTitle}
+                seriesTitle={seriesTitle}
+                chapterLanguage={chapterLanguage}
+                chapterNumber={copy.chapterNumber}
+              />
+            </div>
+          )}
           {onOpenChapters ? (
             <StageIconButton
               label={copy.chapters}
@@ -163,7 +196,7 @@ export function ReaderPhoneDeck({
           >
             <GearIcon className="size-5" />
           </StageIconButton>
-          {onClose ? (
+          {!hideTitleControl && onClose ? (
             <StageIconButton label={copy.closeReader} onClick={onClose}>
               <X className="size-5" />
             </StageIconButton>

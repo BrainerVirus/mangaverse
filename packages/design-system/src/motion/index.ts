@@ -62,6 +62,14 @@ export { staggerIn } from './helpers/stagger.js';
 export { createTimeline } from './helpers/timeline.js';
 
 export { chromeShow, chromeHide } from './reader-safe/chrome.js';
+export {
+  createReaderBackPillMotion,
+  READER_BACK_PILL_TIMING,
+  type ReaderBackPillMotion,
+  type ReaderBackPillMotionFrame,
+  type ReaderBackPillMotionOptions,
+  type ReaderBackPillMotionParts,
+} from './reader-safe/back-pill.js';
 export { pageTurn } from './reader-safe/page-turn.js';
 export {
   readerPageEnter,

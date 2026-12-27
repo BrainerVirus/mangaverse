@@ -1088,23 +1088,29 @@ looping animation or ScrollTrigger to the reading surface.
   settings above at every width, on the stage tier whatever the reader background or app theme;
   focus moves to the scope and closing returns it to the gear. There is no View page before it and
   no tap zone action: the zones are drawn by the first-open hint only (#892).
-- Phones (below `md`) get the thumb deck: one 24px-radius stage plate at the bottom, safe inset
-  kept, and nothing at the top. Row one is the series over `Ch. N · LANGUAGE`, then chapters,
-  settings and exit; row two is the filmstrip; row three is previous chapter, the page count and
-  next chapter. Buttons are 44px. The filmstrip replaces the page slider: numbered frames, the
-  current one marked with `aria-current` and a 3px outline in the theme's own primary
-  (`outline-app-primary`; white while focused), thumbnails only for pages already saved on the device
-  (it never downloads). The strip is one tab stop, on the current page; arrow keys, Home and End
-  move between frames, and only the frames near the visible stretch are mounted. The deck overlays
-  the page: page fit and tap zones keep the 112px phone inset, so showing it moves nothing. With
-  Reader chrome set to Always visible it can never be tapped away, so the page is fitted and centred
-  above the deck's measured height and the tap zones end there. The loading stage measures the same
-  height, so the page does not move when it loads. Mouse page-turn buttons and the view toggle stay
-  at `md` up.
-- Every action has one place. Phones have no More menu: Maximize
-  and the chapter actions are sections of the full settings sheet, which hides its Keyboard section there. The floating
-  round exit shows only while the chrome is hidden, at every width. It and the hidden page count add
-  the device's safe-area insets to their offsets.
+- Phones (below `md`) pair the persistent top-left morphing back pill with the bottom thumb deck:
+  one 24px-radius stage plate at the bottom, safe inset kept. The top-left `ReaderBackPill` stays
+  mounted in place across chapter open, hidden chrome and open chrome — starting expanded during
+  the brief chapter-open peek, collapsing to the 44px round exit button while reading, and smoothly
+  expanding back to `< Title / Chapter` on center-tap chrome toggle so it complements the bottom
+  timeline without duplicating the title or exit control. In the thumb deck, row one holds the
+  chapter language badge (when known) beside chapters and settings; row two is the filmstrip; row
+  three is previous chapter, the page count and next chapter. Buttons are 44px. The filmstrip
+  replaces the page slider: numbered frames, the current one marked with `aria-current` and a 3px
+  outline in the theme's own primary (`outline-app-primary`; white while focused), thumbnails only
+  for pages already saved on the device (it never downloads). The strip is one tab stop, on the
+  current page; arrow keys, Home and End move between frames, and only the frames near the visible
+  stretch are mounted. The deck overlays the page: page fit and tap zones keep the 112px phone
+  inset, so showing it moves nothing. With Reader chrome set to Always visible it can never be
+  tapped away, so the page is fitted and centred above the deck's measured height and the tap zones
+  end there. The loading stage measures the same height, so the page does not move when it loads.
+  Mouse page-turn buttons and the view toggle stay at `md` up.
+- Every action has one place. Phones have no More menu: Maximize and the chapter actions are
+  sections of the full settings sheet, which hides its Keyboard section there. The persistent
+  top-left `ReaderBackPill` stays mounted first in keyboard Tab order at every width, morphing
+  between the round exit (while chrome is hidden) and the expanded title/chapter pill (during the
+  intro peek and whenever chrome is open), adding the device's safe-area insets to its offsets
+  alongside the hidden page count.
 - The tap hint draws the zones from the same `calculateTapZones` result that hit testing reads,
   never from a second drawing. It takes no pointers, so the first tap both acts and dismisses it; it
   otherwise leaves after 4 seconds, and waits while a dialog is open. It shows once per reading

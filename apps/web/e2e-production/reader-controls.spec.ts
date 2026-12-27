@@ -429,8 +429,8 @@ test('Given the reader chrome, When each control is clicked, Then the page does 
     await chromeStillOpen();
   }
 
-  // The title control, metadata and all, is the one chrome control whose job is to leave the reader.
-  await toolbar.getByRole('button', { description: 'Closes the reader' }).click();
+  // The persistent back pill, metadata and all, is the one control whose job is to leave the reader.
+  await page.getByRole('button', { description: 'Closes the reader' }).click();
   await expect(page).not.toHaveURL(/\/reader\//);
   await expect(toolbar).toHaveCount(0);
 });

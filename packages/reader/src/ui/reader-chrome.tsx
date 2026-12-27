@@ -145,6 +145,8 @@ export interface ReaderChromeProps {
   chaptersButtonRef?: React.Ref<HTMLButtonElement> | undefined;
   onClose?: (() => void) | undefined;
   onChapterEnd?: (() => void) | undefined;
+  /** Omit the top bar's own title/exit control when a persistent ReaderBackPill owns that slot. */
+  hideTitleControl?: boolean | undefined;
   /** Caller-supplied copy; each key falls back to the English default. */
   labels?: Partial<ReaderChromeLabels> | undefined;
 }
@@ -201,6 +203,7 @@ export function ReaderChrome({
   chaptersButtonRef,
   onClose,
   onChapterEnd,
+  hideTitleControl = false,
   labels,
 }: ReaderChromeProps) {
   const copy = withLabelDefaults(DEFAULT_READER_CHROME_LABELS, labels);
@@ -239,8 +242,10 @@ export function ReaderChrome({
           // Phones anchor the thumb deck to the bottom (§7.6). From `md` up the toolbar
           // spans the stage below the desktop title bar (`--title-bar-height`, 0 on the web and
           // in fullscreen) and passes pointers through: only its two plates (top plate, bottom
-          // plate) take them, so the page tap zones between stay live.
-          'dark below-title-bar fixed inset-x-0 bottom-0 z-50 flex flex-col opacity-0 max-md:top-auto',
+          // plate) take them, so the page tap zones between stay live. `z-40` keeps the toolbar
+          // above the earlier-in-DOM stage while letting the persistent `z-50` `ReaderExitPill`
+          // stay first in Tab order and still paint/hit-test above the top plate.
+          'dark below-title-bar fixed inset-x-0 bottom-0 z-40 flex flex-col opacity-0 max-md:top-auto',
           visible ? 'max-md:pointer-events-auto md:pointer-events-none' : 'pointer-events-none',
         )}
         role="toolbar"
@@ -274,6 +279,7 @@ export function ReaderChrome({
               shortcuts={shortcuts}
               settingsButtonRef={settingsButtonRef}
               chaptersButtonRef={chaptersButtonRef}
+              hideTitleControl={hideTitleControl}
               labels={copy}
             />
           </div>
@@ -291,6 +297,7 @@ export function ReaderChrome({
             mode={mode}
             onModeChange={onModeChange}
             onToggleFullscreen={onToggleFullscreen}
+            hideTitleControl={hideTitleControl}
           />
         )}
       </div>
@@ -368,6 +375,7 @@ interface SplitPlateChromeProps extends RailProps, ActionProps {
   readonly mode: ReaderMode;
   readonly onModeChange: ((mode: ReaderMode) => void) | undefined;
   readonly onToggleFullscreen: (() => void) | undefined;
+  readonly hideTitleControl: boolean;
 }
 
 /**
@@ -395,6 +403,7 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
     onOpenChapterActions,
     onOpenChapters,
     onToggleFullscreen,
+    hideTitleControl,
     shortcuts,
     settingsButtonRef,
     chapterActionsButtonRef,
@@ -408,24 +417,27 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
           <StagePlate alignTop />
           <div
             data-reader-chrome-row="top"
-            className="mx-auto flex w-full max-w-page items-center gap-2 py-1.5"
+            className="mx-auto flex min-h-11 w-full max-w-page items-center gap-2 py-1.5"
           >
             {/*
           The round hidden-chrome exit takes the title's corner in the same commit that hides the
           chrome: the title goes at once instead of fading with the bar, so the two never paint
-          together.
+          together. When a persistent ReaderBackPill owns the top-left slot, this spacer keeps the
+          right-hand controls aligned without duplicating the title button.
         */}
             <div className={cn('flex min-w-0 flex-1', !visible && 'invisible')}>
-              <ReaderTitleControl
-                chapterTitle={chapterTitle}
-                seriesTitle={seriesTitle}
-                sourceName={sourceName}
-                offline={offline}
-                incognito={incognito}
-                page={showPageNumber && visible ? `${currentPage} / ${totalPages}` : undefined}
-                onClose={onClose}
-                labels={copy}
-              />
+              {hideTitleControl ? null : (
+                <ReaderTitleControl
+                  chapterTitle={chapterTitle}
+                  seriesTitle={seriesTitle}
+                  sourceName={sourceName}
+                  offline={offline}
+                  incognito={incognito}
+                  page={showPageNumber && visible ? `${currentPage} / ${totalPages}` : undefined}
+                  onClose={onClose}
+                  labels={copy}
+                />
+              )}
             </div>
             {onModeChange ? (
               <ReaderViewToggle
@@ -628,7 +640,7 @@ function ReaderViewToggle({
  * series over a `Ch. N · p / total · Source` metadata line. Its name is that visible text (WCAG
  * 2.5.3) and its description says what it does. No glass of its own: it sits on the bar's plate.
  */
-function buildReaderTitleMeta({
+export function buildReaderTitleMeta({
   chapter,
   page,
   sourceName,

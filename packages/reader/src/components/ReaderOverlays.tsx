@@ -24,14 +24,15 @@ import {
   Maximize2,
   X,
 } from 'lucide-react';
-import { chapterNumberValue } from '../ui/reading-label.js';
+import { chapterNumberLabel, chapterNumberValue } from '../ui/reading-label.js';
 import {
   READER_STAGE_BUTTON_CLASS,
   READER_STAGE_FILLED_BUTTON_CLASS,
   READER_STAGE_OUTLINE_BUTTON_CLASS,
 } from '../ui/stage-button.js';
-import { ReaderBackPill, type ReaderBackPillLabels } from '../ui/reader-back-pill.js';
+import { ReaderBackPill } from '../ui/reader-back-pill.js';
 import {
+  buildReaderTitleMeta,
   ReaderChrome,
   DEFAULT_READER_CHROME_LABELS,
   type ReaderChromeLabels,
@@ -128,6 +129,8 @@ export interface ReaderOverlaysProps {
   readonly currentPage: number;
   readonly totalPages: number;
   readonly visible: boolean;
+  /** Briefly keep the back pill expanded right after a chapter opens. */
+  readonly backPillPeek?: boolean | undefined;
   /** The phone class (< `md`) from the measured viewport; see ReaderChrome. */
   readonly phoneLayout: boolean;
   /** The phone deck's box, for the host that lays the page out above it. */
@@ -194,6 +197,7 @@ export function ReaderOverlays({
   currentPage,
   totalPages,
   visible,
+  backPillPeek = false,
   mode,
   settingsOpen,
   settings,
@@ -252,10 +256,27 @@ export function ReaderOverlays({
     onClearDiagnostics,
     labels: copy,
   };
+  const persistentExitPill = onClose !== undefined;
   return (
     <>
+      <ReaderExitPill
+        visible={visible}
+        peek={backPillPeek}
+        phoneLayout={phoneLayout}
+        chapterTitle={chapterTitle}
+        seriesTitle={seriesTitle}
+        sourceName={sourceName}
+        offline={offline}
+        incognito={incognito}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        showPageNumber={settings.showPageNumber}
+        onClose={onClose}
+        labels={copy}
+      />
       <ReaderChrome
         visible={visible}
+        hideTitleControl={persistentExitPill}
         labels={copy}
         phoneLayout={phoneLayout}
         phoneDeckRef={phoneDeckRef}
@@ -345,7 +366,6 @@ export function ReaderOverlays({
           {...chapterActions}
         />
       )}
-      <HiddenReaderExit visible={visible} onClose={onClose} labels={copy} />
       {chapterEndOpen ? (
         <ChapterTransition
           chapterTitle={chapterTitle}
@@ -370,30 +390,147 @@ function StageSectionHeading({ children }: { readonly children: ReactNode }) {
   );
 }
 
-/**
- * The floating round exit (§7.6) while the chrome is hidden, at every width. With the chrome
- * open, the title control (`md` up) or the deck's own exit (phones) takes over.
- */
-function HiddenReaderExit({
-  visible,
-  onClose,
-  labels,
+function resolveReaderExitMeta({
+  onTopPlate,
+  chapterTitle,
+  seriesTitle,
+  sourceName,
+  offline,
+  incognito,
+  currentPage,
+  totalPages,
+  showPageNumber,
+  copy,
 }: {
-  /** Whether the open chrome already offers the way out. */
-  visible: boolean;
-  onClose: (() => void) | undefined;
-  labels: ReaderBackPillLabels;
+  readonly onTopPlate: boolean;
+  readonly chapterTitle: string;
+  readonly seriesTitle: string | undefined;
+  readonly sourceName: string | undefined;
+  readonly offline: boolean;
+  readonly incognito: boolean;
+  readonly currentPage: number;
+  readonly totalPages: number;
+  readonly showPageNumber: boolean;
+  readonly copy: ReaderChromeLabels;
+}): {
+  readonly heading: string;
+  readonly meta: string | undefined;
+  readonly metaContent: ReactNode | undefined;
+  readonly metaKey: string;
+} {
+  const hasSeries = seriesTitle !== undefined && seriesTitle !== '';
+  const heading = hasSeries ? seriesTitle : chapterTitle;
+  const chapter = hasSeries
+    ? (chapterNumberLabel(chapterTitle, copy.chapterNumber) ?? chapterTitle)
+    : undefined;
+  if (!onTopPlate) {
+    return { heading, meta: chapter, metaContent: undefined, metaKey: chapter ?? '' };
+  }
+  const richMeta = buildReaderTitleMeta({
+    chapter,
+    page: showPageNumber ? `${currentPage} / ${totalPages}` : undefined,
+    sourceName,
+    offline,
+    incognito,
+    copy,
+  });
+  const metaContent =
+    richMeta.nodes.length > 0
+      ? richMeta.nodes.flatMap((part, index) =>
+          index === 0
+            ? [part]
+            : [
+                <span key={`sep-${index}`} aria-hidden="true" className="shrink-0">
+                  ·
+                </span>,
+                part,
+              ],
+        )
+      : undefined;
+  return { heading, meta: undefined, metaContent, metaKey: richMeta.summary };
+}
+
+/**
+ * The persistent top-left `ReaderBackPill` (§7.6):
+ * Stays mounted in place at every width across intro peek, hidden chrome, and open chrome so the
+ * single `<button>` morphs smoothly between `round` and `pill` without remounting or duplicating
+ * the title/exit control. On phones it floats over the stage (`bare={false}`) to complement the
+ * bottom `ReaderPhoneDeck`; from `md` up it aligns with `SplitPlateChrome`'s `max-w-page` row and
+ * hands off its floating glass to the top plate (`bare={onTopPlate}`).
+ */
+function ReaderExitPill({
+  visible,
+  peek,
+  phoneLayout,
+  chapterTitle,
+  seriesTitle,
+  sourceName,
+  offline,
+  incognito,
+  currentPage,
+  totalPages,
+  showPageNumber,
+  onClose,
+  labels: copy,
+}: {
+  readonly visible: boolean;
+  readonly peek: boolean;
+  readonly phoneLayout: boolean;
+  readonly chapterTitle: string;
+  readonly seriesTitle: string | undefined;
+  readonly sourceName: string | undefined;
+  readonly offline: boolean;
+  readonly incognito: boolean;
+  readonly currentPage: number;
+  readonly totalPages: number;
+  readonly showPageNumber: boolean;
+  readonly onClose: (() => void) | undefined;
+  readonly labels: ReaderChromeLabels;
 }) {
-  if (visible || !onClose) return null;
+  if (!onClose) return null;
+  const onTopPlate = visible && !phoneLayout;
+  const { heading, meta, metaContent, metaKey } = resolveReaderExitMeta({
+    onTopPlate,
+    chapterTitle,
+    seriesTitle,
+    sourceName,
+    offline,
+    incognito,
+    currentPage,
+    totalPages,
+    showPageNumber,
+    copy,
+  });
+
   return (
     // Where the pending stage put it, below the desktop title bar and clear of a phone's notch.
-    // `mt-1.5` keeps the round exit on the same 18px anchor as the chrome's title control (12px
-    // safe-area-top + 6px row pad). Its padding passes taps through to the page zones.
+    // `mt-1.5` keeps the exit on the same 18px anchor as the chrome's top row (12px safe-area-top
+    // + 6px row pad), and `mx-auto w-full max-w-page` aligns it with `SplitPlateChrome` on
+    // ultrawide displays. The wrapper stays `pointer-events-none`; only the pill button takes taps.
     <div
       data-testid="reader-exit"
-      className="below-title-bar safe-area-x safe-area-top pointer-events-none fixed left-0 z-50 mt-1.5 *:pointer-events-auto"
+      className="below-title-bar safe-area-x safe-area-top pointer-events-none fixed inset-x-0 z-50 mt-1.5"
     >
-      <ReaderBackPill variant="round" onClick={onClose} labels={labels} />
+      <div className="mx-auto flex w-full max-w-page">
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 items-start',
+            onTopPlate && 'max-w-xs lg:max-w-sm desktop:max-w-md',
+          )}
+        >
+          <ReaderBackPill
+            variant={visible || peek ? 'pill' : 'round'}
+            bare={onTopPlate}
+            {...(onTopPlate ? { 'data-reader-title': '' } : {})}
+            label={heading}
+            meta={meta}
+            metaContent={metaContent}
+            metaKey={metaKey}
+            onClick={onClose}
+            labels={copy}
+          />
+        </div>
+      </div>
     </div>
   );
 }

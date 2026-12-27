@@ -55,6 +55,7 @@ if (typeof window.matchMedia !== 'function') {
 }
 
 import { ReaderScreen } from './ReaderScreen.js';
+import { BACK_PILL_INTRO_PEEK_MS } from './use-back-pill-intro-peek.js';
 import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 
@@ -857,30 +858,44 @@ describe('ReaderScreen top controls and the desktop title bar', () => {
     expect(anchor?.className).not.toMatch(VIEWPORT_TOP);
   });
 
-  it('Given the chrome hidden after the pages land, When the reader shows its exit, Then it is the round back button below the title bar where the pending pill was', () => {
-    const container = render(
-      <ReaderScreen
-        data={buildData({ readingMode: 'ltr' }, { pageCount: 12 })}
-        isLoading={false}
-        isError={false}
-        chromeVisible={false}
-        onToggleChrome={() => {}}
-        onClose={() => {}}
-      />,
-    );
-    const [close] = closeButtons(container);
-    expect(close?.getAttribute('data-variant')).toBe('round');
-    const anchor = close?.closest('[data-testid="reader-exit"]');
-    expect(anchor).not.toBeNull();
-    expect(anchor?.className).toContain('below-title-bar');
-    expect(anchor?.className).not.toMatch(VIEWPORT_TOP);
-    // The pending header's row: 1rem in and 18px down from the surface top (safe-area-top's 12px
-    // plus mt-1.5's 6px, matching the chrome title control), plus the device insets on a phone.
-    expect(anchor?.className).toContain('left-0');
-    expect(anchor?.className).toContain('safe-area-x safe-area-top');
-    expect(anchor?.className).toContain('mt-1.5');
-    // The padded corner passes taps to the page zones; only the button takes them.
-    expect(anchor?.className).toContain('pointer-events-none');
-    expect(anchor?.className).toContain('*:pointer-events-auto');
+  it('Given the chrome hidden after the pages land, When the intro peek ends, Then the back pill morphs to the round button below the title bar where the pending pill was', () => {
+    vi.useFakeTimers();
+    try {
+      const container = render(
+        <ReaderScreen
+          data={buildData({ readingMode: 'ltr' }, { pageCount: 12 })}
+          isLoading={false}
+          isError={false}
+          chromeVisible={false}
+          onToggleChrome={() => {}}
+          onClose={() => {}}
+        />,
+      );
+      const [close] = closeButtons(container);
+      // Starts expanded as a brief intro peek right after opening, then settles to round.
+      expect(close?.getAttribute('data-variant')).toBe('pill');
+      act(() => {
+        vi.advanceTimersByTime(BACK_PILL_INTRO_PEEK_MS);
+      });
+      const [settled] = closeButtons(container);
+      expect(settled).toBe(close);
+      expect(settled?.getAttribute('data-variant')).toBe('round');
+      const anchor = settled?.closest('[data-testid="reader-exit"]');
+      expect(anchor).not.toBeNull();
+      expect(anchor?.className).toContain('below-title-bar');
+      expect(anchor?.className).not.toMatch(VIEWPORT_TOP);
+      // The pending header's row: 1rem in and 18px down from the surface top (safe-area-top's 12px
+      // plus mt-1.5's 6px, matching the chrome title control), aligned on `max-w-page` and adding
+      // device insets on a phone.
+      expect(anchor?.className).toContain('inset-x-0');
+      expect(anchor?.className).toContain('safe-area-x safe-area-top');
+      expect(anchor?.className).toContain('mt-1.5');
+      expect(anchor?.querySelector('.max-w-page')).not.toBeNull();
+      // The padded row passes taps to the page zones; only the button takes them.
+      expect(anchor?.className).toContain('pointer-events-none');
+      expect(settled?.className).toContain('pointer-events-auto');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -121,6 +121,7 @@ export function ReaderPendingStage({
             seriesTitle={session.data.seriesTitle}
             chapterLanguage={session.data.chapterLanguage}
             chapterNumber={copy.chapterNumber}
+            hideTitleControl={onClose !== undefined}
           />
         </div>
       ) : null}
@@ -176,15 +177,23 @@ export function ReaderStageHeader({
       data-testid="reader-stage-header"
       className={
         absolute
-          ? 'safe-area-x safe-area-top absolute inset-x-0 top-0 z-10 mt-1.5 flex items-center pb-3'
-          : 'safe-area-x safe-area-top mt-1.5 flex items-center pb-3'
+          ? 'safe-area-x safe-area-top absolute inset-x-0 top-0 z-10 mt-1.5 pb-3'
+          : 'safe-area-x safe-area-top mt-1.5 pb-3'
       }
     >
-      {onClose === undefined ? (
-        <span className="min-w-0 truncate text-white">{accessibleLabel}</span>
-      ) : (
-        <ReaderBackPill label={label ?? ''} meta={meta} onClick={onClose} labels={copy} />
-      )}
+      <div className="mx-auto flex w-full max-w-page items-center">
+        {onClose === undefined ? (
+          <span className="min-w-0 truncate text-white">{accessibleLabel}</span>
+        ) : (
+          <ReaderBackPill
+            label={label ?? ''}
+            meta={meta}
+            animate={false}
+            onClick={onClose}
+            labels={copy}
+          />
+        )}
+      </div>
     </div>
   );
 }

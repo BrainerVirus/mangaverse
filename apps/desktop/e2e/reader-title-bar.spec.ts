@@ -227,7 +227,10 @@ test('the reader top controls start below the title bar, and at the window edge 
         }
       }
       return points.map(
-        ([x, y]) => document.elementFromPoint(x, y)?.closest('[role="toolbar"]') !== null,
+        ([x, y]) =>
+          document
+            .elementFromPoint(x, y)
+            ?.closest('[role="toolbar"], [data-testid="reader-exit"]') !== null,
       );
     }, plate);
   };
@@ -238,11 +241,9 @@ test('the reader top controls start below the title bar, and at the window edge 
   expect(windowHeight - bottomPlate.bottom).toBeLessThanOrEqual(16);
   expect(bottomPlate.top).toBeGreaterThan((await topRow()).bottom);
 
-  // One anchor: the chrome's back pill is exactly where the pending pill and the round exit were,
-  // so toggling the chrome never moves it.
-  const chromePill = page
-    .getByRole('toolbar', { name: 'Reader controls' })
-    .getByRole('button', { description: 'Closes the reader' });
+  // One anchor: the persistent back pill stays where the pending pill and the round exit were,
+  // morphing in place as the chrome toggles without moving or duplicating.
+  const chromePill = page.getByRole('button', { description: 'Closes the reader' });
   await expect.poll(async () => (await chromePill.boundingBox())?.y).toBe(pendingClose.top);
   expect((await chromePill.boundingBox())?.x).toBe(pendingClose.left);
   expect((await chromePill.boundingBox())?.height).toBe(pendingClose.bottom - pendingClose.top);

@@ -124,22 +124,23 @@ test('Given a phone, Then the chrome is one thumb deck on an inset stage plate',
   expect(box.y).toBeGreaterThan(844 - 220);
   expect(844 - (box.y + box.height)).toBeLessThanOrEqual(16);
 
-  for (const name of [
-    'Settings',
-    'Chapters and language',
-    'Close reader',
-    'Previous chapter',
-    'Next chapter',
-  ]) {
+  for (const name of ['Settings', 'Chapters and language', 'Previous chapter', 'Next chapter']) {
     await expect(toolbar.getByRole('button', { name, exact: true })).toHaveCount(1);
     await expect(toolbar.getByRole('button', { name, exact: true })).toBeVisible();
   }
   await expect(toolbar.getByRole('group', { name: 'Pages' })).toBeVisible();
   await expect(page.getByTestId('reader-phone-page-count')).toBeVisible();
-  // The `md` bars and their mouse controls are not rendered, and the deck's exit is the only one.
+  // The `md` bars and their mouse controls are not rendered, and the persistent top-left back pill
+  // owns the title and exit without duplicating them in the bottom thumb deck.
   await expect(toolbar.getByRole('button', { name: 'Next page' })).toHaveCount(0);
   await expect(toolbar.getByRole('button', { name: 'More reader controls' })).toHaveCount(0);
-  await expect(page.getByTestId('reader-exit')).toHaveCount(0);
+  await expect(toolbar.getByRole('button', { name: 'Close reader' })).toHaveCount(0);
+  const exit = page.getByTestId('reader-exit').getByRole('button', {
+    description: 'Closes the reader',
+  });
+  await expect(exit).toHaveCount(1);
+  await expect(exit).toBeVisible();
+  await expect(exit).toHaveAttribute('data-variant', 'pill');
 });
 
 test('Given reduced motion and solid transparency, Then the chrome still shows without coral', async ({

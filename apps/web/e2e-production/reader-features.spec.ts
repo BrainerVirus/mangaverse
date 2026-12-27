@@ -158,7 +158,6 @@ test('source attribution, page transitions and diagnostics are visible in the re
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
   await page.getByRole('button', { name: CHAPTER_BUTTON }).click({ force: true });
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId('reader-source')).toHaveText('MangaDex');
   const layer = page.getByTestId('reader-zoom-layer');
   await expect(layer).toHaveAttribute('data-page-transition', 'slide');
 
@@ -166,6 +165,8 @@ test('source attribution, page transitions and diagnostics are visible in the re
   await expect(page.getByText('2 / 37')).toBeVisible();
 
   await showReaderControls(page);
+  await expect(page.getByTestId('reader-source')).toBeVisible();
+  await expect(page.getByTestId('reader-source')).toHaveText('MangaDex');
   await page.getByRole('button', { name: 'More reader controls' }).click();
   const diagnostics = page
     .getByRole('dialog', { name: 'Chapter actions' })

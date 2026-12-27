@@ -22,13 +22,18 @@ test('Given a phone width, the reader deck has 44px targets and one settings she
   });
   await showReaderControls(page);
 
-  // §7.6 thumb deck: title row with its three controls, the filmstrip, then the chapter steps.
+  // §7.6 phone layout: persistent top-left back pill + bottom thumb deck (chapters/settings,
+  // filmstrip, and chapter steps).
   const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
+  const exitPill = page.getByTestId('reader-exit').getByRole('button', {
+    description: 'Closes the reader',
+  });
+  await expect(exitPill).toHaveAttribute('data-variant', 'pill');
   const controls = [
     toolbar.getByRole('button', { name: 'Previous chapter' }),
     toolbar.getByRole('button', { name: 'Settings', exact: true }),
     toolbar.getByRole('button', { name: 'Chapters and language' }),
-    toolbar.getByRole('button', { name: 'Close reader' }),
+    exitPill,
     toolbar.getByRole('button', { name: 'Next chapter' }),
     toolbar.getByRole('button', { name: 'Page 1', exact: true }),
   ];
@@ -40,9 +45,10 @@ test('Given a phone width, the reader deck has 44px targets and one settings she
     expect(box.x + box.width).toBeLessThanOrEqual(390);
   }
   const centre = (index: number) => bounds[index]!.y + bounds[index]!.height / 2;
-  // Settings, chapters and exit share the top row; the chapter steps share the bottom one.
+  // Settings and chapters share the deck's top row; the chapter steps share the bottom one, and
+  // the expanded back pill sits at the top-left of the stage.
   expect(Math.abs(centre(1) - centre(2))).toBeLessThanOrEqual(1);
-  expect(Math.abs(centre(1) - centre(3))).toBeLessThanOrEqual(1);
+  expect(centre(3)).toBeLessThan(centre(1));
   expect(Math.abs(centre(0) - centre(4))).toBeLessThanOrEqual(1);
   expect(centre(5)).toBeGreaterThan(centre(1));
   expect(centre(5)).toBeLessThan(centre(0));
@@ -80,10 +86,8 @@ test('Given a tablet width, the title control shows the series over chapter, pag
   });
   await showReaderControls(page);
 
-  const back = page
-    .getByRole('toolbar', { name: 'Reader controls' })
-    .getByRole('button', { description: 'Closes the reader' });
-  await expect(back).toHaveAccessibleName(/^.+ Ch\. 1 · 1 \/ 37 · MangaDex$/);
+  const back = page.getByRole('button', { description: 'Closes the reader' });
+  await expect(back).toHaveAccessibleName(/^.+ Ch\. 1 1 \/ 37 MangaDex$/);
   await expect(back.getByText('Ch. 1', { exact: true })).toBeVisible();
   await expect(back.getByTestId('reader-page-number')).toHaveText('1 / 37');
   await expect(back.getByTestId('reader-source')).toHaveText('MangaDex');

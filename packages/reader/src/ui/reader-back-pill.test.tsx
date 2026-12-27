@@ -3,10 +3,14 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setInAppReducedMotionPreference } from '@app/design-system/motion';
 import { chapterNumberLabel, compactReadingLabel, ReaderBackPill, readingLabel } from './index.js';
 
 describe('ReaderBackPill', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    setInAppReducedMotionPreference(false);
+    cleanup();
+  });
 
   it('Given what is being read, Then the pill shows it after a chevron and its name is that visible text alone', () => {
     render(<ReaderBackPill label="Kuro no Shoukanshi · Ch. 1" onClick={() => {}} />);
@@ -29,9 +33,14 @@ describe('ReaderBackPill', () => {
     const label = screen.getByText(/A very long series title/);
     expect(label.className).toContain('truncate');
     expect(label.className).toContain('min-w-0');
-    const anchor = screen.getByRole('button').closest('[data-glass-tier]');
+    const button = screen.getByRole('button');
+    const anchor = button.closest('[data-glass-tier]');
     expect(anchor?.className).toContain('max-w-md');
     expect(anchor?.className).toContain('min-w-0');
+    // Outer GlassSurface must not clip the button's focus-visible ring; clipping stays on the button.
+    expect(anchor?.className).not.toContain('overflow-hidden');
+    expect(button.className).toContain('overflow-hidden');
+    expect(button.className).toContain('focus-visible:ring-2');
   });
 
   it('Given either variant, Then there is no hover tooltip: the pill says what it is, and Esc needs no hint on touch', () => {
@@ -116,5 +125,88 @@ describe('ReaderBackPill', () => {
     expect(readingLabel('Kuro no Shoukanshi', 'Ch. 1')).toBe('Kuro no Shoukanshi · Ch. 1');
     expect(readingLabel(undefined, 'Ch. 1')).toBe('Ch. 1');
     expect(readingLabel('', undefined)).toBeUndefined();
+  });
+
+  it('Given variant toggling between pill and round, Then the same button DOM node stays mounted and swaps accessible semantics cleanly', () => {
+    const { rerender } = render(
+      <ReaderBackPill variant="pill" label="Horimiya" meta="Ch. 126" onClick={() => {}} />,
+    );
+    const pillButton = screen.getByRole('button', { description: 'Closes the reader' });
+    expect(pillButton).toHaveAttribute('data-variant', 'pill');
+    expect(pillButton).toHaveTextContent('HorimiyaCh. 126');
+
+    rerender(<ReaderBackPill variant="round" label="Horimiya" meta="Ch. 126" onClick={() => {}} />);
+    const roundButton = screen.getByRole('button', { name: 'Close reader' });
+    expect(roundButton).toBe(pillButton);
+    expect(roundButton).toHaveAttribute('data-variant', 'round');
+    expect(roundButton).not.toHaveAttribute('aria-describedby');
+
+    rerender(
+      <ReaderBackPill variant="pill" bare label="Horimiya" meta="Ch. 126" onClick={() => {}} />,
+    );
+    const expandedAgain = screen.getByRole('button', { description: 'Closes the reader' });
+    expect(expandedAgain).toBe(pillButton);
+    expect(expandedAgain).toHaveAttribute('data-variant', 'pill');
+    expect(expandedAgain.closest('[data-glass-tier]')).toBeNull();
+  });
+
+  it('Given reduced motion, When toggling between pill and round, Then it snaps immediately with no ghost or inline width', () => {
+    setInAppReducedMotionPreference(true);
+    const { rerender } = render(
+      <ReaderBackPill variant="pill" label="Horimiya" meta="Ch. 126" onClick={() => {}} />,
+    );
+    const button = screen.getByRole('button', { description: 'Closes the reader' });
+
+    rerender(<ReaderBackPill variant="round" label="Horimiya" meta="Ch. 126" onClick={() => {}} />);
+    expect(button).toHaveAttribute('data-variant', 'round');
+    expect(button.querySelector('[data-back-pill-ghost]')).toBeNull();
+    expect(button.style.width).toBe('');
+
+    rerender(<ReaderBackPill variant="pill" label="Horimiya" meta="Ch. 126" onClick={() => {}} />);
+    expect(button).toHaveAttribute('data-variant', 'pill');
+    expect(button.style.width).toBe('');
+  });
+
+  it('Given animate={false}, When metadata hydrates or variant toggles, Then width snaps cleanly with no inline width tween or ghost', () => {
+    const { rerender } = render(
+      <ReaderBackPill label="Chapter 1" animate={false} onClick={() => {}} />,
+    );
+    const button = screen.getByRole('button', { description: 'Closes the reader' });
+    let width = 114;
+    vi.spyOn(button, 'getBoundingClientRect').mockImplementation(
+      () =>
+        ({
+          width,
+          height: 44,
+          top: 0,
+          left: 0,
+          right: width,
+          bottom: 44,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }) as DOMRect,
+    );
+
+    width = 155;
+    rerender(
+      <ReaderBackPill label="Kuro no Shoukanshi" meta="Ch. 1" animate={false} onClick={() => {}} />,
+    );
+    expect(button).toHaveTextContent('Kuro no ShoukanshiCh. 1');
+    expect(button.style.width).toBe('');
+    expect(button.querySelector('[data-back-pill-ghost]')).toBeNull();
+
+    rerender(
+      <ReaderBackPill
+        variant="round"
+        label="Kuro no Shoukanshi"
+        meta="Ch. 1"
+        animate={false}
+        onClick={() => {}}
+      />,
+    );
+    expect(button).toHaveAttribute('data-variant', 'round');
+    expect(button.style.width).toBe('');
+    expect(button.querySelector('[data-back-pill-ghost]')).toBeNull();
   });
 });

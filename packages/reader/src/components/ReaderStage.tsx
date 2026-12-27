@@ -41,6 +41,8 @@ export interface ReaderStageProps {
   /** Called when the strip scrolls past its end threshold; absent while a dialog is open. */
   readonly onScrollChapterEnd?: (() => void) | undefined;
   readonly onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  /** Fired on direct user wheel or touch-scroll interaction on the reading surface. */
+  readonly onUserScroll?: (() => void) | undefined;
   readonly onZoomPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
   readonly onZoomPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
   readonly onZoomPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
@@ -79,6 +81,7 @@ export function ReaderStage({
   onClose,
   onScrollChapterEnd,
   onPointerUp,
+  onUserScroll,
   onZoomPointerDown,
   onZoomPointerMove,
   onZoomPointerUp,
@@ -99,6 +102,8 @@ export function ReaderStage({
       // Ink drawn on the stage itself (the page sketch) follows the stage colour.
       data-stage-tone={readerStageTone(data.settings.backgroundColor)}
       onPointerUp={onPointerUp}
+      onWheel={onUserScroll}
+      onTouchMove={onUserScroll}
       data-testid="reader-surface"
     >
       <ReaderPageColor color={data.settings.backgroundColor} />
