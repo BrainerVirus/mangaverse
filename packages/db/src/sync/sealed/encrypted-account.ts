@@ -273,7 +273,7 @@ export function isKeyRefusal(error: unknown): boolean {
 
 /** After a refusal: ask the server again next time. The key stays, on the server's word alone. */
 export function noteKeyRefused(db: AppDrizzleDb, accountId: string, now: number): void {
-  writeSyncState(db, accountId, { cursorOf: '', keyNeeded: true }, now);
+  writeSyncState(db, accountId, { cursorOf: '', keyNeeded: true, keySetupNeeded: false }, now);
 }
 
 /** What the server says about the key, refused when it contradicts what it said before. */
@@ -527,7 +527,8 @@ export async function readAccountKeyOverview(
       ? await hasReadableServerData(call)
       : false;
   const canSetUpKey = state.key_no === null && !hasReadableData;
-  const keySetupNeeded = canSetUpKey && !hasServerKey;
+  const keySetupNeeded =
+    !state.sealed && state.key_no === null && state.last_key_no === 0 && !hasReadableData;
   const storedState = readSyncState(db, accountId);
   if (storedState.keyNeeded !== keyNeeded || storedState.keySetupNeeded !== keySetupNeeded) {
     writeSyncState(db, accountId, { keyNeeded, keySetupNeeded }, now);

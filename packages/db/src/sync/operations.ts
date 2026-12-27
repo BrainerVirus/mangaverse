@@ -820,7 +820,12 @@ export async function deleteSyncData(
   // Always finalize local state first so a failed key-store clear never leaves stale
   // generation, cursorOf, keyNeeded or deviceNames behind.
   if (sealed) {
-    writeSyncState(db, session.accountId, { cursorOf: '', keyNeeded: true, deviceNames: {} }, now);
+    writeSyncState(
+      db,
+      session.accountId,
+      { cursorOf: '', keyNeeded: true, keySetupNeeded: false, deviceNames: {} },
+      now,
+    );
   }
   clearCachedKeyState(db, session.accountId);
   setSyncSession(db, { ...session, expectedGeneration: generation }, now);

@@ -1337,4 +1337,39 @@ describe('E4 protect, transfer, start over, cancel start over and change key', (
     expect(keyStateCalls).toBe(3);
     expect(refreshCalls).toBe(1);
   });
+
+  it('keeps keySetupNeeded false and keyNeeded true after deleting a sealed account', async () => {
+    const server = new FakeSealedServer();
+    const phone = await device(server, PHONE);
+    await setUp(phone);
+
+    const deleted = await deleteSyncData(phone.db, phone.config, phone.clock());
+    expect(deleted.kind).toBe('deleted');
+    expect(readSyncOverview(phone.db, true)).toMatchObject({
+      keyNeeded: true,
+      keySetupNeeded: false,
+    });
+
+    // Server now reports `{ sealed: true, key_no: null, last_key_no: 1 }`:
+    // readSyncKeyOverview must agree with openAccountStore and never flip keySetupNeeded to true.
+    const overview = await readSyncKeyOverview(phone.db, phone.config, phone.clock());
+    expect(overview).toEqual({
+      kind: 'ready',
+      overview: {
+        supported: true,
+        hasServerKey: false,
+        serverKeyNo: null,
+        hasKey: false,
+        keyNeeded: true,
+        sealed: true,
+        hasReadableData: false,
+        canSetUpKey: true,
+        waitingCopies: [],
+      },
+    });
+    expect(readSyncOverview(phone.db, true)).toMatchObject({
+      keyNeeded: true,
+      keySetupNeeded: false,
+    });
+  });
 });
