@@ -6,10 +6,10 @@ import type { AddressInfo } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 import { chromium, expect, test, type Browser, type Page, type Worker } from '@playwright/test';
+import { withDatabase } from './query-database.js';
 
 import {
   driveShippedWorker,
@@ -384,8 +384,7 @@ async function seedReadingProfile(): Promise<LegacyProfile & { readonly chapterI
   // Rows before blobs. The sweep reclaims a page-store file only while it has no cache row
   // and no in-flight write; this raw bridge put bypasses the renderer's in-flight guard, so
   // every cache_entries row must already exist when its file lands.
-  const db = new DatabaseSync(join(userDataDir, DATABASE));
-  try {
+  withDatabase(userDataDir, (db) => {
     const mapping = db
       .prepare('SELECT default_provider_mapping_id AS id FROM manga_identities WHERE id = ?')
       .get(mangaId) as { id?: string } | undefined;
@@ -433,9 +432,7 @@ async function seedReadingProfile(): Promise<LegacyProfile & { readonly chapterI
         JSON.stringify({ pageIndex: index, retention: 'normal' }),
       );
     });
-  } finally {
-    db.close();
-  }
+  });
 
   // Second launch: write the page files now that their rows protect them from the sweep.
   const seeded = await launchPackaged(userDataDir);
@@ -641,8 +638,7 @@ const PRE_S8_LAST_IDX = 12;
 /** Writes `mangaverse.sqlite` exactly as a pre-S8 build's migrator leaves it, with rows. */
 function seedPreS8Database(userDataDir: string): void {
   const { files } = sourceMigrations();
-  const db = new DatabaseSync(join(userDataDir, DATABASE));
-  try {
+  withDatabase(userDataDir, (db) => {
     db.exec('PRAGMA foreign_keys = ON');
     db.exec(
       'CREATE TABLE "__drizzle_migrations" (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric)',
@@ -712,18 +708,7 @@ function seedPreS8Database(userDataDir: string): void {
     db.prepare(
       "INSERT INTO provider_settings (provider_id, label, settings_json) VALUES ('mangadex', 'MangaDex', ?)",
     ).run(JSON.stringify({ preferredLanguages: ['en'], sessionCookie: `${S20_CANARY}-provider` }));
-  } finally {
-    db.close();
-  }
-}
-
-function inspectDatabase<T>(userDataDir: string, read: (db: DatabaseSync) => T): T {
-  const db = new DatabaseSync(join(userDataDir, DATABASE));
-  try {
-    return read(db);
-  } finally {
-    db.close();
-  }
+  });
 }
 
 /** Captures the Backup page's export bytes instead of letting the save dialog open. */
@@ -771,24 +756,30 @@ test('S20: a pre-S8 profile upgrades offline, restores a v4 backup through the U
   });
   await first.close();
 
-  const upgraded = inspectDatabase(userDataDir, (db) => ({
-    migrations: db
-      .prepare('SELECT hash FROM __drizzle_migrations ORDER BY created_at')
-      .all()
-      .map((row) => row.hash),
-    chapters: db
-      .prepare('SELECT id, release_id, language FROM chapters ORDER BY id')
-      .all()
-      .map((row) => Object.values(row)),
-    progress: db
-      .prepare('SELECT read_percent, last_page_index FROM chapter_read_state WHERE chapter_id = ?')
-      .get('s20-ch-1'),
-    pages: db
-      .prepare('SELECT count(*) AS n FROM chapter_pages WHERE locator_expires_at IS NULL')
-      .get(),
-    integrity: db.prepare('PRAGMA integrity_check').get(),
-    foreignKeys: db.prepare('PRAGMA foreign_key_check').all(),
-  }));
+  const upgraded = withDatabase(
+    userDataDir,
+    (db) => ({
+      migrations: db
+        .prepare('SELECT hash FROM __drizzle_migrations ORDER BY created_at')
+        .all()
+        .map((row) => row.hash),
+      chapters: db
+        .prepare('SELECT id, release_id, language FROM chapters ORDER BY id')
+        .all()
+        .map((row) => Object.values(row)),
+      progress: db
+        .prepare(
+          'SELECT read_percent, last_page_index FROM chapter_read_state WHERE chapter_id = ?',
+        )
+        .get('s20-ch-1'),
+      pages: db
+        .prepare('SELECT count(*) AS n FROM chapter_pages WHERE locator_expires_at IS NULL')
+        .get(),
+      integrity: db.prepare('PRAGMA integrity_check').get(),
+      foreignKeys: db.prepare('PRAGMA foreign_key_check').all(),
+    }),
+    { readOnly: true },
+  );
   expect(upgraded).toEqual({
     // Derived, not counted by hand: pull-request CI does not run this spec, so one that adds a
     // migration would not see a stale number here (#846).
@@ -824,7 +815,7 @@ test('S20: a pre-S8 profile upgrades offline, restores a v4 backup through the U
   await restoring.close();
 
   // The user picks "all languages" (written while the app is closed, in the stored shape).
-  inspectDatabase(userDataDir, (db) => {
+  withDatabase(userDataDir, (db) => {
     const row = db
       .prepare("SELECT value_json AS v FROM app_settings WHERE key = 'global'")
       .get() as {
