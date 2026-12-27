@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   retryTransient,
   transientRecoveryInterval,
+  transientRecoveryOnResume,
   transientRetryDelay,
 } from '../transient-retry.js';
 
@@ -44,5 +45,17 @@ describe('transient retry policy', () => {
     expect(transientRecoveryInterval(failed(serverDown, 5))).toBe(false);
     expect(transientRecoveryInterval(failed(serverDown, 1, { results: [] }))).toBe(false);
     expect(transientRecoveryInterval(failed(dns))).toBe(false);
+  });
+
+  it('re-checks an empty transiently-failed query on reconnect or focus, and skips loaded or permanent states', () => {
+    expect(transientRecoveryOnResume(failed(serverDown))).toBe('always');
+    expect(transientRecoveryOnResume(failed(limited(5_000)))).toBe('always');
+    expect(transientRecoveryOnResume(failed(dns))).toBe(false);
+    expect(transientRecoveryOnResume(failed(serverDown, 1, true))).toBe(false);
+    expect(
+      transientRecoveryOnResume({
+        state: { status: 'success', data: true, error: null },
+      }),
+    ).toBe(false);
   });
 });

@@ -385,20 +385,41 @@ describe('registerProviderNetworkIpc', () => {
     expect(second.put).not.toHaveBeenCalled();
   });
 
-  it('refuses bytes whose Content-Type lies about a supported image type', async () => {
+  it('normalizes benign raster MIME aliases to the sniffed type when storing', async () => {
+    const webp = Buffer.from([0x52, 0x49, 0x46, 0x46, 0x10, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0, 0]);
     const requestHop = vi.fn<RequestHop>(async () => ({
       kind: 'response',
       status: 200,
-      headers: { 'content-type': 'image/png' },
-      body: Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
-      finalUrl: 'https://api.mangadex.org/page.png',
+      headers: { 'content-type': 'image/jpeg' },
+      body: webp,
+      finalUrl: 'https://api.mangadex.org/page.jpg',
     }));
     const { replace, call, put } = register({ requestHop });
     await replace([{ providerId: 'mangadex', domains: ['api.mangadex.org'] }]);
 
     const result = (await call(PLATFORM_IPC.PROVIDER_NETWORK_STORE, {
       providerId: 'mangadex',
-      url: 'https://api.mangadex.org/page.png',
+      url: 'https://api.mangadex.org/page.jpg',
+      key: 'page:mangadex:m:c:0',
+    })) as { ok: boolean; value?: { mimeType?: string } };
+    expect(result).toMatchObject({ ok: true, value: { mimeType: 'image/webp' } });
+    expect(put).toHaveBeenCalledWith('page:mangadex:m:c:0', expect.any(Uint8Array), 'image/webp');
+  });
+
+  it('refuses bytes whose Content-Type declares a non-raster image type', async () => {
+    const requestHop = vi.fn<RequestHop>(async () => ({
+      kind: 'response',
+      status: 200,
+      headers: { 'content-type': 'image/svg+xml' },
+      body: Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+      finalUrl: 'https://api.mangadex.org/page.svg',
+    }));
+    const { replace, call, put } = register({ requestHop });
+    await replace([{ providerId: 'mangadex', domains: ['api.mangadex.org'] }]);
+
+    const result = (await call(PLATFORM_IPC.PROVIDER_NETWORK_STORE, {
+      providerId: 'mangadex',
+      url: 'https://api.mangadex.org/page.svg',
       key: 'page:mangadex:m:c:0',
     })) as { ok: boolean; error?: { code?: string } };
     expect(result).toMatchObject({ ok: false, error: { code: 'image.mime-mismatch' } });

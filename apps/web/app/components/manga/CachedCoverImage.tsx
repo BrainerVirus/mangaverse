@@ -17,6 +17,12 @@ export interface CachedCoverImageProps {
   readonly className?: string;
   /** The URL is a user custom cover: main stores it without the provider allowlist. */
   readonly userProvided?: boolean;
+  /**
+   * How an unsupported or refused cover image format renders: `'alert'` (default) shows
+   * the typed format notice; `'initial'` keeps the calm cover-initial placeholder so a
+   * failed detail hero cover never shows a red alert box behind the title.
+   */
+  readonly formatFailureFallback?: 'alert' | 'initial';
 }
 
 /** Cards this close to the viewport start fetching; further ones wait. */
@@ -105,6 +111,7 @@ export function CachedCoverImage({
   decorative = false,
   className,
   userProvided = false,
+  formatFailureFallback = 'alert',
 }: CachedCoverImageProps) {
   const name = decorative ? '' : alt;
   const { containerRef, visible } = useCoverInViewport();
@@ -115,7 +122,7 @@ export function CachedCoverImage({
     userProvided,
     enabled: visible,
   });
-  const formatFailure = formatFailureOf(failure);
+  const formatFailure = formatFailureFallback === 'initial' ? undefined : formatFailureOf(failure);
   // The placeholder is static: a pulse cut off mid-cycle when the cover resolves reads as an
   // opacity dip, and it would keep looping under reduced motion. An arriving image fades in over
   // the slot's own muted ground, so placeholder -> image never shows a bare frame. An unsupported

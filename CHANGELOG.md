@@ -59,6 +59,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Accepted benign raster MIME aliases (such as WebP or PNG bytes served with `Content-Type: image/jpeg` by CDNs) in `gateImageBytes()` by normalizing to the sniffed MIME when both sides are safe supported raster formats while keeping JXL, SVG, unsupported AVIF, and corrupt-byte refusals strict; replaced harsh red error boxes on manga detail covers, detail load failures, and chapter/related load failures with calm cover-initial placeholders, silent background transient retries with reconnect/focus recovery, and `ThemedStatusPage` status surfaces.
 - Discover now pins a single calm outage banner at the top of the feed instead of overlaying it on whichever failed section comes first, so partial section recovery never moves the note or its Retry button off screen (#795).
 - Discover hero 512px cover upgrades now fetch at background priority without retrying after a 429 ahead of small covers on the same host, and short landscape viewports (such as 568x320) lower the hero minimum height so the primary action stays above the fold (#836).
 - Going Back from a title detail page to Search now restores the scrolled position accurately instead of briefly squeezing the grid into one column and shifting upward, and library list row height estimation now matches the measured 134px row height (#812).

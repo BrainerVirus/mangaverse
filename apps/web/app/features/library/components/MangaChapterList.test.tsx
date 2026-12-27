@@ -456,6 +456,9 @@ describe('MangaChapterList', () => {
       />,
     );
 
+    const status = view.container.querySelector('[data-slot="status-page"]');
+    expect(status?.getAttribute('data-size')).toBe('compact');
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('Provider is unavailable.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetryLoad).toHaveBeenCalledTimes(1);
