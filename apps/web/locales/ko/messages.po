@@ -1895,7 +1895,7 @@ msgstr "중복 항목 삭제됨"
 #. placeholder {0}: preview.duplicateMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.duplicateSources"
-msgstr "{0, plural, one {중복 가게 #곳} other {중복 가게 #곳}}"
+msgstr "{0, plural, one {#개의 중복 가게} other {#개의 중복 가게}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -1982,7 +1982,7 @@ msgstr "저장된 위치"
 #. placeholder {0}: side.mappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.sourceCount"
-msgstr "{0, plural, one {가게 #곳} other {가게 #곳}}"
+msgstr "{0, plural, one {#개의 가게} other {#개의 가게}}"
 
 #. Provider source identifier shown after the label.
 #. Provider source identifier shown after the label.
@@ -2292,7 +2292,7 @@ msgstr "{0, plural, one {#개 읽기 상태} other {#개 읽기 상태}}"
 #. placeholder {0}: preview.remainingMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.remainingSources"
-msgstr "{0, plural, one {가게 #곳이 이 작품에 남습니다.} other {가게 #곳이 이 작품에 남습니다.}}"
+msgstr "{0, plural, one {#개의 가게가 이 작품에 남습니다.} other {#개의 가게가 이 작품에 남습니다.}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -4743,7 +4743,7 @@ msgstr "최근 활동"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesCount"
-msgstr "{count, plural, one {라이브러리 작품 #개가 이 가게를 사용 중입니다} other {라이브러리 작품 #개가 이 가게를 사용 중입니다}}"
+msgstr "{count, plural, one {#개의 라이브러리 작품이 이 가게를 사용 중입니다} other {#개의 라이브러리 작품이 이 가게를 사용 중입니다}}"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

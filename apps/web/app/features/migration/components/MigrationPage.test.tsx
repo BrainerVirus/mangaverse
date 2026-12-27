@@ -230,7 +230,7 @@ describe('MigrationPage wizard shell', () => {
   it('keeps the header and frames while loading, and the loaded section has the same spacing', () => {
     const loading = render(<MigrationPage {...pageProps({ isLoading: true })} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Migration' })).toBeInTheDocument();
-    expect(screen.getByText(/Move library titles from one provider/)).toBeInTheDocument();
+    expect(screen.getByText(/Move library titles from one shop/)).toBeInTheDocument();
     expect(loading.container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
     const during = loading.container.querySelector('section')?.className;
     cleanup();
@@ -293,7 +293,7 @@ describe('MigrationPage source step and hand-off', () => {
     );
     expect(screen.getByText('Multiple shops in this selection')).toBeInTheDocument();
     expect(screen.getByText(/preferred shop across Source, Target/)).toBeInTheDocument();
-    expect(screen.getByText(/choose the provider whose mappings/)).toBeInTheDocument();
+    expect(screen.getByText(/choose the shop whose titles/)).toBeInTheDocument();
   });
 
   it('lists stale requested ids with titles and keeps the list out of the paragraph', () => {
@@ -610,9 +610,7 @@ describe('MigrationPage preflight step', () => {
     expect(screen.getByRole('heading', { name: 'Preflight review' })).toBeInTheDocument();
     expect(screen.getByText('1 title(s) ready to migrate. 1 blocked.')).toBeInTheDocument();
     expect(screen.getByText('Offline downloads stay on the old shop')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Downloads kept on the old source: 2 \(1 offline\)/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Downloads kept on the old shop: 2 \(1 offline\)/)).toBeInTheDocument();
     expect(screen.getByText('Mappings to add')).toBeInTheDocument();
     expect(screen.getByText('None — stays on the old shop')).toBeInTheDocument();
     expect(screen.getByText(/Last read on the old source: Ch\. 12 \(64%\)/)).toBeInTheDocument();
@@ -809,7 +807,7 @@ describe('MigrationPage result step', () => {
     expect(screen.getByText(/Target has no chapters yet/)).toBeInTheDocument();
     expect(screen.getByText('Library entry is readable; continue resolves.')).toBeInTheDocument();
     expect(
-      screen.getByText(/Reading progress stays on the old source \(Ch\. 2, 42%\)\./),
+      screen.getByText(/Reading progress stays on the old shop \(Ch\. 2, 42%\)\./),
     ).toBeInTheDocument();
     expect(
       screen.getByText('Downloads kept on the old source: 1 (1 offline).'),
@@ -878,7 +876,7 @@ describe('MigrationPage result step', () => {
       screen.getByText('Reading progress expected from preflight is missing.'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Downloads on the old source are missing \(found 0, expected 1\)/),
+      screen.getByText(/Downloads on the old shop are missing \(found 0, expected 1\)/),
     ).toBeInTheDocument();
     expect(screen.getByText('Downloads are missing their chapters.')).toBeInTheDocument();
     expect(screen.getByText('Reading progress changed since preflight.')).toBeInTheDocument();
@@ -1172,12 +1170,14 @@ describe('MigrationPage Spanish catalog probe', () => {
     const { rerender } = render(<MigrationPage {...atStep('preflight', { preview })} />);
     expect(screen.getByText('Revisión previa')).toBeInTheDocument();
     expect(
-      screen.getByText('Las descargas sin conexión se quedan en el origen'),
+      screen.getByText('Las descargas sin conexión permanecen en la tienda anterior'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Descargas conservadas en el origen: 1 \(1 sin conexión\)/),
+      screen.getByText(/Descargas conservadas en la tienda anterior: 1 \(1 sin conexión\)/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Última lectura en el origen: Cap\. 12 \(64%\)/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Último leído en la tienda anterior: Cap\. 12 \(64%\)/),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Atrás' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Revisar y aplicar' })).toBeInTheDocument();
 
@@ -1207,7 +1207,7 @@ describe('MigrationPage Spanish catalog probe', () => {
     expect(screen.getByText('Verificación')).toBeInTheDocument();
     expect(screen.getByText('La asignación de destino está presente.')).toBeInTheDocument();
     expect(
-      screen.getByText(/El progreso de lectura se queda en el origen \(Cap\. 2, 42%\)\./),
+      screen.getByText(/El progreso de lectura permanece en la tienda anterior \(Cap\. 2, 42%\)\./),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Deshacer esta migración' })).toBeInTheDocument();
   });

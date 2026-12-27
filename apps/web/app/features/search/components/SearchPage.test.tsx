@@ -948,7 +948,7 @@ describe('SearchPage searching and session surfaces', () => {
     );
 
     expect(pageStatus()).toHaveTextContent('Searching shops…');
-    expect(screen.getByText('1 of 3 sources answered')).toBeInTheDocument();
+    expect(screen.getByText('1 of 3 shops answered')).toBeInTheDocument();
   });
 
   it('Given a query, When Escape is pressed in the field, Then the query clears and filters stay', () => {
@@ -1189,16 +1189,14 @@ describe('SearchPage branch coverage', () => {
         onOpenManga={() => {}}
       />,
     );
-    expect(
-      screen.getByRole('button', { name: 'Remove provider filter prov-missing' }),
-    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove shop filter prov-missing' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Remove language filter zz' })).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Remove content rating filter unknown' }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Remove sort filter bogus' })).toBeVisible();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove provider filter prov-missing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove shop filter prov-missing' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove included tag action' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove excluded tag drama' }));
     expect(onViewStateChange).toHaveBeenCalledTimes(3);
@@ -1290,7 +1288,7 @@ describe('SearchPage branch coverage', () => {
       />,
     );
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Local results found no match and 2 providers failed.',
+      'Local results found no match and 2 shops failed.',
     );
     expect(screen.getByText('Check prov-a')).toBeInTheDocument();
     expect(screen.getByText('Check prov-b')).toBeInTheDocument();

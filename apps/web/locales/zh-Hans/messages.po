@@ -2292,7 +2292,7 @@ msgstr "{0, plural, one {#个阅读状态} other {#个阅读状态}}"
 #. placeholder {0}: preview.remainingMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.remainingSources"
-msgstr "{0, plural, one {仍有 # 家店铺留在此作品上。} other {仍有 # 家店铺留在此作品上。}}"
+msgstr "{0, plural, one {# 家店铺留在此作品上。} other {# 家店铺留在此作品上。}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx

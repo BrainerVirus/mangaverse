@@ -224,7 +224,7 @@ describe('MangaDuplicatesSection', () => {
     fireEvent.click(screen.getByRole('button', { name: /Merge/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Merge duplicates' });
     await waitFor(() => expect(within(dialog).getByLabelText('Kept title')).toBeInTheDocument());
-    expect(within(dialog).getByText(/1 source · 1 chapter · 0 read/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/1 shop · 1 chapter · 0 read/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Reading · Favorite · 1 category/)).toBeInTheDocument();
     expect(within(dialog).getByText('42%')).toBeInTheDocument();
     expect(within(dialog).getByText('Saved position')).toBeInTheDocument();
@@ -423,7 +423,7 @@ describe('MangaUnmergeDialog', () => {
     expect(screen.getByText('Provider B')).toBeInTheDocument();
     expect(screen.getByText(/Source ID remote-b/)).toBeInTheDocument();
     expect(screen.getByText(/1 chapter and 1 read state move/)).toBeInTheDocument();
-    expect(screen.getByText(/1 source stays on this title/)).toBeInTheDocument();
+    expect(screen.getByText(/1 shop stays on this title/)).toBeInTheDocument();
     expect(screen.getByLabelText('Split warnings')).toHaveTextContent('Watch out');
   });
 
@@ -444,7 +444,7 @@ describe('MangaUnmergeDialog', () => {
       />,
     );
     expect(screen.getByText(/3 chapters and 2 read states move/)).toBeInTheDocument();
-    expect(screen.getByText(/2 sources stay on this title/)).toBeInTheDocument();
+    expect(screen.getByText(/2 shops stay on this title/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Split warnings')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Split shop' }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(MAP_B));

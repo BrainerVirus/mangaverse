@@ -29,7 +29,7 @@ describe('extensions package label seam catalogs', () => {
     await activateLocale('en');
     const en = extensionsPackageLabels(i18n);
     expect(en.page.providerCount(1)).toBe('1 installed shop');
-    expect(en.page.providerCount(3)).toBe('3 installed providers');
+    expect(en.page.providerCount(3)).toBe('3 installed shops');
     expect(en.page.capabilityCount(1)).toBe('1 declared');
     expect(en.page.capabilityCount(2)).toBe('2 declared');
     expect(en.page.retry).toBe('Retry');
@@ -276,7 +276,7 @@ describe('extensions package label seam catalogs', () => {
     );
     expect(screen.getByRole('region', { name: 'Extensiones' })).toBeInTheDocument();
     expect(screen.getByText('1 tienda instalada')).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Proveedores instalados' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Tiendas instaladas' })).toBeInTheDocument();
     expect(screen.getAllByText('Roto').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Integrada').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Inalcanzable: red o DNS').length).toBeGreaterThan(0);

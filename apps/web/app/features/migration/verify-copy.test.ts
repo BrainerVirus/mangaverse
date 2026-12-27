@@ -80,11 +80,11 @@ describe('verify-copy', () => {
       expect.arrayContaining([
         'La asignación de destino está presente.',
         'Las tiendas predeterminada y activa apuntan al destino.',
-        'Capítulos de origen conservados: 2. Capítulos de destino: 0.',
-        'El destino aún no tiene capítulos; se cargan del nuevo origen al abrir el título.',
+        'Capítulos originales conservados: 2. Capítulos del destino: 0.',
+        'El destino aún no tiene capítulos; se cargan desde la nueva tienda al abrir el título.',
         'La entrada de la biblioteca se puede leer; continuar se resuelve.',
-        'El progreso de lectura se queda en el origen (Cap. 2, 42%).',
-        'Descargas conservadas en el origen: 1 (1 sin conexión).',
+        'El progreso de lectura permanece en la tienda anterior (Cap. 2, 42%).',
+        'Descargas conservadas en la tienda anterior: 1 (1 sin conexión).',
       ]),
     );
   });
@@ -129,7 +129,7 @@ describe('verify-copy', () => {
         'Reading progress expected from preflight is missing.',
         'The last-read chapter changed since preflight.',
         "The target chapter's existing progress changed since preflight.",
-        'Downloads on the old source are missing (found 0, expected 2).',
+        'Downloads on the old shop are missing (found 0, expected 2).',
         'Downloads are missing their chapters.',
       ]),
     );
@@ -154,7 +154,7 @@ describe('verify-copy', () => {
         'Target mapping is no longer present.',
         'Shop links were not restored to their previous state.',
         'Reading progress changed since preflight.',
-        'Downloads on the old source changed since preflight (now 1, expected 0).',
+        'Downloads on the old shop changed since preflight (now 1, expected 0).',
       ]),
     );
 

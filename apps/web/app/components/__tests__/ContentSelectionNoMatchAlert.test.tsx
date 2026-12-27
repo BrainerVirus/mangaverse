@@ -21,7 +21,7 @@ describe('ContentSelectionNoMatchAlert', () => {
     );
     const alert = screen.getByTestId('no-match');
     expect(alert).toHaveTextContent('No content matches your language selection');
-    expect(alert).toHaveTextContent('This source offers: en, ja.');
+    expect(alert).toHaveTextContent('This shop offers: en, ja.');
     expect(alert).toHaveTextContent('Your other settings can still be saved.');
     expect(screen.getByRole('button', { name: 'Use available languages' })).toBeVisible();
   });
@@ -34,7 +34,7 @@ describe('ContentSelectionNoMatchAlert', () => {
         sources={[{ available: ['en'] }]}
       />,
     );
-    expect(screen.getByTestId('install')).toHaveTextContent('You can still install this source.');
+    expect(screen.getByTestId('install')).toHaveTextContent('You can still install this shop.');
     rerender(
       <ContentSelectionNoMatchAlert
         testId="onboarding"

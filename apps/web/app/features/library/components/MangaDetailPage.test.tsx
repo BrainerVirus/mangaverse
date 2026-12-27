@@ -1853,7 +1853,7 @@ describe('MangaDetailPage identity merge failure copy', () => {
     );
     const alert = screen.getByTestId('chapter-no-match');
     expect(alert).toHaveTextContent('1 chapter has unknown language (und).');
-    expect(alert).toHaveTextContent('This source offers: en, ja, und.');
+    expect(alert).toHaveTextContent('This shop offers: en, ja, und.');
     expect(screen.getByRole('button', { name: 'Continue Ch. 1' })).toBeEnabled();
   });
 
@@ -1917,7 +1917,7 @@ describe('MangaDetailPage identity merge failure copy', () => {
     );
     const alert = screen.getByTestId('chapter-no-match');
     expect(alert).toHaveTextContent('2 chapters have unknown language (und).');
-    expect(alert).toHaveTextContent('This source offers: en, ja, und.');
+    expect(alert).toHaveTextContent('This shop offers: en, ja, und.');
     expect(screen.queryByText('No chapters available')).not.toBeInTheDocument();
     expect(screen.getByTestId('chapter-summary')).toHaveTextContent(
       '2 chapters have unknown language.',

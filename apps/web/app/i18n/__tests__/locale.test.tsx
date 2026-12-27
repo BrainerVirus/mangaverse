@@ -375,7 +375,7 @@ it('renders the Discover surface from the Spanish catalog', async () => {
     />,
   );
   expect(screen.getByRole('region', { name: 'Descubrir' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Fuente: MangaDex' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Tienda: MangaDex' })).toBeInTheDocument();
   expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Tendencias');
   expect(screen.getByRole('button', { name: 'Leer cap. 1' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Ver todo' })).toBeVisible();
@@ -558,7 +558,7 @@ it('renders the detail surface from the Spanish catalog', async () => {
   expect(screen.getByRole('region', { name: 'Detalles del manga' })).toBeInTheDocument();
   expect(screen.getByRole('tab', { name: 'Capítulos' })).toBeVisible();
   expect(screen.getByRole('tab', { name: 'Acerca de' })).toBeVisible();
-  expect(screen.getByRole('tab', { name: 'Fuentes' })).toBeVisible();
+  expect(screen.getByRole('tab', { name: 'Tiendas' })).toBeVisible();
   expect(screen.getByRole('tab', { name: 'Relacionados' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Añadir a la biblioteca' })).toBeVisible();
   fireEvent.click(screen.getByRole('tab', { name: 'Acerca de' }));

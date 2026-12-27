@@ -53,7 +53,7 @@ it('Given Spanish, Then the background failure toast, its Details action and she
   await activateLocale('es');
   const toast = report();
 
-  expect(toast.message).toBe('No se puede conectar con Proveedor A. La fuente tuvo un problema.');
+  expect(toast.message).toBe('No se puede conectar con Proveedor A. La tienda tuvo un problema.');
   expect(toast.message).not.toContain('unreachable');
   expect(toast.message).not.toContain('secret');
   expect(toast.action.label).toBe('Detalles');
