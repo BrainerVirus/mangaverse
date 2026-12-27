@@ -1173,6 +1173,11 @@ describe('E4 protect, transfer, start over, cancel start over and change key', (
       kind: 'signed-in',
       sync: { kind: 'stopped', reason: 'key-setup-needed', pending: expect.any(Number) },
     });
+    // Local sync_state immediately records keySetupNeeded so /onboarding gates on frame 1.
+    expect(readSyncOverview(db, true)).toMatchObject({
+      keySetupNeeded: true,
+      keyNeeded: false,
+    });
     // ZERO plaintext rows were sent to legacy `push`!
     expect(freshServer.sent('push')).toBe(0);
 
@@ -1181,6 +1186,11 @@ describe('E4 protect, transfer, start over, cancel start over and change key', (
     expect(setup.kind).toBe('ready');
     if (setup.kind !== 'ready') throw new Error(setup.kind);
     expect(setup.syncError).toBeUndefined();
+    expect(readSyncOverview(db, true)).toMatchObject({
+      keySetupNeeded: false,
+      keyNeeded: false,
+      encrypted: true,
+    });
     expect(freshServer.sealed).toBe(true);
     expect(freshServer.sent('push')).toBe(0);
     expect(freshServer.sent('push_sealed')).toBeGreaterThan(0);

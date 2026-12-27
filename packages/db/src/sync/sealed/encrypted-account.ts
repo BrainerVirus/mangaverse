@@ -178,6 +178,9 @@ export async function openAccountStore(
   const { supported, state } = await readKeyState(db, call, config.restUrl, accountId, now);
   if (!state.sealed && state.key_no === null && state.last_key_no === 0) {
     if (!supported || options.forDelete === true) {
+      if (known.keySetupNeeded === true) {
+        writeSyncState(db, accountId, { keySetupNeeded: false }, now);
+      }
       return { kind: 'open', transport: createSupabaseSyncTransport(config) };
     }
     // On an encrypted-capable server, only pre-E5 accounts that already have readable rows
@@ -185,13 +188,22 @@ export async function openAccountStore(
     // never land in sync.records before create_key + finish_sealing.
     const hasReadable = await hasReadableServerData(call);
     if (hasReadable) {
+      if (known.keySetupNeeded === true) {
+        writeSyncState(db, accountId, { keySetupNeeded: false }, now);
+      }
       return { kind: 'open', transport: createSupabaseSyncTransport(config) };
+    }
+    if (known.keySetupNeeded !== true || known.keyNeeded === true) {
+      writeSyncState(db, accountId, { keySetupNeeded: true, keyNeeded: false }, now);
     }
     return { kind: 'key-setup-needed' };
   }
   if (state.key_no === null || held === undefined || held.keyNo !== state.key_no) {
-    writeSyncState(db, accountId, { keyNeeded: true }, now);
+    writeSyncState(db, accountId, { keyNeeded: true, keySetupNeeded: false }, now);
     return { kind: 'key-needed' };
+  }
+  if (known.keySetupNeeded === true) {
+    writeSyncState(db, accountId, { keySetupNeeded: false }, now);
   }
   if (options.forDelete === true) {
     return sealedStore(db, config, accountId, held, now, { verified: true, keepCursor: true });
@@ -399,7 +411,7 @@ export async function setUpAccountKey(
     await forgetKey(db, accountId);
     return { kind: 'key-exists' };
   }
-  writeSyncState(db, accountId, { lastKeyNo: keyNo, keyNeeded: false }, now);
+  writeSyncState(db, accountId, { lastKeyNo: keyNo, keyNeeded: false, keySetupNeeded: false }, now);
   return { kind: 'ready', recoveryCode: code };
 }
 
@@ -460,7 +472,7 @@ export async function openAccountKey(
     return { kind: 'refused', reason };
   }
   await holdKey(db, accountId, slot.key_no, opened.accountKey);
-  writeSyncState(db, accountId, { keyNeeded: false }, now);
+  writeSyncState(db, accountId, { keyNeeded: false, keySetupNeeded: false }, now);
   return { kind: 'opened' };
 }
 
@@ -500,19 +512,26 @@ export async function readAccountKeyOverview(
     readKeyState(db, call, config.restUrl, accountId, now),
     readHeldKey(db, accountId),
   ]);
-  if (!supported) return UNSUPPORTED_KEY_OVERVIEW;
+  if (!supported) {
+    if (readSyncState(db, accountId).keySetupNeeded === true) {
+      writeSyncState(db, accountId, { keySetupNeeded: false }, now);
+    }
+    return UNSUPPORTED_KEY_OVERVIEW;
+  }
   const hasServerKey = state.key_no !== null;
   const hasKey = state.key_no !== null && held !== undefined && held.keyNo === state.key_no;
   const keyNeeded =
     (state.key_no !== null && !hasKey) || (state.key_no === null && state.last_key_no > 0);
-  if (readSyncState(db, accountId).keyNeeded !== keyNeeded) {
-    writeSyncState(db, accountId, { keyNeeded }, now);
-  }
   const hasReadableData =
     !state.sealed && state.key_no === null && state.last_key_no === 0
       ? await hasReadableServerData(call)
       : false;
   const canSetUpKey = state.key_no === null && !hasReadableData;
+  const keySetupNeeded = canSetUpKey && !hasServerKey;
+  const storedState = readSyncState(db, accountId);
+  if (storedState.keyNeeded !== keyNeeded || storedState.keySetupNeeded !== keySetupNeeded) {
+    writeSyncState(db, accountId, { keyNeeded, keySetupNeeded }, now);
+  }
   const waitingCopies: SyncWaitingCopy[] = state.waiting.map(({ key_no, delete_after }) => ({
     keyNo: key_no,
     deleteAfter: delete_after,
@@ -655,7 +674,7 @@ export async function openAccountWithTransferCode(
     p_write_proof: toBase64(held.keys.writeProof),
     p_slot_id: slot.slot_id,
   }).catch(() => undefined);
-  writeSyncState(db, accountId, { keyNeeded: false }, now);
+  writeSyncState(db, accountId, { keyNeeded: false, keySetupNeeded: false }, now);
   return { kind: 'opened' };
 }
 
@@ -688,7 +707,7 @@ function resetAccountForNewKey(
   writeSyncState(
     db,
     accountId,
-    { lastKeyNo: keyNo, keyNeeded: false, cursorOf: '', cursor: 0 },
+    { lastKeyNo: keyNo, keyNeeded: false, keySetupNeeded: false, cursorOf: '', cursor: 0 },
     now,
   );
   const session = getSyncSession(db);
@@ -771,6 +790,7 @@ export async function cancelStartOverAccountKey(
     accountId,
     {
       keyNeeded: false,
+      keySetupNeeded: false,
       cursorOf: '',
       cursor: 0,
       lastKeyNo: Math.max(knownLast, restored.key_no),

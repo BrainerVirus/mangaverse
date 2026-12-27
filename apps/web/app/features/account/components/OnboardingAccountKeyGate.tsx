@@ -1,5 +1,4 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { useLingui } from '@lingui/react/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, PageContainer } from '@app/design-system';
 import { ChromelessWordmark } from '@/components/ChromelessWordmark.js';
@@ -25,50 +24,38 @@ export interface OnboardingAccountKeyGateProps {
 
 type KeyGateMode =
   | { readonly kind: 'pass' }
-  | { readonly kind: 'pending' }
   | { readonly kind: 'open'; readonly waitingCopies: readonly SyncWaitingCopy[] }
   | { readonly kind: 'setup' };
 
 function decideKeyGateMode(input: {
   readonly active: boolean;
-  readonly syncPending: boolean;
   readonly signedIn: boolean;
   readonly localKeyNeeded: boolean;
-  readonly keyPending: boolean;
+  readonly localKeySetupNeeded: boolean;
   readonly keyResult: Awaited<ReturnType<typeof loadAccountKeyOverview>> | undefined;
 }): KeyGateMode {
-  if (!input.active) return { kind: 'pass' };
-  if (input.syncPending) return { kind: 'pending' };
-  if (!input.signedIn) return { kind: 'pass' };
-  if (input.keyPending) return { kind: 'pending' };
+  if (!input.active || !input.signedIn) return { kind: 'pass' };
   const overview = input.keyResult?.kind === 'ready' ? input.keyResult.overview : undefined;
-  const supported = overview?.supported === true;
-  if (input.localKeyNeeded || (supported && overview.keyNeeded)) {
-    return { kind: 'open', waitingCopies: overview?.waitingCopies ?? [] };
+  if (overview === undefined) {
+    if (input.localKeyNeeded) return { kind: 'open', waitingCopies: [] };
+    if (input.localKeySetupNeeded) return { kind: 'setup' };
+    return { kind: 'pass' };
   }
-  if (supported && overview.canSetUpKey && !overview.hasServerKey) {
+  if (!overview.supported) return { kind: 'pass' };
+  if (overview.keyNeeded) {
+    return { kind: 'open', waitingCopies: overview.waitingCopies };
+  }
+  if (overview.canSetUpKey && !overview.hasServerKey) {
     return { kind: 'setup' };
   }
   return { kind: 'pass' };
 }
 
-function KeyGatePendingSurface() {
-  const { t } = useLingui();
-  return (
-    <output
-      aria-label={t({ id: 'status.loadingPage', message: 'Loading page' })}
-      className="block min-h-full"
-    >
-      <span className="sr-only">{t({ id: 'library.paginator.loading', message: 'Loading…' })}</span>
-    </output>
-  );
-}
-
 /**
  * Intercepts `/onboarding` for signed-in accounts on M6+ servers that must set up their first
- * encryption key or open their encrypted data (#764 E4). Passes straight through for local-only
- * desktop profiles, sync-unconfigured builds, pre-M6 servers (`supported: false`), and pre-E5
- * accounts that already hold readable rows (`canSetUpKey: false`).
+ * encryption key or open their encrypted data (#764 E4). Uses the synchronously-known local
+ * `sync_state` flags (`keyNeeded`, `keySetupNeeded`) recorded during sign-in so neither pre-M6
+ * servers nor brand-new M6 accounts ever flash an empty loading frame between landing and setup.
  */
 export function OnboardingAccountKeyGate({ db, dbReady, children }: OnboardingAccountKeyGateProps) {
   const queryClient = useQueryClient();
@@ -90,21 +77,13 @@ export function OnboardingAccountKeyGate({ db, dbReady, children }: OnboardingAc
 
   const mode = decideKeyGateMode({
     active,
-    syncPending: syncOverviewQuery.isPending,
     signedIn,
     localKeyNeeded: syncOverviewQuery.data?.keyNeeded === true,
-    keyPending: keyOverviewQuery.isPending,
+    localKeySetupNeeded: syncOverviewQuery.data?.keySetupNeeded === true,
     keyResult: keyOverviewQuery.data,
   });
 
   if (mode.kind === 'pass') return <>{children}</>;
-  if (mode.kind === 'pending') {
-    return (
-      <LocaleScope>
-        <KeyGatePendingSurface />
-      </LocaleScope>
-    );
-  }
 
   const refreshSync = () => {
     void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });

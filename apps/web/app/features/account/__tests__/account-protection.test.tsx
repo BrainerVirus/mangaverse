@@ -412,9 +412,13 @@ describe('AccountEncryptionSection (Settings → Sync)', () => {
 });
 
 describe('OnboardingAccountKeyGate & RecoveryCodeDialog', () => {
-  it('holds a neutral surface while key overview loads, passes through on 404/unsupported, and gates brand-new accounts', async () => {
+  it('never flashes an empty surface while key overview loads, passes through on 404/unsupported, and gates brand-new accounts immediately via local keySetupNeeded', async () => {
     let resolveKeyOverview!: (value: unknown) => void;
-    mocks.loadSyncOverview.mockResolvedValue({ signedIn: true, keyNeeded: false });
+    mocks.loadSyncOverview.mockResolvedValue({
+      signedIn: true,
+      keyNeeded: false,
+      keySetupNeeded: false,
+    });
     mocks.loadAccountKeyOverview.mockImplementation(
       () => new Promise((resolve) => (resolveKeyOverview = resolve)),
     );
@@ -426,10 +430,11 @@ describe('OnboardingAccountKeyGate & RecoveryCodeDialog', () => {
     );
 
     await waitFor(() => expect(mocks.loadAccountKeyOverview).toHaveBeenCalledTimes(1));
-    // Must NOT flash the onboarding wizard while key_state is still pending.
-    expect(screen.queryByText('Onboarding wizard')).toBeNull();
+    // Must keep rendering the onboarding wizard (no blank/empty unmount frame) when local sync_state
+    // reports neither keyNeeded nor keySetupNeeded (e.g. pre-M6 server or already-open account).
+    expect(screen.getByText('Onboarding wizard')).toBeVisible();
 
-    // Resolving with supported: false (pre-M6 404) passes straight through to onboarding.
+    // Resolving with supported: false (pre-M6 404) stays smoothly on onboarding with no remount.
     resolveKeyOverview({
       kind: 'ready',
       overview: {
@@ -446,21 +451,14 @@ describe('OnboardingAccountKeyGate & RecoveryCodeDialog', () => {
     });
     expect(await screen.findByText('Onboarding wizard')).toBeVisible();
 
+    // Brand-new account on an M6 server: local keySetupNeeded gates immediately before keyOverview resolves.
     cleanup();
-    mocks.loadAccountKeyOverview.mockResolvedValue({
-      kind: 'ready',
-      overview: {
-        supported: true,
-        hasServerKey: false,
-        serverKeyNo: null,
-        hasKey: false,
-        keyNeeded: false,
-        sealed: false,
-        hasReadableData: false,
-        canSetUpKey: true,
-        waitingCopies: [],
-      },
+    mocks.loadSyncOverview.mockResolvedValue({
+      signedIn: true,
+      keyNeeded: false,
+      keySetupNeeded: true,
     });
+    mocks.loadAccountKeyOverview.mockImplementation(() => new Promise(() => undefined));
     renderWithQuery(
       <OnboardingAccountKeyGate db={DB} dbReady>
         <div>Onboarding wizard</div>

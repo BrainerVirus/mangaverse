@@ -74,6 +74,8 @@ export interface SyncStateRow {
   readonly lastKeyNo?: number;
   /** The account's data is encrypted with a key this device does not hold. */
   readonly keyNeeded?: boolean;
+  /** Brand-new account on an encrypted-capable server that must create its first key before syncing. */
+  readonly keySetupNeeded?: boolean;
   /** The person's devices by id, from the encrypted rows the server cannot read. */
   readonly deviceNames?: Readonly<Record<string, DeviceName>>;
   /** What this device last shared about itself, and under which key. */

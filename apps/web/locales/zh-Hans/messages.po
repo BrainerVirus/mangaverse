@@ -8442,7 +8442,6 @@ msgstr "此视图仅限前 {0} 部作品。"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
-#: app/features/account/components/OnboardingAccountKeyGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
 msgid "library.paginator.loading"
@@ -14611,7 +14610,6 @@ msgstr "缺了一格、标着404的漫画页"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
-#: app/features/account/components/OnboardingAccountKeyGate.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "正在加载页面"

@@ -113,6 +113,8 @@ export interface SyncOverview {
   readonly generationStopped: boolean;
   /** The account's data is encrypted and this device cannot open it yet; reading goes on. */
   readonly keyNeeded: boolean;
+  /** Brand-new account on an encrypted-capable server awaiting its required first key setup. */
+  readonly keySetupNeeded: boolean;
   /** Only the person's devices can read what syncs. */
   readonly encrypted: boolean;
   readonly uploadLocalData: boolean;
@@ -130,6 +132,7 @@ export const EMPTY_SYNC_OVERVIEW: SyncOverview = {
   hasUnsentEdits: false,
   generationStopped: false,
   keyNeeded: false,
+  keySetupNeeded: false,
   encrypted: false,
   uploadLocalData: true,
 };
@@ -394,6 +397,7 @@ export function readSyncOverview(db: AppDrizzleDb, configured: boolean): SyncOve
     hasUnsentEdits: newestEdit !== null && compareHlc(newestEdit, state.triedHlc ?? '') > 0,
     generationStopped: state.generation > session.expectedGeneration,
     keyNeeded: state.keyNeeded === true,
+    keySetupNeeded: state.keySetupNeeded === true,
     encrypted: state.sealed === true,
     uploadLocalData: auth.uploadLocalData,
   };
@@ -747,8 +751,9 @@ async function syncStore(
     return keyNeeded();
   });
   if (result.stopped !== undefined) return result;
-  if (readSyncState(db, accountId).keyNeeded === true) {
-    writeSyncState(db, accountId, { keyNeeded: false }, now);
+  const afterState = readSyncState(db, accountId);
+  if (afterState.keyNeeded === true || afterState.keySetupNeeded === true) {
+    writeSyncState(db, accountId, { keyNeeded: false, keySetupNeeded: false }, now);
   }
   // The data is in sync already; a transient error on the name is tried again on the next pass,
   // but a key refusal means this device does not hold the current key.

@@ -8442,7 +8442,6 @@ msgstr "이 보기는 처음 {0}개 작품으로 제한됩니다."
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
-#: app/features/account/components/OnboardingAccountKeyGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
 msgid "library.paginator.loading"
@@ -14611,7 +14610,6 @@ msgstr "칸 하나가 빠지고 404가 적힌 만화 페이지"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
-#: app/features/account/components/OnboardingAccountKeyGate.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "페이지 불러오는 중"
