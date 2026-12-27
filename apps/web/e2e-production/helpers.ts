@@ -275,6 +275,8 @@ export async function finishOnboardingQuick(
   await advanceOnboarding(page, languages);
   await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
+  // AppLayout switches from OnboardingLayout to AppShellLayout on route match commit, not URL change.
+  await expect(page.locator('[data-app-shell]')).toBeVisible({ timeout: 20_000 });
 }
 
 /**
