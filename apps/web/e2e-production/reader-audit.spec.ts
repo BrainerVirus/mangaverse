@@ -267,7 +267,7 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
   await expect(page.getByText('37 / 37')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
 
-  await toolbar.getByRole('button', { name: 'Close reader' }).click();
+  await page.getByRole('button', { description: 'Closes the reader' }).click();
   await expect(page).toHaveURL(new RegExp(`/manga/${MANGADEX_APP_MANGA_ID}`));
 });
 

@@ -160,4 +160,113 @@ describe('createReaderBackPillMotion', () => {
     expect(gsap.getTweensOf(fixture.button)).toHaveLength(0);
     expect(fixture.button.style.width).toBe('');
   });
+
+  it('Given a truncated title collapsing, Then the ghost captures content width with logical insetInlineStart and respects RTL direction', () => {
+    const fixture = createFixture(220);
+    button = fixture.button;
+    const content = fixture.mountContent('Very long manga series title that truncates', 'Ch. 126');
+    Object.defineProperty(content, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({
+        width: 152,
+        height: 36,
+        top: 4,
+        left: 40,
+        right: 192,
+        bottom: 40,
+        x: 40,
+        y: 4,
+        toJSON: () => ({}),
+      }),
+    });
+    fixture.button.style.direction = 'rtl';
+
+    motion = createReaderBackPillMotion(fixture.parts);
+    motion.to({ expanded: true, contentKey: 'long|Ch. 126' }, { reducedMotion: false });
+
+    fixture.unmountContent();
+    fixture.setWidth(44);
+    motion.to({ expanded: false, contentKey: '' }, { reducedMotion: false });
+
+    const ghost = fixture.button.querySelector<HTMLElement>('[data-back-pill-ghost]');
+    expect(ghost).not.toBeNull();
+    expect(ghost?.style.width).toBe('152px');
+    expect(ghost?.style.insetInlineStart).toBe('40px');
+    expect(ghost?.style.overflow).toBe('hidden');
+    // RTL slide moves toward inline-start (+6px instead of -6px).
+    const ghostTween = gsap.getTweensOf(ghost)[0];
+    expect(ghostTween?.vars['x']).toBe(6);
+  });
+
+  it('Given a narrowed parent container before collapse, Then collapse clamps fromWidth to the container width', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    Object.defineProperty(container, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({
+        width: 140,
+        height: 44,
+        top: 0,
+        left: 0,
+        right: 140,
+        bottom: 44,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }),
+    });
+    const fixture = createFixture(260);
+    container.append(fixture.button);
+    button = container;
+    fixture.mountContent('Horimiya', 'Ch. 126');
+
+    motion = createReaderBackPillMotion(fixture.parts);
+    motion.to({ expanded: true, contentKey: 'Horimiya|Ch. 126' }, { reducedMotion: false });
+
+    fixture.unmountContent();
+    fixture.setWidth(44);
+    motion.to({ expanded: false, contentKey: '' }, { reducedMotion: false });
+
+    // Clamped to the 140px container width so viewport narrowing never jumps wider to 260px.
+    expect(fixture.button.style.width).toBe('140px');
+  });
+
+  it('Given bare toggling on desktop top plate, Then backdrop fades out on open and surface layers fade in on close', () => {
+    const fixture = createFixture(44);
+    button = fixture.button;
+    const backdrop = document.createElement('span');
+    backdrop.setAttribute('data-back-pill-backdrop', '');
+    fixture.button.append(backdrop);
+    const plate = document.createElement('span');
+    plate.setAttribute('data-glass-plate', '');
+    const refraction = document.createElement('div');
+    refraction.setAttribute('data-refraction', 'sheen');
+
+    motion = createReaderBackPillMotion({
+      ...fixture.parts,
+      backdrop: () => backdrop,
+      surfaceLayers: () => [plate, refraction],
+    });
+    motion.to({ expanded: false, contentKey: '', bare: false }, { reducedMotion: false });
+
+    // Entering desktop top plate (`bare: false -> true`): backdrop starts opaque and fades out.
+    fixture.setWidth(200);
+    fixture.mountContent('Horimiya', 'Ch. 126 · 1 / 12');
+    motion.to(
+      { expanded: true, contentKey: 'Horimiya|Ch. 126 · 1 / 12', bare: true },
+      { reducedMotion: false },
+    );
+    const backdropTweens = gsap.getTweensOf(backdrop);
+    expect(backdropTweens.length).toBeGreaterThanOrEqual(1);
+    expect(backdropTweens[0]?.duration()).toBe(READER_BACK_PILL_TIMING.surfaceFadeOut);
+
+    // Leaving desktop top plate (`bare: true -> false`): glass layers fade in over 90ms.
+    fixture.unmountContent();
+    fixture.setWidth(44);
+    motion.to({ expanded: false, contentKey: '', bare: false }, { reducedMotion: false });
+    const layerTweens = gsap.getTweensOf([plate, refraction]);
+    expect(layerTweens).toHaveLength(1);
+    expect(layerTweens[0]?.targets()).toEqual([plate, refraction]);
+    expect(layerTweens[0]?.duration()).toBe(READER_BACK_PILL_TIMING.surfaceFadeIn);
+  });
 });

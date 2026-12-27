@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useStateReducer } from '@app/design-system';
 
 /**
@@ -10,50 +10,56 @@ export const BACK_PILL_INTRO_PEEK_MS = 2000;
 
 interface IntroPeekState {
   readonly chapterId: string;
-  readonly initialPageIndex: number;
   readonly active: boolean;
+}
+
+type IntroPeekAction =
+  | { readonly type: 'reset'; readonly chapterId: string }
+  | { readonly type: 'dismiss' };
+
+function introPeekReducer(current: IntroPeekState, action: IntroPeekAction): IntroPeekState {
+  if (action.type === 'reset') {
+    if (current.chapterId === action.chapterId && current.active) return current;
+    return { chapterId: action.chapterId, active: true };
+  }
+  if (!current.active) return current;
+  return { ...current, active: false };
 }
 
 /**
  * Chapter-open intro peek for `ReaderBackPill`: starts expanded when a chapter opens (and resets
  * cleanly whenever `chapterId` changes), collapses automatically after `BACK_PILL_INTRO_PEEK_MS`,
- * and cancels immediately on any tap, scroll, or page turn.
+ * and cancels only on explicit user interaction (tap, scroll, or page turn) — never from passive
+ * `activePageIndex` updates during hydrated resume or chapter-change state resets.
  */
-export function useBackPillIntroPeek({
-  chapterId,
-  activePageIndex,
-}: {
-  readonly chapterId: string;
-  readonly activePageIndex: number;
-}) {
-  const [state, setState] = useStateReducer<IntroPeekState, IntroPeekState>((_, next) => next, {
+export function useBackPillIntroPeek({ chapterId }: { readonly chapterId: string }) {
+  const [state, dispatch] = useStateReducer(introPeekReducer, {
     chapterId,
-    initialPageIndex: activePageIndex,
     active: true,
   });
 
   if (state.chapterId !== chapterId) {
-    setState({ chapterId, initialPageIndex: activePageIndex, active: true });
-  } else if (state.active && activePageIndex !== state.initialPageIndex) {
-    setState({ ...state, active: false });
+    dispatch({ type: 'reset', chapterId });
   }
 
-  const active =
-    state.chapterId !== chapterId
-      ? true
-      : state.active && activePageIndex === state.initialPageIndex;
+  const active = state.chapterId !== chapterId ? true : state.active;
+  const activeRef = useRef(true);
 
   useLayoutEffect(() => {
+    activeRef.current = active;
     if (!active) return;
     const timer = setTimeout(() => {
-      setState({ chapterId, initialPageIndex: activePageIndex, active: false });
+      activeRef.current = false;
+      dispatch({ type: 'dismiss' });
     }, BACK_PILL_INTRO_PEEK_MS);
     return () => clearTimeout(timer);
-  }, [active, activePageIndex, chapterId, setState]);
+  }, [active, chapterId, dispatch]);
 
   const dismiss = useCallback(() => {
-    setState({ chapterId, initialPageIndex: activePageIndex, active: false });
-  }, [activePageIndex, chapterId, setState]);
+    if (!activeRef.current) return;
+    activeRef.current = false;
+    dispatch({ type: 'dismiss' });
+  }, [dispatch]);
 
   return { active, dismiss };
 }

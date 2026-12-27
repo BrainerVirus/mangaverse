@@ -66,25 +66,50 @@ function overlays(overrides: Partial<ComponentProps<typeof ReaderOverlays>> = {}
 }
 
 describe('ReaderOverlays (Split Plates)', () => {
-  it('Given a phone, Then the deck carries the exit, and the floating round exit covers hidden chrome', () => {
-    const { rerender } = render(overlays({ phoneLayout: true }));
-    expect(screen.queryByTestId('reader-exit')).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Close reader' })).toHaveLength(1);
+  it('Given a phone toggling chrome visibility, Then the persistent top-left back pill morphs pill <-> round without duplicating title or close in the deck', () => {
+    const { rerender } = render(overlays({ phoneLayout: true, chapterLanguage: 'es' }));
+    const expanded = within(screen.getByTestId('reader-exit')).getByRole('button', {
+      description: 'Closes the reader',
+    });
+    expect(expanded).toHaveAttribute('data-variant', 'pill');
+    expect(expanded).toHaveTextContent('Inkbound RoninCh. 12');
+    // Floating glass stays on phones (no top plate) and no duplicate title or close button in the deck.
+    expect(expanded.closest('[data-glass-tier]')).not.toBeNull();
+    expect(screen.queryByTestId('reader-deck-title')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close reader' })).toBeNull();
+    expect(screen.getByTestId('reader-deck-language')).toHaveTextContent('es');
 
-    rerender(overlays({ phoneLayout: true, visible: false }));
-    expect(within(screen.getByTestId('reader-exit')).getByRole('button')).toHaveAccessibleName(
-      'Close reader',
-    );
+    rerender(overlays({ phoneLayout: true, visible: false, chapterLanguage: 'es' }));
+    const collapsed = within(screen.getByTestId('reader-exit')).getByRole('button', {
+      name: 'Close reader',
+    });
+    expect(collapsed).toBe(expanded);
+    expect(collapsed).toHaveAttribute('data-variant', 'round');
   });
 
-  it('Given md+ toggling chrome visibility, Then the single persistent back pill morphs in place without remounting or duplicating', () => {
+  it('Given md+ toggling chrome visibility, Then the single persistent back pill precedes the toolbar in DOM order and morphs in place without remounting or duplicating', () => {
     const { rerender } = render(overlays());
+
+    const exitWrapper = screen.getByTestId('reader-exit');
+    const toolbar = screen.getByRole('toolbar', { name: 'Reader controls' });
+    // Visually top-left Back/Title comes before the toolbar in keyboard Tab order (WCAG 2.4.3).
+    expect(
+      exitWrapper.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
 
     const expanded = screen.getByRole('button', { description: 'Closes the reader' });
     expect(screen.getAllByRole('button', { description: 'Closes the reader' })).toHaveLength(1);
     expect(expanded).toHaveAttribute('data-variant', 'pill');
     expect(expanded.closest('[data-testid="reader-exit"]')).not.toBeNull();
     expect(expanded.closest('[data-glass-tier]')).toBeNull();
+    // Decorative middot separators are hidden from assistive tech.
+    const separators = [...expanded.querySelectorAll('span')].filter(
+      (span) => span.textContent === '·',
+    );
+    expect(separators.length).toBeGreaterThan(0);
+    for (const sep of separators) {
+      expect(sep).toHaveAttribute('aria-hidden', 'true');
+    }
 
     rerender(overlays({ visible: false }));
     const collapsed = within(screen.getByTestId('reader-exit')).getByRole('button', {

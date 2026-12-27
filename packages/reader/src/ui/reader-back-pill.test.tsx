@@ -33,9 +33,14 @@ describe('ReaderBackPill', () => {
     const label = screen.getByText(/A very long series title/);
     expect(label.className).toContain('truncate');
     expect(label.className).toContain('min-w-0');
-    const anchor = screen.getByRole('button').closest('[data-glass-tier]');
+    const button = screen.getByRole('button');
+    const anchor = button.closest('[data-glass-tier]');
     expect(anchor?.className).toContain('max-w-md');
     expect(anchor?.className).toContain('min-w-0');
+    // Outer GlassSurface must not clip the button's focus-visible ring; clipping stays on the button.
+    expect(anchor?.className).not.toContain('overflow-hidden');
+    expect(button.className).toContain('overflow-hidden');
+    expect(button.className).toContain('focus-visible:ring-2');
   });
 
   it('Given either variant, Then there is no hover tooltip: the pill says what it is, and Esc needs no hint on touch', () => {

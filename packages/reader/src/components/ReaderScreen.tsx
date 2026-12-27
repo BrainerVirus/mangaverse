@@ -466,9 +466,11 @@ export function ReaderScreen(props: ReaderScreenProps) {
         {onClose && !GATES_WITH_HEADER.has(shownGate) ? (
           <div
             data-testid="reader-exit"
-            className="below-title-bar safe-area-x safe-area-top pointer-events-none fixed left-0 z-50 mt-1.5 *:pointer-events-auto"
+            className="below-title-bar safe-area-x safe-area-top pointer-events-none fixed inset-x-0 z-50 mt-1.5"
           >
-            <ReaderBackPill variant="round" onClick={onClose} labels={copy} />
+            <div className="mx-auto flex w-full max-w-page">
+              <ReaderBackPill variant="round" onClick={onClose} labels={copy} />
+            </div>
           </div>
         ) : null}
         {readerGateView({
@@ -613,6 +615,19 @@ function ReaderReadyView({
 
   const handlePageMetric = useReaderChapterTiming({ data, readerState, diagnostics });
 
+  const introPeek = useBackPillIntroPeek({ chapterId: data.chapter.id });
+  const handleNavigate = useCallback(
+    (action: ReaderNavigationAction) => {
+      introPeek.dismiss();
+      navigate(action);
+    },
+    [introPeek.dismiss, navigate],
+  );
+  const handleToggleChrome = useCallback(() => {
+    introPeek.dismiss();
+    onToggleChrome();
+  }, [introPeek.dismiss, onToggleChrome]);
+
   // Zoom lives in a ref between gestures: pointer frames write the layer style
   // directly and only the gesture's final value becomes React state.
   const zoom = useReaderZoom({ readerState, setReaderState });
@@ -626,8 +641,8 @@ function ReaderReadyView({
       readerState,
       surface,
       overlayInsets: chromeInsets,
-      navigate,
-      onToggleChrome,
+      navigate: handleNavigate,
+      onToggleChrome: handleToggleChrome,
       zoom,
     });
   useReaderWheelZoom({ sessionInput, surface, zoom });
@@ -636,14 +651,15 @@ function ReaderReadyView({
   }, []);
   useReaderKeyboard({
     sessionInput,
-    navigate,
+    navigate: handleNavigate,
     reducedMotion,
     scrollHandleRef,
     verticalTargetRef,
     verticalTargetPendingRef,
     disabled: modalOpen,
     onClose,
-    onToggleChrome,
+    onToggleChrome: handleToggleChrome,
+    onUserNavigate: introPeek.dismiss,
     onToggleFullscreen: toggleFullscreen,
     onPreviousChapter,
     onNextChapter,
@@ -659,10 +675,6 @@ function ReaderReadyView({
 
   const settings = data.settings;
   const chromeShown = resolveChromeVisible(settings, chromeVisible);
-  const introPeek = useBackPillIntroPeek({
-    chapterId: data.chapter.id,
-    activePageIndex: readerState.activePageIndex,
-  });
   const tapHint = useReaderTapHint({
     sessionInput,
     memory: tapHintMemory,
@@ -683,10 +695,11 @@ function ReaderReadyView({
   const isScrollMode = readerState.mode === 'scroll';
   const handlePageChange = useCallback(
     (page: number) => {
+      introPeek.dismiss();
       if (isScrollMode) scrollHandleRef.current?.scrollToPage(page - 1);
       else navigate({ type: 'goToPage', pageIndex: page - 1 });
     },
-    [isScrollMode, navigate],
+    [introPeek.dismiss, isScrollMode, navigate],
   );
   const chromeMode = resolveChromeMode(readerState);
   const { handleChangeSettings, handleResetTitleSettings, handleModeChange } =
@@ -733,16 +746,16 @@ function ReaderReadyView({
         verticalTargetRef={verticalTargetRef}
         verticalTargetPendingRef={verticalTargetPendingRef}
         setReaderState={setReaderState}
-        navigate={navigate}
+        navigate={handleNavigate}
         onClose={onClose}
-        onToggleChrome={onToggleChrome}
+        onToggleChrome={handleToggleChrome}
         onScrollChapterEnd={modalOpen ? undefined : onChapterEnd}
         onPointerUp={(event) => {
           tapHint.onTap();
           introPeek.dismiss();
           handlePointerUp(event);
         }}
-        onUserScroll={introPeek.dismiss}
+        onUserScroll={introPeek.active ? introPeek.dismiss : undefined}
         tapHint={tapHint.element}
         onZoomPointerDown={handleZoomPointerDown}
         onZoomPointerMove={handleZoomPointerMove}

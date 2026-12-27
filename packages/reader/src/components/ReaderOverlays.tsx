@@ -256,12 +256,27 @@ export function ReaderOverlays({
     onClearDiagnostics,
     labels: copy,
   };
-  const persistentDesktopPill = !phoneLayout && onClose !== undefined;
+  const persistentExitPill = onClose !== undefined;
   return (
     <>
+      <ReaderExitPill
+        visible={visible}
+        peek={backPillPeek}
+        phoneLayout={phoneLayout}
+        chapterTitle={chapterTitle}
+        seriesTitle={seriesTitle}
+        sourceName={sourceName}
+        offline={offline}
+        incognito={incognito}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        showPageNumber={settings.showPageNumber}
+        onClose={onClose}
+        labels={copy}
+      />
       <ReaderChrome
         visible={visible}
-        hideTitleControl={persistentDesktopPill}
+        hideTitleControl={persistentExitPill}
         labels={copy}
         phoneLayout={phoneLayout}
         phoneDeckRef={phoneDeckRef}
@@ -351,21 +366,6 @@ export function ReaderOverlays({
           {...chapterActions}
         />
       )}
-      <ReaderExitPill
-        visible={visible}
-        peek={backPillPeek}
-        phoneLayout={phoneLayout}
-        chapterTitle={chapterTitle}
-        seriesTitle={seriesTitle}
-        sourceName={sourceName}
-        offline={offline}
-        incognito={incognito}
-        currentPage={currentPage}
-        totalPages={totalPages}
-        showPageNumber={settings.showPageNumber}
-        onClose={onClose}
-        labels={copy}
-      />
       {chapterEndOpen ? (
         <ChapterTransition
           chapterTitle={chapterTitle}
@@ -440,7 +440,7 @@ function resolveReaderExitMeta({
           index === 0
             ? [part]
             : [
-                <span key={`sep-${index}`} className="shrink-0">
+                <span key={`sep-${index}`} aria-hidden="true" className="shrink-0">
                   ·
                 </span>,
                 part,
@@ -452,10 +452,11 @@ function resolveReaderExitMeta({
 
 /**
  * The persistent top-left `ReaderBackPill` (§7.6):
- * - On phones with chrome hidden: shows expanded during the chapter-open peek, then morphs down to
- *   the round exit. When the phone thumb deck opens, the deck owns the title and exit at the bottom.
- * - On `md` and up: stays mounted in place across intro peek, hidden chrome, and open chrome so it
- *   morphs smoothly between `round` and `pill` without remounting or duplicating the top bar title.
+ * Stays mounted in place at every width across intro peek, hidden chrome, and open chrome so the
+ * single `<button>` morphs smoothly between `round` and `pill` without remounting or duplicating
+ * the title/exit control. On phones it floats over the stage (`bare={false}`) to complement the
+ * bottom `ReaderPhoneDeck`; from `md` up it aligns with `SplitPlateChrome`'s `max-w-page` row and
+ * hands off its floating glass to the top plate (`bare={onTopPlate}`).
  */
 function ReaderExitPill({
   visible,
@@ -486,7 +487,7 @@ function ReaderExitPill({
   readonly onClose: (() => void) | undefined;
   readonly labels: ReaderChromeLabels;
 }) {
-  if (!onClose || (phoneLayout && visible)) return null;
+  if (!onClose) return null;
   const onTopPlate = visible && !phoneLayout;
   const { heading, meta, metaContent, metaKey } = resolveReaderExitMeta({
     onTopPlate,
@@ -504,25 +505,32 @@ function ReaderExitPill({
   return (
     // Where the pending stage put it, below the desktop title bar and clear of a phone's notch.
     // `mt-1.5` keeps the exit on the same 18px anchor as the chrome's top row (12px safe-area-top
-    // + 6px row pad). Its wrapper passes taps through to the page zones; only the pill takes them.
+    // + 6px row pad), and `mx-auto w-full max-w-page` aligns it with `SplitPlateChrome` on
+    // ultrawide displays. The wrapper stays `pointer-events-none`; only the pill button takes taps.
     <div
       data-testid="reader-exit"
-      className={cn(
-        'below-title-bar safe-area-x safe-area-top pointer-events-none fixed left-0 z-50 mt-1.5 flex max-w-full *:pointer-events-auto',
-        onTopPlate && 'max-w-sm desktop:max-w-md',
-      )}
+      className="below-title-bar safe-area-x safe-area-top pointer-events-none fixed inset-x-0 z-50 mt-1.5"
     >
-      <ReaderBackPill
-        variant={onTopPlate || peek ? 'pill' : 'round'}
-        bare={onTopPlate}
-        {...(onTopPlate ? { 'data-reader-title': '' } : {})}
-        label={heading}
-        meta={meta}
-        metaContent={metaContent}
-        metaKey={metaKey}
-        onClick={onClose}
-        labels={copy}
-      />
+      <div className="mx-auto flex w-full max-w-page">
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 items-start',
+            onTopPlate && 'max-w-xs lg:max-w-sm desktop:max-w-md',
+          )}
+        >
+          <ReaderBackPill
+            variant={visible || peek ? 'pill' : 'round'}
+            bare={onTopPlate}
+            {...(onTopPlate ? { 'data-reader-title': '' } : {})}
+            label={heading}
+            meta={meta}
+            metaContent={metaContent}
+            metaKey={metaKey}
+            onClick={onClose}
+            labels={copy}
+          />
+        </div>
+      </div>
     </div>
   );
 }

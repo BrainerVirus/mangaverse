@@ -885,13 +885,15 @@ describe('ReaderScreen top controls and the desktop title bar', () => {
       expect(anchor?.className).toContain('below-title-bar');
       expect(anchor?.className).not.toMatch(VIEWPORT_TOP);
       // The pending header's row: 1rem in and 18px down from the surface top (safe-area-top's 12px
-      // plus mt-1.5's 6px, matching the chrome title control), plus the device insets on a phone.
-      expect(anchor?.className).toContain('left-0');
+      // plus mt-1.5's 6px, matching the chrome title control), aligned on `max-w-page` and adding
+      // device insets on a phone.
+      expect(anchor?.className).toContain('inset-x-0');
       expect(anchor?.className).toContain('safe-area-x safe-area-top');
       expect(anchor?.className).toContain('mt-1.5');
-      // The padded corner passes taps to the page zones; only the button takes them.
+      expect(anchor?.querySelector('.max-w-page')).not.toBeNull();
+      // The padded row passes taps to the page zones; only the button takes them.
       expect(anchor?.className).toContain('pointer-events-none');
-      expect(anchor?.className).toContain('*:pointer-events-auto');
+      expect(settled?.className).toContain('pointer-events-auto');
     } finally {
       vi.useRealTimers();
     }

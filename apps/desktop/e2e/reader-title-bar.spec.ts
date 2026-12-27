@@ -227,7 +227,10 @@ test('the reader top controls start below the title bar, and at the window edge 
         }
       }
       return points.map(
-        ([x, y]) => document.elementFromPoint(x, y)?.closest('[role="toolbar"]') !== null,
+        ([x, y]) =>
+          document
+            .elementFromPoint(x, y)
+            ?.closest('[role="toolbar"], [data-testid="reader-exit"]') !== null,
       );
     }, plate);
   };

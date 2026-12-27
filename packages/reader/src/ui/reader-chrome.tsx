@@ -242,8 +242,10 @@ export function ReaderChrome({
           // Phones anchor the thumb deck to the bottom (§7.6). From `md` up the toolbar
           // spans the stage below the desktop title bar (`--title-bar-height`, 0 on the web and
           // in fullscreen) and passes pointers through: only its two plates (top plate, bottom
-          // plate) take them, so the page tap zones between stay live.
-          'dark below-title-bar fixed inset-x-0 bottom-0 z-50 flex flex-col opacity-0 max-md:top-auto',
+          // plate) take them, so the page tap zones between stay live. `z-40` keeps the toolbar
+          // above the earlier-in-DOM stage while letting the persistent `z-50` `ReaderExitPill`
+          // stay first in Tab order and still paint/hit-test above the top plate.
+          'dark below-title-bar fixed inset-x-0 bottom-0 z-40 flex flex-col opacity-0 max-md:top-auto',
           visible ? 'max-md:pointer-events-auto md:pointer-events-none' : 'pointer-events-none',
         )}
         role="toolbar"
@@ -277,6 +279,7 @@ export function ReaderChrome({
               shortcuts={shortcuts}
               settingsButtonRef={settingsButtonRef}
               chaptersButtonRef={chaptersButtonRef}
+              hideTitleControl={hideTitleControl}
               labels={copy}
             />
           </div>

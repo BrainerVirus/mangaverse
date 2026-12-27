@@ -51,6 +51,7 @@ export function useReaderKeyboard({
   disabled = false,
   onClose,
   onToggleChrome,
+  onUserNavigate,
   onToggleFullscreen,
   onPreviousChapter,
   onNextChapter,
@@ -65,6 +66,8 @@ export function useReaderKeyboard({
   readonly disabled?: boolean;
   readonly onClose?: (() => void) | undefined;
   readonly onToggleChrome?: (() => void) | undefined;
+  /** Fired on explicit keyboard page-turn navigation (including continuous-strip scrolls). */
+  readonly onUserNavigate?: (() => void) | undefined;
   readonly onToggleFullscreen?: (() => void) | undefined;
   readonly onPreviousChapter?: (() => void) | undefined;
   readonly onNextChapter?: (() => void) | undefined;
@@ -115,6 +118,7 @@ export function useReaderKeyboard({
         navigate(navigationAction);
         return;
       }
+      onUserNavigate?.();
       // In the continuous strip, navigation moves the scroll position to the
       // target page's centre; the target advances on the press itself, so a
       // burst of presses is never resolved from a stale (centre-based) index.

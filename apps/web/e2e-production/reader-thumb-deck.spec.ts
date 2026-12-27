@@ -119,8 +119,11 @@ for (const viewport of [
 
         await tap(page, 0.5, 0.45);
         await expect(toolbar(page)).toBeVisible();
-        await expect(page.getByTestId('reader-exit')).toHaveCount(0);
-        await expect(page.getByTestId('reader-deck-title')).toContainText('ES');
+        await expect(page.getByTestId('reader-exit').locator('button')).toHaveAttribute(
+          'data-variant',
+          'pill',
+        );
+        await expect(page.getByTestId('reader-deck-language')).toContainText(/es/i);
         for (const button of await toolbar(page).locator('[data-reader-chrome-row] button').all()) {
           const box = await settledBox(button);
           expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
@@ -192,7 +195,7 @@ test.describe('phone reader', () => {
     await expect(page).toHaveURL(/en-chapter-2/);
     await expect(count(page)).toHaveText('1 / 37', { timeout: 30_000 });
     if (!(await toolbar(page).isVisible())) await tap(page, 0.5, 0.45);
-    await expect(page.getByTestId('reader-deck-title')).toContainText('EN');
+    await expect(page.getByTestId('reader-deck-language')).toContainText(/en/i);
     await toolbar(page).getByRole('button', { name: 'Capítulo siguiente' }).click();
     await expect(page).toHaveURL(/en-chapter-3/);
   });

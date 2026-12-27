@@ -44,7 +44,7 @@ if (typeof window.matchMedia !== 'function') {
 }
 
 import { ReaderScreen, type ReaderScreenProps } from './ReaderScreen.js';
-import { BACK_PILL_INTRO_PEEK_MS } from './use-back-pill-intro-peek.js';
+import { BACK_PILL_INTRO_PEEK_MS, useBackPillIntroPeek } from './use-back-pill-intro-peek.js';
 import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 
@@ -53,6 +53,7 @@ function buildChapter(
   title: string,
   pageCount: number,
   patch: Partial<ReaderSettings> = {},
+  options: { readonly initialPageIndex?: number; readonly chapterLanguage?: string } = {},
 ): ReaderPageData {
   const settings = { ...getDefaultReaderSettings(), readingMode: 'ltr' as const, ...patch };
   const pages = Array.from({ length: pageCount }, (_value, index) => ({
@@ -73,7 +74,8 @@ function buildChapter(
     seriesTitle: 'Horimiya',
     sourceName: 'MangaDex',
     providerId: 'mangadex',
-    initialPageIndex: 0,
+    ...(options.chapterLanguage !== undefined ? { chapterLanguage: options.chapterLanguage } : {}),
+    initialPageIndex: options.initialPageIndex ?? 0,
     settings,
     engineSettings: toReaderEngineSettings(settings, { pages }),
   };
@@ -300,5 +302,183 @@ describe('ReaderScreen back pill intro peek and chrome sync', () => {
     expect(node).toHaveAttribute('data-variant', 'round');
     expect(node.querySelector('[data-back-pill-ghost]')).toBeNull();
     expect(node.style.width).toBe('');
+  });
+
+  it('Given a phone viewport, Then the exact same mounted exit button morphs peek -> round -> pill -> round with zero duplicate title or close controls', () => {
+    const originalClientWidth = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'clientWidth',
+    );
+    const originalClientHeight = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'clientHeight',
+    );
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get: () => 390,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+      configurable: true,
+      get: () => 844,
+    });
+    try {
+      const data = buildChapter('ch-126', 'Chapter 126', 12, {}, { chapterLanguage: 'es' });
+      const { rerender } = renderReader(data, { chromeVisible: false });
+
+      // 1. Intro peek starts expanded on phone.
+      const node = exitButton();
+      expect(node).toHaveAttribute('data-variant', 'pill');
+      expect(node).toHaveTextContent('HorimiyaCh. 126');
+      expect(node.closest('[data-glass-tier]')).not.toBeNull();
+
+      // 2. Peek ends -> collapses to round exit button (same DOM node).
+      act(() => {
+        vi.advanceTimersByTime(BACK_PILL_INTRO_PEEK_MS);
+      });
+      expect(exitButton()).toBe(node);
+      expect(node).toHaveAttribute('data-variant', 'round');
+      expect(node).toHaveAttribute('aria-label', 'Close reader');
+
+      // 3. Center tap opens phone chrome -> same DOM node expands to pill at top-left,
+      //    complementing ReaderPhoneDeck at the bottom with zero duplicate title/close.
+      rerender(
+        <ReaderScreen
+          data={data}
+          isLoading={false}
+          isError={false}
+          chromeVisible={true}
+          onToggleChrome={() => {}}
+          onClose={() => {}}
+        />,
+      );
+      expect(exitButton()).toBe(node);
+      expect(node).toHaveAttribute('data-variant', 'pill');
+      expect(node).toHaveTextContent('HorimiyaCh. 126');
+      expect(node.closest('[data-glass-tier]')).not.toBeNull();
+      expect(screen.getByTestId('reader-chrome-plate-phone-deck')).toBeInTheDocument();
+      expect(screen.getByTestId('reader-deck-language')).toHaveTextContent('es');
+      expect(screen.queryByTestId('reader-deck-title')).toBeNull();
+      expect(screen.getAllByRole('button', { description: 'Closes the reader' })).toHaveLength(1);
+      expect(screen.queryByRole('button', { name: 'Close reader' })).toBeNull();
+
+      // 4. Center tap hides phone chrome -> exact same DOM node collapses back to round.
+      rerender(
+        <ReaderScreen
+          data={data}
+          isLoading={false}
+          isError={false}
+          chromeVisible={false}
+          onToggleChrome={() => {}}
+          onClose={() => {}}
+        />,
+      );
+      expect(exitButton()).toBe(node);
+      expect(node).toHaveAttribute('data-variant', 'round');
+      expect(node).toHaveAttribute('aria-label', 'Close reader');
+    } finally {
+      if (originalClientWidth) {
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', originalClientWidth);
+      } else {
+        delete (HTMLElement.prototype as { clientWidth?: unknown }).clientWidth;
+      }
+      if (originalClientHeight) {
+        Object.defineProperty(HTMLElement.prototype, 'clientHeight', originalClientHeight);
+      } else {
+        delete (HTMLElement.prototype as { clientHeight?: unknown }).clientHeight;
+      }
+    }
+  });
+
+  it('Given a hydrated chapter resuming at initialPageIndex = 5, Then the intro peek stays active on frame 1 until the timeout elapses', () => {
+    const hydrating = buildChapter('ch-resume', 'Chapter 8', 0, {}, { initialPageIndex: 5 });
+    const loaded = buildChapter('ch-resume', 'Chapter 8', 12, {}, { initialPageIndex: 5 });
+
+    const { rerender } = renderReader(hydrating, { isHydrating: true });
+    rerender(
+      <ReaderScreen
+        data={loaded}
+        isLoading={false}
+        isError={false}
+        isHydrating={false}
+        chromeVisible={false}
+        onToggleChrome={() => {}}
+        onClose={() => {}}
+      />,
+    );
+
+    expect(exitButton()).toHaveAttribute('data-variant', 'pill');
+    expect(exitButton()).toHaveTextContent('HorimiyaCh. 8');
+
+    act(() => {
+      vi.advanceTimersByTime(BACK_PILL_INTRO_PEEK_MS - 1);
+    });
+    expect(exitButton()).toHaveAttribute('data-variant', 'pill');
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(exitButton()).toHaveAttribute('data-variant', 'round');
+  });
+
+  it('Given advancing from Chapter 1 at page index 11 to Chapter 2 at page index 0 without remounting, Then the intro peek resets and stays active on frame 1', () => {
+    const ch1 = buildChapter('ch-1', 'Chapter 1', 12, {}, { initialPageIndex: 11 });
+    const ch2 = buildChapter('ch-2', 'Chapter 2', 12, {}, { initialPageIndex: 0 });
+    const { rerender } = renderReader(ch1);
+
+    act(() => {
+      vi.advanceTimersByTime(BACK_PILL_INTRO_PEEK_MS);
+    });
+    expect(exitButton()).toHaveAttribute('data-variant', 'round');
+
+    rerender(
+      <ReaderScreen
+        data={ch2}
+        isLoading={false}
+        isError={false}
+        chromeVisible={false}
+        onToggleChrome={() => {}}
+        onClose={() => {}}
+      />,
+    );
+
+    expect(exitButton()).toHaveAttribute('data-variant', 'pill');
+    expect(exitButton()).toHaveTextContent('HorimiyaCh. 2');
+
+    act(() => {
+      vi.advanceTimersByTime(BACK_PILL_INTRO_PEEK_MS - 1);
+    });
+    expect(exitButton()).toHaveAttribute('data-variant', 'pill');
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(exitButton()).toHaveAttribute('data-variant', 'round');
+  });
+
+  it('Given an already-dismissed intro peek, When dismiss() is called repeatedly, Then zero re-renders occur', () => {
+    let renderCount = 0;
+    let dismissFn: (() => void) | null = null;
+    function Probe({ chapterId }: { readonly chapterId: string }) {
+      renderCount += 1;
+      const peek = useBackPillIntroPeek({ chapterId });
+      dismissFn = peek.dismiss;
+      return <span data-active={String(peek.active)} />;
+    }
+
+    render(<Probe chapterId="ch-1" />);
+    expect(renderCount).toBe(1);
+
+    act(() => {
+      dismissFn?.();
+    });
+    expect(renderCount).toBe(2);
+
+    act(() => {
+      dismissFn?.();
+      dismissFn?.();
+      dismissFn?.();
+    });
+    // Reducer returns the exact same state reference when already inactive -> zero extra renders.
+    expect(renderCount).toBe(2);
   });
 });

@@ -412,6 +412,34 @@ describe('ReaderChrome', () => {
     expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
   });
 
+  it('Given a phone with hideTitleControl, Then the deck omits duplicate title and close controls while keeping language, chapters, settings, filmstrip, and chapter steps', () => {
+    const { container } = render(
+      <ReaderChrome
+        visible={true}
+        seriesTitle="Kuro"
+        chapterTitle="Chapter 63"
+        chapterLanguage="es"
+        currentPage={5}
+        totalPages={10}
+        phoneLayout
+        hideTitleControl
+        onOpenChapters={vi.fn<() => void>()}
+        onClose={vi.fn<() => void>()}
+      />,
+    );
+
+    expect(screen.queryByTestId('reader-deck-title')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close reader' })).toBeNull();
+    expect(screen.getByTestId('reader-deck-language')).toHaveTextContent('es');
+    const controls = [...container.querySelectorAll('[data-reader-chrome-row] button')];
+    expect(controls.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Chapters and language',
+      'Settings',
+      'Previous chapter',
+      'Next chapter',
+    ]);
+  });
+
   it('Given the phone filmstrip, When a page is tapped, Then the reader goes there and only near pages are drawn', async () => {
     const user = userEvent.setup();
     const onPageChange = vi.fn<(page: number) => void>();

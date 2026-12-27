@@ -45,6 +45,7 @@ function useReaderBackPillMorph(
   buttonRef: React.RefObject<HTMLButtonElement | null>,
   expanded: boolean,
   contentKey: string,
+  bare: boolean,
 ) {
   const motionRef = React.useRef<ReaderBackPillMotion | null>(null);
   const reducedMotion = useReducedMotion();
@@ -59,16 +60,24 @@ function useReaderBackPillMorph(
         motionRef.current = createReaderBackPillMotion({
           button,
           content: () => button.querySelector<HTMLElement>('[data-back-pill-content]'),
+          backdrop: () => button.querySelector<HTMLElement>('[data-back-pill-backdrop]'),
+          surfaceLayers: () => {
+            const surface = button.closest<HTMLElement>('[data-glass-tier]');
+            if (surface === null) return [];
+            return [
+              ...surface.querySelectorAll<HTMLElement>('[data-glass-plate], [data-refraction]'),
+            ];
+          },
         });
       }
-      motionRef.current.to({ expanded, contentKey }, { reducedMotion });
+      motionRef.current.to({ expanded, contentKey, bare }, { reducedMotion });
       if (!created) return;
       return () => {
         motionRef.current?.dispose();
         motionRef.current = null;
       };
     },
-    [expanded, contentKey, reducedMotion],
+    [expanded, contentKey, bare, reducedMotion],
     { revertOnUpdate: false },
   );
 }
@@ -120,17 +129,14 @@ const ReaderBackPill = React.forwardRef<HTMLButtonElement, ReaderBackPillProps>(
     React.useImperativeHandle(ref, () => buttonRef.current as HTMLButtonElement, []);
 
     const contentKey = round ? '' : `${label}|${metaKey ?? meta ?? ''}`;
-    useReaderBackPillMorph(buttonRef, !round, contentKey);
+    useReaderBackPillMorph(buttonRef, !round, contentKey, bare);
 
     return (
       <GlassSurface
         level="thin"
         plate
         bare={bare}
-        className={cn(
-          'dark flex overflow-hidden rounded-full',
-          round ? 'shrink-0' : 'min-w-0 max-w-md',
-        )}
+        className={cn('dark flex rounded-full', round ? 'shrink-0' : 'min-w-0 max-w-md')}
       >
         <button
           ref={buttonRef}
@@ -143,13 +149,20 @@ const ReaderBackPill = React.forwardRef<HTMLButtonElement, ReaderBackPillProps>(
             // Stage ink for the ring, as on the rest of the chrome: the theme's `--ring` is not
             // tuned for the dark stage glass. `pl-3` (12px) centres the 20px chevron inside the
             // 44px (`w-11`) circle so expanding and collapsing never shifts the chevron.
-            'dark pointer-events-auto relative flex h-11 min-w-11 items-center overflow-hidden rounded-full pl-3 text-stage-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-stage-foreground',
+            // `overflow-hidden` stays on the button (never on the outer GlassSurface) so the
+            // collapsing ghost clips inside the pill without clipping `focus-visible:ring-2`.
+            'dark pointer-events-auto relative isolate flex h-11 min-w-11 items-center overflow-hidden rounded-full pl-3 text-stage-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-stage-foreground',
             bare
               ? 'hover:bg-stage-foreground/10 focus-visible:bg-stage-foreground/10'
               : 'hover:bg-glass-plate focus-visible:bg-glass-plate',
             round ? 'w-11' : 'min-w-0 max-w-md gap-2 pr-4',
           )}
         >
+          <span
+            aria-hidden="true"
+            data-back-pill-backdrop=""
+            className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-glass-stage opacity-0"
+          />
           <ChevronLeft className="size-5 shrink-0" aria-hidden="true" />
           {round ? null : (
             <ReaderBackPillContent label={label} meta={meta} metaContent={metaContent} />
