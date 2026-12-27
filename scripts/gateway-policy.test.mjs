@@ -5,6 +5,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import deployedPolicy from "../gateway/policy.json" with { type: "json" };
 import { documentDigest } from "../gateway/src/canonical.ts";
@@ -17,8 +18,11 @@ import {
   parseCommand,
   PolicyStop,
   promote,
+  readKvRevision,
   sign,
 } from "./gateway-policy.mjs";
+
+const CLI_PATH = fileURLToPath(new URL("./gateway-policy.mjs", import.meta.url));
 
 // A git hook sets these, and they would point git at this repository instead of the test's own.
 for (const name of ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"]) delete process.env[name];
@@ -449,6 +453,9 @@ test("a policy edit without a higher revision fails the check", async (t) => {
 test("the command line is checked", () => {
   assert.equal(parseCommand(["draft", "a.json", "--no-referer"]).flags.referer, false);
   assert.equal(parseCommand(["check"]).command, "check");
+  assert.deepEqual(parseCommand(["kv-revision", "--channel", "nightly"]).command, "kv-revision");
+  assert.equal(parseCommand(["kv-revision", "--channel", "nightly"]).flags.channel, "nightly");
+  assert.equal(parseCommand(["kv-revision"]).flags.channel, "stable");
   const ci = parseCommand([
     "sign",
     "--key-env",
@@ -608,7 +615,7 @@ test("CI mode computes revisions above current KV and deployed policy without mu
 test("CLI refuses interactive --key mode and unconfirmed --key-env in CI", () => {
   const run = (args, extraEnv = {}) => {
     try {
-      execFileSync(process.execPath, ["scripts/gateway-policy.mjs", ...args], {
+      execFileSync(process.execPath, [CLI_PATH, ...args], {
         env: { ...process.env, CI: "true", ...extraEnv },
         encoding: "utf8",
         stdio: ["ignore", "pipe", "pipe"],
@@ -629,6 +636,182 @@ test("CLI refuses interactive --key mode and unconfirmed --key-env in CI", () =>
   const envMissing = run(["sign", "--key-env", "MISSING_TEST_KEY", "--yes", "--no-write-policy"]);
   assert.equal(envMissing.ok, false);
   assert.match(envMissing.stderr, /Environment variable MISSING_TEST_KEY is missing or empty/);
+});
+
+test("readKvRevision returns 0 on first-time publish without calling kv key get", () => {
+  for (const listStdout of ["[]", JSON.stringify([{ name: "policy:active2" }])]) {
+    const calls = [];
+    const rev = readKvRevision({
+      channel: "nightly",
+      run: (args) => {
+        calls.push(args);
+        return { status: 0, stdout: listStdout, stderr: "" };
+      },
+    });
+    assert.equal(rev, 0);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0], [
+      "kv",
+      "key",
+      "list",
+      "--prefix",
+      "policy:active",
+      "--binding",
+      "GATEWAY_KV",
+      "--remote",
+      "--env",
+      "nightly",
+    ]);
+  }
+});
+
+test("readKvRevision reads existing active policy revision for stable and nightly", () => {
+  for (const channel of ["stable", "nightly"]) {
+    const calls = [];
+    const rev = readKvRevision({
+      channel,
+      run: (args) => {
+        calls.push(args);
+        if (args[2] === "list") {
+          return {
+            status: 0,
+            stdout: JSON.stringify([{ name: "policy:active2" }, { name: "policy:active" }]),
+            stderr: "",
+          };
+        }
+        return { status: 0, stdout: JSON.stringify({ revision: 7, entries: [] }), stderr: "" };
+      },
+    });
+    assert.equal(rev, 7);
+    assert.equal(calls.length, 2);
+    const suffix = channel === "nightly" ? ["--env", "nightly"] : [];
+    assert.deepEqual(calls[0], [
+      "kv",
+      "key",
+      "list",
+      "--prefix",
+      "policy:active",
+      "--binding",
+      "GATEWAY_KV",
+      "--remote",
+      ...suffix,
+    ]);
+    assert.deepEqual(calls[1], [
+      "kv",
+      "key",
+      "get",
+      "policy:active",
+      "--binding",
+      "GATEWAY_KV",
+      "--remote",
+      ...suffix,
+    ]);
+  }
+});
+
+test("readKvRevision fails closed on kv key list errors without leaking secrets", () => {
+  const secretToken = "cf-secret-token-99999";
+  const accountId = "0123456789abcdef0123456789abcdef";
+  const signingKey = "PRIVATE-SIGNING-KEY-SECRET";
+  const env = {
+    CLOUDFLARE_API_TOKEN: secretToken,
+    CLOUDFLARE_ACCOUNT_ID: accountId,
+    GATEWAY_SIGNING_KEY: signingKey,
+  };
+
+  assert.throws(
+    () =>
+      readKvRevision({
+        channel: "nightly",
+        env,
+        run: () => ({
+          status: 1,
+          stdout: `account ${accountId}`,
+          stderr: `401 Unauthorized token=${secretToken} account=${accountId} key=${signingKey}`,
+        }),
+      }),
+    (error) => {
+      assert.ok(error instanceof PolicyStop);
+      assert.match(error.message, /KV key list \(nightly\) failed with exit code 1/);
+      assert.doesNotMatch(error.message, new RegExp(secretToken));
+      assert.doesNotMatch(error.message, new RegExp(accountId));
+      assert.doesNotMatch(error.message, new RegExp(signingKey));
+      return true;
+    },
+  );
+
+  assert.throws(
+    () =>
+      readKvRevision({
+        channel: "stable",
+        env,
+        run: () => ({ status: null, stdout: "", stderr: "", error: { code: "ENOENT" } }),
+      }),
+    /could not run wrangler \(ENOENT\)/,
+  );
+
+  for (const badList of ["not-json", "{}", "null", "42"]) {
+    assert.throws(
+      () =>
+        readKvRevision({
+          channel: "stable",
+          env,
+          run: () => ({ status: 0, stdout: badList, stderr: "" }),
+        }),
+      PolicyStop,
+      badList,
+    );
+  }
+});
+
+test("readKvRevision fails closed on kv key get errors and corrupt or invalid revisions", () => {
+  const secretToken = "cf-secret-token-88888";
+  const accountId = "fedcba9876543210fedcba9876543210";
+  const listOk = { status: 0, stdout: JSON.stringify([{ name: "policy:active" }]), stderr: "" };
+
+  assert.throws(
+    () =>
+      readKvRevision({
+        channel: "stable",
+        run: (args) =>
+          args[2] === "list"
+            ? listOk
+            : {
+                status: 1,
+                stdout: "",
+                stderr: `500 Internal Server Error token=${secretToken} account=${accountId}`,
+              },
+      }),
+    (error) => {
+      assert.ok(error instanceof PolicyStop);
+      assert.match(error.message, /KV key get \(stable\) failed with exit code 1/);
+      assert.doesNotMatch(error.message, new RegExp(secretToken));
+      assert.doesNotMatch(error.message, new RegExp(accountId));
+      return true;
+    },
+  );
+
+  for (const badPayload of [
+    "not-json",
+    "null",
+    "[]",
+    JSON.stringify({}),
+    JSON.stringify({ revision: 0 }),
+    JSON.stringify({ revision: -1 }),
+    JSON.stringify({ revision: "5" }),
+    JSON.stringify({ revision: 1.5 }),
+  ]) {
+    assert.throws(
+      () =>
+        readKvRevision({
+          channel: "nightly",
+          run: (args) =>
+            args[2] === "list" ? listOk : { status: 0, stdout: badPayload, stderr: "" },
+        }),
+      PolicyStop,
+      badPayload,
+    );
+  }
 });
 
 test("the committed policy can be signed over: revision, key and unique revisions", () => {

@@ -7,6 +7,7 @@
  *   pnpm gateway:policy promote <provider-id>
  *   pnpm gateway:policy sign --key <file.pem> [--channel nightly] [--revision n] [--out <file>] [--no-write-policy]
  *   pnpm gateway:policy sign --key-env <VAR> --channel <nightly|stable> --yes [--revision n] [--current-kv-revision n] [--out <file>] [--no-write-policy]
+ *   pnpm gateway:policy kv-revision [--channel <nightly|stable>]
  *   pnpm gateway:policy check
  *
  * `draft` adds an unsigned entry to the policy file and asks for what a recipe cannot state.
@@ -14,8 +15,8 @@
  * changes, signs any unsigned entries and the whole bundle, checks the result with the Worker's
  * own code, and prints the command that publishes it (interactive `--key <file.pem>` for local
  * owner use, or non-interactive `--key-env <VAR> --yes [--no-write-policy]` for CI publishing).
- * `check` runs in `pnpm lint` and refuses an edited policy with the old revision. Nothing here
- * uses the network.
+ * `kv-revision` reads the active policy revision from Cloudflare KV (failing closed on errors).
+ * `check` runs in `pnpm lint` and refuses an edited policy with the old revision.
  */
 import { spawnSync } from "node:child_process";
 import { createPrivateKey, createPublicKey, sign as signBytes } from "node:crypto";
@@ -43,7 +44,8 @@ import {
 import { descriptorSigningBytes, gatewaySignedDescriptor } from "../gateway/src/signatures.ts";
 
 const GATEWAY_DIR = fileURLToPath(new URL("../gateway", import.meta.url));
-const WRANGLER = "npx wrangler@4.172.1";
+const WRANGLER_PACKAGE = "wrangler@4.172.1";
+const WRANGLER = `npx ${WRANGLER_PACKAGE}`;
 const PUBLISHER_ID = "mangaverse";
 const CONTENT_TYPES = { html: ["text/html"], json: ["application/json"] };
 const LIMITS = { maxBytes: 8 * 1024 * 1024, minTimeoutMs: 15_000, maxTimeoutMs: 30_000 };
@@ -616,6 +618,119 @@ Signed and checked. What is left for you:
   };
 }
 
+// --- kv-revision ---------------------------------------------------------------------------------
+
+function runWrangler(args, { cwd, env }) {
+  const { GATEWAY_SIGNING_KEY: _signingKey, ...childEnv } = env ?? {};
+  const result = spawnSync("npx", ["--yes", WRANGLER_PACKAGE, ...args], {
+    cwd,
+    env: childEnv,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  return {
+    status: result.status,
+    stdout: result.stdout ?? "",
+    stderr: result.stderr ?? "",
+    error: result.error,
+  };
+}
+
+/**
+ * Reads the active `policy:active` revision from Cloudflare KV, failing closed on any wrangler,
+ * network, auth, JSON, or schema error without echoing secrets or account identifiers.
+ * Returns 0 only when `kv key list` succeeds with a valid JSON array containing no `policy:active`.
+ */
+export function readKvRevision({
+  channel,
+  gatewayDir = GATEWAY_DIR,
+  env = process.env,
+  run = runWrangler,
+}) {
+  if (channel !== "stable" && channel !== "nightly") {
+    throw new PolicyStop("--channel must be stable or nightly.");
+  }
+  const targetArgs = channel === "nightly" ? ["--env", "nightly"] : [];
+  const listArgs = [
+    "kv",
+    "key",
+    "list",
+    "--prefix",
+    "policy:active",
+    "--binding",
+    "GATEWAY_KV",
+    "--remote",
+    ...targetArgs,
+  ];
+  const listResult = run(listArgs, { cwd: gatewayDir, env });
+  if (listResult.error) {
+    throw new PolicyStop(
+      `Cloudflare KV key list (${channel}) could not run wrangler (${listResult.error.code ?? "exec_error"}).`,
+    );
+  }
+  if (listResult.status !== 0) {
+    throw new PolicyStop(
+      `Cloudflare KV key list (${channel}) failed with exit code ${listResult.status ?? "unknown"}.`,
+    );
+  }
+
+  let keys;
+  try {
+    keys = JSON.parse(listResult.stdout);
+  } catch {
+    throw new PolicyStop(`Cloudflare KV key list (${channel}) returned invalid JSON.`);
+  }
+  if (!Array.isArray(keys)) {
+    throw new PolicyStop(`Cloudflare KV key list (${channel}) did not return a JSON array.`);
+  }
+
+  const hasActiveKey = keys.some(
+    (entry) => entry !== null && typeof entry === "object" && entry.name === "policy:active",
+  );
+  if (!hasActiveKey) {
+    return 0;
+  }
+
+  const getArgs = [
+    "kv",
+    "key",
+    "get",
+    "policy:active",
+    "--binding",
+    "GATEWAY_KV",
+    "--remote",
+    ...targetArgs,
+  ];
+  const getResult = run(getArgs, { cwd: gatewayDir, env });
+  if (getResult.error) {
+    throw new PolicyStop(
+      `Cloudflare KV key get (${channel}) could not run wrangler (${getResult.error.code ?? "exec_error"}).`,
+    );
+  }
+  if (getResult.status !== 0) {
+    throw new PolicyStop(
+      `Cloudflare KV key get (${channel}) failed with exit code ${getResult.status ?? "unknown"}.`,
+    );
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(getResult.stdout);
+  } catch {
+    throw new PolicyStop(`Cloudflare KV policy:active (${channel}) returned invalid JSON.`);
+  }
+  if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new PolicyStop(`Cloudflare KV policy:active (${channel}) must be a JSON object.`);
+  }
+  const { revision } = payload;
+  if (!Number.isSafeInteger(revision) || revision < 1) {
+    throw new PolicyStop(
+      `Cloudflare KV policy:active (${channel}) has an invalid or missing revision.`,
+    );
+  }
+  return revision;
+}
+
 // --- check ---------------------------------------------------------------------------------------
 
 /**
@@ -649,6 +764,7 @@ const USAGE = `Usage: pnpm gateway:policy draft <recipe.json> [options]
        pnpm gateway:policy promote <provider-id>
        pnpm gateway:policy sign --key <file.pem> [--channel nightly] [--revision n] [--out <file>] [--no-write-policy]
        pnpm gateway:policy sign --key-env <VAR> --channel <nightly|stable> --yes [--revision n] [--current-kv-revision n] [--out <file>] [--no-write-policy]
+       pnpm gateway:policy kv-revision [--channel <nightly|stable>]
        pnpm gateway:policy check`;
 
 function parseOptionalIntFlag(raw, flagName) {
@@ -705,6 +821,7 @@ export function parseCommand(argv) {
     draft: target !== undefined,
     promote: target !== undefined,
     sign: target === undefined && (hasKey || hasKeyEnv),
+    "kv-revision": target === undefined,
     check: target === undefined,
   }[command];
   if (!complete || rest.length > 0) throw new PolicyStop(USAGE);
@@ -718,6 +835,10 @@ async function main(argv) {
   const { command, target, flags } = parseCommand(argv);
   if (command === "check") {
     checkRevisions({ gatewayDir: GATEWAY_DIR, log: console.log });
+    return;
+  }
+  if (command === "kv-revision") {
+    console.log(readKvRevision({ channel: flags.channel, gatewayDir: GATEWAY_DIR }));
     return;
   }
   const interactive = !process.env.CI && process.stdin.isTTY && process.stdout.isTTY;

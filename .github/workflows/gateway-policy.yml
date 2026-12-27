@@ -156,20 +156,16 @@ jobs:
 
       - id: kv-rev
         name: Read current nightly KV policy revision
-        working-directory: gateway
         env:
+          DRY_RUN: ${{ needs.detect.outputs.dry_run }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          rev=0
-          if [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            if existing=$(npx --yes wrangler@4.172.1 kv key get policy:active --binding GATEWAY_KV --remote --env nightly 2>/dev/null); then
-              parsed=$(printf '%s' "$existing" | node -e 'const fs = require("node:fs"); try { const v = JSON.parse(fs.readFileSync(0, "utf8")).revision; if (Number.isSafeInteger(v) && v >= 1) console.log(v); } catch {}' || true)
-              if [ -n "$parsed" ]; then
-                rev="$parsed"
-              fi
-            fi
+          if [ "$DRY_RUN" = "true" ] && { [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; }; then
+            rev=0
+          else
+            rev=$(node scripts/gateway-policy.mjs kv-revision --channel nightly)
           fi
           echo "revision=$rev" >> "$GITHUB_OUTPUT"
           echo "Current nightly KV policy revision: $rev"
@@ -290,20 +286,16 @@ jobs:
 
       - id: kv-rev
         name: Read current stable KV policy revision
-        working-directory: gateway
         env:
+          DRY_RUN: ${{ needs.detect.outputs.dry_run }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          rev=0
-          if [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            if existing=$(npx --yes wrangler@4.172.1 kv key get policy:active --binding GATEWAY_KV --remote 2>/dev/null); then
-              parsed=$(printf '%s' "$existing" | node -e 'const fs = require("node:fs"); try { const v = JSON.parse(fs.readFileSync(0, "utf8")).revision; if (Number.isSafeInteger(v) && v >= 1) console.log(v); } catch {}' || true)
-              if [ -n "$parsed" ]; then
-                rev="$parsed"
-              fi
-            fi
+          if [ "$DRY_RUN" = "true" ] && { [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; }; then
+            rev=0
+          else
+            rev=$(node scripts/gateway-policy.mjs kv-revision --channel stable)
           fi
           echo "revision=$rev" >> "$GITHUB_OUTPUT"
           echo "Current stable KV policy revision: $rev"
