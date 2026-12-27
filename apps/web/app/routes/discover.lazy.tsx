@@ -652,8 +652,8 @@ function useDiscoverActiveProvider(
     ),
     // An expanded-section deep link renders only the paged grid; hidden preview
     // queries for every rail must not fire while the expanded view is active.
-    // Without an explicit URL provider, wait for the local home-source read before
-    // firing previews so we never briefly fetch a different provider first.
+    // Without an explicit URL provider, wait for the local home-source and app-settings
+    // reads before firing previews so we never briefly fetch a different provider first.
     enabled:
       dbReady &&
       activeProviderId !== null &&
@@ -764,7 +764,7 @@ function useDiscoverFeed(
     sources.providersQuery.data,
     searchProvider,
     sources.homeSourceQuery.data?.homeProviderId,
-    !sources.homeSourceQuery.isLoading,
+    !sources.homeSourceQuery.isLoading && !sources.appSettingsQuery.isLoading,
     sources.explicitContent,
     {
       contentLanguages: sources.appSettings?.contentLanguages,

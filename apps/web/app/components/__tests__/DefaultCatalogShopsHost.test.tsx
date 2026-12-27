@@ -75,11 +75,14 @@ function renderHost() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
-    <QueryClientProvider client={client}>
-      <DefaultCatalogShopsHost />
-    </QueryClientProvider>,
-  );
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        <DefaultCatalogShopsHost />
+      </QueryClientProvider>,
+    ),
+  };
 }
 
 beforeEach(async () => {
@@ -149,5 +152,24 @@ describe('DefaultCatalogShopsHost', () => {
       await new Promise((resolve) => setTimeout(resolve, 25));
     });
     expect(mocks.seedDefaultCatalogShops).not.toHaveBeenCalled();
+  });
+
+  it('stays quiet with no retry loop when seeding resolves with skipped shops', async () => {
+    mocks.seedDefaultCatalogShops.mockResolvedValue({
+      installed: [],
+      skipped: ['weebcentral'],
+    });
+    const { client, rerender } = renderHost();
+    await waitFor(() => expect(mocks.seedDefaultCatalogShops).toHaveBeenCalledTimes(1));
+
+    rerender(
+      <QueryClientProvider client={client}>
+        <DefaultCatalogShopsHost />
+      </QueryClientProvider>,
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+    expect(mocks.seedDefaultCatalogShops).toHaveBeenCalledTimes(1);
   });
 });

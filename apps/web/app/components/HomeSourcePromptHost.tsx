@@ -26,12 +26,14 @@ import { SheetContent } from './chrome/dialog.js';
 import { flushLocalDb } from '../lib/local-db.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import {
+  discoverDefaultShopSeedStateQueryOptions,
   discoverHomeSourceQueryOptions,
   discoverProvidersQueryOptions,
   discoverSettingsQueryOptions,
 } from '../queries/discover-query-options.js';
 
 const SKIP_PATHS = new Set(['/', '/invite', '/design-system']);
+const BUNDLED_PROVIDER_ID = 'mangadex';
 
 /**
  * One-time guide asking which source Discover opens first as soon as two or more
@@ -72,9 +74,14 @@ function LocalizedHomeSourcePromptHost() {
     ...discoverSettingsQueryOptions(db!),
     enabled,
   });
+  const seedStateQuery = useQuery({
+    ...discoverDefaultShopSeedStateQueryOptions(db!),
+    enabled,
+  });
 
   const providers = providersQuery.data ?? [];
   const prefs = homeSourceQuery.data;
+  const seedState = seedStateQuery.data;
   const appSettings = settingsQuery.data?.settings;
   const effectiveLocale =
     appSettings?.locale !== undefined && appSettings.locale !== 'system'
@@ -134,7 +141,19 @@ function LocalizedHomeSourcePromptHost() {
   });
 
   if (!enabled) return null;
-  const open = providers.length >= 2 && prefs !== undefined && !prefs.promptSeen;
+  const seededIds = new Set(seedState?.seededIds ?? []);
+  const hasManualExtraProvider = providers.some(
+    (provider) =>
+      provider.providerId !== BUNDLED_PROVIDER_ID && !seededIds.has(provider.providerId),
+  );
+  const open =
+    providers.length >= 2 &&
+    prefs !== undefined &&
+    !prefs.promptSeen &&
+    !settingsQuery.isLoading &&
+    !seedStateQuery.isLoading &&
+    seedState !== undefined &&
+    hasManualExtraProvider;
 
   const handleSkip = () => {
     if (!open || choose.isPending) return;

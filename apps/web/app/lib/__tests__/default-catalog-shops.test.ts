@@ -1,6 +1,10 @@
 import { QueryClient } from '@tanstack/react-query';
 import type { RecipeInstallReview } from '@app/extensions';
-import type { VerifiedCatalogSource, VerifiedSourceCatalog } from '@app/extensions/core';
+import type {
+  PublisherKeyTrustStatus,
+  VerifiedCatalogSource,
+  VerifiedSourceCatalog,
+} from '@app/extensions/core';
 import {
   appSettingSyncPolicy,
   createAppError,
@@ -26,6 +30,7 @@ vi.mock('@/data/settings-repository', () => ({
 
 import {
   DEFAULT_SHOP_SEEDS_KEY,
+  DEFAULT_SHOP_SEEDS_QUERY_KEY,
   configuredSeedLanguages,
   loadDefaultShopSeedState,
   recordDefaultShopUninstalled,
@@ -128,7 +133,18 @@ function makeCatalog(
   };
 }
 
-function makeReview(listing: VerifiedCatalogSource, verified = true): RecipeInstallReview {
+function makeReview(
+  listing: VerifiedCatalogSource,
+  verified = true,
+  authenticityOverrides: {
+    readonly keyTrustStatus?: PublisherKeyTrustStatus;
+    readonly publisherId?: string;
+    readonly keyId?: string;
+  } = {},
+): RecipeInstallReview {
+  const publisherId = authenticityOverrides.publisherId ?? listing.descriptor.publisherId;
+  const keyId = authenticityOverrides.keyId ?? listing.descriptor.keyId;
+  const keyTrustStatus = authenticityOverrides.keyTrustStatus ?? 'official';
   return {
     state: 'install',
     recipe: {} as RecipeInstallReview['recipe'],
@@ -149,18 +165,21 @@ function makeReview(listing: VerifiedCatalogSource, verified = true): RecipeInst
       ? {
           status: 'verified',
           registryId: 'mangaverse',
-          publisherId: listing.descriptor.publisherId,
-          keyId: listing.descriptor.keyId,
+          publisherId,
+          keyId,
           revision: 1,
           keyTrust: {
-            status: 'official',
-            publisherId: listing.descriptor.publisherId,
-            keyId: listing.descriptor.keyId,
+            status: keyTrustStatus,
+            publisherId,
+            keyId,
+            algorithm: 'Ed25519',
+            publicKey: 'pub',
+            trusted: keyTrustStatus === 'official' || keyTrustStatus === 'trusted-custom',
             fingerprint: 'fp',
             displayFingerprint: 'fp',
             record: {
-              keyId: listing.descriptor.keyId,
-              publisherId: listing.descriptor.publisherId,
+              keyId,
+              publisherId,
               algorithm: 'Ed25519',
               publicKey: 'pub',
               status: 'active',
@@ -440,9 +459,14 @@ describe('seedDefaultCatalogShops execution and invariants', () => {
     expect(flush).toHaveBeenCalledTimes(1);
     expect(refreshBindings).toHaveBeenCalledTimes(1);
     expect(syncAllowlist).toHaveBeenCalledTimes(1);
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: DEFAULT_SHOP_SEEDS_QUERY_KEY });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['extensions'] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['search', 'providers'] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['discover', 'providers'] });
+    expect(queryClient.getQueryData(DEFAULT_SHOP_SEEDS_QUERY_KEY)).toEqual({
+      seededIds: ['weebcentral', 'mangapill'],
+      uninstalledIds: [],
+    });
     expect(await loadDefaultShopSeedState(db)).toEqual({
       seededIds: ['weebcentral', 'mangapill'],
       uninstalledIds: [],
@@ -569,6 +593,65 @@ describe('seedDefaultCatalogShops execution and invariants', () => {
     );
 
     expect(result).toEqual({ installed: [], skipped: ['weebcentral', 'mangapill', 'asurascans'] });
+    expect(confirmInstall).not.toHaveBeenCalled();
+    expect(await loadDefaultShopSeedState(db)).toEqual({ seededIds: [], uninstalledIds: [] });
+  });
+
+  it('refuses verified bundles whose keyTrust is non-official or whose publisherId/keyId differ from the catalog listing', async () => {
+    const weeb = makeListing('weebcentral', { languages: ['en'] });
+    const pill = makeListing('mangapill', { languages: ['en'] });
+    const goku = makeListing('mangagoku', { languages: ['en'] });
+    const asura = makeListing('asurascans', { languages: ['en'] });
+    const zona = makeListing('zonatmo', { languages: ['es'] });
+    const catalog = makeCatalog([weeb, pill, goku, asura, zona]);
+
+    const confirmInstall = vi.fn<() => Promise<AppResult<void>>>(async () => ok(undefined));
+    const prepareFromUrl = vi.fn<(url: string) => Promise<AppResult<RecipeInstallReview>>>(
+      async (url) => {
+        if (url === weeb.bundleUrl) {
+          return ok(makeReview(weeb, true, { keyTrustStatus: 'first-use' }));
+        }
+        if (url === pill.bundleUrl) {
+          return ok(makeReview(pill, true, { keyTrustStatus: 'pinned-unverified' }));
+        }
+        if (url === goku.bundleUrl) {
+          return ok(makeReview(goku, true, { keyTrustStatus: 'trusted-custom' }));
+        }
+        if (url === asura.bundleUrl) {
+          return ok(makeReview(asura, true, { publisherId: 'other-publisher' }));
+        }
+        return ok(makeReview(zona, true, { keyId: 'other-key-id' }));
+      },
+    );
+
+    const result = await seedDefaultCatalogShops(
+      db,
+      queryClient,
+      {
+        signedIn: true,
+        online: true,
+        catalog,
+        contentLanguages: { kind: 'only', tags: ['en', 'es'] },
+        locale: 'en',
+        explicitContent: true,
+      },
+      {
+        runtime: 'web',
+        appVersion: '0.2.2',
+        readInstalled: async () => [installedEntry('mangadex')],
+        prepareFromUrl: prepareFromUrl as never,
+        confirmInstall: confirmInstall as never,
+        createFetch: () => vi.fn<typeof fetch>(),
+        flush: async () => undefined,
+        refreshBindings: async () => undefined,
+        syncAllowlist: async () => undefined,
+      },
+    );
+
+    expect(result).toEqual({
+      installed: [],
+      skipped: ['weebcentral', 'mangapill', 'mangagoku', 'asurascans', 'zonatmo'],
+    });
     expect(confirmInstall).not.toHaveBeenCalled();
     expect(await loadDefaultShopSeedState(db)).toEqual({ seededIds: [], uninstalledIds: [] });
   });

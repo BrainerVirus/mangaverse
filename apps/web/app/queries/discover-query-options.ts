@@ -11,6 +11,10 @@ import { fetchAppSettings, settingsQueryKeys } from '@/features/settings';
 import { readSyncConfig } from '@/features/sync/config';
 import { loadSyncOverview } from '@/features/sync/status';
 import { i18n } from '@/i18n/runtime';
+import {
+  DEFAULT_SHOP_SEEDS_QUERY_KEY,
+  loadDefaultShopSeedState,
+} from '../lib/default-catalog-shops.js';
 import { readGatewayConfig } from '../lib/gateway-routing';
 import { isResultsPage, savedResults } from '../lib/saved-results.js';
 import { warmRouteQuery } from '../lib/route-data.js';
@@ -57,6 +61,16 @@ export function discoverHomeSourceQueryOptions(db: AppDrizzleDb) {
     // Fail closed: leave prefs undefined on a transient read error so the one-time sheet never reopens.
     queryFn: () => loadDiscoverHomeSourcePrefs(db),
     meta: { feedback: { surface: 'inline' } },
+    retry: false,
+    retryOnMount: false,
+  });
+}
+
+export function discoverDefaultShopSeedStateQueryOptions(db: AppDrizzleDb) {
+  return queryOptions({
+    queryKey: DEFAULT_SHOP_SEEDS_QUERY_KEY,
+    queryFn: () => loadDefaultShopSeedState(db),
+    meta: { feedback: { surface: 'silent' } },
     retry: false,
     retryOnMount: false,
   });

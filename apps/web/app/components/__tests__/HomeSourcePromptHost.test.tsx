@@ -23,6 +23,23 @@ const mocks = vi.hoisted(() => ({
     locale: 'system',
     explicitContent: false,
   },
+  settingsPromise: null as Promise<{
+    settings: {
+      contentLanguages:
+        | { readonly kind: 'all' }
+        | { readonly kind: 'only'; readonly tags: readonly string[] };
+      locale: string;
+      explicitContent: boolean;
+    };
+  }> | null,
+  seedState: {
+    seededIds: [] as readonly string[],
+    uninstalledIds: [] as readonly string[],
+  },
+  seedStatePromise: null as Promise<{
+    seededIds: readonly string[];
+    uninstalledIds: readonly string[];
+  }> | null,
   saveHome:
     vi.fn<
       (db: unknown, providerId: string) => Promise<{ homeProviderId: string; promptSeen: boolean }>
@@ -68,7 +85,13 @@ vi.mock('../../queries/discover-query-options.js', () => ({
   }),
   discoverSettingsQueryOptions: () => ({
     queryKey: ['settings', 'app'],
-    queryFn: async () => ({ settings: mocks.settings }),
+    queryFn: async () =>
+      mocks.settingsPromise !== null ? mocks.settingsPromise : { settings: mocks.settings },
+  }),
+  discoverDefaultShopSeedStateQueryOptions: () => ({
+    queryKey: ['extensions', 'default-catalog-shops', 'seed-state'],
+    queryFn: async () =>
+      mocks.seedStatePromise !== null ? mocks.seedStatePromise : mocks.seedState,
   }),
 }));
 
@@ -116,6 +139,9 @@ beforeEach(async () => {
     locale: 'system',
     explicitContent: false,
   };
+  mocks.settingsPromise = null;
+  mocks.seedState = { seededIds: [], uninstalledIds: [] };
+  mocks.seedStatePromise = null;
   mocks.saveHome.mockImplementation(async (_db, providerId) => {
     mocks.prefs = { homeProviderId: providerId, promptSeen: true };
     return { homeProviderId: providerId, promptSeen: true };
@@ -252,5 +278,59 @@ describe('HomeSourcePromptHost', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     await waitFor(() => expect(mocks.dismissPrompt).toHaveBeenCalledWith(mocks.db, 'weebcentral'));
+  });
+
+  it('stays closed and does not persist homeProviderId when all extra shops were auto-seeded', async () => {
+    mocks.providers = [
+      { providerId: 'mangadex', providerName: 'MangaDex' },
+      { providerId: 'weebcentral', providerName: 'Weeb Central' },
+    ];
+    mocks.seedState = { seededIds: ['weebcentral'], uninstalledIds: [] };
+    mocks.settings = {
+      contentLanguages: { kind: 'only', tags: ['en'] },
+      locale: 'en',
+      explicitContent: false,
+    };
+
+    renderHost();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(screen.queryByTestId('home-source-sheet')).toBeNull();
+    expect(mocks.saveHome).not.toHaveBeenCalled();
+    expect(mocks.dismissPrompt).not.toHaveBeenCalled();
+  });
+
+  it('opens after settings and seed state settle when a non-seeded shop is installed manually', async () => {
+    mocks.providers = [
+      { providerId: 'mangadex', providerName: 'MangaDex' },
+      { providerId: 'weebcentral', providerName: 'Weeb Central' },
+      { providerId: 'kumo-discover', providerName: 'Kumo Discover' },
+    ];
+    let resolveSettings!: (value: { settings: typeof mocks.settings }) => void;
+    let resolveSeedState!: (value: typeof mocks.seedState) => void;
+    mocks.settingsPromise = new Promise((resolve) => {
+      resolveSettings = resolve;
+    });
+    mocks.seedStatePromise = new Promise((resolve) => {
+      resolveSeedState = resolve;
+    });
+
+    renderHost();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(screen.queryByTestId('home-source-sheet')).toBeNull();
+
+    resolveSettings({
+      settings: {
+        contentLanguages: { kind: 'only', tags: ['en'] },
+        locale: 'en',
+        explicitContent: false,
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(screen.queryByTestId('home-source-sheet')).toBeNull();
+
+    resolveSeedState({ seededIds: ['weebcentral'], uninstalledIds: [] });
+    const sheet = await screen.findByTestId('home-source-sheet');
+    expect(sheet).toHaveTextContent('Kumo Discover');
+    expect(screen.getByRole('button', { name: /Weeb Central/ })).toHaveTextContent('Current');
   });
 });

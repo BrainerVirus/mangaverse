@@ -43,6 +43,11 @@ import { createUserInitiatedFetch } from './provider-fetch.js';
 import { readInstalledExtensions, refreshRecipeProviderBindings } from './provider-registry.js';
 
 export const DEFAULT_SHOP_SEEDS_KEY = 'extensions.catalog.defaultSeeds' as const;
+export const DEFAULT_SHOP_SEEDS_QUERY_KEY = [
+  'extensions',
+  'default-catalog-shops',
+  'seed-state',
+] as const;
 
 const BUNDLED_ID = 'mangadex';
 
@@ -94,22 +99,24 @@ export async function loadDefaultShopSeedState(db: LocalDataHandle): Promise<Def
   return parseSeedState(await getAppSetting(db, DEFAULT_SHOP_SEEDS_KEY));
 }
 
-const stateWrites = new WeakMap<object, Promise<void>>();
+const stateWrites = new WeakMap<object, Promise<DefaultShopSeedState>>();
 
 function updateDefaultShopSeedState(
   db: LocalDataHandle,
   change: (current: DefaultShopSeedState) => DefaultShopSeedState,
-): Promise<void> {
-  const previous = stateWrites.get(db) ?? Promise.resolve();
+): Promise<DefaultShopSeedState> {
+  const previous = stateWrites.get(db) ?? Promise.resolve(EMPTY_SEED_STATE);
   const next = previous
-    .catch(() => undefined)
+    .catch(() => EMPTY_SEED_STATE)
     .then(async () => {
       const current = await loadDefaultShopSeedState(db);
       const updated = change(current);
-      await upsertAppSetting(db, DEFAULT_SHOP_SEEDS_KEY, {
+      const normalized: DefaultShopSeedState = {
         seededIds: [...new Set(updated.seededIds)],
         uninstalledIds: [...new Set(updated.uninstalledIds)],
-      });
+      };
+      await upsertAppSetting(db, DEFAULT_SHOP_SEEDS_KEY, normalized);
+      return normalized;
     });
   stateWrites.set(db, next);
   return next;
@@ -119,12 +126,12 @@ function updateDefaultShopSeedState(
  * Records that the reader explicitly uninstalled a shop so automatic default
  * seeding will never reinstall it on this device.
  */
-export function recordDefaultShopUninstalled(
+export async function recordDefaultShopUninstalled(
   db: LocalDataHandle,
   providerId: string,
 ): Promise<void> {
-  if (providerId.length === 0) return Promise.resolve();
-  return updateDefaultShopSeedState(db, (current) => ({
+  if (providerId.length === 0) return;
+  await updateDefaultShopSeedState(db, (current) => ({
     seededIds: current.seededIds,
     uninstalledIds: [...new Set([...current.uninstalledIds, providerId])],
   }));
@@ -326,7 +333,14 @@ async function installOneListing(
   if (prepared === undefined || !prepared.ok) return false;
   if (prepared.value.providerId !== listing.id) return false;
   if (prepared.value.checksum !== listing.descriptor.digest) return false;
-  if (prepared.value.authenticity.status !== 'verified') return false;
+  if (
+    prepared.value.authenticity.status !== 'verified' ||
+    prepared.value.authenticity.keyTrust.status !== 'official' ||
+    prepared.value.authenticity.publisherId !== listing.descriptor.publisherId ||
+    prepared.value.authenticity.keyId !== listing.descriptor.keyId
+  ) {
+    return false;
+  }
 
   const confirmed = await confirmInstall(prepared.value, { db }).catch(() => undefined);
   return confirmed !== undefined && confirmed.ok;
@@ -385,13 +399,15 @@ async function runSeedPass(
   await installListingsSequentially(db, eligible, 0, deps, newlyInstalled, skipped);
 
   if (newlyInstalled.length > 0) {
-    await updateDefaultShopSeedState(db, (current) => ({
+    const updatedSeedState = await updateDefaultShopSeedState(db, (current) => ({
       seededIds: [...current.seededIds, ...newlyInstalled],
       uninstalledIds: current.uninstalledIds,
     }));
+    queryClient.setQueryData<DefaultShopSeedState>(DEFAULT_SHOP_SEEDS_QUERY_KEY, updatedSeedState);
     await (deps.flush ?? flushLocalDb)();
     await (deps.refreshBindings ?? refreshRecipeProviderBindings)(db);
     void (deps.syncAllowlist ?? syncProviderNetworkAllowlistReported)(db);
+    void queryClient.invalidateQueries({ queryKey: DEFAULT_SHOP_SEEDS_QUERY_KEY });
     void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
     void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
     void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.providers() });
