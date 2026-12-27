@@ -1571,4 +1571,213 @@ describe('cover cache store image referer', () => {
       vi.useRealTimers();
     }
   });
+
+  it('Given an in-flight background cover with retryOnRateLimit=false, When a foreground retryOnRateLimit=true call arrives for the same cover, Then it never coalesces onto the weaker entry or inherits its 429 failure', async () => {
+    vi.useFakeTimers();
+    resetByteFetchScheduler();
+    configureByteFetchScheduler({ maxConcurrentPerHost: 1, minSpacingMs: 0 });
+    try {
+      const { db } = await createSqlJsHarness();
+      let releaseBlocker!: () => void;
+      const blockerGate = new Promise<void>((resolve) => {
+        releaseBlocker = resolve;
+      });
+      let markBlockerStarted!: () => void;
+      const blockerStarted = new Promise<void>((resolve) => {
+        markBlockerStarted = resolve;
+      });
+      const order: string[] = [];
+      let targetAttempts = 0;
+
+      const fetchBytes = vi.fn<
+        (
+          url: string,
+          options?: PlatformNetworkFetchOptions,
+        ) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
+      >(async (url: string) => {
+        order.push(url);
+        if (url.endsWith('/blocker.jpg')) {
+          markBlockerStarted();
+          await blockerGate;
+          return ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
+        }
+        if (url.endsWith('/target.jpg')) {
+          targetAttempts += 1;
+          if (targetAttempts === 1) {
+            return {
+              ok: false as const,
+              error: {
+                code: 'platform.gateway-refused',
+                message: 'Rate limited',
+                retryable: true,
+                details: { status: 429, retryAfterMs: 1_000 },
+              },
+            };
+          }
+          return ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
+        }
+        return ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
+      });
+      const base = createMockAdapter();
+      const adapter: PlatformAdapter = { ...base, network: { fetchBytes } };
+
+      // Occupy the single host slot so subsequent calls queue cleanly.
+      const blockerPromise = resolveCoverObjectUrlOutcome({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'blocker',
+        remoteUrl: 'https://uploads.mangadex.org/covers/blocker.jpg',
+      });
+      await blockerStarted;
+
+      // Queue a weaker background/no-retry request first, then a stronger foreground/retry request
+      // for the exact same cover, plus another background cover in between.
+      const backgroundTarget = resolveCoverObjectUrlOutcome({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'target',
+        remoteUrl: 'https://uploads.mangadex.org/covers/target.jpg',
+        priority: 'background',
+        retryOnRateLimit: false,
+      });
+      const queuedOtherBackground = resolveCoverObjectUrlOutcome({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'other-bg',
+        remoteUrl: 'https://uploads.mangadex.org/covers/other-bg.jpg',
+        priority: 'background',
+        retryOnRateLimit: false,
+      });
+      const foregroundTarget = resolveCoverObjectUrlOutcome({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'target',
+        remoteUrl: 'https://uploads.mangadex.org/covers/target.jpg',
+        priority: 'foreground',
+        retryOnRateLimit: true,
+      });
+
+      releaseBlocker();
+      await blockerPromise;
+
+      // Foreground target runs ahead of queued background covers, hits 429, and parks to retry.
+      // Background target runs after the park or fails immediately without inheriting foreground's retry.
+      await vi.advanceTimersByTimeAsync(1_000);
+      const [fgOutcome, bgOutcome, otherBgOutcome] = await Promise.all([
+        foregroundTarget,
+        backgroundTarget,
+        queuedOtherBackground,
+      ]);
+
+      expect(fgOutcome.kind).toBe('resolved');
+      expect(otherBgOutcome.kind).toBe('resolved');
+      // Foreground target ran immediately after blocker (ahead of other-bg), never waiting behind background.
+      expect(order[0]).toBe('https://uploads.mangadex.org/covers/blocker.jpg');
+      expect(order[1]).toBe('https://uploads.mangadex.org/covers/target.jpg');
+      // Both target attempts completed; foreground resolved even after the initial 429.
+      expect(targetAttempts).toBeGreaterThanOrEqual(2);
+      // Background target either failed on 429 or succeeded on retry/cache, never blocking foreground.
+      expect(['resolved', 'failed']).toContain(bgOutcome.kind);
+    } finally {
+      resetByteFetchScheduler();
+      vi.useRealTimers();
+    }
+  });
+
+  it('Given an in-flight background retryOnRateLimit=false cover that receives 429, When a foreground retryOnRateLimit=true call arrives while it is in flight, Then the foreground call retries and resolves instead of inheriting the 429 failure', async () => {
+    vi.useFakeTimers();
+    resetByteFetchScheduler();
+    configureByteFetchScheduler({ maxConcurrentPerHost: 2, minSpacingMs: 0 });
+    try {
+      const { db } = await createSqlJsHarness();
+      let releaseFirst429!: () => void;
+      const first429Gate = new Promise<void>((resolve) => {
+        releaseFirst429 = resolve;
+      });
+      let markFirstStarted!: () => void;
+      const firstStarted = new Promise<void>((resolve) => {
+        markFirstStarted = resolve;
+      });
+      let attempts = 0;
+
+      const fetchBytes = vi.fn<
+        (
+          url: string,
+          options?: PlatformNetworkFetchOptions,
+        ) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
+      >(async () => {
+        attempts += 1;
+        if (attempts === 1) {
+          markFirstStarted();
+          await first429Gate;
+          return {
+            ok: false as const,
+            error: {
+              code: 'platform.gateway-refused',
+              message: 'Rate limited',
+              retryable: true,
+              details: { status: 429, retryAfterMs: 1_000 },
+            },
+          };
+        }
+        return ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
+      });
+      const base = createMockAdapter();
+      const adapter: PlatformAdapter = { ...base, network: { fetchBytes } };
+
+      const backgroundPromise = resolveCoverObjectUrlOutcome({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'same-cover',
+        remoteUrl: 'https://uploads.mangadex.org/covers/same.jpg',
+        priority: 'background',
+        retryOnRateLimit: false,
+      });
+      await firstStarted;
+
+      const foregroundPromise = resolveCoverObjectUrlOutcome({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'same-cover',
+        remoteUrl: 'https://uploads.mangadex.org/covers/same.jpg',
+        priority: 'foreground',
+        retryOnRateLimit: true,
+      });
+      // A weaker caller arriving while foreground is in flight coalesces onto foreground.
+      const coalescedBgPromise = resolveCoverObjectUrlOutcome({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'same-cover',
+        remoteUrl: 'https://uploads.mangadex.org/covers/same.jpg',
+        priority: 'background',
+        retryOnRateLimit: false,
+      });
+
+      releaseFirst429();
+      const bgOutcome = await backgroundPromise;
+      expect(bgOutcome).toMatchObject({
+        kind: 'failed',
+        failure: { rateLimited: true },
+      });
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      const [fgOutcome, coalescedOutcome] = await Promise.all([
+        foregroundPromise,
+        coalescedBgPromise,
+      ]);
+      expect(fgOutcome.kind).toBe('resolved');
+      expect(coalescedOutcome).toBe(fgOutcome);
+      expect(attempts).toBe(2);
+    } finally {
+      resetByteFetchScheduler();
+      vi.useRealTimers();
+    }
+  });
 });

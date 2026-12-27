@@ -22,6 +22,7 @@ import {
   clearCoverMemoryCache,
   COVER_MEMORY_CACHE_LIMIT,
   COVER_MEMORY_LOW_MEMORY_LIMIT,
+  evictCoverMemoryByPrefix,
 } from '../cover-memory-cache.js';
 import { CoverCacheProvider } from './CoverCacheProvider.js';
 import { useCoverObjectUrl } from './use-cover-object-url.js';
@@ -549,10 +550,10 @@ describe('useCoverObjectUrl', () => {
     await other.unmount();
   });
 
-  it('Given a page:// cover, When the source goes A, B, A, Then A resolves again instead of hitting memory', async () => {
+  it('Given a page:// cover, When the source goes A, B, A, Then A resolves again instead of hitting memory and never revokes page:// URLs', async () => {
     mocks.resolve.mockReset();
     mocks.resolve.mockResolvedValue({ objectUrl: 'page://store/key', fromCache: true });
-    const { adapter } = createAdapter();
+    const { adapter, revoked } = createAdapter();
 
     for (const remoteUrl of ['A', 'B', 'A']) {
       const view = mount(wrap(adapter, <Probe remoteUrl={remoteUrl} />));
@@ -561,7 +562,10 @@ describe('useCoverObjectUrl', () => {
       await view.unmount();
     }
 
+    evictCoverMemoryByPrefix(adapter, new Set(['prov\u0000manga\u0000']));
+    clearCoverMemoryCache(adapter);
     expect(mocks.resolve).toHaveBeenCalledTimes(3);
+    expect(revoked).toEqual([]);
   });
 
   it('Given a full cache of mounted covers, When one of two covers sharing a fetch unmounts first, Then the other keeps a live URL', async () => {
@@ -602,6 +606,93 @@ describe('useCoverObjectUrl', () => {
     expect(revoked).not.toContain('blob:shared');
     await second.unmount();
     await active.unmount();
+  });
+
+  it('Given a full cache, When consumer 1 of a coalesced blob unmounts and another cover settles in the same microtask turn before consumer 2 retains, Then consumer 2 still receives an unrevoked blob URL', async () => {
+    mocks.resolve.mockReset();
+    const sharedReleases: ((value: unknown) => void)[] = [];
+    let releaseOther!: (value: unknown) => void;
+    mocks.resolve.mockImplementation((input: unknown) => {
+      const { mangaId } = input as { mangaId: string };
+      if (mangaId === 'shared-race') {
+        return new Promise((resolve) => sharedReleases.push(resolve));
+      }
+      if (mangaId === 'other-race') {
+        return new Promise((resolve) => {
+          releaseOther = resolve;
+        });
+      }
+      return Promise.resolve({ objectUrl: `blob:${mangaId}`, fromCache: true });
+    });
+    const { adapter, revoked } = createAdapter();
+    const active = mount(
+      wrap(
+        adapter,
+        Array.from({ length: COVER_MEMORY_CACHE_LIMIT }, (_, index) => (
+          <Probe key={index} mangaId={`full-${index}`} />
+        )),
+      ),
+    );
+    await active.mountInitial();
+
+    const first = mount(wrap(adapter, <Probe mangaId="shared-race" />));
+    await first.mountInitial();
+    const other = mount(wrap(adapter, <Probe mangaId="other-race" />));
+    await other.mountInitial();
+    const second = mount(wrap(adapter, <Probe mangaId="shared-race" />));
+    await second.mountInitial();
+    await first.unmount();
+
+    // Settle consumer 1, then another cover (which triggers trimCoverMemory), then consumer 2
+    // all in the same microtask turn with the shared coalesced URL.
+    await act(async () => {
+      sharedReleases[0]?.({ objectUrl: 'blob:shared-race', fromCache: true });
+      releaseOther({ objectUrl: 'blob:other-race', fromCache: true });
+      sharedReleases[1]?.({ objectUrl: 'blob:shared-race', fromCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await flush();
+
+    expect(sources(second)).toEqual(['blob:shared-race']);
+    expect(revoked).not.toContain('blob:shared-race');
+
+    await second.unmount();
+    await other.unmount();
+    await active.unmount();
+  });
+
+  it('Given a coalesced blob detached by prefix eviction in the same microtask turn before consumer 2 retains, When the deferred release runs, Then consumer 2 keeps the unrevoked blob URL', async () => {
+    mocks.resolve.mockReset();
+    const sharedReleases: ((value: unknown) => void)[] = [];
+    mocks.resolve.mockImplementation((input: unknown) => {
+      const { mangaId } = input as { mangaId: string };
+      if (mangaId === 'evict-race') {
+        return new Promise((resolve) => sharedReleases.push(resolve));
+      }
+      return Promise.resolve({ objectUrl: `blob:${mangaId}`, fromCache: true });
+    });
+    const { adapter, revoked } = createAdapter();
+
+    const first = mount(wrap(adapter, <Probe mangaId="evict-race" />));
+    await first.mountInitial();
+    const second = mount(wrap(adapter, <Probe mangaId="evict-race" />));
+    await second.mountInitial();
+    await first.unmount();
+
+    await act(async () => {
+      sharedReleases[0]?.({ objectUrl: 'blob:evict-race', fromCache: true });
+      await Promise.resolve();
+      await Promise.resolve();
+      // Eviction detaches consumer 1's deferred entry before consumer 2 retains the same URL.
+      evictCoverMemoryByPrefix(adapter, new Set(['prov\u0000evict-race\u0000']));
+      sharedReleases[1]?.({ objectUrl: 'blob:evict-race', fromCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await flush();
+
+    expect(sources(second)).toEqual(['blob:evict-race']);
+    expect(revoked).not.toContain('blob:evict-race');
+    await second.unmount();
   });
 
   it('Given priority=background and retryOnRateLimit=false, When a 429 occurs, Then it forwards the options and does not schedule host recovery', async () => {

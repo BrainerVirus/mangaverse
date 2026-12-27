@@ -72,15 +72,21 @@ export interface CoverCacheUsageSummary {
  */
 const COVER_PARK_WAIT_MS = 15 * 60_000;
 
+interface InFlightCoverResolution {
+  readonly promise: Promise<CoverCacheLookupOutcome>;
+  readonly priority: ByteFetchPriority;
+  readonly retryOnRateLimit: boolean;
+}
+
 const inFlightResolutions = new WeakMap<
   AppDrizzleDb,
-  WeakMap<PlatformAdapter, Map<string, Promise<CoverCacheLookupOutcome>>>
+  WeakMap<PlatformAdapter, Map<string, Set<InFlightCoverResolution>>>
 >();
 
 function inFlightMapFor(
   db: AppDrizzleDb,
   adapter: PlatformAdapter,
-): Map<string, Promise<CoverCacheLookupOutcome>> {
+): Map<string, Set<InFlightCoverResolution>> {
   let byAdapter = inFlightResolutions.get(db);
   if (byAdapter === undefined) {
     byAdapter = new WeakMap();
@@ -92,6 +98,39 @@ function inFlightMapFor(
     byAdapter.set(adapter, map);
   }
   return map;
+}
+
+function isCompatibleInFlight(
+  existing: InFlightCoverResolution,
+  requestedPriority: ByteFetchPriority,
+  requestedRetryOnRateLimit: boolean,
+): boolean {
+  const prioritySatisfied =
+    existing.priority === 'foreground' || requestedPriority === 'background';
+  const retrySatisfied = existing.retryOnRateLimit || !requestedRetryOnRateLimit;
+  return prioritySatisfied && retrySatisfied;
+}
+
+function inFlightStrength(entry: InFlightCoverResolution): number {
+  return (entry.priority === 'foreground' ? 2 : 0) + (entry.retryOnRateLimit ? 1 : 0);
+}
+
+function selectCompatibleInFlight(
+  entries: ReadonlySet<InFlightCoverResolution>,
+  requestedPriority: ByteFetchPriority,
+  requestedRetryOnRateLimit: boolean,
+): InFlightCoverResolution | undefined {
+  let best: InFlightCoverResolution | undefined;
+  let bestStrength = -1;
+  for (const existing of entries) {
+    if (!isCompatibleInFlight(existing, requestedPriority, requestedRetryOnRateLimit)) continue;
+    const strength = inFlightStrength(existing);
+    if (strength > bestStrength) {
+      best = existing;
+      bestStrength = strength;
+    }
+  }
+  return best;
 }
 
 /**
@@ -460,12 +499,18 @@ export async function resolveCoverObjectUrlOutcome(
     String(input.providerId),
     String(input.mangaId),
   )}\u0000${input.userProvided === true ? '1' : '0'}\u0000${input.remoteUrl}`;
+  const priority: ByteFetchPriority = input.priority ?? 'foreground';
+  const retryOnRateLimit = input.retryOnRateLimit !== false;
   const inFlight = inFlightMapFor(input.db, input.adapter);
-  const existing = inFlight.get(fetchKey);
-  if (existing !== undefined) {
-    return existing;
+  let activeEntries = inFlight.get(fetchKey);
+  if (activeEntries !== undefined) {
+    const compatible = selectCompatibleInFlight(activeEntries, priority, retryOnRateLimit);
+    if (compatible !== undefined) {
+      return compatible.promise;
+    }
   }
 
+  let entry!: InFlightCoverResolution;
   const resolutionPromise = (async (): Promise<CoverCacheLookupOutcome> => {
     const cached = await getCachedCoverObjectUrlOutcome(input);
     if (cached.kind !== 'miss') {
@@ -490,8 +535,8 @@ export async function resolveCoverObjectUrlOutcome(
       input.remoteUrl,
       input.userProvided === true,
       referer,
-      input.priority ?? 'foreground',
-      input.retryOnRateLimit !== false,
+      priority,
+      retryOnRateLimit,
     );
     if (remote.kind === 'failed') {
       return remote;
@@ -499,12 +544,20 @@ export async function resolveCoverObjectUrlOutcome(
     const capabilities = await capabilitiesPromise;
     return storeCoverInCacheOutcome({ ...input, imageCapabilities: capabilities, ...remote });
   })().finally(() => {
-    if (inFlight.get(fetchKey) === resolutionPromise) {
+    const entries = inFlight.get(fetchKey);
+    if (entries === undefined) return;
+    entries.delete(entry);
+    if (entries.size === 0) {
       inFlight.delete(fetchKey);
     }
   });
 
-  inFlight.set(fetchKey, resolutionPromise);
+  entry = { promise: resolutionPromise, priority, retryOnRateLimit };
+  if (activeEntries === undefined) {
+    activeEntries = new Set();
+    inFlight.set(fetchKey, activeEntries);
+  }
+  activeEntries.add(entry);
   return resolutionPromise;
 }
 

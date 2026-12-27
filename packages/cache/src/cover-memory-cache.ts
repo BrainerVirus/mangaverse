@@ -121,18 +121,21 @@ export function releaseCoverMemoryEntry(
   entry: CoverMemoryEntry,
   deferTrim = false,
 ): void {
+  if (deferTrim) {
+    setTimeout(() => releaseCoverMemoryEntry(adapter, key, entry, false), 0);
+    return;
+  }
   entry.refs = Math.max(0, entry.refs - 1);
+  const state = coverMemoryByAdapter.get(adapter);
   if (entry.detached) {
-    if (entry.refs === 0) {
+    if (entry.refs === 0 && state?.entries.get(key)?.url !== entry.url) {
       void adapter.blobStorage.revokeObjectUrl(entry.url);
     }
     return;
   }
-  const state = coverMemoryByAdapter.get(adapter);
   if (state?.entries.get(key) !== entry) return;
   touchEntry(state.entries, key, entry);
-  if (deferTrim) setTimeout(() => trimCoverMemory(adapter, state), 0);
-  else trimCoverMemory(adapter, state);
+  trimCoverMemory(adapter, state);
 }
 
 /**

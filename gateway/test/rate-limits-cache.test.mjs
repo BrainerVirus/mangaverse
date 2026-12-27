@@ -20,7 +20,7 @@ import {
   quotaParkProvider,
   quotaReleaseHost,
 } from "../src/limits.ts";
-import { createMetadataCache } from "../src/metadata-cache.ts";
+import { coverCacheKey, createMetadataCache } from "../src/metadata-cache.ts";
 import { quotaConfigFromEnv } from "../src/quota-do.ts";
 
 const SEARCH = "https://api.mangadex.org/manga?limit=1";
@@ -1491,4 +1491,55 @@ test("cover edge cache never stores responses with Set-Cookie, private or no-sto
     0,
     "none of Set-Cookie, private, or no-store covers entered edge cache",
   );
+});
+
+test("coverCacheKey isolates entries by referer so differing or absent referers never share a cache hit", async () => {
+  const base = {
+    providerId: "mangagoku",
+    version: "1.0.0",
+    digest: "sha256:abc123",
+    operation: "cover",
+    url: "https://img-r1.2xstorage.com/thumb/1.webp",
+  };
+  const keyNoReferer = coverCacheKey(base);
+  const keyEmptyReferer = coverCacheKey({ ...base, referer: "" });
+  const keyRefererA = coverCacheKey({ ...base, referer: "https://shop-a.example/" });
+  const keyRefererB = coverCacheKey({ ...base, referer: "https://shop-b.example/" });
+
+  assert.equal(keyNoReferer, keyEmptyReferer);
+  assert.notEqual(keyNoReferer, keyRefererA);
+  assert.notEqual(keyNoReferer, keyRefererB);
+  assert.notEqual(keyRefererA, keyRefererB);
+
+  const cache = createMetadataCache({
+    ttlMs: 60_000,
+    now: () => 1_000,
+    cacheApi: null,
+  });
+  let fetches = 0;
+  const fetchWithTag = (tag) => async () => {
+    fetches += 1;
+    return {
+      status: 200,
+      headers: { "content-type": "image/webp" },
+      body: new TextEncoder().encode(tag),
+      cacheable: true,
+    };
+  };
+
+  const r0 = await cache.getOrFetch(keyNoReferer, fetchWithTag("no-ref"));
+  const rA = await cache.getOrFetch(keyRefererA, fetchWithTag("ref-a"));
+  const rB = await cache.getOrFetch(keyRefererB, fetchWithTag("ref-b"));
+
+  assert.equal(fetches, 3, "each referer policy misses independently");
+  assert.equal(new TextDecoder().decode(r0.body), "no-ref");
+  assert.equal(new TextDecoder().decode(rA.body), "ref-a");
+  assert.equal(new TextDecoder().decode(rB.body), "ref-b");
+
+  // Re-reading each key hits its own isolated entry without cross-policy bleed.
+  const hitA = await cache.getOrFetch(keyRefererA, () => {
+    throw new Error("should hit referer A entry");
+  });
+  assert.equal(new TextDecoder().decode(hitA.body), "ref-a");
+  assert.equal(fetches, 3);
 });
