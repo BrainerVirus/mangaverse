@@ -35,6 +35,25 @@ import {
 const SKIP_PATHS = new Set(['/', '/invite', '/design-system']);
 const BUNDLED_PROVIDER_ID = 'mangadex';
 
+function shouldOpenHomeSourcePrompt(input: {
+  readonly providers: readonly { readonly providerId: string }[];
+  readonly prefs: DiscoverHomeSourcePrefs | undefined;
+  readonly settingsLoading: boolean;
+  readonly seedStateLoading: boolean;
+  readonly seedState: { readonly seededIds: readonly string[] } | undefined;
+}): boolean {
+  if (input.providers.length < 2) return false;
+  if (input.prefs === undefined || input.prefs.promptSeen) return false;
+  if (input.settingsLoading || input.seedStateLoading || input.seedState === undefined) {
+    return false;
+  }
+  const seededIds = new Set(input.seedState.seededIds);
+  return input.providers.some(
+    (provider) =>
+      provider.providerId !== BUNDLED_PROVIDER_ID && !seededIds.has(provider.providerId),
+  );
+}
+
 /**
  * One-time guide asking which source Discover opens first as soon as two or more
  * Discover-capable sources exist (for example right after installing a second source).
@@ -141,19 +160,13 @@ function LocalizedHomeSourcePromptHost() {
   });
 
   if (!enabled) return null;
-  const seededIds = new Set(seedState?.seededIds ?? []);
-  const hasManualExtraProvider = providers.some(
-    (provider) =>
-      provider.providerId !== BUNDLED_PROVIDER_ID && !seededIds.has(provider.providerId),
-  );
-  const open =
-    providers.length >= 2 &&
-    prefs !== undefined &&
-    !prefs.promptSeen &&
-    !settingsQuery.isLoading &&
-    !seedStateQuery.isLoading &&
-    seedState !== undefined &&
-    hasManualExtraProvider;
+  const open = shouldOpenHomeSourcePrompt({
+    providers,
+    prefs,
+    settingsLoading: settingsQuery.isLoading,
+    seedStateLoading: seedStateQuery.isLoading,
+    seedState,
+  });
 
   const handleSkip = () => {
     if (!open || choose.isPending) return;
