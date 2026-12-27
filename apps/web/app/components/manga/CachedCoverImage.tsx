@@ -112,7 +112,7 @@ function CoverFormatFailure({
 
 type CoverRenderMode =
   | { readonly kind: 'initial'; readonly recoveredSrc?: string }
-  | { readonly kind: 'format-failure'; readonly failure: CoverCacheFailure }
+  | { readonly kind: 'format-failure'; readonly failure: NonNullable<CoverFailure> }
   | { readonly kind: 'placeholder' }
   | { readonly kind: 'image'; readonly src: string };
 
@@ -121,11 +121,14 @@ function resolveCoverRenderMode(input: {
   readonly failed: boolean;
   readonly recovered: boolean;
   readonly src: string | undefined;
-  readonly formatFailure: CoverCacheFailure | undefined;
+  readonly formatFailure: CoverFailure | undefined;
 }): CoverRenderMode {
   const showInitial = input.failed && input.formatFailure === undefined;
-  if (input.cacheReady && (showInitial || (input.recovered && input.src !== undefined))) {
-    return showInitial ? { kind: 'initial' } : { kind: 'initial', recoveredSrc: input.src };
+  if (input.cacheReady && showInitial) {
+    return { kind: 'initial' };
+  }
+  if (input.cacheReady && input.recovered && input.src !== undefined) {
+    return { kind: 'initial', recoveredSrc: input.src };
   }
   if (!input.cacheReady || input.failed || input.src === undefined) {
     return input.formatFailure !== undefined
