@@ -59,7 +59,7 @@ export function StreetDock({
           <div className={TITLE}>
             <h2 className={NAME}>{source.name}</h2>
             <div className={BADGES}>
-              <SourceBadges source={source} />
+              <SourceBadges source={source} single />
             </div>
           </div>
           <p className={FACTS}>
