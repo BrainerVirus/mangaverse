@@ -37,6 +37,8 @@ export interface ReaderBackPillProps extends Omit<
   variant?: 'pill' | 'round';
   /** Drop the floating glass shell when the pill already sits over a stage plate. */
   bare?: boolean | undefined;
+  /** Animate width and chrome morph transitions; set to `false` to snap at rest. Defaults to `true`. */
+  animate?: boolean | undefined;
   /** Caller-supplied copy; each key falls back to the English default. */
   labels?: Partial<ReaderBackPillLabels> | undefined;
 }
@@ -46,9 +48,11 @@ function useReaderBackPillMorph(
   expanded: boolean,
   contentKey: string,
   bare: boolean,
+  animate: boolean,
 ) {
   const motionRef = React.useRef<ReaderBackPillMotion | null>(null);
   const reducedMotion = useReducedMotion();
+  const snap = reducedMotion || !animate;
 
   useGsapContext(
     buttonRef,
@@ -70,14 +74,14 @@ function useReaderBackPillMorph(
           },
         });
       }
-      motionRef.current.to({ expanded, contentKey, bare }, { reducedMotion });
+      motionRef.current.to({ expanded, contentKey, bare }, { reducedMotion: snap });
       if (!created) return;
       return () => {
         motionRef.current?.dispose();
         motionRef.current = null;
       };
     },
-    [expanded, contentKey, bare, reducedMotion],
+    [expanded, contentKey, bare, snap],
     { revertOnUpdate: false },
   );
 }
@@ -119,7 +123,17 @@ function ReaderBackPillContent({
  */
 const ReaderBackPill = React.forwardRef<HTMLButtonElement, ReaderBackPillProps>(
   (
-    { label, meta, metaContent, metaKey, variant = 'pill', bare = false, labels, ...props },
+    {
+      label,
+      meta,
+      metaContent,
+      metaKey,
+      variant = 'pill',
+      bare = false,
+      animate = true,
+      labels,
+      ...props
+    },
     ref,
   ) => {
     const copy = withLabelDefaults(DEFAULT_READER_BACK_PILL_LABELS, labels);
@@ -129,7 +143,7 @@ const ReaderBackPill = React.forwardRef<HTMLButtonElement, ReaderBackPillProps>(
     React.useImperativeHandle(ref, () => buttonRef.current as HTMLButtonElement, []);
 
     const contentKey = round ? '' : `${label}|${metaKey ?? meta ?? ''}`;
-    useReaderBackPillMorph(buttonRef, !round, contentKey, bare);
+    useReaderBackPillMorph(buttonRef, !round, contentKey, bare, animate);
 
     return (
       <GlassSurface

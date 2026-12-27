@@ -185,7 +185,13 @@ export function ReaderStageHeader({
         {onClose === undefined ? (
           <span className="min-w-0 truncate text-white">{accessibleLabel}</span>
         ) : (
-          <ReaderBackPill label={label ?? ''} meta={meta} onClick={onClose} labels={copy} />
+          <ReaderBackPill
+            label={label ?? ''}
+            meta={meta}
+            animate={false}
+            onClick={onClose}
+            labels={copy}
+          />
         )}
       </div>
     </div>

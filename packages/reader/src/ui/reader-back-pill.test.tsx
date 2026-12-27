@@ -166,4 +166,47 @@ describe('ReaderBackPill', () => {
     expect(button).toHaveAttribute('data-variant', 'pill');
     expect(button.style.width).toBe('');
   });
+
+  it('Given animate={false}, When metadata hydrates or variant toggles, Then width snaps cleanly with no inline width tween or ghost', () => {
+    const { rerender } = render(
+      <ReaderBackPill label="Chapter 1" animate={false} onClick={() => {}} />,
+    );
+    const button = screen.getByRole('button', { description: 'Closes the reader' });
+    let width = 114;
+    vi.spyOn(button, 'getBoundingClientRect').mockImplementation(
+      () =>
+        ({
+          width,
+          height: 44,
+          top: 0,
+          left: 0,
+          right: width,
+          bottom: 44,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }) as DOMRect,
+    );
+
+    width = 155;
+    rerender(
+      <ReaderBackPill label="Kuro no Shoukanshi" meta="Ch. 1" animate={false} onClick={() => {}} />,
+    );
+    expect(button).toHaveTextContent('Kuro no ShoukanshiCh. 1');
+    expect(button.style.width).toBe('');
+    expect(button.querySelector('[data-back-pill-ghost]')).toBeNull();
+
+    rerender(
+      <ReaderBackPill
+        variant="round"
+        label="Kuro no Shoukanshi"
+        meta="Ch. 1"
+        animate={false}
+        onClick={() => {}}
+      />,
+    );
+    expect(button).toHaveAttribute('data-variant', 'round');
+    expect(button.style.width).toBe('');
+    expect(button.querySelector('[data-back-pill-ghost]')).toBeNull();
+  });
 });
