@@ -6,6 +6,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type * as AccountActions from '../../account/actions.js';
 import type { PendingSignIn } from '../actions.js';
 import { SignInGate } from './SignInGate.js';
 
@@ -55,7 +56,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../account/actions.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../account/actions.js')>();
+  const actual = await importOriginal<typeof AccountActions>();
   return {
     ...actual,
     loadAccountKeyOverview: mocks.loadAccountKeyOverview,
