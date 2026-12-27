@@ -1,6 +1,8 @@
 {
   "name": "mangaverse-gateway",
   "main": "src/worker.ts",
+  "routes": [{ "pattern": "gateway.mangaverse.moe", "custom_domain": true }],
+  "workers_dev": false,
   "preview_urls": false,
   "compatibility_date": "2026-12-01",
   // Request URLs carry searches and titles, so Cloudflare must not store them. By default it
