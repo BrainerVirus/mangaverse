@@ -31,6 +31,105 @@ import { createTransferSecret, formatTransferCode, readTransferCode } from './tr
  */
 const SEALED_READER = 1;
 
+/** How long a `supported: false` observation from `key_state` is reused to avoid redundant probes. */
+const KEY_STATE_UNSUPPORTED_TTL_MS = 30_000;
+
+const EMPTY_KEY_STATE: KeyState = {
+  key_no: null,
+  last_key_no: 0,
+  sealed: false,
+  slots: [],
+  waiting: [],
+};
+
+const UNSUPPORTED_KEY_OVERVIEW: SyncKeyOverview = {
+  supported: false,
+  hasServerKey: false,
+  serverKeyNo: null,
+  hasKey: false,
+  keyNeeded: false,
+  sealed: false,
+  hasReadableData: false,
+  canSetUpKey: false,
+  waitingCopies: [],
+};
+
+/** Per-database cache of observed pre-M6 (`supported: false`) endpoints, keyed by restUrl + account. */
+const unsupportedKeyStateCache = new WeakMap<AppDrizzleDb, Map<string, number>>();
+
+function keyStateCacheKey(restUrl: string, accountId: string): string {
+  return `${restUrl.replace(/\/+$/, '')}\0${accountId}`;
+}
+
+/** Clears cached `key_state` support observations for one account or the whole database. */
+export function clearCachedKeyState(db: AppDrizzleDb, accountId?: string): void {
+  if (accountId === undefined) {
+    unsupportedKeyStateCache.delete(db);
+    return;
+  }
+  const entries = unsupportedKeyStateCache.get(db);
+  if (entries === undefined) return;
+  const suffix = `\0${accountId}`;
+  for (const key of entries.keys()) {
+    if (key.endsWith(suffix)) entries.delete(key);
+  }
+}
+
+function recordUnsupportedKeyState(
+  db: AppDrizzleDb,
+  restUrl: string,
+  accountId: string,
+  now: number,
+): void {
+  let entries = unsupportedKeyStateCache.get(db);
+  if (entries === undefined) {
+    entries = new Map();
+    unsupportedKeyStateCache.set(db, entries);
+  }
+  entries.set(keyStateCacheKey(restUrl, accountId), now);
+}
+
+/**
+ * Returns a cached `supported: false` overview if `key_state` recently reported an unencrypted
+ * pre-M6 endpoint for this `(db, restUrl, accountId)`. Refuses if the account is known sealed.
+ */
+export function readCachedUnsupportedKeyOverview(
+  db: AppDrizzleDb,
+  restUrl: string,
+  accountId: string,
+  now: number,
+): SyncKeyOverview | undefined {
+  const entries = unsupportedKeyStateCache.get(db);
+  const key = keyStateCacheKey(restUrl, accountId);
+  const recordedAt = entries?.get(key);
+  if (recordedAt === undefined) return undefined;
+  if (now < recordedAt || now - recordedAt >= KEY_STATE_UNSUPPORTED_TTL_MS) {
+    entries?.delete(key);
+    return undefined;
+  }
+  const known = readSyncState(db, accountId);
+  if (known.sealed === true || (known.lastKeyNo ?? 0) > 0) {
+    entries?.delete(key);
+    return undefined;
+  }
+  return UNSUPPORTED_KEY_OVERVIEW;
+}
+
+function isKeyState(value: unknown): value is KeyState {
+  if (typeof value !== 'object' || value === null) return false;
+  const record = value as Record<string, unknown>;
+  const keyNo = record.key_no;
+  return (
+    (keyNo === null || (typeof keyNo === 'number' && Number.isInteger(keyNo) && keyNo > 0)) &&
+    typeof record.last_key_no === 'number' &&
+    Number.isInteger(record.last_key_no) &&
+    record.last_key_no >= 0 &&
+    typeof record.sealed === 'boolean' &&
+    Array.isArray(record.slots) &&
+    Array.isArray(record.waiting)
+  );
+}
+
 function isRefused(error: unknown, code: string): boolean {
   return error instanceof SyncRequestError && error.code === code;
 }
@@ -76,7 +175,7 @@ export async function openAccountStore(
   }
 
   const call = createSyncCaller(config);
-  const { supported, state } = await readKeyState(db, call, accountId, now);
+  const { supported, state } = await readKeyState(db, call, config.restUrl, accountId, now);
   if (!state.sealed && state.key_no === null && state.last_key_no === 0) {
     if (!supported || options.forDelete === true) {
       return { kind: 'open', transport: createSupabaseSyncTransport(config) };
@@ -169,20 +268,21 @@ export function noteKeyRefused(db: AppDrizzleDb, accountId: string, now: number)
 async function readKeyState(
   db: AppDrizzleDb,
   call: CallSync,
+  restUrl: string,
   accountId: string,
   now: number,
 ): Promise<{ readonly supported: boolean; readonly state: KeyState }> {
   const known = readSyncState(db, accountId);
   const fetched = await call('key_state', {}).then(
-    (state) => ({ supported: true, state }),
+    (raw): { readonly supported: boolean; readonly state: KeyState } =>
+      isKeyState(raw)
+        ? { supported: true, state: raw }
+        : { supported: false, state: EMPTY_KEY_STATE },
     (error: unknown) => {
       // A server without the encrypted store yet. The check below refuses it for an account
       // that already moved.
       if (!(error instanceof SyncRequestError && error.status === 404)) throw error;
-      return {
-        supported: false,
-        state: { key_no: null, last_key_no: 0, sealed: false, slots: [], waiting: [] } as KeyState,
-      };
+      return { supported: false, state: EMPTY_KEY_STATE };
     },
   );
   const { state } = fetched;
@@ -190,7 +290,10 @@ async function readKeyState(
     throw new Error('The account service answered with an old state.');
   }
   if (fetched.supported) {
+    clearCachedKeyState(db, accountId);
     writeSyncState(db, accountId, { sealed: state.sealed, lastKeyNo: state.last_key_no }, now);
+  } else {
+    recordUnsupportedKeyState(db, restUrl, accountId, now);
   }
   return fetched;
 }
@@ -252,8 +355,9 @@ export async function setUpAccountKey(
   accountId: string,
   now: number,
 ): Promise<SetUpKeyResult> {
+  clearCachedKeyState(db, accountId);
   const call = createSyncCaller(config);
-  const { state } = await readKeyState(db, call, accountId, now);
+  const { state } = await readKeyState(db, call, config.restUrl, accountId, now);
   const { code, secret } = createRecoveryCode();
   if (state.key_no !== null) {
     const held = await readHeldKey(db, accountId);
@@ -332,9 +436,16 @@ export async function openAccountKey(
   recoveryCode: string,
   now: number,
 ): Promise<OpenKeyResult> {
+  clearCachedKeyState(db, accountId);
   const typed = readRecoveryCode(recoveryCode);
   if (!typed.ok) return { kind: 'refused', reason: 'code' };
-  const { state } = await readKeyState(db, createSyncCaller(config), accountId, now);
+  const { state } = await readKeyState(
+    db,
+    createSyncCaller(config),
+    config.restUrl,
+    accountId,
+    now,
+  );
   const slot = state.slots.find(
     ({ kind, key_no }) => kind === 'recovery' && key_no === state.key_no,
   );
@@ -386,22 +497,10 @@ export async function readAccountKeyOverview(
 ): Promise<SyncKeyOverview> {
   const call = createSyncCaller(config);
   const [{ supported, state }, held] = await Promise.all([
-    readKeyState(db, call, accountId, now),
+    readKeyState(db, call, config.restUrl, accountId, now),
     readHeldKey(db, accountId),
   ]);
-  if (!supported) {
-    return {
-      supported: false,
-      hasServerKey: false,
-      serverKeyNo: null,
-      hasKey: false,
-      keyNeeded: false,
-      sealed: false,
-      hasReadableData: false,
-      canSetUpKey: false,
-      waitingCopies: [],
-    };
-  }
+  if (!supported) return UNSUPPORTED_KEY_OVERVIEW;
   const hasServerKey = state.key_no !== null;
   const hasKey = state.key_no !== null && held !== undefined && held.keyNo === state.key_no;
   const keyNeeded =
@@ -449,6 +548,7 @@ export async function createTransferCode(
   accountId: string,
   now: number,
 ): Promise<CreateTransferCodeResult> {
+  clearCachedKeyState(db, accountId);
   const [held, accountKey] = await Promise.all([
     readHeldKey(db, accountId),
     readAccountKey(db, accountId),
@@ -498,6 +598,7 @@ export async function revokeTransferCode(
   slotId: string,
   now: number,
 ): Promise<RevokeTransferCodeResult> {
+  clearCachedKeyState(db, accountId);
   const held = await readHeldKey(db, accountId);
   if (held === undefined) return { kind: 'key-needed' };
   const call = createSyncCaller(config);
@@ -524,6 +625,7 @@ export async function openAccountWithTransferCode(
   transferCode: string,
   now: number,
 ): Promise<OpenTransferKeyResult> {
+  clearCachedKeyState(db, accountId);
   const parsed = readTransferCode(transferCode);
   if (!parsed.ok) {
     return {
@@ -532,7 +634,7 @@ export async function openAccountWithTransferCode(
     };
   }
   const call = createSyncCaller(config);
-  const { state } = await readKeyState(db, call, accountId, now);
+  const { state } = await readKeyState(db, call, config.restUrl, accountId, now);
   const slot = state.slots.find(
     ({ kind, slot_id, key_no }) =>
       kind === 'transfer' && slot_id === parsed.slotId && key_no === state.key_no,
@@ -605,9 +707,10 @@ export async function startOverAccountKey(
   accountId: string,
   now: number,
 ): Promise<StartOverKeyResult> {
+  clearCachedKeyState(db, accountId);
   const call = createSyncCaller(config);
   const [{ state }, previousHeld, previousRaw] = await Promise.all([
-    readKeyState(db, call, accountId, now),
+    readKeyState(db, call, config.restUrl, accountId, now),
     readHeldKey(db, accountId),
     readAccountKey(db, accountId),
   ]);
@@ -654,6 +757,7 @@ export async function cancelStartOverAccountKey(
   accountId: string,
   now: number,
 ): Promise<CancelStartOverResult> {
+  clearCachedKeyState(db, accountId);
   const held = await readHeldKey(db, accountId);
   if (held === undefined) return { kind: 'refused' };
   const call = createSyncCaller(config);
@@ -691,9 +795,10 @@ export async function changeAccountKey(
   accountId: string,
   now: number,
 ): Promise<ChangeKeyResult> {
+  clearCachedKeyState(db, accountId);
   const call = createSyncCaller(config);
   const [{ state }, previousHeld, previousRaw] = await Promise.all([
-    readKeyState(db, call, accountId, now),
+    readKeyState(db, call, config.restUrl, accountId, now),
     readHeldKey(db, accountId),
     readAccountKey(db, accountId),
   ]);

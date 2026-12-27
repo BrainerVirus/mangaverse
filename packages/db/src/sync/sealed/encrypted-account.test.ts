@@ -1197,4 +1197,134 @@ describe('E4 protect, transfer, start over, cancel start over and change key', (
     expect(result.recoveryCode).toMatch(/^[0-9A-Z]{4}(?:-[0-9A-Z]{4}){6}$/);
     expect(result.syncError).toMatch(/unencrypted data/i);
   });
+
+  it('treats malformed 200 {} key_state as unsupported on unsealed accounts and refuses downgrade on sealed accounts', async () => {
+    // 1. Unsealed account receiving `200 {}` (e.g. catch-all proxy/mock): supported: false, normal sync succeeds.
+    const unsealedServer = new FakeSealedServer();
+    const empty200Fetch: typeof fetch = (input, init) => {
+      if (new URL(String(input)).pathname.endsWith('/rpc/key_state')) {
+        return Promise.resolve(Response.json({}));
+      }
+      return unsealedServer.fetch(input, init);
+    };
+    const unsealedPhone = await device(unsealedServer, PHONE);
+    const emptyConfig = { ...unsealedPhone.config, fetchImpl: empty200Fetch };
+    expect(await readSyncKeyOverview(unsealedPhone.db, emptyConfig, unsealedPhone.clock())).toEqual(
+      {
+        kind: 'ready',
+        overview: {
+          supported: false,
+          hasServerKey: false,
+          serverKeyNo: null,
+          hasKey: false,
+          keyNeeded: false,
+          sealed: false,
+          hasReadableData: false,
+          canSetUpKey: false,
+          waitingCopies: [],
+        },
+      },
+    );
+    expect(await runSyncPass(unsealedPhone.db, emptyConfig, unsealedPhone.clock())).toMatchObject({
+      kind: 'synced',
+    });
+
+    // 2. Already-sealed account receiving `200 {}`: anti-downgrade check MUST refuse!
+    const sealedServer = new FakeSealedServer();
+    const sealedPhone = await device(sealedServer, PHONE);
+    await setUp(sealedPhone);
+    const downgradeFetch: typeof fetch = (input, init) => {
+      if (new URL(String(input)).pathname.endsWith('/rpc/key_state')) {
+        return Promise.resolve(Response.json({}));
+      }
+      return sealedServer.fetch(input, init);
+    };
+    const downgradeResult = await readSyncKeyOverview(
+      sealedPhone.db,
+      { ...sealedPhone.config, fetchImpl: downgradeFetch },
+      sealedPhone.clock(),
+    );
+    expect(downgradeResult).toEqual({
+      kind: 'error',
+      message: 'The account service answered with an old state.',
+    });
+  });
+
+  it('caches unsupported key_state per db so readSyncKeyOverview makes 0 extra probes or token refreshes', async () => {
+    const server = new FakeSealedServer();
+    server.supportSealed = false;
+    let keyStateCalls = 0;
+    let refreshCalls = 0;
+    const trackingFetch: typeof fetch = (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/rpc/key_state')) keyStateCalls += 1;
+      if (url.pathname.endsWith('/auth/v1/token')) {
+        refreshCalls += 1;
+        return Promise.resolve(
+          Response.json({
+            access_token: 'access-refreshed',
+            refresh_token: 'refresh-rotated',
+            expires_in: 0,
+            user: { id: ACCOUNT, email: 'reader@example.test' },
+          }),
+        );
+      }
+      return server.fetch(input, init);
+    };
+
+    const phone = await device(server, PHONE);
+    const trackedConfig = { ...phone.config, fetchImpl: trackingFetch };
+    const startNow = phone.clock();
+
+    // First sync pass probes key_state -> 404 -> caches supported: false for this db.
+    expect(await runSyncPass(phone.db, trackedConfig, startNow)).toMatchObject({ kind: 'synced' });
+    expect(keyStateCalls).toBe(1);
+    expect(refreshCalls).toBe(0);
+
+    // Expire the access token locally (simulating expires_in: 0 on WebKit fallback host).
+    writeAuthSession(phone.db, {
+      accessToken: 'expired-access',
+      refreshToken: 'refresh',
+      expiresAt: startNow - 1000,
+      userId: ACCOUNT,
+      email: 'reader@example.test',
+      uploadLocalData: true,
+    });
+
+    // Immediate readSyncKeyOverview hits the per-db cache BEFORE freshAuthSession/withAuthRetry:
+    // 0 extra key_state probes and 0 token refreshes!
+    const cachedOverview = await readSyncKeyOverview(phone.db, trackedConfig, startNow + 50);
+    expect(cachedOverview).toEqual({
+      kind: 'ready',
+      overview: {
+        supported: false,
+        hasServerKey: false,
+        serverKeyNo: null,
+        hasKey: false,
+        keyNeeded: false,
+        sealed: false,
+        hasReadableData: false,
+        canSetUpKey: false,
+        waitingCopies: [],
+      },
+    });
+    expect(keyStateCalls).toBe(1);
+    expect(refreshCalls).toBe(0);
+
+    // A separate db instance sharing the same URL must NOT share this db's cache.
+    const otherDevice = await device(server, LAPTOP);
+    const otherOverview = await readSyncKeyOverview(
+      otherDevice.db,
+      { ...otherDevice.config, fetchImpl: trackingFetch },
+      startNow + 50,
+    );
+    expect(otherOverview).toMatchObject({ kind: 'ready', overview: { supported: false } });
+    expect(keyStateCalls).toBe(2);
+
+    // After the 30s TTL expires, readSyncKeyOverview re-probes (refreshing the expired token).
+    const afterTtl = await readSyncKeyOverview(phone.db, trackedConfig, startNow + 31_000);
+    expect(afterTtl).toMatchObject({ kind: 'ready', overview: { supported: false } });
+    expect(keyStateCalls).toBe(3);
+    expect(refreshCalls).toBe(1);
+  });
 });

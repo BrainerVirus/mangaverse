@@ -54,6 +54,7 @@ import { enqueueLocalSnapshot, summarizeLocalSyncData, type SyncLocalCounts } fr
 import {
   cancelStartOverAccountKey,
   changeAccountKey,
+  clearCachedKeyState,
   createTransferCode,
   isKeyRefusal,
   noteKeyRefused,
@@ -61,6 +62,7 @@ import {
   openAccountStore,
   openAccountWithTransferCode,
   readAccountKeyOverview,
+  readCachedUnsupportedKeyOverview,
   revokeTransferCode,
   setUpAccountKey,
   startOverAccountKey,
@@ -562,6 +564,7 @@ export async function completeSyncSignIn(
   // under its own record key stays and still lets it skip.
   if (pending.mode === 'second-account') clearLocalOnboardingRow(db);
   if (upload) enqueueLocalSnapshot(db, session, now);
+  clearCachedKeyState(db);
 
   return { kind: 'signed-in', sync: await runSyncPass(db, config, now) };
 }
@@ -814,6 +817,7 @@ export async function deleteSyncData(
   if (sealed) {
     writeSyncState(db, session.accountId, { cursorOf: '', keyNeeded: true, deviceNames: {} }, now);
   }
+  clearCachedKeyState(db, session.accountId);
   setSyncSession(db, { ...session, expectedGeneration: generation }, now);
   if (sealed) {
     const keyCleared = await forgetKey(db, session.accountId).then(
@@ -846,6 +850,7 @@ export async function signOutSync(db: AppDrizzleDb, scope?: { previewId: string 
 /** Signing out takes the key with it. A session that only ends keeps it (`expireSession`). */
 async function signOutHere(db: AppDrizzleDb): Promise<void> {
   const accountId = getSyncSession(db)?.accountId ?? readKnownAccount(db)?.accountId;
+  clearCachedKeyState(db);
   // Both start now: the session must not outlive the tap while the key is being deleted.
   const results = await Promise.allSettled([
     forgetSession(db),
@@ -1043,11 +1048,19 @@ async function withAccountKeyStep<T extends { readonly kind: string }>(
 }
 
 /** Reads the account's live encryption state and compares it to this device's held key. */
-export function readSyncKeyOverview(
+export async function readSyncKeyOverview(
   db: AppDrizzleDb,
   config: SyncServiceConfig | null,
   now = Date.now(),
 ): Promise<SyncKeyOverviewResult> {
+  const service = effectiveConfig(config);
+  const auth = readAuthSession(db);
+  const session = getSyncSession(db);
+  if (service !== null && auth !== undefined && session !== undefined) {
+    const restUrl = `${service.url.replace(/\/+$/, '')}/rest/v1`;
+    const cached = readCachedUnsupportedKeyOverview(db, restUrl, session.accountId, now);
+    if (cached !== undefined) return { kind: 'ready', overview: cached };
+  }
   return withAccountKeyStep(db, config, now, null, async (credentials, accountId) => ({
     kind: 'ready' as const,
     overview: await readAccountKeyOverview(db, credentials, accountId, now),
