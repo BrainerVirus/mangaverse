@@ -813,7 +813,7 @@ describe('MigrationPage result step', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo this migration' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Undo this migration?' });
-    expect(dialog).toHaveTextContent(/restores the previous default and active provider mappings/);
+    expect(dialog).toHaveTextContent(/restores the previous default and active shops/);
     expect(dialog).toHaveTextContent(/offline downloads stay in place/);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Keep migration' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();

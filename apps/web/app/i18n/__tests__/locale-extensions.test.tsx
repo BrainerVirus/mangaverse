@@ -139,7 +139,7 @@ describe('extensions package label seam catalogs', () => {
       'Esta tienda no está instalada en este dispositivo. Puede haberse eliminado o el enlace es incorrecto.',
     );
     expect(es.detail.uninstallBuiltInBody).toContain(
-      'no se volverá a instalar tras reiniciar o actualizar la aplicación',
+      'no volverá a instalarse tras un reinicio o actualización de la app',
     );
     expect(es.trustNotice.close).toBe('Cerrar');
     expect(es.install.close).toBe('Cerrar');
@@ -189,7 +189,7 @@ describe('extensions package label seam catalogs', () => {
     expect(es.keyTrust.heading).toBe('Verificación de la clave del editor');
     expect(es.keyTrust.status('first-use', true)).toBe('Primer uso (sin verificar)');
     expect(es.keyTrust.rotationFrom('old')).toBe('Rotación firmada desde la clave old.');
-    expect(es.trustNotice.unsignedHeldBody(true)).toContain('reinstálalo desde una fuente firmada');
+    expect(es.trustNotice.unsignedHeldBody(true)).toContain('reinstálala desde un origen firmado');
     expect(es.trustNotice.holdDialogTitle('Demo')).toBe('¿Poner Demo en espera?');
     expect(es.installPreview.signatureText('verified', 'key-1', undefined)).toBe(
       'Verificada (Ed25519, key-1)',
