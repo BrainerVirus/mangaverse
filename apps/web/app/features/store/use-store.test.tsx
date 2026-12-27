@@ -38,6 +38,10 @@ vi.mock('@app/extensions/core', async (importOriginal) => ({
   loadInstallLifecycles: async () => ok(new Map()),
   loadSourceStatuses: async () => ({}),
   compareInstalledWithCatalog: async () => [],
+}));
+
+vi.mock('@app/extensions/core/catalog', async (importOriginal) => ({
+  ...(await importOriginal<typeof ExtensionsCore>()),
   loadSourceCatalog: async () => ({
     catalog,
     expired: null,

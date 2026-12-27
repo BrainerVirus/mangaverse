@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   },
   loadSqlJs: vi.fn<() => Promise<unknown>>(),
   loadMigrations: vi.fn<() => Promise<unknown>>(),
+  loadLocalProcedures: vi.fn<() => Promise<unknown>>(),
   readSnapshotBytes: vi.fn<() => Promise<unknown>>(),
   mergingStore: {
     needsReload: vi.fn<() => boolean>(),
@@ -53,7 +54,7 @@ vi.mock('@app/db/browser', () => ({
   openPersistentDatabase: mocks.openPersistent,
   createDataHostClient: mocks.createClient,
   configureSyncService: mocks.configureSyncService,
-  loadLocalProcedures: async () => ({}),
+  loadLocalProcedures: mocks.loadLocalProcedures,
   cleanBrowserSnapshot: mocks.cleanBrowserSnapshot,
   DataHostError: mocks.DataHostError,
   DATA_HOST_ERROR: { importFailed: 'data-host.import_failed' },
@@ -184,6 +185,7 @@ beforeEach(() => {
   });
   mocks.loadSqlJs.mockReset().mockResolvedValue({ Database: class {} });
   mocks.loadMigrations.mockReset().mockResolvedValue({ journal: {}, files: [] });
+  mocks.loadLocalProcedures.mockReset().mockResolvedValue({});
   mocks.readSnapshotBytes.mockReset().mockResolvedValue(undefined);
   mocks.mergingStore.needsReload.mockReset().mockReturnValue(false);
   mocks.mergingStore.read.mockReset().mockResolvedValue(undefined);
@@ -709,6 +711,27 @@ describe('fallback sql.js session', () => {
 
     await expect(mod.getLocalDbSession()).rejects.toThrow('wasm missing');
     await expect(mod.getLocalDbSession()).resolves.toBeDefined();
+    expect(mocks.openPersistent).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts loading local procedures in parallel while sql.js is still loading', async () => {
+    const mod = await loadLocalDb();
+    let resolveSqlJs!: (value: unknown) => void;
+    mocks.loadSqlJs.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSqlJs = resolve;
+      }),
+    );
+    mocks.openPersistent.mockResolvedValue(makeSession());
+
+    const pending = mod.getLocalDbSession();
+    await vi.waitFor(() => {
+      expect(mocks.loadLocalProcedures).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.openPersistent).not.toHaveBeenCalled();
+
+    resolveSqlJs({ Database: class {} });
+    await expect(pending).resolves.toBeDefined();
     expect(mocks.openPersistent).toHaveBeenCalledTimes(1);
   });
 

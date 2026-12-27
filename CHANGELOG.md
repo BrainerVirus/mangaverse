@@ -19,6 +19,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Hardened the web entry-budget guard to fail closed on zero matched entry chunks and run on `build:vercel-static`, kept the recipe schema chunk off first-visit web loads, and started the Safari/sql.js fallback's `loadLocalProcedures` in parallel with SQLite startup (#910).
 - Aligned user-facing copy across all 10 locales (`en`, `es`, `de`, `fr`, `id`, `it`, `ja`, `ko`, `pt-BR`, `zh-Hans`) to use the **Shop / Shops** and **Store** metaphor consistently across navigation, Onboarding, Discover, Search, Library, Manga Detail, Migration, Settings, Store, shop details, empty states, and toasts, while keeping technical terms (`providerId`, `recipe`, `manifest`) in Developer mode, Diagnostics, and internals (#913).
 - The source store is now on for everyone on web and desktop, replacing the legacy Extensions screen in navigation, onboarding, and `/providers/add` links while keeping installed source settings pages reachable (#788).
 - Theme editor header actions now stack cleanly below the title and description on phones so the description keeps full readable width (#871).
@@ -56,6 +57,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Early theme picks before SQLite hydration now merge only changed fields into the stored settings row instead of overwriting saved theme or pet preferences with defaults or stale browser values, and newer synced or restored theme rows now apply live without a reload when no local save is pending (#835).
+- Restored the saved theme's brand colours and active logo pet in `theme-boot.js` before first paint so the prerendered landing page no longer flashes the default pet before hydration, and clarified `DESIGN.md §7.7` to scope simplified small-size marks to icon files (#800).
 - Wheeling to zoom again from an already-zoomed page and resizing the reader within 150ms now keeps the new wheel step instead of reverting to the previously committed zoom, and the desktop E2E specs (`live-collections`, `sync-settings`, `packed-app`) now reuse the shared SQLite busy-timeout helper (#832).
 - Accepting a web app update now also releases hanging requests made by the accepting page's own dedicated Web Workers (such as the data-host Worker's SQL files) without touching other tabs' Workers (#875).
 - Updates "Read next new" now breaks translation ties by language preference rather than event id; the library digest now honours per-source and per-title language choices before the app setting; changing content or app language now refreshes library digest and Quick Look caches; and the Settings theme row and sidebar label now redraw when the device switches between light and dark mode (#884).

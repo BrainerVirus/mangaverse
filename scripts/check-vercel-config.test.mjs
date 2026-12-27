@@ -98,7 +98,8 @@ const good = {
   },
   nodeEngine: "24.x",
   packageType: "module",
-  viteConfig: "staticShell ? { preset: 'node-server', output: {} } : {}",
+  viteConfig:
+    "staticShell ? { preset: 'node-server', output: {} } : {}; ...(desktopShell ? [] : [entryBudget()])",
   webScripts: {
     "build:vercel-static":
       "check --profile web-served && vite build && node build-vercel-output.mjs",
@@ -142,6 +143,14 @@ test("the build must compile workspace dependencies before the shell, with no Cl
   assert.match(
     pipelineDefects({ ...good, viteConfig: "nitro({ output: {} })" }).join("\n"),
     /pin the Nitro preset/,
+  );
+  assert.match(
+    pipelineDefects({
+      ...good,
+      viteConfig:
+        "staticShell ? { preset: 'node-server' } : {}; ...(staticShell ? [staticShellBuildExit()] : [entryBudget()])",
+    }).join("\n"),
+    /entryBudget on the static-shell web build/,
   );
   assert.match(
     pipelineDefects({

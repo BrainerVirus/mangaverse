@@ -66,13 +66,16 @@ export function getLocalDbSession(): Promise<PersistentDatabase> {
         const [
           SQL,
           migrations,
-          { openPersistentDatabase, configureSyncService, loadLocalProcedures },
+          { openPersistentDatabase, configureSyncService },
           { createIndexedDbPersistedBytesStore },
           { createMergingSnapshotStore },
         ] = await Promise.all([
           loadSqlJs(),
           loadBundledMigrations(),
-          import('@app/db/browser'),
+          import('@app/db/browser').then(async (db) => {
+            await db.loadLocalProcedures();
+            return db;
+          }),
           import('./persisted-bytes-idb.js'),
           import('./browser-data-host/fallback-snapshot-merge.js'),
         ]);
@@ -84,7 +87,6 @@ export function getLocalDbSession(): Promise<PersistentDatabase> {
           migrations,
         );
         configureSyncService(readSyncConfig());
-        await loadLocalProcedures();
         fallbackStore = store;
         return openPersistentDatabase({
           authStore: browserAuthStore(),

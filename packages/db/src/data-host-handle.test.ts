@@ -1,20 +1,26 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DATA_HOST_HANDLE, type AppDb, type DataHostHandle } from './data-host-handle.js';
 
 const evaluated = vi.fn<() => void>();
 const calls: string[] = [];
 
-vi.mock('./procedure-sources.js', () => {
-  evaluated();
-  return {
-    getAppSetting: async (_db: unknown, key: string) => {
-      calls.push(`get ${key}`);
-      return key;
-    },
-    upsertAppSetting: async (_db: unknown, key: string) => {
-      calls.push(`put ${key}`);
-    },
-  };
+function registerProcedureMock(): void {
+  vi.doMock('./procedure-sources.js', () => {
+    evaluated();
+    return {
+      getAppSetting: async (_db: unknown, key: string) => {
+        calls.push(`get ${key}`);
+        return key;
+      },
+      upsertAppSetting: async (_db: unknown, key: string) => {
+        calls.push(`put ${key}`);
+      },
+    };
+  });
+}
+
+beforeEach(() => {
+  registerProcedureMock();
 });
 
 afterEach(() => {
@@ -47,4 +53,17 @@ it('Given loaded repositories, When a procedure is called, Then it starts at onc
   await loadLocalProcedures();
   void route('getAppSetting')(localDb, 'now');
   expect(calls).toEqual(['get now']);
+});
+
+it('Given a failed repository load, When retried, Then the cleared slot loads and runs procedures', async () => {
+  const { loadLocalProcedures, route } = await import('./data-host-handle.js');
+  await expect(
+    loadLocalProcedures(() => Promise.reject(new Error('chunk load failed'))),
+  ).rejects.toThrow('chunk load failed');
+  expect(evaluated).not.toHaveBeenCalled();
+
+  await expect(loadLocalProcedures()).resolves.toBeDefined();
+  await expect(route('getAppSetting')(localDb, 'retried')).resolves.toBe('retried');
+  expect(evaluated).toHaveBeenCalledTimes(1);
+  expect(calls).toEqual(['get retried']);
 });

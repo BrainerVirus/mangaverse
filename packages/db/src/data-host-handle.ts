@@ -37,8 +37,10 @@ let loading: Promise<Sources> | undefined;
  * Await it before handing out a local database: every call then starts at once, and a missing
  * chunk (offline) fails the open instead of a later save. A failed load is retried.
  */
-export function loadLocalProcedures(): Promise<Sources> {
-  loading ??= import('./procedure-sources.js').then(
+export function loadLocalProcedures(
+  load: () => Promise<Sources> = () => import('./procedure-sources.js'),
+): Promise<Sources> {
+  loading ??= load().then(
     (loaded) => (sources = loaded),
     (error: unknown) => {
       loading = undefined;

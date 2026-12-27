@@ -286,6 +286,13 @@ export function pipelineDefects({
   // dist/static-shell/public; the static-shell build must pin a preset.
   if (!/staticShell\s*\?[^]*?preset:\s*'node-server'/.test(viteConfig ?? ""))
     defects.push("apps/web/vite.config.ts must pin the Nitro preset for the static-shell build");
+  if (
+    !/entryBudget\s*\(/.test(viteConfig ?? "") ||
+    /staticShell\s*\?\s*\[[^\]]*\]\s*:\s*\[[^\]]*entryBudget/.test(viteConfig ?? "")
+  )
+    defects.push(
+      "apps/web/vite.config.ts must run entryBudget on the static-shell web build (build:vercel-static)",
+    );
 
   const lines = stagingWorkflow.split("\n");
   const index = (needle) => lines.findIndex((line) => line.includes(needle));

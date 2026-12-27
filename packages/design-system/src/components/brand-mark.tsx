@@ -1,6 +1,5 @@
 import * as React from 'react';
-import type { ThemePetId } from '@app/shared';
-import { brandTile } from './brand-art.js';
+import { brandTile, type BrandPet } from './brand-art.js';
 import { cn } from '../lib/cn.js';
 
 const SIZES = { sm: 'size-6', md: 'size-8', lg: 'size-9' } as const;
@@ -13,8 +12,8 @@ const TOKENS = {
 } as const;
 
 export interface BrandMarkProps extends Omit<React.SVGAttributes<SVGSVGElement>, 'children'> {
-  /** Whose head peeks over the book; Sumi is the brand face. */
-  pet?: ThemePetId;
+  /** Whose head peeks over the book; Sumi is the brand face, `'auto'` follows `:root[data-pet]`. */
+  pet?: BrandPet;
   /** 24, 32 or 36px. */
   size?: keyof typeof SIZES;
 }

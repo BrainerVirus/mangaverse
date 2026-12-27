@@ -25,7 +25,7 @@ vi.mock('@app/db/browser/extensions', () => ({
 
 // The fake db has no settings table; lifecycle refusals have their own suite
 // (provider-refusals.test.ts) on a real sql.js database.
-vi.mock('@app/extensions/core', async (importOriginal) => {
+vi.mock('@app/extensions/core/install-lifecycle', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
