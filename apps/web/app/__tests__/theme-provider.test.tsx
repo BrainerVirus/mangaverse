@@ -609,7 +609,14 @@ describe('ThemeProvider stored settings', () => {
       dark: true,
       pet: 'kiko',
     };
-    mocks.fetchThemeSettings.mockImplementation(async () => ({ settings: stored }));
+    let resolveInitialFetch!: (value: { settings: ThemeSettings }) => void;
+    mocks.fetchThemeSettings
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveInitialFetch = resolve;
+        }),
+      )
+      .mockImplementation(async () => ({ settings: stored }));
     mocks.saveThemeSettings.mockImplementation(async (_db, next) => {
       stored = next;
       return { ok: true, value: undefined };
@@ -642,12 +649,15 @@ describe('ThemeProvider stored settings', () => {
           </ThemeProvider>
         </QueryClientProvider>,
       );
+    });
+    await act(async () => {
       container.querySelector<HTMLButtonElement>('[data-testid="pick-pet"]')?.click();
     });
 
     await vi.waitFor(() => {
       expect(mocks.saveThemeSettings).toHaveBeenCalledTimes(1);
     });
+    resolveInitialFetch({ settings: { themeId: 'neon-yatai', dark: true, pet: 'kiko' } });
     expect(stored).toEqual({
       themeId: 'neon-yatai',
       dark: true,
