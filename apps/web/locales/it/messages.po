@@ -239,6 +239,12 @@ msgstr "Creazione chiave di crittografia…"
 #. js-lingui-explicit-id
 #: app/features/account/components/AccountEncryptionSection.tsx
 #: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.migrateBody"
+msgstr "Nessun altro può leggere la tua libreria, la cronologia o le impostazioni dopo aver configurato la chiave di crittografia e salvato un codice di recupero. I tuoi dati sincronizzati esistenti verranno crittografati e spostati automaticamente."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
 msgid "account.protect.saveTitle"
 msgstr "Salva il tuo codice di recupero"
 
@@ -16302,6 +16308,11 @@ msgstr "Sincronizzazione"
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.unavailable"
 msgstr "La sincronizzazione necessita del database locale di questo dispositivo, che questa build non espone ancora. La lettura locale e la tua biblioteca non sono interessate."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.updateNeeded"
+msgstr "Questo account usa la crittografia end-to-end. Aggiorna MangaVerse per continuare a sincronizzare."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

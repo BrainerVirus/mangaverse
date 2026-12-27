@@ -25,7 +25,7 @@ export interface OnboardingAccountKeyGateProps {
 type KeyGateMode =
   | { readonly kind: 'pass' }
   | { readonly kind: 'open'; readonly waitingCopies: readonly SyncWaitingCopy[] }
-  | { readonly kind: 'setup' };
+  | { readonly kind: 'setup'; readonly hasReadableData: boolean };
 
 function decideKeyGateMode(input: {
   readonly active: boolean;
@@ -38,7 +38,7 @@ function decideKeyGateMode(input: {
   const overview = input.keyResult?.kind === 'ready' ? input.keyResult.overview : undefined;
   if (overview === undefined) {
     if (input.localKeyNeeded) return { kind: 'open', waitingCopies: [] };
-    if (input.localKeySetupNeeded) return { kind: 'setup' };
+    if (input.localKeySetupNeeded) return { kind: 'setup', hasReadableData: false };
     return { kind: 'pass' };
   }
   if (!overview.supported) return { kind: 'pass' };
@@ -46,7 +46,7 @@ function decideKeyGateMode(input: {
     return { kind: 'open', waitingCopies: overview.waitingCopies };
   }
   if (overview.canSetUpKey && !overview.hasServerKey) {
-    return { kind: 'setup' };
+    return { kind: 'setup', hasReadableData: overview.hasReadableData };
   }
   return { kind: 'pass' };
 }
@@ -108,6 +108,7 @@ export function OnboardingAccountKeyGate({ db, dbReady, children }: OnboardingAc
                   <LazyProtectAccountStep
                     db={db!}
                     config={syncConfig!}
+                    hasReadableData={mode.hasReadableData}
                     onComplete={refreshSync}
                     onKeyExists={refreshSync}
                   />

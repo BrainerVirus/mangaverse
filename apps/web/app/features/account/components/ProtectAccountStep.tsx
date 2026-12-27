@@ -12,6 +12,7 @@ import { RecoveryCodeGate } from './RecoveryCodeGate.js';
 export interface ProtectAccountStepProps {
   readonly db: LocalDataHandle;
   readonly config: SyncConfig;
+  readonly hasReadableData?: boolean;
   readonly onComplete: () => void;
   readonly onKeyExists?: () => void;
 }
@@ -32,6 +33,7 @@ export function ProtectAccountStep(props: ProtectAccountStepProps) {
 function LocalizedProtectAccountStep({
   db,
   config,
+  hasReadableData = false,
   onComplete,
   onKeyExists,
 }: ProtectAccountStepProps) {
@@ -81,10 +83,15 @@ function LocalizedProtectAccountStep({
           {t({ id: 'account.protect.title', message: `Protect your account` })}
         </h2>
         <p className="type-body text-muted-foreground">
-          {t({
-            id: 'account.protect.body',
-            message: `Nobody else can read your library, history, or settings. Create your encryption key and save a recovery code so you can open your data on other devices.`,
-          })}
+          {hasReadableData
+            ? t({
+                id: 'account.protect.migrateBody',
+                message: `Nobody else can read your library, history, or settings once you set up your encryption key and save a recovery code. Your existing synced data will be encrypted and moved automatically.`,
+              })
+            : t({
+                id: 'account.protect.body',
+                message: `Nobody else can read your library, history, or settings. Create your encryption key and save a recovery code so you can open your data on other devices.`,
+              })}
         </p>
       </header>
 

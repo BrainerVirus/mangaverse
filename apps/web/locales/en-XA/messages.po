@@ -239,6 +239,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/account/components/AccountEncryptionSection.tsx
 #: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.migrateBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
 msgid "account.protect.saveTitle"
 msgstr ""
 
@@ -16301,6 +16307,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.unavailable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.updateNeeded"
 msgstr ""
 
 #. js-lingui-explicit-id

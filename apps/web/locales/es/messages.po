@@ -239,6 +239,12 @@ msgstr "Creando llave de cifrado…"
 #. js-lingui-explicit-id
 #: app/features/account/components/AccountEncryptionSection.tsx
 #: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.migrateBody"
+msgstr "Nadie más puede leer tu biblioteca, tu historial ni tus ajustes una vez que configures tu llave de cifrado y guardes un código de recuperación. Tus datos sincronizados existentes se cifrarán y moverán automáticamente."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
 msgid "account.protect.saveTitle"
 msgstr "Guarda tu código de recuperación"
 
@@ -16302,6 +16308,11 @@ msgstr "Sincronización"
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.unavailable"
 msgstr "La sincronización requiere acceso a la base de datos local, que esta versión aún no ofrece. Puedes seguir leyendo y usando tu biblioteca en este dispositivo."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.updateNeeded"
+msgstr "Esta cuenta usa cifrado de extremo a extremo. Actualiza MangaVerse para seguir sincronizando."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

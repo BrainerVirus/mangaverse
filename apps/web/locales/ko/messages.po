@@ -239,6 +239,12 @@ msgstr "암호화 키 생성 중…"
 #. js-lingui-explicit-id
 #: app/features/account/components/AccountEncryptionSection.tsx
 #: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.migrateBody"
+msgstr "암호화 키를 설정하고 복구 코드를 저장하면 다른 누구도 회원님의 라이브러리, 기록 또는 설정을 읽을 수 없습니다. 기존에 동기화된 데이터는 자동으로 암호화되어 이동됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
 msgid "account.protect.saveTitle"
 msgstr "복구 코드 저장"
 
@@ -16302,6 +16308,11 @@ msgstr "동기화"
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.unavailable"
 msgstr "동기화에는 이 기기의 로컬 데이터베이스가 필요하지만 이 빌드에서는 아직 제공하지 않습니다. 로컬 읽기와 라이브러리는 영향을 받지 않습니다."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.updateNeeded"
+msgstr "이 계정은 종단 간 암호화를 사용합니다. 계속 동기화하려면 MangaVerse를 업데이트하세요."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

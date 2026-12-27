@@ -495,6 +495,23 @@ describe('SyncSettingsSection signed-in panel', () => {
     expect(alert).toHaveTextContent(/local reading and saving still work/i);
     expect(screen.getByRole('button', { name: 'Delete my sync data…' })).toBeEnabled();
   });
+
+  it('shows a localized update-needed message when sync fails with update-needed (SG006)', async () => {
+    mocks.overview = signedInOverview();
+    mocks.runSyncNow.mockResolvedValue({
+      kind: 'failed',
+      code: 'update-needed',
+      message: 'raw fallback message',
+    });
+    renderSection();
+    const syncButton = await screen.findByRole('button', { name: 'Sync now' });
+
+    fireEvent.click(syncButton);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/end-to-end encryption/i);
+    expect(alert).toHaveTextContent(/Update MangaVerse/i);
+  });
 });
 
 describe('SyncSettingsSection delete and remove dialogs', () => {

@@ -239,6 +239,12 @@ msgstr "Creating encryption key…"
 #. js-lingui-explicit-id
 #: app/features/account/components/AccountEncryptionSection.tsx
 #: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.migrateBody"
+msgstr "Nobody else can read your library, history, or settings once you set up your encryption key and save a recovery code. Your existing synced data will be encrypted and moved automatically."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
 msgid "account.protect.saveTitle"
 msgstr "Save your recovery code"
 
@@ -16302,6 +16308,11 @@ msgstr "Sync"
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.unavailable"
 msgstr "Sync needs this device’s local database, which this build does not expose yet. Local reading and your library are unaffected."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.updateNeeded"
+msgstr "This account uses end-to-end encryption. Update MangaVerse to continue syncing."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

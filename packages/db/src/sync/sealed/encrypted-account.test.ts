@@ -40,7 +40,7 @@ import {
   signOutSync,
   startOverSyncKey,
 } from '../operations.js';
-import { openAccountKey, openAccountStore } from './encrypted-account.js';
+import { openAccountKey, openAccountStore, setUpAccountKey } from './encrypted-account.js';
 import { readAccountKey, readHeldKey, textKeyStore } from './key-store.js';
 import { createTransferSecret, formatTransferCode, readTransferCode } from './transfer-code.js';
 
@@ -265,15 +265,41 @@ describe('an encrypted account', () => {
     expect(laptop.secrets.size).toBe(0);
   });
 
-  it('refuses to fall back to the readable store when the server answers SG007 for a keyed account', async () => {
+  it('refuses to fall back to the readable store when SG007 retries are exhausted for a keyed account', async () => {
     const server = new FakeSealedServer();
     server.readableRows = 3;
     const phone = await device(server, PHONE);
-    await setUp(phone);
+    let late = 0;
+    const relentlessFetch: typeof fetch = (input, init) => {
+      if (new URL(String(input)).pathname.endsWith('/finish_sealing')) {
+        late += 1;
+        server.seedReadableRecord({
+          collection: 'categories',
+          record_key: `late-${late}`,
+          hlc: encodeHlc(server.nowMs - 1000 + late, 0),
+          device_id: PHONE,
+          deleted: false,
+          payload: { id: `late-${late}`, name: `Late ${late}`, sortOrder: late },
+        });
+      }
+      return server.fetch(input, init);
+    };
+    await setUpAccountKey(
+      phone.db,
+      {
+        restUrl: 'http://sync.test/rest/v1',
+        anonKey: 'anon',
+        accessToken: 'a',
+        fetchImpl: server.fetch,
+      },
+      ACCOUNT,
+      phone.clock(),
+    );
     addCategory(phone, 'secret');
-    expect(await phone.sync()).toMatchObject({ kind: 'failed' });
+    expect(
+      await runSyncPass(phone.db, { ...phone.config, fetchImpl: relentlessFetch }, phone.clock()),
+    ).toMatchObject({ kind: 'failed' });
     expect(server.sent('push')).toBe(0);
-    expect(server.sent('pull')).toBe(0);
     expect(readSyncOverview(phone.db, true).encrypted).toBe(false);
   });
 
@@ -281,7 +307,17 @@ describe('an encrypted account', () => {
     const server = new FakeSealedServer();
     server.readableRows = 3;
     const phone = await device(server, PHONE);
-    await setUp(phone);
+    await setUpAccountKey(
+      phone.db,
+      {
+        restUrl: 'http://sync.test/rest/v1',
+        anonKey: 'anon',
+        accessToken: 'a',
+        fetchImpl: server.fetch,
+      },
+      ACCOUNT,
+      phone.clock(),
+    );
 
     const laptop = await device(server, LAPTOP);
     addCategory(laptop, 'laptop-secret');
@@ -294,7 +330,17 @@ describe('an encrypted account', () => {
     const server = new FakeSealedServer();
     server.readableRows = 3;
     const phone = await device(server, PHONE);
-    await setUp(phone);
+    await setUpAccountKey(
+      phone.db,
+      {
+        restUrl: 'http://sync.test/rest/v1',
+        anonKey: 'anon',
+        accessToken: 'a',
+        fetchImpl: server.fetch,
+      },
+      ACCOUNT,
+      phone.clock(),
+    );
     expect(await deleteSyncData(phone.db, phone.config, phone.clock())).toMatchObject({
       kind: 'deleted',
       generation: 1,
@@ -1088,8 +1134,8 @@ describe('E4 protect, transfer, start over, cancel start over and change key', (
     expect(await phone.sync()).toMatchObject({ kind: 'synced' });
   });
 
-  it('prevents SG007 lockout on pre-E5 readable accounts and avoids plaintext push before key setup on brand-new accounts', async () => {
-    // 1. Existing pre-E5 account with readable rows on M6 server:
+  it('allows protecting existing readable accounts with E5 migration and avoids plaintext push before key setup on brand-new accounts', async () => {
+    // 1. Existing readable account on M6 server: canSetUpKey is true and setting up migrates cleanly.
     const legacyServer = new FakeSealedServer();
     legacyServer.readableRows = 3;
     const legacyDevice = await device(legacyServer, PHONE);
@@ -1108,12 +1154,18 @@ describe('E4 protect, transfer, start over, cancel start over and change key', (
         keyNeeded: false,
         sealed: false,
         hasReadableData: true,
-        canSetUpKey: false,
+        canSetUpKey: true,
         waitingCopies: [],
       },
     });
-    // Keeps syncing via readable store instead of locking up on SG007.
+    // Keeps syncing via readable store until the user creates their key, then migrates cleanly.
     expect(await legacyDevice.sync()).toMatchObject({ kind: 'synced' });
+    const migrated = await setUpSyncKey(legacyDevice.db, legacyDevice.config, legacyDevice.clock());
+    expect(migrated.kind).toBe('ready');
+    if (migrated.kind !== 'ready') throw new Error(migrated.kind);
+    expect(migrated.syncError).toBeUndefined();
+    expect(legacyServer.sealed).toBe(true);
+    expect(legacyServer.readableRows).toBe(0);
 
     // 2. Brand-new account with local library choosing Upload library at sign-in:
     const freshServer = new FakeSealedServer();
@@ -1200,12 +1252,15 @@ describe('E4 protect, transfer, start over, cancel start over and change key', (
   it('surfaces follow-up sync errors alongside the recovery code in setUpSyncKey', async () => {
     const server = new FakeSealedServer();
     server.readableRows = 2;
+    server.accountByteLimit = 256;
     const phone = await device(server, PHONE);
     const result = await setUpSyncKey(phone.db, phone.config, phone.clock());
     expect(result.kind).toBe('ready');
     if (result.kind !== 'ready') throw new Error(result.kind);
     expect(result.recoveryCode).toMatch(/^[0-9A-Z]{4}(?:-[0-9A-Z]{4}){6}$/);
-    expect(result.syncError).toMatch(/unencrypted data/i);
+    expect(result.syncError).toMatch(/cloud storage is full/i);
+    expect(server.sealed).toBe(false);
+    expect(server.readableRows).toBe(2);
   });
 
   it('treats malformed 200 {} key_state as unsupported on unsealed accounts and refuses downgrade on sealed accounts', async () => {

@@ -239,6 +239,12 @@ msgstr "正在创建加密密钥…"
 #. js-lingui-explicit-id
 #: app/features/account/components/AccountEncryptionSection.tsx
 #: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.migrateBody"
+msgstr "设置加密密钥并保存恢复代码后，其他任何人都无法读取你的书架、阅读记录或设置。现有的同步数据将自动加密并迁移。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
 msgid "account.protect.saveTitle"
 msgstr "保存你的恢复代码"
 
@@ -16302,6 +16308,11 @@ msgstr "同步"
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.unavailable"
 msgstr "同步需要此设备的本地数据库，而此版本尚未公开它。本地阅读和书库不受影响。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.updateNeeded"
+msgstr "此账号使用端到端加密。请更新 MangaVerse 以继续同步。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

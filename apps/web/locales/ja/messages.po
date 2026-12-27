@@ -239,6 +239,12 @@ msgstr "暗号化キーを作成中…"
 #. js-lingui-explicit-id
 #: app/features/account/components/AccountEncryptionSection.tsx
 #: app/features/account/components/ProtectAccountStep.tsx
+msgid "account.protect.migrateBody"
+msgstr "暗号化キーを設定してリカバリーコードを保存すると、ライブラリ、履歴、設定は他の誰も読むことができなくなります。既存の同期データは自動的に暗号化されて移行されます。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/AccountEncryptionSection.tsx
+#: app/features/account/components/ProtectAccountStep.tsx
 msgid "account.protect.saveTitle"
 msgstr "リカバリーコードを保存"
 
@@ -16302,6 +16308,11 @@ msgstr "同期"
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.unavailable"
 msgstr "同期にはこのデバイスのローカルデータベースが必要ですが、このビルドではまだ公開されていません。ローカルの閲覧とライブラリには影響しません。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.updateNeeded"
+msgstr "このアカウントではエンドツーエンド暗号化が使用されています。同期を続けるにはMangaVerseを更新してください。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

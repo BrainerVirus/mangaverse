@@ -284,10 +284,10 @@ describe.skipIf(!enabled)('the encrypted store on the local stack', () => {
     });
   });
 
-  it('refuses SG007 downgrade and still deletes a keyed, not-yet-moved account on the real stack', async () => {
+  it('migrates readable rows to sealed on the real stack and still deletes a keyed, not-yet-moved account', async () => {
     const person = await signedIn();
     const { accountId, rpc, config } = person;
-    // Seed one readable row before creating the key, so finish_sealing(0) returns SG007.
+    // Seed one readable row before creating the key.
     await rpc('push', {
       p_records: [
         {
@@ -320,9 +320,15 @@ describe.skipIf(!enabled)('the encrypted store on the local stack', () => {
     const made = await setUpAccountKey(db, config, accountId, Date.now());
     if (made.kind !== 'ready') throw new Error(made.kind);
 
-    await expect(openAccountStore(db, config, accountId, Date.now())).rejects.toThrow(
-      /must be moved/,
-    );
+    // E5 migrates the seeded readable row, verifies it, and calls finish_sealing.
+    const opened = await openAccountStore(db, config, accountId, Date.now());
+    if (opened.kind !== 'open') throw new Error(opened.kind);
+    await createSyncEngine({ db, transport: opened.transport, session }).syncNow();
+    expect((await listLibraryCategories(db)).map(({ name }) => name)).toEqual(['Legacy']);
+    await expect(rpc('pull', { p_cursor: 0, p_limit: 10 })).rejects.toMatchObject({
+      code: 'SG006',
+    });
+
     const forDelete = await openAccountStore(db, config, accountId, Date.now(), {
       forDelete: true,
     });
