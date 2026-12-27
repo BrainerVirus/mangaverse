@@ -9,6 +9,7 @@ import {
   DoorSign,
   LanguageSign,
   Parcel,
+  PlatformSign,
   Plaque,
   Scaffolding,
   SHOP_VIEW_BOX,
@@ -60,6 +61,9 @@ export function ShopDrawing({ source }: { readonly source: StoreSource }) {
       {copy.plaque === null ? null : <Plaque title={copy.plaque} />}
       {look.curtain ? <AdultBadge shuttered={look.shuttered} /> : null}
       {copy.sign === null || look.shuttered ? null : <DoorSign title={copy.sign} />}
+      {copy.platform === null || look.parcel !== null ? null : (
+        <PlatformSign title={copy.platform} />
+      )}
       {look.parcel === null ? null : <Parcel {...look.parcel} />}
     </svg>
   );

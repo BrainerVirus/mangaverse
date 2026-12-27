@@ -19,11 +19,30 @@ const heldByDefault = lifecycle('kumo', { trustClass: 'unsigned', heldByDefault:
 describe('buildStoreSources', () => {
   it('always has MangaDex, even without a catalogue and with adult content off', () => {
     expect(build({ listings: null })).toMatchObject([
-      { id: 'mangadex', origin: 'bundled', kind: 'manga', state: { kind: 'available' } },
+      {
+        id: 'mangadex',
+        origin: 'bundled',
+        kind: 'manga',
+        platforms: ['desktop', 'web'],
+        state: { kind: 'available' },
+      },
     ]);
     expect(buildOne('mangadex', { installed: [install('mangadex')] })?.state.kind).toBe(
       'installed',
     );
+  });
+
+  it('derives resolved platforms for dual-platform, desktop-only, and local sources', () => {
+    expect(buildOne('kumo', { listings: [listing('kumo')] })?.platforms).toEqual([
+      'desktop',
+      'web',
+    ]);
+    expect(
+      buildOne('volga', { listings: [listing('volga', { webReleases: [] })] })?.platforms,
+    ).toEqual(['desktop']);
+    expect(
+      buildOne('mine', { installed: [install('mine', { publisher: null })] })?.platforms,
+    ).toBeNull();
   });
 
   it('describes a listed source in the reader language', () => {

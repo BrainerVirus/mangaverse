@@ -10,6 +10,14 @@ export function shopSource(overrides: Partial<StoreSource> = {}): StoreSource {
     overrides.verified ??
     (origin === 'catalog' &&
       !(state.kind === 'stopped' && (state.reason === 'revoked' || state.reason === 'held')));
+  const platforms =
+    overrides.platforms !== undefined
+      ? overrides.platforms
+      : state.kind === 'desktop-only'
+        ? (['desktop'] as const)
+        : origin === 'local' || origin === 'external'
+          ? null
+          : (['desktop', 'web'] as const);
   return {
     id: 'tinta',
     name: 'Librería Tinta',
@@ -28,6 +36,7 @@ export function shopSource(overrides: Partial<StoreSource> = {}): StoreSource {
     description: null,
     releaseNotes: null,
     palette: { sky: '#c8261b', glow: '#ffb648', light: '#fff3d6', mid: '#7c1414', ink: '#1c0605' },
+    platforms,
     ...overrides,
   };
 }

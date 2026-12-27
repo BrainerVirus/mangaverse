@@ -104,14 +104,19 @@ export interface CacheKeyInput {
   readonly digest: string;
   readonly operation: string;
   readonly url: string;
+  readonly referer?: string;
 }
 
 function buildCacheKey(namespace: 'metadata' | 'cover', input: CacheKeyInput): string {
   const encoded = (value: string): string => encodeURIComponent(value);
+  const refererSuffix =
+    input.referer !== undefined && input.referer.length > 0
+      ? `&referer=${encoded(input.referer)}`
+      : '';
   return (
     `https://gateway-cache.internal/${namespace}/${encoded(input.providerId)}/` +
     `${encoded(input.version)}/${encoded(input.digest)}/${encoded(input.operation)}` +
-    `?url=${encoded(input.url)}`
+    `?url=${encoded(input.url)}${refererSuffix}`
   );
 }
 

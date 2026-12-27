@@ -131,12 +131,23 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  const store = globalThis as Record<symbol, (() => void) | undefined>;
+  store[Symbol.for('mangaverse.swUpdateLifecycleCleanup')]?.();
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    value: 'visible',
+  });
+  Object.defineProperty(window.navigator, 'onLine', {
+    configurable: true,
+    value: true,
+  });
   Object.defineProperty(window, 'location', {
     configurable: true,
     value: realLocation,
   });
   delete (window as { mangaversePlatform?: unknown }).mangaversePlatform;
   (import.meta.env as { DEV?: boolean }).DEV = true;
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.resetModules();
 });
@@ -528,5 +539,175 @@ describe('dismissUpdate', () => {
     swModule.dismissUpdate();
 
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+function setVisibility(value: 'visible' | 'hidden'): void {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    value,
+  });
+  document.dispatchEvent(new Event('visibilitychange'));
+}
+
+function setOnline(value: boolean): void {
+  Object.defineProperty(window.navigator, 'onLine', {
+    configurable: true,
+    value,
+  });
+}
+
+describe('live PWA update checks on resume, reconnect and interval', () => {
+  it('Given an active registration, When the PWA resumes after 60s, Then reg.update runs and throttles bursts', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-02-15T12:00:00Z'));
+
+    const swModule = await loadServiceWorker();
+    const reg = new FakeRegistration();
+    reg.active = new FakeWorker('https://localhost/sw.js');
+    const fakeContainer = new FakeContainer();
+    fakeContainer.controller = reg.active;
+    fakeContainer.existing = reg;
+    installContainer(fakeContainer);
+
+    swModule.registerServiceWorker();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reg.update).toHaveBeenCalledTimes(1);
+
+    // Going hidden never checks.
+    setVisibility('hidden');
+    expect(reg.update).toHaveBeenCalledTimes(1);
+
+    // Resuming inside the 60s throttle window is ignored.
+    await vi.advanceTimersByTimeAsync(30_000);
+    setVisibility('visible');
+    expect(reg.update).toHaveBeenCalledTimes(1);
+
+    // Once 60s have elapsed, resuming checks again.
+    await vi.advanceTimersByTimeAsync(30_000);
+    setVisibility('visible');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reg.update).toHaveBeenCalledTimes(2);
+
+    // Immediate repeated visibility events stay throttled.
+    setVisibility('hidden');
+    setVisibility('visible');
+    expect(reg.update).toHaveBeenCalledTimes(2);
+  });
+
+  it('Given the device resumes while offline and later reconnects, When online fires, Then reg.update runs immediately', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-02-15T12:00:00Z'));
+
+    const swModule = await loadServiceWorker();
+    const reg = new FakeRegistration();
+    reg.active = new FakeWorker('https://localhost/sw.js');
+    const fakeContainer = new FakeContainer();
+    fakeContainer.controller = reg.active;
+    fakeContainer.existing = reg;
+    installContainer(fakeContainer);
+
+    swModule.registerServiceWorker();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reg.update).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(65_000);
+    setOnline(false);
+    setVisibility('visible');
+    // Offline resume skips without consuming the 60s throttle.
+    expect(reg.update).toHaveBeenCalledTimes(1);
+
+    setOnline(true);
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reg.update).toHaveBeenCalledTimes(2);
+  });
+
+  it('Given the PWA launches while offline, When it reconnects within 60s, Then reg.update runs immediately without being throttled', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-02-15T12:00:00Z'));
+    setOnline(false);
+
+    const swModule = await loadServiceWorker();
+    const reg = new FakeRegistration();
+    reg.active = new FakeWorker('https://localhost/sw.js');
+    const fakeContainer = new FakeContainer();
+    fakeContainer.controller = reg.active;
+    fakeContainer.existing = reg;
+    installContainer(fakeContainer);
+
+    swModule.registerServiceWorker();
+    await vi.advanceTimersByTimeAsync(0);
+    // Offline startup must not call reg.update or consume the 60s throttle window.
+    expect(reg.update).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    setOnline(true);
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reg.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given the PWA stays open, When 30 minutes elapse while visible vs hidden, Then periodic checks only run while visible', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-02-15T12:00:00Z'));
+
+    const swModule = await loadServiceWorker();
+    const reg = new FakeRegistration();
+    reg.active = new FakeWorker('https://localhost/sw.js');
+    const fakeContainer = new FakeContainer();
+    fakeContainer.controller = reg.active;
+    fakeContainer.existing = reg;
+    installContainer(fakeContainer);
+
+    swModule.registerServiceWorker();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reg.update).toHaveBeenCalledTimes(1);
+
+    // While hidden, the 30-minute timer skips.
+    setVisibility('hidden');
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(reg.update).toHaveBeenCalledTimes(1);
+
+    // Becoming visible checks right away, and another 30 visible minutes triggers the periodic check.
+    setVisibility('visible');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reg.update).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(reg.update).toHaveBeenCalledTimes(3);
+  });
+
+  it('Given reg.update resolves with a waiting worker, When resuming, Then the update is offered without auto-skipWaiting', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-02-15T12:00:00Z'));
+
+    const swModule = await loadServiceWorker();
+    const reg = new FakeRegistration();
+    const active = new FakeWorker('https://localhost/sw.js');
+    const nextWaiting = new FakeWorker('https://localhost/sw.js');
+    reg.active = active;
+    const fakeContainer = new FakeContainer();
+    fakeContainer.controller = active;
+    fakeContainer.existing = reg;
+    installContainer(fakeContainer);
+
+    swModule.registerServiceWorker();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(swModule.getUpdateState()).toBe('idle');
+
+    const listener = vi.fn<() => void>();
+    swModule.subscribeToUpdateState(listener);
+
+    reg.update.mockImplementationOnce(async () => {
+      reg.waiting = nextWaiting;
+    });
+    await vi.advanceTimersByTimeAsync(65_000);
+    setVisibility('visible');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(swModule.getUpdateState()).toBe('waiting');
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(nextWaiting.postMessage).not.toHaveBeenCalled();
   });
 });

@@ -28,6 +28,7 @@ import {
   MoreHorizontal,
   Pause,
   Play,
+  RefreshCw,
   RotateCcw,
   Trash2,
   TriangleAlert,
@@ -50,7 +51,8 @@ import {
   cn,
   useStateReducer,
 } from '@app/design-system';
-import { EmptyState, ErrorState } from '@/components/LocalizedStates';
+import { EmptyState } from '@/components/LocalizedStates';
+import { ThemedStatusPage } from '@/components/StatusPage.js';
 import { useGSAP } from '@gsap/react';
 import {
   captureFlipReflow,
@@ -829,10 +831,20 @@ function ChapterListEmpty({
   if (isLoading) return <LoadingState type="list" />;
   if (loadError !== undefined) {
     return (
-      <ErrorState
+      <ThemedStatusPage
+        scene="error"
+        size="compact"
+        headingLevel={2}
         title={t({ id: 'chapters.loadError', message: 'Could not load chapters' })}
-        message={loadError}
-        {...(onRetry === undefined ? {} : { onRetry })}
+        description={loadError}
+        actions={
+          onRetry === undefined ? undefined : (
+            <Button type="button" size="lg" onClick={onRetry}>
+              <RefreshCw aria-hidden />
+              {t({ id: 'state.error.retry', message: 'Retry' })}
+            </Button>
+          )
+        }
       />
     );
   }

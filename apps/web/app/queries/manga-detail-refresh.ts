@@ -13,6 +13,12 @@ import {
 } from '../lib/manga-refresh-queue.js';
 import { getBindingForMangaId, getRefusalForMangaId } from '../lib/provider-registry.js';
 import { ROUTE_DATA_HANDOFF_GC_MS, warmRouteQuery } from '../lib/route-data.js';
+import {
+  retryTransient,
+  transientRecoveryInterval,
+  transientRecoveryOnResume,
+  transientRetryDelay,
+} from './transient-retry.js';
 
 /**
  * Kept outside `libraryQueryKeys.all`: the queue's own invalidation must never
@@ -108,7 +114,7 @@ export async function retryMangaDetailRefresh(
   mangaId: MangaId,
 ): Promise<void> {
   await resetMangaRefreshJob(db, mangaId, 'detail');
-  await queryClient.refetchQueries({ queryKey: mangaDetailRefreshQueryKey(mangaId), exact: true });
+  await queryClient.resetQueries({ queryKey: mangaDetailRefreshQueryKey(mangaId), exact: true });
 }
 
 export function mangaDetailRefreshQueryOptions(
@@ -119,9 +125,15 @@ export function mangaDetailRefreshQueryOptions(
   return queryOptions({
     queryKey: mangaDetailRefreshQueryKey(mangaId),
     queryFn: ({ signal }) => refreshMangaDetailForRoute(db, queryClient, mangaId, signal),
-    // The queue owns retries and backoff; a query-level retry would double-call, and so would a
-    // rerun on mount of a failure the route loader already met.
-    retry: false,
+    // Transient failures (5xx, timeout, short rate limit) retry silently behind the calm
+    // skeleton first, then recover on bounded backoff, reconnect or window focus if they
+    // exhaust. Permanent failures (404, DNS, TLS, blocked) surface without wasted retries,
+    // and a mount never reruns a failure the route loader already met.
+    retry: retryTransient,
+    retryDelay: transientRetryDelay,
+    refetchInterval: transientRecoveryInterval,
+    refetchOnReconnect: transientRecoveryOnResume,
+    refetchOnWindowFocus: transientRecoveryOnResume,
     retryOnMount: false,
     staleTime: Infinity,
     // Long enough for the page to take over what its route loader warmed, a failure included;

@@ -3,10 +3,19 @@
 // the person accepts it from a non-reader screen, so a chapter is never swapped mid-read.
 type UpdateState = 'idle' | 'waiting' | 'applying';
 
+/** Minimum spacing between automatic `reg.update()` checks (60 seconds). */
+const UPDATE_CHECK_MIN_INTERVAL_MS = 60_000;
+/** Calm periodic check interval while the PWA stays open and visible (30 minutes). */
+const UPDATE_CHECK_INTERVAL_MS = 30 * 60_000;
+/** Stores the active lifecycle teardown so repeated registrations never stack listeners. */
+const LIFECYCLE_CLEANUP_KEY = Symbol.for('mangaverse.swUpdateLifecycleCleanup');
+
 const listeners = new Set<() => void>();
 let state: UpdateState = 'idle';
 let waiting: ServiceWorker | null = null;
 let dismissed = false;
+let activeRegistration: ServiceWorkerRegistration | null = null;
+let lastUpdateCheckAt: number | null = null;
 
 function emit(): void {
   for (const listener of [...listeners]) listener();
@@ -91,6 +100,72 @@ function watchInstalling(reg: ServiceWorkerRegistration): void {
   });
 }
 
+function checkForUpdate(
+  reg: ServiceWorkerRegistration,
+  options: { readonly force?: boolean; readonly ignoreOfflineFlag?: boolean } = {},
+): void {
+  const { force = false, ignoreOfflineFlag = false } = options;
+  if (!ignoreOfflineFlag && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return;
+  }
+  if (!force) {
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    if (
+      lastUpdateCheckAt !== null &&
+      Date.now() - lastUpdateCheckAt < UPDATE_CHECK_MIN_INTERVAL_MS
+    ) {
+      return;
+    }
+  }
+  lastUpdateCheckAt = Date.now();
+  void reg
+    .update()
+    .then(() => {
+      if (reg.waiting !== null && navigator.serviceWorker.controller !== null) {
+        noteWaiting(reg.waiting);
+      }
+    })
+    .catch(() => undefined);
+}
+
+function attachUpdateLifecycle(worker: ServiceWorkerContainer): void {
+  const store = globalThis as Record<symbol, (() => void) | undefined>;
+  store[LIFECYCLE_CLEANUP_KEY]?.();
+
+  const onMessage = (event: MessageEvent) => {
+    if (event.data?.type === 'CHECK_READER') {
+      event.ports[0]?.postMessage(isReading());
+    }
+  };
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'visible' && activeRegistration !== null) {
+      checkForUpdate(activeRegistration);
+    }
+  };
+  const onOnline = () => {
+    if (activeRegistration !== null) {
+      checkForUpdate(activeRegistration, { ignoreOfflineFlag: true });
+    }
+  };
+  const intervalId = window.setInterval(() => {
+    if (activeRegistration !== null) checkForUpdate(activeRegistration);
+  }, UPDATE_CHECK_INTERVAL_MS);
+
+  worker.addEventListener('message', onMessage);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('online', onOnline);
+
+  store[LIFECYCLE_CLEANUP_KEY] = () => {
+    worker.removeEventListener('message', onMessage);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('online', onOnline);
+    window.clearInterval(intervalId);
+    if (store[LIFECYCLE_CLEANUP_KEY] !== undefined) {
+      delete store[LIFECYCLE_CLEANUP_KEY];
+    }
+  };
+}
+
 /**
  * Registers the shell worker on the web only, and only under http(s). The Electron
  * `app://` shell and Vite's dev server keep their current behaviour.
@@ -102,11 +177,7 @@ export function registerServiceWorker(): void {
   if ((window as { mangaversePlatform?: unknown }).mangaversePlatform !== undefined) return;
 
   const worker = navigator.serviceWorker;
-  worker.addEventListener('message', (event) => {
-    if (event.data?.type === 'CHECK_READER') {
-      event.ports[0]?.postMessage(isReading());
-    }
-  });
+  attachUpdateLifecycle(worker);
   void worker
     .getRegistration('/')
     .then((existing) => {
@@ -116,6 +187,7 @@ export function registerServiceWorker(): void {
     })
     .then((reg) => {
       if (reg === undefined) return;
+      activeRegistration = reg;
       // An update may already be parked from a previous visit.
       if (reg.waiting !== null && navigator.serviceWorker.controller !== null) {
         noteWaiting(reg.waiting);
@@ -124,7 +196,7 @@ export function registerServiceWorker(): void {
       reg.addEventListener('updatefound', () => {
         watchInstalling(reg);
       });
-      void reg.update().catch(() => undefined);
+      checkForUpdate(reg, { force: true });
     })
     .catch(() => undefined);
 }
