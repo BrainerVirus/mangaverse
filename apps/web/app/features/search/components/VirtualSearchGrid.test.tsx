@@ -434,4 +434,54 @@ describe('VirtualSearchGrid', () => {
       globalThis.ResizeObserver = originalResizeObserver;
     }
   });
+
+  it('Given a focused card in a roving virtualized grid, When containerWidth resizes and changes estimateRowSize, Then the card keeps its DOM node and focus', () => {
+    let measuredWidth = 1200;
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    const originalResizeObserver = globalThis.ResizeObserver;
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        resizeCallbacks.push(cb);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => measuredWidth);
+
+    try {
+      render(
+        <div
+          data-testid="scroller"
+          style={{ width: 1200, height: VIEWPORT_HEIGHT, overflow: 'auto' }}
+        >
+          <VirtualSearchGrid
+            results={createResults(120)}
+            onOpenManga={vi.fn<(mangaId: string) => void>()}
+            roving
+          />
+        </div>,
+      );
+
+      const focusedCard = screen.getByRole('button', { name: 'Title 2' });
+      focusedCard.focus();
+      expect(document.activeElement).toBe(focusedCard);
+
+      // Narrow the container (e.g., opening the 360px Quick Look pane), changing estimateRowSize
+      // while keeping Title 2 in row 0.
+      measuredWidth = 1040;
+      act(() => {
+        for (const callback of resizeCallbacks) {
+          callback([], {} as ResizeObserver);
+        }
+      });
+
+      const cardAfterResize = screen.getByRole('button', { name: 'Title 2' });
+      expect(cardAfterResize).toBe(focusedCard);
+      expect(document.activeElement).toBe(focusedCard);
+    } finally {
+      globalThis.ResizeObserver = originalResizeObserver;
+    }
+  });
 });

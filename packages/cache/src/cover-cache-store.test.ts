@@ -1453,14 +1453,14 @@ describe('cover cache store image referer', () => {
     }
   });
 
-  it('Given a background cover with retryOnRateLimit=false, When it receives 429, Then it settles without retrying ahead of foreground covers on the same host', async () => {
+  it('Given a background cover with retryOnRateLimit=false, When it receives 429, Then it settles without retrying and foreground covers run ahead of queued background covers on the same host', async () => {
     vi.useFakeTimers();
     resetByteFetchScheduler();
     configureByteFetchScheduler({ maxConcurrentPerHost: 1, minSpacingMs: 0 });
     try {
       const { db } = await createSqlJsHarness();
       const order: string[] = [];
-      let largeCalls = 0;
+      let limitedLargeCalls = 0;
       const fetchBytes = vi.fn<
         (
           url: string,
@@ -1468,8 +1468,8 @@ describe('cover cache store image referer', () => {
         ) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
       >(async (url: string) => {
         order.push(url);
-        if (url.endsWith('.512.jpg')) {
-          largeCalls += 1;
+        if (url.endsWith('/hero-1.jpg.512.jpg')) {
+          limitedLargeCalls += 1;
           return {
             ok: false as const,
             error: {
@@ -1494,6 +1494,16 @@ describe('cover cache store image referer', () => {
         priority: 'background',
         retryOnRateLimit: false,
       });
+      // Queued BEFORE the foreground small cover while the single slot is busy/parked.
+      const queuedLargePromise = resolveCoverObjectUrlOutcome({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'hero-3::large',
+        remoteUrl: 'https://uploads.mangadex.org/covers/hero-3.jpg.512.jpg',
+        priority: 'background',
+        retryOnRateLimit: false,
+      });
       const smallPromise = resolveCoverObjectUrlOutcome({
         db,
         adapter,
@@ -1509,14 +1519,19 @@ describe('cover cache store image referer', () => {
       });
 
       await vi.advanceTimersByTimeAsync(1_000);
-      const smallOutcome = await smallPromise;
+      const [smallOutcome, queuedLargeOutcome] = await Promise.all([
+        smallPromise,
+        queuedLargePromise,
+      ]);
       expect(smallOutcome.kind).toBe('resolved');
+      expect(queuedLargeOutcome.kind).toBe('resolved');
 
-      // The 512px cover never retried after its 429, and the small cover ran first once the park ended.
-      expect(largeCalls).toBe(1);
+      // hero-1.512 never retried after 429, and foreground hero-2.256 ran ahead of queued background hero-3.512.
+      expect(limitedLargeCalls).toBe(1);
       expect(order).toEqual([
         'https://uploads.mangadex.org/covers/hero-1.jpg.512.jpg',
         'https://uploads.mangadex.org/covers/hero-2.jpg.256.jpg',
+        'https://uploads.mangadex.org/covers/hero-3.jpg.512.jpg',
       ]);
     } finally {
       resetByteFetchScheduler();
