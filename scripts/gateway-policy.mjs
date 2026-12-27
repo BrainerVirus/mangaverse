@@ -110,6 +110,17 @@ async function addEntry(policy, document) {
 
 // --- draft ---------------------------------------------------------------------------------------
 
+function draftParam(name, spec) {
+  if (name === "genre" && spec.type === "string") {
+    return {
+      type: spec.type,
+      ...(spec.maxLength !== undefined ? { maxLength: spec.maxLength } : {}),
+      ...(spec.enum !== undefined ? { enum: spec.enum } : {}),
+    };
+  }
+  return { type: spec.type };
+}
+
 function draftRequest({ method = "GET", url, headers, params = {} }) {
   const used = Object.entries(params).filter(([name]) => url.includes(`{${name}}`));
   return {
@@ -117,7 +128,7 @@ function draftRequest({ method = "GET", url, headers, params = {} }) {
     url,
     ...(headers ? { headers } : {}),
     ...(used.length > 0
-      ? { params: Object.fromEntries(used.map(([name, { type }]) => [name, { type }])) }
+      ? { params: Object.fromEntries(used.map(([name, spec]) => [name, draftParam(name, spec)])) }
       : {}),
   };
 }

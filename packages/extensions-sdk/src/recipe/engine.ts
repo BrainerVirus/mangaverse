@@ -47,6 +47,7 @@ import {
 import { evaluateJsonPath, parseJsonPath } from './path.js';
 import { canonicalDocumentText, canonicalTextHash } from './canonical.js';
 import {
+  isSafeRecipeGenreValue,
   type Recipe,
   type RecipeHtmlMapEntry,
   type RecipeHtmlMapEntryV2,
@@ -105,6 +106,11 @@ export interface RecipePagesParams extends Readonly<Record<string, unknown>> {
 export interface RecipeBrowseParams extends Readonly<Record<string, unknown>> {
   readonly page?: number;
   readonly limit?: number;
+  readonly offset?: number;
+}
+
+export interface RecipeBrowseGenreParams extends RecipeBrowseParams {
+  readonly genre: string;
 }
 
 export interface RecipeOperationResultMap {
@@ -118,6 +124,11 @@ export interface RecipeOperationResultMap {
   readonly pages: readonly ProviderPage[];
   readonly browseLatest: ProviderSearchResult;
   readonly browsePopular: ProviderSearchResult;
+  readonly browseTrending: ProviderSearchResult;
+  readonly browseRecent: ProviderSearchResult;
+  readonly browseTopRated: ProviderSearchResult;
+  readonly browseFinished: ProviderSearchResult;
+  readonly browseGenre: ProviderSearchResult;
 }
 
 /** Results a worker can send: v2 chapters may be a complete-or-resumable feed. */
@@ -128,6 +139,11 @@ export interface RecipeRuntimeResultMap {
   readonly pages: readonly ProviderPage[];
   readonly browseLatest: ProviderSearchResult;
   readonly browsePopular: ProviderSearchResult;
+  readonly browseTrending: ProviderSearchResult;
+  readonly browseRecent: ProviderSearchResult;
+  readonly browseTopRated: ProviderSearchResult;
+  readonly browseFinished: ProviderSearchResult;
+  readonly browseGenre: ProviderSearchResult;
 }
 
 type RecipeOperationResult = RecipeOperationResultMap[RecipeOperationName];
@@ -1110,13 +1126,19 @@ function prepareParams(
   const candidates: Record<string, unknown> = { ...input };
   const pagination = op.pagination;
   if (pagination?.mode === 'offset') {
-    // The offset is derived from the values the request will actually send, so a
-    // defaulted `limit`/`page` counts: deriving from a literal 20 while the request
-    // sends the schema's default (e.g. 100) overlaps page N with N-1. The offset is
-    // seeded before the one validation pass, so a recipe need not default it.
-    const page = effectiveInteger(specs, input, pagination.pageParam) ?? 1;
-    const limit = effectiveInteger(specs, input, pagination.limitParam) ?? 20;
-    candidates[pagination.offsetParam] = Math.max(0, (page - 1) * limit);
+    const hasExplicitPage = readInteger(input[pagination.pageParam]) !== undefined;
+    const explicitOffset = readInteger(input[pagination.offsetParam]);
+    if (!hasExplicitPage && explicitOffset !== undefined) {
+      candidates[pagination.offsetParam] = explicitOffset;
+    } else {
+      // The offset is derived from the values the request will actually send, so a
+      // defaulted `limit`/`page` counts: deriving from a literal 20 while the request
+      // sends the schema's default (e.g. 100) overlaps page N with N-1. The offset is
+      // seeded before the one validation pass, so a recipe need not default it.
+      const page = effectiveInteger(specs, input, pagination.pageParam) ?? 1;
+      const limit = effectiveInteger(specs, input, pagination.limitParam) ?? 20;
+      candidates[pagination.offsetParam] = Math.max(0, (page - 1) * limit);
+    }
   }
   return normalizeParamValues(specs, candidates);
 }
@@ -1334,6 +1356,11 @@ function emptyHeadResult(
     case 'search':
     case 'browseLatest':
     case 'browsePopular':
+    case 'browseTrending':
+    case 'browseRecent':
+    case 'browseTopRated':
+    case 'browseFinished':
+    case 'browseGenre':
       return ok({ items: [] });
     case 'detail':
       return ok({
@@ -1865,6 +1892,18 @@ async function runOperation(
   const budget = createCpuBudget(now);
   const prepared = prepareParams(op, params);
   if (!prepared.ok) return prepared;
+  if (operation === 'browseGenre') {
+    const genre = prepared.value['genre'];
+    if (typeof genre !== 'string' || !isSafeRecipeGenreValue(genre)) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.paramsInvalid,
+          'Param "genre" must be a safe genre identifier without path traversal or URL delimiters.',
+          { param: 'genre' },
+        ),
+      );
+    }
+  }
   const bounds = checkPaginationBounds(op, prepared.value);
   if (!bounds.ok) return bounds;
   const built = buildRequestUrl(op.request, prepared.value, recipe.domains);
@@ -1949,6 +1988,18 @@ async function runV2SingleOperation(
   const budget = createCpuBudget(now);
   const prepared = prepareParams(op, params);
   if (!prepared.ok) return prepared;
+  if (operation === 'browseGenre') {
+    const genre = prepared.value['genre'];
+    if (typeof genre !== 'string' || !isSafeRecipeGenreValue(genre)) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.paramsInvalid,
+          'Param "genre" must be a safe genre identifier without path traversal or URL delimiters.',
+          { param: 'genre' },
+        ),
+      );
+    }
+  }
   const bounds = checkPaginationBounds(op, prepared.value);
   if (!bounds.ok) return bounds;
   const language = resolveRecipeLanguagePlan(recipe, op, deps.contentSelection);

@@ -92,6 +92,11 @@ const METADATA_CACHE_OPERATIONS: ReadonlySet<string> = new Set([
   'search',
   'browseLatest',
   'browsePopular',
+  'browseTrending',
+  'browseRecent',
+  'browseTopRated',
+  'browseFinished',
+  'browseGenre',
   'detail',
   'chapters',
 ]);

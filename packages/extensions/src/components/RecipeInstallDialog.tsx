@@ -284,8 +284,9 @@ function ReviewPanel({
         </Field>
         <Field label={labels.languages}>{review.languages.join(', ') || '—'}</Field>
         <Field label={labels.capabilities}>
-          {review.capabilities.map(recipeCapabilityKey).map(labels.capabilityLabel).join(', ') ||
-            '—'}
+          {[...new Set(review.capabilities.map(recipeCapabilityKey))]
+            .map(labels.capabilityLabel)
+            .join(', ') || '—'}
         </Field>
         <div className="sm:col-span-2">
           <dt className="text-muted-foreground">{labels.networkDomains}</dt>
@@ -345,13 +346,14 @@ function DiffPanel({
         ) : null}
         {diff.capabilitiesAdded.length > 0 ? (
           <Field label={labels.capabilitiesAdded}>
-            {diff.capabilitiesAdded.map(recipeCapabilityKey).map(labels.capabilityLabel).join(', ')}
+            {[...new Set(diff.capabilitiesAdded.map(recipeCapabilityKey))]
+              .map(labels.capabilityLabel)
+              .join(', ')}
           </Field>
         ) : null}
         {diff.capabilitiesRemoved.length > 0 ? (
           <Field label={labels.capabilitiesRemoved}>
-            {diff.capabilitiesRemoved
-              .map(recipeCapabilityKey)
+            {[...new Set(diff.capabilitiesRemoved.map(recipeCapabilityKey))]
               .map(labels.capabilityLabel)
               .join(', ')}
           </Field>

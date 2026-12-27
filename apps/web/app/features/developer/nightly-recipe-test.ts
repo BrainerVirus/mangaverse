@@ -1,5 +1,6 @@
 import type { RecipeInstallReview, RecipeRunEvent, RecipeWorkerFactory } from '@app/extensions';
 import {
+  isRecipeBrowseOperation,
   isRecipeSearchShapedOperation,
   RECIPE_ERROR_CODES,
   recipeError,
@@ -38,6 +39,11 @@ const OPERATION_ORDER: readonly RecipeOperationName[] = [
   'search',
   'browseLatest',
   'browsePopular',
+  'browseTrending',
+  'browseRecent',
+  'browseTopRated',
+  'browseFinished',
+  'browseGenre',
   'detail',
   'chapters',
   'pages',
@@ -94,6 +100,7 @@ export interface NightlyRecipeTestInput {
   readonly review: RecipeInstallReview;
   readonly operation: RecipeOperationName;
   readonly query?: string;
+  readonly genre?: string;
   readonly mangaId?: string;
   readonly chapterId?: string;
   readonly signal?: AbortSignal;
@@ -173,10 +180,20 @@ function selectionFor(
   return needsOne && language !== undefined ? { kind: 'only', tags: [language] } : undefined;
 }
 
+function defaultGenreFor(recipe: Recipe): string {
+  if (recipe.schemaVersion !== 2) return '';
+  const fromSections = recipe.sections?.genres?.items[0]?.genre;
+  if (fromSections !== undefined) return fromSections;
+  const genreParam = recipe.operations.browseGenre?.request?.params['genre'];
+  if (typeof genreParam?.default === 'string') return genreParam.default;
+  const firstEnum = genreParam?.enum?.[0];
+  return typeof firstEnum === 'string' ? firstEnum : '';
+}
+
 function buildOperationParams(
   recipe: Recipe,
   operation: RecipeOperationName,
-  input: Pick<NightlyRecipeTestInput, 'query' | 'mangaId' | 'chapterId'>,
+  input: Pick<NightlyRecipeTestInput, 'query' | 'genre' | 'mangaId' | 'chapterId'>,
 ): AppResult<Readonly<Record<string, unknown>>> {
   if (operation === 'search') {
     const query = (input.query ?? NIGHTLY_TEST_DEFAULT_QUERY).trim();
@@ -185,7 +202,23 @@ function buildOperationParams(
       ...(recipeOperationDeclaresParam(recipe, 'search', 'page') ? { page: 1 } : {}),
     });
   }
-  if (operation === 'browseLatest' || operation === 'browsePopular') {
+  if (operation === 'browseGenre') {
+    const genre = (input.genre ?? '').trim() || defaultGenreFor(recipe);
+    if (genre.length === 0) {
+      return err(
+        createAppError({
+          code: 'developer.recipe_test.input_required',
+          message: 'Enter a genre parameter to test this operation.',
+          retryable: false,
+        }),
+      );
+    }
+    return ok({
+      genre,
+      ...(recipeOperationDeclaresParam(recipe, 'browseGenre', 'page') ? { page: 1 } : {}),
+    });
+  }
+  if (isRecipeBrowseOperation(operation)) {
     return ok({
       ...(recipeOperationDeclaresParam(recipe, operation, 'page') ? { page: 1 } : {}),
     });

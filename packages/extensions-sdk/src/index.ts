@@ -13,6 +13,7 @@ export type {
   ProviderSearchInput,
   ProviderSearchResult,
   ProviderSearchResultItem,
+  ProviderSectionDefinition,
   ProviderTag,
 } from './contract-types.js';
 
@@ -47,7 +48,9 @@ export { runProviderContractTests } from './contract-tests.js';
 export type { ProviderContractTestResult } from './contract-tests.js';
 export { validateRemoteManifestUrlForFetch } from './manifest-url.js';
 export {
+  isRecipeBrowseOperation,
   isRecipeSearchShapedOperation,
+  isSafeRecipeGenreValue,
   RECIPE_ALLOWED_HEADERS,
   RECIPE_BODY_CONTENT_TYPES,
   RECIPE_BODY_KINDS,
@@ -110,8 +113,10 @@ export type {
   NormalizedRecipeIntent,
   RecipeAllowedHeader,
   RecipeBodyKind,
+  RecipeBrowseGenreParams,
   RecipeBrowseOperationName,
   RecipeBrowseParams,
+  RecipeGenreSectionItem,
   RecipeChapterFeed,
   RecipeChapterFeedReason,
   RecipeChapterPageState,

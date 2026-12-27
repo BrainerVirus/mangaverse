@@ -25,6 +25,11 @@ export const PLAN_OPERATIONS = [
   'pages',
   'browseLatest',
   'browsePopular',
+  'browseTrending',
+  'browseRecent',
+  'browseTopRated',
+  'browseFinished',
+  'browseGenre',
 ] as const;
 export type PlanOperationName = (typeof PLAN_OPERATIONS)[number];
 
@@ -91,6 +96,14 @@ export interface LanguageConstraint {
   readonly max: number;
 }
 
+export interface GenreConstraint {
+  readonly location: 'path' | 'query';
+  readonly queryParam?: string;
+  readonly rawTemplateValue?: string;
+  readonly maxLength: number;
+  readonly allowedValues?: readonly string[];
+}
+
 export interface CompiledOperationPlan {
   readonly name: string;
   /** HTTPS origin patterns. A recipe operation has one; a resource may have several. */
@@ -99,6 +112,7 @@ export interface CompiledOperationPlan {
   readonly query: ReadonlyMap<string, QueryGrant>;
   readonly headers: readonly string[];
   readonly language: LanguageConstraint | undefined;
+  readonly genreConstraints?: readonly GenreConstraint[] | undefined;
   readonly contentTypes: readonly string[];
   /**
    * When `'origin'`, the gateway sends a policy-derived `Referer: <sourceOrigin>/`
@@ -420,6 +434,153 @@ function languageFrom(
   };
 }
 
+const GENRE_MAX_LENGTH = 128;
+
+function isSafeGenreParamValue(value: string, maxLength = GENRE_MAX_LENGTH): boolean {
+  if (value.length === 0 || value.length > maxLength) return false;
+  if (value.trim() !== value) return false;
+  if (value === '.' || value === '..' || value.includes('..')) return false;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    const char = value[index];
+    if (
+      code <= 0x1f ||
+      code === 0x7f ||
+      char === '/' ||
+      char === '\\' ||
+      char === '?' ||
+      char === '#' ||
+      char === '&' ||
+      char === ';' ||
+      char === '@' ||
+      char === '%' ||
+      char === ':'
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function genreConstraintsFrom(
+  operationName: string,
+  request: Readonly<Record<string, unknown>>,
+  template: TemplateParts,
+  path: string,
+):
+  | { readonly ok: true; readonly value: readonly GenreConstraint[] | undefined }
+  | { readonly ok: false; readonly error: PlanCompileError } {
+  if (operationName !== 'browseGenre') return { ok: true, value: undefined };
+  let maxLength = GENRE_MAX_LENGTH;
+  let allowedValues: readonly string[] | undefined;
+  const paramsRaw = field(request, 'params');
+  if (paramsRaw !== undefined) {
+    if (!isRecord(paramsRaw)) {
+      return {
+        ok: false,
+        error: { code: 'invalid_operation', message: 'request.params must be an object', path },
+      };
+    }
+    const genreParam = field(paramsRaw, 'genre');
+    if (genreParam !== undefined) {
+      if (!isRecord(genreParam) || field(genreParam, 'type') !== 'string') {
+        return {
+          ok: false,
+          error: {
+            code: 'invalid_operation',
+            message: 'browseGenre params.genre must declare type: "string"',
+            path: `${path}.request.params.genre`,
+          },
+        };
+      }
+      const rawMaxLength = field(genreParam, 'maxLength');
+      if (rawMaxLength !== undefined) {
+        if (
+          typeof rawMaxLength !== 'number' ||
+          !Number.isSafeInteger(rawMaxLength) ||
+          rawMaxLength < 1 ||
+          rawMaxLength > GENRE_MAX_LENGTH
+        ) {
+          return {
+            ok: false,
+            error: {
+              code: 'invalid_operation',
+              message: `browseGenre params.genre.maxLength must be 1-${GENRE_MAX_LENGTH}`,
+              path: `${path}.request.params.genre.maxLength`,
+            },
+          };
+        }
+        maxLength = rawMaxLength;
+      }
+      const rawEnum = field(genreParam, 'enum');
+      if (rawEnum !== undefined) {
+        if (!Array.isArray(rawEnum) || rawEnum.length === 0 || rawEnum.length > 50) {
+          return {
+            ok: false,
+            error: {
+              code: 'invalid_operation',
+              message: 'browseGenre params.genre.enum must be a non-empty bounded array',
+              path: `${path}.request.params.genre.enum`,
+            },
+          };
+        }
+        const validated: string[] = [];
+        for (const entry of rawEnum) {
+          if (typeof entry !== 'string' || !isSafeGenreParamValue(entry, maxLength)) {
+            return {
+              ok: false,
+              error: {
+                code: 'invalid_operation',
+                message: 'browseGenre params.genre.enum contains an unsafe genre value',
+                path: `${path}.request.params.genre.enum`,
+              },
+            };
+          }
+          validated.push(entry);
+        }
+        allowedValues = validated;
+      }
+    }
+  }
+
+  const constraints: GenreConstraint[] = [];
+  if (template.path.includes('{genre}')) {
+    constraints.push({
+      location: 'path',
+      maxLength,
+      ...(allowedValues !== undefined ? { allowedValues } : {}),
+    });
+  }
+  if (template.query.includes('{genre}')) {
+    for (const part of template.query.split('&')) {
+      if (part.length === 0) continue;
+      const equals = part.indexOf('=');
+      if (equals < 0) continue;
+      const rawName = part.slice(0, equals);
+      const rawValue = part.slice(equals + 1);
+      if (!rawValue.includes('{genre}')) continue;
+      constraints.push({
+        location: 'query',
+        queryParam: decodeQueryPart(rawName),
+        rawTemplateValue: rawValue,
+        maxLength,
+        ...(allowedValues !== undefined ? { allowedValues } : {}),
+      });
+    }
+  }
+  if (constraints.length === 0) {
+    return {
+      ok: false,
+      error: {
+        code: 'invalid_operation',
+        message: 'browseGenre request.url must include a {genre} placeholder',
+        path: `${path}.request.url`,
+      },
+    };
+  }
+  return { ok: true, value: constraints };
+}
+
 function compileOperationRequest(
   name: string,
   rawOperation: Readonly<Record<string, unknown>>,
@@ -486,6 +647,8 @@ function compileOperationRequest(
       error: { code: 'invalid_operation', message: contentTypes.message, path },
     };
   }
+  const genreConstraints = genreConstraintsFrom(name, request, template, path);
+  if (!genreConstraints.ok) return genreConstraints;
   return {
     ok: true,
     value: {
@@ -495,6 +658,7 @@ function compileOperationRequest(
       query: queryResult.value,
       headers: headers.value,
       language: language.value,
+      ...(genreConstraints.value !== undefined ? { genreConstraints: genreConstraints.value } : {}),
       contentTypes: contentTypes.value,
     },
   };
@@ -1141,6 +1305,74 @@ function headerIntentIsSafe(headers: Readonly<Record<string, string>>): boolean 
   return true;
 }
 
+function extractGenrePlaceholder(templateText: string, actualText: string): string | undefined {
+  let pattern = '^';
+  let last = 0;
+  let group = 0;
+  let genreGroup = -1;
+  for (const match of templateText.matchAll(PLACEHOLDER)) {
+    const at = match.index ?? 0;
+    pattern += escapeRegExp(templateText.slice(last, at));
+    group += 1;
+    if (match[1] === 'genre') genreGroup = group;
+    pattern += '(.+?)';
+    last = at + match[0].length;
+  }
+  if (genreGroup < 0) return undefined;
+  pattern += escapeRegExp(templateText.slice(last));
+  pattern += '$';
+  return new RegExp(pattern).exec(actualText)?.[genreGroup];
+}
+
+function validateGenreConstraints(
+  plan: CompiledOperationPlan,
+  url: URL,
+): PlanValidation | undefined {
+  if (plan.genreConstraints === undefined || plan.genreConstraints.length === 0) return undefined;
+  for (const constraint of plan.genreConstraints) {
+    if (constraint.location === 'query') {
+      const paramName = constraint.queryParam ?? 'genre';
+      const values = queryValues(url, paramName);
+      if (values.length !== 1) {
+        return denied('query', 'browseGenre requires a single genre query parameter.');
+      }
+      const rawTemplateValue = constraint.rawTemplateValue ?? '{genre}';
+      const extracted = extractGenrePlaceholder(rawTemplateValue, values[0] ?? '');
+      if (
+        extracted === undefined ||
+        !isSafeGenreParamValue(extracted, constraint.maxLength) ||
+        (constraint.allowedValues !== undefined && !constraint.allowedValues.includes(extracted))
+      ) {
+        return denied('query', 'browseGenre genre parameter is invalid.');
+      }
+      continue;
+    }
+    const matchedPath = plan.paths.find((template) => matchesPathTemplate(url.pathname, template));
+    if (matchedPath === undefined) {
+      return denied('path', 'The request path is outside the reviewed plan.');
+    }
+    const templateSegments = matchedPath.split('/');
+    const actualSegments = url.pathname.split('/');
+    for (let index = 0; index < templateSegments.length; index += 1) {
+      const templateSegment = templateSegments[index] ?? '';
+      if (!templateSegment.includes('{genre}')) continue;
+      const actualSegment = actualSegments[index] ?? '';
+      const raw = extractGenrePlaceholder(templateSegment, actualSegment);
+      if (raw === undefined) {
+        return denied('path', 'browseGenre path genre parameter is missing.');
+      }
+      const decoded = decodePathSegment(raw);
+      if (
+        !isSafeGenreParamValue(decoded, constraint.maxLength) ||
+        (constraint.allowedValues !== undefined && !constraint.allowedValues.includes(decoded))
+      ) {
+        return denied('path', 'browseGenre path genre parameter is invalid.');
+      }
+    }
+  }
+  return undefined;
+}
+
 /**
  * Independently re-checks one request intent against one compiled plan. The
  * plan map is rebuilt from the reviewed document; no value on the caller's
@@ -1187,6 +1419,9 @@ function validateSinglePlanIntent(
       }
     }
   }
+  const genreFailure = validateGenreConstraints(plan, url);
+  if (genreFailure !== undefined) return genreFailure;
+
   const headers = intent.headers ?? {};
   if (!headerIntentIsSafe(headers)) return denied('header', 'A request header is invalid.');
   for (const name of Object.keys(headers)) {

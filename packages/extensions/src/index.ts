@@ -152,6 +152,8 @@ export {
 export {
   createRecipeProvider,
   isRecipeStructuralFailure,
+  recipeDiscoverGenres,
+  recipeDiscoverSections,
   type CreateRecipeProviderOptions,
 } from './recipe-provider.js';
 export {

@@ -22,6 +22,7 @@ import type {
   ProviderDetails,
   ProviderPage,
   ProviderSearchResultItem,
+  ProviderSectionDefinition,
 } from '@app/extensions-sdk/contract-types';
 import type { Recipe, RecipeOperationName } from '@app/extensions-sdk';
 import type { RequestGate } from '@app/extensions-sdk/request-gate';
@@ -43,39 +44,79 @@ import type {
   ExtensionInstallMetadata,
   MangaId,
   MangaIdentity,
-  ProviderCapabilityKey,
   ProviderManifest,
 } from '@app/shared';
 import { loadDeveloperMode } from './developer-mode.js';
 import { recordRecipeEvent, setRequestRecording } from './recipe-request-log.js';
 
-/** A Discover section a provider package offers, tied to its declared capability. */
-export interface ProviderSectionDefinition {
-  readonly id: string;
-  readonly title: string;
-  readonly capability: ProviderCapabilityKey;
-  readonly browse:
-    | 'browseLatest'
-    | 'browsePopular'
-    | 'browseTrending'
-    | 'browseRecent'
-    | 'browseTopRated'
-    | 'browseSpanishWebtoons'
-    | 'browseNewSpanishWebtoons'
-    | 'browseFinished'
-    | 'browseGenre';
-  /**
-   * Base language the section is curated for; absent means every selection.
-   * Discover offers a required-language section only when the effective
-   * selection is explicit and covers that language, so a rail never renders
-   * as an empty placeholder for readers who did not choose its language.
-   */
-  readonly requiresLanguage?: string;
-  /** The source's own id for the genre a `browseGenre` section lists. */
-  readonly tagId?: string;
-  /** The source picks each page's length, so a page is never cut to the size asked for. */
-  readonly ownPageSize?: true;
-}
+export type { ProviderSectionDefinition };
+
+const RECIPE_SECTION_SPECS: readonly {
+  readonly key: 'latest' | 'trending' | 'popular' | 'recent' | 'topRated' | 'finished';
+  readonly operation: RecipeOperationName;
+  readonly definition: ProviderSectionDefinition;
+}[] = [
+  {
+    key: 'latest',
+    operation: 'browseLatest',
+    definition: {
+      id: 'latest',
+      title: 'Latest updates',
+      capability: 'discovery.latest',
+      browse: 'browseLatest',
+    },
+  },
+  {
+    key: 'trending',
+    operation: 'browseTrending',
+    definition: {
+      id: 'trending',
+      title: 'Trending this month',
+      capability: 'discovery.browse',
+      browse: 'browseTrending',
+    },
+  },
+  {
+    key: 'popular',
+    operation: 'browsePopular',
+    definition: {
+      id: 'popular',
+      title: 'Popular',
+      capability: 'discovery.popular',
+      browse: 'browsePopular',
+    },
+  },
+  {
+    key: 'recent',
+    operation: 'browseRecent',
+    definition: {
+      id: 'recent',
+      title: 'Recently added',
+      capability: 'discovery.browse',
+      browse: 'browseRecent',
+    },
+  },
+  {
+    key: 'topRated',
+    operation: 'browseTopRated',
+    definition: {
+      id: 'top-rated',
+      title: 'Top rated',
+      capability: 'discovery.browse',
+      browse: 'browseTopRated',
+    },
+  },
+  {
+    key: 'finished',
+    operation: 'browseFinished',
+    definition: {
+      id: 'finished',
+      title: 'Finished: read in one go',
+      capability: 'discovery.browse',
+      browse: 'browseFinished',
+    },
+  },
+];
 
 /**
  * Discover sections a recipe declares, in fixed order. Each explicit section
@@ -85,37 +126,31 @@ export interface ProviderSectionDefinition {
 export function recipeSectionDefinitions(recipe: Recipe): readonly ProviderSectionDefinition[] {
   if (recipe.schemaVersion !== 2 || recipe.sections === undefined) return [];
   const definitions: ProviderSectionDefinition[] = [];
-  const add = (
-    section: 'latest' | 'popular',
-    definition: Omit<ProviderSectionDefinition, 'operation'> & {
-      readonly operation: RecipeOperationName;
-    },
-  ): void => {
-    if (recipe.sections?.[section]?.operation !== definition.operation) return;
-    if (recipe.operations[definition.operation] === undefined) return;
-    if (!recipe.capabilities.includes(definition.operation)) return;
-    definitions.push({
-      id: definition.id,
-      title: definition.title,
-      capability: definition.capability,
-      browse: definition.browse,
-    });
-  };
-  add('latest', {
-    id: 'latest',
-    title: 'Latest updates',
-    capability: 'discovery.latest',
-    browse: 'browseLatest',
-    operation: 'browseLatest',
-  });
-  add('popular', {
-    id: 'popular',
-    title: 'Popular',
-    capability: 'discovery.popular',
-    browse: 'browsePopular',
-    operation: 'browsePopular',
-  });
+  for (const spec of RECIPE_SECTION_SPECS) {
+    if (recipe.sections[spec.key]?.operation !== spec.operation) continue;
+    if (recipe.operations[spec.operation] === undefined) continue;
+    if (!recipe.capabilities.includes(spec.operation)) continue;
+    definitions.push(spec.definition);
+  }
   return definitions;
+}
+
+/**
+ * Discover genre tiles a recipe explicitly declares under `sections.genres`.
+ * Each tile references `browseGenre` and passes the source's genre param in `tagId`.
+ */
+export function recipeGenreDefinitions(recipe: Recipe): readonly ProviderSectionDefinition[] {
+  if (recipe.schemaVersion !== 2 || recipe.sections?.genres === undefined) return [];
+  if (recipe.sections.genres.operation !== 'browseGenre') return [];
+  if (recipe.operations.browseGenre === undefined) return [];
+  if (!recipe.capabilities.includes('browseGenre')) return [];
+  return recipe.sections.genres.items.map((item) => ({
+    id: item.id,
+    title: item.title,
+    capability: 'discovery.browse',
+    browse: 'browseGenre',
+    tagId: item.genre,
+  }));
 }
 
 /**
@@ -414,6 +449,7 @@ export async function registerInstalledRecipeProviders(
     const state = { manifest: JSON.stringify(manifest), checksum: digest, revision };
     recipeBindingStates.set(providerId, state);
     retained.push({ providerId, digest });
+    const genres = recipeGenreDefinitions(recipe);
     recipeBindings.set(providerId, {
       providerId,
       createProvider: () =>
@@ -428,6 +464,7 @@ export async function registerInstalledRecipeProviders(
           },
         }),
       sections: recipeSectionDefinitions(recipe),
+      ...(genres.length > 0 ? { genres } : {}),
       isAppMangaId: identity.isAppMangaId,
       parseAppMangaId: identity.parseAppMangaId,
       parseAppChapterId: identity.parseAppChapterId,

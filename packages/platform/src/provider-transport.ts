@@ -159,6 +159,11 @@ export const providerTransportPolicySchema = z.strictObject({
     pages: providerOperationTransportSchema.optional(),
     browseLatest: providerOperationTransportSchema.optional(),
     browsePopular: providerOperationTransportSchema.optional(),
+    browseTrending: providerOperationTransportSchema.optional(),
+    browseRecent: providerOperationTransportSchema.optional(),
+    browseTopRated: providerOperationTransportSchema.optional(),
+    browseFinished: providerOperationTransportSchema.optional(),
+    browseGenre: providerOperationTransportSchema.optional(),
   }),
 });
 export type ProviderTransportPolicy = z.output<typeof providerTransportPolicySchema>;

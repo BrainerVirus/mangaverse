@@ -289,13 +289,16 @@ export async function fetchDiscoverProviders(
         localizeSection,
       );
       if (sections.length === 0) return null;
+      const rawGenres = binding.genres ?? provider.discoverGenres;
       return {
         providerId: binding.providerId,
         providerName: provider.manifest.name,
         sections,
         genres:
-          provider.manifest.capabilities['discovery.browse'] === true
-            ? binding.genres?.map(localizeSection)
+          provider.manifest.capabilities['discovery.browse'] === true &&
+          rawGenres !== undefined &&
+          rawGenres.length > 0
+            ? rawGenres.map(localizeSection)
             : undefined,
         selectionScopeKey: providerQueryScopeKey({
           approvalRevision: providerApprovalRevision(provider.manifest),
