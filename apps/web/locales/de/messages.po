@@ -11155,6 +11155,11 @@ msgstr "Das lokale Speichern ist fehlgeschlagen"
 
 #. js-lingui-explicit-id
 #: app/components/UpdatePrompt.tsx
+msgid "notices.update.applying"
+msgstr "Wird aktualisiert…"
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx
 msgid "notices.update.body"
 msgstr "Der Leser bleibt bei diesem Kapitel, bis Sie ein Update durchführen."
 
@@ -15674,6 +15679,11 @@ msgstr "Nicht von MangaVerse"
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.plaque.local"
 msgstr "Deine · unsigniert"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.platform.webAndDesktop"
+msgstr "Web & Desktop"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts

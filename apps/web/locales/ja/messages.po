@@ -11155,6 +11155,11 @@ msgstr "ローカル保存に失敗しました"
 
 #. js-lingui-explicit-id
 #: app/components/UpdatePrompt.tsx
+msgid "notices.update.applying"
+msgstr "更新中…"
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx
 msgid "notices.update.body"
 msgstr "更新するまで、リーダーはこのチャプターにとどまります。"
 
@@ -15674,6 +15679,11 @@ msgstr "MangaVerse提供外"
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.plaque.local"
 msgstr "自作・署名なし"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.platform.webAndDesktop"
+msgstr "ウェブとデスクトップ"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
