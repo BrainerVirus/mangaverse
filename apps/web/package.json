@@ -8,6 +8,7 @@
     "./app/client.tsx",
     "./app/lib/ui-agent.ts",
     "./app/lib/zod-jitless.ts",
+    "./app/lib/browser-data-host/worker.ts",
     "./app/lib/recipe-worker/engine-worker.ts"
   ],
   "exports": {

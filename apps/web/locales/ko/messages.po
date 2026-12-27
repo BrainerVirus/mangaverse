@@ -165,7 +165,7 @@ msgstr "요약 끄기"
 #. js-lingui-explicit-id
 #: app/routes/advanced.lazy.tsx
 msgid "advanced.description"
-msgstr "테마 사용자 지정, 문제 진단, 제공자 간 작품 이동을 위한 도구입니다."
+msgstr "테마 꾸미기, 문제 해결, 가게 간 작품 이동을 위한 도구입니다."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -200,7 +200,7 @@ msgstr "미리보기 지우기"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.confirm.description"
-msgstr "현재 라이브러리, 카테고리 및 카테고리 링크, 챕터 진행률, 읽기 기록, 마이그레이션 기록, 설치된 제공자 기록, 백업 대상 설정을 대체합니다. 새 섹션이 없는 오래된 백업은 해당 로컬 기록을 그대로 유지합니다. 이 작업은 자동으로 실행 취소할 수 없습니다."
+msgstr "현재 라이브러리, 카테고리 및 카테고리 연결, 회차 진행률, 읽기 기록, 마이그레이션 기록, 설치된 가게 기록, 백업 대상 설정이 모두 바뀝니다. 새 섹션이 없는 이전 백업은 로컬 기록을 유지합니다. 이 작업은 자동으로 되돌릴 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -275,7 +275,7 @@ msgstr "저장된 보기"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.description"
-msgstr "라이브러리, 카테고리, 읽기 진행률, 제공자, 설정을 로컬 파일로 내보냅니다. 백업을 가져오면 현재 로컬 데이터를 대체합니다."
+msgstr "라이브러리, 카테고리, 읽기 진행률, 가게, 설정을 로컬 파일로 내보냅니다. 백업을 가져오면 현재 로컬 데이터를 덮어씁니다."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -315,7 +315,7 @@ msgstr "백업 만드는 중…"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.export.description"
-msgstr "라이브러리 항목, 카테고리, 챕터 진행률, 읽기 기록, 마이그레이션 기록, 만화 식별 정보, 설치된 제공자, 설정의 JSON 스냅샷을 다운로드합니다."
+msgstr "라이브러리 항목, 카테고리, 회차 진행률, 읽기 기록, 마이그레이션 기록, 작품 정보, 설치된 가게, 설정이 담긴 JSON 스냅샷을 다운로드합니다."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -365,7 +365,7 @@ msgstr "카테고리 및 링크"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.included.providers"
-msgstr "제공자 및 설정"
+msgstr "가게 및 설정"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -681,7 +681,7 @@ msgstr "{0, plural, one {#개 메모} other {#개 메모}}"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.providers"
-msgstr "제공자"
+msgstr "가게"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -929,7 +929,7 @@ msgstr "아직 읽은 챕터가 없습니다."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.emptySource"
-msgstr "이 소스의 챕터가 아직 없습니다."
+msgstr "이 가게에 아직 회차가 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -983,12 +983,12 @@ msgstr "이 작품에만 적용됩니다. 전체 설정은 바뀌지 않습니�
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.language.empty"
-msgstr "이 소스에는 이 언어로 된 챕터가 없습니다. 위에서 다른 언어를 선택하세요."
+msgstr "이 가게에는 이 언어의 회차가 없습니다. 위에서 다른 언어를 선택하세요."
 
 #. js-lingui-explicit-id
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.fromSource"
-msgstr "소스에서 불러오기"
+msgstr "가게에서 불러오기"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
@@ -1051,19 +1051,19 @@ msgstr "챕터 {0} 추가 작업"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.changeLanguages"
-msgstr "챕터를 보려면 앱 설정 또는 이 소스의 설정에서 콘텐츠 언어를 변경하세요."
+msgstr "회차를 보려면 앱 설정 또는 이 가게의 설정에서 콘텐츠 언어를 변경하세요."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.noDeclaredLanguages"
-msgstr "이 소스는 콘텐츠 언어를 선언하지 않았습니다."
+msgstr "이 가게는 콘텐츠 언어를 표시하지 않습니다."
 
 #. Content language codes offered by the source.
 #. js-lingui-explicit-id
 #. placeholder {0}: choices.join(', ')
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.sourceOffers"
-msgstr "이 소스에서 제공하는 언어: {0}."
+msgstr "이 가게에서 제공하는 언어: {0}."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1525,7 +1525,7 @@ msgstr "언어 필터와 일치하는 결과가 없습니다"
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.installWarn"
-msgstr "이 소스는 계속 설치할 수 있습니다. 사용하려면 앱 콘텐츠 언어를 변경하거나 제공자 재정의를 설정하세요."
+msgstr "이 가게를 계속 설치할 수 있습니다. 사용하려면 앱 콘텐츠 언어를 변경하거나 가게별 설정을 지정하세요."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.label
@@ -1536,22 +1536,22 @@ msgstr "{0} 제공 언어: {languages}."
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.offers"
-msgstr "이 소스의 제공 언어: {languages}."
+msgstr "이 가게에서 제공하는 언어: {languages}."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.onboardingWarn"
-msgstr "설정을 계속할 수 있습니다. 나중에 콘텐츠 언어를 변경하거나 제공자 재정의를 설정하세요."
+msgstr "설정을 계속 진행할 수 있습니다. 나중에 콘텐츠 언어를 변경하거나 가게별 설정을 지정하세요."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.providerSave"
-msgstr "다른 설정은 계속 저장할 수 있습니다. 이 소스의 언어 중 하나를 선택할 때까지 이 소스에 대한 요청은 건너뜁니다."
+msgstr "다른 설정은 계속 저장할 수 있습니다. 이 가게의 언어 중 하나를 선택할 때까지 이 가게 요청은 건너뜁니다."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.searchSelection"
-msgstr "이 검색은 선언된 언어가 콘텐츠 언어와 일치하지 않는 소스를 건너뜁니다. 설정에서 콘텐츠 언어를 변경하여 해당 언어 중 하나를 포함하세요."
+msgstr "이 검색은 내 콘텐츠 언어와 일치하지 않는 가게를 건너뜁니다. 해당 언어를 포함하려면 설정에서 콘텐츠 언어를 변경하세요."
 
 #. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
@@ -1628,7 +1628,7 @@ msgstr "커버 이미지 URL은 http:// 또는 https://로 시작해야 합니�
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 msgid "detail.cover.reset"
-msgstr "제공자 커버로 초기화"
+msgstr "가게 표지로 되돌리기"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaCustomCoverDialog.tsx
@@ -1751,7 +1751,7 @@ msgstr "다른 제목"
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
-msgstr "소스"
+msgstr "가게"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1822,7 +1822,7 @@ msgstr "마이그레이션"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.providerSettings"
-msgstr "제공자 설정"
+msgstr "가게 설정"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -1873,12 +1873,12 @@ msgstr "사용자 지정 커버 또는 메타데이터"
 #. placeholder {1}: mappingLabel(preview.resultPreferredMappingId)
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.defaultAndChapterSource"
-msgstr "기본 소스: {0} · 챕터 소스: {1}"
+msgstr "기본 가게: {0} · 회차 가게: {1}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.description"
-msgstr "병합하기 전에 두 작품을 확인하세요. 유지되는 작품에 모든 제공자 소스, 챕터, 읽기 진행률 행, 라이브러리 세부 정보가 넘어갑니다. 확인하기 전까지 변경되지 않습니다."
+msgstr "병합하기 전에 두 작품을 확인하세요. 유지되는 작품이 모든 가게 연결, 회차, 읽기 진행률, 라이브러리 정보를 받습니다. 확인하기 전에는 아무것도 바뀌지 않습니다."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: preview.duplicateChapterCount
@@ -1895,7 +1895,7 @@ msgstr "중복 항목 삭제됨"
 #. placeholder {0}: preview.duplicateMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.duplicateSources"
-msgstr "{0, plural, one {#개 중복 소스} other {#개 중복 소스}}"
+msgstr "{0, plural, one {#개의 중복 가게} other {#개의 중복 가게}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -1945,7 +1945,7 @@ msgstr "이동"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.noDuplicates"
-msgstr "제공자 소스와 챕터가 중복 없이 합쳐집니다."
+msgstr "가게와 회차가 중복 없이 합쳐집니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -1965,7 +1965,7 @@ msgstr "병합 미리보기를 만들 수 없습니다."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.providerSources"
-msgstr "제공자 소스"
+msgstr "가게"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: side.readChapterCount
@@ -1982,7 +1982,7 @@ msgstr "저장된 위치"
 #. placeholder {0}: side.mappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.merge.sourceCount"
-msgstr "{0, plural, one {#개 소스} other {#개 소스}}"
+msgstr "{0, plural, one {#개의 가게} other {#개의 가게}}"
 
 #. Provider source identifier shown after the label.
 #. Provider source identifier shown after the label.
@@ -2016,7 +2016,7 @@ msgstr "병합 경고"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.migrationUnavailable"
-msgstr "이 작품에는 마이그레이션할 제공자 매핑이 없습니다."
+msgstr "이 작품에는 마이그레이션할 수 있는 연결된 가게가 없습니다."
 
 #. More actions button accessible name; title follows.
 #. js-lingui-explicit-id
@@ -2032,13 +2032,13 @@ msgstr "시작하지 않음"
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.providerRequestFailed"
-msgstr "제공자 요청이 실패했습니다."
+msgstr "가게 요청에 실패했습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 #: app/features/library/components/MangaProviderSwitcher.tsx
 msgid "detail.providers.chapterSource"
-msgstr "챕터 소스"
+msgstr "회차 가게"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2049,7 +2049,7 @@ msgstr "기본"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
 msgid "detail.providers.empty"
-msgstr "이 작품에 연결된 제공자 소스가 없습니다."
+msgstr "이 작품에 연결된 가게가 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
@@ -2070,7 +2070,7 @@ msgstr "작품 분리"
 #: app/features/library/components/MangaProviderSwitcher.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "detail.providers.title"
-msgstr "제공자"
+msgstr "가게"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaProviderSwitcher.tsx
@@ -2123,7 +2123,7 @@ msgstr "추천"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
 msgid "detail.related.recommendationsEmpty"
-msgstr "이 제공자의 추천이 없습니다."
+msgstr "이 가게의 추천 작품이 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
@@ -2138,7 +2138,7 @@ msgstr "관련 작품"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
 msgid "detail.related.relatedTitlesEmpty"
-msgstr "이 제공자의 관련 작품이 없습니다."
+msgstr "이 가게의 관련 작품이 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaRelatedTitles.tsx
@@ -2171,12 +2171,12 @@ msgstr "{title} 공유"
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.sourceLoadError"
-msgstr "소스에서 이 작품을 불러올 수 없습니다. 다시 시도하세요."
+msgstr "가게에서 이 작품을 불러올 수 없습니다. 다시 시도해 주세요."
 
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.sourceUpdateError"
-msgstr "소스를 업데이트할 수 없습니다."
+msgstr "가게를 업데이트할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2228,7 +2228,7 @@ msgstr "관련"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.tab.sources"
-msgstr "소스"
+msgstr "가게"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2255,22 +2255,22 @@ msgstr "{chapterCount}, {readStateCount} 항목이 이동합니다."
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.confirm"
-msgstr "소스 분리"
+msgstr "가게 분리"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.description"
-msgstr "선택한 소스, 해당 챕터 및 읽기 진행률이 새 로컬 작품으로 이동합니다. 원래 작품은 라이브러리 항목과 나머지 모든 것을 유지합니다."
+msgstr "선택한 가게와 해당 회차 및 읽기 진행률이 새 로컬 작품으로 이동합니다. 원래 작품은 라이브러리 항목과 나머지 데이터를 유지합니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.error"
-msgstr "제공자 소스를 분리할 수 없습니다."
+msgstr "가게를 분리할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/use-unmerge-request.ts
 msgid "detail.unmerge.missing"
-msgstr "해당 제공자 소스가 더 이상 존재하지 않습니다."
+msgstr "해당 가게 연결이 더 이상 존재하지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2292,7 +2292,7 @@ msgstr "{0, plural, one {#개 읽기 상태} other {#개 읽기 상태}}"
 #. placeholder {0}: preview.remainingMappingCount
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.remainingSources"
-msgstr "{0, plural, one {#개 소스가 이 작품에 남습니다.} other {#개 소스가 이 작품에 남습니다.}}"
+msgstr "{0, plural, one {#개의 가게가 이 작품에 남습니다.} other {#개의 가게가 이 작품에 남습니다.}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2302,7 +2302,7 @@ msgstr "분리 중…"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.unmerge.title"
-msgstr "제공자 소스를 새 작품으로 분리할까요?"
+msgstr "가게를 새 작품으로 분리할까요?"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/use-unmerge-request.ts
@@ -2863,12 +2863,12 @@ msgstr "라이브러리에 추가"
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.allProviders"
-msgstr "모든 제공자"
+msgstr "모든 가게"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.allSectionsFailed"
-msgstr "이 제공자의 모든 섹션을 불러오지 못했습니다. 다시 시도하세요."
+msgstr "이 가게의 모든 섹션을 불러오지 못했습니다. 다시 시도해 주세요."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2896,7 +2896,7 @@ msgstr "복사하지 못했습니다"
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.description"
-msgstr "활성화된 제공자의 인기, 트렌드, 최신 등을 둘러보세요."
+msgstr "활성화된 가게에서 인기, 최신, 추천 작품 등을 둘러보세요."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2973,12 +2973,12 @@ msgstr "현재"
 #. placeholder {0}: option.label
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.homeSource.isHome"
-msgstr "{0}이(가) 기본 소스입니다"
+msgstr "{0}이(가) 홈 가게입니다"
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
 msgid "discover.homeSource.promptDescription"
-msgstr "둘러보기에서 가장 먼저 열 소스를 선택하세요. 둘러보기의 소스 버튼에서 언제든 바꿀 수 있습니다."
+msgstr "탐색에서 가장 먼저 열 가게를 선택하세요. 탐색의 가게 버튼에서 언제든 바꿀 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
@@ -2990,7 +2990,7 @@ msgstr "기본 소스를 선택할까요?"
 #. placeholder {0}: option.label
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.homeSource.setHome"
-msgstr "{0}을(를) 기본 소스로 설정"
+msgstr "{0}을(를) 홈 가게로 설정"
 
 #. js-lingui-explicit-id
 #: app/components/HomeSourcePromptHost.tsx
@@ -3054,7 +3054,7 @@ msgstr "{summary} · 네트워크: {networkCause}"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.noSource"
-msgstr "일치하는 소스가 없습니다"
+msgstr "일치하는 가게 없음"
 
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
@@ -3117,7 +3117,7 @@ msgstr "작품 더 불러오기 다시 시도"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.searchSource"
-msgstr "소스 검색…"
+msgstr "가게 검색…"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverShapedSections.tsx
@@ -3188,7 +3188,7 @@ msgstr "모두 보기"
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.sessionExpired.body"
-msgstr "제공자 작품을 계속 둘러보려면 다시 로그인하세요."
+msgstr "가게 작품을 계속 둘러보려면 다시 로그인하세요."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
@@ -3214,17 +3214,17 @@ msgstr "작품 {total}개 중 {number}번째 보기"
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.body"
-msgstr "제공자 작품에는 계정이 필요합니다. 라이브러리는 이 기기에 유지됩니다."
+msgstr "가게 작품을 보려면 계정이 필요합니다. 라이브러리는 이 기기에 유지됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.region"
-msgstr "제공자 로그인"
+msgstr "가게 로그인"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.title"
-msgstr "로그인하여 제공자 둘러보기"
+msgstr "로그인하여 가게 둘러보기"
 
 #. Names the floating button that switches the source Discover shows.
 #. Names the floating button that switches the source Discover shows.
@@ -3232,7 +3232,7 @@ msgstr "로그인하여 제공자 둘러보기"
 #: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.source"
-msgstr "소스"
+msgstr "가게"
 
 #. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
@@ -3320,7 +3320,7 @@ msgstr "테스트 중 DNS가 변경되었습니다. 현재 설정이 유지되�
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.checking"
-msgstr "Cloudflare로 소스 호스트 이름 확인 중…"
+msgstr "Cloudflare로 가게 호스트 이름 확인 중…"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
@@ -3335,7 +3335,7 @@ msgstr "이 조회는 Cloudflare로 전송됩니다. 성공하면 앱은 현재 
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.saved"
-msgstr "Cloudflare로 소스 호스트 이름이 확인되었습니다. Cloudflare DNS가 저장되었습니다."
+msgstr "Cloudflare로 가게 호스트 이름을 확인했습니다. Cloudflare DNS가 저장되었습니다."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
@@ -3345,7 +3345,7 @@ msgstr "Cloudflare DNS 사용해 보기"
 #. js-lingui-explicit-id
 #: app/features/settings/components/CloudflareDnsSuggestion.tsx
 msgid "dns.trial.unresolved"
-msgstr "Cloudflare에서 소스를 확인할 수 없습니다. 이전 DNS 설정이 유지되었습니다."
+msgstr "Cloudflare가 가게를 확인하지 못했습니다. 이전 DNS 설정이 유지되었습니다."
 
 #. js-lingui-explicit-id
 #: app/features/downloads/download-engine.ts
@@ -3361,7 +3361,7 @@ msgstr "저장공간 관리"
 #. js-lingui-explicit-id
 #: app/features/downloads/download-engine.ts
 msgid "downloads.noProvider"
-msgstr "이 챕터에는 다운로드할 제공자가 없습니다."
+msgstr "이 회차를 다운로드할 가게가 없습니다."
 
 #. js-lingui-explicit-id
 #: app/components/DownloadSelectionNotice.tsx
@@ -3417,12 +3417,12 @@ msgstr "챕터 내 위치가 최신 상태입니다."
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.badges.providerUnavailable"
-msgstr "제공자를 사용할 수 없음"
+msgstr "가게 이용 불가"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.badges.providerUnavailableDescription"
-msgstr "소스에 연결할 수 있을 때 다시 시도하세요."
+msgstr "가게에 연결할 수 있을 때 다시 시도해 주세요."
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
@@ -3814,12 +3814,12 @@ msgstr "라이브러리 열기"
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.blocked"
-msgstr "이 네트워크가 소스를 차단하고 있습니다."
+msgstr "이 네트워크가 가게를 차단하고 있습니다."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.dns"
-msgstr "소스에 연결할 수 없습니다. 네트워크 또는 DNS가 차단하고 있을 수 있습니다."
+msgstr "가게에 연결할 수 없습니다. 네트워크 또는 DNS가 차단하고 있을 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -3829,12 +3829,12 @@ msgstr "연결이 거부되거나 끊어졌습니다."
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.server"
-msgstr "소스에 문제가 있습니다."
+msgstr "가게에 문제가 발생했습니다."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.cause.timeout"
-msgstr "소스 응답이 너무 오래 걸렸습니다."
+msgstr "가게 응답 시간이 초과되었습니다."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -3865,12 +3865,12 @@ msgstr "로컬 라이브러리가 다시 시작되어 이 변경 사항이 저�
 #: app/features/search/components/SearchPage.tsx
 #: app/lib/failure-copy.ts
 msgid "error.kind.providerUnavailable"
-msgstr "소스가 응답하지 않습니다. 잠시 후 다시 시도하세요."
+msgstr "가게가 응답하지 않습니다. 잠시 후 다시 시도해 주세요."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.kind.rateLimited"
-msgstr "소스가 요청을 제한하고 있습니다. 잠시 기다린 후 다시 시도하세요."
+msgstr "가게가 요청을 제한하고 있습니다. 잠시 후 다시 시도해 주세요."
 
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
@@ -3904,7 +3904,7 @@ msgstr "오프라인 상태"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.rateLimited"
-msgstr "소스가 요청 속도를 제한하고 있음"
+msgstr "가게가 요청을 제한하고 있습니다"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -3916,13 +3916,13 @@ msgstr "연결이 거부됨"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.server"
-msgstr "소스가 오류를 반환함"
+msgstr "가게에서 오류를 반환했습니다"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.timeout"
-msgstr "소스 시간 초과"
+msgstr "가게 응답 시간이 초과되었습니다"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -3934,7 +3934,7 @@ msgstr "보안 연결 실패"
 #: app/features/extensions/extensions-labels.ts
 #: app/lib/failure-copy.ts
 msgid "error.phrase.unknown"
-msgstr "소스가 응답하지 않음"
+msgstr "가게가 응답하지 않았습니다"
 
 #. Gateway per-account allowance; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -3962,7 +3962,7 @@ msgstr "공유 게이트웨이가 지금 한도에 도달했습니다. 잠시 �
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.rateLimit.source"
-msgstr "출처가 요청을 제한하고 있습니다. {seconds}초 후에 다시 시도하세요."
+msgstr "가게가 요청을 제한하고 있습니다. {seconds}초 후에 다시 시도하세요."
 
 #. Upstream MangaDex rate limit/park; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -4703,32 +4703,32 @@ msgstr "업데이트가 변경되었거나 검토되지 않았습니다. 업데�
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityDescription"
-msgstr "이 기기에 저장된 제공자 작업, 실패, 상태 확인."
+msgstr "이 기기에 저장된 가게 작업, 오류 및 상태 점검 기록입니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.all"
-msgstr "이 제공자에 기록된 활동이 없습니다."
+msgstr "이 가게에 기록된 활동이 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.error"
-msgstr "이 제공자에 기록된 오류가 없습니다."
+msgstr "이 가게에 기록된 오류가 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.info"
-msgstr "이 제공자에 기록된 정보가 없습니다."
+msgstr "이 가게에 기록된 정보가 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEmpty.warn"
-msgstr "이 제공자에 기록된 경고가 없습니다."
+msgstr "이 가게에 기록된 경고가 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.activityEntries"
-msgstr "제공자 활동 항목"
+msgstr "가게 활동 항목"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4743,17 +4743,17 @@ msgstr "최근 활동"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesCount"
-msgstr "{count, plural, one {#개의 라이브러리 제목이 이 제공자를 사용합니다} other {#개의 라이브러리 제목이 이 제공자를 사용합니다}}"
+msgstr "{count, plural, one {#개의 라이브러리 작품이 이 가게를 사용 중입니다} other {#개의 라이브러리 작품이 이 가게를 사용 중입니다}}"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesDescription"
-msgstr "이 제공자를 사용하는 라이브러리 제목입니다. 다른 제공자로 옮기려면 다른 소스를 선택하세요."
+msgstr "이 가게를 사용하는 라이브러리 작품입니다. 다른 가게를 선택해 전환할 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.affectedTitlesEmpty"
-msgstr "이 제공자를 사용하는 라이브러리 제목이 없습니다."
+msgstr "이 가게를 사용하는 라이브러리 작품이 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4789,7 +4789,7 @@ msgstr "스토어로 돌아가기"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.capabilitiesDescription"
-msgstr "이 제공자가 제공하는 기능."
+msgstr "이 가게에서 제공하는 기능입니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4889,7 +4889,7 @@ msgstr "경고"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.healthCheckDescription"
-msgstr "설치, 런타임 바인딩, 선언된 기능에 정적 검사를 실행합니다. 선택적 네트워크 검사는 제공자 검색을 한 번 실행하며 기본적으로 꺼져 있습니다."
+msgstr "설치 상태, 런타임 연결, 선언된 기능에 대한 정적 점검을 실행합니다. 선택적 네트워크 점검은 가게 검색을 한 번 실행하며 기본적으로 꺼져 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4909,7 +4909,7 @@ msgstr "상태 확인"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.includeNetworkCheck"
-msgstr "네트워크 검사 포함(제공자 검색 실행)"
+msgstr "네트워크 점검 포함(가게 검색 실행)"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4924,12 +4924,12 @@ msgstr "마지막 확인: {formattedDate}"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.loadErrorMessage"
-msgstr "제공자 세부 정보를 불러오지 못했습니다. 잠시 후 다시 시도하세요."
+msgstr "가게 세부 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.loadErrorTitle"
-msgstr "제공자를 불러올 수 없습니다"
+msgstr "가게를 불러올 수 없음"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4959,7 +4959,7 @@ msgstr "아직 상태 확인을 실행하지 않았습니다."
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.noManifestUrl"
-msgstr "이 제공자에 기록된 매니페스트 URL이 없어 업데이트를 확인할 수 없습니다."
+msgstr "이 가게에는 업데이트 출처가 기록되어 있지 않아 업데이트를 확인할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -4984,17 +4984,17 @@ msgstr "개요"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.permissionsDescription"
-msgstr "제공자가 요청한 네트워크 및 저장공간 접근 권한."
+msgstr "이 가게가 요청하는 네트워크 및 저장소 접근 권한입니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.providerDetails"
-msgstr "제공자 세부 정보"
+msgstr "가게 세부 정보"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.providerWarningsTitle"
-msgstr "제공자 경고"
+msgstr "가게 경고"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5034,12 +5034,12 @@ msgstr "제거"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallBody"
-msgstr "이 기기에서 제공자 기록과 저장된 설정을 제거합니다. 라이브러리, 만화 항목, 읽기 진행률은 유지됩니다. 매니페스트 URL에서 제공자를 다시 설치할 수 있습니다."
+msgstr "이 기기에서 가게와 저장된 설정을 제거합니다. 라이브러리, 작품 항목, 읽기 진행률은 그대로 유지됩니다. 스토어에서 언제든 다시 설치할 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallBuiltInBody"
-msgstr "이 기기에서 제공자 기록과 저장된 설정을 제거합니다. 라이브러리, 만화 항목, 읽기 진행률은 유지됩니다. 이 제공자는 기본 제공이므로 재시작이나 앱 업데이트 후 다시 설치되지 않으며 백업 복원으로도 돌아오지 않습니다. 앱의 로컬 데이터를 지워야만 복원됩니다."
+msgstr "이 기기에서 가게와 저장된 설정을 제거합니다. 라이브러리, 작품 항목, 읽기 진행률은 그대로 유지됩니다. 이 가게는 기본 포함 항목이므로 앱을 재시작하거나 업데이트해도 다시 설치되지 않으며 백업 복원으로도 되돌아오지 않습니다. 앱의 로컬 데이터를 모두 지워야 복원됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5049,7 +5049,7 @@ msgstr "제거 중…"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstallProvider"
-msgstr "제공자 제거"
+msgstr "가게 제거"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5119,7 +5119,7 @@ msgstr "업데이트 확인 실패"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateConfirmBody"
-msgstr "제공자 매니페스트가 검증된 원격 매니페스트로 교체됩니다. 활성화 상태와 저장된 설정은 그대로 유지됩니다."
+msgstr "가게를 검증된 버전으로 업데이트합니다. 활성화 상태와 저장된 설정은 그대로 유지됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5129,7 +5129,7 @@ msgstr "{providerName} 업데이트: v{version}?"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateProvider"
-msgstr "제공자 업데이트"
+msgstr "가게 업데이트"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5192,7 +5192,7 @@ msgstr "문서를 불러올 수 없습니다."
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.error.removeProvider"
-msgstr "제공자를 제거할 수 없습니다."
+msgstr "가게를 제거할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/routes/extensions.lazy.tsx
@@ -5207,7 +5207,7 @@ msgstr "레시피를 검토할 수 없습니다."
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.error.saveSettings"
-msgstr "제공자 설정을 저장할 수 없습니다."
+msgstr "가게 설정을 저장할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/lib/use-manual-publisher-key.ts
@@ -5218,7 +5218,7 @@ msgstr "게시자 키를 신뢰할 수 없습니다."
 #: app/routes/extensions.$providerId.lazy.tsx
 #: app/routes/extensions.lazy.tsx
 msgid "extensions.error.updateProvider"
-msgstr "제공자를 업데이트할 수 없습니다."
+msgstr "가게를 업데이트할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/lib/use-manual-publisher-key.ts
@@ -5840,12 +5840,12 @@ msgstr "선언된 언어 없음"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.providerCount.one"
-msgstr "설치된 제공자 1개"
+msgstr "설치된 가게 1곳"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.providerCount.other"
-msgstr "설치된 제공자 {count}개"
+msgstr "설치된 가게 {count}곳"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6350,7 +6350,7 @@ msgstr "성인 콘텐츠 허용"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.allowMatureContentDescription"
-msgstr "앱에서도 노골적인 콘텐츠를 허용할 때 제공자의 성인 등급을 요청합니다."
+msgstr "앱에서도 성인 콘텐츠를 허용한 경우 가게의 성인 등급을 요청합니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6360,12 +6360,12 @@ msgstr "인증"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.authenticationPlaceholder"
-msgstr "이 빌드에서는 제공자 로그인을 사용할 수 없습니다. 이 자리 표시자는 나중에 사용할 수 있도록 저장됩니다."
+msgstr "이 빌드에서는 가게 로그인을 사용할 수 없습니다. 지원될 때를 대비해 이 자리 표시자가 저장됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.authenticationSession"
-msgstr "제공자가 이 기기에서 활성 세션을 보고합니다."
+msgstr "이 가게는 이 기기에서 활성 세션을 보고합니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6375,7 +6375,7 @@ msgstr "콘텐츠 언어"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.contentLanguagesDescription"
-msgstr "상속은 앱 설정을 따릅니다. 목록은 해당 번역만 요청하고, 모두는 제공자가 게시하는 모든 번역을 허용합니다."
+msgstr "앱 설정 따르기는 앱 설정을 따릅니다. 목록은 해당 번역만 요청하며, 모든 언어는 가게가 제공하는 모든 번역을 받습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6400,7 +6400,7 @@ msgstr "제외된 태그"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.excludedTagsDescription"
-msgstr "이 제공자의 결과에서 숨길 쉼표로 구분된 태그 식별자."
+msgstr "이 가게 결과에서 숨길 태그 식별자(쉼표로 구분)."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6415,7 +6415,7 @@ msgstr "포함된 태그"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.includedTagsDescription"
-msgstr "제공자가 인식하는 쉼표로 구분된 태그 식별자. 비워 두면 모든 태그가 포함됩니다."
+msgstr "가게가 인식하는 태그 식별자(쉼표로 구분). 비워 두면 모든 태그를 포함합니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6430,12 +6430,12 @@ msgstr "설정이 저장되지 않았습니다"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.providerDefault"
-msgstr "제공자 기본값"
+msgstr "가게 기본값"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.providerOptions"
-msgstr "제공자 옵션"
+msgstr "가게 옵션"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6445,12 +6445,12 @@ msgstr "속도 제한 재정의(분당 요청 수)"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.rateLimitDescription"
-msgstr "분당 허용되는 요청 수. 비워 두면 제공자 기본값을 사용합니다."
+msgstr "분당 허용 요청 수입니다. 비워 두면 가게 기본값을 사용합니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.rateLimitDescriptionWithDefault"
-msgstr "분당 허용되는 요청 수. 비워 두면 제공자 기본값 {requestsPerMinute}을 사용합니다."
+msgstr "분당 허용 요청 수입니다. 비워 두면 가게 기본값({requestsPerMinute})을 사용합니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6475,7 +6475,7 @@ msgstr "암시적"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.ratingsDescription"
-msgstr "모든 등급을 끄면 제공자 기본값을 사용합니다. 앱 설정에서 NSFW를 꺼도 결과는 안전 및 암시적 콘텐츠로 제한됩니다."
+msgstr "모든 등급을 끄면 가게 기본값을 사용합니다. 앱 설정에서 NSFW를 끄면 결과는 여전히 안전 및 가벼운 수위로 제한됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6485,7 +6485,7 @@ msgstr "지역 / 로케일"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.regionLocaleDescription"
-msgstr "이 제공자 카탈로그의 선호 지역."
+msgstr "이 가게 카탈로그에서 선호하는 지역입니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6505,12 +6505,12 @@ msgstr "설정 저장"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.sectionDescription"
-msgstr "이 제공자가 선언한 설정만 표시되며, 저장된 값은 다음 제공자 요청에 적용됩니다."
+msgstr "이 가게가 지원하는 설정만 표시되며, 저장된 값은 다음 가게 요청부터 적용됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.sectionTitle"
-msgstr "제공자 설정"
+msgstr "가게 설정"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6520,7 +6520,7 @@ msgstr "선택한 언어"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.settingsForm.selectedLanguagesDescription"
-msgstr "이 제공자의 챕터 및 번역용 쉼표로 구분된 언어 코드."
+msgstr "이 가게의 회차 및 번역에 사용할 언어 코드(쉼표로 구분)."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6580,7 +6580,7 @@ msgstr "비활성화됨"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.disableProvider"
-msgstr "제공자 비활성화"
+msgstr "가게 끄기"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6590,7 +6590,7 @@ msgstr "활성화됨"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.enableProvider"
-msgstr "제공자 활성화"
+msgstr "가게 켜기"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6615,7 +6615,7 @@ msgstr "알 수 없음"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.shared.installedProviders"
-msgstr "설치된 제공자"
+msgstr "설치된 가게"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6715,12 +6715,12 @@ msgstr "소스 보기"
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.trust.declineFailed"
-msgstr "이 제공자에 대한 선택을 저장할 수 없습니다."
+msgstr "이 가게에 대한 선택을 저장할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/routes/extensions.$providerId.lazy.tsx
 msgid "extensions.trust.holdFailed"
-msgstr "이 제공자를 보류할 수 없습니다."
+msgstr "이 가게를 보류할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6745,27 +6745,27 @@ msgstr "취소됨"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldBody.keep"
-msgstr "보류했기 때문에 유지하기 전까지 새 제공자 호출이 거부됩니다. 나중에 게시자 키를 신뢰해도 보류가 해제되지 않습니다. 이 기기에 이미 저장된 챕터는 계속 읽을 수 있습니다."
+msgstr "보류 상태로 두었기 때문에 그대로 유지하기 전까지 새 가게 요청이 거부됩니다. 나중에 게시자 키를 신뢰해도 보류가 해제되지 않습니다. 이 기기에 이미 저장된 회차는 계속 읽을 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldBody.reinstall"
-msgstr "보류했기 때문에 유지하거나 서명된 소스에서 다시 설치할 때까지 새 제공자 호출이 거부됩니다. 나중에 게시자 키를 신뢰해도 보류가 해제되지 않습니다. 이 기기에 이미 저장된 챕터는 계속 읽을 수 있습니다."
+msgstr "보류 상태로 두었기 때문에 그대로 유지하거나 서명된 출처에서 다시 설치하기 전까지 새 가게 요청이 거부됩니다. 나중에 게시자 키를 신뢰해도 보류가 해제되지 않습니다. 이 기기에 이미 저장된 회차는 계속 읽을 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.heldTitle"
-msgstr "제공자 보류 중"
+msgstr "가게 보류됨"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.holdDialogBody.keep"
-msgstr "설치된 상태와 저장된 챕터는 유지되지만 유지하기 전까지 새 제공자 호출이 이루어지지 않습니다. 다시 켜도 보류가 해제되지 않습니다."
+msgstr "설치 상태와 저장된 회차는 그대로 유지되지만, 그대로 유지하기 전까지 새 가게 요청을 보내지 않습니다. 다시 켜도 보류는 해제되지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.holdDialogBody.reinstall"
-msgstr "설치된 상태와 저장된 챕터는 유지되지만 유지하거나 검증된 소스에서 다시 설치할 때까지 새 제공자 호출이 이루어지지 않습니다. 다시 켜도 보류가 해제되지 않습니다."
+msgstr "설치 상태와 저장된 회차는 그대로 유지되지만, 그대로 유지하거나 검증된 출처에서 다시 설치하기 전까지 새 가게 요청을 보내지 않습니다. 다시 켜도 보류는 해제되지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6795,12 +6795,12 @@ msgstr "미검증 상태로 유지됨"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.pausedBody"
-msgstr "MangaVerse가 이 소스를 일시 중지하여 당분간 새 요청을 보내지 않습니다. 이 기기에 이미 저장된 챕터는 계속 읽을 수 있습니다."
+msgstr "MangaVerse에서 이 가게를 일시 중지했으므로 당분간 새 요청을 보내지 않습니다. 이 기기에 이미 저장된 회차는 계속 읽을 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.pausedTitle"
-msgstr "소스 일시 중지됨"
+msgstr "가게 일시 중지됨"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6820,22 +6820,22 @@ msgstr "버전 또는 게시자 키가 취소 목록에 있어 새 검색, 업�
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.revokedTitle"
-msgstr "제공자 취소됨"
+msgstr "가게 철회됨"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldBody.keep"
-msgstr "게시자 서명 없이 설치되어 선택할 때까지 새 제공자 호출이 이루어지지 않습니다. 사용하려면 그대로 유지하세요. 이 기기에 이미 저장된 챕터는 계속 읽을 수 있습니다."
+msgstr "게시자 서명 없이 설치되었으므로 선택할 때까지 새 가게 요청을 보내지 않습니다. 사용하려면 그대로 유지하세요. 이 기기에 이미 저장된 회차는 계속 읽을 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldBody.reinstall"
-msgstr "게시자 서명 없이 설치되어 선택할 때까지 새 제공자 호출이 이루어지지 않습니다. 사용하려면 그대로 유지하거나 서명된 소스에서 다시 설치하세요. 이 기기에 이미 저장된 챕터는 계속 읽을 수 있습니다."
+msgstr "게시자 서명 없이 설치되었으므로 선택할 때까지 새 가게 요청을 보내지 않습니다. 사용하려면 그대로 유지하거나 서명된 출처에서 다시 설치하세요. 이 기기에 이미 저장된 회차는 계속 읽을 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unsignedHeldTitle"
-msgstr "서명되지 않은 제공자 보류 중"
+msgstr "서명되지 않은 가게 보류됨"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6845,7 +6845,7 @@ msgstr "게시자 서명 없이 설치되었습니다."
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unverifiedBody"
-msgstr "{reason} 선택하기 전까지 아무것도 변경되지 않습니다. 서명된 소스에서 다시 설치하거나, 그대로 유지하거나, 새 제공자 호출이 없도록 보류하세요."
+msgstr "{reason} 선택할 때까지 아무것도 바뀌지 않습니다. 서명된 출처에서 다시 설치하거나, 그대로 유지하거나, 새 가게 요청을 보내지 않도록 보류할 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6855,7 +6855,7 @@ msgstr "이 기기에서 게시자 키가 대역 외로 검증되지 않았습�
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.unverifiedTitle"
-msgstr "미검증 제공자"
+msgstr "확인되지 않은 가게"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts
@@ -7593,7 +7593,7 @@ msgstr "로컬 우선"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateBody"
-msgstr "광고 없음, 추적 없음, 원하는 소스만."
+msgstr "광고 없음, 추적 없음, 내가 고른 가게만."
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
@@ -7959,7 +7959,7 @@ msgstr "선택 항목 즐겨찾기"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.filterByProvider"
-msgstr "제공자별 필터"
+msgstr "가게별 필터"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -8111,7 +8111,7 @@ msgstr "{progressValue}% 읽음"
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.provider"
-msgstr "제공자"
+msgstr "가게"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryUpdates.tsx
@@ -8468,7 +8468,7 @@ msgstr "읽기 진행률"
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
 msgid "library.shelves.field.provider"
-msgstr "제공자"
+msgstr "가게"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
@@ -8538,7 +8538,7 @@ msgstr "아직 라이브러리 카테고리가 없습니다."
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelfRuleRow.tsx
 msgid "library.shelves.noProviders"
-msgstr "아직 라이브러리에 제공자가 없습니다."
+msgstr "라이브러리에 아직 가게가 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ShelvesSettingsPage.tsx
@@ -8704,7 +8704,7 @@ msgstr "진행률 · 많은 순"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.sort.provider"
-msgstr "제공자 · A–Z"
+msgstr "가게 · 가나다순"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -8907,7 +8907,7 @@ msgstr "업데이트 실패"
 #: app/features/library/components/LibraryUpdates.tsx
 #: app/features/library/update-labels.ts
 msgid "library.updates.hint"
-msgstr "제공자에서 새 챕터를 확인하세요."
+msgstr "가게에서 새 회차를 확인하세요."
 
 #. Badge on a new-chapter digest row.
 #. js-lingui-explicit-id
@@ -8936,7 +8936,7 @@ msgstr "새 챕터"
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.noProviderSource"
-msgstr "제공자 소스 없음"
+msgstr "연결된 가게 없음"
 
 #. Update check progress; titles checked, then all titles.
 #. js-lingui-explicit-id
@@ -9184,7 +9184,7 @@ msgstr "{offlineChapters}/{totalChapters} 오프라인"
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openSource"
-msgstr "소스 열기"
+msgstr "가게 열기"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -9270,7 +9270,7 @@ msgstr "적용 중…"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.applying.description"
-msgstr "로컬 라이브러리의 제공자 매핑을 업데이트하는 중입니다. 이 탭을 열어 두세요."
+msgstr "로컬 라이브러리의 가게 연결을 업데이트하고 있습니다. 이 탭을 열어 두세요."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9378,7 +9378,7 @@ msgstr "소스 id: {0}"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidate.targetId"
-msgstr "대상 제공자 만화 id"
+msgstr "대상 가게 작품 ID"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9393,7 +9393,7 @@ msgstr "마이그레이션 후보"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.description"
-msgstr "각 작품을 대상 제공자에서 검색하고 일치 항목을 검토한 후 마이그레이션할 항목을 선택하세요."
+msgstr "대상 가게에서 각 작품을 검색하고 일치 항목을 확인한 뒤 마이그레이션할 작품을 선택하세요."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9403,7 +9403,7 @@ msgstr "전체 선택 해제"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.downloadsBody"
-msgstr "캐시되거나 다운로드된 챕터 파일 및 제공자별 데이터는 소스 제공자에 남습니다. 큰 마이그레이션 전에 백업을 내보내세요."
+msgstr "캐시되거나 다운로드된 회차 파일과 가게별 데이터는 원래 가게에 남습니다. 대규모 마이그레이션 전에 백업을 내보내세요."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9413,7 +9413,7 @@ msgstr "다운로드한 챕터는 마이그레이션되지 않을 수 있음"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.candidates.empty"
-msgstr "선택한 소스 제공자에 연결된 라이브러리 작품이 없습니다."
+msgstr "선택한 가게에 연결된 라이브러리 작품이 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9452,7 +9452,7 @@ msgstr "마이그레이션 확인"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.description"
-msgstr "라이브러리 작품을 한 제공자에서 다른 제공자로 이동합니다. 변경 사항을 적용하기 전에 일치 항목을 검토하세요."
+msgstr "라이브러리 작품을 한 가게에서 다른 가게로 옮깁니다. 변경 사항을 적용하기 전에 일치 항목을 확인하세요."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -9464,7 +9464,7 @@ msgstr "닫기"
 #. placeholder {1}: downloads.offline
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.body"
-msgstr "이전 소스에 유지된 다운로드: {0}(오프라인 {1}). 이전 소스 매핑에 저장되어 오프라인에서도 읽을 수 있으며, 마이그레이션은 다운로드나 캐시된 페이지를 삭제하지 않습니다."
+msgstr "이전 가게에 유지된 다운로드: {0}(오프라인 {1}). 이전 가게에 저장되어 오프라인으로 계속 읽을 수 있으며, 마이그레이션은 다운로드나 캐시된 페이지를 삭제하지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9474,7 +9474,7 @@ msgstr "나중에 저장소에서 검토하거나 삭제할 수 있습니다."
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.none"
-msgstr "영향을 받는 다운로드 챕터가 없습니다. 이전 소스에서 아무것도 삭제되지 않습니다."
+msgstr "영향받는 다운로드 회차가 없습니다. 이전 가게에서 아무것도 삭제되지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9486,12 +9486,12 @@ msgstr "저장소 열기"
 #. placeholder {1}: downloads.offlineCount
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.perTitle"
-msgstr "이전 소스의 다운로드: {0}(오프라인 {1})."
+msgstr "이전 가게의 다운로드: {0}(오프라인 {1})."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.downloads.title"
-msgstr "오프라인 다운로드는 이전 소스에 남습니다"
+msgstr "오프라인 다운로드는 이전 가게에 유지됩니다"
 
 #. js-lingui-explicit-id
 #: app/queries/migration-mutations.ts
@@ -9528,17 +9528,17 @@ msgstr "잘못된 마이그레이션 링크"
 #. placeholder {0}: sourceNames.join(', ')
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.multipleBody"
-msgstr "이 배치는 {0} 전체에서 선호 제공자 매핑별로 작품을 묶습니다. 마이그레이션은 소스 매핑별로 진행되므로 매핑을 마이그레이션할 제공자를 선택하세요. 해당 제공자에 매핑이 없는 작품은 건너뛰고 아래에 나열됩니다."
+msgstr "이 묶음은 {0}의 기본 가게별로 작품을 분류합니다. 마이그레이션은 한 번에 한 가게씩 진행됩니다. 작품을 옮길 가게를 선택하세요. 해당 가게에 연결되지 않은 작품은 건너뛰며 아래에 표시됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.multipleTitle"
-msgstr "이 선택에 여러 소스 제공자가 있음"
+msgstr "선택 항목에 여러 가게가 포함되어 있습니다"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.selectedSource"
-msgstr "선택한 소스 제공자"
+msgstr "선택한 가게"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: requestedMangaIds.length
@@ -9597,12 +9597,12 @@ msgstr "이 링크에는 작품이 너무 많습니다. 한 배치에는 최대 
 #. placeholder {0}: requestedMangaIds.length
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.unavailableBody"
-msgstr "{0, plural, one {{providerId} 설치·활성화 상태가 아니어서 선택한 #개 작품을 여기서 마이그레이션할 수 없습니다. 제공자를 설치하거나 활성화하거나 다른 소스를 선택하거나 라이브러리에서 다시 시작하세요.} other {{providerId} 설치·활성화 상태가 아니어서 선택한 #개 작품을 여기서 마이그레이션할 수 없습니다. 제공자를 설치하거나 활성화하거나 다른 소스를 선택하거나 라이브러리에서 다시 시작하세요.}}"
+msgstr "{0, plural, one {{providerId}이(가) 설치되어 있거나 켜져 있지 않아 선택한 작품 #개를 마이그레이션할 수 없습니다. 가게를 설치하거나 켜고, 다른 가게를 선택하거나, 라이브러리에서 다시 시작하세요.} other {{providerId}이(가) 설치되어 있거나 켜져 있지 않아 선택한 작품 #개를 마이그레이션할 수 없습니다. 가게를 설치하거나 켜고, 다른 가게를 선택하거나, 라이브러리에서 다시 시작하세요.}}"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.unavailableTitle"
-msgstr "선택한 소스 제공자를 사용할 수 없음"
+msgstr "선택한 가게를 사용할 수 없음"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9648,34 +9648,34 @@ msgstr "만화 식별 정보를 찾을 수 없습니다."
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sameProvider"
-msgstr "소스와 대상 제공자는 서로 달라야 합니다."
+msgstr "원본 가게와 대상 가게는 서로 달라야 합니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sourceChapters"
-msgstr "소스 제공자에서 다운로드하거나 캐시한 챕터는 자동으로 이전되지 않을 수 있습니다."
+msgstr "원래 가게에서 다운로드하거나 캐시한 회차는 자동으로 옮겨지지 않을 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.sourceMappingMissing"
-msgstr "이 작품은 선택한 소스 제공자에 연결되어 있지 않습니다."
+msgstr "이 작품은 선택한 가게에 연결되어 있지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.targetCollision"
-msgstr "대상 제공자 만화 id가 이미 다른 작품에 연결되어 있습니다."
+msgstr "대상 가게의 작품 ID가 이미 다른 작품에 연결되어 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.targetExists"
-msgstr "이 작품의 대상 제공자 매핑이 이미 존재합니다."
+msgstr "이 작품은 이미 대상 가게에 연결되어 있습니다."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
 #. placeholder {1}: comparison.target.index
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.comparable"
-msgstr "이전 소스의 마지막 읽은 위치: {0}화({sourcePercent}%). 대상에 {1}화가 있습니다. 진행률은 복사되지 않으므로 이전 챕터에 유지되고 대상은 자체 상태에서 시작합니다."
+msgstr "이전 가게에서 마지막으로 읽은 회차: {0}화({sourcePercent}%). 대상에 {1}화가 있지만 진행률은 복사되지 않으므로 이전 회차에 남고 대상은 자체 상태로 시작합니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9685,7 +9685,7 @@ msgstr "마지막 읽은 위치"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.none"
-msgstr "비교할 이전 소스의 읽기 진행률이 없습니다."
+msgstr "이전 가게에 비교할 읽기 진행률이 없습니다."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
@@ -9693,13 +9693,13 @@ msgstr "비교할 이전 소스의 읽기 진행률이 없습니다."
 #. placeholder {2}: comparison.targetChapterCount
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.targetMissingChapter"
-msgstr "이전 소스의 마지막 읽은 위치: {0}화({sourcePercent}%). 대상에 {1}화가 없습니다(총 {2}화). 진행률은 이전 챕터에 남고 대상에서는 연결되지 않습니다."
+msgstr "이전 가게에서 마지막으로 읽은 회차: {0}화({sourcePercent}%). 대상에 {1}화가 없어({2}개 보유) 진행률은 이전 회차에 남고 대상에 연결되지 않습니다."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: source.index
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.lastRead.targetNoChapters"
-msgstr "이전 소스의 마지막 읽은 위치: {0}화({sourcePercent}%). 대상에 아직 캐시된 챕터가 없습니다. 진행률은 이전 챕터에 남고, 전환 후 대상 챕터는 새 소스에서 불러옵니다."
+msgstr "이전 가게에서 마지막으로 읽은 회차: {0}화({sourcePercent}%). 대상에 아직 캐시된 회차가 없으므로 진행률은 이전 회차에 남고 전환 후 새 가게에서 대상 회차를 불러옵니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9719,22 +9719,22 @@ msgstr "다운로드하거나 캐시한 챕터 파일"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.providerData"
-msgstr "소스 제공자 id, 인증, 제공자 전용 메타데이터"
+msgstr "가게 ID, 로그인 정보 및 가게 전용 세부 정보"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.urls"
-msgstr "제공자별 URL 및 페이지 캐시"
+msgstr "가게별 URL 및 페이지 캐시"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.activeMoved"
-msgstr "이동한 활성 소스"
+msgstr "이동된 활성 가게"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.defaultsMoved"
-msgstr "이동한 기본 제공자"
+msgstr "이동된 기본 가게"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9771,12 +9771,12 @@ msgstr "복사되는 읽기 진행률"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.progressValue"
-msgstr "없음 — 이전 소스에 남음"
+msgstr "없음 — 이전 가게에 유지됨"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.providersNote"
-msgstr "{sourceProviderName}에서 {targetProviderName}(으)로 작품을 이동합니다. 이전 챕터, 읽기 진행률, 다운로드는 이전 소스 매핑에 남습니다."
+msgstr "{sourceProviderName}에서 {targetProviderName}(으)로 작품을 옮깁니다. 이전 회차, 읽기 진행률, 다운로드는 이전 가게에 남습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9791,7 +9791,7 @@ msgstr "사전 검토"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preflight.sourceChapters"
-msgstr "유지된 이전 챕터"
+msgstr "유지된 원본 회차"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPreflight.tsx
@@ -9870,42 +9870,42 @@ msgstr "작품의 출처와 이동할 위치를 선택하세요."
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.needTwo"
-msgstr "작품을 마이그레이션하려면 제공자를 두 개 이상 설치하거나 활성화하세요."
+msgstr "작품을 마이그레이션하려면 가게를 두 곳 이상 설치하거나 켜세요."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.needTwoTitle"
-msgstr "제공자 두 개 필요"
+msgstr "가게 두 곳 필요"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.selectSource"
-msgstr "소스 제공자 선택"
+msgstr "원본 가게 선택"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.selectTarget"
-msgstr "대상 제공자 선택"
+msgstr "대상 가게 선택"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.source"
-msgstr "소스 제공자"
+msgstr "원본 가게"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.target"
-msgstr "대상 제공자"
+msgstr "대상 가게"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.title"
-msgstr "제공자"
+msgstr "가게"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.validation"
-msgstr "계속하려면 서로 다른 소스 제공자와 대상 제공자를 선택하세요."
+msgstr "계속하려면 서로 다른 원본 가게와 대상 가게를 선택하세요."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -9965,7 +9965,7 @@ msgstr "검토"
 #. js-lingui-explicit-id
 #: app/features/migration/search-migration-targets.ts
 msgid "migration.search.failed"
-msgstr "대상 제공자 검색에 실패했습니다."
+msgstr "대상 가게 검색에 실패했습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -9980,7 +9980,7 @@ msgstr "{providerId}: 검색을 지원하지 않습니다."
 #. js-lingui-explicit-id
 #: app/queries/migration-query-options.ts
 msgid "migration.search.noTarget"
-msgstr "먼저 대상 제공자를 선택하세요."
+msgstr "먼저 대상 가게를 선택하세요."
 
 #. js-lingui-explicit-id
 #: app/queries/migration-query-options.ts
@@ -10062,7 +10062,7 @@ msgstr "확인"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationStepper.tsx
 msgid "migration.steps.source"
-msgstr "제공자"
+msgstr "가게"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationStepper.tsx
@@ -10146,7 +10146,7 @@ msgstr "마이그레이션 검토"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.targetFallback"
-msgstr "대상 제공자"
+msgstr "대상 가게"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10186,7 +10186,7 @@ msgstr "마이그레이션 유지"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.undo.confirm.description"
-msgstr "이 마이그레이션 배치의 이전 기본 및 활성 제공자 매핑을 복원합니다. 대상 매핑, 챕터, 읽기 진행률, 오프라인 다운로드는 그대로 남습니다."
+msgstr "이 마이그레이션 묶음의 이전 기본 가게 및 활성 가게를 복원합니다. 대상 가게 연결, 회차, 읽기 진행률, 오프라인 다운로드는 그대로 유지됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -10280,7 +10280,7 @@ msgstr "확인 결과"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.lostSource"
-msgstr "이전 챕터가 누락되었습니다(발견 {actual}, 예상 {expected})."
+msgstr "원본 회차가 누락되었습니다({actual}개 확인, {expected}개 예상)."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10290,12 +10290,12 @@ msgstr "대상 챕터가 누락되었습니다(발견 {actual}, 예상 {expected
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.ok"
-msgstr "유지된 이전 챕터: {sourceCount}. 대상 챕터: {targetCount}."
+msgstr "원본 회차 유지됨: {sourceCount}. 대상 회차: {targetCount}."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.chapters.targetEmpty"
-msgstr "대상에 아직 챕터가 없습니다. 작품을 열면 새 소스에서 불러옵니다."
+msgstr "대상에 아직 회차가 없습니다. 작품을 열면 새 가게에서 불러옵니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationVerification.tsx
@@ -10310,17 +10310,17 @@ msgstr "확인을 실행할 수 없습니다"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.changed"
-msgstr "사전 검토 이후 이전 소스의 다운로드가 변경되었습니다(현재 {actual}, 예상 {expected})."
+msgstr "이전 가게의 다운로드가 사전 확인 이후 변경되었습니다(현재 {actual}개, 예상 {expected}개)."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.lost"
-msgstr "이전 소스의 다운로드가 누락되었습니다(발견 {actual}, 예상 {expected})."
+msgstr "이전 가게의 다운로드가 누락되었습니다({actual}개 확인, {expected}개 예상)."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.none"
-msgstr "이전 소스에 다운로드가 없습니다. 유지할 항목이 없습니다."
+msgstr "이전 가게에 다운로드가 없어 유지할 항목이 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10330,7 +10330,7 @@ msgstr "다운로드에 해당하는 챕터가 없습니다."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.downloads.retained"
-msgstr "이전 소스에 유지된 다운로드: {count}(오프라인 {offline})."
+msgstr "이전 가게에 유지된 다운로드: {count}(오프라인 {offline})."
 
 #. js-lingui-explicit-id
 #: app/queries/migration-mutations.ts
@@ -10390,17 +10390,17 @@ msgstr "대상 매핑이 있습니다."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.activeMismatch"
-msgstr "활성 제공자가 대상을 가리키지 않습니다."
+msgstr "활성 가게가 대상을 가리키지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.defaultMismatch"
-msgstr "기본 제공자가 대상을 가리키지 않습니다."
+msgstr "기본 가게가 대상을 가리키지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.pointers.ok"
-msgstr "기본 및 활성 제공자가 대상을 가리킵니다."
+msgstr "기본 가게와 활성 가게가 대상을 가리킵니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10420,22 +10420,22 @@ msgstr "사전 검토에서 예상한 읽기 진행률이 없습니다."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.none"
-msgstr "비교할 읽기 진행률이 없습니다. 기존 진행률은 이전 소스에 남습니다."
+msgstr "비교할 읽기 진행률이 없습니다. 기존 진행률은 이전 가게에 남습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.observed"
-msgstr "읽기 진행률 기록 {count}개가 이전 소스에 남습니다. 진행률은 대상으로 복사되지 않습니다."
+msgstr "읽기 진행률 기록 {count}건이 이전 가게에 남습니다. 진행률은 대상으로 복사되지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.preserved"
-msgstr "읽기 진행률이 이전 소스에 남습니다({index}화, {percent}%)."
+msgstr "읽기 진행률이 이전 가게에 남습니다({index}화, {percent}%)."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.read.preservedGeneric"
-msgstr "읽기 진행률이 이전 소스에 남습니다."
+msgstr "읽기 진행률이 이전 가게에 남습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10450,12 +10450,12 @@ msgstr "확인 다시 시도"
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.rollback.pointers.mismatch"
-msgstr "제공자 매핑이 이전 상태로 복원되지 않았습니다."
+msgstr "가게 연결이 이전 상태로 복원되지 않았습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.rollback.pointers.ok"
-msgstr "이전 제공자 매핑이 복원되었습니다."
+msgstr "이전 가게 연결이 복원되었습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10470,7 +10470,7 @@ msgstr "대상 매핑이 더 이상 없습니다."
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
 msgid "migration.verify.sourceMissing"
-msgstr "소스 매핑이 없습니다."
+msgstr "원본 가게 연결이 누락되었습니다."
 
 #. js-lingui-explicit-id
 #: app/features/migration/verify-copy.ts
@@ -10515,7 +10515,7 @@ msgstr "확인"
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.verifying.live"
-msgstr "제공자 매핑, 챕터, 읽기 진행률, 다운로드를 확인하는 중입니다."
+msgstr "가게 연결, 회차, 읽기 진행률, 다운로드를 확인하고 있습니다."
 
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
@@ -10900,12 +10900,12 @@ msgstr "{name}에 연결할 수 없습니다."
 #. js-lingui-explicit-id
 #: app/components/ProviderFailureDetailsSheet.tsx
 msgid "providerFailure.sheet.generic"
-msgstr "제공자 호출이 실패했습니다."
+msgstr "가게 요청에 실패했습니다."
 
 #. js-lingui-explicit-id
 #: app/components/ProviderFailureDetailsSheet.tsx
 msgid "providerFailure.sheet.title"
-msgstr "제공자에 연결할 수 없음"
+msgstr "가게에 연결할 수 없음"
 
 #. Background provider failure toast; the classified cause sentence follows.
 #. js-lingui-explicit-id
@@ -11223,7 +11223,7 @@ msgstr "리더 진단"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.gate.error.hydrationMessage"
-msgstr "챕터는 로컬에 저장되었지만 제공자에서 페이지를 가져올 수 없습니다."
+msgstr "회차는 로컬에 저장되어 있지만 가게에서 페이지를 가져올 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11283,7 +11283,7 @@ msgstr "이 페이지를 표시할 수 없습니다"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.format.mismatch"
-msgstr "이 이미지는 소스가 선언한 유형과 일치하지 않습니다."
+msgstr "이 이미지는 가게가 선언한 형식과 일치하지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -12076,7 +12076,7 @@ msgstr "뒤쪽 미리 로드"
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
 msgid "readerSettings.setting.readingMode.description"
-msgstr "자동은 작품 선택, 페이지 모양, 제공자 태그, 그다음 전역 기본값을 사용합니다."
+msgstr "자동은 작품 선택, 페이지 형태, 가게 태그, 전역 기본값 순으로 적용합니다."
 
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
@@ -12231,7 +12231,7 @@ msgstr "전역 기본값"
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.source.metadata"
-msgstr "제공자 태그"
+msgstr "가게 태그"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
@@ -12530,7 +12530,7 @@ msgstr "{provider} 실패"
 #. js-lingui-explicit-id
 #: app/features/library/components/UpdatesPage.tsx
 msgid "releaseRadar.failures.title"
-msgstr "공급자 실패"
+msgstr "가게 오류"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/UpdatesPage.tsx
@@ -12699,7 +12699,7 @@ msgstr "언어 필터 {label} 제거"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.chip.removeProvider"
-msgstr "제공자 필터 {label} 제거"
+msgstr "{label} 가게 필터 제거"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12740,7 +12740,7 @@ msgstr "저장된 검색 {0} 삭제"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.description"
-msgstr "라이브러리와 활성화된 제공자를 검색합니다."
+msgstr "라이브러리와 활성화된 가게를 검색합니다."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12765,7 +12765,7 @@ msgstr "검색 필터"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.filters.description"
-msgstr "라이브러리와 활성화된 제공자 전체에서 결과를 좁힙니다."
+msgstr "라이브러리와 활성화된 가게의 결과를 좁힙니다."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12815,12 +12815,12 @@ msgstr "검색을 불러올 수 없습니다"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerFailedFallback"
-msgstr "제공자 검색에 실패했습니다."
+msgstr "가게 검색에 실패했습니다."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerSummary"
-msgstr "{statusCount}개 소스 중 {answeredCount}개 응답"
+msgstr "{statusCount}곳 중 {answeredCount}곳 응답"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12830,13 +12830,13 @@ msgstr "{failedNames} 실패"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerUnavailable"
-msgstr "제공자 검색을 사용할 수 없음"
+msgstr "가게 검색을 사용할 수 없음"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: failedStatuses.length
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerUnavailableSummary"
-msgstr "{0, plural, one {로컬 결과에 일치 항목이 없고 #개 제공자가 실패했습니다.} other {로컬 결과에 일치 항목이 없고 #개 제공자가 실패했습니다.}}"
+msgstr "{0, plural, one {로컬에서 일치하는 결과가 없고 가게 #곳이 실패했습니다.} other {로컬에서 일치하는 결과가 없고 가게 #곳이 실패했습니다.}}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12891,12 +12891,12 @@ msgstr "검색 저장"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.searchAllSources"
-msgstr "모든 소스 검색"
+msgstr "모든 가게 검색"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "search.searchingProviders"
-msgstr "제공자 검색 중…"
+msgstr "가게 검색 중…"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12965,7 +12965,7 @@ msgstr "콘텐츠 언어"
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentLanguagesHelp"
-msgstr "표시할 챕터 번역. 제공자가 이를 재정의할 수 있으며 검색 필터는 해당 검색에만 적용됩니다."
+msgstr "표시할 회차 번역 언어를 선택합니다. 가게마다 따로 지정할 수 있으며, 검색 필터는 해당 검색에만 적용됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -12975,12 +12975,12 @@ msgstr "콘텐츠, 성능, 지역화에 대한 전역 환경설정."
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.errors"
-msgstr "검색에서 제공자 오류 표시"
+msgstr "검색에 가게 오류 표시"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.errorsHelp"
-msgstr "제공자 실패를 조용히 숨기지 않고 검색 결과에 표시합니다."
+msgstr "가게 오류를 조용히 숨기지 않고 검색 결과에 표시합니다."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13099,7 +13099,7 @@ msgstr "상태 확인 및 문제 해결"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.extensionsHint"
-msgstr "설치된 소스 및 제공자 설정"
+msgstr "설치된 가게 및 가게 설정"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13121,7 +13121,7 @@ msgstr "마이그레이션"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.migrationHint"
-msgstr "제공자 간에 작품 이동"
+msgstr "가게 간 작품 이동"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13340,7 +13340,7 @@ msgstr "모든 언어"
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.contentLanguages.allHint"
-msgstr "소스가 제공하는 모든 것"
+msgstr "가게가 제공하는 모든 언어"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
@@ -13502,7 +13502,7 @@ msgstr "성인 콘텐츠 표시"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.matureContentHelp"
-msgstr "소스에서 18+로 표시된 작품입니다. 기본적으로 꺼져 있습니다."
+msgstr "가게에서 18+로 표시한 작품입니다. 기본값은 꺼짐입니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13645,17 +13645,17 @@ msgstr "준비됨"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesEmptyTitle"
-msgstr "아직 활성화된 소스가 없습니다"
+msgstr "아직 켜진 가게가 없습니다"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesLater"
-msgstr "계속 진행하고 나중에 소스를 추가할 수 있습니다."
+msgstr "그대로 계속하고 나중에 가게를 추가할 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesLead"
-msgstr "소스는 작품이 제공되는 곳입니다. MangaVerse에는 하나가 기본 포함되어 있으며 계속은 항상 작동합니다."
+msgstr "가게는 작품이 오는 곳입니다. MangaVerse에는 하나가 기본 포함되어 있으며 언제든 계속할 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13665,7 +13665,7 @@ msgstr "아직 활성화된 항목 없음"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourcesTitle"
-msgstr "소스"
+msgstr "가게"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -13693,7 +13693,7 @@ msgstr "완료"
 #: app/features/onboarding/components/OnboardingChrome.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.step.sources"
-msgstr "소스"
+msgstr "가게"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingChrome.tsx
@@ -13708,7 +13708,7 @@ msgstr "온보딩 단계"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.storeBody"
-msgstr "소스마다 상점이 하나씩 있고 언어별로 정리된 거리입니다. 마지막에 둘러볼 수 있습니다."
+msgstr "언어별로 정리된 가게 거리입니다. 설정이 끝난 뒤 방문할 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13764,7 +13764,7 @@ msgstr "온보딩"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.visitStore"
-msgstr "스토어에서 소스 더 찾기"
+msgstr "스토어에서 더 많은 가게 찾기"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -13993,29 +13993,29 @@ msgstr "확인 중…"
 #: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.chooseSource"
-msgstr "다른 소스 선택"
+msgstr "다른 가게 선택"
 
 #. Accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.chooseSourceAria"
-msgstr "{title}의 다른 소스 선택"
+msgstr "{title}의 다른 가게 선택"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "sourceHealth.manageProviders"
-msgstr "제공자 관리"
+msgstr "스토어 열기"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "sourceHealth.noAlternate"
-msgstr "설치되어 활성화된 다른 제공자가 없습니다. 확장에서 추가한 뒤 다른 소스를 선택하세요."
+msgstr "설치되어 켜진 다른 가게가 없습니다. 스토어에서 추가한 뒤 다른 가게를 선택하세요."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SourceSwitchControls.tsx
 msgid "sourceHealth.onlySource"
-msgstr "설치되어 켜져 있는 다른 소스가 없습니다. 하나를 추가한 뒤 다른 소스를 선택하세요."
+msgstr "설치되어 켜진 다른 가게가 없습니다. 스토어에서 추가한 뒤 다른 가게를 선택하세요."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14053,7 +14053,7 @@ msgstr "백업을 찾을 수 없음"
 #: app/components/LocalizedStates.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.description"
-msgstr "이 만화에는 아직 이 제공자의 챕터가 없습니다."
+msgstr "이 작품에는 아직 이 가게의 회차가 없습니다."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14075,13 +14075,13 @@ msgstr "책장이 비어 있습니다"
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.noProvider.description"
-msgstr "제공자를 설치하여 만화 탐색과 읽기를 시작하세요."
+msgstr "스토어에서 가게를 설치해 작품을 탐색하고 읽어 보세요."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.noProvider.title"
-msgstr "설치된 제공자 없음"
+msgstr "설치된 가게 없음"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14107,24 +14107,24 @@ msgstr "결과를 찾을 수 없음"
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "state.empty.noResults.widen"
-msgstr "철자를 확인하거나 모든 소스로 검색 범위를 넓혀 보세요."
+msgstr "철자를 확인하거나 모든 가게로 검색 범위를 넓혀 보세요."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.providerNotFound.description"
-msgstr "이 제공자는 이 기기에 설치되지 않았습니다. 제거되었거나 링크가 잘못되었을 수 있습니다."
+msgstr "이 가게는 이 기기에 설치되어 있지 않습니다. 삭제되었거나 링크가 잘못되었을 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 #: app/features/extensions/extensions-labels.ts
 msgid "state.empty.providerNotFound.title"
-msgstr "제공자를 찾을 수 없음"
+msgstr "가게를 찾을 수 없음"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.searchPrompt.description"
-msgstr "작품 제목을 입력하여 라이브러리와 활성화된 소스를 검색하세요."
+msgstr "제목을 입력해 라이브러리와 활성화된 가게를 검색하세요."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -14335,7 +14335,7 @@ msgstr "브라우저 저장공간"
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.byProvider"
-msgstr "제공자별 캐시 항목"
+msgstr "가게별 캐시 항목"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14345,7 +14345,7 @@ msgstr "캐시된 챕터와 이미지의 로컬 기록. 지워도 라이브러�
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.empty"
-msgstr "아직 저장된 제공자 캐시 메타데이터가 없습니다."
+msgstr "저장된 가게 캐시 메타데이터가 아직 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14370,7 +14370,7 @@ msgstr "회수 가능한 캐시"
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.cache.title"
-msgstr "제공자 캐시"
+msgstr "가게 캐시"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -14386,12 +14386,12 @@ msgstr "{0, plural, one {, 캐시된 이미지를 삭제할 수 없어 #개를 �
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.clear.providerCache.description"
-msgstr "로컬 저장소에서 캐시된 챕터 메타데이터와 캐시 이미지 데이터를 제거합니다. 다운로드, 라이브러리, 읽기 진행률, 설치된 제공자는 유지됩니다."
+msgstr "로컬 저장소에서 캐시된 회차 메타데이터와 이미지 데이터를 제거합니다. 다운로드, 라이브러리, 읽기 진행률, 설치된 가게는 유지됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.clear.providerCache.label"
-msgstr "제공자 캐시 지우기"
+msgstr "가게 캐시 지우기"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: result.clearedCount
@@ -14810,12 +14810,12 @@ msgstr "있음"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.missing"
-msgstr "링크가 오래되었거나 더 이상 제공되지 않는 소스일 수 있습니다."
+msgstr "링크가 오래되었거나 이 가게가 더 이상 제공되지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.missingTitle"
-msgstr "스토어에 없는 소스입니다"
+msgstr "이 가게는 스토어에 없습니다"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceBadges.tsx
@@ -14854,7 +14854,7 @@ msgstr "새 소스는 여기에 표시됩니다."
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.empty.title"
-msgstr "아직 다른 소스가 없습니다"
+msgstr "아직 다른 가게가 없습니다"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -14935,7 +14935,7 @@ msgstr "연결하는 사이트"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.facts.title"
-msgstr "소스 정보"
+msgstr "가게 정보"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceFactsList.tsx
@@ -15017,12 +15017,12 @@ msgstr "웹툰"
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
 msgid "store.link.body"
-msgstr "이 링크는 MangaVerse에서 제공하지 않는 소스입니다. 설치되거나 변경된 것은 없습니다."
+msgstr "이 링크는 MangaVerse에서 제공하지 않는 가게입니다. 아무것도 설치되거나 변경되지 않았습니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/StoreLink.tsx
 msgid "store.link.title"
-msgstr "이 소스는 스토어에 없습니다"
+msgstr "이 가게는 스토어에 없습니다"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15048,17 +15048,17 @@ msgstr "스토어에서 숨기기"
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.desktopOnly"
-msgstr "이 소스는 데스크톱 앱에서만 작동합니다."
+msgstr "이 가게는 데스크톱 앱에서만 작동합니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.disabled"
-msgstr "이 소스를 껐습니다. 소스 설정에서 다시 켜세요."
+msgstr "이 가게를 껐습니다. 설정에서 다시 켜세요."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.held"
-msgstr "소스 설정에서 허용할 때까지 앱이 이 소스를 사용하지 않습니다."
+msgstr "설정에서 허용하기 전까지 앱이 이 가게를 사용하지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -15068,17 +15068,17 @@ msgstr "다운로드한 화와 읽기 진행 상황은 그대로 있습니다."
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsAppUpdate"
-msgstr "이 소스에는 MangaVerse {version} 이상이 필요합니다."
+msgstr "이 가게는 MangaVerse {version} 이상이 필요합니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsRefresh"
-msgstr "저장된 목록이 너무 오래되어 여기서 이 소스를 사용할 수 없습니다. 계속하려면 새로고침하세요."
+msgstr "저장된 목록이 너무 오래되어 여기서 이 가게를 사용할 수 없습니다. 새로고침해 계속하세요."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
 msgid "store.notice.paused"
-msgstr "MangaVerse가 이 소스를 일시 중지했습니다. 다운로드한 화는 계속 열 수 있습니다."
+msgstr "MangaVerse에서 이 가게를 일시 중지했습니다. 다운로드한 회차는 계속 열 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-source-notice.ts
@@ -15129,17 +15129,17 @@ msgstr "취소"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.changed"
-msgstr "목록이 바뀌었습니다. 계속하기 전에 이 소스를 다시 검토하세요."
+msgstr "목록이 변경되었습니다. 계속하기 전에 이 가게를 다시 검토하세요."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.failed"
-msgstr "지금은 소스를 확인할 수 없습니다. 변경된 내용은 없습니다."
+msgstr "지금은 이 가게를 확인할 수 없습니다. 아무것도 변경되지 않았습니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.gone"
-msgstr "이 소스는 지금 제공되지 않습니다."
+msgstr "이 가게는 현재 제공되지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15149,7 +15149,7 @@ msgstr "설치 전에 확인하세요"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.installBody"
-msgstr "소스는 프로그램이 아니라 지침 목록입니다. 아래 사이트에만 연결할 수 있습니다."
+msgstr "가게는 프로그램이 아니라 지침 목록입니다. 아래 사이트에만 연결할 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15159,7 +15159,7 @@ msgstr "나중에"
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.preparing"
-msgstr "소스 확인 중…"
+msgstr "가게 확인 중…"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15194,7 +15194,7 @@ msgstr "지금 버전은 보류 중이거나 차단되었습니다."
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.reason.web"
-msgstr "새 버전은 웹에서 작동하지 않아 여기서는 이 소스를 쓸 수 없게 됩니다."
+msgstr "새 버전은 웹에서 작동하지 않으므로 이 가게가 여기에서 중단됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -15242,7 +15242,7 @@ msgstr "모든 언어"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 msgid "store.search.empty"
-msgstr "일치하는 소스가 없습니다. 다른 이름, 언어 또는 유형을 시도하세요."
+msgstr "일치하는 가게가 없습니다. 다른 이름, 언어 또는 유형을 시도해 보세요."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15253,7 +15253,7 @@ msgstr "유형"
 #: app/features/store/components/StoreDirectory.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.search.label"
-msgstr "소스 찾기"
+msgstr "가게 찾기"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15263,7 +15263,7 @@ msgstr "언어"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
 msgid "store.search.placeholder"
-msgstr "소스 찾기"
+msgstr "가게 찾기"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
@@ -15370,7 +15370,7 @@ msgstr "로그인"
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.signedOut.body"
-msgstr "계정이 있으면 더 많은 소스를 쓸 수 있습니다."
+msgstr "계정으로 로그인하면 더 많은 가게를 볼 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -15390,7 +15390,7 @@ msgstr "거리 목록"
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.street.label"
-msgstr "소스 거리"
+msgstr "가게 거리"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/use-place-names.ts
@@ -15501,7 +15501,7 @@ msgstr "{name} 소스를 업데이트하지 않았습니다. 새 버전이 추�
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.tooNew.body"
-msgstr "최신 소스를 보려면 앱을 업데이트하세요. 기존 소스는 계속 작동합니다."
+msgstr "최신 가게를 보려면 앱을 업데이트하세요. 기존 가게는 계속 작동합니다."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -15554,9 +15554,19 @@ msgid "sync.cancel"
 msgstr "취소"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.cleanupFailed"
+msgstr "로그아웃을 완료하지 못했습니다. 이 기기에 동기화 키가 남아 있을 수 있습니다."
+
+#. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.delete"
 msgstr "내 동기화 데이터 삭제…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
+msgstr "동기화 데이터 삭제를 완료하지 못했습니다. 이 기기에 동기화 키가 남아 있을 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -15737,17 +15747,6 @@ msgstr "다른 계정"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.destination"
-msgstr "이 행들이 {email}에 추가됩니다."
-
-msgid "sync.cleanupFailed"
-msgstr "로그아웃을 완료하지 못했습니다. 이 기기에 동기화 키가 남아 있을 수 있습니다."
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSettingsSection.tsx
-msgid "sync.deleteCleanupFailed"
-msgstr "동기화 데이터 삭제를 완료하지 못했습니다. 이 기기에 동기화 키가 남아 있을 수 있습니다."
-
 msgid "sync.preview.body"
 msgstr "이 행들이 {email}에 추가됩니다. 페이지 이미지와 읽기 기록은 이 기기에 유지됩니다. 프로젝트 소유자는 동기화되는 내용을 읽을 수 있습니다."
 
@@ -15755,6 +15754,11 @@ msgstr "이 행들이 {email}에 추가됩니다. 페이지 이미지와 읽기 
 #: app/features/sync/components/UploadPreviewDialog.tsx
 msgid "sync.preview.connecting"
 msgstr "연결 중…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
+msgstr "이 행들이 {email}에 추가됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
@@ -15862,7 +15866,7 @@ msgstr "라이브러리 항목"
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
 msgid "sync.rows.mappings"
-msgstr "제공자 링크"
+msgstr "가게 연결"
 
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
@@ -15877,7 +15881,7 @@ msgstr "읽기 진행률"
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
 msgid "sync.rows.providers"
-msgstr "제공자 설정"
+msgstr "가게 설정"
 
 #. js-lingui-explicit-id
 #: app/features/sync/format.ts
@@ -17437,7 +17441,7 @@ msgstr "MangaDex는 기본 제공되며 준비되면 다른 소스를 추가할 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.sourcesTitle"
-msgstr "직접 선택하는 소스"
+msgstr "내가 고르는 가게"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

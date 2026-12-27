@@ -15554,8 +15554,18 @@ msgid "sync.cancel"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.cleanupFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.delete"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.deleteCleanupFailed"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -15737,23 +15747,17 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.destination"
-msgstr ""
-
-msgid "sync.cleanupFailed"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSettingsSection.tsx
-msgid "sync.deleteCleanupFailed"
-msgstr ""
-
 msgid "sync.preview.body"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
 msgid "sync.preview.connecting"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx
+msgid "sync.preview.destination"
 msgstr ""
 
 #. js-lingui-explicit-id

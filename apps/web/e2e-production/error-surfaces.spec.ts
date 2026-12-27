@@ -109,7 +109,7 @@ test('Given a signed-in session and provider failure, When Discover loads, Then 
   await expect(pageError).toContainText('MangaDex couldn’t load Discover');
   await expect(page.getByTestId('discover-section-latest-error')).toHaveCount(0);
   // The cause copy, not provider text or the status, is what the user sees.
-  await expect(pageError).toContainText('This network is blocking the source.');
+  await expect(pageError).toContainText('This network is blocking the shop.');
   await expect(pageError).not.toContainText('403');
   await expect(page.locator('body')).not.toContainText('abc123');
   await expect(toasts(page)).toHaveCount(0);
@@ -180,7 +180,7 @@ test('Given one provider section fails, When Discover loads, Then its row fails 
   const sectionError = page.getByTestId('discover-section-top-rated-error');
   await expect(sectionError).toBeVisible({ timeout: 30_000 });
   await expect(sectionError).toContainText('Top rated couldn’t load');
-  await expect(sectionError).toContainText('This network is blocking the source.');
+  await expect(sectionError).toContainText('This network is blocking the shop.');
   await expect(page.getByTestId('discover-all-sections-error')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' }).first()).toBeVisible();
   await expect(page.locator('body')).not.toContainText('abc123');

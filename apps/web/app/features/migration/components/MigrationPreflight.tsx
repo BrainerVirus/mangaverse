@@ -25,7 +25,7 @@ function LastReadCopy({ item }: { readonly item: MigrationPreviewItem }) {
       <p className="text-xs text-muted-foreground">
         {t({
           id: 'migration.lastRead.none',
-          message: 'No reading progress on the old source to compare.',
+          message: 'No reading progress on the old shop to compare.',
         })}
       </p>
     );
@@ -36,7 +36,7 @@ function LastReadCopy({ item }: { readonly item: MigrationPreviewItem }) {
       <p className="text-xs text-muted-foreground">
         {t({
           id: 'migration.lastRead.none',
-          message: 'No reading progress on the old source to compare.',
+          message: 'No reading progress on the old shop to compare.',
         })}
       </p>
     );
@@ -47,7 +47,7 @@ function LastReadCopy({ item }: { readonly item: MigrationPreviewItem }) {
       <p className="text-xs text-foreground">
         {t({
           id: 'migration.lastRead.comparable',
-          message: `Last read on the old source: Ch. ${source.index} (${sourcePercent}%). Target has Ch. ${comparison.target.index}; progress is not copied, so the old chapter keeps it and the target starts from its own state.`,
+          message: `Last read on the old shop: Ch. ${source.index} (${sourcePercent}%). Target has Ch. ${comparison.target.index}; progress is not copied, so the old chapter keeps it and the target starts from its own state.`,
         })}
       </p>
     );
@@ -57,7 +57,7 @@ function LastReadCopy({ item }: { readonly item: MigrationPreviewItem }) {
       <p className="text-xs text-foreground">
         {t({
           id: 'migration.lastRead.targetMissingChapter',
-          message: `Last read on the old source: Ch. ${source.index} (${sourcePercent}%). Target has no Ch. ${source.index} (it has ${comparison.targetChapterCount}); progress stays on the old chapter and is not matched on the target.`,
+          message: `Last read on the old shop: Ch. ${source.index} (${sourcePercent}%). Target has no Ch. ${source.index} (it has ${comparison.targetChapterCount}); progress stays on the old chapter and is not matched on the target.`,
         })}
       </p>
     );
@@ -66,7 +66,7 @@ function LastReadCopy({ item }: { readonly item: MigrationPreviewItem }) {
     <p className="text-xs text-foreground">
       {t({
         id: 'migration.lastRead.targetNoChapters',
-        message: `Last read on the old source: Ch. ${source.index} (${sourcePercent}%). Target has no cached chapters yet; progress stays on the old chapter, and target chapters load from the new source after switching.`,
+        message: `Last read on the old shop: Ch. ${source.index} (${sourcePercent}%). Target has no cached chapters yet; progress stays on the old chapter, and target chapters load from the new shop after switching.`,
       })}
     </p>
   );
@@ -111,7 +111,7 @@ function PreflightItem({ item }: { readonly item: MigrationPreviewItem }) {
           <p className="text-xs text-muted-foreground">
             {t({
               id: 'migration.downloads.perTitle',
-              message: `Downloads on the old source: ${downloads.totalCount} (${downloads.offlineCount} offline).`,
+              message: `Downloads on the old shop: ${downloads.totalCount} (${downloads.offlineCount} offline).`,
             })}
           </p>
         ) : null}
@@ -193,7 +193,7 @@ export function MigrationPreflight({
           <AlertTitle>
             {t({
               id: 'migration.downloads.title',
-              message: 'Offline downloads stay on the old source',
+              message: 'Offline downloads stay on the old shop',
             })}
           </AlertTitle>
           <AlertDescription>
@@ -201,11 +201,11 @@ export function MigrationPreflight({
               ? t({
                   id: 'migration.downloads.none',
                   message:
-                    'No downloaded chapters are affected. Nothing is deleted from the old source.',
+                    'No downloaded chapters are affected. Nothing is deleted from the old shop.',
                 })
               : t({
                   id: 'migration.downloads.body',
-                  message: `Downloads kept on the old source: ${downloads.count} (${downloads.offline} offline). They stay saved and readable offline on the old source mapping; migration never deletes downloads or cached pages.`,
+                  message: `Downloads kept on the old shop: ${downloads.count} (${downloads.offline} offline). They stay saved and readable offline on the old shop; migration never deletes downloads or cached pages.`,
                 })}
             <p className="mt-2">
               {t({
@@ -235,20 +235,20 @@ export function MigrationPreflight({
             <Fact
               term={t({
                 id: 'migration.preflight.defaultsMoved',
-                message: 'Default providers moved',
+                message: 'Default shops moved',
               })}
             >
               {defaultsMoved}
             </Fact>
             <Fact
-              term={t({ id: 'migration.preflight.activeMoved', message: 'Active sources moved' })}
+              term={t({ id: 'migration.preflight.activeMoved', message: 'Active shops moved' })}
             >
               {activeMoved}
             </Fact>
             <Fact
               term={t({
                 id: 'migration.preflight.sourceChapters',
-                message: 'Source chapters kept',
+                message: 'Original chapters kept',
               })}
             >
               {sourceChapters}
@@ -269,7 +269,7 @@ export function MigrationPreflight({
             >
               {t({
                 id: 'migration.preflight.progressValue',
-                message: 'None — stays on the old source',
+                message: 'None — stays on the old shop',
               })}
             </Fact>
             <Fact term={t({ id: 'migration.preflight.downloadsKept', message: 'Downloads kept' })}>
@@ -282,7 +282,7 @@ export function MigrationPreflight({
           <p className="mt-3 text-xs text-muted-foreground">
             {t({
               id: 'migration.preflight.providersNote',
-              message: `Moving titles from ${sourceProviderName} to ${targetProviderName}. Old chapters, reading progress and downloads stay on the old source mapping.`,
+              message: `Moving titles from ${sourceProviderName} to ${targetProviderName}. Old chapters, reading progress and downloads stay on the old shop.`,
             })}
           </p>
         </section>

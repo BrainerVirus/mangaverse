@@ -210,9 +210,9 @@ function sampleFrames(): void {
       `header=${text('[data-page-header]')}`,
       `query=${input?.value ?? ''}`,
       `skeleton=${has('main .animate-pulse')}`,
-      `failure=${hasText('Provider search unavailable')}`,
-      `signIn=${hasText('Sign in to browse providers') || hasText('Your session ended')}`,
-      `pending=${hasText('Searching providers…')}`,
+      `failure=${hasText('Shop search unavailable')}`,
+      `signIn=${hasText('Sign in to browse shops') || hasText('Your session ended')}`,
+      `pending=${hasText('Searching shops…')}`,
       `noResults=${hasText('No matches for')}`,
       `prompt=${hasText('Search your manga')}`,
       `recent=${has('section[aria-label="Recent searches"]')}`,
@@ -408,7 +408,7 @@ for (const engine of ENGINES) {
           .toBe('/search');
         await expect(page.getByRole('searchbox', { name: 'Search manga' })).toHaveCount(0);
         await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
-        await expect(page.getByText('Provider search unavailable')).toHaveCount(0);
+        await expect(page.getByText('Shop search unavailable')).toHaveCount(0);
         await page.waitForTimeout(1_000);
         await logFrames(`signed-out ${engine}`, await frames(page));
         navigations = 0;

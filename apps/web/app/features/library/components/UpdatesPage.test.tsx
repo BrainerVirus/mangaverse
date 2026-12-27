@@ -215,7 +215,7 @@ describe('UpdatesPage states and inbox', () => {
       },
     ]);
     const { rerender, props } = setup({ updates: updates({ report: cleanReport }) });
-    expect(screen.queryByRole('heading', { name: 'Provider failures' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Shop failures' })).toBeNull();
 
     const failingReport = report([
       ...cleanReport.items,
@@ -259,9 +259,7 @@ describe('UpdatesPage states and inbox', () => {
         <UpdatesPage {...props} updates={failingUpdates} />
       </LocaleScope>,
     );
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'Provider failures' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Shop failures' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Provider Alpha' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Provider Beta' })).toBeInTheDocument();
     const alphaList = screen.getByRole('list', { name: 'Failures from Provider Alpha' });
@@ -374,7 +372,7 @@ describe('UpdatesPage source health actions', () => {
     });
     const list = screen.getByRole('list', { name: 'Failures from Provider Alpha' });
     await user.click(
-      within(list).getByRole('button', { name: 'Choose another source for Broken Title' }),
+      within(list).getByRole('button', { name: 'Choose another shop for Broken Title' }),
     );
     expect(onChooseAnotherSource).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -385,7 +383,7 @@ describe('UpdatesPage source health actions', () => {
       }),
     );
     await user.click(
-      within(list).getByRole('button', { name: 'Choose another source for Skipped Title' }),
+      within(list).getByRole('button', { name: 'Choose another shop for Skipped Title' }),
     );
     expect(onChooseAnotherSource).toHaveBeenCalledTimes(2);
 
@@ -420,11 +418,11 @@ describe('UpdatesPage source health actions', () => {
       onManageProviders,
     });
     const button = screen.getByRole('button', {
-      name: 'Choose another source for Broken Title',
+      name: 'Choose another shop for Broken Title',
     });
     expect(button).toBeDisabled();
     const hint = screen.getByText(
-      'No other source is installed and on. Add one, then choose another source.',
+      'No other shop is installed and on. Add one in the store, then choose another shop.',
     );
     expect(button).toHaveAttribute('aria-describedby', hint.id);
     await user.click(screen.getByRole('button', { name: 'Open the store' }));

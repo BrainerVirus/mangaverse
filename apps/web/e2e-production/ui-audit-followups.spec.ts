@@ -142,7 +142,7 @@ test.describe('touch targets', () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto('/extensions/mangadex');
-    await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
+    await expect(page.getByRole('region', { name: 'Shop details' })).toBeVisible({
       timeout: 30_000,
     });
     const source = page.getByRole('link', { name: 'View source' });
@@ -193,7 +193,7 @@ test('Given a signed-in provider search failure at 390px, Then the error row sho
   );
   await page.goto('/search?q=kuro');
   // The shared fixture signs in, so the refused provider is the genuine inline row.
-  const failure = page.getByText('Provider search unavailable');
+  const failure = page.getByText('Shop search unavailable');
   await expect(failure).toBeVisible({ timeout: 30_000 });
   await expect(failure).toBeInViewport();
   await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);

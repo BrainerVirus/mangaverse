@@ -71,7 +71,7 @@ describe('MangaProviderSwitcher', () => {
     expect(screen.getByText(/remote-a/)).toBeInTheDocument();
     expect(screen.getByText(/remote-b/)).toBeInTheDocument();
     expect(screen.getByText('Default')).toBeInTheDocument();
-    expect(screen.getByText('Chapter source')).toBeInTheDocument();
+    expect(screen.getByText('Chapter shop')).toBeInTheDocument();
     expect(screen.getByText('Viewing')).toBeInTheDocument();
   });
 
@@ -131,7 +131,7 @@ describe('MangaProviderSwitcher', () => {
       <MangaProviderSwitcher mappings={[]} defaultMappingId={MAP_A} activeMappingId={MAP_A} />,
     );
 
-    expect(screen.getByText('No provider source is attached to this title.')).toBeInTheDocument();
+    expect(screen.getByText('No shop is attached to this title.')).toBeInTheDocument();
   });
 
   it('Given a provider marked unreachable, Then its row shows a badge with the cause and clears live', () => {

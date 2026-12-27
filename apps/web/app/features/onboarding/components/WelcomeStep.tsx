@@ -79,7 +79,7 @@ export function WelcomeStep({ themeSettings, headingRef }: WelcomeStepProps) {
     {
       key: 'sources',
       icon: Shapes,
-      title: t({ id: 'welcome.sourcesTitle', message: `Sources you choose` }),
+      title: t({ id: 'welcome.sourcesTitle', message: `Shops you choose` }),
       description: t({
         id: 'welcome.sources',
         message: `MangaDex is built in; add others when you're ready.`,

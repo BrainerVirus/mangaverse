@@ -555,7 +555,7 @@ describe('card quick actions with the real repositories', () => {
 
     await waitFor(() =>
       expect(notifyFailure).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "The source isn't responding. Try again in a moment." }),
+        expect.objectContaining({ message: "The shop isn't responding. Try again in a moment." }),
       ),
     );
     expect(notifyFailure.mock.calls[0]?.[0]).not.toHaveProperty(

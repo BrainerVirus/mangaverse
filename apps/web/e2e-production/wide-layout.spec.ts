@@ -190,7 +190,7 @@ const SCREENS: readonly Screen[] = [
 const TITLE_SCREENS: readonly Screen[] = [
   { name: 'title', ready: 'ol[aria-label="Chapters"] li' },
   { name: 'title-about', ready: 'main h1', tab: 'About' },
-  { name: 'title-sources', ready: 'main h1', tab: 'Sources' },
+  { name: 'title-sources', ready: 'main h1', tab: 'Shops' },
   { name: 'title-related', ready: 'main h1', tab: 'Related' },
 ].map((screen) => ({ ...screen, path: `/manga/${MANGADEX_APP_MANGA_ID}` }));
 

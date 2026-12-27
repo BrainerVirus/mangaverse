@@ -23,7 +23,7 @@ vi.mock('@app/db/browser/extensions', () => ({
   upsertInstalledExtension,
 }));
 
-vi.mock('@app/extensions/core', () => ({
+vi.mock('@app/extensions/core/install-lifecycle', () => ({
   loadUninstallIntentProviderIds,
 }));
 

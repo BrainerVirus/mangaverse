@@ -154,9 +154,9 @@ const NOT_MIGRATED_ITEMS = [
   msg({ id: 'migration.notMigrated.files', message: 'Downloaded or cached chapter files' }),
   msg({
     id: 'migration.notMigrated.providerData',
-    message: 'Source provider ids, auth and provider-only metadata',
+    message: 'Shop IDs, sign-in and shop-only details',
   }),
-  msg({ id: 'migration.notMigrated.urls', message: 'Provider-specific URLs and page caches' }),
+  msg({ id: 'migration.notMigrated.urls', message: 'Shop-specific URLs and page caches' }),
 ] as const;
 
 function useMigrationHeader() {
@@ -166,7 +166,7 @@ function useMigrationHeader() {
     description: t({
       id: 'migration.description',
       message:
-        'Move library titles from one provider to another. Review matches before applying changes.',
+        'Move library titles from one shop to another. Review matches before applying changes.',
     }),
   };
 }
@@ -252,11 +252,11 @@ function ProviderSection({
   onTargetProviderChange: (providerId: string) => void;
 }) {
   const { t } = useLingui();
-  const sourceLabel = t({ id: 'migration.providers.source', message: 'Source provider' });
-  const targetLabel = t({ id: 'migration.providers.target', message: 'Target provider' });
+  const sourceLabel = t({ id: 'migration.providers.source', message: 'Source shop' });
+  const targetLabel = t({ id: 'migration.providers.target', message: 'Target shop' });
   return (
     <SettingsSection
-      title={t({ id: 'migration.providers.title', message: 'Providers' })}
+      title={t({ id: 'migration.providers.title', message: 'Shops' })}
       description={t({
         id: 'migration.providers.description',
         message: 'Choose where titles come from and where they should move.',
@@ -273,7 +273,7 @@ function ProviderSection({
               <SelectValue
                 placeholder={t({
                   id: 'migration.providers.selectSource',
-                  message: 'Select source provider',
+                  message: 'Select source shop',
                 })}
               />
             </SelectTrigger>
@@ -299,7 +299,7 @@ function ProviderSection({
               <SelectValue
                 placeholder={t({
                   id: 'migration.providers.selectTarget',
-                  message: 'Select target provider',
+                  message: 'Select target shop',
                 })}
               />
             </SelectTrigger>
@@ -467,7 +467,7 @@ function CandidateRow({
         </ul>
         <div className="flex flex-col gap-2">
           <Label htmlFor={`target-${candidate.mangaId}`}>
-            {t({ id: 'migration.candidate.targetId', message: 'Target provider manga id' })}
+            {t({ id: 'migration.candidate.targetId', message: 'Target shop title ID' })}
           </Label>
           <Input
             id={`target-${candidate.mangaId}`}
@@ -560,7 +560,7 @@ function CandidateSection({
       description={t({
         id: 'migration.candidates.description',
         message:
-          'Search the target provider for each title, review the match, then choose what to migrate.',
+          'Search the target shop for each title, review the match, then choose what to migrate.',
       })}
     >
       <Alert className="mb-4">
@@ -574,7 +574,7 @@ function CandidateSection({
           {t({
             id: 'migration.candidates.downloadsBody',
             message:
-              'Cached or downloaded chapter files and provider-specific data stay with the source provider. Export a backup before a large migration.',
+              'Cached or downloaded chapter files and shop-specific data stay with the original shop. Export a backup before a large migration.',
           })}
         </AlertDescription>
       </Alert>
@@ -583,7 +583,7 @@ function CandidateSection({
         <p className="text-sm text-muted-foreground">
           {t({
             id: 'migration.candidates.empty',
-            message: 'No library titles are linked to the selected source provider.',
+            message: 'No library titles are linked to the selected shop.',
           })}
         </p>
       ) : (
@@ -951,14 +951,14 @@ function SelectionHandoffNotice({
         <AlertTitle>
           {t({
             id: 'migration.handoff.multipleTitle',
-            message: 'Multiple source providers in this selection',
+            message: 'Multiple shops in this selection',
           })}
         </AlertTitle>
         <AlertDescription>
           {i18n._(
             msg({
               id: 'migration.handoff.multipleBody',
-              message: `This batch groups titles by their preferred provider mapping across ${sourceNames.join(', ')}. Migration works one source mapping at a time: choose the provider whose mappings you want to migrate. Titles without a mapping on that provider are skipped and listed below.`,
+              message: `This batch groups titles by their preferred shop across ${sourceNames.join(', ')}. Migration works one shop at a time: choose the shop whose titles you want to migrate. Titles not linked to that shop are skipped and listed below.`,
             }),
           )}
           {selectedName !== undefined
@@ -1014,7 +1014,7 @@ function UnavailableSourceNotice({
       <AlertTitle>
         {t({
           id: 'migration.handoff.unavailableTitle',
-          message: 'Selected source provider is unavailable',
+          message: 'Selected shop is unavailable',
         })}
       </AlertTitle>
       <AlertDescription>
@@ -1022,8 +1022,8 @@ function UnavailableSourceNotice({
           msg({
             id: 'migration.handoff.unavailableBody',
             message: plural(requestedMangaIds.length, {
-              one: `${providerId} is not installed or enabled, so the # selected title cannot be migrated from it. Install or enable the provider, choose another source, or start again from the library.`,
-              other: `${providerId} is not installed or enabled, so the # selected titles cannot be migrated from it. Install or enable the provider, choose another source, or start again from the library.`,
+              one: `${providerId} is not installed or enabled, so the # selected title cannot be migrated from it. Install or enable the shop, choose another shop, or start again from the library.`,
+              other: `${providerId} is not installed or enabled, so the # selected titles cannot be migrated from it. Install or enable the shop, choose another shop, or start again from the library.`,
             }),
           }),
         )}
@@ -1137,7 +1137,7 @@ function ApplyingStep({
       title={t({ id: 'migration.step.applying.title', message: 'Applying migration' })}
       description={t({
         id: 'migration.applying.description',
-        message: 'Updating provider mappings in the local library. Keep this tab open.',
+        message: 'Updating shop links in the local library. Keep this tab open.',
       })}
     >
       <div className="flex flex-col gap-4">
@@ -1186,8 +1186,7 @@ function ApplyingStep({
               {verifying
                 ? t({
                     id: 'migration.verifying.live',
-                    message:
-                      'Checking provider mappings, chapters, reading progress and downloads.',
+                    message: 'Checking shop links, chapters, reading progress and downloads.',
                   })
                 : t({
                     id: 'migration.applying.live',
@@ -1278,7 +1277,7 @@ function SourceStep({
     providers.length >= 2;
   const sourceProviderName =
     providers.find((provider) => provider.id === sourceProviderId)?.name ??
-    t({ id: 'migration.handoff.selectedSource', message: 'the selected source provider' });
+    t({ id: 'migration.handoff.selectedSource', message: 'the selected shop' });
 
   return (
     <>
@@ -1313,13 +1312,13 @@ function SourceStep({
           <AlertTitle>
             {t({
               id: 'migration.providers.needTwoTitle',
-              message: 'Two providers needed',
+              message: 'Two shops needed',
             })}
           </AlertTitle>
           <AlertDescription>
             {t({
               id: 'migration.providers.needTwo',
-              message: 'Install or enable at least two providers to migrate titles.',
+              message: 'Install or enable at least two shops to migrate titles.',
             })}
           </AlertDescription>
         </Alert>
@@ -1328,7 +1327,7 @@ function SourceStep({
         <p className="text-xs text-muted-foreground">
           {t({
             id: 'migration.providers.validation',
-            message: 'Choose different source and target providers to continue.',
+            message: 'Choose different source and target shops to continue.',
           })}
         </p>
       ) : null}
@@ -1533,7 +1532,7 @@ function MigrationDialogs({
         description={t({
           id: 'migration.undo.confirm.description',
           message:
-            'This restores the previous default and active provider mappings for this migration batch. Target mappings, chapters, reading progress and offline downloads stay in place.',
+            'This restores the previous default and active shops for this migration batch. Target shop links, chapters, reading progress and offline downloads stay in place.',
         })}
         cancelLabel={t({ id: 'migration.undo.confirm.cancel', message: 'Keep migration' })}
         actionLabel={t({ id: 'migration.undo.confirm.action', message: 'Undo migration' })}
@@ -1683,12 +1682,12 @@ function LoadedMigrationPage(props: MigrationPageProps) {
     targetProviderId: props.targetProviderId,
     sourceFallback: t({
       id: 'migration.handoff.selectedSource',
-      message: 'the selected source provider',
+      message: 'the selected shop',
     }),
-    targetFallback: t({ id: 'migration.targetFallback', message: 'the target provider' }),
+    targetFallback: t({ id: 'migration.targetFallback', message: 'the target shop' }),
   });
   const stepLabels: Readonly<Record<MigrationWizardStep, string>> = {
-    source: t({ id: 'migration.providers.title', message: 'Providers' }),
+    source: t({ id: 'migration.providers.title', message: 'Shops' }),
     titles: t({ id: 'migration.candidates.title', message: 'Library titles' }),
     preflight: t({ id: 'migration.review.title', message: 'Review' }),
     applying: t({ id: 'migration.step.applying.title', message: 'Applying migration' }),

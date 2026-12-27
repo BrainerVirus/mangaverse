@@ -235,7 +235,7 @@ for (const { name, viewport } of [
     await expect(heading).toBeVisible();
     await expect(heading).not.toHaveText('Discover');
     await expect(
-      page.getByText('Browse trending, popular, latest and more from your enabled providers.'),
+      page.getByText('Browse trending, popular, latest and more from your enabled shops.'),
     ).toHaveCount(0);
 
     const backBox = await settledBox(back);
@@ -323,20 +323,20 @@ test('Given a second Discover source is installed, Then the one-time guide runs 
   // Reloading never shows the one-time guide again, and Discover opens on MangaDex.
   await page.goto('/discover');
   const pill = page.locator('[data-dock-pill]');
-  await expect(pill).toHaveAccessibleName('Source: MangaDex', { timeout: 30_000 });
+  await expect(pill).toHaveAccessibleName('Shop: MangaDex', { timeout: 30_000 });
   await expect(page.getByTestId('home-source-sheet')).toHaveCount(0);
 
   // Open the source pill: house icons sit left of each source, and the wisp stays behind the list.
   await pill.click();
-  const dialog = page.getByRole('dialog', { name: 'Source' });
+  const dialog = page.getByRole('dialog', { name: 'Shop' });
   await expect(dialog).toBeVisible();
   const wispZ = await dialog
     .locator('svg[data-wisp="open"]')
     .evaluate((el) => Number(getComputedStyle(el).zIndex));
   expect(wispZ).toBeLessThan(0);
 
-  const mdHome = dialog.getByRole('button', { name: 'MangaDex is your home source' });
-  const kumoHome = dialog.getByRole('button', { name: 'Set Kumo Discover as home source' });
+  const mdHome = dialog.getByRole('button', { name: 'MangaDex is your home shop' });
+  const kumoHome = dialog.getByRole('button', { name: 'Set Kumo Discover as home shop' });
   await expect(mdHome).toHaveAttribute('aria-pressed', 'true');
   await expect(kumoHome).toHaveAttribute('aria-pressed', 'false');
 
@@ -348,11 +348,11 @@ test('Given a second Discover source is installed, Then the one-time guide runs 
 
   await kumoHome.click();
   await expect(
-    dialog.getByRole('button', { name: 'Kumo Discover is your home source' }),
+    dialog.getByRole('button', { name: 'Kumo Discover is your home shop' }),
   ).toHaveAttribute('aria-pressed', 'true');
 
   // Reopening Discover without a URL provider now lands on Kumo Discover.
   await page.goto('/library');
   await page.goto('/discover');
-  await expect(pill).toHaveAccessibleName('Source: Kumo Discover', { timeout: 30_000 });
+  await expect(pill).toHaveAccessibleName('Shop: Kumo Discover', { timeout: 30_000 });
 });

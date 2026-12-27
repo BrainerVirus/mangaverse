@@ -273,7 +273,7 @@ function StreetHeader({
     comment: 'Button: sources with an update or a problem.',
     message: plural(count, { one: '# notice', other: '# notices' }),
   });
-  const find = t({ id: 'store.search.label', message: 'Find a source' });
+  const find = t({ id: 'store.search.label', message: 'Find a shop' });
   // A phone has no room for both.
   const note = isWide ? `${amount} · ${mine}` : amount;
   return (

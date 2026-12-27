@@ -388,7 +388,7 @@ function ReaderSettingsNote({
 const MODE_SOURCE_LABELS = {
   title: msg({ id: 'readerSettings.source.title', message: `title override` }),
   pageShape: msg({ id: 'readerSettings.source.pageShape', message: `page shape` }),
-  metadata: msg({ id: 'readerSettings.source.metadata', message: `provider tags` }),
+  metadata: msg({ id: 'readerSettings.source.metadata', message: `shop tags` }),
   global: msg({ id: 'readerSettings.source.global', message: `global default` }),
   fallback: msg({ id: 'readerSettings.source.fallback', message: `fallback` }),
 } as const;

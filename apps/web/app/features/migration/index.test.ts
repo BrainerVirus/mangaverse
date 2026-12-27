@@ -152,7 +152,7 @@ describe('searchMigrationTargets', () => {
 
     expect(outcome).toEqual({
       status: 'error',
-      message: "The source isn't responding. Try again in a moment.",
+      message: "The shop isn't responding. Try again in a moment.",
     });
   });
 
@@ -183,7 +183,7 @@ describe('toMigrationTargetSearchState', () => {
         isFetching: false,
         error: new Error('network down'),
       }),
-    ).toEqual({ isLoading: false, error: 'Target provider search failed.', results: [] });
+    ).toEqual({ isLoading: false, error: 'Target shop search failed.', results: [] });
 
     expect(
       toMigrationTargetSearchState({

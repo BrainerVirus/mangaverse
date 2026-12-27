@@ -77,8 +77,8 @@ function quickLookItem(i18n: I18n, { tile = false } = {}): ActionMenuEntry {
 function openSourceItem(i18n: I18n): ActionMenuEntry {
   return {
     value: CARD_ACTION.openSource,
-    label: i18n._(msg({ id: 'mangaCard.openSource', message: 'Open source' })),
-    quickLabel: i18n._(msg({ id: 'detail.fact.source', message: 'Source' })),
+    label: i18n._(msg({ id: 'mangaCard.openSource', message: 'Open shop' })),
+    quickLabel: i18n._(msg({ id: 'detail.fact.source', message: 'Shop' })),
     icon: <ExternalLink aria-hidden="true" className="size-4" />,
   };
 }

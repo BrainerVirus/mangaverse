@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   syncAllowlist: vi.fn<(db: unknown) => Promise<void>>(),
 }));
 
-vi.mock('@app/extensions/core', () => ({
+vi.mock('@app/extensions/core/catalog', () => ({
   refreshSourceCatalog: mocks.refresh,
   loadSourceCatalog: vi.fn<() => void>(),
 }));

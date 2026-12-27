@@ -287,22 +287,34 @@ export function useReaderWheelZoom({
       frame ??= window.requestAnimationFrame(flush);
     };
 
+    const commitPending = (nextBox: typeof box) => {
+      if (frame !== null) {
+        window.cancelAnimationFrame(frame);
+        flush();
+      }
+      if (commitTimer === null) return;
+      clearTimeout(commitTimer);
+      commitTimer = null;
+      zoom.apply((current) =>
+        clampZoomTransform(current, nextBox.width, nextBox.height, nextBox.width, nextBox.height),
+      );
+      zoom.commit();
+    };
+
     const observer = new ResizeObserver(() => {
       box = measureZoomBox(surface) ?? box;
+      // Commit a live wheel zoom in the same resize turn as useReaderViewport so the
+      // session rebuild carries the new step instead of clamping and overwriting with the old one.
+      commitPending(box);
     });
     observer.observe(surface);
     surface.addEventListener('wheel', handleWheel, { passive: false });
     return () => {
-      if (frame !== null) window.cancelAnimationFrame(frame);
       observer.disconnect();
       surface.removeEventListener('wheel', handleWheel);
-      if (commitTimer === null) return;
-      // A page decoding or a resize rebuilds the session before the wheel rests:
+      // A page decoding rebuilds the session before the wheel rests:
       // publish the zoom now, kept on the page in the box the surface has by then.
-      clearTimeout(commitTimer);
-      const { width, height } = measureZoomBox(surface) ?? box;
-      zoom.apply((current) => clampZoomTransform(current, width, height, width, height));
-      zoom.commit();
+      commitPending(measureZoomBox(surface) ?? box);
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- zoom.apply/commit are read by the deferred frame flush, not in the effect body
   }, [sessionInput, surface, zoom]);

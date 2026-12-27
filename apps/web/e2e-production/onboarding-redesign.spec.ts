@@ -375,7 +375,7 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByRole('alert')).toHaveCount(0);
 
     await clickContinue(page);
-    await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Shops' })).toBeVisible();
     await expect(page.getByText('MangaDex').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add a community source…' })).toHaveCount(0);
     await expectNoOverflow(page, `${viewport.name} sources`);

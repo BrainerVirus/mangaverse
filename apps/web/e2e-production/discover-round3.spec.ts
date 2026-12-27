@@ -199,7 +199,7 @@ function sampleSearchFrames(): void {
         `header=${text('[data-page-header]')}`,
         `query=${input?.value ?? ''}`,
         `grid=${document.querySelector('[data-testid="search-results-grid"]') !== null}`,
-        `pending=${document.documentElement.textContent.includes('Searching providers…')}`,
+        `pending=${document.documentElement.textContent.includes('Searching shops…')}`,
       ].join('|');
       if (seen[seen.length - 1] !== signature) seen.push(signature);
     }
@@ -302,7 +302,7 @@ for (const engine of ENGINES) {
         await refuseMangaDex(context);
         await page.goto('/discover');
 
-        const source = page.getByRole('button', { name: /^Source: / });
+        const source = page.getByRole('button', { name: /^Shop: / });
         await expect(source).toBeVisible({ timeout: 30_000 });
         const height = await source.evaluate((element) => element.getBoundingClientRect().height);
         expect(Math.round(height)).toBe(48);
@@ -444,7 +444,7 @@ for (const engine of ENGINES) {
         });
         await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
         // No gated Discover surface paints: no source switcher, prompt or error row.
-        await expect(page.getByRole('button', { name: /^Source: / })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: /^Shop: / })).toHaveCount(0);
         await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
         await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
         await expect(
@@ -471,7 +471,7 @@ for (const engine of ENGINES) {
           .toBe('/search');
         await expect(page.getByRole('searchbox', { name: 'Search manga' })).toHaveCount(0);
         await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
-        await expect(page.getByText('Provider search unavailable')).toHaveCount(0);
+        await expect(page.getByText('Shop search unavailable')).toHaveCount(0);
         await expect(page.getByText('0 results')).toHaveCount(0);
         await page.waitForTimeout(1_000);
         expect(direct.count()).toBe(0);
@@ -499,7 +499,7 @@ for (const engine of ENGINES) {
         await page.getByRole('link', { name: 'Discover', exact: true }).first().click();
         await expect(page).toHaveURL(/\/discover/, { timeout: 20_000 });
 
-        await expect(page.getByRole('button', { name: /^Source: / })).toBeVisible({
+        await expect(page.getByRole('button', { name: /^Shop: / })).toBeVisible({
           timeout: 30_000,
         });
         await expect(page.getByTestId('discover-section-popular')).toBeVisible({

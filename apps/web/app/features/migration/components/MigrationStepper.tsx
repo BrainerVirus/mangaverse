@@ -22,7 +22,7 @@ const STEP_ORDER: Readonly<Record<MigrationWizardStep, number>> = {
 export function MigrationStepper({ step }: { readonly step: MigrationWizardStep }) {
   const { t } = useLingui();
   const labels: Readonly<Record<MigrationWizardStep, string>> = {
-    source: t({ id: 'migration.steps.source', message: 'Providers' }),
+    source: t({ id: 'migration.steps.source', message: 'Shops' }),
     titles: t({ id: 'migration.steps.titles', message: 'Titles' }),
     preflight: t({ id: 'migration.steps.preflight', message: 'Preflight' }),
     applying: t({ id: 'migration.steps.applying', message: 'Apply' }),

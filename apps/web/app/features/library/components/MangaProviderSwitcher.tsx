@@ -55,17 +55,17 @@ function LocalizedMangaProviderSwitcher({
 
   return (
     <section
-      aria-label={t({ id: 'detail.providers.title', message: 'Providers' })}
+      aria-label={t({ id: 'detail.providers.title', message: 'Shops' })}
       aria-busy={isPending}
       className="flex flex-col gap-3"
     >
-      <h2 className="type-heading">{t({ id: 'detail.providers.title', message: 'Providers' })}</h2>
+      <h2 className="type-heading">{t({ id: 'detail.providers.title', message: 'Shops' })}</h2>
 
       {mappings.length === 0 ? (
         <EmptyNote>
           {t({
             id: 'detail.providers.empty',
-            message: 'No provider source is attached to this title.',
+            message: 'No shop is attached to this title.',
           })}
         </EmptyNote>
       ) : (
@@ -93,7 +93,7 @@ function LocalizedMangaProviderSwitcher({
                       ) : null}
                       {isPreferred ? (
                         <Badge variant="outline">
-                          {t({ id: 'detail.providers.chapterSource', message: 'Chapter source' })}
+                          {t({ id: 'detail.providers.chapterSource', message: 'Chapter shop' })}
                         </Badge>
                       ) : null}
                       {isActive ? (

@@ -146,6 +146,7 @@ export default defineConfig({
             ],
           },
     ),
-    ...(staticShell ? [staticShellBuildExit()] : [entryBudget()]),
+    ...(desktopShell ? [] : [entryBudget()]),
+    ...(staticShell ? [staticShellBuildExit()] : []),
   ],
 });

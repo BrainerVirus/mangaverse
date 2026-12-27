@@ -109,7 +109,7 @@ test('Given a failing provider, When Check connection runs, Then it names the re
   const input = page.getByTestId('search-input');
   await expect(input).toBeVisible({ timeout: 30_000 });
   await input.fill('berserk');
-  await expect(page.getByText(/provider search unavailable/i)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/shop search unavailable/i)).toBeVisible({ timeout: 30_000 });
 
   // The search reached main, so the first-party allowlist snapshot is in place.
   await expect

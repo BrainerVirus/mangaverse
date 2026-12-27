@@ -57,10 +57,10 @@ const EMPTY_COPY: Readonly<
     }),
   },
   'no-provider': {
-    title: msg({ id: 'state.empty.noProvider.title', message: 'No provider installed' }),
+    title: msg({ id: 'state.empty.noProvider.title', message: 'No shop installed' }),
     description: msg({
       id: 'state.empty.noProvider.description',
-      message: 'Install a provider to start discovering and reading manga.',
+      message: 'Install a shop from the store to start discovering and reading manga.',
     }),
   },
   'no-results': {
@@ -74,7 +74,7 @@ const EMPTY_COPY: Readonly<
     title: msg({ id: 'state.empty.searchPrompt.title', message: 'Search your manga' }),
     description: msg({
       id: 'state.empty.searchPrompt.description',
-      message: 'Type a title to search your library and your enabled sources.',
+      message: 'Type a title to search your library and your enabled shops.',
     }),
   },
   'manga-not-found': {
@@ -94,18 +94,18 @@ const EMPTY_COPY: Readonly<
     }),
   },
   'provider-not-found': {
-    title: msg({ id: 'state.empty.providerNotFound.title', message: 'Provider not found' }),
+    title: msg({ id: 'state.empty.providerNotFound.title', message: 'Shop not found' }),
     description: msg({
       id: 'state.empty.providerNotFound.description',
       message:
-        'This provider is not installed on this device. It may have been removed, or the link is wrong.',
+        'This shop is not installed on this device. It may have been removed, or the link is wrong.',
     }),
   },
   'no-chapters': {
     title: msg({ id: 'state.empty.noChapters.title', message: 'No chapters available' }),
     description: msg({
       id: 'state.empty.noChapters.description',
-      message: "This manga doesn't have any chapters from this provider yet.",
+      message: "This manga doesn't have any chapters from this shop yet.",
     }),
   },
   'no-backups': {

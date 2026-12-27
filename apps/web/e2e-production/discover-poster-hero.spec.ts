@@ -244,7 +244,7 @@ test('Given a slow source and slower covers, When the titles and their art arriv
   await page.goto('/discover');
   const skeleton = page.locator('[data-poster-hero-skeleton]').first();
   await expect(skeleton).toBeVisible({ timeout: 40_000 });
-  await expect(page.getByRole('button', { name: 'Source: MangaDex' })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'Shop: MangaDex' })).toBeVisible({
     timeout: 40_000,
   });
   const frame = await settledBox(skeleton);

@@ -40,20 +40,20 @@ const LIST_RESULTS = msg({
 const LIST_REMOVED = msg({ id: 'chrome.listAnnouncements.removed', message: '{label} removed' });
 const EMPTY_NO_PROVIDER_TITLE = msg({
   id: 'state.empty.noProvider.title',
-  message: 'No provider installed',
+  message: 'No shop installed',
 });
 const EMPTY_NO_PROVIDER_DESCRIPTION = msg({
   id: 'state.empty.noProvider.description',
-  message: 'Install a provider to start discovering and reading manga.',
+  message: 'Install a shop from the store to start discovering and reading manga.',
 });
 const EMPTY_PROVIDER_NOT_FOUND_TITLE = msg({
   id: 'state.empty.providerNotFound.title',
-  message: 'Provider not found',
+  message: 'Shop not found',
 });
 const EMPTY_PROVIDER_NOT_FOUND_DESCRIPTION = msg({
   id: 'state.empty.providerNotFound.description',
   message:
-    'This provider is not installed on this device. It may have been removed, or the link is wrong.',
+    'This shop is not installed on this device. It may have been removed, or the link is wrong.',
 });
 
 /**
@@ -79,14 +79,14 @@ const D = {
   unknown: msg({ id: 'extensions.shared.unknown', message: 'Unknown' }),
   installedProviders: msg({
     id: 'extensions.shared.installedProviders',
-    message: 'Installed providers',
+    message: 'Installed shops',
   }),
   platforms: msg({ id: 'extensions.shared.platforms', message: 'Platforms' }),
   recipe: msg({ id: 'extensions.shared.recipe', message: 'Recipe' }),
   enabled: msg({ id: 'extensions.shared.enabled', message: 'Enabled' }),
   disabled: msg({ id: 'extensions.shared.disabled', message: 'Disabled' }),
-  disableProvider: msg({ id: 'extensions.shared.disableProvider', message: 'Disable provider' }),
-  enableProvider: msg({ id: 'extensions.shared.enableProvider', message: 'Enable provider' }),
+  disableProvider: msg({ id: 'extensions.shared.disableProvider', message: 'Disable shop' }),
+  enableProvider: msg({ id: 'extensions.shared.enableProvider', message: 'Enable shop' }),
   viewSource: msg({ id: 'extensions.shared.viewSource', message: 'View source' }),
   unverified: msg({ id: 'extensions.shared.unverified', message: 'Unverified' }),
   updates: msg({ id: 'extensions.shared.updates', message: 'Updates' }),
@@ -189,7 +189,7 @@ const D = {
   // Provider trust notice.
   trustNoticeRevokedTitle: msg({
     id: 'extensions.trustNotice.revokedTitle',
-    message: 'Provider revoked',
+    message: 'Shop revoked',
   }),
   trustNoticeRevokedBody: msg({
     id: 'extensions.trustNotice.revokedBody',
@@ -198,40 +198,40 @@ const D = {
   }),
   trustNoticeUnsignedHeldTitle: msg({
     id: 'extensions.trustNotice.unsignedHeldTitle',
-    message: 'Unsigned provider on hold',
+    message: 'Unsigned shop on hold',
   }),
   trustNoticeUnsignedHeldBodyReinstall: msg({
     id: 'extensions.trustNotice.unsignedHeldBody.reinstall',
     message:
-      'It was installed without a publisher signature, so it makes no new provider calls until you choose. Keep it as it is to use it, or reinstall it from a signed source. Chapters already stored on this device stay readable.',
+      'It was installed without a publisher signature, so it makes no new shop requests until you choose. Keep it as it is to use it, or reinstall it from a signed source. Chapters already stored on this device stay readable.',
   }),
   trustNoticeUnsignedHeldBodyKeep: msg({
     id: 'extensions.trustNotice.unsignedHeldBody.keep',
     message:
-      'It was installed without a publisher signature, so it makes no new provider calls until you choose. Keep it as it is to use it. Chapters already stored on this device stay readable.',
+      'It was installed without a publisher signature, so it makes no new shop requests until you choose. Keep it as it is to use it. Chapters already stored on this device stay readable.',
   }),
   trustNoticeHeldTitle: msg({
     id: 'extensions.trustNotice.heldTitle',
-    message: 'Provider on hold',
+    message: 'Shop on hold',
   }),
   trustNoticeHeldBodyReinstall: msg({
     id: 'extensions.trustNotice.heldBody.reinstall',
     message:
-      'You put it on hold, so new provider calls are refused until you keep it or reinstall it from a signed source. Trusting its publisher key later does not lift the hold. Chapters already stored on this device stay readable.',
+      'You put it on hold, so new shop requests are refused until you keep it or reinstall it from a signed source. Trusting its publisher key later does not lift the hold. Chapters already stored on this device stay readable.',
   }),
   trustNoticeHeldBodyKeep: msg({
     id: 'extensions.trustNotice.heldBody.keep',
     message:
-      'You put it on hold, so new provider calls are refused until you keep it. Trusting its publisher key later does not lift the hold. Chapters already stored on this device stay readable.',
+      'You put it on hold, so new shop requests are refused until you keep it. Trusting its publisher key later does not lift the hold. Chapters already stored on this device stay readable.',
   }),
   trustNoticePausedTitle: msg({
     id: 'extensions.trustNotice.pausedTitle',
-    message: 'Source paused',
+    message: 'Shop paused',
   }),
   trustNoticePausedBody: msg({
     id: 'extensions.trustNotice.pausedBody',
     message:
-      'MangaVerse paused this source, so it makes no new calls for now. Chapters already stored on this device stay readable.',
+      'MangaVerse paused this shop, so it makes no new requests for now. Chapters already stored on this device stay readable.',
   }),
   trustNoticeUnsignedReason: msg({
     id: 'extensions.trustNotice.unsignedReason',
@@ -256,12 +256,12 @@ const D = {
   }),
   trustNoticeUnverifiedTitle: msg({
     id: 'extensions.trustNotice.unverifiedTitle',
-    message: 'Unverified provider',
+    message: 'Unverified shop',
   }),
   trustNoticeUnverifiedBody: msg({
     id: 'extensions.trustNotice.unverifiedBody',
     message:
-      '{reason} Nothing changes until you choose: reinstall it from a signed source, keep it as it is, or put it on hold so it makes no new provider calls.',
+      '{reason} Nothing changes until you choose: reinstall it from a signed source, keep it as it is, or put it on hold so it makes no new shop requests.',
   }),
   trustNoticeReinstall: msg({
     id: 'extensions.trustNotice.reinstall',
@@ -276,18 +276,18 @@ const D = {
   trustNoticeHoldDialogBodyReinstall: msg({
     id: 'extensions.trustNotice.holdDialogBody.reinstall',
     message:
-      'It stays installed and its stored chapters stay readable, but it makes no new provider calls until you keep it or reinstall it from a verified source. Turning it on again does not lift the hold.',
+      'It stays installed and its stored chapters stay readable, but it makes no new shop requests until you keep it or reinstall it from a verified source. Turning it on again does not lift the hold.',
   }),
   trustNoticeHoldDialogBodyKeep: msg({
     id: 'extensions.trustNotice.holdDialogBody.keep',
     message:
-      'It stays installed and its stored chapters stay readable, but it makes no new provider calls until you keep it. Turning it on again does not lift the hold.',
+      'It stays installed and its stored chapters stay readable, but it makes no new shop requests until you keep it. Turning it on again does not lift the hold.',
   }),
 
   // Provider settings form.
   settingsProviderDefault: msg({
     id: 'extensions.settingsForm.providerDefault',
-    message: 'Provider default',
+    message: 'Shop default',
   }),
   settingsContentLanguages: msg({
     id: 'extensions.settingsForm.contentLanguages',
@@ -296,7 +296,7 @@ const D = {
   settingsContentLanguagesDescription: msg({
     id: 'extensions.settingsForm.contentLanguagesDescription',
     message:
-      'Inherit follows the app setting. A list requests only those translations; all accepts every translation the provider publishes.',
+      'Inherit follows the app setting. A list requests only those translations; all accepts every translation the shop publishes.',
   }),
   settingsUseAppSetting: msg({
     id: 'extensions.settingsForm.useAppSetting',
@@ -312,7 +312,7 @@ const D = {
   }),
   settingsSelectedLanguagesDescription: msg({
     id: 'extensions.settingsForm.selectedLanguagesDescription',
-    message: "Comma-separated language codes for this provider's chapters and translations.",
+    message: "Comma-separated language codes for this shop's chapters and translations.",
   }),
   settingsSelectedLanguagesPlaceholder: msg({
     id: 'extensions.settingsForm.selectedLanguagesPlaceholder',
@@ -325,7 +325,7 @@ const D = {
   settingsRatingsDescription: msg({
     id: 'extensions.settingsForm.ratingsDescription',
     message:
-      'Leave every rating off to use the provider default. Turning NSFW off in app settings still limits results to safe and suggestive.',
+      'Leave every rating off to use the shop default. Turning NSFW off in app settings still limits results to safe and suggestive.',
   }),
   settingsRatingSafe: msg({ id: 'extensions.settingsForm.rating.safe', message: 'Safe' }),
   settingsRatingSuggestive: msg({
@@ -343,7 +343,7 @@ const D = {
   }),
   settingsAllowMatureDescription: msg({
     id: 'extensions.settingsForm.allowMatureContentDescription',
-    message: "Request the provider's mature ratings when the app also allows explicit content.",
+    message: "Request the shop's mature ratings when the app also allows explicit content.",
   }),
   settingsIncludedTags: msg({
     id: 'extensions.settingsForm.includedTags',
@@ -351,7 +351,7 @@ const D = {
   }),
   settingsIncludedTagsDescription: msg({
     id: 'extensions.settingsForm.includedTagsDescription',
-    message: 'Comma-separated tag identifiers the provider understands. Empty includes every tag.',
+    message: 'Comma-separated tag identifiers the shop understands. Empty includes every tag.',
   }),
   settingsIncludedTagsPlaceholder: msg({
     id: 'extensions.settingsForm.includedTagsPlaceholder',
@@ -363,7 +363,7 @@ const D = {
   }),
   settingsExcludedTagsDescription: msg({
     id: 'extensions.settingsForm.excludedTagsDescription',
-    message: "Comma-separated tag identifiers to hide from this provider's results.",
+    message: "Comma-separated tag identifiers to hide from this shop's results.",
   }),
   settingsExcludedTagsPlaceholder: msg({
     id: 'extensions.settingsForm.excludedTagsPlaceholder',
@@ -375,7 +375,7 @@ const D = {
   }),
   settingsRegionLocaleDescription: msg({
     id: 'extensions.settingsForm.regionLocaleDescription',
-    message: "Preferred region for this provider's catalog.",
+    message: "Preferred region for this shop's catalog.",
   }),
   settingsDefaultSort: msg({ id: 'extensions.settingsForm.defaultSort', message: 'Default sort' }),
   settingsDefaultSortDescription: msg({
@@ -390,7 +390,7 @@ const D = {
   settingsSortPopular: msg({ id: 'extensions.settingsForm.sort.popular', message: 'Popular' }),
   settingsProviderOptions: msg({
     id: 'extensions.settingsForm.providerOptions',
-    message: 'Provider options',
+    message: 'Shop options',
   }),
   settingsRateLimit: msg({
     id: 'extensions.settingsForm.rateLimit',
@@ -398,11 +398,11 @@ const D = {
   }),
   settingsRateLimitDescription: msg({
     id: 'extensions.settingsForm.rateLimitDescription',
-    message: 'Requests allowed per minute. Empty uses the provider default.',
+    message: 'Requests allowed per minute. Empty uses the shop default.',
   }),
   settingsRateLimitDescriptionWithDefault: msg({
     id: 'extensions.settingsForm.rateLimitDescriptionWithDefault',
-    message: 'Requests allowed per minute. Empty uses the provider default of {requestsPerMinute}.',
+    message: 'Requests allowed per minute. Empty uses the shop default of {requestsPerMinute}.',
   }),
   settingsAuthentication: msg({
     id: 'extensions.settingsForm.authentication',
@@ -410,12 +410,12 @@ const D = {
   }),
   settingsAuthenticationSession: msg({
     id: 'extensions.settingsForm.authenticationSession',
-    message: 'The provider reports an active session on this device.',
+    message: 'This shop reports an active session on this device.',
   }),
   settingsAuthenticationPlaceholder: msg({
     id: 'extensions.settingsForm.authenticationPlaceholder',
     message:
-      'Provider sign-in is not available in this build. This placeholder is saved for when it is.',
+      'Shop sign-in is not available in this build. This placeholder is saved for when it is.',
   }),
   settingsNotSavedTitle: msg({
     id: 'extensions.settingsForm.notSavedTitle',
@@ -437,12 +437,12 @@ const D = {
   settingsSave: msg({ id: 'extensions.settingsForm.saveSettings', message: 'Save settings' }),
   settingsSectionTitle: msg({
     id: 'extensions.settingsForm.sectionTitle',
-    message: 'Provider settings',
+    message: 'Shop settings',
   }),
   settingsSectionDescription: msg({
     id: 'extensions.settingsForm.sectionDescription',
     message:
-      'Only settings this provider declares are shown; saved values apply to the next provider request.',
+      'Only settings this shop declares are shown; saved values apply to the next shop request.',
   }),
 
   // Extensions page.
@@ -504,11 +504,11 @@ const D = {
   }),
   pageProviderCountOne: msg({
     id: 'extensions.page.providerCount.one',
-    message: '1 installed provider',
+    message: '1 installed shop',
   }),
   pageProviderCountOther: msg({
     id: 'extensions.page.providerCount.other',
-    message: '{count} installed providers',
+    message: '{count} installed shops',
   }),
   pageAddSource: msg({ id: 'extensions.page.addSource', message: 'Add source' }),
   pageAddSourceDescription: msg({
@@ -618,7 +618,7 @@ const D = {
   detailLogError: msg({ id: 'extensions.detail.logLevel.error', message: 'error' }),
   detailProviderDetails: msg({
     id: 'extensions.detail.providerDetails',
-    message: 'Provider details',
+    message: 'Shop details',
   }),
   detailBackToExtensions: msg({
     id: 'extensions.detail.backToStore',
@@ -636,17 +636,17 @@ const D = {
   detailUninstallBody: msg({
     id: 'extensions.detail.uninstallBody',
     message:
-      'This removes the provider record and its saved settings from this device. Your library, manga entries, and reading progress stay. You can install the provider again from its manifest URL.',
+      'This removes the shop and its saved settings from this device. Your library, manga entries, and reading progress stay. You can install the shop again from the store.',
   }),
   detailUninstallBuiltInBody: msg({
     id: 'extensions.detail.uninstallBuiltInBody',
     message:
-      'This removes the provider record and its saved settings from this device. Your library, manga entries, and reading progress stay. Because this provider is built in, it will not be installed again after a restart or app update, and a backup restore does not bring it back. Only clearing the app’s local data restores it.',
+      'This removes the shop and its saved settings from this device. Your library, manga entries, and reading progress stay. Because this shop is built in, it will not be installed again after a restart or app update, and a backup restore does not bring it back. Only clearing the app’s local data restores it.',
   }),
   detailUninstalling: msg({ id: 'extensions.detail.uninstalling', message: 'Uninstalling…' }),
   detailUninstallProvider: msg({
     id: 'extensions.detail.uninstallProvider',
-    message: 'Uninstall provider',
+    message: 'Uninstall shop',
   }),
   detailUninstall: msg({ id: 'extensions.detail.uninstall', message: 'Uninstall' }),
   detailHealthCheckTitle: msg({
@@ -656,7 +656,7 @@ const D = {
   detailHealthCheckDescription: msg({
     id: 'extensions.detail.healthCheckDescription',
     message:
-      "Runs static checks on the install, runtime binding and declared capabilities. The optional network check runs the provider's search once and is off by default.",
+      "Runs static checks on the install, runtime binding and declared capabilities. The optional network check runs the shop's search once and is off by default.",
   }),
   detailChecking: msg({ id: 'extensions.detail.checking', message: 'Checking…' }),
   detailRetryHealthCheck: msg({
@@ -669,7 +669,7 @@ const D = {
   }),
   detailIncludeNetworkCheck: msg({
     id: 'extensions.detail.includeNetworkCheck',
-    message: 'Include network check (runs provider search)',
+    message: 'Include network check (runs shop search)',
   }),
   detailNoHealthCheckYet: msg({
     id: 'extensions.detail.noHealthCheckYet',
@@ -706,7 +706,7 @@ const D = {
   }),
   detailNoManifestUrl: msg({
     id: 'extensions.detail.noManifestUrl',
-    message: 'No manifest URL is recorded for this provider, so updates cannot be checked.',
+    message: 'No update source is recorded for this shop, so updates cannot be checked.',
   }),
   detailUpdateCheckFailed: msg({
     id: 'extensions.detail.updateCheckFailedTitle',
@@ -759,12 +759,12 @@ const D = {
   detailUpdateConfirmBody: msg({
     id: 'extensions.detail.updateConfirmBody',
     message:
-      'The provider manifest is replaced with the validated remote manifest. Enabled state and saved settings stay as they are.',
+      'The shop is updated to the validated version. Enabled state and saved settings stay as they are.',
   }),
   detailUpdating: msg({ id: 'extensions.detail.updating', message: 'Updating…' }),
   detailUpdateProvider: msg({
     id: 'extensions.detail.updateProvider',
-    message: 'Update provider',
+    message: 'Update shop',
   }),
   detailFilterByLevel: msg({
     id: 'extensions.detail.filterByLevel',
@@ -782,19 +782,19 @@ const D = {
   detailFilterErrors: msg({ id: 'extensions.detail.filterErrors', message: 'Errors' }),
   detailActivityEmptyAll: msg({
     id: 'extensions.detail.activityEmpty.all',
-    message: 'No activity recorded for this provider.',
+    message: 'No activity recorded for this shop.',
   }),
   detailActivityEmptyInfo: msg({
     id: 'extensions.detail.activityEmpty.info',
-    message: 'No info recorded for this provider.',
+    message: 'No info recorded for this shop.',
   }),
   detailActivityEmptyWarn: msg({
     id: 'extensions.detail.activityEmpty.warn',
-    message: 'No warnings recorded for this provider.',
+    message: 'No warnings recorded for this shop.',
   }),
   detailActivityEmptyError: msg({
     id: 'extensions.detail.activityEmpty.error',
-    message: 'No errors recorded for this provider.',
+    message: 'No errors recorded for this shop.',
   }),
   detailActivityTitle: msg({
     id: 'extensions.detail.activityTitle',
@@ -802,7 +802,7 @@ const D = {
   }),
   detailActivityDescription: msg({
     id: 'extensions.detail.activityDescription',
-    message: 'Provider operations, failures and health checks stored on this device.',
+    message: 'Shop operations, failures and health checks stored on this device.',
   }),
   detailExportActivity: msg({
     id: 'extensions.detail.exportActivity',
@@ -819,7 +819,7 @@ const D = {
   }),
   detailActivityEntries: msg({
     id: 'extensions.detail.activityEntries',
-    message: 'Provider activity entries',
+    message: 'Shop activity entries',
   }),
   detailWebAccess: msg({ id: 'extensions.detail.webAccess', message: 'Web access' }),
   detailDesktopAppOnly: msg({
@@ -832,7 +832,7 @@ const D = {
   }),
   detailProviderWarningsTitle: msg({
     id: 'extensions.detail.providerWarningsTitle',
-    message: 'Provider warnings',
+    message: 'Shop warnings',
   }),
   detailOverviewTitle: msg({ id: 'extensions.detail.overviewTitle', message: 'Overview' }),
   detailOverviewDescription: msg({
@@ -842,15 +842,15 @@ const D = {
   detailInstalled: msg({ id: 'extensions.detail.installed', message: 'Installed' }),
   detailLoadErrorTitle: msg({
     id: 'extensions.detail.loadErrorTitle',
-    message: 'Could not load provider',
+    message: 'Could not load shop',
   }),
   detailLoadErrorMessage: msg({
     id: 'extensions.detail.loadErrorMessage',
-    message: 'Provider details failed to load. Try again in a moment.',
+    message: 'Shop details failed to load. Try again in a moment.',
   }),
   detailCapabilitiesDescription: msg({
     id: 'extensions.detail.capabilitiesDescription',
-    message: 'Features exposed by this provider.',
+    message: 'Features offered by this shop.',
   }),
   detailNoEnabledCapabilities: msg({
     id: 'extensions.detail.noEnabledCapabilities',
@@ -862,7 +862,7 @@ const D = {
   }),
   detailPermissionsDescription: msg({
     id: 'extensions.detail.permissionsDescription',
-    message: 'Network and storage access requested by the provider.',
+    message: 'Network and storage access requested by this shop.',
   }),
   detailContentFlagsDescription: msg({
     id: 'extensions.detail.contentFlagsDescription',
@@ -878,17 +878,16 @@ const D = {
   }),
   detailAffectedTitlesDescription: msg({
     id: 'extensions.detail.affectedTitlesDescription',
-    message:
-      'Library titles that use this provider. Choose another source to switch one to another provider.',
+    message: 'Library titles that use this shop. Choose another shop to switch one.',
   }),
   detailAffectedTitlesCount: msg({
     id: 'extensions.detail.affectedTitlesCount',
     message:
-      '{count, plural, one {# library title uses this provider} other {# library titles use this provider}}',
+      '{count, plural, one {# library title uses this shop} other {# library titles use this shop}}',
   }),
   detailAffectedTitlesEmpty: msg({
     id: 'extensions.detail.affectedTitlesEmpty',
-    message: 'No library titles use this provider.',
+    message: 'No library titles use this shop.',
   }),
   detailAffectedTitlesLoadErrorTitle: msg({
     id: 'extensions.detail.affectedTitlesLoadErrorTitle',
@@ -912,20 +911,20 @@ const D = {
   // Shared source-health action copy used by Extensions detail and update failures.
   sourceHealthChooseSource: msg({
     id: 'sourceHealth.chooseSource',
-    message: 'Choose another source',
+    message: 'Choose another shop',
   }),
   sourceHealthChooseSourceAria: msg({
     id: 'sourceHealth.chooseSourceAria',
-    message: 'Choose another source for {title}',
+    message: 'Choose another shop for {title}',
   }),
   sourceHealthNoAlternate: msg({
     id: 'sourceHealth.noAlternate',
     message:
-      'No other provider is installed and enabled. Add one in Extensions, then choose another source.',
+      'No other shop is installed and enabled. Add one in the store, then choose another shop.',
   }),
   sourceHealthManageProviders: msg({
     id: 'sourceHealth.manageProviders',
-    message: 'Manage providers',
+    message: 'Open the store',
   }),
 
   // Install provider dialog and shared install preview.
@@ -1322,16 +1321,16 @@ const D = {
   // Existing failure-copy descriptors reused for localized cause phrases.
   causeOffline: msg({ id: 'error.phrase.offline', message: "you're offline" }),
   causeDns: msg({ id: 'error.phrase.dns', message: 'network or DNS' }),
-  causeTimeout: msg({ id: 'error.phrase.timeout', message: 'the source timed out' }),
+  causeTimeout: msg({ id: 'error.phrase.timeout', message: 'the shop timed out' }),
   causeRefused: msg({ id: 'error.phrase.refused', message: 'the connection was refused' }),
   causeTls: msg({ id: 'error.phrase.tls', message: 'the secure connection failed' }),
   causeRateLimited: msg({
     id: 'error.phrase.rateLimited',
-    message: 'the source is rate limiting requests',
+    message: 'the shop is rate limiting requests',
   }),
-  causeServer: msg({ id: 'error.phrase.server', message: 'the source returned an error' }),
+  causeServer: msg({ id: 'error.phrase.server', message: 'the shop returned an error' }),
   causeBlocked: msg({ id: 'error.phrase.blocked', message: 'the network is blocking it' }),
-  causeUnknown: msg({ id: 'error.phrase.unknown', message: 'the source did not respond' }),
+  causeUnknown: msg({ id: 'error.phrase.unknown', message: 'the shop did not respond' }),
 } as const satisfies Record<string, MessageDescriptor>;
 
 const CAUSE_DESCRIPTORS: Readonly<Record<NetworkCause, MessageDescriptor>> = {

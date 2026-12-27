@@ -274,7 +274,7 @@ const INCLUDED_SECTIONS = [
   msg({ id: 'backup.count.migrationHistory', message: 'Migration history' }),
   msg({ id: 'backup.included.savedViews', message: 'Saved views' }),
   msg({ id: 'backup.included.releaseEvents', message: 'New releases' }),
-  msg({ id: 'backup.included.providers', message: 'Providers and settings' }),
+  msg({ id: 'backup.included.providers', message: 'Shops and settings' }),
 ] as const;
 
 function useBackupHeader() {
@@ -284,7 +284,7 @@ function useBackupHeader() {
     description: t({
       id: 'backup.description',
       message:
-        'Export your library, categories, reading progress, providers, and settings to a local file. Import a backup to replace current local data.',
+        'Export your library, categories, reading progress, shops, and settings to a local file. Import a backup to replace current local data.',
     }),
   };
 }
@@ -472,7 +472,7 @@ function LocalizedBackupPage({
               description={t({
                 id: 'backup.export.description',
                 message:
-                  'Download a JSON snapshot of library entries, categories, chapter progress, reading history, migration history, manga identities, installed providers, and settings.',
+                  'Download a JSON snapshot of library entries, categories, chapter progress, reading history, migration history, manga identities, installed shops, and settings.',
               })}
             >
               <div className="flex flex-col gap-4">
@@ -516,7 +516,7 @@ function LocalizedBackupPage({
                     >
                       {lastExport.chapterReadStates?.length ?? 0}
                     </Fact>
-                    <Fact term={t({ id: 'backup.providers', message: 'Providers' })}>
+                    <Fact term={t({ id: 'backup.providers', message: 'Shops' })}>
                       {lastExport.sourceReferences.length}
                     </Fact>
                   </FactList>
@@ -595,7 +595,7 @@ function LocalizedBackupPage({
                 {t({
                   id: 'backup.confirm.description',
                   message:
-                    'This will replace your current library, categories and category links, chapter progress, reading history, migration history, installed provider records, and backup-covered settings. Older backups that do not carry the newer sections keep their local records. This action cannot be undone automatically.',
+                    'This will replace your current library, categories and category links, chapter progress, reading history, migration history, installed shop records, and backup-covered settings. Older backups that do not carry the newer sections keep their local records. This action cannot be undone automatically.',
                 })}{' '}
                 {t({
                   id: 'backup.confirm.savedViews',

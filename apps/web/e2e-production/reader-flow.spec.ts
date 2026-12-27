@@ -31,14 +31,14 @@ async function openReader(page: Page) {
 async function setProviderEnabled(page: Page, enabled: boolean) {
   await page.goto('/extensions/mangadex');
   const button = page.getByRole('button', {
-    name: enabled ? 'Enable provider' : 'Disable provider',
+    name: enabled ? 'Enable shop' : 'Disable shop',
     exact: true,
   });
   await expect(button).toBeVisible({ timeout: 20_000 });
   await button.click();
   await expect(
     page.getByRole('button', {
-      name: enabled ? 'Disable provider' : 'Enable provider',
+      name: enabled ? 'Disable shop' : 'Enable shop',
       exact: true,
     }),
   ).toBeVisible({ timeout: 20_000 });

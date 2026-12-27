@@ -667,7 +667,7 @@ function DiscoverAllSectionsFailure({
     message ??
     t({
       id: 'discover.allSectionsFailed',
-      message: 'Every section from this provider failed to load. Try again.',
+      message: 'Every section from this shop failed to load. Try again.',
     });
   const report =
     networkCause === undefined
@@ -1199,8 +1199,7 @@ function LocalizedDiscoverPage({
                   title={t({ id: 'discover.title', message: 'Discover' })}
                   description={t({
                     id: 'discover.description',
-                    message:
-                      'Browse trending, popular, latest and more from your enabled providers.',
+                    message: 'Browse trending, popular, latest and more from your enabled shops.',
                   })}
                   {...(showCount
                     ? {
@@ -1802,12 +1801,12 @@ function DiscoverSourceDock({
                     ? t({
                         id: 'discover.homeSource.isHome',
                         comment: 'Accessible name of the filled house icon on the home source row.',
-                        message: `${option.label} is your home source`,
+                        message: `${option.label} is your home shop`,
                       })
                     : t({
                         id: 'discover.homeSource.setHome',
                         comment: 'Accessible name of the outline house icon on another source row.',
-                        message: `Set ${option.label} as home source`,
+                        message: `Set ${option.label} as home shop`,
                       }),
               }
             : undefined
@@ -1816,10 +1815,10 @@ function DiscoverSourceDock({
           name: t({
             id: 'discover.source',
             comment: 'Names the floating button that switches the source Discover shows.',
-            message: 'Source',
+            message: 'Shop',
           }),
-          search: t({ id: 'discover.searchSource', message: 'Search sources…' }),
-          empty: t({ id: 'discover.noSource', message: 'No source matches' }),
+          search: t({ id: 'discover.searchSource', message: 'Search shops…' }),
+          empty: t({ id: 'discover.noSource', message: 'No shop matches' }),
         }}
         action={
           onBrowseProviders === undefined
@@ -1866,7 +1865,7 @@ function DiscoverAllSectionsFailurePanel({
         sharedSectionFailureValue(failedSections, (section) => section.error?.message) ??
         t({
           id: 'discover.allSectionsFailed',
-          message: 'Every section from this provider failed to load. Try again.',
+          message: 'Every section from this shop failed to load. Try again.',
         })
       }
       details={sharedSectionFailureValue(failedSections, (section) => section.error?.details)}

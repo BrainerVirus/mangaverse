@@ -84,7 +84,7 @@ must meet the web policy. See the [feature audit and production test coverage](b
 - Motion should guide, not distract.
 - The reader must stay calm, fast, and stable.
 - Settings should be deep but organized.
-- Provider complexity should be hidden until needed.
+- Provider complexity should be hidden until needed. User-facing copy consistently refers to the catalog place as the **Store** and individual sources as **Shop / Shops** across all locales, keeping technical identifiers (`providerId`, `recipe`, `manifest`) confined to Developer mode, Diagnostics, and internal schemas.
 - The app should feel premium on mobile, web, and desktop.
 - Accessibility is not optional.
 - Every visual effect must have a purpose.
@@ -111,13 +111,13 @@ must meet the web policy. See the [feature audit and production test coverage](b
 - Local-first builds keep "Start reading locally" available and offer invited sign-in only as an option; a build without sync explains itself instead of showing a dead sign-in form.
 - The first sign-in preview shows what will upload to the account and offers explicit choices (keep local only, upload library, or for another account keep unsynced / remove local data), with a wrapping footer at every width.
 
-### Install A Source
+### Install A Shop
 
-- User opens the store, on the phone's bar or in the sidebar, and picks a source.
-- App downloads the source and checks its signature, version and app compatibility against the signed catalogue.
-- A source for all readers installs at once. A review comes first when the source is for adults, or when an update needs more than before (new sites, permissions or content, or another key).
-- An add link opens that source in the store. An address the store does not know installs nothing and is not contacted.
-- A source becomes available only after it passes every check.
+- User opens the store, on the phone's bar or in the sidebar, and picks a shop.
+- App downloads the shop recipe and checks its signature, version and app compatibility against the signed catalogue.
+- A shop for all readers installs at once. A review comes first when the shop is for adults, or when an update needs more than before (new sites, permissions or content, or another key).
+- An add link opens that shop in the store. An address the store does not know installs nothing and is not contacted.
+- A shop becomes available only after it passes every check.
 
 ### Search And Add Manga
 

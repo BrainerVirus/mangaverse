@@ -159,12 +159,12 @@ async function expectMigrationHandoff(page: Page, mangaId: string, source: strin
   const url = new URL(page.url());
   expect(url.searchParams.get('source')).toBe(source);
   expect(JSON.parse(url.searchParams.get('ids') ?? '[]')).toEqual([mangaId]);
-  await expect(page.getByRole('combobox', { name: 'Source provider' })).toContainText('MangaDex');
+  await expect(page.getByRole('combobox', { name: 'Source shop' })).toContainText('MangaDex');
 }
 
 /** Picks the alternate target and continues so the wizard lists the handed-off title. */
 async function expectMigrationCandidate(page: Page, title: string) {
-  await page.getByRole('combobox', { name: 'Target provider' }).click();
+  await page.getByRole('combobox', { name: 'Target shop' }).click();
   await page.getByRole('option', { name: 'Alternate Source', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(
@@ -293,7 +293,7 @@ test('Given a failing provider and an alternate source, When the failure is view
   await checkButton(page).click();
   await expect(resultToast(page, 'Up to date')).toBeVisible({ timeout: 30_000 });
   await page.goto('/extensions/mangadex');
-  await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Shop details' })).toBeVisible({
     timeout: 20_000,
   });
   await expect(page.getByRole('heading', { name: 'Affected titles' })).toHaveCount(0);
@@ -312,7 +312,7 @@ test('Given a failing provider and an alternate source, When the failure is view
   await page.goto('/library/updates');
   const failures = page.locator('section[aria-labelledby="updates-failures-heading"]');
   await expect(failures.getByText(SECOND_TITLE)).toBeVisible({ timeout: 20_000 });
-  await failures.getByRole('button', { name: `Choose another source for ${SECOND_TITLE}` }).click();
+  await failures.getByRole('button', { name: `Choose another shop for ${SECOND_TITLE}` }).click();
   await expectMigrationHandoff(page, `dev-md-${SECOND_MANGA_ID}`, 'mangadex');
   await expectMigrationCandidate(page, SECOND_TITLE);
   await backToOrigin(page);
@@ -321,14 +321,14 @@ test('Given a failing provider and an alternate source, When the failure is view
 
   // The provider detail lists the affected title with the same action.
   await page.goto('/extensions/mangadex');
-  const detail = page.getByRole('region', { name: 'Provider details' });
+  const detail = page.getByRole('region', { name: 'Shop details' });
   await expect(detail.getByRole('heading', { name: 'Affected titles' })).toBeVisible({
     timeout: 20_000,
   });
   const affected = detail.getByRole('list', { name: 'Affected library titles' });
   await expect(affected).toContainText(SECOND_TITLE);
   await expect(affected).toContainText('Failed');
-  await detail.getByRole('button', { name: `Choose another source for ${SECOND_TITLE}` }).click();
+  await detail.getByRole('button', { name: `Choose another shop for ${SECOND_TITLE}` }).click();
   await expectMigrationHandoff(page, `dev-md-${SECOND_MANGA_ID}`, 'mangadex');
   await expectMigrationCandidate(page, SECOND_TITLE);
   await backToOrigin(page);
