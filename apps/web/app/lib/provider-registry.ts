@@ -358,6 +358,7 @@ function recipeHost(runtimeModule: typeof ExtensionsRuntime): RecipeRuntimeHost 
       createWorker: createModuleRecipeWorker,
       fetchFor: (providerId, onFinalUrl) => createProviderFetch(providerId, { onFinalUrl }),
       gateFor: (providerId) => gateFor(providerId, runtimeModule.RECIPE_DEFAULT_RATE_LIMIT_RPM),
+      maxConcurrentJobs: 3,
       isAuthorized: (providerId, digest, revision) => {
         if (desktop !== hasDesktopBridge()) return false;
         const state = recipeBindingStates.get(providerId);

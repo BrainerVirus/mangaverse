@@ -70,6 +70,15 @@ describe('provider activity log', () => {
       signal: controller.signal,
       now: 2_000,
     });
+    await recordProviderFailure(db, {
+      providerId: 'p',
+      operation: 'details',
+      error: {
+        code: 'extensions.recipe.rpc.cancelled',
+        message: 'The recipe request was cancelled.',
+      },
+      now: 2_100,
+    });
 
     expect(await listProviderActivity(db, 'p')).toHaveLength(2);
   });

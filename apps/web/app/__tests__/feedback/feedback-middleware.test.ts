@@ -118,6 +118,19 @@ describe('failure surfaces', () => {
       source: 's',
       feedback: { surface: 'toast' },
     });
+    feedback.onFailure(
+      Object.assign(new Error('The recipe request was cancelled.'), {
+        providerId: 'asurascans',
+        cause: {
+          code: 'extensions.recipe.rpc.cancelled',
+          message: 'The recipe request was cancelled.',
+        },
+      }),
+      {
+        source: 'query manga-detail-refresh',
+        feedback: { surface: 'silent' },
+      },
+    );
     expect(notify.failure).not.toHaveBeenCalled();
     expect(record).not.toHaveBeenCalled();
   });

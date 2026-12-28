@@ -266,4 +266,19 @@ describe('manga detail local-first split', () => {
     expect(await readMangaRefreshQueue(emptyDb)).toEqual([]);
     unsubscribe();
   });
+
+  it('Given a recipe cancellation error during refresh, Then it does not record attempts or fail as provider-unavailable', async () => {
+    const { db: emptyDb } = await createSqlJsHarness();
+    const queryClient = new QueryClient();
+    mocks.fetchProviderMangaDetail.mockRejectedValueOnce(
+      Object.assign(new Error('The recipe request was cancelled.'), {
+        code: 'extensions.recipe.rpc.cancelled',
+      }),
+    );
+
+    await expect(refreshMangaDetailForRoute(emptyDb, queryClient, MANGA_ID)).resolves.toBe(true);
+    const [job] = await readMangaRefreshQueue(emptyDb);
+    expect(job?.attempts).toBe(0);
+    expect(job?.nextAttemptAt).toBeUndefined();
+  });
 });

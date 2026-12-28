@@ -189,6 +189,8 @@ function readSignals(error: unknown): FailureSignals {
         ? numberField(field(details, 'status'))
         : undefined);
     if (typeof details === 'object' && details !== null) {
+      const transport = stringField(field(details, 'transport'));
+      if (transport !== undefined) codes.push(transport.toLowerCase());
       gatewayError ??= stringField(field(details, 'gatewayError'));
       detailSource ??= stringField(field(details, 'source'));
       detailScope ??= stringField(field(details, 'scope'));
@@ -400,7 +402,7 @@ export function redactedFailureSummary(
   return parts.join(' · ');
 }
 
-/** The typed transport codes main maps each socket/DNS/TLS failure to. */
+/** The typed transport codes main and the SDK map each socket/DNS/TLS/timeout failure to. */
 const NETWORK_CODE_CAUSES: Readonly<Record<string, NetworkCause>> = {
   'network.dns-failed': 'dns',
   'network.timeout': 'timeout',
@@ -409,18 +411,21 @@ const NETWORK_CODE_CAUSES: Readonly<Record<string, NetworkCause>> = {
   'network.tls': 'tls',
   'network.blocked-address': 'blocked',
   'network.blocked-url': 'blocked',
+  'extensions.sdk.request.timeout': 'timeout',
+  'extensions.recipe.rpc.timeout': 'timeout',
 };
 
 /**
- * A network cause needs a typed signal: a `network.*` code, a status from
- * `details`, or an offline browser. Provider text never decides it.
+ * A network cause needs a typed signal: a `network.*` code, a typed SDK/recipe timeout
+ * code, a `TimeoutError`, a status from `details`, or an offline browser. Provider text
+ * never decides it.
  */
 function networkCauseOf(
   signals: FailureSignals,
   online: boolean | undefined,
   kind: AppErrorKind,
 ): NetworkCause | undefined {
-  const { codes, status } = signals;
+  const { names, codes, status } = signals;
   const networkKind =
     kind === 'offline' || kind === 'provider-unavailable' || kind === 'rate-limited';
   // Only a failure the classifier already called network/provider-ish has a cause;
@@ -428,13 +433,18 @@ function networkCauseOf(
   if (!networkKind) return undefined;
   // Offline wins: the request never had a chance to reach the host.
   if (online === false) return 'offline';
+  const hasMappedCode = codes.some(
+    (code) => code.startsWith('network.') || Object.hasOwn(NETWORK_CODE_CAUSES, code),
+  );
+  const isTimeoutName = names.includes('TimeoutError');
   // A generic provider failure without a typed signal gets no invented cause.
-  if (!codes.some((code) => code.startsWith('network.')) && status === undefined) return undefined;
+  if (!hasMappedCode && !isTimeoutName && status === undefined) return undefined;
   // The transport code is more specific than a status the provider attached.
   for (const code of codes) {
     const cause = NETWORK_CODE_CAUSES[code];
     if (cause !== undefined) return cause;
   }
+  if (isTimeoutName) return 'timeout';
   if (isGatewayRateLimited(signals) || status === 429) return 'rate-limited';
   if (status === 403) return 'blocked';
   if (status !== undefined && status >= 500) return 'server';
@@ -442,11 +452,38 @@ function networkCauseOf(
   return 'unknown';
 }
 
+const CANCELLATION_CODES: ReadonlySet<string> = new Set([
+  'extensions.recipe.rpc.cancelled',
+  'extensions.sdk.request.aborted',
+  'network.cancelled',
+  'platform.cancelled',
+]);
+
 /** A cancel is not a failure: nobody should be told about it. */
 export function isCancellationError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
-  const name = field(error, 'name');
-  return name === 'AbortError' || name === 'CancelledError';
+  let current: unknown = error;
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH && current !== undefined; depth += 1) {
+    if (typeof current !== 'object' || current === null) return false;
+    const name = field(current, 'name');
+    if (name === 'AbortError' || name === 'CancelledError') return true;
+    const code = stringField(field(current, 'code'))?.toLowerCase();
+    if (code !== undefined) {
+      if (CANCELLATION_CODES.has(code)) return true;
+      if (code === 'extensions.sdk.ratelimit.blocked') {
+        const details = field(current, 'details');
+        if (typeof details === 'object' && details !== null && field(details, 'aborted') === true) {
+          return true;
+        }
+      }
+    }
+    const details = field(current, 'details');
+    if (typeof details === 'object' && details !== null) {
+      const transport = stringField(field(details, 'transport'))?.toLowerCase();
+      if (transport !== undefined && CANCELLATION_CODES.has(transport)) return true;
+    }
+    current = field(current, 'cause');
+  }
+  return false;
 }
 
 /**

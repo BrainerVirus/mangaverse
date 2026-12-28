@@ -37,7 +37,7 @@ export type SavedResultsKind = 'discover' | 'search';
 export const SAVED_RESULTS_LIMITS: Readonly<
   Record<SavedResultsKind, { readonly entries: number; readonly chars: number }>
 > = {
-  discover: { entries: 40, chars: 4_000_000 },
+  discover: { entries: 120, chars: 8_000_000 },
   search: { entries: 30, chars: 2_000_000 },
 };
 /** One answer larger than this is not worth keeping. */

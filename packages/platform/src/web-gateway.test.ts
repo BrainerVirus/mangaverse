@@ -875,4 +875,73 @@ describe('web gateway routing', () => {
     });
     expect(gatewayFields(fetchImpl.mock.calls[4]).get('operation')).toBe('page');
   });
+
+  it('propagates caller abort signals and maps gateway timeouts and 5xx image failures to typed retryable errors', async () => {
+    let seenSignal: AbortSignal | null | undefined;
+    const fetchImpl = vi.fn<FetchFn>(async (_input, init) => {
+      seenSignal = init?.signal;
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener(
+          'abort',
+          () => reject(new DOMException('Aborted', 'AbortError')),
+          { once: true },
+        );
+      });
+    });
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig({ preferGateway: true }) });
+    const controller = new AbortController();
+    const pending = adapter.providerNetwork.request({
+      providerId: 'mangadex',
+      url: API_URL,
+      operation: 'search',
+      signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(seenSignal).toBeDefined());
+    controller.abort();
+    await expect(pending).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'platform.cancelled' },
+    });
+    expect(seenSignal?.aborted).toBe(true);
+
+    const timedOut = await adapter.providerNetwork.request({
+      providerId: 'mangadex',
+      url: API_URL,
+      operation: 'search',
+      timeoutMs: 10,
+    });
+    expect(timedOut).toMatchObject({
+      ok: false,
+      error: { code: 'network.timeout', retryable: true },
+    });
+
+    const image502Adapter = await setup({
+      fetchImpl: vi.fn<FetchFn>(
+        async () =>
+          new Response(JSON.stringify({ error: 'upstream_timeout' }), {
+            status: 502,
+            headers: { 'content-type': 'application/json' },
+          }),
+      ),
+      gateway: gatewayConfig({ preferGateway: true }),
+    });
+    const cover502 = await image502Adapter.network.fetchBytes(IMAGE_URL, {
+      providerId: 'mangadex',
+      operation: 'cover',
+    });
+    expect(cover502).toMatchObject({
+      ok: false,
+      error: { code: 'network.http-status', retryable: true, details: { status: 502 } },
+    });
+
+    const image404Adapter = await setup({
+      fetchImpl: vi.fn<FetchFn>(async () => new Response('missing', { status: 404 })),
+      gateway: gatewayConfig({ preferGateway: true }),
+    });
+    const cover404 = await image404Adapter.network.fetchBytes(IMAGE_URL, {
+      providerId: 'mangadex',
+      operation: 'cover',
+    });
+    expect(cover404).toEqual({ ok: true, value: undefined });
+  });
 });

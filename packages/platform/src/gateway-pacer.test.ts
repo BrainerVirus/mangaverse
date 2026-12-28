@@ -106,4 +106,33 @@ describe('gateway pacer', () => {
     expect(await result).toEqual(refused(1_000));
     expect(send).toHaveBeenCalledTimes(3);
   });
+
+  it('Given an aborted signal while waiting for a slot, Then it cancels immediately without running', async () => {
+    const pacer = createGatewayPacer();
+    const release: (() => void)[] = [];
+    const active = Array.from({ length: 4 }, (_, index) =>
+      pacer.run(
+        API,
+        () =>
+          new Promise<AppResult<number>>((resolve) => {
+            release.push(() => resolve(ok(index)));
+          }),
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const controller = new AbortController();
+    const send = vi.fn<() => Promise<AppResult<string>>>(async () => ok('should-not-run'));
+    const queued = pacer.run(API, send, controller.signal);
+
+    controller.abort();
+    await expect(queued).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'platform.cancelled' },
+    });
+    expect(send).not.toHaveBeenCalled();
+
+    for (const finish of release) finish();
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.all(active);
+  });
 });

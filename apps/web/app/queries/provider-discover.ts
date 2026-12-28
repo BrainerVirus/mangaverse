@@ -7,7 +7,12 @@ import {
   recordProviderFailure,
 } from '@app/extensions';
 import type { ProviderContract } from '@app/extensions-sdk';
-import { contentLanguageMatches, createAppError, providerApprovalRevision } from '@app/shared';
+import {
+  contentLanguageMatches,
+  createAppError,
+  isCancellationError,
+  providerApprovalRevision,
+} from '@app/shared';
 import type { MangaIdentity, ProviderCallSelection, ProviderSettingsValues } from '@app/shared';
 import type { DiscoverSection } from '@/features/search';
 import { i18n } from '@/i18n/runtime';
@@ -221,6 +226,7 @@ export async function fetchProviderSectionPage(
     selection,
     signal,
   ).catch(async (error: unknown) => {
+    if (signal?.aborted === true || isCancellationError(error)) throw error;
     const failure = {
       providerId: binding.providerId,
       operation: 'discover',
@@ -352,6 +358,7 @@ async function fetchSectionPreviewFor(
     selection,
     signal,
   ).catch(async (error: unknown) => {
+    if (signal?.aborted === true || isCancellationError(error)) throw error;
     const failure = {
       providerId: binding.providerId,
       operation: 'discover',

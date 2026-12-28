@@ -31,6 +31,20 @@ describe('transient retry policy', () => {
     expect(retryTransient(0, limited(60_000))).toBe(false);
     expect(retryTransient(0, dns)).toBe(false);
     expect(retryTransient(0, new Error('bad parse'))).toBe(false);
+    const recipeTimeout = Object.assign(new Error('Recipe request failed'), {
+      code: 'extensions.recipe.transport.failed',
+      details: { transport: 'extensions.sdk.request.timeout' },
+    });
+    const recipeRpcTimeout = Object.assign(new Error('Recipe runtime timed out'), {
+      code: 'extensions.recipe.rpc.timeout',
+    });
+    const gatewayReset = Object.assign(new Error('Connection dropped'), {
+      code: 'extensions.recipe.transport.failed',
+      details: { transport: 'network.reset' },
+    });
+    expect(retryTransient(0, recipeTimeout)).toBe(true);
+    expect(retryTransient(0, recipeRpcTimeout)).toBe(true);
+    expect(retryTransient(0, gatewayReset)).toBe(true);
   });
 
   it('never retries before the horizon the server named', () => {

@@ -39,6 +39,7 @@ import {
 } from '@/features/search';
 import {
   drawsPosters,
+  isPrimaryDiscoverSection,
   MAX_POSTERS,
   spotlightSection,
 } from '@/features/search/components/discover-shapes';
@@ -604,6 +605,78 @@ function useDiscoverSources(
   };
 }
 
+/**
+ * Loads above-the-fold sections first so cold single-host shops don't burst 6-7
+ * simultaneous scrapes alongside covers. Secondary sections with cached data paint
+ * immediately, and the rest unlock as soon as the primary wave settles.
+ */
+function useStagedDiscoverPreviews(
+  db: LocalDataHandle | null,
+  activeProviderId: string | null,
+  activeSections: DiscoverProviderDescriptor['sections'],
+  explicitContent: boolean,
+  selectionScopeKey: string,
+  baseEnabled: boolean,
+) {
+  const queryClient = useQueryClient();
+  const sectionIds = activeSections.map((section) => section.id);
+  const allOptions = activeSections.map((section) =>
+    discoverPreviewQueryOptions(
+      db!,
+      activeProviderId ?? '',
+      section.id,
+      explicitContent,
+      selectionScopeKey,
+    ),
+  );
+  const primaryIndices: number[] = [];
+  const secondaryIndices: number[] = [];
+  const primaryPosByIndex = new Map<number, number>();
+  const secondaryPosByIndex = new Map<number, number>();
+  for (let index = 0; index < activeSections.length; index += 1) {
+    if (isPrimaryDiscoverSection(activeSections[index]!.id, sectionIds)) {
+      primaryPosByIndex.set(index, primaryIndices.length);
+      primaryIndices.push(index);
+    } else {
+      secondaryPosByIndex.set(index, secondaryIndices.length);
+      secondaryIndices.push(index);
+    }
+  }
+  const primaryQueries = useQueries({
+    queries: primaryIndices.map((index) => ({
+      ...allOptions[index]!,
+      enabled: baseEnabled,
+    })),
+  });
+  const primarySettled =
+    primaryQueries.length === 0 || primaryQueries.every((query) => !query.isPending);
+  const secondaryQueries = useQueries({
+    queries: secondaryIndices.map((index) => {
+      const option = allOptions[index]!;
+      return {
+        ...option,
+        enabled:
+          baseEnabled &&
+          (primarySettled || queryClient.getQueryData(option.queryKey) !== undefined),
+      };
+    }),
+  });
+  const sectionQueries = activeSections.map((_, index) => {
+    const primaryPos = primaryPosByIndex.get(index);
+    if (primaryPos !== undefined) return primaryQueries[primaryPos]!;
+    return secondaryQueries[secondaryPosByIndex.get(index)!]!;
+  });
+  const previews = allOptions.map((option, index) => ({
+    ...option,
+    enabled:
+      baseEnabled &&
+      (primaryPosByIndex.has(index) ||
+        primarySettled ||
+        queryClient.getQueryData(option.queryKey) !== undefined),
+  }));
+  return { previews, sectionQueries };
+}
+
 /** Resolves the URL's provider, its section previews and the joined page data. */
 function useDiscoverActiveProvider(
   db: LocalDataHandle | null,
@@ -642,26 +715,24 @@ function useDiscoverActiveProvider(
   const activeSections = activeProvider?.sections ?? [];
 
   const selectionScopeKey = activeProvider?.selectionScopeKey ?? 'unresolved';
-  const previews = activeSections.map((section) => ({
-    ...discoverPreviewQueryOptions(
-      db!,
-      activeProviderId ?? '',
-      section.id,
-      explicitContent,
-      selectionScopeKey,
-    ),
-    // An expanded-section deep link renders only the paged grid; hidden preview
-    // queries for every rail must not fire while the expanded view is active.
-    // Without an explicit URL provider, wait for the local home-source and app-settings
-    // reads before firing previews so we never briefly fetch a different provider first.
-    enabled:
-      dbReady &&
-      activeProviderId !== null &&
-      providerEnabled &&
-      !isExpandedView &&
-      (searchProvider !== undefined || homeSourceSettled),
-  }));
-  const sectionQueries = useQueries({ queries: previews });
+  // An expanded-section deep link renders only the paged grid; hidden preview
+  // queries for every rail must not fire while the expanded view is active.
+  // Without an explicit URL provider, wait for the local home-source and app-settings
+  // reads before firing previews so we never briefly fetch a different provider first.
+  const baseEnabled =
+    dbReady &&
+    activeProviderId !== null &&
+    providerEnabled &&
+    !isExpandedView &&
+    (searchProvider !== undefined || homeSourceSettled);
+  const { previews, sectionQueries } = useStagedDiscoverPreviews(
+    db,
+    activeProviderId,
+    activeSections,
+    explicitContent,
+    selectionScopeKey,
+    baseEnabled,
+  );
   const heldFailures = useHeldFailures(
     previews.map(({ queryKey }) => hashKey(queryKey)),
     sectionQueries,

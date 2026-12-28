@@ -45,6 +45,8 @@ const DIAGNOSTIC_DETAIL_KEYS = new Set([
   'scope',
   'host',
   'endpoint',
+  'transport',
+  'aborted',
 ]);
 
 /** Keeps only allowlisted, primitive diagnostic fields a typed failure already carried. */

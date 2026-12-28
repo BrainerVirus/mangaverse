@@ -21,6 +21,7 @@ import { fetchThroughGateway } from './gateway.js';
 import { createGatewayPacer } from './gateway-pacer.js';
 import {
   isStorageFullFailure,
+  platformCancelled,
   platformGatewayRefused,
   platformInvalidUrl,
   platformIoFailed,
@@ -525,12 +526,25 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
   const sharedFetch =
     env.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
 
+  function isSignalAborted(signal: AbortSignal | undefined): boolean {
+    return signal?.aborted === true;
+  }
+
   function providerRequestThroughGateway(
     input: PlatformProviderRequest,
     access: GatewayAccess,
   ): Promise<AppResult<PlatformProviderResponse>> {
+    if (isSignalAborted(input.signal)) {
+      return Promise.resolve(err(platformCancelled('The provider request was cancelled.')));
+    }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), input.timeoutMs ?? 30_000);
+    let timedOut = false;
+    const onCallerAbort = () => controller.abort();
+    input.signal?.addEventListener('abort', onCallerAbort, { once: true });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, input.timeoutMs ?? 30_000);
     return gatewayAttempt(
       access,
       {
@@ -563,10 +577,35 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           finalUrl: input.url,
         });
       })
-      .catch((error: unknown) =>
-        err(platformIoFailed('Provider request failed through the gateway.', error)),
-      )
-      .finally(() => clearTimeout(timer));
+      .catch((error: unknown) => {
+        if (isSignalAborted(input.signal)) {
+          return err(platformCancelled('The provider request was cancelled.'));
+        }
+        if (timedOut) {
+          return err(
+            createAppError({
+              code: 'network.timeout',
+              message: 'Provider request timed out through the gateway.',
+              retryable: true,
+            }),
+          );
+        }
+        if (error instanceof TypeError) {
+          return err(
+            createAppError({
+              code: 'network.reset',
+              message: 'Provider request failed through the gateway.',
+              retryable: true,
+              cause: error,
+            }),
+          );
+        }
+        return err(platformIoFailed('Provider request failed through the gateway.', error));
+      })
+      .finally(() => {
+        clearTimeout(timer);
+        input.signal?.removeEventListener('abort', onCallerAbort);
+      });
   }
 
   function fetchBytesThroughGateway(
@@ -575,7 +614,11 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
     operation?: 'cover' | 'page',
   ): Promise<AppResult<PlatformNetworkFetchResult | undefined>> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), NETWORK_FETCH_TIMEOUT_MS);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, NETWORK_FETCH_TIMEOUT_MS);
     return gatewayAttempt(
       access,
       {
@@ -597,6 +640,16 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
             response.headers,
           );
           if (refusal !== undefined) return err(refusal);
+          if (response.status >= 500) {
+            return err(
+              createAppError({
+                code: 'network.http-status',
+                message: `Image request failed with HTTP ${response.status}.`,
+                retryable: true,
+                details: { status: response.status },
+              }),
+            );
+          }
           return ok(undefined);
         }
         const data = await response.arrayBuffer();
@@ -606,9 +659,25 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           mimeType: response.headers.get('content-type') ?? 'application/octet-stream',
         });
       })
-      .catch((error: unknown) =>
-        err(platformIoFailed('Image request failed through the gateway.', error)),
-      )
+      .catch((error: unknown) => {
+        if (timedOut) {
+          return err(
+            createAppError({
+              code: 'network.timeout',
+              message: 'Image request timed out through the gateway.',
+              retryable: true,
+            }),
+          );
+        }
+        return err(
+          createAppError({
+            code: 'network.reset',
+            message: 'Image request failed through the gateway.',
+            retryable: true,
+            cause: error,
+          }),
+        );
+      })
       .finally(() => clearTimeout(timer));
   }
 
@@ -1077,13 +1146,22 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
               }),
             );
           }
-          return gatewayPacer.run(input.url, () => providerRequestThroughGateway(input, access));
+          return gatewayPacer.run(
+            input.url,
+            () => providerRequestThroughGateway(input, access),
+            input.signal,
+          );
         }
 
+        if (isSignalAborted(input.signal)) {
+          return err(platformCancelled('The provider request was cancelled.'));
+        }
         const fetchImpl =
           env.fetch ??
           ((left: RequestInfo | URL, right?: RequestInit) => globalThis.fetch(left, right));
         const controller = new AbortController();
+        const onCallerAbort = () => controller.abort();
+        input.signal?.addEventListener('abort', onCallerAbort, { once: true });
         const timer = setTimeout(() => controller.abort(), input.timeoutMs ?? 30_000);
         // Redirects are followed here, one hop at a time, so an undeclared
         // host is refused before it is ever contacted.
@@ -1110,7 +1188,11 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           }),
         );
         clearTimeout(timer);
+        input.signal?.removeEventListener('abort', onCallerAbort);
         if (!direct.ok) {
+          if (isSignalAborted(input.signal)) {
+            return err(platformCancelled('The provider request was cancelled.'));
+          }
           // A CORS or network failure may retry through the gateway once, and
           // only with a session. A gateway refusal is returned typed; there is
           // never a second direct attempt after the gateway answered.

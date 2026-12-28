@@ -240,7 +240,10 @@ export function createElectronPlatformAdapter(bridge: DesktopPlatformBridge): Pl
       revokeProvider: (providerId, revision) =>
         asResult(() => bridge.providerNetworkRevoke(providerId, revision)),
       nextRevision: () => asResult(() => bridge.providerNetworkNextRevision()),
-      request: (input) => asResult(() => bridge.providerNetworkRequest(input)),
+      request: (input) => {
+        const { signal: _signal, ...ipcInput } = input;
+        return asResult(() => bridge.providerNetworkRequest(ipcInput));
+      },
       fetchAndStore: (input) => asResult(() => bridge.providerNetworkStore(input)),
       fetchAndStoreUserInitiated: (input) =>
         asResult(() => bridge.providerNetworkStoreUserInitiated(input)),

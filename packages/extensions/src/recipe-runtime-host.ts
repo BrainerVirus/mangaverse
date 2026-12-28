@@ -149,6 +149,8 @@ export interface RecipeRuntimeHostOptions {
   readonly isAuthorized?: (providerId: string, recipeDigest: string, revision: number) => boolean;
   /** Soft cap: idle workers beyond this are terminated first. */
   readonly maxWorkers?: number;
+  /** Maximum concurrent jobs per provider worker (default 1). */
+  readonly maxConcurrentJobs?: number;
   readonly jobTimeoutMs?: number;
   readonly loadTimeoutMs?: number;
   readonly idleTimeoutMs?: number;
@@ -223,7 +225,8 @@ interface Entry {
   worker: WorkerHandle | null;
   generation: number;
   loaded: boolean;
-  active: Job | null;
+  readonly active: Map<string, Job>;
+  readonly cancelledJobIds: Set<string>;
   readonly queue: Job[];
   lastUsed: number;
   idleTimer: ReturnType<typeof setTimeout> | null;
@@ -326,6 +329,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
   const entries = new Map<string, Entry>();
   const now = options.now ?? Date.now;
   const maxWorkers = options.maxWorkers ?? 5;
+  const maxConcurrentJobs = Math.max(1, Math.floor(options.maxConcurrentJobs ?? 1));
   const jobTimeoutMs = options.jobTimeoutMs ?? 60_000;
   const loadTimeoutMs = options.loadTimeoutMs ?? 10_000;
   const idleTimeoutMs = options.idleTimeoutMs ?? 60_000;
@@ -444,6 +448,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     worker.transport.terminate();
     entry.worker = null;
     entry.loaded = false;
+    entry.cancelledJobIds.clear();
   };
 
   const rejectQueue = (entry: Entry, error: unknown): void => {
@@ -460,14 +465,17 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
   };
 
   const failEntry = (entry: Entry, error: unknown): void => {
-    const active = entry.active;
-    entry.active = null;
+    const activeJobs = [...entry.active.values()];
+    entry.active.clear();
     clearEntryTimers(entry);
     terminateWorker(entry);
-    if (active !== null && !active.settled) {
-      active.settled = true;
-      active.controller.abort(error);
-      active.resolve(err(error as AppError));
+    for (const active of activeJobs) {
+      clearJobTimers(active);
+      if (!active.settled) {
+        active.settled = true;
+        active.controller.abort(error);
+        active.resolve(err(error as AppError));
+      }
     }
     rejectQueue(entry, error);
   };
@@ -476,9 +484,34 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     if (job.settled) return;
     job.settled = true;
     clearJobTimers(job);
-    if (entry.active === job) entry.active = null;
+    entry.active.delete(job.id);
     job.resolve(result);
-    armIdle(entry);
+    if (entry.active.size === 0) armIdle(entry);
+    pump(entry);
+  };
+
+  /**
+   * Cancels one active job without destroying unrelated queued or sibling jobs.
+   * When no other jobs remain active on the worker, the worker is terminated so
+   * a wedged worker cannot linger and queued work starts cleanly on a fresh one.
+   */
+  const cancelActiveJob = (entry: Entry, job: Job): void => {
+    if (entry.active.get(job.id) !== job) return;
+    if (entry.worker !== null) {
+      sendJob(entry, fieldsFor(entry, job), 'cancel', { reason: 'user' });
+    }
+    entry.active.delete(job.id);
+    clearJobTimers(job);
+    if (!job.settled) {
+      job.settled = true;
+      job.resolve(err(cancelledError()));
+    }
+    if (entry.active.size === 0) {
+      clearEntryTimers(entry);
+      terminateWorker(entry);
+    } else {
+      entry.cancelledJobIds.add(job.id);
+    }
     pump(entry);
   };
 
@@ -487,7 +520,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     if (entry.idleTimer !== null) clearTimeout(entry.idleTimer);
     entry.idleTimer = setTimeout(() => {
       entry.idleTimer = null;
-      if (entry.active !== null || entry.queue.length > 0) return;
+      if (entry.active.size > 0 || entry.queue.length > 0) return;
       terminateWorker(entry);
     }, idleTimeoutMs);
   };
@@ -497,7 +530,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     for (const entry of entries.values()) {
       if (entries.size <= maxWorkers) return;
       if (entry === except) continue;
-      if (entry.active === null && entry.queue.length === 0) {
+      if (entry.active.size === 0 && entry.queue.length === 0) {
         clearEntryTimers(entry);
         terminateWorker(entry);
         entries.delete(entry.key);
@@ -511,7 +544,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     const fields = fieldsFor(entry, job);
     const generation = worker.generation;
     void recipeDocumentDigest(entry.recipe).then((digest) => {
-      if (entry.worker?.generation !== generation || entry.active !== job) return;
+      if (entry.worker?.generation !== generation || entry.active.get(job.id) !== job) return;
       if (digest !== entry.digest) {
         failEntry(
           entry,
@@ -571,7 +604,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       .then(() => options.createWorker())
       .then(
         (transport) => {
-          if (disposed || entry.active !== job || job.cancelled || job.settled) {
+          if (disposed || entry.active.get(job.id) !== job || job.cancelled || job.settled) {
             transport.terminate();
             return;
           }
@@ -592,30 +625,32 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
   };
 
   const pump = (entry: Entry): void => {
-    if (disposed || entry.active !== null) return;
-    const job = entry.queue.shift();
-    if (job === undefined) return;
-    if (job.settled || job.cancelled) {
-      if (!job.settled) {
-        job.settled = true;
-        job.resolve(err(cancelledError()));
+    if (disposed) return;
+    while (entry.active.size < maxConcurrentJobs && entry.queue.length > 0) {
+      // Wait for the initial worker load handshake before launching concurrent siblings.
+      if (!entry.loaded && entry.active.size > 0) return;
+      const job = entry.queue.shift();
+      if (job === undefined) return;
+      if (job.settled || job.cancelled) {
+        if (!job.settled) {
+          job.settled = true;
+          job.resolve(err(cancelledError()));
+        }
+        continue;
       }
-      pump(entry);
-      return;
+      if (!authorized(entry, job.revision)) {
+        job.settled = true;
+        job.resolve(err(staleError()));
+        continue;
+      }
+      entry.active.set(job.id, job);
+      entry.lastUsed = now();
+      if (entry.idleTimer !== null) {
+        clearTimeout(entry.idleTimer);
+        entry.idleTimer = null;
+      }
+      ensureWorker(entry, job);
     }
-    if (!authorized(entry, job.revision)) {
-      job.settled = true;
-      job.resolve(err(staleError()));
-      pump(entry);
-      return;
-    }
-    entry.active = job;
-    entry.lastUsed = now();
-    if (entry.idleTimer !== null) {
-      clearTimeout(entry.idleTimer);
-      entry.idleTimer = null;
-    }
-    ensureWorker(entry, job);
   };
 
   /** Isolates observer throws on a microtask so they never stall a run or reject unhandled. */
@@ -805,7 +840,11 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       gate: options.gateFor(entry.providerId),
       defaultTimeoutMs: requestTimeoutMs,
     });
-    const timeoutMs = Math.min(message.payload.timeoutMs, requestTimeoutMs);
+    const timeoutMs = Math.min(
+      message.payload.timeoutMs,
+      job.context.timeoutMs ?? requestTimeoutMs,
+      requestTimeoutMs,
+    );
     void client
       .request({
         url,
@@ -828,7 +867,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       })
       .then(
         (result) => {
-          if (entry.worker === null || entry.active !== job || job.settled) return;
+          if (entry.worker === null || entry.active.get(job.id) !== job || job.settled) return;
           if (!result.ok) {
             respondSafe(entry, fields, requestId, {
               ok: false,
@@ -871,7 +910,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
           });
         },
         (error: unknown) => {
-          if (entry.worker === null || entry.active !== job || job.settled) return;
+          if (entry.worker === null || entry.active.get(job.id) !== job || job.settled) return;
           respondSafe(entry, fields, requestId, {
             ok: false,
             error: toRecipeRpcSafeError(fromRecipeRpcSafeError(toRecipeRpcSafeError(error))),
@@ -905,7 +944,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       | { readonly ok: true; readonly status: number; readonly bodyText: string }
       | { readonly ok: false; readonly error: ReturnType<typeof toRecipeRpcSafeError> },
   ): void => {
-    const job = entry.active;
+    const job = entry.active.get(fields.jobId) ?? null;
     const asked = job?.asked.get(requestId);
     if (job !== null && asked !== undefined) {
       job.asked.delete(requestId);
@@ -953,8 +992,18 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       }
       return;
     }
-    const active = entry.active;
-    if (active === null) return;
+    if (entry.active.size === 0) return;
+    const active = entry.active.get(message.jobId);
+    if (active === undefined) {
+      if (entry.cancelledJobIds.has(message.jobId)) {
+        if (message.kind === 'result' || message.kind === 'error') {
+          entry.cancelledJobIds.delete(message.jobId);
+        }
+        return;
+      }
+      failEntry(entry, protocolError('The recipe worker replied for a different job.'));
+      return;
+    }
     const fields = fieldsFor(entry, active);
     if (
       message.jobId !== fields.jobId ||
@@ -981,6 +1030,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       }
       entry.loaded = true;
       startJob(entry, active);
+      pump(entry);
       return;
     }
     if (message.kind === 'request') {
@@ -1079,10 +1129,8 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
             job.resolve(err(cancelledError()));
             return;
           }
-          if (entry.active === job) {
-            if (entry.worker !== null)
-              sendJob(entry, fieldsFor(entry, job), 'cancel', { reason: 'user' });
-            failEntry(entry, cancelledError());
+          if (entry.active.get(job.id) === job) {
+            cancelActiveJob(entry, job);
           }
         },
         { once: true },
@@ -1105,7 +1153,8 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
         worker: null,
         generation: 0,
         loaded: false,
-        active: null,
+        active: new Map(),
+        cancelledJobIds: new Set(),
         queue: [],
         lastUsed: now(),
         idleTimer: null,
@@ -1150,12 +1199,15 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
         clearEntryTimers(entry);
         terminateWorker(entry);
         rejectQueue(entry, cancelledError());
-        if (entry.active !== null && !entry.active.settled) {
-          entry.active.settled = true;
-          entry.active.controller.abort(cancelledError());
-          entry.active.resolve(err(cancelledError()));
-          entry.active = null;
+        for (const active of entry.active.values()) {
+          clearJobTimers(active);
+          if (!active.settled) {
+            active.settled = true;
+            active.controller.abort(cancelledError());
+            active.resolve(err(cancelledError()));
+          }
         }
+        entry.active.clear();
       }
       entries.clear();
     },
