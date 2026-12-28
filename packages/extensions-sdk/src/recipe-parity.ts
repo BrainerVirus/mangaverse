@@ -1,4 +1,4 @@
-import type { AppResult } from '@app/shared';
+import { webTrafficHeaders, type AppResult } from '@app/shared';
 
 import { readImageHeader } from './image-header.js';
 import {
@@ -220,7 +220,7 @@ async function checkImages(
         kind,
         url,
         headers: {
-          'user-agent': userAgent,
+          ...webTrafficHeaders('image', { userAgent }),
           ...(referer !== undefined ? { referer } : {}),
         },
         timeoutMs: RECIPE_DEFAULT_TIMEOUT_MS,

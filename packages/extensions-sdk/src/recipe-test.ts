@@ -1,5 +1,5 @@
-import type { AppError, AppResult, ContentSelection } from '@app/shared';
-import { createAppError, err, ok } from '@app/shared';
+import type { AppError, AppResult, ContentSelection, WebTrafficRequestKind } from '@app/shared';
+import { createAppError, err, ok, webTrafficHeaders } from '@app/shared';
 
 import type { ProviderRequest } from './contract-types.js';
 import type { ProviderRequestResponse } from './request-client.js';
@@ -210,17 +210,39 @@ function selectionFor(
   return one && language !== undefined ? { kind: 'only', tags: [language] } : undefined;
 }
 
+function responseKindFor(
+  recipe: Recipe,
+  operation: RecipeOperationName,
+  stepIndex: number,
+  stepCount: number,
+): WebTrafficRequestKind {
+  if (stepIndex < stepCount - 1) return 'json';
+  const operations = recipe.operations as Readonly<
+    Record<string, { readonly response?: 'html' | 'json' } | undefined>
+  >;
+  const response = operations[operation]?.response;
+  return response === 'html' || response === 'json' ? response : 'any';
+}
+
 /** The host-owned headers the desktop app would add for this step. */
 function outgoingHeaders(
   recipe: Recipe,
+  operation: RecipeOperationName,
+  stepIndex: number,
+  stepCount: number,
   request: ProviderRequest,
   plan: RecipeOperationStepPlan | undefined,
   contentType: string | undefined,
   userAgent: string,
 ): Record<string, string> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = webTrafficHeaders(
+    responseKindFor(recipe, operation, stepIndex, stepCount),
+    { userAgent },
+  );
   for (const [name, value] of Object.entries(request.headers ?? {})) {
-    headers[name.toLowerCase()] = value;
+    const lower = name.toLowerCase();
+    if (lower === 'user-agent') continue;
+    headers[lower] = value;
   }
   headers['user-agent'] = userAgent;
   if (contentType !== undefined) headers['content-type'] = contentType;
@@ -412,6 +434,9 @@ export async function runRecipeTest(
         url: input.url,
         headers: outgoingHeaders(
           recipe,
+          operation,
+          stepIndex,
+          plans.length,
           input,
           plans[stepIndex],
           intent.value.contentType,

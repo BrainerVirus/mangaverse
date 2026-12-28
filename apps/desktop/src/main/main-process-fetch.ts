@@ -4,6 +4,7 @@ import { request as httpsRequest } from 'node:https';
 
 import { isBlockedIpAddress, isBlockedNetworkHost } from '@app/platform';
 import type { NetworkFetchResult } from '@app/platform';
+import { webTrafficHeaders } from '@app/shared';
 
 export const MAX_REDIRECTS = 5;
 /**
@@ -389,9 +390,8 @@ export const nodeRequestHop: RequestHop = (hop) =>
       {
         method: hop.method ?? 'GET',
         headers: {
-          // Some provider APIs reject a missing or generic client identity.
-          'user-agent': 'MangaVerse/0.0.1',
-          accept: '*/*',
+          // Standard web-browser headers so normal provider fetches do not trip crawler filters.
+          ...webTrafficHeaders('any'),
           'accept-encoding': 'identity',
           ...hop.headers,
           // The hop owns these: the URL's host, and framing it computes itself.

@@ -33,7 +33,7 @@ export const PLAN_OPERATIONS = [
 ] as const;
 export type PlanOperationName = (typeof PLAN_OPERATIONS)[number];
 
-/** The header names S9 lets a recipe declare. The gateway never forwards them. */
+/** The header names S9 lets a recipe declare. Caller values are never forwarded. */
 export const PLAN_ALLOWED_HEADERS = ['accept', 'accept-language', 'user-agent'] as const;
 
 const PLAN_LIMITS = {
@@ -111,6 +111,12 @@ export interface CompiledOperationPlan {
   readonly paths: readonly string[];
   readonly query: ReadonlyMap<string, QueryGrant>;
   readonly headers: readonly string[];
+  /**
+   * Reviewed static `accept` / `accept-language` header values from the signed
+   * policy document. Applied by the gateway on top of standard web-traffic
+   * defaults; never populated from caller input and never overrides `user-agent`.
+   */
+  readonly declaredHeaders?: Readonly<Record<string, string>> | undefined;
   readonly language: LanguageConstraint | undefined;
   readonly genreConstraints?: readonly GenreConstraint[] | undefined;
   readonly contentTypes: readonly string[];
@@ -299,14 +305,17 @@ function queryGrantMapOrError(
   }
 }
 
-function headersFrom(
-  value: unknown,
-):
-  | { readonly ok: true; readonly value: string[] }
+function headersFrom(value: unknown):
+  | {
+      readonly ok: true;
+      readonly names: string[];
+      readonly values: Readonly<Record<string, string>>;
+    }
   | { readonly ok: false; readonly message: string } {
-  if (value === undefined) return { ok: true, value: [] };
+  if (value === undefined) return { ok: true, names: [], values: {} };
   if (!isRecord(value)) return { ok: false, message: 'headers must be an object' };
-  const out: string[] = [];
+  const names: string[] = [];
+  const values: Record<string, string> = {};
   for (const [rawName, rawValue] of Object.entries(value)) {
     const name = rawName.toLowerCase();
     if (!(PLAN_ALLOWED_HEADERS as readonly string[]).includes(name)) {
@@ -321,9 +330,12 @@ function headersFrom(
         return { ok: false, message: `header "${name}" has a control character` };
       }
     }
-    if (!out.includes(name)) out.push(name);
+    if (!names.includes(name)) names.push(name);
+    if (name !== 'user-agent' && rawValue.trim().length > 0) {
+      values[name] = rawValue;
+    }
   }
-  return { ok: true, value: out };
+  return { ok: true, names, values };
 }
 
 function contentTypesFrom(
@@ -656,7 +668,8 @@ function compileOperationRequest(
       origins: template.origins,
       paths: [template.path],
       query: queryResult.value,
-      headers: headers.value,
+      headers: headers.names,
+      ...(Object.keys(headers.values).length > 0 ? { declaredHeaders: headers.values } : {}),
       language: language.value,
       ...(genreConstraints.value !== undefined ? { genreConstraints: genreConstraints.value } : {}),
       contentTypes: contentTypes.value,

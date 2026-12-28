@@ -40,7 +40,10 @@ function queryGrantsForRequest(
   return Object.keys(grants).length > 0 ? grants : undefined;
 }
 
-function stepPolicy(step: RecipeOperationStepPlan): ProviderOperationTransport {
+function stepPolicy(
+  step: RecipeOperationStepPlan,
+  response: 'html' | 'json',
+): ProviderOperationTransport {
   const request = step.request;
   const languagePlan = step.language;
   const headers =
@@ -66,6 +69,7 @@ function stepPolicy(step: RecipeOperationStepPlan): ProviderOperationTransport {
   return {
     method: request.method,
     url: request.url,
+    response,
     params,
     ...(query !== undefined ? { query } : {}),
     ...(headers !== undefined && Object.keys(headers).length > 0 ? { headers } : {}),
@@ -89,9 +93,14 @@ function operationPolicy(
 ): ProviderOperationTransport | { readonly steps: readonly ProviderOperationTransport[] } {
   const steps = recipeOperationSteps(operation);
   if (operation.steps !== undefined) {
-    return { steps: steps.map(stepPolicy) };
+    const last = steps.length - 1;
+    return {
+      steps: steps.map((step, index) =>
+        stepPolicy(step, index === last ? operation.response : 'json'),
+      ),
+    };
   }
-  return stepPolicy(steps[0]!);
+  return stepPolicy(steps[0]!, operation.response);
 }
 
 /**

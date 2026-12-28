@@ -5,6 +5,7 @@ import {
   parseBoundedJson,
   providerDomainsAllowHost,
   readOnlyGraphqlDocumentProblem,
+  webTrafficHeaders,
   type AppResult,
 } from '@app/shared';
 import {
@@ -570,7 +571,9 @@ function authorizeHeaders(
     }
     normalized[name] = value;
   }
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = webTrafficHeaders(plan?.response ?? 'any', {
+    userAgent: options.userAgent,
+  });
   if (plan === undefined) {
     for (const [name, value] of Object.entries(normalized)) {
       if (HOST_OWNED_HEADERS.has(name) || !LEGACY_HEADERS.has(name)) {
@@ -619,11 +622,9 @@ function authorizeHeaders(
   }
   for (const [name, value] of declared) {
     if (name === 'user-agent') continue;
-    if (headers[name] === undefined && normalized[name] !== undefined) headers[name] = value;
+    if (normalized[name] !== undefined) headers[name] = value;
   }
-  if (declared.has('user-agent') || contextHeaders.has('user-agent')) {
-    headers['user-agent'] = options.userAgent;
-  }
+  headers['user-agent'] = options.userAgent;
   if (expectedContentType !== undefined) headers['content-type'] = expectedContentType;
   for (const name of contextHeaders) {
     if (name === 'user-agent') {

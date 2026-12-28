@@ -1,4 +1,11 @@
-import { err, imageGateError, ok, type AppResult } from '@app/shared';
+import {
+  err,
+  imageGateError,
+  ok,
+  WEB_TRAFFIC_USER_AGENT,
+  webTrafficHeaders,
+  type AppResult,
+} from '@app/shared';
 import type { IpcMain, IpcMainInvokeEvent, WebFrameMain } from 'electron';
 import {
   isStorageFullFailure,
@@ -91,7 +98,7 @@ export interface ProviderNetworkIpcDeps {
   readonly sessions?: ProviderSessionStore;
   /** Electron session partitions per install; defaults to a no-op manager. */
   readonly partitions?: ProviderPartitionManager;
-  /** Truthful host-owned User-Agent for declared context headers. */
+  /** Host-owned User-Agent for outbound provider requests. Defaults to the standard browser UA. */
   readonly userAgent?: string;
 }
 
@@ -104,7 +111,7 @@ export interface ProviderNetworkIpcDeps {
 export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
   const sessions = deps.sessions ?? createMemoryProviderSessionStore();
   const partitions = deps.partitions ?? NOOP_PROVIDER_PARTITIONS;
-  const userAgent = deps.userAgent ?? 'MangaVerse/0.0.3';
+  const userAgent = deps.userAgent ?? WEB_TRAFFIC_USER_AGENT;
 
   function handle<C extends ProviderNetworkChannel>(
     channel: C,
@@ -329,7 +336,12 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
         async (url) => deps.allowlist.allowsUrl(request.providerId, url),
         deps.networkTransport,
         deadline,
-        referer.value !== undefined ? { headers: { referer: referer.value } } : {},
+        {
+          headers: {
+            ...webTrafficHeaders('image', { userAgent }),
+            ...(referer.value !== undefined ? { referer: referer.value } : {}),
+          },
+        },
       );
     }).then(
       (fetched) => storeFetched(fetched, request.key),
@@ -357,6 +369,7 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
         async (url) => !deps.allowlist.claimedByAnyProvider(url),
         deps.networkTransport,
         deadline,
+        { headers: webTrafficHeaders('image', { userAgent }) },
       );
     }).then(
       (fetched) => storeFetched(fetched, request.key),

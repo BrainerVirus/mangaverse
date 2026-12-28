@@ -18,6 +18,11 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import {
+  WEB_TRAFFIC_ACCEPT,
+  WEB_TRAFFIC_ACCEPT_LANGUAGE,
+  WEB_TRAFFIC_USER_AGENT,
+} from "../packages/shared/dist/index.js";
+import {
   createRecorder,
   GATEWAY_NOTE,
   main,
@@ -86,7 +91,10 @@ test("a live pass prints one line per request and the gateway limit", async () =
   assert.match(output, /search: 2 found: One & Only \| Second <Story>/);
   assert.match(output, /^PASS$/m);
   assert.ok(output.includes(GATEWAY_NOTE));
-  assert.match(hops[0].headers["user-agent"], /^MangaVerse\/\d/);
+  assert.equal(hops[0].headers["user-agent"], WEB_TRAFFIC_USER_AGENT);
+  assert.doesNotMatch(hops[0].headers["user-agent"], /MangaVerse/i);
+  assert.equal(hops[0].headers["accept"], WEB_TRAFFIC_ACCEPT.html);
+  assert.equal(hops[0].headers["accept-language"], WEB_TRAFFIC_ACCEPT_LANGUAGE);
 });
 
 test("a private address is refused before any connection", async () => {

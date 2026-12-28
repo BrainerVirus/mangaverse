@@ -1,4 +1,10 @@
-import { createAppError, err, ok } from '@app/shared';
+import {
+  createAppError,
+  err,
+  ok,
+  WEB_TRAFFIC_ACCEPT,
+  WEB_TRAFFIC_ACCEPT_LANGUAGE,
+} from '@app/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -301,6 +307,12 @@ describe('runRecipePageImageCheck', () => {
     expect(images).toHaveLength(1);
     expect(images[0]?.kind).toBe('page');
     expect(images[0]?.url).toBe('https://img.example.com/p1.png');
+    expect(images[0]?.headers).toEqual({
+      'user-agent': 'MangaVerse/test',
+      accept: WEB_TRAFFIC_ACCEPT.image,
+      'accept-language': WEB_TRAFFIC_ACCEPT_LANGUAGE,
+      referer: 'https://api.example.com/',
+    });
     expect(report.checks).toMatchObject([{ name: 'pages', status: 'ok' }]);
   });
 
