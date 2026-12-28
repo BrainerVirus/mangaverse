@@ -115,6 +115,7 @@ const providerOperationStepTransportSchema = z.strictObject({
     .min(8)
     .max(2048)
     .refine((value) => value.startsWith('https://'), { error: 'must be an https template' }),
+  response: z.enum(['html', 'json']).optional(),
   params: z.record(z.string().min(1).max(64), providerParamSpecSchema).optional(),
   query: z.record(z.string().min(1).max(64), providerQueryGrantSchema).optional(),
   headers: z

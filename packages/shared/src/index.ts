@@ -38,3 +38,4 @@ export * from './sync/index.js';
 export * from './bounded-json.js';
 
 export * from './graphql-query.js';
+export * from './web-traffic-headers.js';

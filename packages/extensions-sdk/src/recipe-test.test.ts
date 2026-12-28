@@ -1,4 +1,10 @@
-import { createAppError, err, ok } from '@app/shared';
+import {
+  createAppError,
+  err,
+  ok,
+  WEB_TRAFFIC_ACCEPT,
+  WEB_TRAFFIC_ACCEPT_LANGUAGE,
+} from '@app/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -337,10 +343,21 @@ describe('runRecipeTest', () => {
       url: 'https://api.example.com/search?q=one&lang=es',
       headers: {
         accept: 'application/json',
+        'accept-language': WEB_TRAFFIC_ACCEPT_LANGUAGE,
         origin: 'https://api.example.com',
         referer: 'https://example.com/home',
         'user-agent': 'MangaVerse/test',
       },
+    });
+  });
+
+  it('defaults to standard JSON and HTML Accept plus Accept-Language headers when a recipe omits them', async () => {
+    const recipe = document();
+    const { sent } = await run(recipe, site(), { operation: 'search' });
+    expect(sent[0]?.headers).toEqual({
+      'user-agent': 'MangaVerse/test',
+      accept: WEB_TRAFFIC_ACCEPT.json,
+      'accept-language': WEB_TRAFFIC_ACCEPT_LANGUAGE,
     });
   });
 });

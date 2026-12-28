@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  WEB_TRAFFIC_ACCEPT,
+  WEB_TRAFFIC_ACCEPT_LANGUAGE,
+  WEB_TRAFFIC_USER_AGENT,
+} from "../src/web-traffic-headers.ts";
+import {
   createClock,
   createHarness,
   createQuotaNamespace,
@@ -130,7 +135,7 @@ test("a token PostgREST rejects is 401", async () => {
   assert.equal(response.status, 401);
 });
 
-test("an allowlisted host streams the upstream response with a real User-Agent", async () => {
+test("an allowlisted host streams the upstream response with standard web-browser headers", async () => {
   const harness = await createHarness({
     handler: () => jsonResponse({ result: "ok" }),
   });
@@ -141,7 +146,10 @@ test("an allowlisted host streams the upstream response with a real User-Agent",
 
   const [upstream] = upstreamCalls(harness.calls, "api.mangadex.org");
   assert.ok(upstream);
-  assert.match(upstream.headers.get("user-agent") ?? "", /^MangaVerse\//);
+  assert.equal(upstream.headers.get("user-agent"), WEB_TRAFFIC_USER_AGENT);
+  assert.doesNotMatch(upstream.headers.get("user-agent") ?? "", /MangaVerse/i);
+  assert.equal(upstream.headers.get("accept"), WEB_TRAFFIC_ACCEPT.json);
+  assert.equal(upstream.headers.get("accept-language"), WEB_TRAFFIC_ACCEPT_LANGUAGE);
   assert.equal(upstream.headers.get("via"), null);
   assert.equal(upstream.headers.get("authorization"), null);
   assert.equal(upstream.headers.get("cookie"), null);

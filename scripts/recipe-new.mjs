@@ -18,6 +18,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
+import { webTrafficHeaders } from "../packages/shared/dist/index.js";
 import {
   normalizeRecipeDomain,
   validateRecipeDocument,
@@ -99,7 +100,7 @@ function createAsk(send, waitForTurn, agent) {
         url,
         method,
         headers: {
-          "user-agent": agent,
+          ...webTrafficHeaders("html", { userAgent: agent }),
           ...(method === "POST" ? { "content-type": "application/x-www-form-urlencoded" } : {}),
         },
         ...(method === "POST" ? { body: "action=manga_get_chapters" } : {}),
