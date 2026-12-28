@@ -702,6 +702,55 @@ describe('ensureProviderChapterPages gaps', () => {
     expect(mocks.markProviderReachable).toHaveBeenCalledWith('fake');
   });
 
+  it('requests pages with chapter.providerChapterId when the app chapter id is keyed on a distinct releaseId (#942)', async () => {
+    const releaseChapterId = toChapterId('rcp-asurascans-ch-272814');
+    binding.parseAppChapterId = vi.fn<(chapterId: string) => unknown>((id: string) =>
+      id === releaseChapterId ? '272814' : null,
+    );
+    const chapter = {
+      id: releaseChapterId,
+      mangaId: MANGA_ID,
+      providerChapterId: '1',
+      releaseId: '272814',
+      pages: [],
+    };
+    mocks.getChapter.mockResolvedValue(chapter);
+    provider.getPages = vi.fn<() => Promise<unknown>>(async () => [{ index: 0 }]);
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+    const mappedPages = [{ index: 0 }];
+    binding.toChapterPages = vi.fn<() => unknown>(() => mappedPages);
+
+    await ensureProviderChapterPages(db, releaseChapterId);
+
+    expect(provider.getPages).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: 'fake' }),
+      'remote-1',
+      '1',
+    );
+    expect(binding.toChapterPages).toHaveBeenCalledWith('272814', [{ index: 0 }]);
+    expect(mocks.persistChapterPagesToDb).toHaveBeenCalledWith(db, chapter, mappedPages);
+  });
+
+  it('falls back to the parsed app chapter id when chapter.providerChapterId is blank', async () => {
+    const chapter = {
+      id: CHAPTER_ID,
+      mangaId: MANGA_ID,
+      providerChapterId: '   ',
+      pages: [],
+    };
+    mocks.getChapter.mockResolvedValue(chapter);
+    provider.getPages = vi.fn<() => Promise<unknown>>(async () => [{ index: 0 }]);
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+
+    await ensureProviderChapterPages(db, CHAPTER_ID);
+
+    expect(provider.getPages).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: 'fake' }),
+      'remote-1',
+      'pch-1',
+    );
+  });
+
   it('Given a no-match content selection, pages of a stored chapter are still fetched', async () => {
     const chapter = { id: CHAPTER_ID, mangaId: MANGA_ID, pages: [] };
     (provider.manifest as { languages?: readonly string[] }).languages = ['en'];

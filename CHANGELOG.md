@@ -64,6 +64,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Fixed recipe-based chapter loading and page-locator refresh (`ensureProviderChapterPages` and `refreshProviderChapterPageLocator`) to send `chapter.providerChapterId` instead of the release-keyed app chapter id when calling `provider.getPages`, fixing HTTP 404 failures when opening Asura Scans chapters in the reader while keeping page ids keyed on the stable `releaseId` (#942).
 - Accepted benign raster MIME aliases (such as WebP or PNG bytes served with `Content-Type: image/jpeg` by CDNs) in `gateImageBytes()` by normalizing to the sniffed MIME when both sides are safe supported raster formats while keeping JXL, SVG, unsupported AVIF, and corrupt-byte refusals strict; replaced harsh red error boxes on manga detail covers, detail load failures, and chapter/related load failures with calm cover-initial placeholders, silent background transient retries with reconnect/focus recovery, and `ThemedStatusPage` status surfaces.
 - Discover now pins a single calm outage banner at the top of the feed instead of overlaying it on whichever failed section comes first, so partial section recovery never moves the note or its Retry button off screen (#795).
 - Discover hero 512px cover upgrades now fetch at background priority without retrying after a 429 ahead of small covers on the same host, and short landscape viewports (such as 568x320) lower the hero minimum height so the primary action stays above the fold (#836).
