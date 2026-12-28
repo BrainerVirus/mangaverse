@@ -66,7 +66,7 @@ function savedKeys(page: Page): Promise<string[]> {
 }
 
 /**
- * Dates every saved row `ageMs` earlier, damages it, or adds 60 more. The rows are aged rather
+ * Dates every saved row `ageMs` earlier, damages it, or adds 140 more. The rows are aged rather
  * than the page's clock moved, which would expire the session too.
  */
 function editSaved(page: Page, edit: 'corrupt' | 'flood' | { ageMs: number }): Promise<void> {
@@ -89,7 +89,7 @@ function editSaved(page: Page, edit: 'corrupt' | 'flood' | { ageMs: number }): P
             }
             if (action === 'flood') {
               const row = rows.result[0] as Record<string, unknown>;
-              for (let index = 0; index < 60; index += 1) {
+              for (let index = 0; index < 140; index += 1) {
                 store.put({ ...row, key: `flood-${index}`, savedAt: Date.now() - 1_000 - index });
               }
             }
@@ -249,10 +249,10 @@ for (const engine of ['chromium', 'webkit'] as const) {
         expect(await alerts(page)).toEqual([]);
         await expect.poll(() => savedKeys(page)).toHaveLength(6);
         await editSaved(page, 'flood');
-        expect((await savedKeys(page)).length).toBe(66);
+        expect((await savedKeys(page)).length).toBe(146);
         await page.reload();
         await expect(rails(page)).toHaveCount(6, { timeout: 60_000 });
-        await expect.poll(async () => (await savedKeys(page)).length).toBe(40);
+        await expect.poll(async () => (await savedKeys(page)).length).toBe(120);
       } finally {
         await close();
       }
