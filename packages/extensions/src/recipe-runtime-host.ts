@@ -510,6 +510,10 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       clearEntryTimers(entry);
       terminateWorker(entry);
     } else {
+      if (entry.cancelledJobIds.size >= 64) {
+        const oldest = entry.cancelledJobIds.values().next().value;
+        if (oldest !== undefined) entry.cancelledJobIds.delete(oldest);
+      }
       entry.cancelledJobIds.add(job.id);
     }
     pump(entry);
@@ -619,6 +623,9 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
           sendLoad(entry, job);
         },
         () => {
+          if (disposed || entry.generation !== generation || entry.active.get(job.id) !== job) {
+            return;
+          }
           failEntry(entry, unavailableError());
         },
       );

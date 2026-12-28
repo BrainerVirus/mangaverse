@@ -438,7 +438,8 @@ export interface ScheduleByteFetchInput<T> {
 /**
  * Runs one byte fetch under the shared per-host pacing gate. The result is returned
  * verbatim, failures included. With `maxParkWaitMs` a rate-limit refusal is retried after
- * its horizon, never before it, and at most `MAX_ATTEMPTS` times in all; no other failure is retried.
+ * its horizon, never before it; transient 5xx/timeout/reset failures also retry with bounded
+ * backoff, all sharing the `MAX_ATTEMPTS` cap.
  */
 export function scheduleByteFetch<T>(input: ScheduleByteFetchInput<T>): Promise<AppResult<T>> {
   if (input.signal?.aborted === true) return Promise.resolve(cancelledResult<T>());

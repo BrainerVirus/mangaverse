@@ -189,6 +189,8 @@ export async function fetchProviderSearchIdentities(
     noteProviderSuccess(db, providerId, answer);
     return answer.date(binding.toSearchIdentities(result.items));
   } catch (error) {
+    // A cancelled query is not a provider failure; React Query drops it.
+    if (signal?.aborted === true || isCancellationError(error)) throw error;
     const failure = {
       providerId,
       operation: 'search',
@@ -197,8 +199,6 @@ export async function fetchProviderSearchIdentities(
     } as const;
     noteProviderFailure(db, failure);
     await recordProviderFailure(db, failure);
-    // A cancelled query is not a provider failure; React Query drops it.
-    if (signal?.aborted === true || isCancellationError(error)) throw error;
     throw providerCallError(error, providerId);
   }
 }
@@ -403,12 +403,14 @@ export async function ensureProviderChaptersForMapping(
     const chapters = await context.provider
       .getChapters({ ...context.ctx, onAnswerAge: answer.onAnswerAge }, mapping.providerMangaId)
       .catch((error: unknown) => {
-        noteProviderFailure(db, {
-          providerId: binding.providerId,
-          operation: 'chapters',
-          error,
-          ...(signal !== undefined ? { signal } : {}),
-        });
+        if (signal?.aborted !== true && !isCancellationError(error)) {
+          noteProviderFailure(db, {
+            providerId: binding.providerId,
+            operation: 'chapters',
+            error,
+            ...(signal !== undefined ? { signal } : {}),
+          });
+        }
         throw error;
       });
     noteProviderSuccess(db, binding.providerId, answer);

@@ -199,7 +199,7 @@ export async function warmDiscover(
     (section) => !isPrimaryDiscoverSection(section.id, allSectionIds),
   );
   const warmSections = (sections: typeof active.sections) =>
-    Promise.all(
+    Promise.allSettled(
       sections.map((section) =>
         warmRouteQuery(
           queryClient,
