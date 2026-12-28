@@ -491,6 +491,24 @@ async function isActiveMapping(
 }
 
 /**
+ * Resolves the upstream chapter identifier to send to `provider.getPages`.
+ *
+ * A recipe chapter's app id is keyed on its stable `releaseId`, which can
+ * differ from the raw request id the provider expects (for example Asura Scans
+ * uses its immutable row `id` as `releaseId` and the chapter `number` as
+ * `chapterId`). Prefer the stored `providerChapterId`, falling back to the
+ * parsed app chapter id for legacy rows or providers where both are identical.
+ */
+function resolveProviderRequestChapterId(
+  chapter: { readonly providerChapterId?: string },
+  parsedAppChapterId: string,
+): string {
+  return chapter.providerChapterId !== undefined && chapter.providerChapterId.trim().length > 0
+    ? chapter.providerChapterId
+    : parsedAppChapterId;
+}
+
+/**
  * Fetches and persists page URLs for a chapter that has none yet, through the
  * provider package that owns the chapter. A chapter no registered provider
  * claims is left alone — its own provider owns that path.
@@ -506,8 +524,8 @@ export async function ensureProviderChapterPages(
   // provider-unavailable rejection below is what must not happen for a chapter
   // another provider can still fill.
   const binding = getBindingForChapterId(chapterId);
-  const providerChapterId = binding === null ? null : binding.parseAppChapterId(chapterId);
-  if (binding === null || providerChapterId === null) {
+  const parsedChapterId = binding === null ? null : binding.parseAppChapterId(chapterId);
+  if (binding === null || parsedChapterId === null) {
     // A held or revoked recipe owns no binding. Its stored pages read without
     // any provider; only a chapter still missing its page list gets the typed
     // refusal instead of a generic missing source (S15).
@@ -536,13 +554,15 @@ export async function ensureProviderChapterPages(
     throw new Error(`${binding.providerId} provider is not available to load this chapter`);
   }
 
+  const requestChapterId = resolveProviderRequestChapterId(chapter, parsedChapterId);
+
   let pages: readonly ProviderPage[];
   try {
     const answer = trackAnswerDate();
     pages = await context.provider.getPages(
       { ...context.ctx, onAnswerAge: answer.onAnswerAge },
       toProviderMangaId(providerMangaId),
-      providerChapterId,
+      requestChapterId,
     );
     noteProviderSuccess(db, binding.providerId, answer);
   } catch (error) {
@@ -561,7 +581,7 @@ export async function ensureProviderChapterPages(
   await persistChapterPagesToDb(
     db,
     chapter,
-    binding.toChapterPages(chapter.releaseId ?? providerChapterId, pages),
+    binding.toChapterPages(chapter.releaseId ?? parsedChapterId, pages),
   );
 }
 
@@ -595,11 +615,13 @@ async function performProviderPagesRefresh(input: {
   readonly providerId: string;
   readonly chapter: NonNullable<Awaited<ReturnType<typeof getChapter>>>;
   readonly binding: ProviderAppBinding;
-  readonly providerChapterId: string;
+  readonly requestChapterId: string;
+  readonly pageReleaseId: string;
   readonly providerMangaId: string;
   readonly beforeCurrency: string;
 }): Promise<AppResult<readonly ChapterPage[]>> {
-  const { db, providerId, chapter, binding, providerChapterId, providerMangaId } = input;
+  const { db, providerId, chapter, binding, requestChapterId, pageReleaseId, providerMangaId } =
+    input;
   const context = await providerContext(db, providerId);
   if (context === null || context.provider.getPages === undefined) {
     return err(
@@ -616,7 +638,7 @@ async function performProviderPagesRefresh(input: {
     context.provider.getPages(
       { ...context.ctx, onAnswerAge: answer.onAnswerAge },
       toProviderMangaId(providerMangaId),
-      providerChapterId,
+      requestChapterId,
     ),
   ).then(
     (pages): AppResult<readonly ProviderPage[]> => {
@@ -661,7 +683,7 @@ async function performProviderPagesRefresh(input: {
     );
   }
 
-  const mapped = binding.toChapterPages(chapter.releaseId ?? providerChapterId, pages);
+  const mapped = binding.toChapterPages(pageReleaseId, pages);
   if (mapped.length === 0 || new Set(mapped.map((page) => page.index)).size !== mapped.length) {
     return err(
       createAppError({
@@ -739,9 +761,9 @@ export async function refreshProviderChapterPageLocator(
       }),
     );
   }
-  const providerChapterId = binding.parseAppChapterId(chapter.id);
+  const parsedChapterId = binding.parseAppChapterId(chapter.id);
   const providerMangaId = binding.parseAppMangaId(chapter.mangaId);
-  if (providerChapterId === null || providerMangaId === null) {
+  if (parsedChapterId === null || providerMangaId === null) {
     return err(
       createAppError({
         code: 'page.locator.stale',
@@ -750,6 +772,8 @@ export async function refreshProviderChapterPageLocator(
       }),
     );
   }
+  const requestChapterId = resolveProviderRequestChapterId(chapter, parsedChapterId);
+  const pageReleaseId = chapter.releaseId ?? parsedChapterId;
 
   // Another refresh may already have replaced this locator with a fresh one
   // (for example page 0 refreshed the whole chapter while page 1 raced in).
@@ -788,7 +812,8 @@ export async function refreshProviderChapterPageLocator(
       providerId: binding.providerId,
       chapter,
       binding,
-      providerChapterId,
+      requestChapterId,
+      pageReleaseId,
       providerMangaId,
       beforeCurrency,
     });

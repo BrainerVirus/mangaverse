@@ -1,4 +1,9 @@
 import { createServer, type Server } from 'node:http';
+import {
+  WEB_TRAFFIC_ACCEPT,
+  WEB_TRAFFIC_ACCEPT_LANGUAGE,
+  WEB_TRAFFIC_USER_AGENT,
+} from '@app/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchMainProcessBytes,
@@ -531,9 +536,13 @@ describe('nodeRequestHop', () => {
   it('connects to the pinned address while keeping the URL host', async () => {
     let seenHost: string | undefined;
     let seenAgent: string | undefined;
+    let seenAccept: string | undefined;
+    let seenAcceptLanguage: string | undefined;
     const { port } = await serve((request, response) => {
       seenHost = request.headers.host;
       seenAgent = request.headers['user-agent'];
+      seenAccept = request.headers['accept'];
+      seenAcceptLanguage = request.headers['accept-language'];
       response.writeHead(200, { 'content-type': 'text/plain' });
       response.end('pinned');
     });
@@ -547,8 +556,11 @@ describe('nodeRequestHop', () => {
 
     expect(reply).toMatchObject({ kind: 'response', status: 200 });
     expect(seenHost).toBe(`example.com:${port}`);
-    // Some provider APIs reject the default Node client identity.
-    expect(seenAgent).toBe('MangaVerse/0.0.1');
+    // Standard web-browser headers avoid crawler filters without leaking app tokens.
+    expect(seenAgent).toBe(WEB_TRAFFIC_USER_AGENT);
+    expect(seenAgent).not.toMatch(/MangaVerse/i);
+    expect(seenAccept).toBe(WEB_TRAFFIC_ACCEPT.any);
+    expect(seenAcceptLanguage).toBe(WEB_TRAFFIC_ACCEPT_LANGUAGE);
     expect(reply.kind === 'response' ? reply.body.toString() : null).toBe('pinned');
   });
 

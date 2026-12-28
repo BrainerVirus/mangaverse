@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { WEB_TRAFFIC_ACCEPT_LANGUAGE, WEB_TRAFFIC_USER_AGENT } from "../src/web-traffic-headers.ts";
 import { createHarness, createPolicyArtifact, targetRequest, upstreamCalls } from "./harness.mjs";
 
 const MANGADEX_SEARCH =
@@ -332,7 +333,7 @@ test("language mode/count constraints are enforced at the gateway boundary with 
   }
 });
 
-test("a declared header subset is validated but never forwarded upstream", async () => {
+test("a declared header subset is validated, reviewed values apply, and caller values are never forwarded", async () => {
   const policy = await createPolicyArtifact([
     {
       providerId: "header",
@@ -376,12 +377,28 @@ test("a declared header subset is validated but never forwarded upstream", async
   assert.equal(response.status, 200);
   const [upstream] = upstreamCalls(harness.calls, "api.example.com");
   assert.ok(upstream);
-  assert.match(upstream.headers.get("user-agent") ?? "", /^MangaVerse\//);
-  assert.equal(upstream.headers.get("accept"), "*/*");
+  assert.equal(upstream.headers.get("user-agent"), WEB_TRAFFIC_USER_AGENT);
+  assert.doesNotMatch(upstream.headers.get("user-agent") ?? "", /MangaVerse/i);
+  assert.equal(upstream.headers.get("accept"), "application/json");
+  assert.equal(upstream.headers.get("accept-language"), WEB_TRAFFIC_ACCEPT_LANGUAGE);
   assert.equal(upstream.headers.get("accept-encoding"), "gzip, br");
   assert.equal(upstream.headers.get("cookie"), null);
   assert.equal(upstream.headers.get("authorization"), null);
   assert.equal(upstream.headers.get("x-client"), null);
+
+  // Even for a declared header name, caller-supplied values are never forwarded upstream.
+  const spoofed = await harness.gateway.handle(
+    targetRequest(
+      "https://api.example.com/search?q=two",
+      harness.token,
+      {},
+      { ...identity, headersParam: { accept: "text/spoofed" } },
+    ),
+  );
+  assert.equal(spoofed.status, 200);
+  const [, secondUpstream] = upstreamCalls(harness.calls, "api.example.com");
+  assert.ok(secondUpstream);
+  assert.equal(secondUpstream.headers.get("accept"), "application/json");
 
   for (const headersParam of [
     { authorization: "Bearer x" },

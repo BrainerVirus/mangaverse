@@ -19,7 +19,7 @@ import {
 } from 'electron';
 import { hidesApplicationMenu } from './application-menu.js';
 import { createAuthVault } from './auth-vault.js';
-import { releaseChannelOf } from '@app/shared';
+import { releaseChannelOf, WEB_TRAFFIC_USER_AGENT } from '@app/shared';
 import {
   appVersionArgument,
   detectElectronCapabilities,
@@ -411,7 +411,7 @@ void app.whenReady().then(async () => {
       isOnline: () => net.isOnline(),
       sessions: providerSessions,
       partitions: providerPartitions,
-      userAgent: `MangaVerse/${app.getVersion()}`,
+      userAgent: WEB_TRAFFIC_USER_AGENT,
     });
     startDataHost(isTrustedFrame);
     bootstrap();

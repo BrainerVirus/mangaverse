@@ -1,4 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import {
+  WEB_TRAFFIC_ACCEPT,
+  WEB_TRAFFIC_ACCEPT_LANGUAGE,
+  WEB_TRAFFIC_USER_AGENT,
+} from '@app/shared';
 import { PLATFORM_IPC } from '@app/platform';
 import type { RequestHop } from './main-process-fetch.js';
 import { createProviderAllowlist } from './provider-allowlist.js';
@@ -314,7 +319,12 @@ describe('registerProviderNetworkIpc', () => {
     })) as { ok: boolean };
     expect(stored.ok).toBe(true);
     expect(requestHop.mock.calls[0]?.[0]).toMatchObject({
-      headers: { referer: 'https://www.mangagoku.com/' },
+      headers: {
+        'user-agent': WEB_TRAFFIC_USER_AGENT,
+        accept: WEB_TRAFFIC_ACCEPT.image,
+        'accept-language': WEB_TRAFFIC_ACCEPT_LANGUAGE,
+        referer: 'https://www.mangagoku.com/',
+      },
     });
     expect(put).toHaveBeenCalledWith(
       'page:cover:mangagoku:m1',
@@ -340,6 +350,13 @@ describe('registerProviderNetworkIpc', () => {
       key: 'page:cover:mangadex:m1',
     })) as { ok: boolean };
     expect(plain.ok).toBe(true);
+    expect(requestHop.mock.calls[0]?.[0]).toMatchObject({
+      headers: {
+        'user-agent': WEB_TRAFFIC_USER_AGENT,
+        accept: WEB_TRAFFIC_ACCEPT.image,
+        'accept-language': WEB_TRAFFIC_ACCEPT_LANGUAGE,
+      },
+    });
     expect(requestHop.mock.calls[0]?.[0].headers?.referer).toBeUndefined();
     expect(put).toHaveBeenCalledWith(
       'page:cover:mangadex:m1',

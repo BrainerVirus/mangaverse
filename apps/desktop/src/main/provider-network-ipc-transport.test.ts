@@ -2,6 +2,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  WEB_TRAFFIC_ACCEPT,
+  WEB_TRAFFIC_ACCEPT_LANGUAGE,
+  WEB_TRAFFIC_USER_AGENT,
+} from '@app/shared';
 import { PLATFORM_IPC, providerTransportPolicySchema } from '@app/platform';
 import type { ProviderNetworkRegistration, ProviderTransportPolicy } from '@app/platform';
 import type { HopReply, HopRequest, RequestHop } from './main-process-fetch.js';
@@ -75,6 +80,7 @@ function policy(
 function register(
   options: {
     readonly requestHop?: RequestHop;
+    readonly userAgent?: string;
   } = {},
 ) {
   const directory = tempDirectory();
@@ -127,7 +133,9 @@ function register(
     isOnline: () => true,
     sessions,
     partitions,
-    userAgent: 'MangaVerse/test',
+    ...(options.userAgent !== undefined
+      ? { userAgent: options.userAgent }
+      : { userAgent: 'MangaVerse/test' }),
   });
   const call = (channel: string, ...args: unknown[]) =>
     handlers.get(channel)!({ senderFrame: {} as never }, ...args);
@@ -1155,5 +1163,135 @@ describe('desktop redirect cookie chains', () => {
     await expect(
       ctx.sessions.cookiesFor(PARTITION, new URL('http://api.example.com/next')),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('desktop standard web-traffic headers', () => {
+  it('sends standard web-browser UA, kind-appropriate Accept and Accept-Language by default while letting declared headers override', async () => {
+    const requestHop = vi.fn<RequestHop>(async (request) => ({
+      kind: 'response',
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+      body: Buffer.from('<html></html>'),
+      finalUrl: request.url.toString(),
+    }));
+    const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>();
+    const allowlist = createProviderAllowlist();
+    registerProviderNetworkIpc({
+      ipcMain: {
+        handle: (channel: string, fn: (...args: unknown[]) => Promise<unknown>) => {
+          handlers.set(channel, fn);
+        },
+      } as never,
+      allowlist,
+      isTrustedFrame: (() => true) as never,
+      networkTransport: {
+        resolveHostAddresses: async () => ['93.184.216.34'],
+        requestHop,
+      },
+      pageStore: {
+        put: async () => 'page://store/x',
+        urlFor: async () => undefined,
+        delete: async () => undefined,
+        listKeys: async () => [],
+        resolve: async () => ({ kind: 'refused' as const, status: 404 as const }),
+      },
+      isOnline: () => true,
+    });
+    const call = (channel: string, ...args: unknown[]) =>
+      handlers.get(channel)!({ senderFrame: {} as never }, ...args);
+
+    const webPolicy: ProviderTransportPolicy = {
+      sourceUrl: 'https://shop.example.com/',
+      operations: {
+        search: {
+          method: 'GET',
+          url: 'https://shop.example.com/search?q={query}',
+          response: 'html',
+          params: { query: { type: 'string', minLength: 1, maxLength: 32 } },
+          query: { q: { dynamic: true, maxValues: 16 } },
+        },
+        detail: {
+          method: 'GET',
+          url: 'https://shop.example.com/api/title/{id}',
+          response: 'json',
+          params: { id: { type: 'string', minLength: 1, maxLength: 32 } },
+        },
+        chapters: {
+          method: 'GET',
+          url: 'https://shop.example.com/api/chapters/{id}',
+          response: 'json',
+          params: { id: { type: 'string', minLength: 1, maxLength: 32 } },
+          headers: { accept: 'application/json' },
+        },
+      },
+    };
+    const replaced = (await call(PLATFORM_IPC.PROVIDER_NETWORK_REPLACE, {
+      providers: [
+        {
+          providerId: 'shop',
+          domains: ['shop.example.com'],
+          digest: DIGEST_A,
+          transport: webPolicy,
+        },
+      ],
+      revision: 1,
+    })) as { ok: boolean };
+    expect(replaced.ok).toBe(true);
+
+    // 1. HTML operation: default browser UA + HTML Accept + Accept-Language
+    const htmlRes = (await call(PLATFORM_IPC.PROVIDER_NETWORK_REQUEST, {
+      providerId: 'shop',
+      url: 'https://shop.example.com/search?q=hero',
+      operation: 'search',
+      method: 'GET',
+    })) as { ok: boolean };
+    expect(htmlRes.ok).toBe(true);
+    expect(requestHop.mock.calls[0]?.[0]?.headers).toEqual({
+      'user-agent': WEB_TRAFFIC_USER_AGENT,
+      accept: WEB_TRAFFIC_ACCEPT.html,
+      'accept-language': WEB_TRAFFIC_ACCEPT_LANGUAGE,
+    });
+    expect(requestHop.mock.calls[0]?.[0]?.headers?.['user-agent']).not.toMatch(/MangaVerse/i);
+
+    // 2. JSON operation without declared Accept: JSON Accept default
+    const jsonRes = (await call(PLATFORM_IPC.PROVIDER_NETWORK_REQUEST, {
+      providerId: 'shop',
+      url: 'https://shop.example.com/api/title/123',
+      operation: 'detail',
+      method: 'GET',
+    })) as { ok: boolean };
+    expect(jsonRes.ok).toBe(true);
+    expect(requestHop.mock.calls[1]?.[0]?.headers).toEqual({
+      'user-agent': WEB_TRAFFIC_USER_AGENT,
+      accept: WEB_TRAFFIC_ACCEPT.json,
+      'accept-language': WEB_TRAFFIC_ACCEPT_LANGUAGE,
+    });
+
+    // 3. Recipe-declared Accept overrides default while keeping browser UA and Accept-Language
+    const declaredRes = (await call(PLATFORM_IPC.PROVIDER_NETWORK_REQUEST, {
+      providerId: 'shop',
+      url: 'https://shop.example.com/api/chapters/123',
+      operation: 'chapters',
+      method: 'GET',
+      headers: { accept: 'application/json' },
+    })) as { ok: boolean };
+    expect(declaredRes.ok).toBe(true);
+    expect(requestHop.mock.calls[2]?.[0]?.headers).toEqual({
+      'user-agent': WEB_TRAFFIC_USER_AGENT,
+      accept: 'application/json',
+      'accept-language': WEB_TRAFFIC_ACCEPT_LANGUAGE,
+    });
+
+    // 4. Undeclared header injection remains refused fail-closed before I/O
+    const injected = (await call(PLATFORM_IPC.PROVIDER_NETWORK_REQUEST, {
+      providerId: 'shop',
+      url: 'https://shop.example.com/search?q=hero',
+      operation: 'search',
+      method: 'GET',
+      headers: { 'x-injected': '1' },
+    })) as { ok: boolean; error?: { code?: string } };
+    expect(injected).toMatchObject({ ok: false, error: { code: 'network.request-denied' } });
+    expect(requestHop).toHaveBeenCalledTimes(3);
   });
 });

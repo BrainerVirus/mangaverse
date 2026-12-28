@@ -476,4 +476,30 @@ describe('refreshProviderChapterPageLocator', () => {
     expect(controls.getPages).toHaveBeenCalledTimes(2);
     expect(controls.recordProviderFailure).toHaveBeenCalled();
   });
+
+  it('requests refreshed pages with chapter.providerChapterId when parseAppChapterId returns releaseId (#942)', async () => {
+    const { db, mangaId } = await seed();
+    configure(mangaId, async () => [{ index: 0, imageUrl: NEW_URL, locatorExpiresAt: FRESH }]);
+    const toChapterPages = vi.fn<ProviderAppBinding['toChapterPages']>(
+      controls.binding.toChapterPages,
+    );
+    controls.binding = {
+      ...controls.binding,
+      // Recipe identity bindings parse the app chapter id back to the stable releaseId,
+      // not the upstream request id stored in chapter.providerChapterId.
+      parseAppChapterId: () => 'release-1',
+      toChapterPages,
+    };
+
+    const refreshed = await refreshProviderChapterPageLocator(db, { ...request(), mangaId });
+    expect(refreshed).toMatchObject({ ok: true, value: { url: NEW_URL } });
+    expect(controls.getPages).toHaveBeenCalledWith(
+      expect.anything(),
+      'remote-manga-1',
+      'remote-chapter-1',
+    );
+    expect(toChapterPages).toHaveBeenCalledWith('release-1', [
+      { index: 0, imageUrl: NEW_URL, locatorExpiresAt: FRESH },
+    ]);
+  });
 });

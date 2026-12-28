@@ -54,6 +54,7 @@ describe('buildRecipeTransportPolicy', () => {
         search: {
           method: 'POST',
           url: 'https://api.example.com/search?q={query}',
+          response: 'json',
           params: { query: { type: 'string', maxLength: 64 } },
           query: { q: { dynamic: true, maxValues: 16 } },
           headers: { accept: 'application/json' },
@@ -156,10 +157,11 @@ describe('buildRecipeTransportPolicy', () => {
       operations: {
         search: {
           steps: [
-            { method: 'GET', url: 'https://api.example.com/lookup?q={query}' },
+            { method: 'GET', url: 'https://api.example.com/lookup?q={query}', response: 'json' },
             {
               method: 'POST',
               url: 'https://api.example.com/search',
+              response: 'json',
               body: { kind: 'json', fields: { token: { param: 'token' }, limit: 20 } },
               query: { language: { dynamic: true, maxValues: 16 } },
             },

@@ -50,11 +50,13 @@ import {
 } from './metadata-cache.ts';
 import {
   contentTypeAllowed,
+  hasImagePace,
+  isResourcePlan,
   matchRedirect,
   validatePlanIntent,
   type CompiledOperationPlan,
-  hasImagePace,
 } from './plan.ts';
+import { webTrafficHeaders, type WebTrafficRequestKind } from './web-traffic-headers.ts';
 import type { CompiledPolicyEntry } from './policy-artifact.ts';
 import { policyChannel } from './policy-bundle.ts';
 import { createPolicySource, type PolicyStore } from './policy-source.ts';
@@ -62,8 +64,18 @@ import { gatewaySignedDescriptor } from './signatures.ts';
 import { isBlockedNetworkHost, parseTargetUrl } from './policy.ts';
 import { quotaConfigFromEnv, type QuotaEnv } from './quota-do.ts';
 
-/** A real client identity: MangaDex rejects a generic one and forbids `Via`. */
-const USER_AGENT = 'MangaVerse/0.0.1 (+https://github.com/BrainerVirus/mangaverse)';
+/** Derives the default standard web-traffic request kind from a reviewed plan. */
+function requestKindForPlan(plan: CompiledOperationPlan): WebTrafficRequestKind {
+  if (isResourcePlan(plan.name)) return 'image';
+  const types = plan.contentTypes;
+  if (types.length > 0 && types.every((type) => type.startsWith('image/'))) return 'image';
+  const hasHtml = types.includes('text/html');
+  const hasJson = types.includes('application/json');
+  if (hasHtml && !hasJson) return 'html';
+  if (hasJson && !hasHtml) return 'json';
+  return 'any';
+}
+
 /** Mirrors the desktop redirect bound. */
 const MAX_REDIRECTS = 5;
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -1012,8 +1024,12 @@ async function fetchUpstream(
       const startedAt = ctx.now();
       try {
         const outboundHeaders: Record<string, string> = {
-          'user-agent': entry.document.userAgent ?? USER_AGENT,
-          accept: '*/*',
+          ...webTrafficHeaders(requestKindForPlan(plan), {
+            ...(entry.document.userAgent !== undefined
+              ? { userAgent: entry.document.userAgent }
+              : {}),
+          }),
+          ...(plan.declaredHeaders ?? {}),
           'accept-encoding': 'gzip, br',
         };
         if (plan.imageReferer === 'origin' && entry.document.sourceOrigin !== undefined) {

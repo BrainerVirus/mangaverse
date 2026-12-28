@@ -21,7 +21,7 @@
  * gateway, which has its own IP and its own host policy.
  */
 import { lookup } from "node:dns/promises";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { lstat, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -33,6 +33,7 @@ import {
   isDeclaredRecipeHost,
   parseRecipeDocument,
 } from "../packages/extensions-sdk/dist/index.js";
+import { WEB_TRAFFIC_USER_AGENT } from "../packages/shared/dist/index.js";
 import { fetchThroughGateway } from "../packages/platform/dist/gateway.js";
 import {
   runRecipePageImageCheck,
@@ -163,13 +164,9 @@ export function parseCommand(argv) {
   };
 }
 
-/** The version the desktop app sends, so a site sees the same client. */
+/** Standard web-browser User-Agent the desktop app and gateway send for recipe requests. */
 export function userAgent() {
-  // The copy in a recipe repository has no app next to it (scripts/recipe-health/build.mjs).
-  if (typeof BUNDLED_APP_VERSION === "string") return `MangaVerse/${BUNDLED_APP_VERSION}`;
-  const manifest = new URL("../apps/desktop/package.json", import.meta.url);
-  const version = existsSync(manifest) ? JSON.parse(readFileSync(manifest, "utf8")).version : "0";
-  return `MangaVerse/${version}`;
+  return WEB_TRAFFIC_USER_AGENT;
 }
 
 /**

@@ -25,6 +25,7 @@ describe('provider transport policy', () => {
         search: {
           method: 'POST',
           url: 'https://api.example.com/search',
+          response: 'json',
           params: { query: { type: 'string', maxLength: 64 } },
           query: { q: { dynamic: true, maxValues: 16 } },
           headers: { accept: 'application/json' },
@@ -35,6 +36,13 @@ describe('provider transport policy', () => {
       },
     };
     expect(providerTransportPolicySchema.safeParse(policy).success).toBe(true);
+    expect(
+      providerTransportPolicySchema.safeParse({
+        operations: {
+          search: { method: 'GET', url: 'https://api.example.com/search', response: 'xml' },
+        },
+      }).success,
+    ).toBe(false);
     expect(
       providerTransportPolicySchema.safeParse({
         operations: { search: { method: 'PUT', url: 'https://api.example.com/search' } },
