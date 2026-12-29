@@ -22,13 +22,13 @@ test.describe.configure({ timeout: 120_000 });
 const MANGA_PATH = `/manga/${MANGADEX_APP_MANGA_ID}`;
 const CHAPTERS = { es: 14, en: 12 };
 
-const TITLES = {
+const TITLES: Record<string, readonly string[]> = {
   es: ['El despertar', 'La promesa', 'Sombras', 'El pacto', 'La cacería', 'Cenizas'],
   en: ['The Awakening', 'The Promise', 'Shadows', 'The Pact', 'The Hunt', 'Embers'],
 };
 
 function chapterTitle(tag: string, index: number) {
-  const titles = TITLES[tag as keyof typeof TITLES];
+  const titles = TITLES[tag]!;
   return titles[index % titles.length]!;
 }
 
@@ -162,7 +162,9 @@ async function expectNoLanguageInRows(sheet: Sheet) {
   }
 }
 const scrollTop = (sheet: Sheet, language: string) =>
-  sheet.locator(`[data-language="${language}"] [data-chapter-wheel]`).evaluate((el) => el.scrollTop);
+  sheet
+    .locator(`[data-language="${language}"] [data-chapter-wheel]`)
+    .evaluate((el) => el.scrollTop);
 
 /** A finger on the front wheel that travels by (`dx`, `dy`) and, unless `hold`, lifts. */
 async function touchDrag(

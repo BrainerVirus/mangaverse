@@ -83,8 +83,7 @@ function drag(target: Element, dx: number, dy = 0, { ms = 1000, pointerType = 't
   send(target, 'pointerup', 150 + dx, 100 + dy, ms, pointerType);
 }
 
-const scene = (container: HTMLElement) =>
-  container.querySelector<HTMLElement>('[data-drum-scene]');
+const scene = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-drum-scene]');
 const spinner = (container: HTMLElement) =>
   container.querySelector<HTMLElement>('[data-drum-spinner]')?.style.transform;
 
@@ -103,9 +102,7 @@ describe('the solid', () => {
 
   it('lays the front tread on the screen plane at rest and draws back midway', () => {
     const back = geometry.hub + geometry.radius;
-    expect(drumSpinnerTransform(1, geometry, false)).toBe(
-      `translateZ(${-back}px) rotateY(-90deg)`,
-    );
+    expect(drumSpinnerTransform(1, geometry, false)).toBe(`translateZ(${-back}px) rotateY(-90deg)`);
     expect(drumSpinnerTransform(0.5, geometry, false)).toBe(
       `translateZ(${-(back + geometry.dip)}px) rotateY(-45deg)`,
     );
@@ -214,9 +211,10 @@ describe('createDrum', () => {
     expect(wheels).toHaveLength(3);
     for (const wheel of wheels) {
       const caps = wheel.querySelectorAll<HTMLElement>('[data-drum-cap]');
-      expect([...caps].map((cap) => /rotateY\(-?90deg\)/.exec(cap.style.transform)?.[0])).toEqual(
-        ['rotateY(90deg)', 'rotateY(-90deg)'],
-      );
+      expect([...caps].map((cap) => /rotateY\(-?90deg\)/.exec(cap.style.transform)?.[0])).toEqual([
+        'rotateY(90deg)',
+        'rotateY(-90deg)',
+      ]);
       expect([...caps].map((cap) => cap.textContent)).toEqual(['', '']);
       expect(wheel.querySelectorAll('[data-drum-strip]').length).toBeGreaterThanOrEqual(12);
     }

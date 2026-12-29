@@ -67,7 +67,23 @@ export function drumWheelTransform(index: number, { hub }: DrumGeometry, rtl: bo
   return `rotateY(${angle || 0}deg) translateZ(${hub}px)`;
 }
 
-function element(className: string, style: Partial<CSSStyleDeclaration> = {}): HTMLDivElement {
+/** The styles the solid is built with. */
+type SolidStyle = Partial<
+  Pick<
+    CSSStyleDeclaration,
+    | 'backfaceVisibility'
+    | 'height'
+    | 'left'
+    | 'opacity'
+    | 'perspective'
+    | 'top'
+    | 'transform'
+    | 'transformStyle'
+    | 'width'
+  >
+>;
+
+function element(className: string, style: SolidStyle = {}): HTMLDivElement {
   const node = document.createElement('div');
   node.className = className;
   Object.assign(node.style, style);
@@ -75,7 +91,7 @@ function element(className: string, style: Partial<CSSStyleDeclaration> = {}): H
 }
 
 /** A leaf of the solid, never seen from behind. */
-function side(className: string, style: Partial<CSSStyleDeclaration>): HTMLDivElement {
+function side(className: string, style: SolidStyle): HTMLDivElement {
   return element(className, { backfaceVisibility: 'hidden', ...style });
 }
 
@@ -185,8 +201,7 @@ export function buildDrumSolid(
   faces: readonly HTMLElement[],
   rtl: boolean,
 ): DrumSolid {
-  const tread = (face: HTMLElement) =>
-    face.querySelector<HTMLElement>('[data-drum-tread]') ?? face;
+  const tread = (face: HTMLElement) => face.querySelector<HTMLElement>('[data-drum-tread]') ?? face;
   const front = faces.find((face) => !face.hasAttribute('inert')) ?? faces[0];
   const base = container.getBoundingClientRect();
   const box = (front === undefined ? container : tread(front)).getBoundingClientRect();

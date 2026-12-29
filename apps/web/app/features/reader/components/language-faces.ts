@@ -34,7 +34,8 @@ export function readerLanguageFaces(input: {
   const titleOrder = title?.kind === 'only' ? title.tags : [];
   return normalizeDeclaredLanguages([...saved, ...input.offered, open])
     .filter(
-      (tag) => tag === open || chooses(settings, tag) || (title !== undefined && chooses(title, tag)),
+      (tag) =>
+        tag === open || chooses(settings, tag) || (title !== undefined && chooses(title, tag)),
     )
     .sort(
       (a, b) =>
@@ -52,10 +53,7 @@ export function chaptersOfLanguage(chapters: readonly Chapter[], tag: string): r
 }
 
 /** The chapter with the number being read, else the closest one; of two as close, the earlier. */
-export function closestChapter(
-  chapters: readonly Chapter[],
-  number: number,
-): Chapter | undefined {
+export function closestChapter(chapters: readonly Chapter[], number: number): Chapter | undefined {
   return chapters.reduce<Chapter | undefined>((best, chapter) => {
     if (best === undefined) return chapter;
     const gap = Math.abs(chapter.index - number) - Math.abs(best.index - number);

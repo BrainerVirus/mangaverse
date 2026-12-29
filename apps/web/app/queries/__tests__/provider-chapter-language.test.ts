@@ -44,7 +44,8 @@ function source() {
     },
     getChapters: async (ctx: ProviderContext) => {
       asked.push(ctx.contentSelection);
-      const wanted = ctx.contentSelection?.kind === 'only' ? ctx.contentSelection.tags : ['es', 'en'];
+      const wanted =
+        ctx.contentSelection?.kind === 'only' ? ctx.contentSelection.tags : ['es', 'en'];
       return wanted.map((language) => ({
         id: `${language}-1`,
         title: `${language} 1`,
@@ -92,7 +93,11 @@ async function spanishTitle() {
     pages: [],
   });
   await setMangaChapterSelection(db, mangaId, { kind: 'only', tags: ['es'] });
-  const mapping = { id: mappingId, providerId: toProviderId('prov-a'), providerMangaId: 'remote-a' };
+  const mapping = {
+    id: mappingId,
+    providerId: toProviderId('prov-a'),
+    providerMangaId: 'remote-a',
+  };
   const saved = async () =>
     (await listChaptersForManga(db, mangaId))
       .map((chapter) => `${chapter.id} ${chapter.language} ${chapter.title}`)

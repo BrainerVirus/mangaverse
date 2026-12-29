@@ -66,7 +66,6 @@ export function ChapterDrum({
   const rail = useRef<HTMLDivElement>(null);
   const latest = useRef({ count, rtl, onSelect, onFaceKey: (_event: DrumKey) => {} });
 
-
   const attach = useCallback((node: HTMLDivElement | null) => {
     if (node === null) return undefined;
     const created = createDrum(node, {

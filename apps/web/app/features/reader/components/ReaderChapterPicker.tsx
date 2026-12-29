@@ -6,7 +6,14 @@ import { useChapterLanguageName } from '@/features/library';
 import { ChapterDrum } from './ChapterDrum.js';
 import { ChapterWheel } from './ChapterWheel.js';
 import { chaptersOfLanguage, closestChapter, readerLanguageFaces } from './language-faces.js';
-import { Sheet, SheetBody, SheetClose, SheetHeader, SheetTitle, useStateReducer } from '@app/design-system';
+import {
+  Sheet,
+  SheetBody,
+  SheetClose,
+  SheetHeader,
+  SheetTitle,
+  useStateReducer,
+} from '@app/design-system';
 import type { ReaderPageData } from '@app/reader/core';
 import type { ReaderChapterPickerSlot } from '@app/reader/react';
 import { READER_STAGE_OUTLINE_BUTTON_CLASS } from '@app/reader/ui';
@@ -143,7 +150,10 @@ function LanguageWheels({
     <div className="flex flex-col gap-3" aria-busy={choose.isPending}>
       {choose.isError ? (
         <p role="alert" className="type-meta text-stage-foreground">
-          {t({ id: 'chapters.language.saveError', message: 'Could not save the chapter language.' })}
+          {t({
+            id: 'chapters.language.saveError',
+            message: 'Could not save the chapter language.',
+          })}
         </p>
       ) : null}
       <ChapterDrum
