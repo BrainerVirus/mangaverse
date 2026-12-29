@@ -162,6 +162,13 @@ describe('ReadingHistoryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Delete selected' }));
     expect(props.onDeleteEntries).toHaveBeenLastCalledWith(['a']);
     expect(row(/^Between/)).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'More history actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Select' }));
+    await user.click(screen.getByRole('checkbox', { name: /^Select Between/ }));
+    await user.click(screen.getByRole('button', { name: 'Delete selected' }));
+    expect(props.onDeleteEntries).toHaveBeenLastCalledWith(['b']);
+    expect(row(/^Same.*Chapter a/)).toHaveFocus();
   });
 
   it('toggles Incognito mode and says it is on', async () => {

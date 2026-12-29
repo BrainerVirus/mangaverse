@@ -486,7 +486,7 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   it peeks and never toggles. _Favorite_ is a star. A list or compact row stacks the same heart
   above its menu button in a column the title never enters; with no art behind it, it has no disc and
   wears `progress-fill`, which clears 3:1 on `card` in every theme.
-- **History is a plain list a finger works.** Rows lie on the canvas with no frame, fill or gap;
+- **History is a plain list a finger works.** Rows have no frame, fill or gap of their own;
   chapters of one title read one after another share a row ("Chapters 140–142"). A tap goes on
   reading. On touch, `createSwipeRows` moves the row 1:1: left uncovers a 92px _Delete_ that stays
   after a short swipe and runs past 45% of the row or on a flick, right past 76px opens the title
