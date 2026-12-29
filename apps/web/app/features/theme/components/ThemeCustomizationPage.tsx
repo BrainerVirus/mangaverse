@@ -101,7 +101,7 @@ function ThemePresetCard({
   description,
   selected,
   previewDark,
-  disabled,
+  actionsDisabled,
   onSelect,
   onDuplicate,
 }: {
@@ -110,7 +110,7 @@ function ThemePresetCard({
   description: string;
   selected: boolean;
   previewDark: boolean;
-  disabled?: boolean;
+  actionsDisabled?: boolean;
   onSelect: () => void;
   onDuplicate?: () => void;
 }) {
@@ -123,7 +123,6 @@ function ThemePresetCard({
   return (
     <ThemeOption
       selected={selected}
-      disabled={disabled}
       label={t({ id: 'theme.gallery.select', message: `Select ${name} theme` })}
       onSelect={onSelect}
       actions={
@@ -132,7 +131,7 @@ function ThemePresetCard({
             <Button
               variant="outline"
               size="sm"
-              disabled={disabled}
+              disabled={actionsDisabled}
               aria-label={t({
                 id: 'theme.gallery.duplicateLabel',
                 message: `Duplicate ${name} theme`,
@@ -155,7 +154,7 @@ function CustomThemeCard({
   definition,
   selected,
   previewDark,
-  disabled,
+  actionsDisabled,
   onSelect,
   onEdit,
   onDelete,
@@ -163,7 +162,7 @@ function CustomThemeCard({
   definition: ThemeDefinition;
   selected: boolean;
   previewDark: boolean;
-  disabled?: boolean;
+  actionsDisabled?: boolean;
   onSelect: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -179,7 +178,6 @@ function CustomThemeCard({
   return (
     <ThemeOption
       selected={selected}
-      disabled={disabled}
       label={t({ id: 'theme.gallery.select', message: `Select ${name} theme` })}
       onSelect={onSelect}
       actions={
@@ -187,7 +185,7 @@ function CustomThemeCard({
           <Button
             variant="outline"
             size="sm"
-            disabled={disabled}
+            disabled={actionsDisabled}
             aria-label={t({
               id: 'theme.gallery.editLabel',
               message: `Edit ${name} theme`,
@@ -199,7 +197,7 @@ function CustomThemeCard({
           <Button
             variant="ghost"
             size="sm"
-            disabled={disabled}
+            disabled={actionsDisabled}
             aria-label={t({
               id: 'theme.gallery.deleteLabel',
               message: `Delete ${name} theme`,
@@ -298,7 +296,7 @@ function CustomThemesSection({
               definition={definition}
               selected={selectedThemeId === definition.id}
               previewDark={previewDark}
-              disabled={isSaving}
+              actionsDisabled={isSaving}
               onSelect={() => onSelect(definition.id)}
               onEdit={() => onEdit?.(definition.id)}
               onDelete={() => onDelete(definition)}
@@ -314,7 +312,6 @@ function AppearanceSection({
   settings,
   usesSystemAppearance,
   appearanceLocked,
-  isSaving,
   lightTheme,
   darkTheme,
   onChange,
@@ -322,7 +319,6 @@ function AppearanceSection({
   settings: ThemeSettings;
   usesSystemAppearance: boolean;
   appearanceLocked: boolean;
-  isSaving: boolean;
   lightTheme: PreviewThemeDefinition;
   darkTheme: PreviewThemeDefinition;
   onChange: (next: ThemeSettings) => void;
@@ -344,7 +340,7 @@ function AppearanceSection({
         });
   const appearance: ThemeAppearancePreference =
     settings.appearance ?? resolveThemeAppearance(settings);
-  const appearanceDisabled = isSaving || usesSystemAppearance || appearanceLocked;
+  const appearanceDisabled = usesSystemAppearance || appearanceLocked;
   const colorModeLabel = t({ id: 'theme.appearance.mode', message: 'Color mode' });
   // Instant controls: they apply on tap and persist in the background, so they carry no
   // SaveStatus — a pending persist must not flash "Saving…" (same rule as app toggles). The
@@ -547,16 +543,15 @@ function LocalizedThemeCustomizationPage({
               settings={settings}
               usesSystemAppearance={usesSystemAppearance}
               appearanceLocked={appearanceLocked}
-              isSaving={isSaving}
               lightTheme={appearanceLightTheme}
               darkTheme={appearanceDarkTheme}
               onChange={onChange}
             />
 
-            <ThemePetPicker settings={settings} disabled={isSaving} onChange={onChange} />
+            <ThemePetPicker settings={settings} onChange={onChange} />
           </PageColumn>
           <PageColumn>
-            <ThemeStatusStylePicker settings={settings} disabled={isSaving} onChange={onChange} />
+            <ThemeStatusStylePicker settings={settings} onChange={onChange} />
           </PageColumn>
         </PageColumns>
         <ThemeSection
@@ -581,7 +576,7 @@ function LocalizedThemeCustomizationPage({
                       ? true
                       : previewDark
                 }
-                disabled={isSaving}
+                actionsDisabled={isSaving}
                 onSelect={() => onChange({ ...settings, themeId: preset.id })}
                 {...(onDuplicatePreset === undefined
                   ? {}

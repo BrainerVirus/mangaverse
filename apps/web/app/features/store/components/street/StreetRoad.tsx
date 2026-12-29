@@ -66,7 +66,7 @@ export function StreetRoad({
       ref={ref}
       data-testid="street-road"
       className={cn(
-        'absolute inset-y-0 left-0 flex snap-x snap-mandatory items-end overflow-x-auto overflow-y-hidden overscroll-x-contain pb-6.5 scrollbar-none tablet:snap-none tablet:pl-4 desktop:pl-6',
+        'absolute inset-y-0 left-0 flex snap-x snap-mandatory items-end overflow-x-auto overflow-y-hidden overscroll-x-contain pb-6.5 scrollbar-none touch-pan-x touch-pan-y tablet:snap-none tablet:pl-4 desktop:pl-6',
         covered ? 'right-115' : 'right-0',
       )}
     >

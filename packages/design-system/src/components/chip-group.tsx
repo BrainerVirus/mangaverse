@@ -185,7 +185,7 @@ function ScrollRow({ children }: { children: React.ReactNode }) {
     >
       <div
         className={cn(
-          'flex snap-x snap-proximity gap-2 overflow-x-auto overscroll-x-contain p-1 scrollbar-none',
+          'flex snap-x snap-proximity gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain p-1 scrollbar-none touch-pan-x touch-pan-y',
           SCROLL_EDGE_PADDING,
         )}
       >

@@ -69,7 +69,7 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
         tabIndex={-1}
         data-app-nav-offset
         data-scroll-restoration-id="app-main"
-        className="scroll-fade-overlay-y relative min-w-0 flex-1 overflow-auto outline-none"
+        className="scroll-fade-overlay-y relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto outline-none"
       >
         <AppNotices />
         <PageHeaderAccessoryProvider value={CONNECTIVITY_CHIP}>

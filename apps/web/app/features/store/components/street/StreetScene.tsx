@@ -23,7 +23,7 @@ function skyline(seed: number): string {
 }
 
 /** Wider than the screen, so the parallax never shows its end. */
-const LAYER = 'absolute bottom-13.5 left-0 w-600 max-w-none fill-foreground will-change-transform';
+const LAYER = 'absolute bottom-13.5 left-0 w-600 max-w-none fill-foreground';
 
 export function Moon() {
   return <span className="absolute top-6.5 right-1/7 size-21 rounded-full bg-primary opacity-90" />;

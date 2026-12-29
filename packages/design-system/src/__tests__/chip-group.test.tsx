@@ -250,3 +250,28 @@ it('refuses a Chip outside a ChipGroup', () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   expect(() => render(<Chip value="x">X</Chip>)).toThrow('inside a ChipGroup');
 });
+
+it('keeps scrollable chip rows Y-scroll friendly for mobile touch scrolling', () => {
+  render(
+    <ChipGroup
+      selection="single"
+      layout="scroll"
+      label="Language"
+      all={{ label: 'All' }}
+      value={null}
+      onValueChange={() => {}}
+    >
+      <Chip value="en">English</Chip>
+      <Chip value="es">Spanish</Chip>
+    </ChipGroup>,
+  );
+  const frame = document.querySelector('[data-slot="chip-group-scroll"]');
+  const scroller = frame?.firstElementChild as HTMLElement | null;
+  expect(scroller).not.toBeNull();
+  expect(scroller).toHaveClass(
+    'overflow-x-auto',
+    'overflow-y-hidden',
+    'touch-pan-x',
+    'touch-pan-y',
+  );
+});

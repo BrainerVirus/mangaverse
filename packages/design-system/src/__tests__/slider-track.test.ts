@@ -24,4 +24,10 @@ describe('slider track styles', () => {
     expect(body).toContain('inset 0 0 0 1px var(--ring)');
     expect(body).toContain('var(--secondary)');
   });
+
+  it('allows vertical page scrolling over horizontal slider controls on touch devices', () => {
+    expect(css).toMatch(
+      /\[data-slot="slider-control"\]\[data-orientation="horizontal"\]\s*\{\s*touch-action:\s*pan-y\s*!important;/,
+    );
+  });
 });

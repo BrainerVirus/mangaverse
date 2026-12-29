@@ -20,7 +20,7 @@ const STREET = '@container flex flex-col max-tablet:grow';
 const COUNTER =
   'flex shrink-0 flex-col gap-2.5 border-t bg-surface page-frame pt-3.5 pb-2.5 tablet:gap-4 tablet:py-4';
 const JUMPS =
-  '-mx-4 -my-1 flex gap-1.5 overflow-x-auto overscroll-x-contain px-4 py-1 scrollbar-none tablet:-mx-1 tablet:px-1';
+  '-mx-4 -my-1 flex gap-1.5 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 py-1 scrollbar-none touch-pan-x touch-pan-y tablet:-mx-1 tablet:px-1';
 const JUMP =
   'inline-flex h-11 items-center gap-1.5 rounded-full bg-muted px-3.5 type-label whitespace-nowrap hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none desktop:pointer-fine:h-10';
 

@@ -41,7 +41,6 @@ function LocalizedThemeRoute() {
   const {
     settings,
     setThemeSettings,
-    isSaving,
     customThemes,
     isLoadingCustomThemes,
     isCustomThemesError,
@@ -106,7 +105,7 @@ function LocalizedThemeRoute() {
         if (dbStatus === 'error') retryLocalDb();
         else void queryClient.invalidateQueries({ queryKey: themeQueryKeys.settings() });
       }}
-      isSaving={isSaving || duplicateMutation.isPending}
+      isSaving={duplicateMutation.isPending}
       customThemes={customThemes}
       areCustomThemesLoading={isLoadingCustomThemes}
       areCustomThemesError={isCustomThemesError}

@@ -84,6 +84,27 @@ describe('Settings → Theme appearance', () => {
 
     expect(screen.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-disabled', 'true');
   });
+
+  it('Given background theme persistence (isSaving), Then instant controls stay enabled without dimming/flickering while structural actions disable', () => {
+    render(
+      <ThemeCustomizationPage
+        settings={{ themeId: 'hanko-pop', dark: false, appearance: 'light' }}
+        isLoading={false}
+        isError={false}
+        isSaving
+        onChange={vi.fn<(next: ThemeSettings) => void>()}
+        onDuplicatePreset={vi.fn<(presetId: string) => void>()}
+      />,
+    );
+
+    expect(screen.getByRole('radio', { name: 'Dark' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('radio', { name: /Kiko/ })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Select Hanko Pop theme' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Duplicate Hanko Pop theme' })).toBeDisabled();
+  });
 });
 
 describe('Settings → Theme pet picker', () => {

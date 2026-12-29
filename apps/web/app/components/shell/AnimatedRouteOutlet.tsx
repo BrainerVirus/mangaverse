@@ -33,16 +33,23 @@ export function AnimatedRouteOutlet({
 
   useGSAP(
     () => {
-      const direction =
-        previousPathname.current === undefined || pathname === undefined
-          ? 'none'
-          : navDirection(previousPathname.current, pathname);
-      previousPathname.current = pathname;
       if (firstRender.current) {
         firstRender.current = false;
+        previousPathname.current = pathname;
         return;
       }
       if (!ref.current || pathname === undefined) return;
+      // Only a route change enters the outlet: toggling reduced motion on Settings must
+      // never replay the 0.85 -> 1 fade on the page already on screen.
+      if (pathname === previousPathname.current) {
+        if (reducedMotion) routeEnter(ref.current, { reducedMotion: true, variant });
+        return;
+      }
+      const direction =
+        previousPathname.current === undefined
+          ? 'none'
+          : navDirection(previousPathname.current, pathname);
+      previousPathname.current = pathname;
       routeEnter(ref.current, { reducedMotion, variant, direction });
     },
     // A new page reverts the previous enter first, so two tweens never fight over the outlet.
