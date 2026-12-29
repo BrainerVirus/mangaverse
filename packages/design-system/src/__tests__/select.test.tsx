@@ -90,7 +90,12 @@ describe('Select', () => {
     render(<Harness />);
 
     const trigger = screen.getByRole('combobox', { name: 'Source provider' });
-    expect(trigger).toHaveClass('h-10', 'pointer-coarse:min-h-11');
+    expect(trigger).toHaveClass(
+      'h-10',
+      'text-base',
+      'md:pointer-fine:text-sm',
+      'pointer-coarse:min-h-11',
+    );
   });
 
   it('shows the selected item text, not the raw value', () => {

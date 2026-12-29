@@ -14,6 +14,9 @@ const FIELD_TOKENS = [
   'edge',
   'bg-surface',
   'h-10',
+  // #946: 16px on mobile/coarse pointers so iOS Safari never auto-zooms on focus; 14px on md fine pointers.
+  'text-base',
+  'md:pointer-fine:text-sm',
   // DESIGN.md §7.4 (O1a): 40px on a fine pointer, at least 44px on a coarse one.
   'pointer-coarse:min-h-11',
   'rounded-control',

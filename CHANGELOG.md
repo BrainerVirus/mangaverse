@@ -67,6 +67,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- iOS Safari no longer auto-zooms when focusing search or text inputs on mobile (#946).
 - touch scrolling on mobile web grids, rails, and chapter lists no longer accidentally opens manga or chapters (#945).
 - Store and Settings Y-axis scroll lockups and Settings control flickering on iOS Safari (#944).
 - Home/Discover load failures, spurious cancelled detail refresh errors, and slow/failing covers on web shops (#941).
