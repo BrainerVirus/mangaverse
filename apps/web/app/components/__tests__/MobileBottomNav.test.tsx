@@ -147,6 +147,8 @@ describe('MobileBottomNav', () => {
     expect(html).toContain('data-glass-tier="thick"');
     expect(html).toContain('glass-thick');
     // The theme's unlayered [data-mobile-bottom-nav] rule squares the corners.
-    expect(html).toContain('absolute bottom-0');
+    expect(html).toContain('absolute bottom-0 left-0 right-0');
+    expect(html).toContain('safe-area-bottom');
+    expect(html).toContain('safe-area-x');
   });
 });

@@ -67,6 +67,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- lock shell viewport height and overscroll containment on mobile web and iOS PWA so the bottom navigation bar stays pinned to the bottom edge (#947).
 - iOS Safari no longer auto-zooms when focusing search or text inputs on mobile (#946).
 - touch scrolling on mobile web grids, rails, and chapter lists no longer accidentally opens manga or chapters (#945).
 - Store and Settings Y-axis scroll lockups and Settings control flickering on iOS Safari (#944).
