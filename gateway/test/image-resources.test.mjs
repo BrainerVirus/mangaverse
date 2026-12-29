@@ -86,12 +86,76 @@ test("images on a host that also serves metadata have the image pace too", async
   assert.deepEqual(new Set(statuses), new Set([200]));
 });
 
-test("a page asked for as a picture keeps the metadata pace of its host", async () => {
+for (const [what, identity, url] of [
+  ["a page", "manhwaus", (index) => `https://manhwaus.net/thumbnail/title-${index}`],
+  [
+    "a page with an image name",
+    "manhwaus",
+    (index) => `https://manhwaus.net/webtoon/t-${index}.jpg`,
+  ],
+  [
+    "a page cut before its image name",
+    "manhwaus",
+    (index) => `https://manhwaus.net/webtoon/t-${index};.jpg`,
+  ],
+  ["a page of the www host", "manhwaus", (index) => `https://www.manhwaus.net/webtoon/t-${index}`],
+  ["a dotted host", "manhwaus", (index) => `https://manhwaus.net./thumbnail/title-${index}`],
+]) {
+  test(`${what} asked for as a picture keeps the metadata pace of its host`, async () => {
+    const statuses = await statusesOf(
+      { providerId: identity, version: "1.0.0", operation: "cover" },
+      fourteen(url),
+    );
+    assert.notEqual(statuses[0], 429);
+    assert.equal(statuses[13], 429);
+  });
+}
+
+test("MangaDex keeps its pace under a dotted host", async () => {
   const statuses = await statusesOf(
-    { providerId: "manhwaus", version: "1.0.0", operation: "cover" },
-    fourteen((index) => `https://manhwaus.net/thumbnail/title-${index}`),
+    { operation: "cover" },
+    fourteen((index) => `https://uploads.mangadex.org./covers/m${index}/c.jpg`),
   );
   assert.equal(statuses[13], 429);
+});
+
+test("a turn is given back when the limiter fails after the wait", async () => {
+  const env = { USER_RPM: "600", USER_BURST: "1", QUOTA_HOLD_MS: "1000" };
+  const { actions, quotaNamespace } = trackedQuota(env);
+  const failing = {
+    idFromName: quotaNamespace.idFromName,
+    get: (id) => ({
+      fetch: async (request) => {
+        const { action } = await request.clone().json();
+        if (action === "park_check") return new Response("down", { status: 500 });
+        return quotaNamespace.get(id).fetch(request);
+      },
+    }),
+  };
+  const harness = await createHarness({
+    env,
+    handler: image,
+    quotaNamespace: failing,
+    sleep: async () => {},
+  });
+  const page = (index) =>
+    harness.gateway.handle(
+      targetRequest(
+        `https://uploads.mangadex.org/data/h/${index}.jpg`,
+        harness.token,
+        {},
+        {
+          operation: "page",
+        },
+      ),
+    );
+  const first = await page(1);
+  assert.equal(first.status, 200);
+  await first.arrayBuffer();
+  assert.equal((await page(2)).status, 503);
+  const count = (name) => actions.filter((action) => action === name).length;
+  assert.equal(count("admit"), 2);
+  assert.equal(count("release"), 2);
 });
 
 test("pictures waiting their turn stop when the source answers 429 meanwhile", async () => {

@@ -400,13 +400,13 @@ requests a day for the whole Cloudflare account, both gateways together, next to
 its 100,000 Worker requests. So one `admit` call counts the request, checks the
 account and takes the host:
 
-| Request                            | Calls                          |
-| ---------------------------------- | ------------------------------ |
-| Page, or a cover already cached    | 1 (`admit`)                    |
-| Cover not cached yet               | 2 (`admit`, `host`)            |
-| MangaDex page                      | 2 (`admit`, `release`)         |
-| MangaDex cover or metadata, a miss | 3 (`admit`, `host`, `release`) |
-| Any of them after a wait           | 1 more (`park_check`)          |
+| Request                                                      | Calls                          |
+| ------------------------------------------------------------ | ------------------------------ |
+| Page at the image pace, or a cover already cached            | 1 (`admit`)                    |
+| New cover at the image pace                                  | 2 (`admit`, `host`)            |
+| Page at the metadata pace (MangaDex), or a recipe's `pages`  | 2 (`admit`, `release`)         |
+| New cover at the metadata pace, or other metadata not cached | 3 (`admit`, `host`, `release`) |
+| Any of them that waited for its turn                         | 1 more (`park_check`)          |
 
 Images at the image pace take no in-flight lease: the pace already bounds them, and a
 lease costs a second call to release it. Every call of a request spends the shared
@@ -414,8 +414,8 @@ daily budget, so the budget stops the gateway before Cloudflare does. Reading th
 policy, saving it and `/health` do not.
 
 **What has the image pace.** `cover` and `page` requests, except on MangaDex. On a host
-that also serves metadata the path must end in an image extension, or a page asked for
-as a picture would skip the metadata pace.
+that also serves metadata (with or without `www.`) the path must end in an image extension
+and be no page of the recipe, or a page asked for as a picture would skip the metadata pace.
 
 **Deploys.** The Worker and its quota object can run different versions for a moment
 during a deploy or a rollback. If their calls differ, the gateway refuses closed with

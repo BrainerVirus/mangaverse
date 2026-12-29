@@ -895,7 +895,7 @@ interface FetchPlanContext {
   readonly maxRedirects: number;
   /** The first host's answer, when it came with the admission. */
   readonly hostDecision?: HostConsumeResult | undefined;
-  /** Whether the request waited for its account after that answer. */
+  /** Whether that answer is older than a wait for the account. */
   readonly waited: boolean;
   readonly killState: KillSwitchState;
 }
@@ -969,7 +969,7 @@ function hostRequest(
     host,
     endpoint: reviewedEndpoint(entry.document, plan, host, target.pathname),
     providerId: entry.providerId,
-    image: hasImagePace(entry.document, plan.name, target),
+    image: hasImagePace(entry.document, plan.name, host, target.pathname),
   };
 }
 
@@ -989,6 +989,25 @@ async function readFetchFields(request: Request): Promise<FetchFieldsResult> {
   } catch {
     // The caller went away mid-body.
     return { ok: false, reason: 'read_error' };
+  }
+}
+
+/**
+ * The turn of a request that waited for it, or the refusal of a source that has asked everyone to
+ * stop meanwhile. Its lease goes back unless the request may go out.
+ */
+async function stillOpen(
+  quota: QuotaClient,
+  { host, endpoint, providerId }: HostRequest,
+  turn: HostConsumeResult & { readonly ok: true },
+): Promise<HostConsumeResult> {
+  let open = false;
+  try {
+    const park = await quota.checkPark(host, endpoint, providerId);
+    open = park.ok;
+    return park.ok ? turn : park;
+  } finally {
+    if (!open && turn.leaseId !== undefined) await leaseReleaser(quota, host, turn.leaseId)();
   }
 }
 
@@ -1016,14 +1035,7 @@ async function fetchUpstream(
         hop === 0 ? planContext.hostDecision : undefined,
       );
       if (hostDecision.ok && (hostDecision.waitMs > 0 || (hop === 0 && planContext.waited))) {
-        // The source may have asked everyone to stop while this one waited its turn.
-        const park = await quota.checkPark(host, endpoint, entry.providerId);
-        if (!park.ok) {
-          if (hostDecision.leaseId !== undefined) {
-            await leaseReleaser(quota, host, hostDecision.leaseId)();
-          }
-          hostDecision = park;
-        }
+        hostDecision = await stillOpen(quota, request, hostDecision);
       }
     } catch (error) {
       log?.({
@@ -1808,7 +1820,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       maxBytes: effectiveMaxBytes,
       maxRedirects: effectiveMaxRedirects,
       hostDecision,
-      waited: userWaitMs > 0,
+      waited: userWaitMs > 0 && hostDecision !== undefined,
       killState,
     };
 
