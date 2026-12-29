@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import type { MessageDescriptor } from '@lingui/core';
 import { buttonSizes, buttonVariants, cn, Skeleton } from '@app/design-system';
 import type { MangaId, MangaIdentity } from '@app/shared';
+import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 import { discoverShape, hasSeeAllButton, GENRES_ID, sectionSpace } from './discover-shapes.js';
 import { ResultCard } from './ResultCard.js';
 
@@ -91,6 +92,7 @@ export function DiscoverShapedHeading({
   readonly action?: ReactNode;
 }) {
   const { i18n } = useLingui();
+  const tapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
   const descriptor = SHAPED_TITLES[sectionId];
   const title = descriptor === undefined ? '' : i18n._(descriptor);
   const linked = hasSeeAllButton(sectionId);
@@ -103,8 +105,11 @@ export function DiscoverShapedHeading({
           <button
             type="button"
             data-testid={`discover-section-${sectionId}-see-all`}
-            className="relative min-h-0 cursor-pointer rounded-control text-start after:absolute after:-inset-x-1 after:-inset-y-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            onClick={onSeeAll}
+            className="touch-manipulation relative min-h-0 cursor-pointer rounded-control text-start after:absolute after:-inset-x-1 after:-inset-y-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            {...tapGuard.handlers}
+            onClick={(event) => {
+              if (!tapGuard.shouldSuppressClick(event)) onSeeAll();
+            }}
           >
             {title}
           </button>
@@ -279,6 +284,7 @@ export function DiscoverGenres({
   readonly genres: readonly DiscoverGenre[];
   readonly onOpenGenre: (genreId: string) => void;
 }) {
+  const tapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
   return (
     <section
       aria-labelledby={`discover-section-${GENRES_ID}`}
@@ -292,10 +298,13 @@ export function DiscoverGenres({
               <button
                 type="button"
                 className={cn(
-                  'genre-tile press-card w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                  'touch-manipulation genre-tile press-card w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                   GENRE_TONES[index % GENRE_TONES.length],
                 )}
-                onClick={() => onOpenGenre(genre.id)}
+                {...tapGuard.handlers}
+                onClick={(event) => {
+                  if (!tapGuard.shouldSuppressClick(event)) onOpenGenre(genre.id);
+                }}
               >
                 <span className="relative min-w-0 break-words">{genre.title}</span>
               </button>

@@ -1,10 +1,11 @@
 import type { I18n } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { Badge, Button, cn, ListRow, Rail, RailItem } from '@app/design-system';
 import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
+import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 import { ResultCard } from '@/features/search/components/ResultCard.js';
 import type { ChapterId, LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
 import { humanizeProviderId, providerDisplayName } from '@app/shared';
@@ -359,6 +360,7 @@ export function DigestBody({
   onManageProviders,
 }: UpdateDigestProps) {
   const { t, i18n: active } = useLingui();
+  const tapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
   const { report, status, onCheck, onCancel, onRetry, onClearReport, onOpenUpdates } = updates;
   const running = status === 'running';
   const problems = (report?.items ?? []).filter(isProblem);
@@ -390,8 +392,11 @@ export function DigestBody({
                   ) : (
                     <button
                       type="button"
-                      className="w-full truncate text-left type-label focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                      onClick={() => onOpenManga(item.mangaId)}
+                      className="touch-manipulation w-full truncate text-left type-label focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      {...tapGuard.handlers}
+                      onClick={(event) => {
+                        if (!tapGuard.shouldSuppressClick(event)) onOpenManga(item.mangaId);
+                      }}
                     >
                       {item.title}
                     </button>
