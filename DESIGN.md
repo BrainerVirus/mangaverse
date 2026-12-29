@@ -540,12 +540,16 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
 
 - **The street gives way, the dock never does.** From 600px the scene has a fixed height. On a phone it
   is the page's `data-page-fill` part: it takes the height the header, the notices, the dock and the
-  bottom bar leave, and shops, arches, lamps and roofs scale with it (`cqh`) at one ratio. So every
+  bottom bar leave, and shops, lamps and roofs scale with it (`cqh`) at one ratio. So every
   button of the dock and the street chips are over the bottom bar without scrolling.
 
 - **The reader moves it.** The street is a native horizontal scroller, never pinned or tied to the page
   scroll. On a phone it stops at one shop in the middle, with its neighbours peeking in; from 600px it
   scrolls freely.
+- **The sign walks along.** Each street, or each type of a long one, has a sign with its name and its
+  number of shops. It hangs over the first shop, stays at the left edge while its shops pass, and the end
+  of its street takes it away as the next sign arrives. So the first shop stands in the middle of a phone
+  with its sign in full view. It is `position: sticky`: only the browser moves it.
 - **One tab stop.** Every shop is a button with its full name, in a list named after its street. Arrows,
   Home and End walk with the focus, Enter opens the details, Space takes a quick look.
 - **The dock says and does everything.** Under the street, the shop the reader is at has its name with
@@ -556,8 +560,8 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   (`DialogContent surface="none"`): the shop lifted off the street beside its menu, with no panel around
   them. Hiding a source is there alone, never for one the reader has, and comes with an undo and a
   button at the end of the list that brings all of them back.
-- **No connection floats over the sky.** The notice is placed on the scene, so it moves nothing when it
-  comes or goes.
+- **No connection floats over the pavement.** The notice is placed on the scene, so it moves nothing when
+  it comes or goes, and it never hides the sign.
 - **Only what is near is drawn.** The visible shops and three on each side have their drawing. The others
   keep their button, name and exact box with `ShopPlaceholder still`.
 - **Motion.** Only the far roofs (`createParallaxLayer`), the selected shop (`street-shop`) and the roof

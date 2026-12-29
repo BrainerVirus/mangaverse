@@ -8461,7 +8461,7 @@ msgid "library.paginator.capped"
 msgstr "This view is limited to the first {0} titles."
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
 msgid "library.paginator.loading"
@@ -14638,7 +14638,7 @@ msgid "status.koma.notfound"
 msgstr "A manga page with one panel missing, marked 404"
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "Loading page"
@@ -15818,7 +15818,9 @@ msgid "store.street.waiting"
 msgstr "{count, plural, one {# notice} other {# notices}}"
 
 #. A source is drawn as a shop on a street.
+#. A source is drawn as a shop on a street.
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.summary.shops"
 msgstr "{count, plural, one {# shop} other {# shops}}"
@@ -15923,7 +15925,6 @@ msgid "store.view.list"
 msgstr "List"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.view.street"
 msgstr "Street"

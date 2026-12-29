@@ -5,6 +5,7 @@ import {
   finishOnboarding,
   openOnboarding,
   routeAuthBroker,
+  settledBox,
   signInOnLanding,
   test,
 } from './helpers.js';
@@ -1179,7 +1180,44 @@ const centredShop = (page: Page) =>
     return gapOf(first!) < 3 ? name : `between shops, near ${name}`;
   });
 
-for (const [option, locale, arches] of [
+for (const width of [320, 390, 1440]) {
+  test(`Given a ${width}px street, the sign of the shop the reader is at is always whole`, async ({
+    page,
+    noServiceWorker,
+  }) => {
+    await openFixtureStore(page);
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/extensions');
+    await isOpen(page);
+    await atShop(page, 'MangaDex');
+    const signs = page.getByTestId('street-place-sign');
+    await expect(signs.first()).toHaveText('English3 shops');
+    if (width < 600) await expect.poll(() => centredShop(page)).toBe('MangaDex');
+    await shot(page, `sign-first-${width}`);
+
+    const title = dock(page).getByRole('heading');
+    for (;;) {
+      const name = (await title.textContent())!;
+      // The street of the shop the dock names shows its whole sign, over the shops.
+      const place = shop(page, new RegExp(`^${name}`)).locator('xpath=ancestor::ul/..');
+      const sign = place.getByTestId('street-place-sign');
+      await settledBox(sign);
+      await expect(sign, name).toBeInViewport({ ratio: 1 });
+      const [left, right] = await sign.evaluate((element) => {
+        const { left: from, right: to } = element.getBoundingClientRect();
+        return [from, to] as const;
+      });
+      expect(left, name).toBeGreaterThanOrEqual(0);
+      expect(right, name).toBeLessThanOrEqual(width);
+      await shot(page, `sign-${name.replaceAll(' ', '-')}-${width}`);
+      if (name === 'Volga Read') break;
+      await walkOn(page);
+      await expect(title).not.toHaveText(name);
+    }
+  });
+}
+
+for (const [option, locale, streets] of [
   ['German', 'de', 3],
   ['Japanese', 'ja', 3],
 ] as const) {
@@ -1190,12 +1228,12 @@ for (const [option, locale, arches] of [
     await openFixtureStore(page);
     await speak(page, option, locale);
     await page.setViewportSize({ width: 390, height: 664 });
-    // The reader's language arrives after the street is there, and can add an arch.
+    // The reader's language arrives after the street is there, and can add a street.
     await page.goto('/extensions');
     await isOpen(page);
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
     // Its own street, English and the rest.
-    await expect(page.getByTestId('street-road').getByRole('list')).toHaveCount(arches);
+    await expect(page.getByTestId('street-road').getByRole('list')).toHaveCount(streets);
     const title = dock(page).getByRole('heading');
     const seen: string[] = [];
     while (seen.length < 6) {

@@ -1798,18 +1798,18 @@
   transition-timing-function: var(--ease-ink-out);
 }
 
-/* A shop, an arch, a lamp and the far roofs fit the height of the street (a size container), so on
+/* A shop, a lamp and the far roofs fit the height of the street (a size container), so on
    a short phone they get smaller at the same ratio and the dock under them always shows. */
 @utility street-shop-width {
-  width: min(16.875rem, (100cqh - 2.75rem) * 350 / 440);
+  /* The room for the hanging sign over the roofs. A very short street has none: the sign then
+     hangs in front of the roof instead of making the shop tiny. */
+  --street-sign-room: clamp(0rem, 100cqh - 14rem, 3.5rem);
+
+  width: min(16.875rem, (100cqh - 2.75rem - var(--street-sign-room)) * 350 / 440);
 
   @media (width >= 68.75rem) {
     width: 20rem;
   }
-}
-
-@utility street-arch-height {
-  height: min(13.125rem, 100cqh - 2.75rem);
 }
 
 @utility street-lamp-height {
