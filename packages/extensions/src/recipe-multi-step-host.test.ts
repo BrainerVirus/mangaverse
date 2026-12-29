@@ -316,7 +316,7 @@ describe('multi-step host grant and transport enforcement', () => {
     },
   );
 
-  it('runs desktop POST steps with host-owned content type and keeps web GET-only per step', async () => {
+  it('runs desktop and web POST steps with host-owned content type and refuses GraphQL POST on web', async () => {
     const target = await installationOf(postStepRecipe());
     const step0Body = JSON.stringify({ token: 'tok' });
     const finalBody = JSON.stringify({ data: [{ id: 'm1', title: 'Hit' }] });
@@ -350,12 +350,13 @@ describe('multi-step host grant and transport enforcement', () => {
     expect(headers.get('content-type')).toBe('application/json');
     desktop.dispose();
 
-    const webCalls: Array<{ url: string }> = [];
+    const webCalls: Array<{ url: string; init?: RequestInit }> = [];
     const web = createRecipeRuntimeHost({
       createWorker: () => loopbackWorker(),
-      fetchFor: () => async (input: RequestInfo | URL) => {
-        webCalls.push({ url: String(input) });
-        return new Response(step0Body, { status: 200 });
+      fetchFor: () => async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        webCalls.push({ url, ...(init !== undefined ? { init } : {}) });
+        return new Response(url.includes('/lookup') ? step0Body : finalBody, { status: 200 });
       },
       gateFor: () => gate() as never,
       surface: 'web',
@@ -365,8 +366,14 @@ describe('multi-step host grant and transport enforcement', () => {
       requestTimeoutMs: 1_000,
     });
     const webResult = await web.runtimeFor(target).run('search', { query: 'hello' });
-    expectErrorCode(webResult, RECIPE_ERROR_CODES.grantDenied);
-    expect(webCalls).toHaveLength(1);
+    expect(webResult).toEqual({
+      ok: true,
+      value: { items: [{ providerMangaId: 'm1', title: 'Hit' }] },
+    });
+    expect(webCalls).toHaveLength(2);
+    expect(webCalls[1]?.init?.method).toBe('POST');
+    expect(webCalls[1]?.init?.body).toBe('{"token":"tok","limit":20}');
+    expect(new Headers(webCalls[1]?.init?.headers).get('content-type')).toBe('application/json');
     web.dispose();
   });
 
