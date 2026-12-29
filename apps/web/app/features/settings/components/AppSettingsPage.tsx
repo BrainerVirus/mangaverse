@@ -262,6 +262,10 @@ function LocalizedAppSettingsPage({
 }: AppSettingsPageProps) {
   const { t } = useLingui();
   const localeOptions = useLocaleOptions(settings?.locale);
+  const [lastEditedControl, setLastEditedControl] = useStateReducer(
+    (_previous: string | null, next: string | null) => next,
+    null,
+  );
   const APP_SETTINGS_HEADER = {
     title: t({ id: 'settings.title', message: `App settings` }),
     description: t({
@@ -306,17 +310,23 @@ function LocalizedAppSettingsPage({
   const update = (patch: Partial<AppSettings>) => {
     onChange({ ...settings, ...patch });
   };
-  const commit = (patch: Partial<AppSettings>) => {
+  const commit = (controlKey: string, patch: Partial<AppSettings>) => {
+    setLastEditedControl(controlKey);
     update(patch);
     onInteractionEnd?.();
   };
-  // Instant commits share the route write's feedback: each row announces the same save.
-  const toggleStatus = (
-    <ToggleSaveStatus
-      saveState={saveState}
-      {...(onRetrySave !== undefined ? { onRetry: onRetrySave } : {})}
-    />
-  );
+  // Scope instant save feedback to the control the user just changed so toggling one row
+  // does not flash "Saved" and reflow all six settings rows simultaneously.
+  const statusFor = (controlKey: string) => {
+    const active =
+      lastEditedControl === controlKey || (lastEditedControl === null && saveState === 'error');
+    return (
+      <ToggleSaveStatus
+        saveState={active ? saveState : saveState === undefined ? undefined : 'idle'}
+        {...(onRetrySave !== undefined ? { onRetry: onRetrySave } : {})}
+      />
+    );
+  };
 
   return (
     <PageContainer variant="read" columns={3}>
@@ -339,8 +349,8 @@ function LocalizedAppSettingsPage({
                       : t({ id: 'settings.fullMotion', message: `Full motion` })
                   }
                   checked={settings.reduceMotion}
-                  onCheckedChange={(reduceMotion) => commit({ reduceMotion })}
-                  status={toggleStatus}
+                  onCheckedChange={(reduceMotion) => commit('reduceMotion', { reduceMotion })}
+                  status={statusFor('reduceMotion')}
                 />
                 <SettingToggleRow
                   id="reduce-transparency"
@@ -351,8 +361,10 @@ function LocalizedAppSettingsPage({
                       : t({ id: 'settings.fullTransparency', message: `Full transparency` })
                   }
                   checked={settings.reduceTransparency}
-                  onCheckedChange={(reduceTransparency) => commit({ reduceTransparency })}
-                  status={toggleStatus}
+                  onCheckedChange={(reduceTransparency) =>
+                    commit('reduceTransparency', { reduceTransparency })
+                  }
+                  status={statusFor('reduceTransparency')}
                 />
               </DividedList>
             </SettingsSection>
@@ -371,9 +383,9 @@ function LocalizedAppSettingsPage({
                   })}
                   checked={settings.suspendCharacterShortcuts}
                   onCheckedChange={(suspendCharacterShortcuts) =>
-                    commit({ suspendCharacterShortcuts })
+                    commit('suspendCharacterShortcuts', { suspendCharacterShortcuts })
                   }
-                  status={toggleStatus}
+                  status={statusFor('suspendCharacterShortcuts')}
                 />
               </DividedList>
             </SettingsSection>
@@ -406,8 +418,10 @@ function LocalizedAppSettingsPage({
                     message: `Allow mature series in search and browse results.`,
                   })}
                   checked={settings.explicitContent}
-                  onCheckedChange={(explicitContent) => commit({ explicitContent })}
-                  status={toggleStatus}
+                  onCheckedChange={(explicitContent) =>
+                    commit('explicitContent', { explicitContent })
+                  }
+                  status={statusFor('explicitContent')}
                 />
                 <SettingToggleRow
                   id="provider-errors"
@@ -417,8 +431,10 @@ function LocalizedAppSettingsPage({
                     message: `Surface shop failures in search results instead of hiding them silently.`,
                   })}
                   checked={settings.showProviderErrors}
-                  onCheckedChange={(showProviderErrors) => commit({ showProviderErrors })}
-                  status={toggleStatus}
+                  onCheckedChange={(showProviderErrors) =>
+                    commit('showProviderErrors', { showProviderErrors })
+                  }
+                  status={statusFor('showProviderErrors')}
                 />
               </DividedList>
             </SettingsSection>
@@ -492,11 +508,11 @@ function LocalizedAppSettingsPage({
                 <SettingRow
                   as="li"
                   label={t({ id: 'settings.locale', message: `Locale` })}
-                  status={toggleStatus}
+                  status={statusFor('locale')}
                 >
                   <Select
                     value={settings.locale}
-                    onValueChange={(value) => commit({ locale: value })}
+                    onValueChange={(value) => commit('locale', { locale: value })}
                   >
                     <SelectTrigger
                       id="locale"

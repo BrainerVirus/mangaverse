@@ -51,6 +51,27 @@ export function applyThemeToRoot(
   withThemeSwitchGuard(root, () => paintThemeOnRoot(root, settings, definition));
 }
 
+/**
+ * Updates only the pet and status-page attributes on the root when no palette, font, or material
+ * token changed, avoiding a full-document `data-theme-switching` transition-suppression recalc.
+ */
+export function applyThemeMetadataToRoot(root: HTMLElement, settings: ThemeSettings): void {
+  const appearance = resolveThemeAppearance(settings);
+  const pet = resolveThemePet(settings);
+  root.dataset.pet = pet;
+  root.dataset.statusStyle = resolveStatusStyle(settings.statusStyle);
+  root.dataset.statusAnimation = resolveStatusAnimation(settings.statusAnimation);
+
+  const brand = resolveBrandColors(settings.themeId, appearance);
+  void writeThemeBrandSnapshot({
+    pet,
+    tile: brand.tile,
+    ink: brand.ink,
+    paper: brand.paper,
+    radius: `${brand.radius}px`,
+  });
+}
+
 function paintThemeOnRoot(
   root: HTMLElement,
   settings: ThemeSettings,

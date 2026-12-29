@@ -198,7 +198,41 @@ describe('AppSettingsPage single-key shortcut suspension', () => {
       />,
     );
     expect(screen.getByRole('switch', { name: 'Suspend single-key shortcuts' })).toBeChecked();
-    expect(screen.getAllByText('Saved').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Saved')).toHaveLength(1);
+  });
+
+  it('scopes Saved feedback to the toggled row so unrelated rows do not flash or reflow', async () => {
+    const user = userEvent.setup();
+    const base = getDefaultAppSettings();
+    const onChange = vi.fn<(next: AppSettings) => void>();
+    const view = render(
+      <AppSettingsPage
+        settings={base}
+        isLoading={false}
+        isError={false}
+        onChange={onChange}
+        saveState="idle"
+      />,
+    );
+
+    await user.click(screen.getByRole('switch', { name: 'Explicit content' }));
+    view.rerender(
+      <AppSettingsPage
+        settings={{ ...base, explicitContent: true }}
+        isLoading={false}
+        isError={false}
+        onChange={onChange}
+        saveState="saved"
+      />,
+    );
+
+    expect(screen.getAllByText('Saved')).toHaveLength(1);
+    const explicitRow = screen
+      .getByRole('switch', { name: 'Explicit content' })
+      .closest('[data-setting-row]');
+    expect(explicitRow).toHaveTextContent('Saved');
+    const motionRow = screen.getByRole('switch', { name: 'Motion' }).closest('[data-setting-row]');
+    expect(motionRow).not.toHaveTextContent('Saved');
   });
 
   it('renders the Accessibility toggle and help from the Spanish catalog', async () => {

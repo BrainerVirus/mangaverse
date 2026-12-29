@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ok } from '@app/shared';
 import type { DesktopPlatformBridge } from '@app/platform';
 
-import { applyThemeToRoot, clearAppliedTheme } from './apply-theme.js';
+import { applyThemeMetadataToRoot, applyThemeToRoot, clearAppliedTheme } from './apply-theme.js';
 
 afterEach(() => {
   delete (window as { mangaversePlatform?: unknown }).mangaversePlatform;
@@ -25,6 +25,27 @@ describe('applyThemeToRoot motion', () => {
     spy.mockRestore();
 
     expect(guardedWhilePainting).toBe(true);
+  });
+
+  it('Given metadata-only updates (pet/status), Then the root updates attributes without data-theme-switching or CSS variable rewrites', () => {
+    const root = document.documentElement;
+    delete root.dataset.themeSwitching;
+    const setPropertySpy = vi.spyOn(root.style, 'setProperty');
+
+    applyThemeMetadataToRoot(root, {
+      themeId: 'hanko-pop',
+      dark: false,
+      pet: 'kiko',
+      statusStyle: 'broken-koma',
+      statusAnimation: 'stamp-impact',
+    });
+
+    expect(root.dataset.pet).toBe('kiko');
+    expect(root.dataset.statusStyle).toBe('broken-koma');
+    expect(root.dataset.statusAnimation).toBe('stamp-impact');
+    expect(root.dataset.themeSwitching).toBeUndefined();
+    expect(setPropertySpy).not.toHaveBeenCalled();
+    setPropertySpy.mockRestore();
   });
 });
 
