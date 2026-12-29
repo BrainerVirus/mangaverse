@@ -169,11 +169,47 @@ describe('createTouchTapGuard', () => {
     expect(guard.shouldSuppressClick(clickEvent(target).event)).toBe(true);
   });
 
-  it('suppresses tap-to-stop during active momentum scrolling, then allows taps once settled', () => {
+  it('allows an intentional stationary tap immediately after a programmatic scroll with no prior touch', () => {
     const guard = createTouchTapGuard<HTMLElement>();
+
+    // Isolated programmatic scroll (e.g. scrollIntoView, router scroll restoration, Playwright tap auto-scroll).
+    scroller.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(20);
+    guard.onPointerDown(pointerEvent(target, { x: 100, y: 100 }));
+    guard.onPointerUp(pointerEvent(target, { x: 100, y: 100 }));
+    expect(guard.shouldSuppressClick(clickEvent(target).event)).toBe(false);
+
+    // Document/window programmatic scroll also does not arm the momentum window.
+    window.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(10);
+    guard.onPointerDown(pointerEvent(target, { x: 100, y: 100 }));
+    guard.onPointerUp(pointerEvent(target, { x: 100, y: 100 }));
+    expect(guard.shouldSuppressClick(clickEvent(target).event)).toBe(false);
+
+    // A prior stationary tap (without scrolling) followed by a programmatic scroll still allows the next tap.
+    scroller.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    scroller.dispatchEvent(new Event('touchend', { bubbles: true }));
+    vi.advanceTimersByTime(10);
+    scroller.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(10);
+    guard.onPointerDown(pointerEvent(target, { x: 100, y: 100 }));
+    guard.onPointerUp(pointerEvent(target, { x: 100, y: 100 }));
+    expect(guard.shouldSuppressClick(clickEvent(target).event)).toBe(false);
+  });
+
+  it('suppresses tap-to-stop during touch-initiated momentum scrolling, then allows taps after scrollend or quiet window', () => {
+    const guard = createTouchTapGuard<HTMLElement>();
+
+    // Touch initiates scrolling, then finger lifts while momentum scrolls continue.
+    scroller.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    scroller.dispatchEvent(new Event('scroll'));
+    scroller.dispatchEvent(new Event('touchend', { bubbles: true }));
+
+    // Momentum scroll events arriving within the 120ms chain extend the momentum window.
+    vi.advanceTimersByTime(50);
     scroller.dispatchEvent(new Event('scroll'));
 
-    // Touch lands while momentum scrolling is still active.
+    // Touch lands while momentum scrolling is still active (< 120ms after momentum scroll).
     vi.advanceTimersByTime(TOUCH_RECENT_SCROLL_MS - 20);
     guard.onPointerDown(pointerEvent(target, { x: 100, y: 100 }));
     guard.onPointerUp(pointerEvent(target, { x: 100, y: 100 }));
@@ -181,6 +217,58 @@ describe('createTouchTapGuard', () => {
 
     // Once scroll has stopped past the momentum window, an intentional tap opens immediately.
     vi.advanceTimersByTime(TOUCH_RECENT_SCROLL_MS);
+    guard.onPointerDown(pointerEvent(target, { x: 100, y: 100 }));
+    guard.onPointerUp(pointerEvent(target, { x: 100, y: 100 }));
+    expect(guard.shouldSuppressClick(clickEvent(target).event)).toBe(false);
+
+    // Another touch-initiated momentum chain cleared immediately by scrollend.
+    scroller.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    scroller.dispatchEvent(new Event('scroll'));
+    scroller.dispatchEvent(new Event('touchend', { bubbles: true }));
+    vi.advanceTimersByTime(40);
+    scroller.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(20);
+    scroller.dispatchEvent(new Event('scrollend'));
+
+    // Immediately after scrollend (< 120ms since last scroll), a stationary tap is allowed.
+    vi.advanceTimersByTime(10);
+    guard.onPointerDown(pointerEvent(target, { x: 100, y: 100 }));
+    guard.onPointerUp(pointerEvent(target, { x: 100, y: 100 }));
+    expect(guard.shouldSuppressClick(clickEvent(target).event)).toBe(false);
+  });
+
+  it('tracks non-mouse pointer-initiated momentum scrolling while ignoring mouse-pointer scrolls', () => {
+    const guard = createTouchTapGuard<HTMLElement>();
+    const dispatchPointer = (type: string, pointerType: string, pointerId = 1) => {
+      const event = new Event(type, { bubbles: true });
+      Object.defineProperty(event, 'pointerType', { value: pointerType });
+      Object.defineProperty(event, 'pointerId', { value: pointerId });
+      scroller.dispatchEvent(event);
+    };
+
+    // Mouse pointerdown + scroll must not arm touch momentum suppression.
+    dispatchPointer('pointerdown', 'mouse', 1);
+    scroller.dispatchEvent(new Event('scroll'));
+    dispatchPointer('pointerup', 'mouse', 1);
+    vi.advanceTimersByTime(20);
+    guard.onPointerDown(pointerEvent(target, { x: 100, y: 100 }));
+    guard.onPointerUp(pointerEvent(target, { x: 100, y: 100 }));
+    expect(guard.shouldSuppressClick(clickEvent(target).event)).toBe(false);
+
+    // Touch pointerdown + scroll arms momentum suppression across follow-up momentum scroll events.
+    dispatchPointer('pointerdown', 'touch', 2);
+    scroller.dispatchEvent(new Event('scroll'));
+    dispatchPointer('pointerup', 'touch', 2);
+    vi.advanceTimersByTime(40);
+    scroller.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(40);
+    guard.onPointerDown(pointerEvent(target, { x: 100, y: 100 }));
+    guard.onPointerUp(pointerEvent(target, { x: 100, y: 100 }));
+    expect(guard.shouldSuppressClick(clickEvent(target).event)).toBe(true);
+
+    // Clearing via scrollend allows the next tap immediately.
+    scroller.dispatchEvent(new Event('scrollend'));
+    vi.advanceTimersByTime(10);
     guard.onPointerDown(pointerEvent(target, { x: 100, y: 100 }));
     guard.onPointerUp(pointerEvent(target, { x: 100, y: 100 }));
     expect(guard.shouldSuppressClick(clickEvent(target).event)).toBe(false);

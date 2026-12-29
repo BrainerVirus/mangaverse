@@ -9,15 +9,16 @@ export const TOUCH_RECENT_SCROLL_MS = 120;
 /** How long a suppressed touch stays armed to swallow its trailing synthetic click. */
 const SUPPRESS_CLICK_TTL_MS = 500;
 
-interface ScrollRecord {
-  readonly time: number;
-  readonly seq: number;
-}
-
 let scrollTrackerInstalled = false;
 let scrollSeq = 0;
-let lastDocumentScroll: ScrollRecord | undefined;
-let lastScrollByTarget = new WeakMap<EventTarget, ScrollRecord>();
+let lastDocumentScrollSeq: number | undefined;
+let lastScrollSeqByTarget = new WeakMap<EventTarget, number>();
+
+let lastDocumentMomentumScrollAt: number | undefined;
+let lastMomentumScrollAtByTarget = new WeakMap<EventTarget, number>();
+
+let activeTouchCount = 0;
+const activeTouchPointerIds = new Set<number>();
 
 function isDocumentScrollTarget(target: EventTarget | null): boolean {
   if (target === null || typeof window === 'undefined') return false;
@@ -29,23 +30,58 @@ function isDocumentScrollTarget(target: EventTarget | null): boolean {
   );
 }
 
-function recordScroll(event: Event): void {
-  scrollSeq += 1;
-  const record: ScrollRecord = { time: Date.now(), seq: scrollSeq };
-  if (isDocumentScrollTarget(event.target)) {
-    lastDocumentScroll = record;
-    return;
-  }
-  if (event.target !== null) {
-    lastScrollByTarget.set(event.target, record);
+function isTouchPointer(pointerType: string): boolean {
+  return pointerType === 'touch' || pointerType === 'pen';
+}
+
+function getPointerType(event: Event): string {
+  const pointerType = (event as Partial<globalThis.PointerEvent>).pointerType;
+  return typeof pointerType === 'string' ? pointerType : '';
+}
+
+function getPointerId(event: Event): number {
+  const pointerId = (event as Partial<globalThis.PointerEvent>).pointerId;
+  return typeof pointerId === 'number' ? pointerId : 0;
+}
+
+function hasActiveTouch(): boolean {
+  return activeTouchCount > 0 || activeTouchPointerIds.size > 0;
+}
+
+function onGlobalTouchStart(event: Event): void {
+  const touches = (event as Partial<globalThis.TouchEvent>).touches;
+  activeTouchCount = touches !== undefined ? Math.max(1, touches.length) : activeTouchCount + 1;
+}
+
+function onGlobalTouchMove(event: Event): void {
+  const touches = (event as Partial<globalThis.TouchEvent>).touches;
+  activeTouchCount = touches !== undefined ? touches.length : Math.max(1, activeTouchCount);
+}
+
+function onGlobalTouchEnd(event: Event): void {
+  const touches = (event as Partial<globalThis.TouchEvent>).touches;
+  activeTouchCount = touches !== undefined ? touches.length : Math.max(0, activeTouchCount - 1);
+  if (activeTouchCount === 0) {
+    activeTouchPointerIds.clear();
   }
 }
 
-function ensureScrollTracker(): void {
-  if (scrollTrackerInstalled || typeof window === 'undefined') return;
-  scrollTrackerInstalled = true;
-  // Capture catches scroll events from every nested scroller (<main>, horizontal rails, lists).
-  window.addEventListener('scroll', recordScroll, { capture: true, passive: true });
+function onGlobalPointerDown(event: Event): void {
+  if (!isTouchPointer(getPointerType(event))) return;
+  activeTouchPointerIds.add(getPointerId(event));
+}
+
+function onGlobalPointerMove(event: Event): void {
+  const pointerType = getPointerType(event);
+  if (!isTouchPointer(pointerType)) return;
+  const buttons = (event as Partial<globalThis.PointerEvent>).buttons;
+  if (pointerType === 'pen' && buttons === 0) return;
+  activeTouchPointerIds.add(getPointerId(event));
+}
+
+function onGlobalPointerEnd(event: Event): void {
+  if (!isTouchPointer(getPointerType(event))) return;
+  activeTouchPointerIds.delete(getPointerId(event));
 }
 
 function isWithinWindow(now: number, then: number, windowMs: number): boolean {
@@ -53,17 +89,71 @@ function isWithinWindow(now: number, then: number, windowMs: number): boolean {
   return elapsed >= 0 && elapsed < windowMs;
 }
 
+function recordScroll(event: Event): void {
+  scrollSeq += 1;
+  const now = Date.now();
+  if (isDocumentScrollTarget(event.target)) {
+    lastDocumentScrollSeq = scrollSeq;
+    if (
+      hasActiveTouch() ||
+      (lastDocumentMomentumScrollAt !== undefined &&
+        isWithinWindow(now, lastDocumentMomentumScrollAt, TOUCH_RECENT_SCROLL_MS))
+    ) {
+      lastDocumentMomentumScrollAt = now;
+    }
+    return;
+  }
+  if (event.target !== null) {
+    lastScrollSeqByTarget.set(event.target, scrollSeq);
+    const previousMomentumAt = lastMomentumScrollAtByTarget.get(event.target);
+    if (
+      hasActiveTouch() ||
+      (previousMomentumAt !== undefined &&
+        isWithinWindow(now, previousMomentumAt, TOUCH_RECENT_SCROLL_MS))
+    ) {
+      lastMomentumScrollAtByTarget.set(event.target, now);
+    }
+  }
+}
+
+function recordScrollEnd(event: Event): void {
+  if (isDocumentScrollTarget(event.target)) {
+    lastDocumentMomentumScrollAt = undefined;
+    return;
+  }
+  if (event.target !== null) {
+    lastMomentumScrollAtByTarget.delete(event.target);
+  }
+}
+
+function ensureScrollTracker(): void {
+  if (scrollTrackerInstalled || typeof window === 'undefined') return;
+  scrollTrackerInstalled = true;
+  const options: AddEventListenerOptions = { capture: true, passive: true };
+  // Capture catches scroll and touch activity from every nested scroller (<main>, rails, lists).
+  window.addEventListener('scroll', recordScroll, options);
+  window.addEventListener('scrollend', recordScrollEnd, options);
+  window.addEventListener('touchstart', onGlobalTouchStart, options);
+  window.addEventListener('touchmove', onGlobalTouchMove, options);
+  window.addEventListener('touchend', onGlobalTouchEnd, options);
+  window.addEventListener('touchcancel', onGlobalTouchEnd, options);
+  window.addEventListener('pointerdown', onGlobalPointerDown, options);
+  window.addEventListener('pointermove', onGlobalPointerMove, options);
+  window.addEventListener('pointerup', onGlobalPointerEnd, options);
+  window.addEventListener('pointercancel', onGlobalPointerEnd, options);
+}
+
 function hasRecentAncestorScroll(element: Element, now: number): boolean {
   if (
-    lastDocumentScroll !== undefined &&
-    isWithinWindow(now, lastDocumentScroll.time, TOUCH_RECENT_SCROLL_MS)
+    lastDocumentMomentumScrollAt !== undefined &&
+    isWithinWindow(now, lastDocumentMomentumScrollAt, TOUCH_RECENT_SCROLL_MS)
   ) {
     return true;
   }
   let node: Node | null = element;
   while (node !== null) {
-    const record = lastScrollByTarget.get(node);
-    if (record !== undefined && isWithinWindow(now, record.time, TOUCH_RECENT_SCROLL_MS)) {
+    const momentumAt = lastMomentumScrollAtByTarget.get(node);
+    if (momentumAt !== undefined && isWithinWindow(now, momentumAt, TOUCH_RECENT_SCROLL_MS)) {
       return true;
     }
     node = node.parentNode;
@@ -72,13 +162,13 @@ function hasRecentAncestorScroll(element: Element, now: number): boolean {
 }
 
 function hasAncestorScrolledSince(element: Element, sinceSeq: number): boolean {
-  if (lastDocumentScroll !== undefined && lastDocumentScroll.seq > sinceSeq) {
+  if (lastDocumentScrollSeq !== undefined && lastDocumentScrollSeq > sinceSeq) {
     return true;
   }
   let node: Node | null = element;
   while (node !== null) {
-    const record = lastScrollByTarget.get(node);
-    if (record !== undefined && record.seq > sinceSeq) {
+    const seq = lastScrollSeqByTarget.get(node);
+    if (seq !== undefined && seq > sinceSeq) {
       return true;
     }
     node = node.parentNode;
@@ -86,14 +176,14 @@ function hasAncestorScrolledSince(element: Element, sinceSeq: number): boolean {
   return false;
 }
 
-function isTouchPointer(pointerType: string): boolean {
-  return pointerType === 'touch' || pointerType === 'pen';
-}
-
-/** Clears tracked scroll timestamps between isolated tests. */
+/** Clears tracked scroll timestamps and touch activity between isolated tests. */
 export function resetTouchScrollActivity(): void {
-  lastDocumentScroll = undefined;
-  lastScrollByTarget = new WeakMap<EventTarget, ScrollRecord>();
+  lastDocumentScrollSeq = undefined;
+  lastScrollSeqByTarget = new WeakMap<EventTarget, number>();
+  lastDocumentMomentumScrollAt = undefined;
+  lastMomentumScrollAtByTarget = new WeakMap<EventTarget, number>();
+  activeTouchCount = 0;
+  activeTouchPointerIds.clear();
 }
 
 interface TouchTapGuardHandlers<T extends HTMLElement = HTMLElement> {

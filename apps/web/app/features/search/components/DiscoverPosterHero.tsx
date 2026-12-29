@@ -164,6 +164,8 @@ function PosterSlide({
   const started = useLibraryEntryForManga(manga.id)?.lastReadChapterId !== undefined;
   const artTapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
   const titleTapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
+  const readTapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
+  const heartTapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
   return (
     <li data-poster-slide="" className={cn(SLIDE, 'snap-start snap-always')}>
       {/* The art opens the title too; the title itself is the control that keyboards get. */}
@@ -218,7 +220,11 @@ function PosterSlide({
               aria-describedby={titleId}
               aria-busy={starting || undefined}
               aria-disabled={starting || undefined}
-              onClick={starting ? undefined : onRead}
+              {...readTapGuard.handlers}
+              onClick={(event) => {
+                if (readTapGuard.shouldSuppressClick(event) || starting) return;
+                onRead();
+              }}
             >
               {starting ? (
                 <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
@@ -247,7 +253,9 @@ function PosterSlide({
                 comment: 'Toggle button on a cover: pressed means the title is in the library.',
                 message: `Save to library: ${title}`,
               })}
+              {...heartTapGuard.handlers}
               onClick={(event) => {
+                if (heartTapGuard.shouldSuppressClick(event)) return;
                 onAction(inLibrary ? CARD_ACTION.unheart : CARD_ACTION.addToLibrary);
                 togglePop(event.currentTarget.firstElementChild, {
                   reducedMotion: getReducedMotionPreference(),
