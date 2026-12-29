@@ -96,6 +96,7 @@ function LocalizedTabletRail() {
                 <li key={to} className="relative">
                   <Link
                     to={to}
+                    activeOptions={{ exact: true }}
                     onClick={cancelPending}
                     aria-label={navItemLabel(item, itemCount, i18n)}
                     aria-current={active ? 'page' : undefined}

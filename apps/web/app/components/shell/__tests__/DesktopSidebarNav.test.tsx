@@ -109,7 +109,7 @@ describe('DesktopSidebar nav link classes', () => {
   it('hides the group labels on the collapsed rail but keeps every row', async () => {
     const { container, cleanup } = await renderSidebar(false);
     expect(container.querySelectorAll('nav p')).toHaveLength(0);
-    expect(container.querySelectorAll('nav a')).toHaveLength(5);
+    expect(container.querySelectorAll('nav a')).toHaveLength(6);
     expect(container.querySelector('ul[aria-label="Browse"]')).not.toBeNull();
     cleanup();
   });
