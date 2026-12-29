@@ -54,6 +54,8 @@ const FIELD_TOKENS = [
   'edge',
   'bg-surface',
   'min-h-11',
+  'text-base',
+  'md:pointer-fine:text-sm',
   'rounded-control',
   'focus-visible:outline-none',
   'focus-visible:ring-2',
@@ -71,7 +73,12 @@ describe('TokenInput', () => {
     expect(editor()).not.toHaveClass('border-border', 'bg-background', 'border-destructive');
     expect(editor().className).not.toMatch(/(^|\s)shadow-/);
     // The placeholder picture insets by the same edge width, so it sits on the caret's line.
-    expect(screen.getByText('action, romance')).toHaveClass('edge', 'border-transparent');
+    expect(screen.getByText('action, romance')).toHaveClass(
+      'edge',
+      'border-transparent',
+      'text-base',
+      'md:pointer-fine:text-sm',
+    );
   });
 
   it('renders each committed value as a chip with its own remove control', () => {

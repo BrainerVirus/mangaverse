@@ -9,6 +9,7 @@ import {
   CARD_ACTION,
 } from '@/features/card-actions/card-menu.js';
 import { createLongPress } from '@/lib/long-press.js';
+import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 
 /** Runs a title's heart and menu actions. */
 export type TitleAction = (manga: MangaIdentity, action: string, entry: LibraryEntry) => void;
@@ -39,20 +40,43 @@ export function TitlePress({
   const { i18n } = useLingui();
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const longPress = useMemo(() => createLongPress(), []);
+  const tapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
   const openMenu = () => menuTrigger.current?.click();
   const handlers =
     onAction === undefined
-      ? { onClick: onOpen }
+      ? {
+          ...tapGuard.handlers,
+          onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+            if (!tapGuard.shouldSuppressClick(event)) onOpen();
+          },
+        }
       : {
           onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
-            if (!longPress.swallowsClick(event)) onOpen();
+            const suppressedByScroll = tapGuard.shouldSuppressClick(event);
+            const swallowedByHold = longPress.swallowsClick(event);
+            if (!suppressedByScroll && !swallowedByHold) onOpen();
           },
-          onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) =>
-            longPress.onPointerDown(event, openMenu),
-          onPointerMove: longPress.onPointerMove,
-          onPointerUp: longPress.onPointerEnd,
-          onPointerCancel: longPress.onPointerEnd,
+          onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => {
+            tapGuard.onPointerDown(event);
+            longPress.onPointerDown(event, openMenu);
+          },
+          onPointerMove: (event: React.PointerEvent<HTMLButtonElement>) => {
+            tapGuard.onPointerMove(event);
+            longPress.onPointerMove(event);
+          },
+          onPointerUp: (event: React.PointerEvent<HTMLButtonElement>) => {
+            tapGuard.onPointerUp(event);
+            longPress.onPointerEnd();
+          },
+          onPointerCancel: (event: React.PointerEvent<HTMLButtonElement>) => {
+            tapGuard.onPointerCancel(event);
+            longPress.onPointerEnd();
+          },
           onPointerLeave: longPress.onPointerEnd,
+          onTouchStart: tapGuard.onTouchStart,
+          onTouchMove: tapGuard.onTouchMove,
+          onTouchEnd: tapGuard.onTouchEnd,
+          onTouchCancel: tapGuard.onTouchCancel,
           onContextMenu: (event: React.MouseEvent<HTMLButtonElement>) =>
             longPress.onContextMenu(event, openMenu),
           onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {

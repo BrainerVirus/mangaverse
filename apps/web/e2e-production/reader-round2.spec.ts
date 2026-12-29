@@ -16,6 +16,7 @@ type Frame = {
   readonly chromeHidden: boolean;
   readonly chromeOpacity: number;
   readonly chromeVisibility: string;
+  readonly chromeTransform: string;
   readonly chromeY: number;
   readonly chromePillPainted: boolean;
   readonly exitPainted: boolean;
@@ -59,7 +60,8 @@ async function startSampler(page: Page): Promise<void> {
     const tick = () => {
       if (!w.roundTwoSampling) return;
       const chrome = document.querySelector('[role="toolbar"][aria-label="Reader controls"]');
-      const chromeStyle = chrome === null ? null : getComputedStyle(chrome);
+      const chromeSurface = chrome?.querySelector('[data-reader-deck-motion]') ?? chrome;
+      const chromeStyle = chromeSurface === null ? null : getComputedStyle(chromeSurface);
       // The bar's title control (md and up); phones have none, the round exit is the way out.
       const pill = chrome?.querySelector('[data-reader-title]') ?? null;
       const exit = document.querySelector('[data-testid="reader-exit"] button');
@@ -120,6 +122,7 @@ async function startSampler(page: Page): Promise<void> {
         chromeHidden: chrome?.getAttribute('aria-hidden') === 'true',
         chromeOpacity: chromeStyle === null ? 0 : Number(chromeStyle.opacity),
         chromeVisibility: chromeStyle?.visibility ?? 'none',
+        chromeTransform: chromeStyle?.transform ?? 'none',
         chromeY: chromeStyle === null ? 0 : new DOMMatrix(chromeStyle.transform).f,
         chromePillPainted: painted(pill),
         exitPainted: painted(exit),
@@ -213,9 +216,12 @@ async function chromeAtRest(page: Page, state: 'shown' | 'hidden'): Promise<void
     .poll(
       () =>
         page.locator(CHROME).evaluate((chrome, wanted) => {
-          const style = getComputedStyle(chrome);
+          const surface = chrome.querySelector('[data-reader-deck-motion]') ?? chrome;
+          const style = getComputedStyle(surface);
           const hidden = chrome.getAttribute('aria-hidden') === 'true';
-          if (wanted === 'hidden') return hidden && Number(style.opacity) === 0;
+          if (wanted === 'hidden') {
+            return hidden && Number(style.opacity) === 0 && style.visibility === 'hidden';
+          }
           return (
             !hidden &&
             Number(style.opacity) === 1 &&
@@ -309,6 +315,7 @@ function expectChromeAtRest(frames: readonly Frame[], label: string): void {
   const last = frames.at(-1)!;
   if (last.chromeHidden) {
     expect(last.chromeOpacity, `${label}: hidden chrome still paints`).toBe(0);
+    expect(last.chromeVisibility, `${label}: hidden chrome stays visible`).toBe('hidden');
   } else {
     expect(last.chromeOpacity, `${label}: shown chrome is not fully opaque`).toBe(1);
     expect(last.chromeVisibility, `${label}: shown chrome is not visible`).toBe('visible');
@@ -545,7 +552,10 @@ for (const { name: engineName, test: engineTest } of engines) {
         await settle(page, 150);
         const hidden = await stopSampler(page);
         for (const frame of hidden.filter((entry) => entry.chromeHidden)) {
-          expect(frame.chromeOpacity, 'reduced-motion hidden frame').toBe(0);
+          expect(
+            [frame.chromeOpacity, frame.chromeVisibility, frame.chromeTransform],
+            'reduced-motion hidden frame',
+          ).toEqual([0, 'hidden', 'none']);
         }
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await startSampler(page);

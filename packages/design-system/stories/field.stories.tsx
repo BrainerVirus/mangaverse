@@ -98,7 +98,10 @@ export const States: Story = {
         <FieldLabel>Reading direction</FieldLabel>
         <FieldControl
           render={(props) => (
-            <select {...props} className="h-10 rounded-control edge bg-surface px-3 text-sm" />
+            <select
+              {...props}
+              className="h-10 rounded-control edge bg-surface px-3 text-base md:pointer-fine:text-sm"
+            />
           )}
         >
           <option value="rtl">Right to left</option>

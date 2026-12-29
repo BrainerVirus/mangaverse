@@ -1,10 +1,11 @@
 import type { I18n } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { Badge, Button, cn, ListRow, Rail, RailItem } from '@app/design-system';
 import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
+import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 import { ResultCard } from '@/features/search/components/ResultCard.js';
 import type { ChapterId, LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
 import { humanizeProviderId, providerDisplayName } from '@app/shared';
@@ -346,6 +347,77 @@ function DigestFailuresList({
   );
 }
 
+function DigestFreshRow({
+  item,
+  chapter,
+  onOpenManga,
+  onOpenChapter,
+}: {
+  readonly item: LibraryUpdateItem;
+  readonly chapter: DigestChapterRef | undefined;
+  readonly onOpenManga: ((mangaId: MangaId) => void) | undefined;
+  readonly onOpenChapter: ((chapterId: ChapterId) => void) | undefined;
+}) {
+  const { t } = useLingui();
+  const tapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
+  return (
+    <li className="flex items-center gap-3 py-2">
+      <div className="min-w-0 flex-1">
+        {onOpenManga === undefined ? (
+          <p className="truncate type-label">{item.title}</p>
+        ) : (
+          <button
+            type="button"
+            className="touch-manipulation w-full truncate text-left type-label focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            {...tapGuard.handlers}
+            onClick={(event) => {
+              if (!tapGuard.shouldSuppressClick(event)) onOpenManga(item.mangaId);
+            }}
+          >
+            {item.title}
+          </button>
+        )}
+        <p className="truncate type-meta text-muted-foreground">
+          {chapter?.chapterTitle ??
+            t({
+              id: 'library.updates.newChaptersCount',
+              message: plural(item.newChapterCount, {
+                one: '# new chapter',
+                other: '# new chapters',
+              }),
+            })}
+        </p>
+      </div>
+      <Badge as="span">
+        {t({
+          id: 'library.updates.newBadge',
+          comment: 'Badge on a new-chapter digest row.',
+          message: `${item.newChapterCount} new`,
+        })}
+      </Badge>
+      {chapter !== undefined && onOpenChapter !== undefined ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          aria-label={t({
+            id: 'library.updates.readChapterAria',
+            comment: 'Read button accessible name; chapter title then manga title.',
+            message: `Read ${chapter.chapterTitle} of ${item.title}`,
+          })}
+          onClick={() => onOpenChapter(chapter.chapterId)}
+        >
+          {t({
+            id: 'library.updates.readChapter',
+            comment: 'Read button label; chapter title follows.',
+            message: `Read ${chapter.chapterTitle}`,
+          })}
+        </Button>
+      ) : null}
+    </li>
+  );
+}
+
 /** The digest itself: status line, new-chapter titles, failures and the check actions. */
 export function DigestBody({
   updates,
@@ -380,62 +452,15 @@ export function DigestBody({
           aria-label={t({ id: 'library.updates.newChaptersList', message: 'New chapters' })}
           className="flex flex-col divide-y divide-border"
         >
-          {fresh.map((item) => {
-            const chapter = digestChapters?.get(item.entryId);
-            return (
-              <li key={item.entryId} className="flex items-center gap-3 py-2">
-                <div className="min-w-0 flex-1">
-                  {onOpenManga === undefined ? (
-                    <p className="truncate type-label">{item.title}</p>
-                  ) : (
-                    <button
-                      type="button"
-                      className="w-full truncate text-left type-label focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                      onClick={() => onOpenManga(item.mangaId)}
-                    >
-                      {item.title}
-                    </button>
-                  )}
-                  <p className="truncate type-meta text-muted-foreground">
-                    {chapter?.chapterTitle ??
-                      t({
-                        id: 'library.updates.newChaptersCount',
-                        message: plural(item.newChapterCount, {
-                          one: '# new chapter',
-                          other: '# new chapters',
-                        }),
-                      })}
-                  </p>
-                </div>
-                <Badge as="span">
-                  {t({
-                    id: 'library.updates.newBadge',
-                    comment: 'Badge on a new-chapter digest row.',
-                    message: `${item.newChapterCount} new`,
-                  })}
-                </Badge>
-                {chapter !== undefined && onOpenChapter !== undefined ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    aria-label={t({
-                      id: 'library.updates.readChapterAria',
-                      comment: 'Read button accessible name; chapter title then manga title.',
-                      message: `Read ${chapter.chapterTitle} of ${item.title}`,
-                    })}
-                    onClick={() => onOpenChapter(chapter.chapterId)}
-                  >
-                    {t({
-                      id: 'library.updates.readChapter',
-                      comment: 'Read button label; chapter title follows.',
-                      message: `Read ${chapter.chapterTitle}`,
-                    })}
-                  </Button>
-                ) : null}
-              </li>
-            );
-          })}
+          {fresh.map((item) => (
+            <DigestFreshRow
+              key={item.entryId}
+              item={item}
+              chapter={digestChapters?.get(item.entryId)}
+              onOpenManga={onOpenManga}
+              onOpenChapter={onOpenChapter}
+            />
+          ))}
         </ul>
       ) : null}
 

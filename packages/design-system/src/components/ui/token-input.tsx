@@ -228,7 +228,7 @@ function TokenInput({
             {...(hasRejected ? { 'aria-invalid': true } : {})}
             onBlur={commitDraft}
             className={cn(
-              'block min-h-11 w-full cursor-text break-words rounded-control edge bg-surface px-3 py-2 text-sm leading-7 text-foreground ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-disabled:cursor-not-allowed data-disabled:opacity-50 motion-reduce:transition-none',
+              'block min-h-11 w-full cursor-text break-words rounded-control edge bg-surface px-3 py-2 text-base md:pointer-fine:text-sm leading-7 text-foreground ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-disabled:cursor-not-allowed data-disabled:opacity-50 motion-reduce:transition-none',
               hasRejected && 'border-destructive',
             )}
           />
@@ -237,7 +237,7 @@ function TokenInput({
           {placeholder !== undefined && empty ? (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 truncate edge border-transparent px-3 py-2 text-sm leading-7 text-muted-foreground"
+              className="pointer-events-none absolute inset-x-0 top-0 truncate edge border-transparent px-3 py-2 text-base md:pointer-fine:text-sm leading-7 text-muted-foreground"
             >
               {placeholder}
             </span>

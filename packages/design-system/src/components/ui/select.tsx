@@ -314,7 +314,7 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(
     <BehaviorSelectTrigger
       ref={ref}
       className={cn(
-        'flex w-full items-center justify-between rounded-control edge bg-surface px-3 py-2 text-sm pointer-coarse:min-h-11 ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
+        'flex w-full items-center justify-between rounded-control edge bg-surface px-3 py-2 text-base md:pointer-fine:text-sm pointer-coarse:min-h-11 ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
         size === 'sm' ? 'h-9' : 'h-10',
         className,
       )}

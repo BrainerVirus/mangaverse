@@ -1594,4 +1594,21 @@ describe('SearchPage branch coverage', () => {
     expect(screen.getByRole('button', { name: 'Search all shops' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Clear search' })).toBeVisible();
   });
+
+  it('Given the search input, Then it keeps 16px text on mobile/coarse pointers to prevent iOS Safari auto-zoom', () => {
+    render(
+      <SearchPage
+        data={makeData('')}
+        isLoading={false}
+        isError={false}
+        viewState={{ query: '' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    const searchInput = screen.getByTestId('search-input');
+    expect(searchInput).toHaveClass('text-base', 'md:pointer-fine:text-sm');
+    expect(searchInput).not.toHaveClass('text-sm');
+  });
 });

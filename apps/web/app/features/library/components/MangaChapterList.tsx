@@ -84,6 +84,7 @@ import { chapterAgeLabel, chapterLabel } from '../chapter-label.js';
 import { chapterRowCounter, chapterRows, type ChapterRow } from '../chapter-rows.js';
 import { useChapterVirtualizer } from '../hooks/use-chapter-virtualizer.js';
 import { createLongPress } from '@/lib/long-press.js';
+import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 import { userFailureMessage } from '../failure-message.js';
 import type { ChapterLanguageChoice } from '../types.js';
 import {
@@ -667,6 +668,7 @@ function ChapterRowContent({
   const metaId = `chapter-meta-${chapter.id}`;
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const longPress = useMemo(() => createLongPress(), []);
+  const tapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
   // The row's hold, right-click, Shift+F10 and ContextMenu key open the menu of the sibling
   // button. The browser's own menu gives way only when the row has one to open.
   const openMenu = (): boolean => {
@@ -688,15 +690,31 @@ function ChapterRowContent({
         aria-describedby={metaId}
         className="touch-hold flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 ps-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:ps-4"
         onClick={(event) => {
-          if (!longPress.swallowsClick(event)) onOpenChapter(chapter.id);
+          const suppressedByScroll = tapGuard.shouldSuppressClick(event);
+          const swallowedByHold = longPress.swallowsClick(event);
+          if (!suppressedByScroll && !swallowedByHold) onOpenChapter(chapter.id);
         }}
         onPointerDown={(event) => {
+          tapGuard.onPointerDown(event);
           if (menuTrigger.current !== null) longPress.onPointerDown(event, openMenu);
         }}
-        onPointerMove={longPress.onPointerMove}
-        onPointerUp={longPress.onPointerEnd}
-        onPointerCancel={longPress.onPointerEnd}
+        onPointerMove={(event) => {
+          tapGuard.onPointerMove(event);
+          longPress.onPointerMove(event);
+        }}
+        onPointerUp={(event) => {
+          tapGuard.onPointerUp(event);
+          longPress.onPointerEnd();
+        }}
+        onPointerCancel={(event) => {
+          tapGuard.onPointerCancel(event);
+          longPress.onPointerEnd();
+        }}
         onPointerLeave={longPress.onPointerEnd}
+        onTouchStart={tapGuard.onTouchStart}
+        onTouchMove={tapGuard.onTouchMove}
+        onTouchEnd={tapGuard.onTouchEnd}
+        onTouchCancel={tapGuard.onTouchCancel}
         onContextMenu={(event) => {
           if (menuTrigger.current !== null) longPress.onContextMenu(event, openMenu);
         }}

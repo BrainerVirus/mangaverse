@@ -442,6 +442,7 @@ test('Given reader glass, When transparency is reduced, Then glass layers resolv
 }) => {
   await stubCapableHardware(page);
   await openReader(page);
+  await showReaderControls(page);
   const stage = page
     .locator('[data-testid="reader-chrome-plate-bottom"]')
     .locator('[data-glass-tier="stage"]');

@@ -5,6 +5,7 @@ import { getReducedMotionPreference, togglePop } from '@app/design-system/motion
 import type { MangaId } from '@app/shared';
 import { Heart } from 'lucide-react';
 import { createLongPress } from '@/lib/long-press.js';
+import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 import { useLibraryMembership } from '@/stores/useLibraryMembershipStore.js';
 
 export interface LibraryHeartProps {
@@ -38,6 +39,7 @@ export function LibraryHeart({
   const { t } = useLingui();
   const inLibrary = useLibraryMembership(mangaId, saved);
   const longPress = useMemo(() => createLongPress(), []);
+  const tapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
   const hold = () => onHold?.();
   const row = placement === 'row';
   return (
@@ -55,15 +57,33 @@ export function LibraryHeart({
         'group/heart absolute z-30 grid size-11 touch-hold cursor-pointer place-items-center focus-visible:outline-none',
         row ? 'top-1 right-1' : 'top-0 right-0',
       )}
-      onPointerDown={(event) => longPress.onPointerDown(event, hold)}
-      onPointerMove={longPress.onPointerMove}
-      onPointerUp={longPress.onPointerEnd}
-      onPointerCancel={longPress.onPointerEnd}
+      onPointerDown={(event) => {
+        tapGuard.onPointerDown(event);
+        longPress.onPointerDown(event, hold);
+      }}
+      onPointerMove={(event) => {
+        tapGuard.onPointerMove(event);
+        longPress.onPointerMove(event);
+      }}
+      onPointerUp={(event) => {
+        tapGuard.onPointerUp(event);
+        longPress.onPointerEnd();
+      }}
+      onPointerCancel={(event) => {
+        tapGuard.onPointerCancel(event);
+        longPress.onPointerEnd();
+      }}
       onPointerLeave={longPress.onPointerEnd}
+      onTouchStart={tapGuard.onTouchStart}
+      onTouchMove={tapGuard.onTouchMove}
+      onTouchEnd={tapGuard.onTouchEnd}
+      onTouchCancel={tapGuard.onTouchCancel}
       onContextMenu={(event) => longPress.onContextMenu(event, hold)}
       onClick={(event) => {
         event.stopPropagation();
-        if (longPress.swallowsClick(event)) return;
+        const suppressedByScroll = tapGuard.shouldSuppressClick(event);
+        const swallowedByHold = longPress.swallowsClick(event);
+        if (suppressedByScroll || swallowedByHold) return;
         onToggle(!inLibrary);
         togglePop(event.currentTarget.firstElementChild, {
           reducedMotion: getReducedMotionPreference(),
