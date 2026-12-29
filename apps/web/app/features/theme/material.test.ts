@@ -80,7 +80,7 @@ describe('derived geometry and material for themes stored before them', () => {
   it('Given a custom theme started from a manga theme, Then it inherits that shape', () => {
     const variables = buildThemeMaterialVariables(storedBeforeGeometry('hanko-pop'), 'light');
     expect(variables['--radius-btn']).toBe('0.875rem');
-    expect(variables['--edge-width']).toBe('3px');
+    expect(variables['--edge-width']).toBe('2px');
     expect(variables['--elevation-3']).toBe('4px 4px 0 #121010');
   });
 

@@ -343,7 +343,7 @@ const ComboboxChips = React.forwardRef<HTMLDivElement, ComboboxChipsProps>(
         ref={ref}
         {...definedProps(props)}
         className={cn(
-          'relative flex min-h-10 w-full cursor-text flex-wrap items-center gap-1 rounded-control edge bg-surface py-1 pl-2 pr-9 text-base md:pointer-fine:text-sm pointer-coarse:min-h-11 ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 data-disabled:cursor-not-allowed data-disabled:opacity-50',
+          'relative flex min-h-10 w-full cursor-text flex-wrap items-center gap-1 rounded-control edge bg-surface py-1 pl-2 pr-9 text-base md:pointer-fine:text-sm pointer-coarse:min-h-11 focus-within:ring-2 focus-within:ring-ring data-disabled:cursor-not-allowed data-disabled:opacity-50',
           invalid && 'border-destructive',
           className,
         )}

@@ -92,7 +92,7 @@ test('Given an installed app, When the reader moves between routes and goes offl
   const canvas = () =>
     page.evaluate(() => document.documentElement.style.getPropertyValue('--background').trim());
   await expect.poll(() => themeColor(page)).toBe(await canvas());
-  expect(await themeColor(page)).not.toBe('#fff6e5');
+  expect(await themeColor(page)).not.toBe('#f7f4ed');
 
   // The tab bar's row stays above the home indicator.
   const nav = page.getByRole('navigation', { name: 'Primary' });

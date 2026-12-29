@@ -8,7 +8,7 @@ interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 /**
  * DESIGN.md §2.6: the card wears the theme's own edge (`--edge` at `--edge-width`) and its first
- * elevation step, so Hanko Pop draws a 3px ink frame with a hard offset, Sumi a 1.5px ink rule and
+ * elevation step, so Hanko Pop draws a 2px ink frame with a hard offset, Sumi a 1.5px ink rule and
  * the soft themes a quiet line with a soft shadow. A consumer's border colour or width still wins.
  */
 const Card = React.forwardRef<HTMLDivElement, CardProps>(

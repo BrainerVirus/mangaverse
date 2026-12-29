@@ -8461,7 +8461,7 @@ msgid "library.paginator.capped"
 msgstr "Tampilan ini dibatasi hingga {0} judul pertama."
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
 msgid "library.paginator.loading"
@@ -14638,7 +14638,7 @@ msgid "status.koma.notfound"
 msgstr "Halaman manga dengan satu panel hilang, bertanda 404"
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "Memuat halaman"
@@ -17324,7 +17324,7 @@ msgstr "Gekiga"
 #. js-lingui-explicit-id
 #: app/features/theme/theme-preset-copy.ts
 msgid "theme.preset.hankoPop.description"
-msgstr "Merah cap, tepi tinta tebal, dan bayangan offset keras."
+msgstr "Merah cap dan kuning bunga matahari, tepi tinta, dan bayangan offset keras."
 
 #. js-lingui-explicit-id
 #: app/features/theme/theme-preset-copy.ts

@@ -376,9 +376,9 @@ test.describe('desktop notice control', () => {
     });
     expect(desktop.radiusTopLeft).not.toBe('0px');
     // Above the notice reset breakpoint the banner wears the Alert's theme edge
-    // frame (3px in the default Hanko Pop theme), not the old 1px hairline.
-    expect(desktop.borderTopWidth).toBe('3px');
-    expect(desktop.borderBottomWidth).toBe('3px');
+    // frame (2px in the default Hanko Pop theme), not the old 1px hairline.
+    expect(desktop.borderTopWidth).toBe('2px');
+    expect(desktop.borderBottomWidth).toBe('2px');
     expect(
       await page
         .locator('[data-app-notices]')

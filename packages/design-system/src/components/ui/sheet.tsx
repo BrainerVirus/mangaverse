@@ -318,7 +318,7 @@ const readerGlassRadii = {
 
 /**
  * §7.6 — the reader sheet is stage tier, not app theme: a 1px stage hairline on every side in
- * every theme, never the theme's `edge` (3px ink, a coloured rim, ...). The phone bottom sheet
+ * every theme, never the theme's `edge` (2px ink, a coloured rim, ...). The phone bottom sheet
  * and the side sheet share it.
  */
 const readerEdge = 'border border-stage-foreground/10';

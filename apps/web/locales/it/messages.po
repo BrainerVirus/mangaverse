@@ -8461,7 +8461,7 @@ msgid "library.paginator.capped"
 msgstr "Questa visualizzazione è limitata ai primi {0} titoli."
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
 msgid "library.paginator.loading"
@@ -14638,7 +14638,7 @@ msgid "status.koma.notfound"
 msgstr "Una pagina di manga con una vignetta mancante, segnata 404"
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "Caricamento pagina"
@@ -17324,7 +17324,7 @@ msgstr "Gekiga"
 #. js-lingui-explicit-id
 #: app/features/theme/theme-preset-copy.ts
 msgid "theme.preset.hankoPop.description"
-msgstr "Rosso timbro, bordi d’inchiostro spessi e ombre nette sfalsate."
+msgstr "Rosso timbro e giallo girasole, bordi d’inchiostro e ombre nette sfalsate."
 
 #. js-lingui-explicit-id
 #: app/features/theme/theme-preset-copy.ts
