@@ -1056,3 +1056,116 @@ test("extended browse operations (browseTrending/Recent/TopRated/Finished/Genre)
   assert.equal(deniedTraversal.status, 403);
   assert.equal(upstreamCalls(harness.calls, "api.example.com").length, 2);
 });
+
+test("a static-index clientFilter search recipe compiles cleanly without {query} and stays fail-closed", async () => {
+  const staticSearchDoc = {
+    schemaVersion: 2,
+    id: "static-index-shop",
+    version: "1.0.0",
+    domains: ["api.static-shop.example"],
+    operations: {
+      search: {
+        response: "json",
+        request: {
+          method: "GET",
+          url: "https://api.static-shop.example/api/series",
+          headers: { accept: "application/json" },
+        },
+        clientFilter: {
+          fields: ["title", "altTitles"],
+          match: "tokens",
+          cacheTtlMs: 300_000,
+        },
+      },
+    },
+  };
+
+  const doc = compiled(staticSearchDoc);
+  const searchPlan = doc.operations.get("search");
+  assert.ok(searchPlan);
+  assert.equal(searchPlan.method, "GET");
+  assert.deepEqual(searchPlan.origins, ["https://api.static-shop.example"]);
+  assert.deepEqual(searchPlan.paths, ["/api/series"]);
+  assert.equal(searchPlan.query.size, 0);
+
+  // Exact static-index GET succeeds
+  assert.equal(
+    validatePlanIntent(
+      doc,
+      searchPlan,
+      intent("https://api.static-shop.example/api/series", { accept: "application/json" }),
+    ).ok,
+    true,
+  );
+
+  // Undeclared query param (?q=...) is denied fail-closed
+  const extraQuery = validatePlanIntent(
+    doc,
+    searchPlan,
+    intent("https://api.static-shop.example/api/series?q=solo"),
+  );
+  assert.equal(extraQuery.ok, false);
+  assert.equal(extraQuery.constraint, "query");
+
+  // Undeclared path is denied
+  const wrongPath = validatePlanIntent(
+    doc,
+    searchPlan,
+    intent("https://api.static-shop.example/api/other"),
+  );
+  assert.equal(wrongPath.ok, false);
+  assert.equal(wrongPath.constraint, "path");
+
+  // Undeclared header is denied
+  const extraHeader = validatePlanIntent(
+    doc,
+    searchPlan,
+    intent("https://api.static-shop.example/api/series", { "x-requested-with": "XMLHttpRequest" }),
+  );
+  assert.equal(extraHeader.ok, false);
+  assert.equal(extraHeader.constraint, "header");
+
+  // Non-GET method is denied
+  const postAttempt = validatePlanIntent(doc, searchPlan, {
+    url: "https://api.static-shop.example/api/series",
+    method: "POST",
+    body: "{}",
+  });
+  assert.equal(postAttempt.ok, false);
+  assert.equal(postAttempt.constraint, "method");
+
+  // End-to-end gateway /fetch allows static catalog fetch and denies forged query
+  const policy = await createPolicyArtifact([
+    {
+      providerId: "static-index-shop",
+      version: "1.0.0",
+      revision: 1,
+      enabled: true,
+      document: staticSearchDoc,
+    },
+  ]);
+  const harness = await createHarness({
+    policy,
+    handler: () => Response.json({ data: [{ slug: "solo", name: "Solo Leveling" }] }),
+  });
+  const okCatalog = await harness.gateway.handle(
+    targetRequest(
+      "https://api.static-shop.example/api/series",
+      harness.token,
+      {},
+      { providerId: "static-index-shop", version: "1.0.0", operation: "search" },
+    ),
+  );
+  assert.equal(okCatalog.status, 200);
+
+  const deniedQuery = await harness.gateway.handle(
+    targetRequest(
+      "https://api.static-shop.example/api/series?q=solo",
+      harness.token,
+      {},
+      { providerId: "static-index-shop", version: "1.0.0", operation: "search" },
+    ),
+  );
+  assert.equal(deniedQuery.status, 403);
+  assert.equal(upstreamCalls(harness.calls, "api.static-shop.example").length, 1);
+});

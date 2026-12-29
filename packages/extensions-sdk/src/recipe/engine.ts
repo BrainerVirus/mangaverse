@@ -24,11 +24,21 @@ import { parseHtml } from '../parse-html.js';
 import type { ProviderRequestClient } from '../request-client.js';
 import {
   isRecipeSearchShapedOperation,
+  RECIPE_CLIENT_FILTER_DEFAULT_CACHE_TTL_MS,
+  RECIPE_CLIENT_FILTER_DEFAULT_LIMIT,
   RECIPE_DEFAULT_TIMEOUT_MS,
   RECIPE_LIMITS,
   type RecipeChapterFeedReason,
   type RecipeOperationName,
 } from './constants.js';
+import {
+  buildCatalogCacheKey,
+  defaultRecipeCatalogCache,
+  filterAndPaginateCatalog,
+  indexCatalogEntry,
+  type IndexedCatalogEntry,
+  type RecipeCatalogCache,
+} from './client-filter.js';
 import { isDeclaredRecipeHost } from './domain.js';
 import { RECIPE_ERROR_CODES, recipeError } from './errors.js';
 import { parseBoundedJson, utf8ByteLength } from './json.js';
@@ -78,12 +88,15 @@ export interface RecipeEngineDeps {
   readonly contentSelection?: ContentSelection | undefined;
   /** The installation tuple a v2 continuation token is bound to. */
   readonly continuationBinding?: RecipeContinuationBinding;
+  /** Optional isolated in-memory catalog cache for v2 `clientFilter` search operations. */
+  readonly catalogCache?: RecipeCatalogCache;
 }
 
 export interface RecipeSearchParams extends Readonly<Record<string, unknown>> {
   readonly query?: string;
   readonly page?: number;
   readonly limit?: number;
+  readonly offset?: number;
 }
 
 export interface RecipeDetailParams extends Readonly<Record<string, unknown>> {
@@ -819,6 +832,52 @@ function positiveNumber(value: unknown, max: number): number | undefined {
   return number > 0 && number <= max ? number : undefined;
 }
 
+function collectAltTitles(value: unknown, out: string[]): void {
+  if (Array.isArray(value)) {
+    for (const entry of value) collectAltTitles(entry, out);
+    return;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed.length > 0) out.push(trimmed);
+    return;
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    out.push(String(value));
+    return;
+  }
+  if (isRecord(value)) {
+    for (const candidate of Object.values(value)) {
+      collectAltTitles(candidate, out);
+    }
+  }
+}
+
+function altTitlesFrom(mapper: ItemMapper): AppResult<readonly string[]> {
+  const values = mapper.values('altTitles');
+  if (!values.ok) return values;
+  const raw: string[] = [];
+  for (const value of values.value) collectAltTitles(value, raw);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const title of raw) {
+    if (title.length > RECIPE_LIMITS.stringLength) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.stringLimit,
+          `Alternate title exceeds ${RECIPE_LIMITS.stringLength} characters.`,
+          { field: 'altTitles', size: title.length },
+        ),
+      );
+    }
+    if (seen.has(title)) continue;
+    seen.add(title);
+    out.push(title);
+    if (out.length >= RECIPE_LIMITS.catalogAltTitles) break;
+  }
+  return ok(out);
+}
+
 function normalizeSearchItem(
   mapper: ItemMapper,
   index: number,
@@ -829,6 +888,8 @@ function normalizeSearchItem(
   if (!mangaId.ok) return mangaId;
   const title = requiredText(mapper, 'title', index);
   if (!title.ok) return title;
+  const description = optionalText(mapper, 'description', index);
+  if (!description.ok) return description;
   const coverUrl = optionalUrl(mapper, 'coverUrl', index, domains);
   if (!coverUrl.ok) return coverUrl;
   const score = mapper.scalar('communityScore');
@@ -840,6 +901,7 @@ function normalizeSearchItem(
   return ok({
     providerMangaId: toProviderMangaId(mangaId.value),
     title: title.value,
+    ...(description.value !== undefined ? { description: description.value } : {}),
     ...(coverUrl.value !== undefined ? { coverUrl: coverUrl.value } : {}),
     ...(communityScore !== undefined ? { communityScore: (communityScore / scoreScale) * 10 } : {}),
     ...(chapterCount !== undefined && Number.isInteger(chapterCount) ? { chapterCount } : {}),
@@ -1971,6 +2033,272 @@ async function runOperation(
   );
 }
 
+interface PreparedClientFilterParams {
+  readonly query: string;
+  readonly offset: number;
+  readonly limit: number;
+  readonly upstream: Readonly<Record<string, unknown>>;
+}
+
+const CLIENT_FILTER_MAX_OFFSET = RECIPE_LIMITS.page * RECIPE_LIMITS.pageLimit;
+
+function prepareClientFilterParams(
+  requestPlan: RecipeRequestV2,
+  input: Readonly<Record<string, unknown>>,
+): AppResult<PreparedClientFilterParams> {
+  const upstreamInput: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(input)) {
+    if (name === 'query' || name === 'page' || name === 'limit' || name === 'offset') continue;
+    upstreamInput[name] = value;
+  }
+  const upstream = normalizeParamValues(requestPlan.params, upstreamInput);
+  if (!upstream.ok) return upstream;
+
+  const rawQuery = input['query'];
+  let query = '';
+  if (rawQuery !== undefined && rawQuery !== null) {
+    if (typeof rawQuery !== 'string') {
+      return err(
+        recipeError(RECIPE_ERROR_CODES.paramsInvalid, 'Param "query" must be a string.', {
+          param: 'query',
+        }),
+      );
+    }
+    if (rawQuery.length > RECIPE_LIMITS.clientFilterQueryLength) {
+      return err(
+        recipeError(RECIPE_ERROR_CODES.paramsInvalid, 'Param "query" is too long.', {
+          param: 'query',
+          maxLength: RECIPE_LIMITS.clientFilterQueryLength,
+        }),
+      );
+    }
+    query = rawQuery;
+  }
+
+  let limit = RECIPE_CLIENT_FILTER_DEFAULT_LIMIT;
+  if (input['limit'] !== undefined && input['limit'] !== null) {
+    const parsedLimit = readInteger(input['limit']);
+    if (parsedLimit === undefined || parsedLimit < 1 || parsedLimit > RECIPE_LIMITS.pageLimit) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.paramsInvalid,
+          `Param "limit" must be an integer between 1 and ${RECIPE_LIMITS.pageLimit}.`,
+          { param: 'limit', min: 1, max: RECIPE_LIMITS.pageLimit },
+        ),
+      );
+    }
+    limit = parsedLimit;
+  }
+
+  let page: number | undefined;
+  if (input['page'] !== undefined && input['page'] !== null) {
+    const parsedPage = readInteger(input['page']);
+    if (parsedPage === undefined || parsedPage < 1 || parsedPage > RECIPE_LIMITS.page) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.paramsInvalid,
+          `Param "page" must be an integer between 1 and ${RECIPE_LIMITS.page}.`,
+          { param: 'page', min: 1, max: RECIPE_LIMITS.page },
+        ),
+      );
+    }
+    page = parsedPage;
+  }
+
+  let explicitOffset: number | undefined;
+  if (input['offset'] !== undefined && input['offset'] !== null) {
+    const parsedOffset = readInteger(input['offset']);
+    if (parsedOffset === undefined || parsedOffset < 0 || parsedOffset > CLIENT_FILTER_MAX_OFFSET) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.paramsInvalid,
+          `Param "offset" must be an integer between 0 and ${CLIENT_FILTER_MAX_OFFSET}.`,
+          { param: 'offset', min: 0, max: CLIENT_FILTER_MAX_OFFSET },
+        ),
+      );
+    }
+    explicitOffset = parsedOffset;
+  }
+
+  const offset =
+    page === undefined && explicitOffset !== undefined
+      ? explicitOffset
+      : Math.max(0, ((page ?? 1) - 1) * limit);
+
+  return ok({ query, offset, limit, upstream: upstream.value });
+}
+
+function parseJsonCatalogEntries(
+  recipe: RecipeV2,
+  op: JsonOperationV2,
+  requestUrl: string,
+  bodyText: string,
+  now: () => number,
+  deadline: number,
+): AppResult<readonly IndexedCatalogEntry[]> {
+  const parsed = parseBoundedJson(bodyText, RECIPE_LIMITS.responseBytes);
+  if (!parsed.ok) {
+    return err(
+      recipeError(RECIPE_ERROR_CODES.parseInvalid, 'Response is not valid JSON.', {
+        offset: parsed.offset,
+      }),
+    );
+  }
+  if (now() > deadline) return timeLimited();
+  const root = parsed.value;
+  const contextValues = resolveContextValues(op, root);
+  if (!contextValues.ok) return contextValues;
+  const selection = selectJsonItems(op, root, RECIPE_LIMITS.catalogItems);
+  if (!selection.ok) return selection;
+  const items = selection.value;
+  const context: JsonMapperContext = {
+    domains: recipe.domains,
+    baseUrl: op.baseUrl ?? requestUrl,
+    contextValues: contextValues.value,
+  };
+  const scale = scoreScaleOf(op);
+  const indexed: IndexedCatalogEntry[] = [];
+  for (let index = 0; index < items.length; index += 1) {
+    if (now() > deadline) return timeLimited();
+    const mapper = createJsonMapper(op, items[index], context);
+    const normalized = normalizeSearchItem(mapper, index, recipe.domains, scale);
+    if (!normalized.ok) return normalized;
+    const alts = altTitlesFrom(mapper);
+    if (!alts.ok) return alts;
+    indexed.push(indexCatalogEntry(normalized.value, index, alts.value));
+  }
+  return ok(indexed);
+}
+
+function parseHtmlCatalogEntries(
+  recipe: RecipeV2,
+  op: HtmlOperationV2,
+  requestUrl: string,
+  bodyText: string,
+  now: () => number,
+  deadline: number,
+): AppResult<readonly IndexedCatalogEntry[]> {
+  const parsed = parseHtml(bodyText);
+  if (!parsed.ok) {
+    return err(recipeError(RECIPE_ERROR_CODES.parseInvalid, 'Response is not parseable HTML.'));
+  }
+  if (now() > deadline) return timeLimited();
+  const selection = selectHtmlItems(op, parsed.value, true, RECIPE_LIMITS.catalogItems);
+  if (!selection.ok) return selection;
+  const items = selection.value;
+  const baseUrl = op.baseUrl ?? requestUrl;
+  const scale = scoreScaleOf(op);
+  const indexed: IndexedCatalogEntry[] = [];
+  for (let index = 0; index < items.length; index += 1) {
+    if (now() > deadline) return timeLimited();
+    const element = items[index];
+    if (element === undefined) continue;
+    const mapper = createHtmlMapper(op, element, baseUrl, true);
+    const normalized = normalizeSearchItem(mapper, index, recipe.domains, scale);
+    if (!normalized.ok) return normalized;
+    const alts = altTitlesFrom(mapper);
+    if (!alts.ok) return alts;
+    indexed.push(indexCatalogEntry(normalized.value, index, alts.value));
+  }
+  return ok(indexed);
+}
+
+/**
+ * Runs a v2 `search` operation declaring `clientFilter`: fetches the static
+ * catalog index once (cached in-memory per `(providerId, operation, url)` for
+ * the declared bounded TTL), then filters, ranks and paginates locally.
+ */
+async function runV2ClientFilteredSearch(
+  recipe: RecipeV2,
+  op: RecipeOperationV2,
+  params: Readonly<Record<string, unknown>>,
+  deps: RecipeEngineDeps,
+): Promise<AppResult<ProviderSearchResult>> {
+  const filter = op.clientFilter;
+  const requestPlan = op.request;
+  if (filter === undefined || requestPlan === undefined) {
+    return err(
+      recipeError(RECIPE_ERROR_CODES.requestInvalid, 'The operation declares no request step.'),
+    );
+  }
+  const now = deps.now ?? Date.now;
+  const budget = createCpuBudget(now);
+  const prepared = prepareClientFilterParams(requestPlan, params);
+  if (!prepared.ok) return prepared;
+
+  const language = resolveRecipeLanguagePlan(recipe, op, deps.contentSelection);
+  if (!language.ok) return language;
+  const built = buildRequestUrl(requestPlan, prepared.value.upstream, recipe.domains);
+  if (!built.ok) return built;
+  const requestUrl = applyLanguagePlan(built.value, language.value);
+  if (!requestUrl.ok) return requestUrl;
+  if (now() > budget.deadline) return timeLimited();
+
+  const ttlMs = filter.cacheTtlMs ?? RECIPE_CLIENT_FILTER_DEFAULT_CACHE_TTL_MS;
+  const cache = deps.catalogCache ?? defaultRecipeCatalogCache;
+  const fingerprint = deps.continuationBinding?.recipeDigest ?? canonicalDocumentText(op);
+  const cacheKey = buildCatalogCacheKey(recipe.id, 'search', requestUrl.value, fingerprint);
+
+  let entries = ttlMs > 0 ? cache.get(cacheKey, now()) : undefined;
+  if (entries === undefined) {
+    const request: ProviderRequest = {
+      url: requestUrl.value,
+      method: requestPlan.method,
+      operation: 'search',
+      timeoutMs: requestPlan.timeoutMs ?? RECIPE_DEFAULT_TIMEOUT_MS,
+      ...(requestPlan.headers !== undefined ? { headers: requestPlan.headers } : {}),
+    };
+    const response = await requestExcludingBudget(deps, request, budget);
+    if (!response.ok) return transportFailure(response.error);
+    if (now() > budget.deadline) return timeLimited();
+    if (utf8ByteLength(response.value.bodyText) > RECIPE_LIMITS.responseBytes) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.responseLimit,
+          `Response body exceeds ${RECIPE_LIMITS.responseBytes} bytes.`,
+          { limit: RECIPE_LIMITS.responseBytes },
+        ),
+      );
+    }
+
+    const parsedCatalog =
+      op.response === 'json'
+        ? parseJsonCatalogEntries(
+            recipe,
+            op,
+            requestUrl.value,
+            response.value.bodyText,
+            now,
+            budget.deadline,
+          )
+        : parseHtmlCatalogEntries(
+            recipe,
+            op,
+            requestUrl.value,
+            response.value.bodyText,
+            now,
+            budget.deadline,
+          );
+    if (!parsedCatalog.ok) return parsedCatalog;
+    entries = parsedCatalog.value;
+    if (ttlMs > 0) {
+      const storedAt = now();
+      cache.set(cacheKey, recipe.id, entries, storedAt + ttlMs, storedAt);
+    }
+  }
+
+  if (now() > budget.deadline) return timeLimited();
+  const filtered = filterAndPaginateCatalog(entries, {
+    query: prepared.value.query,
+    offset: prepared.value.offset,
+    limit: prepared.value.limit,
+    fields: filter.fields,
+    match: filter.match ?? 'tokens',
+  });
+  if (now() > budget.deadline) return timeLimited();
+  return ok(filtered);
+}
+
 /**
  * Runs one v2 operation that is not a chapter feed. It resolves the language
  * grant first, so an unsupported selection fails before the request, then uses
@@ -1991,6 +2319,9 @@ async function runV2SingleOperation(
         { operation },
       ),
     );
+  }
+  if (operation === 'search' && op.clientFilter !== undefined) {
+    return runV2ClientFilteredSearch(recipe, op, params, deps);
   }
   if (op.steps !== undefined) {
     return runV2SteppedSingleOperation(recipe, operation, op, params, deps);

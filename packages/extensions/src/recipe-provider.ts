@@ -330,6 +330,8 @@ export function createRecipeProvider(
 
   const discoverSections = recipeDiscoverSections(recipe);
   const discoverGenres = recipeDiscoverGenres(recipe);
+  const hasClientFilteredSearch =
+    recipe.schemaVersion === 2 && recipe.operations.search?.clientFilter !== undefined;
 
   const provider: ProviderContract = {
     manifest: options.manifest,
@@ -340,10 +342,12 @@ export function createRecipeProvider(
           search: async (ctx: ProviderContext, input): Promise<ProviderSearchResult> =>
             invoke('search', ctx, {
               query: input.query,
-              ...(input.page !== undefined && declares('search', 'page')
+              ...(input.page !== undefined &&
+              (declares('search', 'page') || hasClientFilteredSearch)
                 ? { page: input.page }
                 : {}),
-              ...(input.limit !== undefined && declares('search', 'limit')
+              ...(input.limit !== undefined &&
+              (declares('search', 'limit') || hasClientFilteredSearch)
                 ? { limit: input.limit }
                 : {}),
             }),

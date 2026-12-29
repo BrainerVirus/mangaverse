@@ -550,3 +550,69 @@ test("--gateway forwards method, body and contentType for a Madara POST chapters
     url: "https://mangasushi.org/manga/solo-leveling/ajax/chapters/",
   });
 });
+
+test("a clientFilter static-index search recipe filters results and fetches the catalog once", async () => {
+  const dir = await mkdtemp(path.join(folder, "client-filter-"));
+  const staticRecipe = {
+    schemaVersion: 2,
+    id: "olympus-demo",
+    name: "Olympus Demo",
+    version: "1.0.0",
+    source: "https://olympus.example",
+    domains: ["api.olympus.example"],
+    languages: ["es"],
+    contentFlags: { nsfw: false, suggestive: false, violence: false },
+    capabilities: ["search"],
+    operations: {
+      search: {
+        response: "json",
+        request: {
+          method: "GET",
+          url: "https://api.olympus.example/api/series",
+        },
+        clientFilter: {
+          fields: ["title", "altTitles"],
+          match: "tokens",
+          cacheTtlMs: 300_000,
+        },
+        items: "json.data[]",
+        map: {
+          mangaId: "slug",
+          title: "name",
+          altTitles: "alts[]",
+        },
+      },
+    },
+  };
+  const recipePath = path.join(dir, "olympus.recipe.json");
+  await writeFile(recipePath, JSON.stringify(staticRecipe));
+
+  const body = Buffer.from(
+    JSON.stringify({
+      data: [
+        { slug: "accion-total", name: "Acción Total", alts: ["Total Action"] },
+        { slug: "solo-leveling", name: "Solo Leveling", alts: ["Na Honjaman Level Up"] },
+        { slug: "tower-of-god", name: "Tower of God", alts: ["Sinui Tap"] },
+      ],
+    }),
+  );
+  const { code, output, hops } = await command([recipePath, "--query", "accion", "--json"], {
+    hop: () => ({
+      kind: "response",
+      status: 200,
+      headers: { "content-type": "application/json" },
+      body,
+      finalUrl: "",
+    }),
+  });
+  assert.equal(code, 0, output);
+  assert.equal(hops.length, 1);
+  assert.equal(String(hops[0].url), "https://api.olympus.example/api/series");
+  const report = JSON.parse(output);
+  assert.equal(report.outcome, "pass");
+  assert.equal(report.operations[0].count, 1);
+  assert.deepEqual(report.operations[0].results, [
+    { providerMangaId: "accion-total", title: "Acción Total" },
+  ]);
+  assert.deepEqual(report.operations[0].problems, []);
+});

@@ -921,3 +921,38 @@ test("draftDocument supports extended browse operations and preserves browseGenr
     page: { type: "integer" },
   });
 });
+
+test("draftDocument drafts a static-index clientFilter search recipe cleanly without {query}", () => {
+  const staticIndex = structuredClone(RECIPE);
+  staticIndex.operations.search = {
+    response: "json",
+    request: {
+      method: "GET",
+      url: "https://kumo.example/api/series",
+      headers: { accept: "application/json" },
+      params: {},
+    },
+    clientFilter: {
+      fields: ["title", "altTitles"],
+      match: "tokens",
+      cacheTtlMs: 300_000,
+    },
+    items: "json.data[]",
+    map: { mangaId: "slug", title: "name", altTitles: "alts[]" },
+  };
+  const drafted = draftDocument(staticIndex, {
+    imageHosts: ["*.kumo-cdn.example"],
+    imagePaths: ["/{*path}"],
+    redirects: [],
+    referer: false,
+  });
+  assert.deepEqual(drafted.operations.search, {
+    response: "json",
+    contentTypes: ["application/json"],
+    request: {
+      method: "GET",
+      url: "https://kumo.example/api/series",
+      headers: { accept: "application/json" },
+    },
+  });
+});

@@ -6,6 +6,12 @@ export {
   RECIPE_BODY_KINDS,
   RECIPE_BROWSE_OPERATIONS,
   RECIPE_CHAPTER_FEED_REASONS,
+  RECIPE_CLIENT_FILTER_DEFAULT_CACHE_TTL_MS,
+  RECIPE_CLIENT_FILTER_DEFAULT_LIMIT,
+  RECIPE_CLIENT_FILTER_FIELDS,
+  RECIPE_CLIENT_FILTER_MATCH_MODES,
+  RECIPE_CLIENT_FILTER_MAX_CACHE_TTL_MS,
+  RECIPE_CLIENT_FILTER_MIN_CACHE_TTL_MS,
   RECIPE_CONTEXT_HEADERS,
   RECIPE_DEFAULT_TIMEOUT_MS,
   RECIPE_ENGINE_VERSION,
@@ -32,6 +38,8 @@ export type {
   RecipeBodyKind,
   RecipeBrowseOperationName,
   RecipeChapterFeedReason,
+  RecipeClientFilterField,
+  RecipeClientFilterMatchMode,
   RecipeContextHeader,
   RecipeLanguageMode,
   RecipeOperationName,
@@ -57,6 +65,7 @@ export {
 } from './schema.js';
 export type {
   Recipe,
+  RecipeClientFilter,
   RecipeFirstWhere,
   RecipeGenreSectionItem,
   RecipeHtmlMapEntry,
@@ -80,6 +89,16 @@ export type {
   RecipeV1,
   RecipeV2,
 } from './schema.js';
+export {
+  clearRecipeCatalogCache,
+  createRecipeCatalogCache,
+  normalizeFilterText,
+} from './client-filter.js';
+export type {
+  IndexedCatalogEntry,
+  RecipeCatalogCache,
+  RecipeCatalogCacheOptions,
+} from './client-filter.js';
 export { runRecipeOperation, runRecipeOperationPage } from './engine.js';
 export { recipeWireCode, resolveRecipeLanguagePlan } from './language-plan.js';
 export type { ResolvedRecipeLanguagePlan } from './language-plan.js';

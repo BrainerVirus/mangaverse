@@ -187,6 +187,23 @@ export const RECIPE_BODY_CONTENT_TYPES: Readonly<Record<RecipeBodyKind, RecipeRe
     graphql: 'application/json',
   };
 
+/** Fields a v2 `search` operation's `clientFilter` may match against. */
+export const RECIPE_CLIENT_FILTER_FIELDS = ['title', 'altTitles', 'description'] as const;
+export type RecipeClientFilterField = (typeof RECIPE_CLIENT_FILTER_FIELDS)[number];
+
+/** Match strategies a v2 `search` operation's `clientFilter` supports. */
+export const RECIPE_CLIENT_FILTER_MATCH_MODES = ['tokens', 'contains'] as const;
+export type RecipeClientFilterMatchMode = (typeof RECIPE_CLIENT_FILTER_MATCH_MODES)[number];
+
+/** Default TTL (ms) for an in-memory client-filtered static catalog index. */
+export const RECIPE_CLIENT_FILTER_DEFAULT_CACHE_TTL_MS = 5 * 60_000;
+/** Minimum TTL (ms) a recipe may declare for a client-filtered catalog cache (0 disables caching). */
+export const RECIPE_CLIENT_FILTER_MIN_CACHE_TTL_MS = 0;
+/** Maximum TTL (ms) a recipe may declare for a client-filtered catalog cache. */
+export const RECIPE_CLIENT_FILTER_MAX_CACHE_TTL_MS = 15 * 60_000;
+/** Default page size for local pagination over client-filtered search results. */
+export const RECIPE_CLIENT_FILTER_DEFAULT_LIMIT = 20;
+
 /**
  * Hard bounds. Parsing and selection are pure and synchronous; the host runs
  * the engine off the UI thread (a worker or the Electron data process), and
@@ -199,6 +216,18 @@ export const RECIPE_LIMITS = {
   responseBytes: 4 * 1024 * 1024,
   /** Items a browse/search operation may return. More means the recipe selected wrong. */
   items: 250,
+  /** Items a static catalog index (`clientFilter` search) may parse before local filtering. */
+  catalogItems: 5_000,
+  /** Alternate titles a single catalog item may index for `clientFilter` matching. */
+  catalogAltTitles: 32,
+  /** Most parsed static catalog indexes kept in memory at once. */
+  catalogCacheEntries: 8,
+  /** Maximum total indexed catalog items held across the in-memory catalog cache. */
+  catalogCacheTotalItems: 20_000,
+  /** Longest search query accepted by `clientFilter`. */
+  clientFilterQueryLength: 200,
+  /** Most whitespace tokens a `clientFilter` token query evaluates. */
+  clientFilterMaxTokens: 16,
   /** Chapters one response may return (single-page HTML chapter lists can exceed 250). */
   chaptersItems: 2_000,
   /** Page images one chapter response may return (long webtoons can exceed 250 slices). */
@@ -293,12 +322,18 @@ export const RECIPE_DEFAULT_TIMEOUT_MS = 15_000;
 export const RECIPE_MAX_TIMEOUT_MS = 30_000;
 
 /** Search-list fields added after v1 was frozen; only a v2 document may map them. */
-export const RECIPE_V2_MAP_FIELDS: readonly string[] = ['communityScore', 'chapterCount'];
+export const RECIPE_V2_MAP_FIELDS: readonly string[] = [
+  'communityScore',
+  'chapterCount',
+  'altTitles',
+  'description',
+];
 
 /** The scales a source may score titles on; the app always shows 0 to 10. */
 export const RECIPE_SCORE_SCALES = [5, 10, 100] as const;
 
-const SEARCH_OPTIONAL_FIELDS = ['coverUrl', ...RECIPE_V2_MAP_FIELDS] as const;
+const BROWSE_OPTIONAL_FIELDS = ['coverUrl', 'communityScore', 'chapterCount'] as const;
+const SEARCH_OPTIONAL_FIELDS = [...BROWSE_OPTIONAL_FIELDS, 'altTitles', 'description'] as const;
 
 /** Map keys each operation understands; the first n entries are required. */
 export const RECIPE_MAP_FIELDS: Readonly<
@@ -308,13 +343,13 @@ export const RECIPE_MAP_FIELDS: Readonly<
   >
 > = {
   search: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
-  browseLatest: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
-  browsePopular: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
-  browseTrending: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
-  browseRecent: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
-  browseTopRated: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
-  browseFinished: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
-  browseGenre: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
+  browseLatest: { required: ['mangaId', 'title'], optional: BROWSE_OPTIONAL_FIELDS },
+  browsePopular: { required: ['mangaId', 'title'], optional: BROWSE_OPTIONAL_FIELDS },
+  browseTrending: { required: ['mangaId', 'title'], optional: BROWSE_OPTIONAL_FIELDS },
+  browseRecent: { required: ['mangaId', 'title'], optional: BROWSE_OPTIONAL_FIELDS },
+  browseTopRated: { required: ['mangaId', 'title'], optional: BROWSE_OPTIONAL_FIELDS },
+  browseFinished: { required: ['mangaId', 'title'], optional: BROWSE_OPTIONAL_FIELDS },
+  browseGenre: { required: ['mangaId', 'title'], optional: BROWSE_OPTIONAL_FIELDS },
   detail: {
     required: ['mangaId', 'title'],
     optional: ['description', 'coverUrl', 'contentRating', 'tags'],
