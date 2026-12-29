@@ -43,10 +43,7 @@ const NO_CHAPTERS_DESCRIPTION = msg({
 const READER_COPY = {
   chromeControls: msg({ id: 'reader.chrome.controls', message: 'Reader controls' }),
   chromeSettings: msg({ id: 'reader.chrome.settings', message: 'Settings' }),
-  chromeChapters: msg({
-    id: 'reader.chrome.chaptersAndLanguage',
-    message: 'Chapters and language',
-  }),
+  chromeChapters: msg({ id: 'reader.chrome.chapters', message: 'Chapters' }),
   chromePages: msg({ id: 'reader.chrome.pages', message: 'Pages' }),
   hintPrevious: msg({ id: 'reader.tapHint.previous', message: 'Previous' }),
   hintNext: msg({ id: 'reader.tapHint.next', message: 'Next' }),

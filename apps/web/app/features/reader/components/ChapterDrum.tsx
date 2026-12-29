@@ -1,0 +1,176 @@
+import { useLingui } from '@lingui/react/macro';
+import { useCallback, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { cn } from '@app/design-system';
+import { createDrum, getReducedMotionPreference, type Drum } from '@app/design-system/motion';
+import { direction } from '@/i18n/locale.js';
+
+export interface DrumLanguage {
+  readonly tag: string;
+  readonly name: string;
+}
+
+type DrumKey = Pick<KeyboardEvent, 'key' | 'preventDefault' | 'stopPropagation'>;
+
+/** Scrolls the tab row, and nothing around it, until the chosen language is whole. */
+function bringIntoView(tab: HTMLElement | null) {
+  const row = tab?.parentElement;
+  if (!tab || !row) return;
+  const box = row.getBoundingClientRect();
+  const chosen = tab.getBoundingClientRect();
+  const past =
+    chosen.left < box.left ? chosen.left - box.left : Math.max(0, chosen.right - box.right);
+  if (past !== 0) row.scrollBy({ left: past });
+}
+
+/** The face a key turns to; `undefined` leaves the key to whoever has the focus. */
+function keyTarget(
+  key: string,
+  { index, count, rtl, onTabs }: { index: number; count: number; rtl: boolean; onTabs: boolean },
+): number | undefined {
+  const step = rtl ? -1 : 1;
+  const clamp = (next: number) => Math.max(0, Math.min(count - 1, next));
+  if (key === 'ArrowRight') return clamp(index + step);
+  if (key === 'ArrowLeft') return clamp(index - step);
+  // On the wheel, Home and End mean the first and last chapter.
+  if (onTabs && key === 'Home') return 0;
+  if (onTabs && key === 'End') return count - 1;
+  return undefined;
+}
+
+/**
+ * The chapter wheels of a title's languages as the sides of one solid (DESIGN.md §7.6): language
+ * tabs above it, and a sideways swipe or Left and Right turn it. With one language it is only the
+ * wheel.
+ */
+export function ChapterDrum({
+  languages,
+  index,
+  onSelect,
+  renderFace,
+}: {
+  readonly languages: readonly DrumLanguage[];
+  readonly index: number;
+  readonly onSelect: (index: number) => void;
+  readonly renderFace: (tag: string, front: boolean) => ReactNode;
+}) {
+  const { t, i18n } = useLingui();
+  const id = useId();
+  const rtl = direction(i18n.locale) === 'rtl';
+  const count = languages.length;
+  const turns = count > 1;
+  const drum = useRef<Drum | null>(null);
+  const latest = useRef({ count, rtl, onSelect, onFaceKey: (_event: DrumKey) => {} });
+
+
+  const attach = useCallback((node: HTMLDivElement | null) => {
+    if (node === null) return undefined;
+    const created = createDrum(node, {
+      reducedMotion: getReducedMotionPreference,
+      rtl: () => latest.current.rtl,
+      count: () => latest.current.count,
+      onTurn: (next) => latest.current.onSelect(next),
+    });
+    drum.current = created;
+    // Left and Right from a wheel reach the drum, which is no control of its own.
+    const onKeyDown = (event: KeyboardEvent) => latest.current.onFaceKey(event);
+    node.addEventListener('keydown', onKeyDown);
+    return () => {
+      node.removeEventListener('keydown', onKeyDown);
+      drum.current = null;
+      created.kill();
+    };
+  }, []);
+
+  const tabId = (at: number) => `${id}-tab-${at}`;
+  const faceId = (at: number) => `${id}-face-${at}`;
+
+  const handleKey = (event: DrumKey, onTabs: boolean) => {
+    const next = keyTarget(event.key, { index, count, rtl, onTabs });
+    if (next === undefined || !turns) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (next === index) return;
+    // Focus follows onto the new face, which has to be the front one first.
+    flushSync(() => onSelect(next));
+    const face = document.getElementById(faceId(next));
+    const target = onTabs
+      ? document.getElementById(tabId(next))
+      : (face?.querySelector<HTMLElement>('[role="listbox"], button') ?? face);
+    target?.focus({ preventScroll: true });
+  };
+
+  // After every render: the listeners outlive renders and read what the last one said, and the
+  // drum (a new one for a new set of languages) is told which face is in front.
+  useLayoutEffect(() => {
+    latest.current = { count, rtl, onSelect, onFaceKey: (event) => handleKey(event, false) };
+    drum.current?.show(index);
+  });
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      {turns ? (
+        <div
+          role="tablist"
+          aria-label={t({ id: 'chapters.language.title', message: 'Chapter language' })}
+          tabIndex={-1}
+          className="-m-0.5 flex min-w-0 gap-1.5 overflow-x-auto overscroll-x-contain p-0.5 scrollbar-none"
+          onKeyDown={(event) => handleKey(event, true)}
+        >
+          {languages.map((language, at) => {
+            const selected = at === index;
+            return (
+              <button
+                key={language.tag}
+                ref={selected ? bringIntoView : undefined}
+                type="button"
+                role="tab"
+                id={tabId(at)}
+                aria-selected={selected}
+                aria-controls={selected ? faceId(at) : undefined}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => onSelect(at)}
+                className={cn(
+                  'inline-flex min-h-11 min-w-11 shrink-0 grow items-center justify-center rounded-control px-3 type-label whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-inset',
+                  selected
+                    ? 'bg-stage-selected text-stage-selected-foreground focus-visible:ring-stage-selected-foreground'
+                    : 'bg-stage-tile text-stage-foreground hover:bg-stage-foreground/10 focus-visible:ring-stage-foreground',
+                )}
+              >
+                {language.name}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      {/* A new set of languages is a new drum: it opens on its face without turning. */}
+      <div
+        key={languages.map((language) => language.tag).join()}
+        ref={attach}
+        data-chapter-drum=""
+        className="-m-0.5 grid touch-pan-y overflow-clip"
+      >
+        {languages.map((language, at) =>
+          Math.abs(at - index) > 1 ? null : (
+            <div
+              key={language.tag}
+              id={faceId(at)}
+              role={turns ? 'tabpanel' : undefined}
+              aria-labelledby={turns ? tabId(at) : undefined}
+              tabIndex={turns ? -1 : undefined}
+              inert={at !== index}
+              data-drum-face={at}
+              data-language={language.tag}
+              className={cn(
+                'col-start-1 row-start-1 min-w-0 rounded-control p-0.5 outline-none backface-hidden focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-inset',
+                at !== index && 'invisible',
+              )}
+            >
+              {renderFace(language.tag, at === index)}
+            </div>
+          ),
+        )}
+      </div>
+    </div>
+  );
+}

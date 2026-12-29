@@ -10,7 +10,7 @@ import {
   type Ref,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { ChevronsLeft, ChevronsRight, Languages, X } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, List, X } from 'lucide-react';
 import { GearIcon, cn, useStateReducer } from '@app/design-system';
 import type { KeyboardShortcut } from '@app/shared';
 import type { ReaderChromeLabels } from './reader-chrome.js';
@@ -184,7 +184,7 @@ export const ReaderPhoneDeck = memo(function ReaderPhoneDeck({
               onClick={onOpenChapters}
               ref={chaptersButtonRef}
             >
-              <Languages className="size-5" />
+              <List className="size-5" />
             </StageIconButton>
           ) : null}
           <StageIconButton

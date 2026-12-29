@@ -1307,6 +1307,26 @@ msgid "chapters.emptyUnread"
 msgstr "没有未读章节。"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.empty"
+msgstr "此店铺没有{name}章节。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.failed"
+msgstr "无法加载{name}章节。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.loading"
+msgstr "正在加载{name}章节…"
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.offline"
+msgstr "您处于离线状态。联网后即可加载{name}章节。"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.filter.all"
 msgstr "全部"
@@ -1328,7 +1348,6 @@ msgstr "筛选章节"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.all"
 msgstr "所有语言"
 
@@ -1340,13 +1359,11 @@ msgstr "全部"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.count"
 msgstr "{count, plural, one {#章} other {#章}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.description"
 msgstr "仅适用于此作品，您的全局设置不会改变。"
 
@@ -1356,13 +1373,7 @@ msgid "chapters.language.empty"
 msgstr "此店铺没有该语言的章节。请在上方选择其他语言。"
 
 #. js-lingui-explicit-id
-#: app/features/reader/components/ReaderChapterPicker.tsx
-msgid "chapters.language.fromSource"
-msgstr "从店铺加载"
-
-#. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.offline"
 msgstr "您处于离线状态，仅显示已保存的语言。"
 
@@ -1374,13 +1385,12 @@ msgstr "无法保存章节语言。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.settings"
 msgstr "与我的设置相同"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
+#: app/features/reader/components/ChapterDrum.tsx
 msgid "chapters.language.title"
 msgstr "章节语言"
 
@@ -1518,7 +1528,6 @@ msgstr "排序章节"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/reader/components/ChapterWheel.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "章节"
 
@@ -8461,7 +8470,7 @@ msgid "library.paginator.capped"
 msgstr "此视图仅限前 {0} 部作品。"
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
 msgid "library.paginator.loading"
@@ -11438,14 +11447,9 @@ msgstr "第 {number} 章"
 
 #. js-lingui-explicit-id
 #: app/features/reader/components/ReaderChapterPicker.tsx
-msgid "reader.chapters.noneInLanguage"
-msgstr "没有保存此语言的章节。"
-
-#. js-lingui-explicit-id
-#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
-msgid "reader.chrome.chaptersAndLanguage"
-msgstr "章节和语言"
+msgid "reader.chrome.chapters"
+msgstr "章节"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -14545,6 +14549,7 @@ msgstr "无法复制"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/library/components/MangaRelatedTitles.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
@@ -14638,7 +14643,7 @@ msgid "status.koma.notfound"
 msgstr "缺了一格、标着404的漫画页"
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "正在加载页面"

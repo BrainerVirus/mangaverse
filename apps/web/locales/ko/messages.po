@@ -1307,6 +1307,26 @@ msgid "chapters.emptyUnread"
 msgstr "읽지 않은 챕터가 없습니다."
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.empty"
+msgstr "이 가게에는 {name} 챕터가 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.failed"
+msgstr "{name} 챕터를 불러올 수 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.loading"
+msgstr "{name} 챕터를 불러오는 중…"
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.offline"
+msgstr "오프라인 상태입니다. {name} 챕터를 불러오려면 연결하세요."
+
+#. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.filter.all"
 msgstr "전체"
@@ -1328,7 +1348,6 @@ msgstr "챕터 필터"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.all"
 msgstr "모든 언어"
 
@@ -1340,13 +1359,11 @@ msgstr "전체"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.count"
 msgstr "{count, plural, one {#개 챕터} other {#개 챕터}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.description"
 msgstr "이 작품에만 적용됩니다. 전체 설정은 바뀌지 않습니다."
 
@@ -1356,13 +1373,7 @@ msgid "chapters.language.empty"
 msgstr "이 가게에는 이 언어의 회차가 없습니다. 위에서 다른 언어를 선택하세요."
 
 #. js-lingui-explicit-id
-#: app/features/reader/components/ReaderChapterPicker.tsx
-msgid "chapters.language.fromSource"
-msgstr "가게에서 불러오기"
-
-#. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.offline"
 msgstr "오프라인 상태라 저장된 언어만 표시됩니다."
 
@@ -1374,13 +1385,12 @@ msgstr "챕터 언어를 저장하지 못했습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.settings"
 msgstr "내 설정과 동일"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
+#: app/features/reader/components/ChapterDrum.tsx
 msgid "chapters.language.title"
 msgstr "챕터 언어"
 
@@ -1518,7 +1528,6 @@ msgstr "챕터 정렬"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/reader/components/ChapterWheel.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "챕터"
 
@@ -8461,7 +8470,7 @@ msgid "library.paginator.capped"
 msgstr "이 보기는 처음 {0}개 작품으로 제한됩니다."
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
 msgid "library.paginator.loading"
@@ -11438,14 +11447,9 @@ msgstr "챕터 {number}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/components/ReaderChapterPicker.tsx
-msgid "reader.chapters.noneInLanguage"
-msgstr "이 언어로 저장된 챕터가 없습니다."
-
-#. js-lingui-explicit-id
-#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
-msgid "reader.chrome.chaptersAndLanguage"
-msgstr "챕터 및 언어"
+msgid "reader.chrome.chapters"
+msgstr "챕터"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -14545,6 +14549,7 @@ msgstr "복사하지 못했습니다"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/library/components/MangaRelatedTitles.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
@@ -14638,7 +14643,7 @@ msgid "status.koma.notfound"
 msgstr "칸 하나가 빠지고 404가 적힌 만화 페이지"
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "페이지 불러오는 중"
