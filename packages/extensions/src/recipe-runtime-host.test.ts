@@ -15,12 +15,14 @@ import {
   type RecipeRpcWorkerMessage,
 } from '@app/extensions-sdk';
 
+import { recipeToManifest } from './core/recipe-manifest.js';
 import {
   createRecipeRuntimeHost,
   type RecipeProviderFetch,
   type RecipeRunEvent,
   type RecipeWorkerTransport,
 } from './recipe-runtime-host.js';
+import { createRecipeProvider } from './recipe-provider.js';
 import type { RecipeRuntimePort } from './recipe-runtime.js';
 
 const RECIPE_JSON = {
@@ -1862,6 +1864,148 @@ describe('pages re-resolve charges the shared provider budget', () => {
       value: { items: [{ id: 'b' }] },
     });
     expect(created).toBe(1);
+    host.dispose();
+  });
+
+  it('caches clientFilter static catalog searches in the worker across repeated queries and pagination', async () => {
+    let clock = 5_000_000;
+    const clientFilterRecipeJson = {
+      schemaVersion: 2,
+      id: 'olympus-worker',
+      name: 'Olympus Worker Fixture',
+      version: '1.0.0',
+      source: 'https://olympus.example',
+      domains: ['api.olympus.example'],
+      languages: ['es'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      capabilities: ['search'],
+      operations: {
+        search: {
+          response: 'json',
+          request: {
+            method: 'GET',
+            url: 'https://api.olympus.example/api/series',
+          },
+          clientFilter: {
+            fields: ['title', 'altTitles'],
+            match: 'tokens',
+            cacheTtlMs: 300_000,
+          },
+          items: 'json.data[]',
+          map: {
+            mangaId: 'slug',
+            title: 'name',
+            altTitles: 'alts[]',
+          },
+        },
+      },
+    } as const;
+    const parsed = validateRecipeDocument(clientFilterRecipeJson);
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    const digest = await recipeDocumentDigest(parsed.value);
+
+    const fetchedUrls: string[] = [];
+    const catalogPayload = () =>
+      JSON.stringify({
+        data: [
+          { slug: 'solo-leveling', name: 'Solo Leveling', alts: ['Na Honjaman Level Up'] },
+          { slug: 'solo-ragnarok', name: 'Solo Leveling: Ragnarok', alts: ['Ragnarok'] },
+          { slug: 'accion-total', name: 'Acción Total', alts: ['Total Action'] },
+        ],
+      });
+
+    const createClockedLoopbackWorker = (): RecipeWorkerTransport => {
+      const workerListeners = new Set<(message: unknown) => void>();
+      const hostListeners = new Set<(message: unknown) => void>();
+      const deliver = (listeners: Set<(message: unknown) => void>, message: unknown): void => {
+        void Promise.resolve().then(() => {
+          for (const listener of listeners) listener(message);
+        });
+      };
+      const runtime = createRecipeWorkerRuntime({
+        engineVersion: String(RECIPE_ENGINE_VERSION),
+        now: () => clock,
+        port: {
+          post: (message) => deliver(hostListeners, message),
+          subscribe: (handler) => {
+            workerListeners.add(handler);
+            return () => workerListeners.delete(handler);
+          },
+        },
+      });
+      return {
+        post: (message) => deliver(workerListeners, message),
+        subscribe: (handler) => {
+          hostListeners.add(handler);
+          return () => hostListeners.delete(handler);
+        },
+        terminate: () => runtime.dispose(),
+      };
+    };
+
+    const host = createRecipeRuntimeHost({
+      createWorker: createClockedLoopbackWorker,
+      fetchFor: () =>
+        (async (input) => {
+          fetchedUrls.push(String(input));
+          return new Response(catalogPayload(), { status: 200 });
+        }) as RecipeProviderFetch,
+      gateFor: () => gate() as never,
+      now: () => clock,
+      idleTimeoutMs: 0,
+      loadTimeoutMs: 500,
+      jobTimeoutMs: 2_000,
+      requestTimeoutMs: 1_000,
+    });
+    const runtime = host.runtimeFor({
+      providerId: 'olympus-worker',
+      recipe: parsed.value,
+      digest,
+      revision: 1,
+    });
+    const provider = createRecipeProvider(parsed.value, {
+      manifest: recipeToManifest(parsed.value, { checksum: digest }),
+      digest,
+      runtime,
+    });
+    const ctx = {
+      manifest: provider.manifest,
+      providerId: 'olympus-worker',
+    };
+
+    const first = await provider.search!(ctx, { query: 'accion' });
+    expect(first).toEqual({
+      items: [{ providerMangaId: 'accion-total', title: 'Acción Total' }],
+      hasMore: false,
+    });
+
+    const page1 = await provider.search!(ctx, { query: 'solo', page: 1, limit: 1 });
+    expect(page1).toEqual({
+      items: [{ providerMangaId: 'solo-leveling', title: 'Solo Leveling' }],
+      hasMore: true,
+    });
+
+    const page2 = await provider.search!(ctx, { query: 'solo', page: 2, limit: 1 });
+    expect(page2).toEqual({
+      items: [{ providerMangaId: 'solo-ragnarok', title: 'Solo Leveling: Ragnarok' }],
+      hasMore: false,
+    });
+
+    const altMatch = await provider.search!(ctx, { query: 'honjaman' });
+    expect(altMatch).toEqual({
+      items: [{ providerMangaId: 'solo-leveling', title: 'Solo Leveling' }],
+      hasMore: false,
+    });
+
+    // Four distinct searches and local pagination hit upstream ONLY ONCE while cache is warm!
+    expect(fetchedUrls).toEqual(['https://api.olympus.example/api/series']);
+
+    // Advance past 5-minute TTL: next search re-fetches upstream once
+    clock += 300_001;
+    const afterExpiry = await provider.search!(ctx, { query: 'accion' });
+    expect(afterExpiry.items.map((item) => item.providerMangaId)).toEqual(['accion-total']);
+    expect(fetchedUrls).toHaveLength(2);
+
     host.dispose();
   });
 });

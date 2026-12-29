@@ -360,4 +360,64 @@ describe('runRecipeTest', () => {
       'accept-language': WEB_TRAFFIC_ACCEPT_LANGUAGE,
     });
   });
+
+  it('passes --query to a clientFilter static-index search recipe and verifies filtered subset with zero extra requests', async () => {
+    const recipe = document();
+    (recipe['operations'] as Json)['search'] = {
+      response: 'json',
+      request: { method: 'GET', url: 'https://api.example.com/series' },
+      clientFilter: { fields: ['title', 'altTitles'], match: 'tokens', cacheTtlMs: 300_000 },
+      items: 'json.data[]',
+      map: {
+        mangaId: 'id',
+        title: 'title',
+        altTitles: 'alts[]',
+        coverUrl: 'cover',
+      },
+    };
+    const bodies = {
+      ...site(),
+      '/series': {
+        data: [
+          { id: 'm1', title: 'Crónica de Acción', alts: ['Action Chronicle'], cover },
+          { id: 'm2', title: 'Solo Leveling', alts: ['Na Honjaman Level Up'], cover },
+          { id: 'm3', title: 'Tower of God', alts: ['Sinui Tap'], cover },
+        ],
+      },
+    };
+
+    const { report, sent } = await run(recipe, bodies, { query: 'accion' });
+    expect(report.outcome).toBe('pass');
+    expect(sent.map((r) => r.url.replace('https://api.example.com', ''))).toEqual([
+      '/series',
+      '/manga/m1',
+      '/manga/m1/chapters',
+      '/read/m1/c1',
+    ]);
+    const searchReport = report.operations.find((entry) => entry.operation === 'search');
+    expect(searchReport?.count).toBe(1);
+    expect(searchReport?.results).toEqual([
+      { providerMangaId: 'm1', title: 'Crónica de Acción', coverUrl: cover },
+    ]);
+    expect(searchReport?.problems).toEqual([]);
+
+    // Warns when a query matches every title in a multi-item catalog
+    const allMatch = await run(
+      recipe,
+      {
+        '/series': {
+          data: [
+            { id: 'm1', title: 'One Piece', cover },
+            { id: 'm2', title: 'One Punch Man', cover },
+          ],
+        },
+      },
+      { operation: 'search', query: 'one' },
+    );
+    expect(allMatch.report.outcome).toBe('pass');
+    expect(allMatch.sent).toHaveLength(1);
+    expect(problems(allMatch.report, 'search')).toMatchObject([
+      { severity: 'warning', field: 'clientFilter' },
+    ]);
+  });
 });

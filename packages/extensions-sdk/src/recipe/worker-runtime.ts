@@ -13,6 +13,7 @@ import {
   type RecipeRequestMethod,
 } from './constants.js';
 import { recipeDocumentDigest } from './canonical.js';
+import { createRecipeCatalogCache } from './client-filter.js';
 import { runRecipeOperation, runRecipeOperationPage } from './engine.js';
 import { RECIPE_ERROR_CODES, recipeError } from './errors.js';
 import {
@@ -125,6 +126,7 @@ export function createRecipeWorkerRuntime(
   const nextRequestId = (): string => options.createRequestId?.() ?? `req-${++requestCounter}`;
 
   const loaded = new Map<string, LoadedRecipe>();
+  const catalogCache = createRecipeCatalogCache();
   const jobs = new Map<string, ActiveJob>();
   let disposed = false;
 
@@ -231,10 +233,21 @@ export function createRecipeWorkerRuntime(
       return;
     }
     const key = recipeRuntimeKey(fields.providerId, digest);
+    for (const [loadedKey, existing] of loaded) {
+      if (
+        existing.providerId === fields.providerId &&
+        (existing.digest !== digest || existing.generation !== fields.instanceGeneration)
+      ) {
+        catalogCache.evictProvider(fields.providerId);
+        if (loadedKey !== key) loaded.delete(loadedKey);
+      }
+    }
     while (loaded.size >= maxLoaded && !loaded.has(key)) {
       const oldest = loaded.keys().next();
       if (oldest.done === true) break;
+      const removed = loaded.get(oldest.value);
       loaded.delete(oldest.value);
+      if (removed !== undefined) catalogCache.evictProvider(removed.providerId);
     }
     loaded.set(key, {
       recipe,
@@ -331,6 +344,7 @@ export function createRecipeWorkerRuntime(
     const deps = {
       request,
       now,
+      catalogCache,
       continuationBinding: {
         providerId: record.providerId,
         recipeDigest: record.digest,
@@ -456,6 +470,7 @@ export function createRecipeWorkerRuntime(
     }
     jobs.clear();
     loaded.clear();
+    catalogCache.clear();
     unsubscribe();
     port.close?.();
   }

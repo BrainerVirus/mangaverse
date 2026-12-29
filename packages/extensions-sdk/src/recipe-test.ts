@@ -5,8 +5,10 @@ import type { ProviderRequest } from './contract-types.js';
 import type { ProviderRequestResponse } from './request-client.js';
 import { createRequestGate, type RequestGate } from './request-gate.js';
 import {
+  createRecipeCatalogCache,
   isRecipeSearchShapedOperation,
   RECIPE_ERROR_CODES,
+  RECIPE_LIMITS,
   RECIPE_MAP_FIELDS,
   RECIPE_RPC_LIMITS,
   recipeError,
@@ -200,6 +202,10 @@ function declaresParam(recipe: Recipe, operation: RecipeOperationName, name: str
   return params !== undefined && name in params;
 }
 
+function hasClientFilterSearch(recipe: Recipe): boolean {
+  return recipe.schemaVersion === 2 && recipe.operations.search?.clientFilter !== undefined;
+}
+
 /** A one-language operation cannot run on "all languages", so test its first one. */
 function selectionFor(
   recipe: Recipe,
@@ -346,6 +352,7 @@ export async function runRecipeTest(
 
   const requests: RecipeTestRequestReport[] = [];
   const operations: RecipeTestOperationReport[] = [];
+  const catalogCache = createRecipeCatalogCache();
 
   /** One attempt, reported as one line. */
   const attempt = async (
@@ -487,6 +494,25 @@ export async function runRecipeTest(
       let next = 0;
       return runRecipeOperationPage(withMap(recipe, operation, map), operation, params, {
         contentSelection,
+        catalogCache: createRecipeCatalogCache(),
+        request: async () => {
+          const body = bodies[next];
+          next += 1;
+          return body === undefined
+            ? err(createAppError({ code: 'recipe-test.not-recorded', message: 'No more bodies.' }))
+            : ok(body);
+        },
+      });
+    };
+    /** Re-runs the same operation against the warm cache or saved bodies with different params. */
+    const rerunLocal = (
+      overrideParams: Readonly<Record<string, unknown>>,
+    ): Promise<AppResult<unknown>> => {
+      let next = 0;
+      return runRecipeOperationPage(recipe, operation, overrideParams, {
+        now,
+        contentSelection,
+        catalogCache,
         request: async () => {
           const body = bodies[next];
           next += 1;
@@ -525,6 +551,7 @@ export async function runRecipeTest(
       request,
       now,
       contentSelection,
+      catalogCache,
     });
 
     if (!result.ok) {
@@ -586,8 +613,39 @@ export async function runRecipeTest(
         reportMissing('index', missing, missing === chapters.length ? missing : items.length);
       }
     }
+    if (operation === 'search' && hasClientFilterSearch(recipe) && items.length > 0) {
+      const sentinel = await rerunLocal({ query: '__mangaverse_client_filter_nomatch_9f2a__' });
+      if (sentinel.ok && normalizeResult(sentinel.value).items.length > 0) {
+        report(
+          'error',
+          'Client-side search filter returned results for a non-matching query instead of filtering the catalog.',
+          { field: 'clientFilter' },
+        );
+      }
+      const queryText = typeof params['query'] === 'string' ? params['query'].trim() : '';
+      if (queryText.length > 0) {
+        const unfiltered = await rerunLocal({ query: '', limit: RECIPE_LIMITS.pageLimit });
+        if (unfiltered.ok) {
+          const unfilteredItems = normalizeResult(unfiltered.value).items;
+          const unfilteredHasMore =
+            isRecord(unfiltered.value) && unfiltered.value['hasMore'] === true;
+          if (
+            unfilteredItems.length > 1 &&
+            !unfilteredHasMore &&
+            items.length >= unfilteredItems.length
+          ) {
+            report(
+              'warning',
+              `Search query "${queryText}" matched every title in the catalog (${items.length} of ${unfilteredItems.length}); pass --query with a more specific title to verify filtering.`,
+              { field: 'clientFilter' },
+            );
+          }
+        }
+      }
+    }
     for (const field of optional) {
-      if (map[field] === undefined) continue;
+      // `altTitles` is indexed for `clientFilter` matching and omitted from ProviderSearchResultItem.
+      if (field === 'altTitles' || map[field] === undefined) continue;
       const missing = items.filter((item) => !isRecord(item) || item[field] === undefined).length;
       reportMissing(field, missing, items.length);
     }
@@ -654,7 +712,8 @@ export async function runRecipeTest(
     const query = options.query ?? RECIPE_TEST_DEFAULT_QUERY;
     const genre = operation === 'browseGenre' ? defaultGenreValue() : undefined;
     const params = finder
-      ? operation === 'search' && declaresParam(recipe, operation, 'query')
+      ? operation === 'search' &&
+        (declaresParam(recipe, operation, 'query') || hasClientFilterSearch(recipe))
         ? { query }
         : operation === 'browseGenre' && genre !== undefined
           ? { genre }

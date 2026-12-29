@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- declarative clientFilter search support with diacritic-insensitive token matching, relevance ranking, local pagination, and bounded in-memory TTL catalog caching for static-index v2 recipes (#951).
 - compact sticky glass section header with Back button and truncated title while scrolling Discover expanded section lists (#949).
 - GPU-composited enter/exit animation for the bottom reader deck and mobile page timeline performance optimizations (#948).
 - reviewed, strictly bounded POST operation support (empty, form, and JSON bodies plus XMLHttpRequest header) across the recipe SDK, web gateway plan compiler/Worker, platform transport, and recipe/policy CLI tools to unlock Madara shops such as MangaSushi (#950).

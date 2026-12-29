@@ -11,7 +11,12 @@ import * as z from 'zod';
 
 import {
   isRecipeBrowseOperation,
+  isRecipeSearchShapedOperation,
   RECIPE_ALLOWED_HEADERS,
+  RECIPE_CLIENT_FILTER_FIELDS,
+  RECIPE_CLIENT_FILTER_MATCH_MODES,
+  RECIPE_CLIENT_FILTER_MAX_CACHE_TTL_MS,
+  RECIPE_CLIENT_FILTER_MIN_CACHE_TTL_MS,
   RECIPE_CONTEXT_HEADERS,
   RECIPE_LIMITS,
   RECIPE_MAP_FIELDS,
@@ -797,6 +802,33 @@ const operationSchema = z.discriminatedUnion('response', [
   htmlOperationSchema,
 ]);
 
+const clientFilterSchema = z.strictObject({
+  fields: z
+    .array(z.enum(RECIPE_CLIENT_FILTER_FIELDS), {
+      error: `fields must be an array of: ${RECIPE_CLIENT_FILTER_FIELDS.join(', ')}`,
+    })
+    .min(1, { error: 'fields must not be empty' })
+    .max(RECIPE_CLIENT_FILTER_FIELDS.length)
+    .refine((fields) => new Set(fields).size === fields.length, {
+      message: 'fields must not repeat',
+    }),
+  match: z
+    .enum(RECIPE_CLIENT_FILTER_MATCH_MODES, {
+      error: `match must be one of: ${RECIPE_CLIENT_FILTER_MATCH_MODES.join(', ')}`,
+    })
+    .optional(),
+  cacheTtlMs: z
+    .number()
+    .int({ error: 'cacheTtlMs must be an integer' })
+    .min(RECIPE_CLIENT_FILTER_MIN_CACHE_TTL_MS, {
+      error: `cacheTtlMs must be at least ${RECIPE_CLIENT_FILTER_MIN_CACHE_TTL_MS}`,
+    })
+    .max(RECIPE_CLIENT_FILTER_MAX_CACHE_TTL_MS, {
+      error: `cacheTtlMs must not exceed ${RECIPE_CLIENT_FILTER_MAX_CACHE_TTL_MS}`,
+    })
+    .optional(),
+});
+
 const operationV2BaseFields = {
   request: requestV2Schema.optional(),
   /** Ordered multi-step request plan; mutually exclusive with `request`. */
@@ -810,6 +842,11 @@ const operationV2BaseFields = {
   baseUrl: httpsUrlSchema.optional(),
   pagination: paginationSchema.optional(),
   language: languagePlanSchema.optional(),
+  /**
+   * Declarative client-side search/filter over a static catalog index. Only
+   * allowed on a v2 single-request GET `search` operation.
+   */
+  clientFilter: clientFilterSchema.optional(),
   /** Host-derived per-page Referer opt-in. Only the `pages` operation may declare it. */
   imageReferer: z.literal('origin').optional(),
   /** The top of the source's own score range for `communityScore`; 10 when left out. */
@@ -971,6 +1008,7 @@ const sectionsSchema = z.strictObject({
 
 export type RecipeGenreSectionItem = z.output<typeof genreSectionItemSchema>;
 
+export type RecipeClientFilter = z.output<typeof clientFilterSchema>;
 export type RecipePagination = z.output<typeof paginationSchema>;
 export type RecipeSections = z.output<typeof sectionsSchema>;
 export type RecipeOperation = z.output<typeof operationSchema>;
@@ -1085,6 +1123,65 @@ function checkScoreScale(
 ): void {
   if (op.scoreScale === undefined || 'communityScore' in op.map) return;
   addOperationIssue(ctx, operation, 'scoreScale needs a communityScore map field', ['scoreScale']);
+}
+
+const CLIENT_FILTER_LOCAL_PARAMS = ['query', 'page', 'limit', 'offset'] as const;
+
+function checkClientFilter(
+  ctx: z.RefinementCtx,
+  operation: RecipeOperationName,
+  op: RecipeOperationV2,
+): void {
+  const filter = op.clientFilter;
+  if (filter === undefined) return;
+  if (operation !== 'search') {
+    addOperationIssue(ctx, operation, 'clientFilter is only allowed on the search operation', [
+      'clientFilter',
+    ]);
+    return;
+  }
+  if (op.steps !== undefined) {
+    addOperationIssue(
+      ctx,
+      operation,
+      'clientFilter search operations are single-request and cannot declare steps',
+      ['steps'],
+    );
+  }
+  if (op.request !== undefined && op.request.method !== 'GET') {
+    addOperationIssue(ctx, operation, 'clientFilter search operations must use GET', [
+      'request',
+      'method',
+    ]);
+  }
+  if (op.pagination !== undefined) {
+    addOperationIssue(
+      ctx,
+      operation,
+      'clientFilter handles pagination locally and cannot be combined with server pagination',
+      ['pagination'],
+    );
+  }
+  if (op.request !== undefined) {
+    for (const localName of CLIENT_FILTER_LOCAL_PARAMS) {
+      if (Object.prototype.hasOwnProperty.call(op.request.params, localName)) {
+        addOperationIssue(
+          ctx,
+          operation,
+          `param "${localName}" is handled locally by clientFilter and must not be declared in request.params`,
+          ['request', 'params', localName],
+        );
+      }
+    }
+  }
+  for (const field of filter.fields) {
+    if (!(field in op.map)) {
+      addOperationIssue(ctx, operation, `clientFilter field "${field}" must be declared in map`, [
+        'clientFilter',
+        'fields',
+      ]);
+    }
+  }
 }
 
 function checkPaginationOperation(
@@ -1571,7 +1668,8 @@ function checkRecipeOperations(
     if (languagePlan) {
       checkLanguagePlan(ctx, name, operation as RecipeOperationV2);
       checkScoreScale(ctx, name, operation as RecipeOperationV2);
-    } else {
+      checkClientFilter(ctx, name, operation as RecipeOperationV2);
+    } else if (isRecipeSearchShapedOperation(name)) {
       for (const key of RECIPE_V2_MAP_FIELDS) {
         if (key in operation.map) {
           addOperationIssue(ctx, name, `map field "${key}" needs schemaVersion 2`, ['map', key]);

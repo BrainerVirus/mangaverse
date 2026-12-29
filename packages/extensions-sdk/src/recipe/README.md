@@ -463,6 +463,80 @@ typed as `extensions.recipe.invalid` before I/O.
   single-request chapter feeds keep their existing 5-part `rc2:` tokens and
   behavior unchanged.
 
+### Client-side catalog search (`clientFilter`, v2)
+
+Sources that expose a static catalog index rather than a server-side search
+endpoint (for example, Olympus Scanlation or Flame Comics) may declare
+`clientFilter` on a v2 single-request `GET` `search` operation:
+
+```jsonc
+{
+  "operations": {
+    "search": {
+      "response": "json",
+      "request": {
+        "method": "GET",
+        "url": "https://api.example.com/api/series",
+      },
+      "clientFilter": {
+        "fields": ["title", "altTitles"],
+        "match": "tokens",
+        "cacheTtlMs": 300000,
+      },
+      "items": "json.data.series[]",
+      "map": {
+        "mangaId": "slug",
+        "title": "name",
+        "altTitles": "alternative_names[]",
+        "coverUrl": "cover",
+      },
+    },
+  },
+}
+```
+
+- **Schema & constraints.** `clientFilter` is v2-only and allowed only on
+  `search`. It requires a single-request `GET` operation (no `steps`, no
+  `HEAD`/`POST`, no server `pagination`). `query`, `page`, `limit`, and
+  `offset` are handled locally by the engine and must not be declared in
+  `request.params`; the static catalog URL needs no `{query}` placeholder.
+  `fields` is a non-empty unique subset of `["title", "altTitles",
+  "description"]` and every named field must exist in `map` (`altTitles` and
+  `description` are v2-only optional `search` map fields; `altTitles` is
+  indexed for matching only and omitted from `ProviderSearchResultItem`).
+  `match` defaults to `"tokens"` (`"tokens"` or `"contains"`). `cacheTtlMs`
+  defaults to `300000` ms (5 minutes) and is bounded to `0..900000` ms (0
+  disables caching; max 15 minutes).
+- **Normalization & ranking.** Both the query and indexed fields are normalized
+  with Unicode NFD decomposition, Latin combining diacritic stripping
+  (`U+0300–U+036F`, so `"acción"` matches `"accion"` while CJK/kana stay
+  distinct), lowercasing, and punctuation/whitespace collapsing. In `"tokens"`
+  mode the query is split on whitespace (up to 16 tokens) and every token must
+  match across the declared fields; in `"contains"` mode the normalized query
+  must appear as a contiguous substring in a declared field. Matches are ranked
+  deterministically (exact title > prefix title > exact altTitle > prefix
+  altTitle > substring title > all-tokens title > substring/token altTitle >
+  description / cross-field tokens, tie-broken by catalog order). An empty or
+  whitespace-only query returns the catalog in source order.
+- **Local pagination.** Callers pass `query`, `limit` (1–100, default 20), and
+  either `page` (1–10,000, default 1) or `offset` (0–1,000,000). The engine
+  slices the ranked matches locally and computes `hasMore`.
+- **Bounded in-memory caching.** Parsed and pre-normalized catalogs (capped at
+  `RECIPE_LIMITS.catalogItems`, 5,000 items) are cached in memory per
+  `(providerId, operationName, resolvedRequestUrl, recipeFingerprint)` for
+  `cacheTtlMs`, bounded by both entry count (`catalogCacheEntries`, 8) and
+  total indexed items (`catalogCacheTotalItems`, 20,000) with LRU + expiry
+  eviction. Repeated searches, keystrokes, and local pagination make zero extra
+  upstream requests while the cache is warm. Inside the recipe worker runtime,
+  each worker owns an isolated cache cleared on `dispose()` or when a provider
+  reloads with a new digest/generation.
+- **Gateway & `recipe:test`.** Static-index `GET` `search` plans compile in
+  `gateway/src/plan.ts` and `scripts/gateway-policy.mjs` with an empty query
+  grant map, enforcing fail-closed origin/path/header/query checks (unexpected
+  query params are refused). `pnpm recipe:test` passes `--query` to
+  `clientFilter` search operations and verifies against the cached catalog
+  (with zero extra network calls) that non-matching queries are filtered out.
+
 ### S9 grammar deferral status
 
 The S9 mapping/grammar deferral list (proposal §A.5 T2) is empty: `firstWhere`/
@@ -588,6 +662,10 @@ All values live in `RECIPE_LIMITS` and are enforced before or during the work:
 | document bytes                        | 64 KiB         |
 | response bytes                        | 2 MiB          |
 | items per operation                   | 250            |
+| v2 `clientFilter` catalog items / alt | 5 000 / 32     |
+| v2 `clientFilter` cache entries/items | 8 / 20 000     |
+| v2 `clientFilter` cache TTL           | 0–900 000 ms   |
+| v2 `clientFilter` query chars/tokens  | 200 / 16       |
 | mapped string length                  | 8 KiB          |
 | path steps                            | 24             |
 | CSS selector length / steps           | 512 / 16       |
