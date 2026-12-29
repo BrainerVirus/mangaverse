@@ -163,6 +163,33 @@ describe('AppShellLayout', () => {
     expect(main!.className).not.toMatch(/\boverflow-auto\b/);
   });
 
+  it('locks the shell to a fixed 100dvh viewport and isolates inner main overscroll (#947)', () => {
+    useLayoutStore.setState({ deviceLayout: 'mobile', sidebarOpen: false });
+    const { container } = renderShell('mac');
+    const shell = container.querySelector('[data-app-shell]');
+    const main = container.querySelector('main#main-content');
+    expect(shell).not.toBeNull();
+    expect(main).not.toBeNull();
+
+    const shellClasses = shell!.className.split(/\s+/);
+    expect(shellClasses).toEqual(
+      expect.arrayContaining(['fixed', 'inset-0', 'h-dvh', 'overflow-hidden', 'overscroll-none']),
+    );
+    expect(shellClasses).not.toContain('relative');
+
+    const mainClasses = main!.className.split(/\s+/);
+    expect(mainClasses).toEqual(
+      expect.arrayContaining([
+        'min-h-0',
+        'overflow-x-hidden',
+        'overflow-y-auto',
+        'overscroll-y-contain',
+        'scroll-fade-overlay-y',
+      ]),
+    );
+    expect(main).toHaveAttribute('data-app-nav-offset');
+  });
+
   it('renders mobile layout with bottom nav', () => {
     useLayoutStore.setState({ deviceLayout: 'mobile', sidebarOpen: true });
     const html = renderWithProviders(

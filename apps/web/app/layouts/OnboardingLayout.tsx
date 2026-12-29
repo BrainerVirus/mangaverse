@@ -11,13 +11,13 @@ import { AppNotices } from '../components/AppNotices.js';
  */
 export function OnboardingLayout({ children }: { children: ReactNode }) {
   return (
-    <div data-onboarding-shell className="relative flex overflow-hidden">
+    <div data-onboarding-shell className="fixed inset-0 flex h-dvh overflow-hidden overscroll-none">
       <AmbientBackdrop />
       <main
         id="main-content"
         tabIndex={-1}
         data-onboarding-scroller
-        className="scroll-fade-overlay-y relative scroll-pb-24 min-w-0 flex-1 overflow-auto outline-none"
+        className="scroll-fade-overlay-y relative min-h-0 min-w-0 flex-1 scroll-pb-24 overflow-x-hidden overflow-y-auto overscroll-y-contain outline-none"
       >
         {/* In-flow notice stack, like the app shell: install guidance, storage errors and
             the update prompt belong on the setup screen too. */}

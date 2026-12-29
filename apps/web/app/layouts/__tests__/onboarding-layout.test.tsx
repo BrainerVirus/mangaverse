@@ -28,6 +28,17 @@ describe('OnboardingLayout', () => {
     const child = screen.getByTestId('wizard-child');
     expect(shell).not.toBeNull();
     expect(main).not.toBeNull();
+    expect(shell!.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['fixed', 'inset-0', 'h-dvh', 'overflow-hidden', 'overscroll-none']),
+    );
+    expect(main!.className.split(/\s+/)).toEqual(
+      expect.arrayContaining([
+        'min-h-0',
+        'overflow-x-hidden',
+        'overflow-y-auto',
+        'overscroll-y-contain',
+      ]),
+    );
     expect(main).toContainElement(notices);
     expect(main).toContainElement(child);
     expect(notices.compareDocumentPosition(child) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
