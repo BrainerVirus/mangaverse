@@ -14,13 +14,23 @@ import {
 import { routeMangaDex } from './mangadex-route.js';
 
 /**
- * The reader's chapter picker turns between the languages of the settings as the sides of one 3D
+ * The reader's chapter picker turns between the languages of the settings as the wheels of one 3D
  * drum (DESIGN.md §7.6). Swipes are real touch input, so scrolling and `touch-action` take part.
  */
 test.describe.configure({ timeout: 120_000 });
 
 const MANGA_PATH = `/manga/${MANGADEX_APP_MANGA_ID}`;
 const CHAPTERS = { es: 14, en: 12 };
+
+const TITLES = {
+  es: ['El despertar', 'La promesa', 'Sombras', 'El pacto', 'La cacería', 'Cenizas'],
+  en: ['The Awakening', 'The Promise', 'Shadows', 'The Pact', 'The Hunt', 'Embers'],
+};
+
+function chapterTitle(tag: string, index: number) {
+  const titles = TITLES[tag as keyof typeof TITLES];
+  return titles[index % titles.length]!;
+}
 
 interface Feed {
   /** How the next answers for English go. */
@@ -71,7 +81,7 @@ async function serveTitle(page: Page): Promise<Feed> {
           ...template.attributes,
           translatedLanguage: tag,
           chapter: String(index + 1),
-          title: `${tag.toUpperCase()} ${index + 1}`,
+          title: chapterTitle(tag, index),
         },
       })),
     );
@@ -137,10 +147,20 @@ const front = (sheet: Sheet) => sheet.locator('[data-drum-face]:not([inert])');
 const wheel = (sheet: Sheet) => front(sheet).getByRole('listbox', { name: 'Chapters' });
 const centered = (sheet: Sheet) => wheel(sheet).locator('[aria-selected="true"]');
 const tab = (sheet: Sheet, name: string) => sheet.getByRole('tab', { name, exact: true });
-const faceTransforms = (sheet: Sheet) =>
-  sheet
-    .locator('[data-drum-face]')
-    .evaluateAll((faces) => faces.map((face) => getComputedStyle(face).transform));
+/** The 3D stand-in for the wheels, there only while the drum turns. */
+const solid = (sheet: Sheet) => sheet.locator('[data-drum-scene]');
+/** Where the rail's pill stands, in columns from the first name. */
+const pillAt = (sheet: Sheet) =>
+  sheet.getByRole('tablist').evaluate((track) => {
+    const pill = track.querySelector('[data-drum-pill]')!.getBoundingClientRect();
+    return (pill.x - track.getBoundingClientRect().x) / pill.width;
+  });
+/** The chapter rows never say their language: the rail does. */
+async function expectNoLanguageInRows(sheet: Sheet) {
+  for (const row of await wheel(sheet).getByRole('option').all()) {
+    await expect(row).not.toContainText(/\b(ES|EN|Spanish|English|Español)\b/);
+  }
+}
 const scrollTop = (sheet: Sheet, language: string) =>
   sheet.locator(`[data-language="${language}"] [data-chapter-wheel]`).evaluate((el) => el.scrollTop);
 
@@ -191,7 +211,10 @@ test.describe('on a phone', () => {
     const sheet = await openPicker(page);
     await expect(sheet.getByRole('tab')).toHaveText(['Spanish', 'English']);
     await expect(tab(sheet, 'Spanish')).toHaveAttribute('aria-selected', 'true');
-    await expect(centered(sheet)).toContainText('ES 3');
+    await expect(centered(sheet)).toContainText('Ch. 3 - Sombras');
+    await expectNoLanguageInRows(sheet);
+    await expect(solid(sheet)).toHaveCount(0);
+    expect(await pillAt(sheet)).toBeCloseTo(0, 1);
     for (const each of await sheet.getByRole('tab').all()) {
       expect((await each.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
@@ -200,22 +223,35 @@ test.describe('on a phone', () => {
     await page.screenshot({ path: testInfo.outputPath('phone-spanish.png') });
 
     const lift = await touchDrag(page, sheet, { dx: -170, hold: true });
-    const held = await faceTransforms(sheet);
-    expect(held).toHaveLength(2);
-    for (const transform of held) expect(transform).toContain('matrix3d');
+    // One solid: two wheels, each closed by two plain discs, and nothing for a screen reader.
+    await expect(solid(sheet)).toHaveAttribute('aria-hidden', 'true');
+    await expect(solid(sheet).locator('[data-drum-wheel]')).toHaveCount(2);
+    await expect(solid(sheet).locator('[data-drum-cap]')).toHaveCount(4);
+    await expect(solid(sheet).locator('[data-drum-cap]').first()).toHaveText('');
+    expect(
+      await solid(sheet)
+        .locator('[data-drum-spinner]')
+        .evaluate((el) => getComputedStyle(el).transform),
+    ).toContain('matrix3d');
+    // The pill stands where the finger has brought the turn.
+    const reach = 170 / (await settledBox(wheel(sheet))).width;
+    expect(await pillAt(sheet)).toBeCloseTo(reach, 1);
     await page.screenshot({ path: testInfo.outputPath('phone-mid-turn.png') });
     // Still Spanish until the finger lifts.
     await expect(tab(sheet, 'Spanish')).toHaveAttribute('aria-selected', 'true');
     await lift();
     // 170px of a 350px face is just short of half: the drum goes back.
     await expect(tab(sheet, 'Spanish')).toHaveAttribute('aria-selected', 'true');
-    await expect.poll(() => faceTransforms(sheet)).toEqual(['none', 'none']);
+    await expect(solid(sheet)).toHaveCount(0);
+    expect(await pillAt(sheet)).toBeCloseTo(0, 1);
 
     await touchDrag(page, sheet, { dx: -220 });
     await expect(tab(sheet, 'English')).toHaveAttribute('aria-selected', 'true');
-    await expect(centered(sheet)).toContainText('EN 3');
-    await expect(sheet.getByRole('button', { name: /^Open .*EN 3$/ })).toBeVisible();
-    await expect.poll(() => faceTransforms(sheet)).toEqual(['none', 'none']);
+    await expect(centered(sheet)).toContainText('Ch. 3 - Shadows');
+    await expect(sheet.getByRole('button', { name: /^Open Ch\. 3 - Shadows$/ })).toBeVisible();
+    await expect(solid(sheet)).toHaveCount(0);
+    expect(await pillAt(sheet)).toBeCloseTo(1, 1);
+    await expectNoLanguageInRows(sheet);
     // The sideways swipe moved no chapter row, and the sheet kept its height.
     expect(await scrollTop(sheet, 'es')).toBe(row);
     expect((await settledBox(sheet)).height).toBe(height);
@@ -284,7 +320,7 @@ test.describe('on a phone', () => {
     const sheet = await openPicker(page);
 
     await touchDrag(page, sheet, { dx: -240 });
-    await sheet.getByRole('button', { name: /^Open .*EN 3$/ }).click();
+    await sheet.getByRole('button', { name: /^Open Ch\. 3 - Shadows$/ }).click();
     await expect(page).toHaveURL(/en-chapter-3/);
     await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
       timeout: 30_000,
@@ -315,8 +351,8 @@ test.describe('on a phone', () => {
     await expect(sheet.getByRole('tablist')).toHaveCount(0);
     await expect(sheet.locator('[data-drum-face]')).toHaveCount(1);
     await touchDrag(page, sheet, { dx: -240 });
-    await expect(centered(sheet)).toContainText('ES 3');
-    expect(await faceTransforms(sheet)).toEqual(['none']);
+    await expect(centered(sheet)).toContainText('Ch. 3 - Sombras');
+    await expect(solid(sheet)).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('phone-one-language.png') });
   });
 
@@ -357,8 +393,8 @@ test.describe('on a phone', () => {
     await page.screenshot({ path: testInfo.outputPath('phone-loading.png') });
 
     feed.release();
-    await expect(centered(sheet)).toContainText('EN 3', { timeout: 30_000 });
-    await expect(sheet.getByRole('button', { name: /^Open .*EN 3$/ })).toBeVisible();
+    await expect(centered(sheet)).toContainText('Ch. 3 - Shadows', { timeout: 30_000 });
+    await expect(sheet.getByRole('button', { name: /^Open Ch\. 3 - Shadows$/ })).toBeVisible();
     expect((await settledBox(sheet)).height).toBe(height);
   });
 
@@ -375,11 +411,13 @@ test.describe('on a phone', () => {
     const sheet = await openPicker(page);
 
     const lift = await touchDrag(page, sheet, { dx: -240, hold: true });
-    expect(await faceTransforms(sheet)).toEqual(['none', 'none']);
+    await expect(solid(sheet)).toHaveCount(0);
+    expect(await pillAt(sheet)).toBeCloseTo(0, 1);
     await lift();
     await expect(tab(sheet, 'English')).toHaveAttribute('aria-selected', 'true');
-    expect(await faceTransforms(sheet)).toEqual(['none', 'none']);
-    await expect(centered(sheet)).toContainText('EN 3');
+    await expect(solid(sheet)).toHaveCount(0);
+    expect(await pillAt(sheet)).toBeCloseTo(1, 1);
+    await expect(centered(sheet)).toContainText('Ch. 3 - Shadows');
   });
 });
 
@@ -408,16 +446,16 @@ test.describe('on a desktop', () => {
     await expect(tab(sheet, 'English')).toHaveAttribute('aria-selected', 'true');
     await expect(sheet.getByRole('tabpanel', { name: 'English' })).toBeVisible();
     // English stops at 12, the closest to the 13 being read.
-    await expect(centered(sheet)).toContainText('EN 12');
-    await expect(sheet.getByRole('button', { name: /^Open .*EN 12$/ })).toBeVisible();
-    await expect.poll(() => faceTransforms(sheet)).toEqual(['none', 'none']);
+    await expect(centered(sheet)).toContainText('Ch. 12 - Embers');
+    await expect(sheet.getByRole('button', { name: /^Open Ch\. 12 - Embers$/ })).toBeVisible();
+    await expect(solid(sheet)).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('desktop-english.png') });
 
     await tab(sheet, 'English').focus();
     await page.keyboard.press('ArrowLeft');
     await expect(tab(sheet, 'Spanish')).toBeFocused();
     await expect(tab(sheet, 'Spanish')).toHaveAttribute('aria-selected', 'true');
-    await expect(centered(sheet)).toContainText('ES 13');
+    await expect(centered(sheet)).toContainText('Ch. 13 - El despertar');
 
     await wheel(sheet).focus();
     await page.keyboard.press('ArrowRight');
@@ -428,6 +466,52 @@ test.describe('on a desktop', () => {
     await expect(page).toHaveURL(/en-chapter-12/);
   });
 });
+
+for (const [device, viewport] of [
+  ['phone', { width: 390, height: 844 }],
+  ['desktop', { width: 1280, height: 800 }],
+] as const) {
+  test.describe(`${device} turn`, () => {
+    test.use({ viewport, hasTouch: true });
+
+    test(`Given a finger holding the turn, Then the ${device} drum and pill stand at the same progress`, async ({
+      page,
+      quickOnboarding,
+      mockMangaDex,
+    }, testInfo) => {
+      await serveTitle(page);
+      await readSpanishThenEnglish(page);
+      await saveTitle(page);
+      await openReader(page, 'es-chapter-6');
+      const sheet = await openPicker(page);
+      const box = await settledBox(wheel(sheet));
+      await page.screenshot({ path: testInfo.outputPath(`${device}-turn-000.png`) });
+
+      const session = await page.context().newCDPSession(page);
+      const x = box.x + box.width - 1;
+      const y = box.y + box.height / 2;
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchCancel', travel: number) =>
+        session.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: type === 'touchCancel' ? [] : [{ x: x - travel, y }],
+        });
+      await touch('touchStart', 0);
+      await touch('touchMove', 12);
+      for (const progress of [0.1, 0.25, 0.5, 0.75, 1]) {
+        await touch('touchMove', box.width * progress);
+        await expect.poll(() => pillAt(sheet)).toBeCloseTo(progress, 1);
+        await page.screenshot({
+          path: testInfo.outputPath(
+            `${device}-turn-${String(progress * 100).padStart(3, '0')}.png`,
+          ),
+        });
+      }
+      await touch('touchCancel', 0);
+      await expect(solid(sheet)).toHaveCount(0);
+      expect(await pillAt(sheet)).toBeCloseTo(0, 1);
+    });
+  });
+}
 
 /** The wheel's offset once its own momentum and snapping have ended. */
 async function settledScrollTop(page: Page, sheet: Sheet, language: string) {

@@ -6,10 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createDrum,
   drumDragPosition,
-  drumFaceStyle,
+  drumRailStyle,
   drumReleaseTarget,
   drumSettleMs,
 } from '../shell/drum.js';
+import { drumGeometry, drumSpinnerTransform, drumWheelTransform } from '../shell/drum-solid.js';
 
 const WIDTH = 300;
 
@@ -19,21 +20,39 @@ function setup({ count = 3, reduced = false, rtl = false, start = 0 } = {}) {
   const faces = Array.from({ length: count }, (_, index) => {
     const face = document.createElement('div');
     face.dataset['drumFace'] = String(index);
+    face.toggleAttribute('inert', index !== start);
+    const tread = document.createElement('div');
+    tread.dataset['drumTread'] = '';
+    const row = document.createElement('div');
+    row.dataset['drumRow'] = '';
+    const content = document.createElement('span');
+    content.textContent = `Row of face ${index}`;
+    content.style.transform = 'rotateX(20deg)';
+    row.append(content);
     const button = document.createElement('button');
-    face.append(button);
+    tread.append(row, button);
+    face.append(tread);
     container.append(face);
     return { face, button };
   });
-  document.body.append(container);
+  const rail = document.createElement('div');
+  const pill = document.createElement('span');
+  pill.dataset['drumPill'] = '';
+  const ink = document.createElement('span');
+  ink.dataset['drumPillInk'] = '';
+  pill.append(ink);
+  rail.append(pill);
+  document.body.append(container, rail);
   const onTurn = vi.fn<(index: number) => void>();
   const drum = createDrum(container, {
     reducedMotion: () => reduced,
     rtl: () => rtl,
     count: () => count,
     onTurn,
+    rail: () => rail,
   });
   drum.show(start);
-  return { container, faces, onTurn, drum };
+  return { container, faces, onTurn, drum, pill, ink };
 }
 
 function send(target: Element, type: string, x: number, y = 0, at = 0, pointerType = 'touch') {
@@ -64,38 +83,53 @@ function drag(target: Element, dx: number, dy = 0, { ms = 1000, pointerType = 't
   send(target, 'pointerup', 150 + dx, 100 + dy, ms, pointerType);
 }
 
-const styles = (faces: { face: HTMLElement }[]) => faces.map(({ face }) => face.style.transform);
+const scene = (container: HTMLElement) =>
+  container.querySelector<HTMLElement>('[data-drum-scene]');
+const spinner = (container: HTMLElement) =>
+  container.querySelector<HTMLElement>('[data-drum-spinner]')?.style.transform;
 
 afterEach(() => {
   gsap.globalTimeline.clear();
   document.body.replaceChildren();
 });
 
-describe('drumFaceStyle', () => {
-  it('keeps the front face where it is and the neighbour a quarter turn away, out of sight', () => {
-    expect(drumFaceStyle(0, 0, WIDTH, false)).toEqual({
-      transform: 'perspective(680px) translateZ(-150px) rotateY(0deg) translateZ(150px)',
-      opacity: 1,
-      visible: true,
+describe('the solid', () => {
+  const geometry = drumGeometry(350, 264);
+
+  it('keeps neighbouring wheels far enough apart that their discs never cross', () => {
+    expect(geometry.radius).toBe(132);
+    expect(geometry.hub).toBeGreaterThan(350 / 2 + 132);
+  });
+
+  it('lays the front tread on the screen plane at rest and draws back midway', () => {
+    const back = geometry.hub + geometry.radius;
+    expect(drumSpinnerTransform(1, geometry, false)).toBe(
+      `translateZ(${-back}px) rotateY(-90deg)`,
+    );
+    expect(drumSpinnerTransform(0.5, geometry, false)).toBe(
+      `translateZ(${-(back + geometry.dip)}px) rotateY(-45deg)`,
+    );
+  });
+
+  it('sets the wheels a face angle apart, mirrored right to left', () => {
+    expect(drumWheelTransform(1, geometry, false)).toBe(
+      `rotateY(90deg) translateZ(${geometry.hub}px)`,
+    );
+    expect(drumWheelTransform(1, geometry, true)).toContain('rotateY(-90deg)');
+    expect(drumSpinnerTransform(0.5, geometry, true)).toContain('rotateY(45deg)');
+  });
+});
+
+describe('drumRailStyle', () => {
+  it('moves the pill one column per face and its ink back by as much', () => {
+    expect(drumRailStyle(0.5, 4, false)).toEqual({
+      pill: { width: '25%', transform: 'translateX(50%)' },
+      ink: { width: '400%', transform: 'translateX(-12.5%)' },
     });
-    const next = drumFaceStyle(1, 0, WIDTH, false);
-    expect(next.visible).toBe(false);
-    expect(next.transform).toContain('rotateY(90deg)');
-    expect(next.opacity).toBeCloseTo(0.24);
-  });
-
-  it('turns both faces and draws the drum back midway, so nothing grows past its box', () => {
-    const leaving = drumFaceStyle(-0.5, 0.5, WIDTH, false);
-    const coming = drumFaceStyle(0.5, 0.5, WIDTH, false);
-    expect(leaving.transform).toContain('rotateY(-45deg)');
-    expect(coming.transform).toContain('rotateY(45deg)');
-    expect(leaving.visible && coming.visible).toBe(true);
-    const back = Number(/translateZ\(-([\d.]+)px\)/.exec(coming.transform)?.[1]);
-    expect(back).toBeCloseTo(150 * Math.SQRT2);
-  });
-
-  it('mirrors the turn right to left', () => {
-    expect(drumFaceStyle(0.5, 0.5, WIDTH, true).transform).toContain('rotateY(-45deg)');
+    expect(drumRailStyle(2, 4, true)).toEqual({
+      pill: { width: '25%', transform: 'translateX(-200%)' },
+      ink: { width: '400%', transform: 'translateX(50%)' },
+    });
   });
 });
 
@@ -149,14 +183,17 @@ describe('drumSettleMs', () => {
 });
 
 describe('createDrum', () => {
-  it('Given a sideways drag, Then the faces turn under the finger and the next one is chosen on release', () => {
-    const { faces, onTurn } = setup();
+  it('Given a sideways drag, Then the solid turns and the pill follows the finger, and the next face is chosen on release', () => {
+    const { container, faces, onTurn, pill, ink } = setup();
+    expect(scene(container)).toBeNull();
     send(faces[0]!.button, 'pointerdown', 250, 100, 0);
+    send(faces[0]!.button, 'pointermove', 175, 102, 200);
+    expect(spinner(container)).toContain('rotateY(-22.5deg)');
+    expect(pill.style.transform).toBe('translateX(25%)');
     send(faces[0]!.button, 'pointermove', 100, 104, 400);
-    expect(faces[0]!.face.style.transform).toContain('rotateY(-45deg)');
-    expect(faces[1]!.face.style.transform).toContain('rotateY(45deg)');
-    expect(faces[1]!.face.style.visibility).toBe('visible');
-    expect(faces[2]!.face.style.visibility).toBe('hidden');
+    expect(spinner(container)).toContain('rotateY(-45deg)');
+    expect(pill.style.transform).toBe('translateX(50%)');
+    expect(Number.parseFloat(ink.style.transform.slice(11))).toBeCloseTo(-50 / 3);
     send(faces[0]!.button, 'pointermove', 40, 104, 900);
     send(faces[0]!.button, 'pointerup', 40, 104, 1000);
     expect(onTurn.mock.calls).toEqual([[1]]);
@@ -167,14 +204,38 @@ describe('createDrum', () => {
     expect(pressed).not.toHaveBeenCalled();
   });
 
+  it('Given a turn, Then each wheel is a closed tread with two plain discs, hidden from assistive technology', () => {
+    const { container, drum } = setup();
+    drum.show(1);
+    const built = scene(container)!;
+    expect(built.getAttribute('aria-hidden')).toBe('true');
+    expect(built.hasAttribute('inert')).toBe(true);
+    const wheels = built.querySelectorAll('[data-drum-wheel]');
+    expect(wheels).toHaveLength(3);
+    for (const wheel of wheels) {
+      const caps = wheel.querySelectorAll<HTMLElement>('[data-drum-cap]');
+      expect([...caps].map((cap) => /rotateY\(-?90deg\)/.exec(cap.style.transform)?.[0])).toEqual(
+        ['rotateY(90deg)', 'rotateY(-90deg)'],
+      );
+      expect([...caps].map((cap) => cap.textContent)).toEqual(['', '']);
+      expect(wheel.querySelectorAll('[data-drum-strip]').length).toBeGreaterThanOrEqual(14);
+    }
+    // The rows go on the tread as copies, curved by the solid and not by the live wheel.
+    const label = wheels[1]!.querySelector<HTMLElement>('[data-drum-label] > span')!;
+    expect(label.textContent).toBe('Row of face 1');
+    expect(label.style.transform).toBe('');
+    expect(container.hasAttribute('data-drum-turning')).toBe(true);
+  });
+
   it('Given a mostly vertical drag, Then nothing turns, even if it drifts sideways later', () => {
-    const { faces, onTurn } = setup({ start: 1 });
+    const { container, faces, onTurn, pill } = setup({ start: 1 });
     send(faces[1]!.button, 'pointerdown', 200, 100);
     send(faces[1]!.button, 'pointermove', 190, 130, 20);
     send(faces[1]!.button, 'pointermove', 20, 140, 40);
     send(faces[1]!.button, 'pointerup', 20, 140, 60);
     expect(onTurn).not.toHaveBeenCalled();
-    expect(styles(faces)).toEqual(['', '', '']);
+    expect(scene(container)).toBeNull();
+    expect(pill.style.transform).toBe('translateX(100%)');
   });
 
   it('Given a locked sideways drag, Then touch scrolling is refused; before the lock it is not', () => {
@@ -198,36 +259,40 @@ describe('createDrum', () => {
   });
 
   it('Given one face, Then a swipe does nothing', () => {
-    const { faces, onTurn } = setup({ count: 1 });
+    const { container, faces, onTurn } = setup({ count: 1 });
     drag(faces[0]!.button, -250);
     expect(onTurn).not.toHaveBeenCalled();
-    expect(styles(faces)).toEqual(['']);
+    expect(scene(container)).toBeNull();
   });
 
-  it('Given reduced motion, Then a swipe and a shown face change without any transform', () => {
-    const { faces, onTurn, drum } = setup({ reduced: true });
-    drag(faces[0]!.button, -250);
+  it('Given reduced motion, Then the face and the pill change with no solid and no travel', () => {
+    const { container, faces, onTurn, drum, pill } = setup({ reduced: true });
+    send(faces[0]!.button, 'pointerdown', 250, 100, 0);
+    send(faces[0]!.button, 'pointermove', 100, 100, 400);
+    expect(scene(container)).toBeNull();
+    expect(pill.style.transform).toBe('translateX(0%)');
+    send(faces[0]!.button, 'pointerup', 0, 100, 500);
     expect(onTurn.mock.calls).toEqual([[1]]);
-    expect(styles(faces)).toEqual(['', '', '']);
-    drum.show(2);
-    expect(styles(faces)).toEqual(['', '', '']);
-  });
-
-  it('Given another face is shown, Then the drum turns to it and leaves no style once there', () => {
-    const { faces, drum } = setup();
     drum.show(1);
-    expect(faces[0]!.face.style.visibility).toBe('visible');
-    expect(faces[0]!.face.style.transform).toContain('rotateY(');
-    gsap.globalTimeline.getChildren().forEach((tween) => tween.progress(1));
-    expect(styles(faces)).toEqual(['', '', '']);
-    expect(faces.map(({ face }) => face.style.visibility)).toEqual(['', '', '']);
+    expect(scene(container)).toBeNull();
+    expect(pill.style.transform).toBe('translateX(100%)');
   });
 
-  it('Given it is killed mid-turn, Then it leaves no style and hears no more', () => {
-    const { faces, onTurn, drum } = setup();
+  it('Given another face is shown, Then the drum turns to it and leaves only the live faces', () => {
+    const { container, drum, pill } = setup();
+    drum.show(1);
+    expect(scene(container)).not.toBeNull();
+    gsap.globalTimeline.getChildren().forEach((tween) => tween.progress(1));
+    expect(scene(container)).toBeNull();
+    expect(container.hasAttribute('data-drum-turning')).toBe(false);
+    expect(pill.style.transform).toBe('translateX(100%)');
+  });
+
+  it('Given it is killed mid-turn, Then it leaves no solid and hears no more', () => {
+    const { container, faces, onTurn, drum } = setup();
     drum.show(1);
     drum.kill();
-    expect(styles(faces)).toEqual(['', '', '']);
+    expect(scene(container)).toBeNull();
     drag(faces[0]!.button, -250);
     expect(onTurn).not.toHaveBeenCalled();
   });

@@ -2,19 +2,15 @@ import { gsap } from 'gsap';
 
 import { DURATION } from '../tokens/duration.js';
 import { EASING } from '../tokens/easing.js';
+import { buildDrumSolid, type DrumSolid } from './drum-solid.js';
 
 /**
- * A drum of panels turning around its vertical axis: each `[data-drum-face="{index}"]` is one side
- * of a solid, a quarter turn from its neighbour, seen with the chapter wheel's perspective and
- * falloff. At rest the drum writes no style at all, so the caller's own classes say which face
- * shows; only `transform`, `opacity` and `visibility` are written, and only while it turns.
+ * A drum of wheels turning around its vertical axis: each `[data-drum-face="{index}"]` holds one
+ * live wheel, and `drum-solid` stands in for them as one solid while it turns. One progress value
+ * drives both the solid and the pill of the rail that names the faces. At rest the faces carry no
+ * style of the drum's, so the caller's own classes say which one shows.
  */
 
-const PERSPECTIVE_PX = 680;
-const FACE_ANGLE_DEG = 90;
-/** How much a face a whole turn away has faded, as the wheel's far rows do. */
-const FACE_FADE = 0.76;
-const FACE_FADE_CURVE = 1.15;
 /** Travel before a touch is read as a turn or left to scrolling. */
 export const DRUM_SLOP_PX = 10;
 /** Past an end the drum only gives this share of the finger's travel. */
@@ -24,33 +20,16 @@ const FLICK_PX_PER_MS = 0.35;
 /** The finger's speed is read over this much of the end of the drag. */
 const VELOCITY_WINDOW_MS = 90;
 
-export interface DrumFaceStyle {
-  readonly transform: string;
-  readonly opacity: number;
-  readonly visible: boolean;
-}
-
 /**
- * How one face looks. `offset` is its distance from the front in faces (negative is behind in
- * reading order), `progress` how far the whole drum stands between two faces (0..1), and `width`
- * the face's width. The solid draws back while it turns, so its nearest edge stays on the screen
- * plane and nothing grows past its box.
+ * Where the rail's pill and the ink inside it stand at `position`. The pill is one of `count` equal
+ * columns; the ink is a copy of the whole row of names, moved back by as much, so a name takes the
+ * pill's ink exactly where the pill covers it.
  */
-export function drumFaceStyle(
-  offset: number,
-  progress: number,
-  width: number,
-  rtl: boolean,
-): DrumFaceStyle {
-  const distance = Math.abs(offset);
-  const half = width / 2;
-  const turn = (progress * Math.PI) / 2;
-  const back = half * (Math.cos(turn) + Math.sin(turn));
-  const angle = (rtl ? -offset : offset) * FACE_ANGLE_DEG;
+export function drumRailStyle(position: number, count: number, rtl: boolean) {
+  const travel = (rtl ? -position : position) * 100;
   return {
-    transform: `perspective(${PERSPECTIVE_PX}px) translateZ(${-back}px) rotateY(${angle}deg) translateZ(${half}px)`,
-    opacity: 1 - Math.min(1, distance) ** FACE_FADE_CURVE * FACE_FADE,
-    visible: distance < 1,
+    pill: { width: `${100 / count}%`, transform: `translateX(${travel || 0}%)` },
+    ink: { width: `${count * 100}%`, transform: `translateX(${-travel / count || 0}%)` },
   };
 }
 
@@ -106,6 +85,8 @@ export interface DrumOptions {
   readonly count: () => number;
   /** A swipe chose another face. The caller answers with `show`. */
   readonly onTurn: (index: number) => void;
+  /** Holds the `[data-drum-pill]` and `[data-drum-pill-ink]` that follow the turn. */
+  readonly rail?: () => HTMLElement | null;
 }
 
 export interface Drum {
@@ -141,7 +122,7 @@ function releaseVelocity(samples: Drag['samples'], now: number): number {
  */
 export function createDrum(
   container: HTMLElement,
-  { reducedMotion, rtl, count, onTurn }: DrumOptions,
+  { reducedMotion, rtl, count, onTurn, rail }: DrumOptions,
 ): Drum {
   const state = { position: 0 };
   /** The face the caller last asked for. */
@@ -152,30 +133,32 @@ export function createDrum(
   let thrown = 0;
   let swiped = false;
 
+  let solid: DrumSolid | null = null;
+
   const faces = () => [...container.querySelectorAll<HTMLElement>(FACE)];
+  const width = () =>
+    container.querySelector<HTMLElement>('[data-drum-tread]')?.offsetWidth || container.clientWidth;
+
+  const paintRail = () => {
+    const track = rail?.();
+    const pill = track?.querySelector<HTMLElement>('[data-drum-pill]');
+    const ink = track?.querySelector<HTMLElement>('[data-drum-pill-ink]');
+    if (!pill || !ink) return;
+    const style = drumRailStyle(state.position, count(), rtl());
+    Object.assign(pill.style, style.pill);
+    Object.assign(ink.style, style.ink);
+  };
 
   const rest = () => {
-    for (const face of faces()) {
-      face.style.removeProperty('transform');
-      face.style.removeProperty('opacity');
-      face.style.removeProperty('visibility');
-    }
+    solid?.remove();
+    solid = null;
+    paintRail();
   };
 
   const paint = () => {
-    const width = container.clientWidth;
-    const { position } = state;
-    const progress = position - Math.floor(position);
-    const mirrored = rtl();
-    for (const face of faces()) {
-      const index = Number(face.dataset['drumFace']);
-      const style = drumFaceStyle(index - position, progress, width, mirrored);
-      // The face being turned to is never hidden, so focus can move to it at once. Edge-on, it
-      // draws nothing with `backface-visibility: hidden`.
-      face.style.visibility = style.visible || index === shown ? 'visible' : 'hidden';
-      face.style.transform = style.transform;
-      face.style.opacity = String(style.opacity);
-    }
+    solid ??= buildDrumSolid(container, faces(), rtl());
+    solid.turnTo(state.position);
+    paintRail();
   };
 
   const stop = () => {
@@ -190,7 +173,7 @@ export function createDrum(
       rest();
       return;
     }
-    const distance = Math.abs(index - state.position) * container.clientWidth;
+    const distance = Math.abs(index - state.position) * width();
     paint();
     tween = gsap.to(state, {
       position: index,
@@ -257,7 +240,7 @@ export function createDrum(
       start: drag.start,
       base: drag.base,
       dx,
-      width: container.clientWidth,
+      width: width(),
       count: count(),
       rtl: rtl(),
     });

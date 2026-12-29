@@ -265,6 +265,7 @@ export function ChapterWheel({
         <div
           aria-hidden="true"
           data-chapter-wheel-band=""
+          data-drum-band=""
           className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 rounded-control border-y border-stage-foreground/15 bg-stage-foreground/10"
           style={{ height: WHEEL_SLOT_HEIGHT }}
         />
@@ -276,6 +277,7 @@ export function ChapterWheel({
           aria-label={t({ id: 'chapters.title', message: 'Chapters' })}
           aria-activedescendant={count > 0 ? `${id}-${active}` : undefined}
           data-chapter-wheel=""
+          data-drum-tread=""
           className={cn(
             // Vertical pans are the wheel's; a sideways one is left for turning the drum.
             'relative cursor-grab touch-pan-y overflow-y-auto overscroll-contain rounded-control outline-none select-none data-dragging:cursor-grabbing data-dragging:snap-none',
@@ -336,6 +338,7 @@ export function ChapterWheel({
                   // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ruling: my3wuuee-25b9715127cc (ARIA option inside the virtualized ChapterWheel listbox)
                   role="option"
                   tabIndex={-1}
+                  data-drum-row=""
                   key={chapter.id}
                   id={`${id}-${index}`}
                   aria-label={optionLabel}

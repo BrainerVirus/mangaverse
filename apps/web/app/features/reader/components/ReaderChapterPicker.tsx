@@ -217,8 +217,11 @@ function FaceNote({
   return (
     <div className="relative text-stage-foreground">
       {/* The wheel's own height, whatever the screen. */}
-      <div aria-hidden="true" data-chapter-wheel="" />
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+      <div aria-hidden="true" data-chapter-wheel="" data-drum-tread="" />
+      <div
+        data-drum-note=""
+        className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center"
+      >
         {state === 'loading' ? (
           <LoaderCircle aria-hidden className="size-6 animate-spin motion-reduce:animate-none" />
         ) : null}

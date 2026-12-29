@@ -10,11 +10,14 @@ export interface DrumLanguage {
   readonly name: string;
 }
 
+const RAIL_NAME_CLASS =
+  'inline-flex min-h-11 min-w-11 items-center justify-center px-3 type-label whitespace-nowrap';
+
 type DrumKey = Pick<KeyboardEvent, 'key' | 'preventDefault' | 'stopPropagation'>;
 
 /** Scrolls the tab row, and nothing around it, until the chosen language is whole. */
 function bringIntoView(tab: HTMLElement | null) {
-  const row = tab?.parentElement;
+  const row = tab?.closest('[data-rail-scroll]');
   if (!tab || !row) return;
   const box = row.getBoundingClientRect();
   const chosen = tab.getBoundingClientRect();
@@ -39,9 +42,9 @@ function keyTarget(
 }
 
 /**
- * The chapter wheels of a title's languages as the sides of one solid (DESIGN.md §7.6): language
- * tabs above it, and a sideways swipe or Left and Right turn it. With one language it is only the
- * wheel.
+ * The chapter wheels of a title's languages as the sides of one solid (DESIGN.md §7.6): a segmented
+ * rail of language tabs above it, and a sideways swipe or Left and Right turn it. The rail's pill
+ * follows the same progress as the turn. With one language it is only the wheel.
  */
 export function ChapterDrum({
   languages,
@@ -60,6 +63,7 @@ export function ChapterDrum({
   const count = languages.length;
   const turns = count > 1;
   const drum = useRef<Drum | null>(null);
+  const rail = useRef<HTMLDivElement>(null);
   const latest = useRef({ count, rtl, onSelect, onFaceKey: (_event: DrumKey) => {} });
 
 
@@ -70,6 +74,7 @@ export function ChapterDrum({
       rtl: () => latest.current.rtl,
       count: () => latest.current.count,
       onTurn: (next) => latest.current.onSelect(next),
+      rail: () => rail.current,
     });
     drum.current = created;
     // Left and Right from a wheel reach the drum, which is no control of its own.
@@ -111,36 +116,59 @@ export function ChapterDrum({
     <div className="flex min-w-0 flex-col gap-3">
       {turns ? (
         <div
-          role="tablist"
-          aria-label={t({ id: 'chapters.language.title', message: 'Chapter language' })}
-          tabIndex={-1}
-          className="-m-0.5 flex min-w-0 gap-1.5 overflow-x-auto overscroll-x-contain p-0.5 scrollbar-none"
-          onKeyDown={(event) => handleKey(event, true)}
+          data-rail-scroll=""
+          className="-m-0.5 min-w-0 overflow-x-auto overscroll-x-contain p-0.5 scrollbar-none"
         >
-          {languages.map((language, at) => {
-            const selected = at === index;
-            return (
-              <button
-                key={language.tag}
-                ref={selected ? bringIntoView : undefined}
-                type="button"
-                role="tab"
-                id={tabId(at)}
-                aria-selected={selected}
-                aria-controls={selected ? faceId(at) : undefined}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => onSelect(at)}
-                className={cn(
-                  'inline-flex min-h-11 min-w-11 shrink-0 grow items-center justify-center rounded-control px-3 type-label whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-inset',
-                  selected
-                    ? 'bg-stage-selected text-stage-selected-foreground focus-visible:ring-stage-selected-foreground'
-                    : 'bg-stage-tile text-stage-foreground hover:bg-stage-foreground/10 focus-visible:ring-stage-foreground',
-                )}
+          <div className="w-max min-w-full rounded-control bg-stage-tile p-0.5">
+            <div
+              ref={rail}
+              role="tablist"
+              aria-label={t({ id: 'chapters.language.title', message: 'Chapter language' })}
+              tabIndex={-1}
+              className="relative grid auto-cols-fr grid-flow-col"
+              onKeyDown={(event) => handleKey(event, true)}
+            >
+              {languages.map((language, at) => (
+                <button
+                  key={language.tag}
+                  ref={at === index ? bringIntoView : undefined}
+                  type="button"
+                  role="tab"
+                  id={tabId(at)}
+                  aria-selected={at === index}
+                  aria-controls={at === index ? faceId(at) : undefined}
+                  tabIndex={at === index ? 0 : -1}
+                  onClick={() => onSelect(at)}
+                  className={cn(
+                    RAIL_NAME_CLASS,
+                    'rounded-badge text-stage-foreground outline-none focus-visible:ring-2 focus-visible:ring-stage-foreground',
+                  )}
+                >
+                  {language.name}
+                </button>
+              ))}
+              {/* The pill over the names, with its own copy of them in the pill's ink. */}
+              <span
+                aria-hidden="true"
+                data-drum-pill=""
+                className="pointer-events-none absolute inset-y-0 start-0 z-10 overflow-hidden rounded-badge bg-stage-selected"
               >
-                {language.name}
-              </button>
-            );
-          })}
+                <span
+                  data-drum-pill-ink=""
+                  className="absolute inset-y-0 start-0 grid auto-cols-fr grid-flow-col"
+                >
+                  {languages.map((language) => (
+                    <span
+                      key={language.tag}
+                      className={cn(RAIL_NAME_CLASS, 'text-stage-selected-foreground')}
+                    >
+                      {language.name}
+                    </span>
+                  ))}
+                </span>
+              </span>
+            </div>
+          </div>
         </div>
       ) : null}
       {/* A new set of languages is a new drum: it opens on its face without turning. */}
@@ -148,7 +176,8 @@ export function ChapterDrum({
         key={languages.map((language) => language.tag).join()}
         ref={attach}
         data-chapter-drum=""
-        className="-m-0.5 grid touch-pan-y overflow-clip"
+        // The box reaches the sheet's edges, so the solid is not cut while it turns.
+        className="group/drum relative -mx-5 -my-0.5 grid touch-pan-y overflow-clip px-5 py-0.5"
       >
         {languages.map((language, at) =>
           Math.abs(at - index) > 1 ? null : (
@@ -162,7 +191,8 @@ export function ChapterDrum({
               data-drum-face={at}
               data-language={language.tag}
               className={cn(
-                'col-start-1 row-start-1 min-w-0 rounded-control p-0.5 outline-none backface-hidden focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-inset',
+                // While the drum turns, its solid copy stands in for the live face.
+                'col-start-1 row-start-1 min-w-0 rounded-control outline-none group-data-drum-turning/drum:opacity-0 focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-inset',
                 at !== index && 'invisible',
               )}
             >
