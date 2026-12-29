@@ -18,6 +18,12 @@ export {
   type ActionBarMotionOptions,
 } from './shell/action-bar.js';
 export {
+  stickyHeaderEnter,
+  stickyHeaderExit,
+  stickyHeaderHide,
+  type StickyHeaderMotionOptions,
+} from './shell/sticky-header.js';
+export {
   cancelCoverMorph,
   captureCoverFlip,
   consumeCoverFlip,
