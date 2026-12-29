@@ -463,6 +463,7 @@ msgstr "Capítulos lidos"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ActivityPage.tsx
+#: app/features/library/components/HistoryWeek.tsx
 msgid "activity.recap.countChapters"
 msgstr "{chaptersRead, plural, one {# capítulo lido} other {# capítulos lidos}}"
 
@@ -7401,13 +7402,9 @@ msgstr "Salvando…"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/library-membership.ts
+#: app/routes/library_.history.lazy.tsx
 msgid "feedback.undo"
 msgstr "Desfazer"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.back"
-msgstr "Biblioteca"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7416,54 +7413,39 @@ msgstr "Ações do histórico"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: item.chapterIndex
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.chapterFallback"
 msgstr "Capítulo {0}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.chapterUntitled"
 msgstr "Capítulo"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.30d"
 msgstr "Limpar últimos 30 dias"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.7d"
 msgstr "Limpar últimos 7 dias"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.all"
 msgstr "Limpar todo o histórico…"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.hour"
 msgstr "Limpar última hora"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.clear.menuDescription"
-msgstr "Remova entradas do histórico por período. Seu progresso nos capítulos e sua biblioteca permanecem intactos."
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.clear.menuLabel"
-msgstr "Limpar histórico de leitura"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.today"
 msgstr "Limpar hoje"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.clear.trigger"
-msgstr "Limpar"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7501,12 +7483,6 @@ msgid "history.clearedNoneSuccess"
 msgstr "Nenhuma entrada corresponde a esse período."
 
 #. js-lingui-explicit-id
-#. placeholder {0}: result.deleted
-#: app/routes/library_.history.lazy.tsx
-msgid "history.clearedPeriodSuccess"
-msgstr "{0, plural, one {Limpa # entrada do histórico.} other {Limpas # entradas do histórico.}}"
-
-#. js-lingui-explicit-id
 #: app/routes/library_.history.lazy.tsx
 msgid "history.clearError"
 msgstr "Não foi possível limpar o histórico de leitura."
@@ -7522,6 +7498,11 @@ msgid "history.clearSelection"
 msgstr "Limpar seleção"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
+msgid "history.closeSearch"
+msgstr "Fechar busca"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
 msgid "history.day.today"
 msgstr "Hoje"
@@ -7532,7 +7513,7 @@ msgid "history.day.yesterday"
 msgstr "Ontem"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: result.deleted
+#. placeholder {0}: removed.count
 #: app/routes/library_.history.lazy.tsx
 msgid "history.deletedSuccess"
 msgstr "{0, plural, one {Removida # entrada do histórico.} other {Removidas # entradas do histórico.}}"
@@ -7546,11 +7527,6 @@ msgstr "Não foi possível remover o histórico de leitura."
 #: app/features/library/components/ReadingHistoryPage.tsx
 msgid "history.deleteSelected"
 msgstr "Excluir selecionados"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.description"
-msgstr "Capítulos que você leu neste dispositivo, do mais recente ao mais antigo."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7578,24 +7554,14 @@ msgid "history.emptyTitle"
 msgstr "Ainda não há histórico de leitura"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.incognito.active"
-msgstr "Ativo"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.incognito.activeDescription"
-msgstr "Pausado nesta sessão. Os capítulos abertos não atualizarão o histórico nem o progresso."
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.incognito.description"
-msgstr "Pause o registro do histórico de leitura e do progresso de capítulos durante esta sessão."
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.incognito.label"
 msgstr "Modo anônimo"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
+msgid "history.incognito.note"
+msgstr "O modo anônimo está ativado. O que você ler agora não fica salvo aqui."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7617,44 +7583,72 @@ msgstr "Carregando…"
 msgid "history.loadMore"
 msgstr "Carregar mais"
 
-#. Remove history entry accessible name; chapter title then manga title.
 #. js-lingui-explicit-id
-#. placeholder {0}: item.mangaTitle
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.row.deleteAria"
-msgstr "Remover {chapterLabel} de {0} do histórico"
+#: app/features/library/components/HistoryHeader.tsx
+msgid "history.moreActions"
+msgstr "Mais ações do histórico"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.row.resume"
-msgstr "Continuar"
+#. placeholder {0}: run.items.length
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.chapterCount"
+msgstr "{0, plural, one {# capítulo} other {# capítulos}}"
 
-#. Resume button accessible name; chapter title then manga title.
+#. Chapters read one after another: first and last number.
 #. js-lingui-explicit-id
-#. placeholder {0}: item.mangaTitle
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.row.resumeAria"
-msgstr "Continuar {chapterLabel} de {0}"
+#. placeholder {0}: range.from
+#. placeholder {1}: range.to
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.chapterRange"
+msgstr "Capítulos {0}–{1}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.continue"
+msgstr "Continuar lendo"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.delete"
+msgstr "Excluir"
+
+#. Removes this row from history; the title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.deleteTitleAria"
+msgstr "Excluir {title} do histórico"
 
 #. Checkbox accessible name; manga title then chapter title.
 #. js-lingui-explicit-id
-#. placeholder {0}: item.mangaTitle
-#: app/features/library/components/ReadingHistoryPage.tsx
+#. placeholder {0}: newest.mangaTitle
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.row.selectAria"
 msgstr "Selecionar {0}, {chapterLabel}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.titlePage"
+msgstr "Página do título"
+
+#. Opens the page of this title; the title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.titlePageAria"
+msgstr "Página de {title}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.searchAria"
 msgstr "Filtrar histórico de leitura por título"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.searchPlaceholder"
 msgstr "Filtrar por título…"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.select"
 msgstr "Selecionar"
 
@@ -7693,9 +7687,21 @@ msgid "history.showingCount"
 msgstr "Mostrando {0} de {total}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.title"
-msgstr "Histórico de leitura"
+#: app/routes/library_.history.lazy.tsx
+msgid "history.undoError"
+msgstr "Não foi possível recuperar as entradas."
+
+#. For screen readers: a weekday and how many chapters were read on it.
+#. js-lingui-explicit-id
+#. placeholder {0}: day.chapters
+#: app/features/library/components/HistoryWeek.tsx
+msgid "history.week.day"
+msgstr "{0, plural, one {{weekday}: # capítulo} other {{weekday}: # capítulos}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryWeek.tsx
+msgid "history.week.title"
+msgstr "Últimos 7 dias"
 
 #. js-lingui-explicit-id
 #: app/features/invite-link/InvitePage.tsx
@@ -8146,8 +8152,8 @@ msgid "library.activeFilters"
 msgstr "{activeFilterCount} ativo"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
 #: app/features/library/components/LibraryPage.tsx
-#: app/features/library/components/ReadingHistoryPage.tsx
 msgid "library.activity"
 msgstr "Atividade"
 
@@ -8451,7 +8457,9 @@ msgstr "Encontrar categoria…"
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts
 #: app/features/library/components/ActivityPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 #: app/features/library/components/LibraryPage.tsx
+#: app/features/library/components/ReadingHistoryPage.tsx
 msgid "library.history"
 msgstr "Histórico"
 

@@ -30,6 +30,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- History is a plain list made for touch: tap a row to go on reading, swipe left to delete, swipe right for the title page and hold for every action. Deleting and clearing a time range offer Undo, chapters read in a row share one line, and wide screens show the last seven days beside the list.
 - Place History in the primary navigation bar (Discover, Library, Search, History) and move Store into the mobile More sheet.
 - outbound recipe, provider, and gateway fetches now send a standard web-browser User-Agent and kind-appropriate Accept/Accept-Language headers while preserving gateway header-injection blocks and imageReferer rules (#943)
 - Unified the reader's top-left `ReaderBackPill` into a single persistent control that keeps showing the series title and chapter for a brief intro peek after a chapter opens (cancelling immediately on tap, scroll, or page turn), then smoothly GSAP-morphs down to the round exit button and expands smoothly back in place whenever center-tap chrome opens (snapping instantly under reduced motion).

@@ -102,6 +102,10 @@
           "cover-initial-rise-60",
           "cover-recovered",
           "touch-hold",
+          "surface-wide",
+          "row-rules",
+          "row-rules-bleed",
+          "swipe-face",
           "peek-art",
           "poster-hero-height",
           "poster-hero-art",
@@ -643,9 +647,7 @@
       }
     },
     {
-      "files": [
-        "**/apps/web/app/features/reader/components/ChapterWheel.tsx"
-      ],
+      "files": ["**/apps/web/app/features/reader/components/ChapterWheel.tsx"],
       "rules": {
         "shadcn/no-inline-styles": ["error", { "allow": ["height", "top", "transform", "opacity"] }]
       }

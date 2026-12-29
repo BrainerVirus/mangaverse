@@ -463,6 +463,7 @@ msgstr "읽은 챕터"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ActivityPage.tsx
+#: app/features/library/components/HistoryWeek.tsx
 msgid "activity.recap.countChapters"
 msgstr "{chaptersRead, plural, one {#개 챕터 읽음} other {#개 챕터 읽음}}"
 
@@ -7401,13 +7402,9 @@ msgstr "저장 중…"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/library-membership.ts
+#: app/routes/library_.history.lazy.tsx
 msgid "feedback.undo"
 msgstr "실행 취소"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.back"
-msgstr "라이브러리"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7416,54 +7413,39 @@ msgstr "기록 작업"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: item.chapterIndex
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.chapterFallback"
 msgstr "{0}화"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.chapterUntitled"
 msgstr "챕터"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.30d"
 msgstr "최근 30일 삭제"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.7d"
 msgstr "최근 7일 삭제"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.all"
 msgstr "모든 기록 삭제…"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.hour"
 msgstr "최근 1시간 삭제"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.clear.menuDescription"
-msgstr "기간별로 읽기 기록을 삭제합니다. 챕터 진행률과 라이브러리는 그대로 유지됩니다."
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.clear.menuLabel"
-msgstr "읽기 기록 삭제"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.today"
 msgstr "오늘 기록 삭제"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.clear.trigger"
-msgstr "삭제"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7501,12 +7483,6 @@ msgid "history.clearedNoneSuccess"
 msgstr "해당 기간에 일치하는 기록이 없습니다."
 
 #. js-lingui-explicit-id
-#. placeholder {0}: result.deleted
-#: app/routes/library_.history.lazy.tsx
-msgid "history.clearedPeriodSuccess"
-msgstr "{0, plural, one {기록 #개를 삭제했습니다.} other {기록 #개를 삭제했습니다.}}"
-
-#. js-lingui-explicit-id
 #: app/routes/library_.history.lazy.tsx
 msgid "history.clearError"
 msgstr "읽기 기록을 삭제하지 못했습니다."
@@ -7522,6 +7498,11 @@ msgid "history.clearSelection"
 msgstr "선택 해제"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
+msgid "history.closeSearch"
+msgstr "검색 닫기"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
 msgid "history.day.today"
 msgstr "오늘"
@@ -7532,7 +7513,7 @@ msgid "history.day.yesterday"
 msgstr "어제"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: result.deleted
+#. placeholder {0}: removed.count
 #: app/routes/library_.history.lazy.tsx
 msgid "history.deletedSuccess"
 msgstr "{0, plural, one {기록 #개를 삭제했습니다.} other {기록 #개를 삭제했습니다.}}"
@@ -7546,11 +7527,6 @@ msgstr "읽기 기록을 삭제하지 못했습니다."
 #: app/features/library/components/ReadingHistoryPage.tsx
 msgid "history.deleteSelected"
 msgstr "선택 항목 삭제"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.description"
-msgstr "이 기기에서 읽은 챕터를 최신순으로 보여줍니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7578,24 +7554,14 @@ msgid "history.emptyTitle"
 msgstr "아직 읽기 기록이 없습니다"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.incognito.active"
-msgstr "활성"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.incognito.activeDescription"
-msgstr "이번 세션 동안 일시 중지되었습니다. 여는 챕터는 기록이나 진행률에 저장되지 않습니다."
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.incognito.description"
-msgstr "이번 세션에서 읽는 동안 읽기 기록 및 챕터 진행률 저장을 일시 중지합니다."
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.incognito.label"
 msgstr "시크릿 모드"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
+msgid "history.incognito.note"
+msgstr "시크릿 모드가 켜져 있습니다. 지금 읽는 내용은 여기에 저장되지 않습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7617,44 +7583,72 @@ msgstr "불러오는 중…"
 msgid "history.loadMore"
 msgstr "더 불러오기"
 
-#. Remove history entry accessible name; chapter title then manga title.
 #. js-lingui-explicit-id
-#. placeholder {0}: item.mangaTitle
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.row.deleteAria"
-msgstr "기록에서 {0}의 {chapterLabel} 삭제"
+#: app/features/library/components/HistoryHeader.tsx
+msgid "history.moreActions"
+msgstr "기록 추가 작업"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.row.resume"
-msgstr "이어 읽기"
+#. placeholder {0}: run.items.length
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.chapterCount"
+msgstr "{0, plural, one {#화} other {#화}}"
 
-#. Resume button accessible name; chapter title then manga title.
+#. Chapters read one after another: first and last number.
 #. js-lingui-explicit-id
-#. placeholder {0}: item.mangaTitle
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.row.resumeAria"
-msgstr "{0}의 {chapterLabel} 이어 읽기"
+#. placeholder {0}: range.from
+#. placeholder {1}: range.to
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.chapterRange"
+msgstr "{0}~{1}화"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.continue"
+msgstr "이어서 읽기"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.delete"
+msgstr "삭제"
+
+#. Removes this row from history; the title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.deleteTitleAria"
+msgstr "기록에서 {title} 삭제"
 
 #. Checkbox accessible name; manga title then chapter title.
 #. js-lingui-explicit-id
-#. placeholder {0}: item.mangaTitle
-#: app/features/library/components/ReadingHistoryPage.tsx
+#. placeholder {0}: newest.mangaTitle
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.row.selectAria"
 msgstr "{0}, {chapterLabel} 선택"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.titlePage"
+msgstr "작품 페이지"
+
+#. Opens the page of this title; the title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.titlePageAria"
+msgstr "{title} 작품 페이지"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.searchAria"
 msgstr "제목으로 읽기 기록 필터링"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.searchPlaceholder"
 msgstr "제목으로 필터링…"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.select"
 msgstr "선택"
 
@@ -7693,9 +7687,21 @@ msgid "history.showingCount"
 msgstr "{total}개 중 {0}개 표시"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.title"
-msgstr "읽기 기록"
+#: app/routes/library_.history.lazy.tsx
+msgid "history.undoError"
+msgstr "항목을 되돌리지 못했습니다."
+
+#. For screen readers: a weekday and how many chapters were read on it.
+#. js-lingui-explicit-id
+#. placeholder {0}: day.chapters
+#: app/features/library/components/HistoryWeek.tsx
+msgid "history.week.day"
+msgstr "{0, plural, other {{weekday}: #화}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryWeek.tsx
+msgid "history.week.title"
+msgstr "최근 7일"
 
 #. js-lingui-explicit-id
 #: app/features/invite-link/InvitePage.tsx
@@ -8146,8 +8152,8 @@ msgid "library.activeFilters"
 msgstr "{activeFilterCount}개 활성"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
 #: app/features/library/components/LibraryPage.tsx
-#: app/features/library/components/ReadingHistoryPage.tsx
 msgid "library.activity"
 msgstr "활동"
 
@@ -8451,7 +8457,9 @@ msgstr "카테고리 찾기…"
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts
 #: app/features/library/components/ActivityPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 #: app/features/library/components/LibraryPage.tsx
+#: app/features/library/components/ReadingHistoryPage.tsx
 msgid "library.history"
 msgstr "기록"
 

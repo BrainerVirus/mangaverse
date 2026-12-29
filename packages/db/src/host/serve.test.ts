@@ -12,6 +12,7 @@ import {
   createLibraryCategory,
   createMangaIdentityWithInitialMapping,
   deleteReadingHistoryEntries,
+  restoreReadingHistoryEntries,
   getAppSetting,
   getReaderSettings,
   getTitleReaderSettingsLayers,
@@ -463,7 +464,11 @@ describe('data host', () => {
     );
     expect(invalidClear.code).toBe(DATA_HOST_ERROR.invalidInput);
 
-    expect(await deleteReadingHistoryEntries(db, queried.items[1]!.rowIds)).toEqual({ deleted: 1 });
+    const removed = await deleteReadingHistoryEntries(db, queried.items[1]!.rowIds);
+    expect(removed.deleted).toBe(1);
+    expect(await restoreReadingHistoryEntries(db, removed.rows)).toEqual({ restored: 1 });
+    expect((await queryReadingHistory(db, { timeZone: 'UTC' })).total).toBe(2);
+    await deleteReadingHistoryEntries(db, queried.items[1]!.rowIds);
     expect((await queryReadingHistory(db, { timeZone: 'UTC' })).total).toBe(1);
 
     expect(
@@ -472,7 +477,7 @@ describe('data host', () => {
         timeZone: 'UTC',
         now: '2026-12-26T12:00:00.000Z',
       }),
-    ).toEqual({ deleted: 1 });
+    ).toMatchObject({ deleted: 1 });
     expect((await queryReadingHistory(db, { timeZone: 'UTC' })).total).toBe(0);
   });
 });
