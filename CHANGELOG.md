@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Promoted MangaSushi, Olympus Scanlation, and Flame Comics to the production gateway policy.
 - Drafted nightly gateway policy entries for MangaSushi, Olympus Scanlation, and Flame Comics.
 - declarative clientFilter search support with diacritic-insensitive token matching, relevance ranking, local pagination, and bounded in-memory TTL catalog caching for static-index v2 recipes (#951).
 - compact sticky glass section header with Back button and truncated title while scrolling Discover expanded section lists (#949).
