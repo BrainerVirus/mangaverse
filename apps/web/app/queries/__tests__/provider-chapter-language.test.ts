@@ -78,20 +78,25 @@ async function spanishTitle() {
   });
   if (!created.ok) throw new Error(created.error.message);
   const { mangaId, mappingId } = created.value;
+  // Chapter 1 in Spanish, the number the English release also has.
   await upsertChapterWithPages(db, {
     chapterId: toChapterId('es-saved'),
     mangaId,
     providerMappingId: mappingId,
     providerId: 'prov-a',
+    providerChapterId: 'es-saved',
+    releaseId: 'es-saved',
     language: 'es',
     title: 'Saved ES',
-    index: 2,
+    index: 1,
     pages: [],
   });
   await setMangaChapterSelection(db, mangaId, { kind: 'only', tags: ['es'] });
   const mapping = { id: mappingId, providerId: toProviderId('prov-a'), providerMangaId: 'remote-a' };
   const saved = async () =>
-    (await listChaptersForManga(db, mangaId)).map((chapter) => chapter.id as string).sort();
+    (await listChaptersForManga(db, mangaId))
+      .map((chapter) => `${chapter.id} ${chapter.language} ${chapter.title}`)
+      .sort();
   return { db, mangaId, mapping, saved };
 }
 
@@ -106,7 +111,7 @@ describe('asking a source for one language of a title', () => {
     });
 
     expect(asked).toEqual([{ kind: 'only', tags: ['en'] }]);
-    expect(await saved()).toEqual(['en-1', 'es-saved']);
+    expect(await saved()).toEqual(['en-1 en en 1', 'es-saved es Saved ES']);
     expect((await getMangaIdentity(db, mangaId))?.chapterSelection).toEqual({
       kind: 'only',
       tags: ['es'],
@@ -120,6 +125,6 @@ describe('asking a source for one language of a title', () => {
     await hydrateProviderChaptersForMapping(db, mangaId, mapping);
 
     expect(asked).toEqual([{ kind: 'only', tags: ['es'] }]);
-    expect(await saved()).toEqual(['es-1', 'es-saved']);
+    expect(await saved()).toEqual(['es-1 es es 1', 'es-saved es Saved ES']);
   });
 });
