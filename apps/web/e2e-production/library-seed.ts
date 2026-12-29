@@ -18,6 +18,8 @@ export interface SeedPlan {
   readonly titles: number;
   /** The first this-many titles have a chapter in progress. */
   readonly reading: number;
+  /** Every chapter of the first this-many titles was read just now, a title after another. */
+  readonly history?: number;
   /** Real titles instead of the numbered ones, each with a cover of its own. */
   readonly names?: readonly string[];
   /** Restored with the titles, so the next document opens in this language and theme. */
@@ -60,6 +62,8 @@ export async function seedShelves(page: Page, plan: SeedPlan): Promise<void> {
   backup.library = [];
   backup.chapters = [];
   delete backup.chapterReadStates;
+  const history: Row[] = [];
+  backup['readingHistory'] = history;
   for (let index = 0; index < plan.titles; index += 1) {
     const id = `seed-manga-${index}`;
     const mappingId = `seed-map-${index}`;
@@ -85,6 +89,14 @@ export async function seedShelves(page: Page, plan: SeedPlan): Promise<void> {
         title: `Ch. ${at + 1} - Part ${at + 1}`,
         index: at + 1,
       });
+      if (index < (plan.history ?? 0)) {
+        history.push({
+          id: `seed-read-${index}-${at}`,
+          mangaId: id,
+          chapterId,
+          readAt: new Date(Date.now() - (index * 3 + 3 - at) * 1_000).toISOString(),
+        });
+      }
     }
     backup.library.push({
       ...entry,

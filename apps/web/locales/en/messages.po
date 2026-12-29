@@ -463,6 +463,7 @@ msgstr "Chapters read"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ActivityPage.tsx
+#: app/features/library/components/HistoryWeek.tsx
 msgid "activity.recap.countChapters"
 msgstr "{chaptersRead, plural, one {# chapter read} other {# chapters read}}"
 
@@ -3451,6 +3452,7 @@ msgid "discover.open"
 msgstr "Open"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.genres"
 msgstr "Browse by genre"
@@ -3489,6 +3491,7 @@ msgid "discover.searchSource"
 msgstr "Search shops…"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/features/search/components/DiscoverShapedSections.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.finished"
@@ -3510,6 +3513,7 @@ msgid "discover.section.popular"
 msgstr "Popular"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.recent"
 msgstr "Recently added"
@@ -3520,11 +3524,13 @@ msgid "discover.section.spanishWebtoons"
 msgstr "Spanish webtoons"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.topRated"
 msgstr "Top rated"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.trending"
 msgstr "Trending this month"
@@ -7310,13 +7316,9 @@ msgstr "Saving…"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/library-membership.ts
+#: app/routes/library_.history.lazy.tsx
 msgid "feedback.undo"
 msgstr "Undo"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.back"
-msgstr "Library"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7325,54 +7327,39 @@ msgstr "History actions"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: item.chapterIndex
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.chapterFallback"
 msgstr "Chapter {0}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.chapterUntitled"
 msgstr "Chapter"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.30d"
 msgstr "Clear last 30 days"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.7d"
 msgstr "Clear last 7 days"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.all"
 msgstr "Clear all history…"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.hour"
 msgstr "Clear last hour"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.clear.menuDescription"
-msgstr "Remove reading history entries by time range. Your chapter progress and library stay untouched."
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.clear.menuLabel"
-msgstr "Clear reading history"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.today"
 msgstr "Clear today"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.clear.trigger"
-msgstr "Clear"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7410,12 +7397,6 @@ msgid "history.clearedNoneSuccess"
 msgstr "No history entries matched that time range."
 
 #. js-lingui-explicit-id
-#. placeholder {0}: result.deleted
-#: app/routes/library_.history.lazy.tsx
-msgid "history.clearedPeriodSuccess"
-msgstr "{0, plural, one {Cleared # history entry.} other {Cleared # history entries.}}"
-
-#. js-lingui-explicit-id
 #: app/routes/library_.history.lazy.tsx
 msgid "history.clearError"
 msgstr "Could not clear reading history."
@@ -7431,6 +7412,11 @@ msgid "history.clearSelection"
 msgstr "Clear selection"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
+msgid "history.closeSearch"
+msgstr "Close search"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
 msgid "history.day.today"
 msgstr "Today"
@@ -7441,7 +7427,7 @@ msgid "history.day.yesterday"
 msgstr "Yesterday"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: result.deleted
+#. placeholder {0}: removed.count
 #: app/routes/library_.history.lazy.tsx
 msgid "history.deletedSuccess"
 msgstr "{0, plural, one {Removed # history entry.} other {Removed # history entries.}}"
@@ -7455,11 +7441,6 @@ msgstr "Could not remove reading history."
 #: app/features/library/components/ReadingHistoryPage.tsx
 msgid "history.deleteSelected"
 msgstr "Delete selected"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.description"
-msgstr "Chapters you've read on this device, newest first."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7487,24 +7468,14 @@ msgid "history.emptyTitle"
 msgstr "No reading history yet"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.incognito.active"
-msgstr "Active"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.incognito.activeDescription"
-msgstr "Paused for this session. Chapters you open won't update reading history or progress."
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.incognito.description"
-msgstr "Pause recording reading history and chapter progress while you read in this session."
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.incognito.label"
 msgstr "Incognito mode"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
+msgid "history.incognito.note"
+msgstr "Incognito is on. What you read now is not saved here."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7526,44 +7497,72 @@ msgstr "Loading…"
 msgid "history.loadMore"
 msgstr "Load more"
 
-#. Remove history entry accessible name; chapter title then manga title.
 #. js-lingui-explicit-id
-#. placeholder {0}: item.mangaTitle
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.row.deleteAria"
-msgstr "Remove {chapterLabel} of {0} from history"
+#: app/features/library/components/HistoryHeader.tsx
+msgid "history.moreActions"
+msgstr "More history actions"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.row.resume"
-msgstr "Resume"
+#. placeholder {0}: run.items.length
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.chapterCount"
+msgstr "{0, plural, one {# chapter} other {# chapters}}"
 
-#. Resume button accessible name; chapter title then manga title.
+#. Chapters read one after another: first and last number.
 #. js-lingui-explicit-id
-#. placeholder {0}: item.mangaTitle
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.row.resumeAria"
-msgstr "Resume {chapterLabel} of {0}"
+#. placeholder {0}: range.from
+#. placeholder {1}: range.to
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.chapterRange"
+msgstr "Chapters {0}–{1}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.continue"
+msgstr "Continue reading"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.delete"
+msgstr "Delete"
+
+#. Removes this row from history; the title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.deleteTitleAria"
+msgstr "Delete {title} from history"
 
 #. Checkbox accessible name; manga title then chapter title.
 #. js-lingui-explicit-id
-#. placeholder {0}: item.mangaTitle
-#: app/features/library/components/ReadingHistoryPage.tsx
+#. placeholder {0}: newest.mangaTitle
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.row.selectAria"
 msgstr "Select {0}, {chapterLabel}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.titlePage"
+msgstr "Title page"
+
+#. Opens the page of this title; the title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.titlePageAria"
+msgstr "Title page of {title}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.searchAria"
 msgstr "Filter reading history by title"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.searchPlaceholder"
 msgstr "Filter by title…"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.select"
 msgstr "Select"
 
@@ -7602,9 +7601,21 @@ msgid "history.showingCount"
 msgstr "Showing {0} of {total}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.title"
-msgstr "Reading history"
+#: app/routes/library_.history.lazy.tsx
+msgid "history.undoError"
+msgstr "Could not bring the entries back."
+
+#. For screen readers: a weekday and how many chapters were read on it.
+#. js-lingui-explicit-id
+#. placeholder {0}: day.chapters
+#: app/features/library/components/HistoryWeek.tsx
+msgid "history.week.day"
+msgstr "{0, plural, one {{weekday}: # chapter} other {{weekday}: # chapters}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryWeek.tsx
+msgid "history.week.title"
+msgstr "Last 7 days"
 
 #. js-lingui-explicit-id
 #: app/features/invite-link/InvitePage.tsx
@@ -8055,8 +8066,8 @@ msgid "library.activeFilters"
 msgstr "{activeFilterCount} active"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
 #: app/features/library/components/LibraryPage.tsx
-#: app/features/library/components/ReadingHistoryPage.tsx
 msgid "library.activity"
 msgstr "Activity"
 
@@ -8358,8 +8369,11 @@ msgid "library.findCategoryPlaceholder"
 msgstr "Find category…"
 
 #. js-lingui-explicit-id
+#: app/components/shell/nav-items.ts
 #: app/features/library/components/ActivityPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 #: app/features/library/components/LibraryPage.tsx
+#: app/features/library/components/ReadingHistoryPage.tsx
 msgid "library.history"
 msgstr "History"
 
@@ -14507,6 +14521,7 @@ msgstr "Search your manga"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
+#: app/features/library/components/MangaDetailPage.tsx
 msgid "state.error.back"
 msgstr "Go Back"
 
@@ -14527,6 +14542,9 @@ msgstr "Couldn’t copy"
 #: app/features/invite-link/InvitePage.tsx
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/features/invites/components/RevokeDialog.tsx
+#: app/features/library/components/MangaChapterList.tsx
+#: app/features/library/components/MangaDetailPage.tsx
+#: app/features/library/components/MangaRelatedTitles.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx

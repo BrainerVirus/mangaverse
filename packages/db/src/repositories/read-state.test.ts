@@ -12,6 +12,7 @@ import {
   appendReadingHistory,
   clearReadingHistory,
   deleteReadingHistoryEntries,
+  restoreReadingHistoryEntries,
   getChapterReadState,
   listReadingHistory,
   markPreviousChaptersCompleted,
@@ -236,8 +237,16 @@ describe('reading history data layer (#764 H1)', () => {
 
     // Deleting the collapsed item removes every underlying duplicate row.
     const removed = await deleteReadingHistoryEntries(db, result.items[1]!.rowIds);
-    expect(removed).toEqual({ deleted: 2 });
+    expect(removed.deleted).toBe(2);
     expect((await listReadingHistory(db)).map((row) => row.id)).toEqual(['legacy-3']);
+
+    // Undo puts the same rows back once; a row whose title is gone is skipped.
+    const orphan = { ...removed.rows[0]!, id: 'orphan', mangaId: toMangaId('gone') };
+    expect(await restoreReadingHistoryEntries(db, [...removed.rows, orphan])).toEqual({
+      restored: 2,
+    });
+    expect(await restoreReadingHistoryEntries(db, removed.rows)).toEqual({ restored: 0 });
+    expect(await queryReadingHistory(db, { timeZone: 'UTC' })).toEqual(result);
     raw.close();
   });
 

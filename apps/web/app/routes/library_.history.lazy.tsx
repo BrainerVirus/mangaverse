@@ -1,9 +1,14 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router';
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
-import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
+import { notify } from '@app/design-system';
 import { resolveReadingRecapTimeZone, type ReadingHistoryClearPeriod } from '@app/shared';
 import {
   clearReadingHistoryRange,
@@ -12,7 +17,10 @@ import {
   READING_HISTORY_PAGE_SIZE,
   ReadingHistoryPage,
   removeReadingHistoryEntries,
+  restoreRemovedReadingHistory,
+  type ReadingHistoryEntry,
   type ReadingHistoryListItem,
+  type ReadingHistoryQueryResult,
 } from '@/features/library';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { useIncognitoStore } from '@/stores/useIncognitoStore';
@@ -25,6 +33,25 @@ import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/loca
 export const Route = createLazyFileRoute('/library_/history')({
   component: HistoryRoute,
 });
+
+const DELETE_KEY = ['reading-history', 'delete'] as const;
+
+type HistoryPages = InfiniteData<ReadingHistoryQueryResult, number>;
+
+function withoutEntries(
+  data: HistoryPages | undefined,
+  rowIds: ReadonlySet<string>,
+): HistoryPages | undefined {
+  if (data === undefined) return undefined;
+  const pages = data.pages.map((page) => ({
+    ...page,
+    items: page.items.filter((item) => !item.rowIds.some((id) => rowIds.has(id))),
+  }));
+  const count = (list: readonly ReadingHistoryQueryResult[]) =>
+    list.reduce((sum, page) => sum + page.items.length, 0);
+  const removed = count(data.pages) - count(pages);
+  return { ...data, pages: pages.map((page) => ({ ...page, total: page.total - removed })) };
+}
 
 function HistoryRoute() {
   return (
@@ -47,18 +74,6 @@ function LocalizedHistoryRoute() {
   const timeZone = resolveReadingRecapTimeZone();
   const incognito = useIncognitoStore((s) => s.enabled);
   const setIncognito = useIncognitoStore((s) => s.setEnabled);
-
-  const providerInfo = useQuery({
-    queryKey: extensionsQueryKeys.ui(),
-    queryFn: () => fetchProviderUiInfo(db!),
-    enabled: dbReady,
-  });
-
-  const providerLabels = useMemo(() => {
-    const next: Record<string, string> = {};
-    for (const provider of providerInfo.data ?? []) next[provider.id] = provider.name;
-    return next;
-  }, [providerInfo.data]);
 
   const historyQuery = useInfiniteQuery({
     queryKey: libraryQueryKeys.history(query, timeZone),
@@ -83,7 +98,40 @@ function LocalizedHistoryRoute() {
     void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.recapAll() });
   };
 
+  const undoMutation = useMutation({
+    meta: saveFeedback(
+      t({ id: 'history.undoError', message: 'Could not bring the entries back.' }),
+    ),
+    mutationFn: async (rows: readonly ReadingHistoryEntry[]) => {
+      if (db === null) throw new Error('Local database is not ready.');
+      return restoreRemovedReadingHistory(db, rows);
+    },
+    onSettled: invalidateHistory,
+  });
+
+  /** Says what went and offers it back for eight seconds. */
+  const offerUndo = (removed: {
+    readonly rows: readonly ReadingHistoryEntry[];
+    readonly count: number;
+  }) => {
+    const [first] = removed.rows;
+    if (first === undefined) return;
+    notify.undoable({
+      key: `history:${first.id}`,
+      message: t({
+        id: 'history.deletedSuccess',
+        message: plural(removed.count, {
+          one: 'Removed # history entry.',
+          other: 'Removed # history entries.',
+        }),
+      }),
+      undoLabel: t({ id: 'feedback.undo', message: 'Undo' }),
+      onUndo: () => undoMutation.mutate(removed.rows),
+    });
+  };
+
   const deleteMutation = useMutation({
+    mutationKey: DELETE_KEY,
     meta: saveFeedback(
       t({ id: 'history.deleteError', message: 'Could not remove reading history.' }),
     ),
@@ -91,20 +139,24 @@ function LocalizedHistoryRoute() {
       if (db === null) throw new Error('Local database is not ready.');
       return removeReadingHistoryEntries(db, rowIds);
     },
-    onSuccess: (result) => {
-      if (result.deleted > 0) {
-        feedback.onSuccess(
-          t({
-            id: 'history.deletedSuccess',
-            message: plural(result.deleted, {
-              one: 'Removed # history entry.',
-              other: 'Removed # history entries.',
-            }),
-          }),
-        );
-      }
+    // The row has left under the finger, so the list closes up before the database answers.
+    onMutate: async (rowIds) => {
+      await queryClient.cancelQueries({ queryKey: libraryQueryKeys.historyAll() });
+      queryClient.setQueriesData<HistoryPages>(
+        { queryKey: libraryQueryKeys.historyAll() },
+        (data) => withoutEntries(data, new Set(rowIds)),
+      );
     },
-    onSettled: invalidateHistory,
+    onSuccess: ({ rows }) =>
+      offerUndo({
+        rows,
+        // Saves of one chapter are one entry on the page.
+        count: new Set(rows.map((row) => `${row.mangaId}|${row.chapterId}`)).size,
+      }),
+    // While another delete is on its way, a refetch would bring its row back for a moment.
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey: DELETE_KEY }) === 1) invalidateHistory();
+    },
   });
 
   const clearMutation = useMutation({
@@ -131,15 +183,7 @@ function LocalizedHistoryRoute() {
         );
         return;
       }
-      feedback.onSuccess(
-        t({
-          id: 'history.clearedPeriodSuccess',
-          message: plural(result.deleted, {
-            one: 'Cleared # history entry.',
-            other: 'Cleared # history entries.',
-          }),
-        }),
-      );
+      offerUndo({ rows: result.rows, count: result.deleted });
     },
     onSettled: invalidateHistory,
   });
@@ -200,9 +244,8 @@ function LocalizedHistoryRoute() {
       onQueryChange={handleQueryChange}
       incognito={incognito}
       onIncognitoChange={setIncognito}
-      providerLabels={providerLabels}
       timeZone={timeZone}
-      busy={deleteMutation.isPending || clearMutation.isPending}
+      busy={clearMutation.isPending}
       clearingAll={clearMutation.isPending && clearMutation.variables === 'all'}
       onResumeChapter={handleResumeChapter}
       onOpenManga={handleOpenManga}
@@ -210,7 +253,6 @@ function LocalizedHistoryRoute() {
       onClearPeriod={(period) => clearMutation.mutateAsync(period).then(() => undefined)}
       onLoadMore={() => void historyQuery.fetchNextPage()}
       onOpenActivity={() => void navigate({ to: '/library/activity' })}
-      onBack={() => void navigate({ to: '/library' })}
       onRetry={handleRetry}
     />
   );

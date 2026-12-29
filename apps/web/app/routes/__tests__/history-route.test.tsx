@@ -10,10 +10,13 @@ import { toChapterId, toMangaId, toProviderId, type ReadingHistoryClearPeriod } 
 import type {
   ClearReadingHistoryInput,
   DeleteReadingHistoryResult,
+  ReadingHistoryEntry,
   ReadingHistoryListItem,
   ReadingHistoryQuery,
   ReadingHistoryQueryResult,
 } from '@/data/library-repository';
+import type * as DesignSystem from '@app/design-system';
+import type { NotifyUndoableInput } from '@app/design-system';
 import { useIncognitoStore } from '@/stores/useIncognitoStore';
 
 const mocks = vi.hoisted(() => ({
@@ -28,7 +31,9 @@ const mocks = vi.hoisted(() => ({
     vi.fn<(db: unknown, ids: readonly string[]) => Promise<DeleteReadingHistoryResult>>(),
   clearReadingHistory:
     vi.fn<(db: unknown, input: ClearReadingHistoryInput) => Promise<DeleteReadingHistoryResult>>(),
-  fetchProviderUiInfo: vi.fn<() => Promise<{ id: string; name: string }[]>>(),
+  restoreReadingHistoryEntries:
+    vi.fn<(db: unknown, rows: readonly ReadingHistoryEntry[]) => Promise<{ restored: number }>>(),
+  undoable: vi.fn<(input: NotifyUndoableInput) => void>(),
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -53,15 +58,14 @@ vi.mock('@/data/library-repository', async (importOriginal) => {
       mocks.deleteReadingHistoryEntries(db, ids),
     clearReadingHistory: (db: unknown, input: ClearReadingHistoryInput) =>
       mocks.clearReadingHistory(db, input),
+    restoreReadingHistoryEntries: (db: unknown, rows: readonly ReadingHistoryEntry[]) =>
+      mocks.restoreReadingHistoryEntries(db, rows),
   };
 });
 
-vi.mock('@app/extensions', async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>();
-  return {
-    ...actual,
-    fetchProviderUiInfo: () => mocks.fetchProviderUiInfo(),
-  };
+vi.mock('@app/design-system', async (importOriginal) => {
+  const actual = await importOriginal<typeof DesignSystem>();
+  return { ...actual, notify: { ...actual.notify, undoable: mocks.undoable } };
 });
 
 vi.mock('../../providers/local-db-provider.js', () => ({
@@ -101,6 +105,9 @@ const SAMPLE_ITEMS: readonly ReadingHistoryListItem[] = [
 
 let storedItems: ReadingHistoryListItem[] = [];
 
+const rowsOf = ({ rowIds, mangaId, chapterId, readAt }: ReadingHistoryListItem) =>
+  rowIds.map((id): ReadingHistoryEntry => ({ id, mangaId, chapterId, readAt }));
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.db = { id: 'db' };
@@ -110,7 +117,6 @@ beforeEach(() => {
   mocks.navigate.mockResolvedValue(undefined);
   useIncognitoStore.getState().setEnabled(false);
   storedItems = [...SAMPLE_ITEMS];
-  mocks.fetchProviderUiInfo.mockResolvedValue([{ id: 'prov-a', name: 'MangaDex' }]);
   mocks.queryReadingHistory.mockImplementation(async (_db, input) => {
     const q = (input?.query ?? '').trim().toLowerCase();
     const filtered =
@@ -121,9 +127,9 @@ beforeEach(() => {
   });
   mocks.deleteReadingHistoryEntries.mockImplementation(async (_db, ids) => {
     const idSet = new Set(ids);
-    const before = storedItems.length;
-    storedItems = storedItems.filter((item) => !item.rowIds.some((id) => idSet.has(id)));
-    return { deleted: before - storedItems.length };
+    const gone = storedItems.filter((item) => item.rowIds.some((id) => idSet.has(id)));
+    storedItems = storedItems.filter((item) => !gone.includes(item));
+    return { deleted: gone.length, rows: gone.flatMap(rowsOf) };
   });
   mocks.clearReadingHistory.mockImplementation(async (_db, input) => {
     const before = storedItems.length;
@@ -132,7 +138,7 @@ beforeEach(() => {
     } else if (input.period === 'today') {
       storedItems = storedItems.filter((item) => item.id !== 'row-1');
     }
-    return { deleted: before - storedItems.length };
+    return { deleted: before - storedItems.length, rows: [] };
   });
 });
 
@@ -162,7 +168,7 @@ describe('/library/history route', () => {
     expect(screen.getByText('Dandadan')).toBeVisible();
 
     // Resume opens the reader route with reader session state.
-    await user.click(screen.getByRole('button', { name: 'Resume Chapter 1 of Chainsaw Man' }));
+    await user.click(screen.getByRole('button', { name: /^Chainsaw Man/ }));
     expect(mocks.navigate).toHaveBeenCalledWith(
       expect.objectContaining({
         to: '/reader/$chapterId',
@@ -170,22 +176,18 @@ describe('/library/history route', () => {
       }),
     );
 
-    // Incognito switch writes to the shared Zustand store.
-    await user.click(screen.getByRole('switch', { name: 'Incognito mode' }));
+    // Incognito writes to the shared Zustand store.
+    await user.click(screen.getByRole('button', { name: 'Incognito mode' }));
     expect(useIncognitoStore.getState().enabled).toBe(true);
 
-    // Single delete removes collapsed rowIds via H1 procedure and refetches.
-    await user.click(
-      screen.getByRole('button', { name: 'Remove Chapter 1 of Chainsaw Man from history' }),
-    );
-    await waitFor(() =>
-      expect(mocks.deleteReadingHistoryEntries).toHaveBeenCalledWith(mocks.db, ['row-1', 'row-1b']),
-    );
+    // Deleting takes the row away at once and offers it back.
+    await user.click(screen.getByRole('button', { name: 'Delete Chainsaw Man from history' }));
     await waitFor(() => expect(screen.queryByText('Chainsaw Man')).toBeNull());
+    expect(mocks.deleteReadingHistoryEntries).toHaveBeenCalledWith(mocks.db, ['row-1', 'row-1b']);
     expect(screen.getByText('Dandadan')).toBeVisible();
 
     // Clear all confirms through alertdialog and invokes clearReadingHistory('all').
-    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    await user.click(screen.getByRole('button', { name: 'More history actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Clear all history…' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Clear all reading history?' });
     await user.click(within(dialog).getByRole('button', { name: 'Clear all history' }));
@@ -199,13 +201,50 @@ describe('/library/history route', () => {
     await waitFor(() => expect(screen.getByText('No reading history yet')).toBeVisible());
   });
 
-  it('links to Activity and Library and updates URL search query', async () => {
+  it('brings a deleted entry back from Undo, whole', async () => {
+    const user = userEvent.setup();
+    const [first] = SAMPLE_ITEMS;
+    mocks.restoreReadingHistoryEntries.mockImplementation(async (_db, rows) => {
+      storedItems = [...SAMPLE_ITEMS];
+      return { restored: rows.length };
+    });
+    renderRoute();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Delete Chainsaw Man from history' }),
+    );
+    await waitFor(() => expect(mocks.undoable).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Chainsaw Man')).toBeNull();
+    const [toast] = mocks.undoable.mock.calls[0]!;
+    // Two saved rows stand behind it, and the reader saw one chapter.
+    expect(toast).toMatchObject({ message: 'Removed 1 history entry.', undoLabel: 'Undo' });
+
+    toast.onUndo();
+    await waitFor(() => expect(screen.getByText('Chainsaw Man')).toBeVisible());
+    expect(mocks.restoreReadingHistoryEntries).toHaveBeenCalledWith(mocks.db, rowsOf(first!));
+  });
+
+  it('puts the row back when the delete fails, with nothing to undo', async () => {
+    const user = userEvent.setup();
+    mocks.deleteReadingHistoryEntries.mockRejectedValue(new Error('disk full'));
+    renderRoute();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Delete Chainsaw Man from history' }),
+    );
+    await waitFor(() => expect(mocks.deleteReadingHistoryEntries).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText('Chainsaw Man')).toBeVisible());
+    expect(mocks.undoable).not.toHaveBeenCalled();
+  });
+
+  it('opens Activity and updates the URL search query', async () => {
     const user = userEvent.setup();
     renderRoute();
 
     await waitFor(() => expect(screen.getByText('Chainsaw Man')).toBeVisible());
 
-    await user.type(screen.getByLabelText('Filter reading history by title'), 'Dan');
+    await user.click(screen.getByRole('button', { name: 'Filter reading history by title' }));
+    await user.type(screen.getByRole('searchbox'), 'Dan');
     expect(mocks.navigate).toHaveBeenLastCalledWith({
       to: '/library/history',
       search: { q: 'Dan' },
@@ -213,11 +252,9 @@ describe('/library/history route', () => {
       resetScroll: false,
     });
 
-    await user.click(screen.getByRole('button', { name: 'Activity' }));
+    await user.click(screen.getByRole('button', { name: 'More history actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Activity' }));
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library/activity' });
-
-    await user.click(screen.getByRole('button', { name: 'Library' }));
-    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library' });
   });
 
   it('shows loading skeleton while db loads and retries on db error', async () => {

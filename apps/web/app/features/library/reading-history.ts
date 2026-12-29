@@ -2,15 +2,17 @@ import type { LocalDataHandle } from '@/data/local-data-handle';
 import type {
   ClearReadingHistoryInput,
   DeleteReadingHistoryResult,
+  ReadingHistoryEntry,
   ReadingHistoryListItem,
   ReadingHistoryQuery,
   ReadingHistoryQueryResult,
 } from '@/data/library-repository';
-import { readingHistoryDayKey, resolveReadingRecapTimeZone } from '@app/shared';
+import { chapterTitleParts, readingHistoryDayKey, resolveReadingRecapTimeZone } from '@app/shared';
 
 export type {
   ClearReadingHistoryInput,
   DeleteReadingHistoryResult,
+  ReadingHistoryEntry,
   ReadingHistoryListItem,
   ReadingHistoryQuery,
   ReadingHistoryQueryResult,
@@ -114,6 +116,72 @@ export function groupReadingHistoryByDay(
     });
 }
 
+/** Chapters of one title read one after another on a day: the list shows them as one row. */
+export interface ReadingHistoryRun {
+  /** The newest chapter's id. */
+  readonly id: string;
+  /** Newest first. */
+  readonly items: readonly [ReadingHistoryListItem, ...ReadingHistoryListItem[]];
+  /** Every `reading_history` row behind the run. */
+  readonly rowIds: readonly string[];
+}
+
+/** Joins neighbours of one title, so a long night of reading is one row and not twenty. */
+export function groupReadingRuns(items: readonly ReadingHistoryListItem[]): ReadingHistoryRun[] {
+  const runs: [ReadingHistoryListItem, ...ReadingHistoryListItem[]][] = [];
+  for (const item of items) {
+    const last = runs.at(-1);
+    if (last?.[0].mangaId === item.mangaId) last.push(item);
+    else runs.push([item]);
+  }
+  return runs.map((run) => ({
+    id: run[0].id,
+    items: run,
+    rowIds: run.flatMap((item) => item.rowIds),
+  }));
+}
+
+/** The first and last number of a run that skips no chapter; otherwise only a count is true. */
+export function readingRunRange(
+  run: ReadingHistoryRun,
+): { readonly from: number; readonly to: number } | undefined {
+  const numbers = new Set(
+    run.items.map((item) => Number(chapterTitleParts(item.chapterTitle ?? '').number)),
+  );
+  const from = Math.min(...numbers);
+  const to = Math.max(...numbers);
+  // A missing number makes both ends NaN, which equals nothing.
+  return numbers.size > 1 && to - from === numbers.size - 1 && [...numbers].every(Number.isInteger)
+    ? { from, to }
+    : undefined;
+}
+
+export interface ReadingHistoryWeekDay {
+  /** Local civil date key `YYYY-MM-DD`. */
+  readonly key: string;
+  readonly chapters: number;
+}
+
+/** Chapters read on each of the last seven days, oldest first; today is the last one. */
+export function readingHistoryWeek(
+  items: readonly ReadingHistoryListItem[],
+  options: Pick<GroupReadingHistoryOptions, 'now' | 'timeZone'> = {},
+): readonly ReadingHistoryWeekDay[] {
+  const timeZone = resolveReadingRecapTimeZone(options.timeZone);
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const key = readingHistoryDayKey(item.readAt, timeZone);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const days: ReadingHistoryWeekDay[] = [];
+  let key = readingHistoryDayKey(options.now ?? new Date(), timeZone);
+  while (days.length < 7) {
+    days.unshift({ key, chapters: counts.get(key) ?? 0 });
+    key = previousCivilDateKey(key);
+  }
+  return days;
+}
+
 /** Localized short time of day for a reading-history entry in the grouping time zone. */
 export function formatReadingHistoryTime(
   instant: string,
@@ -142,6 +210,15 @@ export async function removeReadingHistoryEntries(
 ): Promise<DeleteReadingHistoryResult> {
   const { deleteReadingHistoryEntries } = await import('@/data/library-repository');
   return deleteReadingHistoryEntries(db, ids);
+}
+
+/** Undo: puts removed reading-history rows back as they were. */
+export async function restoreRemovedReadingHistory(
+  db: LocalDataHandle,
+  rows: readonly ReadingHistoryEntry[],
+): Promise<{ readonly restored: number }> {
+  const { restoreReadingHistoryEntries } = await import('@/data/library-repository');
+  return restoreReadingHistoryEntries(db, rows);
 }
 
 /** Clears reading history for a chosen period without altering chapter progress or library state. */
