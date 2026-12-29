@@ -50,6 +50,16 @@ describe('waitForCoverRecovery', () => {
     expect(covers.calls()).toBeLessThanOrEqual(3 * 20);
   });
 
+  it('Given a host that is down, When more covers keep failing, Then it is not checked more often', async () => {
+    const covers = failCovers(3, () => ({ answered: false }));
+    await vi.advanceTimersByTimeAsync(2_000);
+    for (let second = 0; second < 10; second += 1) {
+      failCovers(1, () => ({ answered: false }));
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    expect(covers.calls()).toBeLessThanOrEqual(6);
+  });
+
   it('Given a host that works again, Then the next check brings every cover back once', async () => {
     let up = false;
     const covers = failCovers(8, () => ({ answered: up }));

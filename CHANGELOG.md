@@ -35,6 +35,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The daily shop check (`recipe:test --image`) downloads a cover too, so a shop whose chapters work but whose covers do not is reported.
 - History is a plain list made for touch: tap a row to go on reading, swipe left to delete, swipe right for the title page and hold for every action. Deleting and clearing a time range offer Undo, chapters read in a row share one line, and wide screens show the last seven days beside the list.
 - Place History in the primary navigation bar (Discover, Library, Search, History) and move Store into the mobile More sheet.
 - outbound recipe, provider, and gateway fetches now send a standard web-browser User-Agent and kind-appropriate Accept/Accept-Language headers while preserving gateway header-injection blocks and imageReferer rules (#943)

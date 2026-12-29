@@ -77,6 +77,8 @@ interface HostState {
   parkedUntil: number;
   failFastPark: boolean;
   consecutiveParks: number;
+  /** A call used up its quick retries and nothing has loaded since. */
+  down: boolean;
   screenful: number;
   screenfulStartedAt: number;
   queue: ScheduleEntry<unknown>[];
@@ -303,10 +305,14 @@ function requeueRefused<T>(hostName: string, host: HostState, entry: ScheduleEnt
   return true;
 }
 
-/** Puts a transiently failed cover/page back in line with a short backoff. */
+/**
+ * Puts a transiently failed cover/page back in line with a short backoff. Not while its host is
+ * down: `waitForCoverRecovery` asks such a host on its own thin schedule, once per check.
+ */
 function requeueTransient<T>(hostName: string, host: HostState, entry: ScheduleEntry<T>): boolean {
   if (
     entry.settled ||
+    host.down ||
     !entry.retryRefused ||
     entry.signal?.aborted === true ||
     entry.attempts >= MAX_ATTEMPTS
@@ -346,6 +352,7 @@ function runEntry<T>(hostName: string, host: HostState, entry: ScheduleEntry<T>)
     (result) => {
       if (result.ok) {
         host.consecutiveParks = 0;
+        host.down = false;
       } else {
         const parkMs = rateLimitRetryAfterMs(result.error, options.defaultParkMs);
         if (parkMs !== undefined) {
@@ -353,6 +360,7 @@ function runEntry<T>(hostName: string, host: HostState, entry: ScheduleEntry<T>)
           if (requeueRefused(hostName, host, entry)) return;
         } else if (isTransientByteError(result.error)) {
           if (requeueTransient(hostName, host, entry)) return;
+          if (entry.attempts >= MAX_ATTEMPTS) host.down = true;
         }
       }
       finishEntry(hostName, host, entry, result);
@@ -426,6 +434,7 @@ function hostStateFor(hostName: string): HostState {
       parkedUntil: 0,
       failFastPark: false,
       consecutiveParks: 0,
+      down: false,
       screenful: 0,
       screenfulStartedAt: 0,
       queue: [],
@@ -538,6 +547,7 @@ export function resetByteFetchScheduler(): void {
     host.parkedUntil = 0;
     host.failFastPark = false;
     host.consecutiveParks = 0;
+    host.down = false;
   }
   hosts.clear();
   options = { ...DEFAULT_BYTE_FETCH_SCHEDULER_OPTIONS };

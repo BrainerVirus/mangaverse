@@ -103,12 +103,13 @@ async function check(name: string, host: HostRecovery): Promise<void> {
   const first = new Set([...host.waiting].slice(0, COVERS_PER_CHECK));
   const answers = await Promise.all([...first].map(attempt));
   if (answers.includes(true)) {
+    host.failedChecks = 0;
     await Promise.all([...host.waiting].filter((retry) => !first.has(retry)).map(attempt));
   }
 
   host.checking = false;
   if (forgetWhenEmpty(name, host)) return;
-  host.failedChecks += 1;
+  if (!answers.includes(true)) host.failedChecks += 1;
   const delay = CHECK_DELAYS_MS[Math.min(host.failedChecks, CHECK_DELAYS_MS.length - 1)]!;
   checkAt(name, host, Date.now() + delay);
 }
@@ -161,12 +162,12 @@ export function waitForCoverRecovery(input: {
   }
   const joined = host;
   joined.waiting.add(input.retry);
-  // A fresh failure may be a new outage, so the schedule starts over. An earlier check stays.
-  joined.failedChecks = 0;
   if (input.retryAfterMs !== undefined) {
     joined.notBefore = Math.max(joined.notBefore, now + input.retryAfterMs);
   }
-  const soonest = now + CHECK_DELAYS_MS[0];
+  // One dropped request comes back fast. While checks of this host fail, one more failure is the
+  // same outage: it may bring the next check forward, but never makes them follow each other faster.
+  const soonest = now + (joined.failedChecks === 0 ? CHECK_DELAYS_MS[0] : MIN_CHECK_GAP_MS);
   checkAt(name, joined, joined.timer === undefined ? soonest : Math.min(joined.dueAt, soonest));
 
   return () => {

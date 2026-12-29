@@ -457,6 +457,40 @@ describe('byte fetch scheduler', () => {
     expect(attempts).toBe(2);
   });
 
+  it('Given a host that is down, Then each later call asks once until something loads again', async () => {
+    const down = {
+      code: 'network.http-status',
+      message: 'Image request failed with HTTP 503.',
+      retryable: true,
+      details: { status: 503 },
+    } as const;
+    let up = false;
+    let asked = 0;
+    const cover = (name: string) =>
+      scheduleByteFetch({
+        url: `https://covers.test/${name}.jpg`,
+        maxParkWaitMs: 60_000,
+        run: async () => {
+          asked += 1;
+          return up ? ok(name) : err(down);
+        },
+      });
+    const askedBy = async (name: string) => {
+      asked = 0;
+      const call = cover(name);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await call;
+      return asked;
+    };
+    expect(await askedBy('first')).toBe(3);
+    expect(await askedBy('second')).toBe(1);
+
+    up = true;
+    expect(await askedBy('back')).toBe(1);
+    up = false;
+    expect(await askedBy('dropped')).toBe(3);
+  });
+
   it('Given repeated consecutive 429 parks on one host, Then spacing widens to avoid thundering-herd retries', async () => {
     const starts: number[] = [];
     const thirdAttempt = deferred<AppResult<string>>();
