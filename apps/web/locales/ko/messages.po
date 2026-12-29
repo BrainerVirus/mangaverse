@@ -1596,6 +1596,12 @@ msgstr "VPN을 사용해 보세요."
 msgid "chrome.close"
 msgstr "닫기"
 
+#. Button that closes a list where several things can be chosen.
+#. js-lingui-explicit-id
+#: app/components/chrome/combobox.tsx
+msgid "chrome.combobox.done"
+msgstr "완료"
+
 #. js-lingui-explicit-id
 #: app/components/chrome/combobox.tsx
 msgid "chrome.combobox.noMatches"
@@ -13224,9 +13230,9 @@ msgstr "모양"
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.cacheOver"
-msgstr "{used} 사용 중. 공간을 만들기 위해 가장 오래된 표지부터 지워집니다."
+msgstr "{used} 사용 중. 공간을 만들기 위해 가장 오래된 것부터 지워집니다. 다운로드는 그대로 남습니다."
 
-#. Under a slider that sets the most space covers may take.
+#. Under a slider that sets the most space saved covers and pages may take.
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.cacheUsed"
@@ -13308,7 +13314,7 @@ msgstr "이 언어의 작품만 보입니다."
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.limit"
-msgstr "표지 저장 공간"
+msgstr "표지와 페이지 저장 공간"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx

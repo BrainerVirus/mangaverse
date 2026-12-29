@@ -612,7 +612,12 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   top-end (44px on a coarse pointer) and dismisses on Escape or an outside press.
 - Below 600px, `md` and larger dialogs present as a bottom drawer _(additive, not yet shipped)_:
   full width, up to 92svh, a drag handle and a sticky footer above the safe inset; drag-down
-  dismisses. `sm` dialogs and alertdialogs stay centred. Sheets always have a title and description and an explicitly scrolling body.
+  dismisses. `sm` dialogs and alertdialogs stay centred. A side
+  `Sheet` does the same: `side` defaults to `auto`, a panel at the right that is a bottom sheet below
+  600px. Name `side="right"` only for a panel that fills the phone (the shop details). Sheets always have a title and description and an explicitly scrolling body.
+- **A sheet for several choices has its own way out.** It stays open after a choice, so a `multiple`
+  Combobox shows a Done button beside its search field, in view at every height of the sheet. When a
+  sheet closes, the focus goes back to the field that opened it.
 - **A sheet never carries a popover.** On phones (below 600px, §6) a menu reached from a bottom sheet
   is a second page of that same sheet: it replaces the sheet's content under a 44px back arrow and
   its own title, pins that row (`layout="fixed"` + `SheetBody`) and scrolls the rest. The in-sheet
@@ -1003,7 +1008,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   proper nouns and stay untranslated. Setup picks content languages with `ContentLanguagesPicker` (All / Only
   choices and a chip combobox). Settings → App has one field instead (`ContentLanguagesField`): the
   languages are tags, no tag means every language, and the likely ones are one tap away. The app's
-  language lists each one in its own name (`LanguageSelect`), the space for covers is a slider over real
+  language lists each one in its own name (`LanguageSelect`), the space for covers and pages is a slider over real
   sizes with what is in use under it (`CoverSpaceField`), and Reader settings open with a small live
   page (`ReaderPreview`) that shows every choice and what Auto comes to on this screen. A
   `SettingRow` keeps its switch or other control inline at inline-end beside the label from phones

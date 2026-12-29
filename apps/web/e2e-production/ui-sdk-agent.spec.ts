@@ -294,7 +294,7 @@ test('Given app settings, When an agent moves the Space for covers slider, Then 
   });
 
   await page.goto('/settings/app');
-  const space = page.getByRole('slider', { name: 'Space for covers' });
+  const space = page.getByRole('slider', { name: 'Space for covers and pages' });
   await expect(space).toHaveAttribute('aria-valuetext', '500 MB', { timeout: 30_000 });
   await expect.poll(() => page.evaluate(() => globalThis.mangaverseAgent !== undefined)).toBe(true);
 
@@ -302,7 +302,7 @@ test('Given app settings, When an agent moves the Space for covers slider, Then 
     const agent = globalThis.mangaverseAgent;
     if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
     return agent.act({
-      steps: [{ ref: 'Space for covers', action: 'setValue', args: [4] }],
+      steps: [{ ref: 'Space for covers and pages', action: 'setValue', args: [4] }],
     });
   });
   expect(set.ok).toBe(true);

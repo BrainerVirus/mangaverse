@@ -167,7 +167,7 @@ describe('AppSettingsPage low-memory mode', () => {
     renderPage();
 
     expect(screen.queryByRole('switch', { name: 'Low-memory mode' })).not.toBeInTheDocument();
-    expect(screen.getByRole('slider', { name: 'Space for covers' })).toBeInTheDocument();
+    expect(screen.getByRole('slider', { name: 'Space for covers and pages' })).toBeInTheDocument();
   });
 });
 

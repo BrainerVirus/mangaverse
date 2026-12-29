@@ -38,6 +38,7 @@ import {
   SheetTitle,
   Slider,
   cn,
+  moveThroughRadios,
   useStateReducer,
 } from '@app/design-system';
 import { fadeIn, fadeOut, useGsapContext, useReducedMotion } from '@app/design-system/motion';
@@ -339,6 +340,8 @@ function BackgroundSwatches({
     <div
       role="radiogroup"
       aria-label={label}
+      tabIndex={-1}
+      onKeyDown={moveThroughRadios}
       className="grid grid-cols-6 gap-1.5"
       data-testid="reader-background-swatches"
     >
@@ -349,6 +352,7 @@ function BackgroundSwatches({
             name={name}
             value={hex}
             checked={checked === swatch}
+            tabIndex={checked === 'custom' ? -1 : undefined}
             onChange={() => onChange(hex)}
             className="peer sr-only"
           />
@@ -362,6 +366,7 @@ function BackgroundSwatches({
           type="color"
           role="radio"
           aria-checked={checked === 'custom'}
+          tabIndex={checked === 'custom' ? 0 : -1}
           aria-label={copy.backgrounds.custom}
           value={value}
           onChange={(event) => onChange(event.target.value)}

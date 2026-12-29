@@ -1596,6 +1596,12 @@ msgstr "VPN をお試しください。"
 msgid "chrome.close"
 msgstr "閉じる"
 
+#. Button that closes a list where several things can be chosen.
+#. js-lingui-explicit-id
+#: app/components/chrome/combobox.tsx
+msgid "chrome.combobox.done"
+msgstr "完了"
+
 #. js-lingui-explicit-id
 #: app/components/chrome/combobox.tsx
 msgid "chrome.combobox.noMatches"
@@ -13224,9 +13230,9 @@ msgstr "外観"
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.cacheOver"
-msgstr "{used} 使用中。空きを作るため、古い表紙から削除されます。"
+msgstr "{used} 使用中。空きを作るため、古いものから削除されます。ダウンロードは残ります。"
 
-#. Under a slider that sets the most space covers may take.
+#. Under a slider that sets the most space saved covers and pages may take.
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.cacheUsed"
@@ -13308,7 +13314,7 @@ msgstr "これらの言語の作品だけが表示されます。"
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.limit"
-msgstr "表紙に使う容量"
+msgstr "表紙とページに使う容量"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx

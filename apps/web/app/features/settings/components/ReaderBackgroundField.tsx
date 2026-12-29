@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { cn } from '@app/design-system';
+import { cn, moveThroughRadios } from '@app/design-system';
 import { READER_BACKGROUND_SWATCHES, readerBackgroundSwatch } from '@app/reader/core';
 
 /** The names the reader's own settings give the same colours. */
@@ -46,6 +46,8 @@ export function ReaderBackgroundField({
       role="radiogroup"
       aria-label={label}
       aria-describedby={describedBy}
+      tabIndex={-1}
+      onKeyDown={moveThroughRadios}
       className="flex flex-col gap-1"
     >
       <div aria-hidden className="flex items-center justify-between gap-4">
@@ -61,6 +63,7 @@ export function ReaderBackgroundField({
               value={hex}
               aria-label={i18n._(NAMES[swatch])}
               checked={chosen === swatch}
+              tabIndex={chosen === 'custom' ? -1 : undefined}
               onChange={() => onPick(hex)}
               className="peer sr-only"
             />
@@ -72,6 +75,7 @@ export function ReaderBackgroundField({
             type="color"
             role="radio"
             aria-checked={chosen === 'custom'}
+            tabIndex={chosen === 'custom' ? 0 : -1}
             aria-label={i18n._(NAMES.custom)}
             value={value}
             onChange={(event) => onMix(event.target.value)}

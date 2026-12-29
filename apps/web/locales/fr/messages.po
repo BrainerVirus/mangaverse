@@ -1596,6 +1596,12 @@ msgstr "Essayez un VPN."
 msgid "chrome.close"
 msgstr "Fermer"
 
+#. Button that closes a list where several things can be chosen.
+#. js-lingui-explicit-id
+#: app/components/chrome/combobox.tsx
+msgid "chrome.combobox.done"
+msgstr "Terminé"
+
 #. js-lingui-explicit-id
 #: app/components/chrome/combobox.tsx
 msgid "chrome.combobox.noMatches"
@@ -13224,9 +13230,9 @@ msgstr "Apparence"
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.cacheOver"
-msgstr "{used} utilisés. Les couvertures les plus anciennes sont retirées pour faire de la place."
+msgstr "{used} utilisés. Les plus anciennes sont retirées pour faire de la place. Les téléchargements restent."
 
-#. Under a slider that sets the most space covers may take.
+#. Under a slider that sets the most space saved covers and pages may take.
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.cacheUsed"
@@ -13308,7 +13314,7 @@ msgstr "Vous ne voyez que les titres dans ces langues."
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.limit"
-msgstr "Espace pour les couvertures"
+msgstr "Espace pour les couvertures et les pages"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx

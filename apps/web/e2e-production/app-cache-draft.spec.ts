@@ -6,7 +6,7 @@ test('Given the space for covers, When the slider moves, Then it steps through r
   quickOnboarding,
 }) => {
   await page.goto('/settings/app');
-  const space = page.getByRole('slider', { name: 'Space for covers' });
+  const space = page.getByRole('slider', { name: 'Space for covers and pages' });
   await expect(space).toHaveAttribute('aria-valuetext', '500 MB', { timeout: 30_000 });
   await expect(page.getByText(/ in use$/)).toBeVisible();
   await space.focus();

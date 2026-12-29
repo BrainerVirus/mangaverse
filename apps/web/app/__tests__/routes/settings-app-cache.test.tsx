@@ -31,7 +31,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const findSpace = () => screen.findByRole('slider', { name: 'Space for covers' });
+const findSpace = () => screen.findByRole('slider', { name: 'Space for covers and pages' });
 
 describe('space for covers', () => {
   it('saves the chosen size and shows it again', async () => {
@@ -50,6 +50,8 @@ describe('space for covers', () => {
     const space = await findSpace();
     expect(space.getAttribute('aria-valuetext')).toBe('500 MB');
     fireEvent.keyDown(space, { key: 'ArrowLeft' });
+    expect(mocks.save).not.toHaveBeenCalled();
+    fireEvent.keyUp(space, { key: 'ArrowLeft' });
     await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
     expect(durable.imageCacheLimitBytes).toBe(250 * 1024 * 1024);
     view.unmount();
@@ -73,7 +75,9 @@ describe('space for covers', () => {
         <Route.options.component />
       </QueryClientProvider>,
     );
-    fireEvent.keyDown(await findSpace(), { key: 'ArrowRight' });
+    const space = await findSpace();
+    fireEvent.keyDown(space, { key: 'ArrowRight' });
+    fireEvent.keyUp(space, { key: 'ArrowRight' });
     const retry = await screen.findByRole('button', { name: 'Retry' });
     expect(durable.imageCacheLimitBytes).toBe(524288000);
     fireEvent.click(retry);

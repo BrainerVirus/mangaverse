@@ -19,6 +19,9 @@ import {
   PopoverContent,
   PopoverTitle,
   PopoverTrigger,
+  Sheet,
+  SheetContent,
+  SheetTitle,
   Select,
   SelectContent,
   SelectItem,
@@ -74,6 +77,13 @@ const FAMILIES: Record<string, ReactElement> = {
         <DialogTitle>Edit shelf</DialogTitle>
       </DialogContent>
     </Dialog>
+  ),
+  'side panel': (
+    <Sheet defaultOpen>
+      <SheetContent>
+        <SheetTitle>Filters</SheetTitle>
+      </SheetContent>
+    </Sheet>
   ),
 };
 
@@ -140,6 +150,25 @@ describe('Given a phone', () => {
     );
     screen.getByRole('button', { name: 'More' }).click();
     await waitFor(() => expect(document.querySelector(SHEET)).not.toBeNull());
+  });
+});
+
+describe('Given a phone and a list where several things can be chosen', () => {
+  beforeEach(() => stubScreen(true));
+
+  it('Then its sheet has a Done button that closes it', async () => {
+    render(
+      <Combobox multiple items={[{ value: 'en', label: 'English' }]} defaultOpen>
+        <ComboboxInput aria-label="Languages" />
+        <ComboboxContent />
+      </Combobox>,
+    );
+    await waitFor(() => expect(document.querySelector(SHEET)).not.toBeNull());
+    // jsdom has no stylesheet: the button is there, and CSS shows it only in a sheet.
+    screen.getByRole('button', { name: 'Done', hidden: true }).click();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Languages')).toHaveAttribute('aria-expanded', 'false'),
+    );
   });
 });
 

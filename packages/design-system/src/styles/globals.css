@@ -1632,6 +1632,42 @@
         box-shadow: 0 0 0 2px var(--ring);
       }
     }
+
+    /* Several choices: the way out stands beside the field, in view at every height of the sheet. */
+    &:has(> [data-slot="combobox-done"]) [data-slot="combobox-input"] {
+      width: calc(100% - 7rem);
+      margin-inline-end: 6rem;
+    }
+
+    /* A tall list opens half way up, with its own end under the screen: the shadow stands at the
+       screen's edge there and goes as the sheet rises. */
+    &::after {
+      --drawer-expand: inherit;
+
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      top: calc(50dvh - 1.5rem);
+      height: 1.5rem;
+      background: linear-gradient(to top, var(--scroll-fade-bottom-color), transparent);
+      opacity: calc(1 - var(--drawer-expand));
+      pointer-events: none;
+    }
+  }
+}
+
+/* Only the sheet has it: a dropdown closes when the page is pressed. */
+@utility select-sheet-done {
+  display: none;
+
+  [data-presentation="sheet"] > & {
+    display: inline-flex;
+    position: absolute;
+    inset-inline-end: 0.75rem;
+    top: 1.5rem;
+    z-index: 1;
+    width: 5rem;
+    min-height: 2.75rem;
   }
 }
 

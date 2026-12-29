@@ -418,7 +418,7 @@ test('Given App settings, When languages and the space for covers are edited, Th
   await closeLanguageSheet(page);
   await expect(page.getByRole('button', { name: 'Remove Japanese' })).toBeVisible();
 
-  const space = page.getByRole('slider', { name: 'Space for covers' });
+  const space = page.getByRole('slider', { name: 'Space for covers and pages' });
   await space.focus();
   await page.keyboard.press('ArrowRight');
   await waitForPingQuiet(page);

@@ -178,8 +178,8 @@ async function mockMangaDexApi(page: Page, calls?: ApiCalls) {
 
 /**
  * Settings → App: makes the app content languages exactly `names` (display names such as
- * `Spanish`) through the field. Adds each name, drops every other one, and commits by leaving
- * the field.
+ * `Spanish`) through the field, in that order, which is the order the app shows them in. Adds
+ * each name, drops every other one, and commits by leaving the field.
  */
 export async function setAppContentLanguages(page: Page, names: readonly string[]): Promise<void> {
   await page.goto('/settings/app');
@@ -192,6 +192,8 @@ export async function setAppContentLanguages(page: Page, names: readonly string[
     }
     await input.click();
     await page.keyboard.type(name);
+    await expect(page.getByRole('option', { name: new RegExp(name) }).first()).toBeVisible();
+    await settledBox(page.locator('[data-presentation]'));
     await page
       .getByRole('option', { name: new RegExp(name) })
       .first()

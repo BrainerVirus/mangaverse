@@ -21,10 +21,13 @@ import { keysOf } from './keys-of.js';
 type SheetContentProps = React.ComponentProps<typeof SheetContent>;
 type Side = NonNullable<SheetContentProps['side']>;
 
-const SIDES = keysOf({ right: true, left: true, top: true, bottom: true } satisfies Record<
-  Side,
-  true
->);
+const SIDES = keysOf({
+  auto: true,
+  right: true,
+  left: true,
+  top: true,
+  bottom: true,
+} satisfies Record<Side, true>);
 
 interface DemoSheetProps {
   readonly label: string;

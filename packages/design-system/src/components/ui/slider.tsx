@@ -50,6 +50,8 @@ interface SliderProps {
   readonly onValueChange?: (value: number) => void;
   /** A pointer or assistive-technology edit ended; keyboard steps save through the caller's debounce. */
   readonly onValueCommit?: ((value: number) => void) | undefined;
+  /** Letting go of an arrow key commits too, for a caller with no debounce of its own. */
+  readonly commitKeys?: boolean;
 }
 
 function SliderLabelRow({
@@ -168,6 +170,7 @@ export function Slider({
   tone = 'default',
   onValueChange,
   onValueCommit,
+  commitKeys = false,
 }: SliderProps) {
   return (
     <Field
@@ -197,7 +200,7 @@ export function Slider({
         onValueCommit={(next, details) => {
           // A stepped key commits on key-up, but the old native slider saved a
           // keyboard run through the settings debounce, not one write per key.
-          if (details.reason !== 'step-key') onValueCommit?.(next);
+          if (commitKeys || details.reason !== 'step-key') onValueCommit?.(next);
         }}
       >
         <SliderLabelRow

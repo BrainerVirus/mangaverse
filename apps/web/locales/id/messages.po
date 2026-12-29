@@ -1596,6 +1596,12 @@ msgstr "Coba VPN."
 msgid "chrome.close"
 msgstr "Tutup"
 
+#. Button that closes a list where several things can be chosen.
+#. js-lingui-explicit-id
+#: app/components/chrome/combobox.tsx
+msgid "chrome.combobox.done"
+msgstr "Selesai"
+
 #. js-lingui-explicit-id
 #: app/components/chrome/combobox.tsx
 msgid "chrome.combobox.noMatches"
@@ -13224,9 +13230,9 @@ msgstr "Tampilan"
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.cacheOver"
-msgstr "{used} terpakai. Sampul terlama dihapus untuk memberi ruang."
+msgstr "{used} terpakai. Yang terlama dihapus untuk memberi ruang. Unduhan tetap ada."
 
-#. Under a slider that sets the most space covers may take.
+#. Under a slider that sets the most space saved covers and pages may take.
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.cacheUsed"
@@ -13308,7 +13314,7 @@ msgstr "Kamu hanya melihat judul dalam bahasa ini."
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.limit"
-msgstr "Ruang untuk sampul"
+msgstr "Ruang untuk sampul dan halaman"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx

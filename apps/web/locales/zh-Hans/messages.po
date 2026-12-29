@@ -1596,6 +1596,12 @@ msgstr "尝试使用 VPN。"
 msgid "chrome.close"
 msgstr "关闭"
 
+#. Button that closes a list where several things can be chosen.
+#. js-lingui-explicit-id
+#: app/components/chrome/combobox.tsx
+msgid "chrome.combobox.done"
+msgstr "完成"
+
 #. js-lingui-explicit-id
 #: app/components/chrome/combobox.tsx
 msgid "chrome.combobox.noMatches"
@@ -13224,9 +13230,9 @@ msgstr "外观"
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.cacheOver"
-msgstr "已使用 {used}。最旧的封面会被移除以腾出空间。"
+msgstr "已使用 {used}。最旧的内容会被移除以腾出空间，下载内容会保留。"
 
-#. Under a slider that sets the most space covers may take.
+#. Under a slider that sets the most space saved covers and pages may take.
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.cacheUsed"
@@ -13308,7 +13314,7 @@ msgstr "只显示这些语言的作品。"
 #. js-lingui-explicit-id
 #: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.limit"
-msgstr "封面空间"
+msgstr "封面和页面空间"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx

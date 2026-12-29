@@ -150,6 +150,27 @@ describe('ReaderSettingsPage', () => {
     expect(onInteractionEnd).toHaveBeenCalledTimes(2);
   });
 
+  it('Given the background colours, When the arrow keys move, Then they reach the custom colour and come round again', () => {
+    const onChange = vi.fn<(patch: Partial<ReaderSettings>) => void>();
+    render(
+      <ReaderSettingsPage
+        settings={getDefaultReaderSettings()}
+        isLoading={false}
+        isError={false}
+        onChange={onChange}
+      />,
+    );
+    const white = screen.getByRole('radio', { name: 'White' });
+    const custom = screen.getByRole('radio', { name: 'Custom' });
+    white.focus();
+    fireEvent.keyDown(white, { key: 'ArrowRight' });
+    expect(custom).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(custom, { key: 'ArrowLeft' });
+    expect(white).toHaveFocus();
+    expect(onChange).toHaveBeenLastCalledWith({ backgroundColor: '#ffffff' });
+  });
+
   it('Given the strip gap, When the focused slider steps, Then it updates and commits only that setting', () => {
     const onChange = vi.fn<(patch: Partial<ReaderSettings>) => void>();
     const onInteractionEnd = vi.fn<() => void>();

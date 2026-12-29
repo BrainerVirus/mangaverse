@@ -30,9 +30,10 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - Settings are a quiet list now: only names and their answers, and a short line only where a choice has a cost. On phones the choices open from the bottom of the screen, here and in every other list of choices. On a computer the groups stand on soft panels in two columns, thin lines part the rows, and the list beside an open page is a small sidebar. Updates shows only in the desktop app, where it does something.
-- The basic settings were made again: the languages you read are tags, with yours one tap away and none meaning every language; the app's language lists each one in its own name; the space for covers is a slider over real sizes that says what is in use; and reader settings open with a small page that shows each choice at once.
+- The basic settings were made again: the languages you read are tags, with yours one tap away and none meaning every language; the app's language lists each one in its own name; the space for covers and pages is a slider over real sizes that says what is in use and applies when it is let go; and reader settings open with a small page that shows each choice at once.
 - Every list of choices marks the chosen one with a check on the right, on phones and computers.
-- On phones the languages you read, the search language and the actions for selected titles open from the bottom of the screen, instead of a list that could be wider than the screen.
+- On phones the languages you read, the search language and the actions for selected titles open from the bottom of the screen, instead of a list that could be wider than the screen. The languages list has a Done button.
+- On phones the library filters, a title's preview and a shop's error details open from the bottom of the screen too, not from the side.
 - The edge of a scrolling list is the same dark shadow as the page's; it no longer fades to white.
 - App settings put the language, space for covers and shortcuts together under "This device", and the reader settings of one title show only what differs from your other titles.
 - History is a plain list made for touch: tap a row to go on reading, swipe left to delete, swipe right for the title page and hold for every action. Deleting and clearing a time range offer Undo, chapters read in a row share one line, and wide screens show the last seven days beside the list.
