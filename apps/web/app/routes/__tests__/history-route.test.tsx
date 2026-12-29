@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => ({
   restoreReadingHistoryEntries:
     vi.fn<(db: unknown, rows: readonly ReadingHistoryEntry[]) => Promise<{ restored: number }>>(),
   undoable: vi.fn<(input: NotifyUndoableInput) => void>(),
+  dismissUndoable: vi.fn<(key: string) => void>(),
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -65,7 +66,14 @@ vi.mock('@/data/library-repository', async (importOriginal) => {
 
 vi.mock('@app/design-system', async (importOriginal) => {
   const actual = await importOriginal<typeof DesignSystem>();
-  return { ...actual, notify: { ...actual.notify, undoable: mocks.undoable } };
+  return {
+    ...actual,
+    notify: {
+      ...actual.notify,
+      undoable: mocks.undoable,
+      dismissUndoable: mocks.dismissUndoable,
+    },
+  };
 });
 
 vi.mock('../../providers/local-db-provider.js', () => ({
@@ -199,6 +207,8 @@ describe('/library/history route', () => {
       ),
     );
     await waitFor(() => expect(screen.getByText('No reading history yet')).toBeVisible());
+    // An older Undo would bring one row back into the emptied list.
+    expect(mocks.dismissUndoable).toHaveBeenCalledWith(mocks.undoable.mock.calls[0]![0].key);
   });
 
   it('brings a deleted entry back from Undo, whole', async () => {

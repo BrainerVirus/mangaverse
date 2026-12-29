@@ -239,13 +239,33 @@ function reported(save: void | Promise<void>): void {
   void Promise.resolve(save).catch(() => undefined);
 }
 
-/** The next row to stand on once `row` is gone, so a keyboard keeps its place. */
-function focusNeighbour(list: HTMLElement | null, id: string): void {
-  const rows = [...(list?.querySelectorAll<HTMLElement>('[data-history-entry]') ?? [])];
-  const index = rows.findIndex((row) => row.dataset['historyEntry'] === id);
-  if (index === -1 || !rows[index]?.contains(document.activeElement)) return;
-  const next = rows[index + 1] ?? rows[index - 1];
-  next?.querySelector<HTMLElement>('[data-history-open]')?.focus();
+function rowOf(page: HTMLElement | null, id: string): HTMLElement | undefined {
+  const rows = [...(page?.querySelectorAll<HTMLElement>('[data-history-entry]') ?? [])];
+  return rows.find((row) => row.dataset['historyEntry'] === id);
+}
+
+function focusRow(
+  page: HTMLElement | null,
+  run: ReadingHistoryRun | undefined,
+  options?: FocusOptions,
+): void {
+  if (run === undefined) return;
+  rowOf(page, run.id)?.querySelector<HTMLElement>('[data-history-open]')?.focus(options);
+}
+
+/** Moves to the row that stands there once `run` is gone, so a keyboard keeps its place. */
+function focusNeighbour(
+  list: HTMLElement | null,
+  runs: readonly ReadingHistoryRun[],
+  run: ReadingHistoryRun,
+): void {
+  if (rowOf(list, run.id)?.contains(document.activeElement) !== true) return;
+  const index = runs.indexOf(run);
+  const previous = runs[index - 1];
+  const next = runs[index + 1];
+  // With nothing between them, two rows of one title become one, and the first of them stays.
+  const merges = previous !== undefined && previous.items[0].mangaId === next?.items[0].mangaId;
+  focusRow(list, merges ? previous : (next ?? previous));
 }
 
 function HistoryList({
@@ -279,7 +299,7 @@ function HistoryList({
   );
   const remove = (run: ReadingHistoryRun) => {
     captureRows();
-    focusNeighbour(listRef.current, run.id);
+    focusNeighbour(listRef.current, runs, run);
     return onDeleteEntries(run.rowIds);
   };
   const swipes = useSwipeRows(listRef, {
@@ -293,15 +313,15 @@ function HistoryList({
     },
   });
   return (
-    <div ref={listRef} className="flex flex-col gap-4">
+    <div ref={listRef} className="flex flex-col gap-4 tablet:gap-6">
       {days.map((day) => {
         const heading = dayGroupHeading(day, i18n);
         return (
-          <section key={day.key} aria-label={heading} className="flex flex-col gap-1">
+          <section key={day.key} aria-label={heading} className="flex flex-col gap-1 surface-wide">
             <h2 data-history-part className="type-heading">
               {heading}
             </h2>
-            <ul className="flex flex-col">
+            <ul className="flex flex-col row-rules row-rules-bleed">
               {day.runs.map((run) => (
                 <HistoryRow
                   key={run.id}
@@ -450,10 +470,16 @@ function LocalizedReadingHistoryPage(props: ReadingHistoryPageProps) {
   const selection = useHistorySelection(runs, view, patch);
   const selectedCount = selection.selected.length;
   const busy = props.busy === true;
+  const pageRef = useRef<HTMLElement>(null);
 
   const deleteSelected = () => {
     if (selectedCount === 0) return;
-    selection.stop();
+    // The bar with the pressed button goes away, so the keyboard moves to the first row that stays.
+    const from = runs.findIndex((run) => selection.ids.has(run.id));
+    const stays = (run: ReadingHistoryRun) => !selection.ids.has(run.id);
+    const survivor = runs.slice(from).find(stays) ?? runs.find(stays);
+    flushSync(() => selection.stop());
+    focusRow(pageRef.current, survivor, { preventScroll: true });
     reported(props.onDeleteEntries(selection.selected.flatMap((run) => run.rowIds)));
   };
   const clearPeriod = (period: ReadingHistoryClearPeriod) => {
@@ -475,6 +501,7 @@ function LocalizedReadingHistoryPage(props: ReadingHistoryPageProps) {
   return (
     <PageContainer variant="read" columns={week === undefined ? 1 : 2}>
       <section
+        ref={pageRef}
         aria-label={t({ id: 'library.history', message: 'History' })}
         className={
           selection.active ? 'flex flex-col gap-4 pb-24 scroll-pb-24' : 'flex flex-col gap-4'
@@ -507,7 +534,7 @@ function LocalizedReadingHistoryPage(props: ReadingHistoryPageProps) {
           onRetry={props.onRetry}
           onClearFilter={search.close}
         >
-          <div className="flex items-start gap-12">
+          <div className="flex items-start gap-6">
             <div className="flex min-w-0 max-w-compact flex-1 flex-col gap-4">
               {selection.active ? (
                 <SelectionHeaderRow
@@ -544,7 +571,7 @@ function LocalizedReadingHistoryPage(props: ReadingHistoryPageProps) {
               ) : null}
             </div>
             {week === undefined ? null : (
-              <div className="sticky top-8 w-64 shrink-0 max-desktop:hidden">
+              <div className="sticky top-8 w-72 shrink-0 max-desktop:hidden">
                 <HistoryWeek days={week} />
               </div>
             )}

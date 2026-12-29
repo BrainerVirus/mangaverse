@@ -132,6 +132,38 @@ describe('ReadingHistoryPage', () => {
     expect(row(/^Title b/)).toHaveFocus();
   });
 
+  it('deletes one row however long the key is held', () => {
+    const { props } = setup({ items: [makeEntry('a'), makeEntry('b')], total: 2 });
+    row(/^Title a/).focus();
+    fireEvent.keyDown(row(/^Title a/), { key: 'Delete' });
+    fireEvent.keyDown(row(/^Title b/), { key: 'Delete', repeat: true });
+    expect(props.onDeleteEntries).toHaveBeenCalledExactlyOnceWith(['a']);
+  });
+
+  it('keeps the keyboard in the list after Delete selected and when two rows become one', async () => {
+    const user = userEvent.setup();
+    const same = { mangaId: toMangaId('same'), mangaTitle: 'Same' };
+    const { props } = setup({
+      items: [
+        makeEntry('a', same),
+        makeEntry('b', { mangaTitle: 'Between' }),
+        makeEntry('c', same),
+      ],
+      total: 3,
+    });
+    row(/^Between/).focus();
+    await user.keyboard('{Delete}');
+    expect(props.onDeleteEntries).toHaveBeenLastCalledWith(['b']);
+    expect(row(/^Same, ?Chapter a|^Same.*Chapter a/)).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'More history actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Select' }));
+    await user.click(screen.getByRole('checkbox', { name: /^Select Same, Chapter a/ }));
+    await user.click(screen.getByRole('button', { name: 'Delete selected' }));
+    expect(props.onDeleteEntries).toHaveBeenLastCalledWith(['a']);
+    expect(row(/^Between/)).toHaveFocus();
+  });
+
   it('toggles Incognito mode and says it is on', async () => {
     const user = userEvent.setup();
     const { props, rerender } = setup({ incognito: false });

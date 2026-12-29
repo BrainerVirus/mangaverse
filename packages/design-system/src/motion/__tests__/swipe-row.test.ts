@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HOLD_EVENT } from '../shell/pull-to-refresh.js';
 import { createSwipeRows, swipeOutcome, type SwipeSide } from '../shell/swipe-row.js';
 
 const WIDTH = 360;
@@ -127,6 +128,53 @@ describe('createSwipeRows', () => {
     expect(send(a.button, 'click', 390, 0, 1010).defaultPrevented).toBe(true);
     await flush();
     expect(onAction).toHaveBeenCalledExactlyOnceWith(a.row, 'start');
+  });
+
+  it('Given a swipe right that flicks back past the start, Then nothing runs', async () => {
+    const { a, onAction } = setup();
+    send(a.button, 'pointerdown', 200, 0, 0);
+    send(a.button, 'pointermove', 310, 0, 200);
+    send(a.button, 'pointermove', 240, 0, 520);
+    send(a.button, 'pointermove', 185, 0, 540);
+    send(a.button, 'pointerup', 185, 0, 545);
+    await flush();
+    expect(onAction).not.toHaveBeenCalled();
+    expect(a.face.style.transform).toBe('');
+  });
+
+  it('Given a hold opened the actions, Then the same finger cannot swipe and an open row closes', async () => {
+    const { a, onAction } = setup();
+    send(a.button, 'pointerdown', 300, 0, 0);
+    a.button.dispatchEvent(new CustomEvent(HOLD_EVENT, { bubbles: true }));
+    send(a.button, 'pointermove', 50, 0, 900);
+    send(a.button, 'pointerup', 50, 0, 1000);
+    await flush();
+    expect(onAction).not.toHaveBeenCalled();
+
+    drag(a.button, -80);
+    await flush();
+    expect(a.row.dataset).toHaveProperty('swipeEnd');
+    a.button.dispatchEvent(new CustomEvent(HOLD_EVENT, { bubbles: true }));
+    await flush();
+    expect(a.row.dataset).not.toHaveProperty('swipeEnd');
+  });
+
+  it('Given a sheet inside an open row, Then its buttons work on the first tap and do not swipe', async () => {
+    const { a, onAction } = setup();
+    const sheet = document.createElement('div');
+    sheet.setAttribute('role', 'dialog');
+    const action = document.createElement('button');
+    sheet.append(action);
+    a.face.append(sheet);
+    const pressed = vi.fn<() => void>();
+    action.addEventListener('click', pressed);
+    drag(a.button, -80);
+    await flush();
+    tap(action, 3000);
+    expect(pressed).toHaveBeenCalledTimes(1);
+    drag(action, -200);
+    await flush();
+    expect(onAction).not.toHaveBeenCalled();
   });
 
   it('Given a vertical move or a mouse, Then the row stays put', async () => {

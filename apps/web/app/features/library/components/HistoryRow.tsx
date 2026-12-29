@@ -128,7 +128,8 @@ function RowText({ run, timeZone, locale }: Pick<HistoryRowProps, 'run' | 'timeZ
   );
 }
 
-const ROW_CONTENT = 'flex min-w-0 flex-1 items-center gap-3 py-2 text-start';
+// The start padding is the target's own, so all of the row's fill before the actions is pressable.
+const ROW_CONTENT = 'flex min-w-0 flex-1 items-center gap-3 py-2 ps-4 text-start tablet:ps-3';
 
 function SelectableContent(props: HistoryRowProps & { readonly children: ReactNode }) {
   const { t, i18n } = useLingui();
@@ -187,7 +188,8 @@ function useRowPress(onOpen: () => void, onDelete: () => void) {
           openMenu();
         } else if (event.key === 'Delete' || event.key === 'Backspace') {
           event.preventDefault();
-          onDelete();
+          // A key held down would empty the list one row after another.
+          if (!event.repeat) onDelete();
         }
       },
     },
@@ -237,16 +239,14 @@ function PressableContent(props: HistoryRowProps & { readonly children: ReactNod
       <button
         type="button"
         data-history-open
-        className={cn(
-          ROW_CONTENT,
-          'cursor-pointer rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-        )}
+        className={cn(ROW_CONTENT, 'cursor-pointer focus-visible:outline-none')}
         {...press.button}
       >
         {children}
       </button>
-      {/* A pointer that can hover gets the actions in the row; a finger swipes or holds. */}
-      <div className="flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:hidden">
+      {/* A pointer that can hover gets the actions in the row; a finger swipes or holds. They step
+          aside for the menu button, which stands in the same place while a keyboard is on it. */}
+      <div className="flex opacity-0 group-has-[[data-manga-card-menu]_:focus-visible]:opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:hidden">
         <Button
           type="button"
           size="tool"
@@ -299,7 +299,7 @@ export function HistoryRow(props: HistoryRowProps) {
       data-history-part
       data-history-entry={run.id}
       data-swipe-row
-      className="group relative overflow-hidden max-tablet:page-bleed"
+      className="group relative overflow-hidden max-tablet:page-bleed tablet:-mx-3 tablet:rounded-control"
     >
       {selecting ? null : (
         <RowTray
@@ -310,9 +310,10 @@ export function HistoryRow(props: HistoryRowProps) {
           }}
         />
       )}
+      {/* The row wears the open button's focus: a ring on the button would sit under the cover. */}
       <div
         data-swipe-face
-        className="swipe-face relative flex bg-background max-tablet:px-4 pointer-fine:hover:bg-muted"
+        className="swipe-face relative flex bg-background pe-4 tablet:bg-card pointer-fine:hover:bg-muted tablet:rounded-control tablet:pe-3 has-[[data-history-open]:focus-visible]:ring-2 has-[[data-history-open]:focus-visible]:ring-ring has-[[data-history-open]:focus-visible]:ring-inset"
       >
         <Content {...props}>
           <RowText run={run} timeZone={props.timeZone} locale={props.locale} />

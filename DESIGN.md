@@ -475,6 +475,10 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   page, and the uncovered icon grows once letting go would act. Deleting never asks; it offers Undo
   for 8 seconds, and the list closes the gap. A hold, right-click, Shift+F10 or the menu key lists
   every action, the Delete key deletes, and a hovering pointer gets both actions in the row. The
+  content stands on the page's edge like the headings; from the tablet class the hover fill and the
+  focus ring reach 12px past it on both sides with control corners, and focus rings the whole row.
+  From that class up hairlines part the rows (`row-rules`), and each day and the week stand on a `surface-wide`: a soft fill, no outline. A hold ends the
+  swipe, and a swipe that turned back never deletes. The
   title's line holds Incognito (filled while on), search and "…"; from the desktop class the last
   seven days stand beside the list as bars. Reduced motion snaps every settle.
 - **Hold a cover to peek.** `createLongPress` (420ms; 10px of travel or any scroll cancels it) opens

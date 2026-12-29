@@ -19,7 +19,7 @@ export function HistoryWeek({ days }: { readonly days: readonly ReadingHistoryWe
   const chaptersRead = days.reduce((sum, day) => sum + day.chapters, 0);
   const title = t({ id: 'history.week.title', message: 'Last 7 days' });
   return (
-    <aside aria-label={title} className="flex flex-col gap-3">
+    <aside aria-label={title} className="flex flex-col gap-3 surface-wide">
       <h2 className="type-heading">{title}</h2>
       <svg aria-hidden viewBox={`0 0 ${BAR.step * days.length} ${BAR.height + 20}`}>
         {days.map((day, index) => {

@@ -2686,6 +2686,47 @@
   }
 }
 
+/* A group's own surface from the tablet class: a soft fill and no outline, so a wide page has
+   something to stand on. A phone's groups lie on the page. */
+@utility surface-wide {
+  @media (width >= 37.5rem) {
+    border-radius: var(--radius-box);
+    background-color: var(--card);
+    padding: 1.25rem;
+  }
+}
+
+/* Hairlines between the rows of a list on the page, from the tablet class: a wide row's two ends are
+   far apart and need a line to follow, a phone's are not. Each stands on the content's edge
+   (`row-rules-bleed` for rows whose fill hangs 12px outside it) and gives way to a lit row. */
+@utility row-rules {
+  & > li {
+    position: relative;
+  }
+
+  @media (width >= 37.5rem) {
+    & > li:not(:first-child)::before {
+      content: "";
+      position: absolute;
+      z-index: 1;
+      inset-block-start: 0;
+      inset-inline: var(--row-rules-inset, 0px);
+      height: 1px;
+      background-color: var(--border);
+      pointer-events: none;
+    }
+  }
+}
+
+@utility row-rules-bleed {
+  --row-rules-inset: 0.75rem;
+
+  & > li:is(:hover, :focus-within)::before,
+  & > li:is(:hover, :focus-within) + li::before {
+    visibility: hidden;
+  }
+}
+
 /* The large cover at the top of a peek sheet. It dissolves into whatever the sheet is made of.
    The title starts a fixed `--peek-overlap` above the cover's end and grows down onto the sheet,
    and the fade keeps a length floor, so on a short screen a long title still sits on faded art. */

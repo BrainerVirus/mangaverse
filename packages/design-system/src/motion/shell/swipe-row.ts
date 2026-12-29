@@ -2,6 +2,7 @@ import { gsap } from 'gsap';
 
 import { DURATION } from '../tokens/duration.js';
 import { EASING } from '../tokens/easing.js';
+import { HOLD_EVENT } from './pull-to-refresh.js';
 
 /** The room a revealed action takes: a 92px button. */
 export const SWIPE_ACTION_PX = 92;
@@ -70,12 +71,23 @@ interface Swipe {
   readonly from: number;
   readonly width: number;
   dragging: boolean;
+  /** The finger went to the right first, so going back is a change of mind, not a flick to delete. */
+  turned: boolean;
   offset: number;
   samples: { readonly x: number; readonly at: number }[];
 }
 
 const FACE = '[data-swipe-face]';
 const ROW = '[data-swipe-row]';
+const LAYER = '[role="dialog"], [role="menu"]';
+
+/** The face under a press. A menu or sheet opened from the row sits in its DOM but is not the row. */
+function pressedFace(target: EventTarget | null): HTMLElement | null {
+  if (!(target instanceof Element)) return null;
+  const face = target.closest<HTMLElement>(FACE);
+  const layer = target.closest(LAYER);
+  return layer !== null && face?.contains(layer) === true ? null : face;
+}
 
 /** The speed over the last 80ms, so a finger that stopped before lifting is not a flick. */
 function velocityOf(samples: Swipe['samples'], now: number): number {
@@ -157,8 +169,7 @@ export function createSwipeRows(
   };
 
   const onDown = (event: PointerEvent) => {
-    const target = event.target instanceof Element ? event.target : null;
-    const face = target?.closest<HTMLElement>(FACE) ?? null;
+    const face = pressedFace(event.target);
     const row = face?.closest<HTMLElement>(ROW) ?? null;
     // A second finger belongs to the press that is already down.
     if (!event.isPrimary) return;
@@ -175,6 +186,7 @@ export function createSwipeRows(
       from: open === row ? -SWIPE_ACTION_PX : 0,
       width: row.offsetWidth,
       dragging: false,
+      turned: false,
       offset: 0,
       samples: [],
     };
@@ -192,6 +204,7 @@ export function createSwipeRows(
     }
     swipe.samples = [...swipe.samples.slice(-7), { x: event.clientX, at: event.timeStamp }];
     swipe.offset = swipeOffset(swipe.from + dx);
+    if (swipe.offset > SWIPE_SLOP_PX) swipe.turned = true;
     gsap.set(swipe.face, { x: swipe.offset });
     const { row, offset, width } = swipe;
     show(row, offset < 0 ? 'end' : 'start');
@@ -201,7 +214,7 @@ export function createSwipeRows(
   };
   const onUp = (event: PointerEvent) => {
     if (swipe === null || event.pointerId !== swipe.pointerId) return;
-    const { row, face, offset, width, samples, dragging, from } = swipe;
+    const { row, face, offset, width, samples, dragging, turned, from } = swipe;
     swipe = null;
     if (!dragging) return;
     spent = true;
@@ -213,7 +226,7 @@ export function createSwipeRows(
     const outcome = swipeOutcome({
       offset,
       width,
-      velocity: velocityOf(samples, event.timeStamp),
+      velocity: turned ? 0 : velocityOf(samples, event.timeStamp),
     });
     if (outcome === 'end') {
       dismiss(row);
@@ -226,15 +239,22 @@ export function createSwipeRows(
   };
   /** The click that ends a swipe, and a tap on a row that shows its action, only put it back. */
   const onClick = (event: MouseEvent) => {
-    const target = event.target instanceof Element ? event.target : null;
-    if (target === null || target.closest(FACE) === null || event.detail === 0) return;
-    const tappedOpen = open !== null && open === target.closest(ROW);
+    const face = pressedFace(event.target);
+    if (face === null || event.detail === 0) return;
+    const tappedOpen = open !== null && open === face.closest(ROW);
     if (!tappedOpen && !spent) return;
     event.preventDefault();
     event.stopPropagation();
     if (!spent && open !== null) close(open);
   };
 
+  /** A held row shows its actions instead: the same finger no longer swipes, and the row closes. */
+  const onHold = () => {
+    swipe = null;
+    if (open !== null) close(open);
+  };
+
+  list.addEventListener(HOLD_EVENT, onHold);
   list.addEventListener('pointerdown', onDown);
   list.addEventListener('pointermove', onMove);
   list.addEventListener('pointerup', onUp);
@@ -244,6 +264,7 @@ export function createSwipeRows(
   return {
     dismiss,
     kill() {
+      list.removeEventListener(HOLD_EVENT, onHold);
       list.removeEventListener('pointerdown', onDown);
       list.removeEventListener('pointermove', onMove);
       list.removeEventListener('pointerup', onUp);
