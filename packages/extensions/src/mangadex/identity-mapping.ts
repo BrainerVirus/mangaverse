@@ -12,6 +12,7 @@ import {
   toProviderMappingId,
 } from '@app/shared';
 
+import { seriesFactsOf } from '../series-facts.js';
 import { toMangadexAppChapterId, toMangadexAppMangaId, toMangadexChapterPageId } from './ids.js';
 
 const MANGADEX_PROVIDER_ID = toProviderId('mangadex');
@@ -36,8 +37,7 @@ export function providerItemToMangaIdentity(item: ProviderSearchResultItem): Man
     alternativeTitles: [],
     authors: [],
     artists: [],
-    tags: [],
-    status: 'unknown',
+    ...seriesFactsOf(item),
     contentRating: 'unknown',
     ...(item.description !== undefined ? { description: item.description } : {}),
     ...(item.coverUrl !== undefined ? { coverImageUrl: item.coverUrl } : {}),
@@ -67,10 +67,10 @@ export function providerDetailsToMangaIdentity(
       value: title.value,
       ...(title.locale !== undefined ? { locale: title.locale } : {}),
     })),
-    authors: [],
-    artists: [],
-    tags: (details.tags ?? []).map((tag) => ({ id: tag.id, label: tag.label })),
-    status: 'unknown',
+    authors: (details.authors ?? []).map((name) => ({ name })),
+    artists: (details.artists ?? []).map((name) => ({ name })),
+    ...seriesFactsOf(details),
+    ...(details.finalChapter !== undefined ? { finalChapter: details.finalChapter } : {}),
     contentRating: details.contentRating ?? 'unknown',
     ...(details.description !== undefined ? { description: details.description } : {}),
     ...(details.coverUrl !== undefined ? { coverImageUrl: details.coverUrl } : {}),

@@ -33,29 +33,33 @@ const chapter = (mangaId: string, number: string | null) => ({
 });
 
 describe('MangaDex numbers beside its lists', () => {
-  it('Given a page of titles, Then one request asks for all their scores, in a stable order', async () => {
+  it('Given a page of titles, Then one request asks for all their scores and followers, in a stable order', async () => {
     const { provider, urls } = answering({
       statistics: {
-        a: { rating: { average: 9, bayesian: 8.71 } },
-        unrated: { rating: { average: null, bayesian: 6.9 } },
+        a: { rating: { average: 9, bayesian: 8.71 }, follows: 98_700 },
+        unrated: { rating: { average: null, bayesian: 6.9 }, follows: 12 },
+        ignored: { rating: { average: null, bayesian: 6.9 }, follows: 0 },
         bare: {},
       },
     });
-    const scores = await provider.getCommunityScores!(
+    const numbers = await provider.getCommunityNumbers!(
       ctx,
       ['unrated', 'a', 'bare', 'a'].map(toProviderMangaId),
     );
     expect(urls).toHaveLength(1);
     expect(urls[0]!.pathname).toBe('/statistics/manga');
     expect(urls[0]!.searchParams.getAll('manga[]')).toEqual(['a', 'bare', 'unrated']);
-    expect([...scores]).toEqual([['a', 8.71]]);
+    expect(Object.fromEntries(numbers)).toEqual({
+      a: { score: 8.71, followers: 98_700 },
+      unrated: { followers: 12 },
+    });
   });
 
   it('Given an answer of another shape, Then the scores fail instead of reading as "none"', async () => {
     const { provider } = answering({ result: 'ok' });
-    await expect(provider.getCommunityScores!(ctx, [toProviderMangaId('a')])).rejects.toMatchObject(
-      { code: 'extensions.mangadex.payload_invalid' },
-    );
+    await expect(
+      provider.getCommunityNumbers!(ctx, [toProviderMangaId('a')]),
+    ).rejects.toMatchObject({ code: 'extensions.mangadex.payload_invalid' });
   });
 
   it('Given the newest chapters, Then each title has its highest number and counts each number once', async () => {

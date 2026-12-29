@@ -22,6 +22,7 @@ import type {
   ProviderPage,
   ProviderSearchResultItem,
 } from '@app/extensions-sdk';
+import { seriesFactsOf } from './series-facts.js';
 
 /**
  * App-side id conventions for one recipe provider. Prefixed with the provider
@@ -164,6 +165,7 @@ export function createRecipeIdentityMapping(
         const manga = baseManga(String(item.providerMangaId), item.title);
         return {
           ...manga,
+          ...seriesFactsOf(item),
           ...(item.description !== undefined ? { description: item.description } : {}),
           ...(item.coverUrl !== undefined ? { coverImageUrl: item.coverUrl } : {}),
           ...(item.communityScore !== undefined ? { communityScore: item.communityScore } : {}),
@@ -181,7 +183,9 @@ export function createRecipeIdentityMapping(
       const manga: MangaIdentity = {
         ...baseManga(providerMangaId, canonicalTitle),
         alternativeTitles: titlesOf(details).slice(1),
-        tags: (details.tags ?? []).map((tag) => ({ id: tag.id, label: tag.label })),
+        authors: (details.authors ?? []).map((name) => ({ name })),
+        artists: (details.artists ?? []).map((name) => ({ name })),
+        ...seriesFactsOf(details),
         contentRating: details.contentRating ?? 'unknown',
         ...(details.description !== undefined ? { description: details.description } : {}),
         ...(details.coverUrl !== undefined ? { coverImageUrl: details.coverUrl } : {}),

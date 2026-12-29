@@ -5,6 +5,9 @@ import {
   err,
   normalizeLanguageTag,
   ok,
+  parseMangaDemographic,
+  parseMangaStatus,
+  parseReleaseYear,
   singleDeclaredLanguage,
   toProviderMangaId,
   UNKNOWN_LANGUAGE_TAG,
@@ -18,7 +21,7 @@ import type {
   ProviderRequest,
   ProviderSearchResult,
   ProviderSearchResultItem,
-  ProviderTag,
+  ProviderSeriesFacts,
 } from '../contract-types.js';
 import { parseHtml } from '../parse-html.js';
 import type { ProviderRequestClient } from '../request-client.js';
@@ -777,28 +780,53 @@ function collectTagLabels(value: unknown, out: string[]): void {
   if (trimmed.length > 0) out.push(trimmed);
 }
 
-function tagsFrom(mapper: ItemMapper): AppResult<readonly ProviderTag[]> {
-  const values = mapper.values('tags');
+/** The distinct labels one field lists. */
+function labelsFrom(
+  mapper: ItemMapper,
+  field: 'tags' | 'authors' | 'artists',
+): AppResult<readonly string[]> {
+  const values = mapper.values(field);
   if (!values.ok) return values;
   const labels: string[] = [];
   for (const value of values.value) collectTagLabels(value, labels);
-  const seen = new Set<string>();
-  const tags: ProviderTag[] = [];
   for (const label of labels) {
     if (label.length > RECIPE_LIMITS.stringLength) {
       return err(
         recipeError(
           RECIPE_ERROR_CODES.stringLimit,
-          `Tag label exceeds ${RECIPE_LIMITS.stringLength} characters.`,
-          { field: 'tags', size: label.length },
+          `A label exceeds ${RECIPE_LIMITS.stringLength} characters.`,
+          { field, size: label.length },
         ),
       );
     }
-    if (seen.has(label)) continue;
-    seen.add(label);
-    tags.push({ id: label.toLowerCase(), label });
   }
-  return ok(tags);
+  return ok([...new Set(labels)]);
+}
+
+/**
+ * What the source says about the series. A word we do not know means "not known", so a source that
+ * changes its wording loses the fact and keeps the title.
+ */
+function seriesFactsFrom(mapper: ItemMapper): AppResult<ProviderSeriesFacts> {
+  const statusRaw = mapper.scalar('status');
+  if (!statusRaw.ok) return statusRaw;
+  const yearRaw = mapper.scalar('releaseYear');
+  if (!yearRaw.ok) return yearRaw;
+  const demographicRaw = mapper.scalar('demographic');
+  if (!demographicRaw.ok) return demographicRaw;
+  const tags = labelsFrom(mapper, 'tags');
+  if (!tags.ok) return tags;
+  const status = parseMangaStatus(asText(statusRaw.value) ?? '');
+  const releaseYear = parseReleaseYear(yearRaw.value);
+  const demographic = parseMangaDemographic(demographicRaw.value);
+  return ok({
+    ...(status !== undefined ? { status } : {}),
+    ...(releaseYear !== undefined ? { releaseYear } : {}),
+    ...(demographic !== undefined ? { demographic } : {}),
+    ...(tags.value.length > 0
+      ? { tags: tags.value.map((label) => ({ id: label.toLowerCase(), label })) }
+      : {}),
+  });
 }
 
 /** Stable-identity dedupe for browse pages: one row per provider manga id, first wins. */
@@ -896,6 +924,8 @@ function normalizeSearchItem(
   if (!score.ok) return score;
   const count = mapper.scalar('chapterCount');
   if (!count.ok) return count;
+  const facts = seriesFactsFrom(mapper);
+  if (!facts.ok) return facts;
   const communityScore = positiveNumber(score.value, scoreScale);
   const chapterCount = positiveNumber(count.value, Number.MAX_SAFE_INTEGER);
   return ok({
@@ -905,6 +935,7 @@ function normalizeSearchItem(
     ...(coverUrl.value !== undefined ? { coverUrl: coverUrl.value } : {}),
     ...(communityScore !== undefined ? { communityScore: (communityScore / scoreScale) * 10 } : {}),
     ...(chapterCount !== undefined && Number.isInteger(chapterCount) ? { chapterCount } : {}),
+    ...facts.value,
   });
 }
 
@@ -922,8 +953,12 @@ function normalizeDetail(
   if (!coverUrl.ok) return coverUrl;
   const ratingRaw = mapper.scalar('contentRating');
   if (!ratingRaw.ok) return ratingRaw;
-  const tags = tagsFrom(mapper);
-  if (!tags.ok) return tags;
+  const facts = seriesFactsFrom(mapper);
+  if (!facts.ok) return facts;
+  const authors = labelsFrom(mapper, 'authors');
+  if (!authors.ok) return authors;
+  const artists = labelsFrom(mapper, 'artists');
+  if (!artists.ok) return artists;
   const contentRating = normalizeContentRating(ratingRaw.value);
   return ok({
     providerMangaId: toProviderMangaId(mangaId.value),
@@ -931,7 +966,9 @@ function normalizeDetail(
     ...(description.value !== undefined ? { description: description.value } : {}),
     ...(coverUrl.value !== undefined ? { coverUrl: coverUrl.value } : {}),
     ...(contentRating !== undefined ? { contentRating } : {}),
-    ...(tags.value.length > 0 ? { tags: tags.value } : {}),
+    ...facts.value,
+    ...(authors.value.length > 0 ? { authors: authors.value } : {}),
+    ...(artists.value.length > 0 ? { artists: artists.value } : {}),
   });
 }
 

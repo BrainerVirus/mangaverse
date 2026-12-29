@@ -23,6 +23,7 @@ import chapterPageRefererMigrationSql from '@app/db/migrations/0019_chapter_page
 import mangaChapterSelectionMigrationSql from '@app/db/migrations/0020_manga_chapter_selection.sql?raw';
 import mappingAvailableLanguagesMigrationSql from '@app/db/migrations/0021_mapping_available_languages.sql?raw';
 import readingHistoryIndexesMigrationSql from '@app/db/migrations/0022_reading_history_indexes.sql?raw';
+import mangaSeriesFactsMigrationSql from '@app/db/migrations/0023_manga_series_facts.sql?raw';
 import migrationJournal from '@app/db/migrations/meta/_journal.json';
 
 const INITIAL_MIGRATION_HASH = '975ad6e194cffda2f81ec7effd5535768834630dc7df0145821e717bb5b624ea';
@@ -68,6 +69,8 @@ const MAPPING_AVAILABLE_LANGUAGES_MIGRATION_HASH =
   'a661af028f04b9ea67c94ba1c58f42d43bd9fd2b1716107cb12b47ff0e398218';
 const READING_HISTORY_INDEXES_MIGRATION_HASH =
   '9b2dec8249d778668379df0e2e1cb2220e35d1490093354d3ade9be6f5218af4';
+const MANGA_SERIES_FACTS_MIGRATION_HASH =
+  '6d847cc2194fad85d72dd0830e5dd695e6d85b4d7036615388cf6ae6f4bacc21';
 
 export const BUNDLED_MIGRATIONS: {
   readonly journal: BundledMigrationJournal;
@@ -173,6 +176,11 @@ export const BUNDLED_MIGRATIONS: {
       tag: '0022_reading_history_indexes',
       sql: readingHistoryIndexesMigrationSql,
       hash: READING_HISTORY_INDEXES_MIGRATION_HASH,
+    },
+    {
+      tag: '0023_manga_series_facts',
+      sql: mangaSeriesFactsMigrationSql,
+      hash: MANGA_SERIES_FACTS_MIGRATION_HASH,
     },
   ],
 };

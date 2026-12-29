@@ -79,6 +79,9 @@ function insertMangaIdentitySync(tx: AppDrizzleDb, identity: MangaIdentity): voi
       ...(identity.language !== undefined ? { language: identity.language } : {}),
       ...(identity.description !== undefined ? { description: identity.description } : {}),
       ...(identity.coverImageUrl !== undefined ? { coverImageUrl: identity.coverImageUrl } : {}),
+      ...(identity.releaseYear !== undefined ? { releaseYear: identity.releaseYear } : {}),
+      ...(identity.demographic !== undefined ? { demographic: identity.demographic } : {}),
+      ...(identity.finalChapter !== undefined ? { finalChapter: identity.finalChapter } : {}),
       ...(identity.preferredChapterSourceId !== undefined
         ? { preferredChapterSourceId: identity.preferredChapterSourceId }
         : {}),

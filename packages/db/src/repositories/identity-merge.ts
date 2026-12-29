@@ -1368,6 +1368,9 @@ export async function unmergeProviderMapping(
           ...(optionalText(identity.coverImageUrl) !== undefined
             ? { coverImageUrl: identity.coverImageUrl }
             : {}),
+          releaseYear: identity.releaseYear,
+          demographic: identity.demographic,
+          finalChapter: identity.finalChapter,
           createdAt: now,
           updatedAt: now,
         })

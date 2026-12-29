@@ -1,5 +1,8 @@
 import * as z from 'zod';
-import type { ProviderChapterNews } from '@app/extensions-sdk/contract-types';
+import type {
+  ProviderChapterNews,
+  ProviderCommunityNumbers,
+} from '@app/extensions-sdk/contract-types';
 
 import { payloadError } from './errors.js';
 
@@ -20,7 +23,7 @@ import { payloadError } from './errors.js';
 interface MdRelationship {
   readonly type: string;
   readonly id: string;
-  readonly attributes?: { readonly fileName?: string };
+  readonly attributes?: { readonly fileName?: string; readonly name?: string };
 }
 
 export interface MdMangaEntity {
@@ -30,6 +33,9 @@ export interface MdMangaEntity {
     readonly altTitles?: readonly Readonly<Record<string, string>>[];
     readonly description?: Readonly<Record<string, string>> | string;
     readonly status?: string;
+    readonly year?: number;
+    readonly publicationDemographic?: string;
+    readonly lastChapter?: string;
     readonly contentRating?: string;
     readonly tags?: readonly {
       readonly attributes?: { readonly name?: Readonly<Record<string, string>> };
@@ -108,14 +114,18 @@ const relationshipSchema = z
   .object({
     type: z.string().min(1),
     id: z.string().min(1),
-    attributes: z.object({ fileName: z.unknown().optional() }).optional(),
+    attributes: z.object({ fileName: optionalString, name: optionalString }).optional(),
   })
   .transform((raw): MdRelationship => {
-    const fileName = raw.attributes?.fileName;
+    const { fileName, name } = raw.attributes ?? {};
+    const attributes = {
+      ...(fileName !== undefined ? { fileName } : {}),
+      ...(name !== undefined ? { name } : {}),
+    };
     return {
       type: raw.type,
       id: raw.id,
-      ...(typeof fileName === 'string' && fileName.length > 0 ? { attributes: { fileName } } : {}),
+      ...(Object.keys(attributes).length > 0 ? { attributes } : {}),
     };
   });
 
@@ -160,6 +170,12 @@ const mangaEntitySchema = z
       altTitles: z.array(nonEmptyStringMap).optional(),
       description: descriptionSchema.optional(),
       status: optionalString,
+      year: z
+        .unknown()
+        .optional()
+        .transform((value) => (typeof value === 'number' ? value : undefined)),
+      publicationDemographic: optionalString,
+      lastChapter: optionalString,
       contentRating: optionalString,
       tags: z.array(tagSchema).optional(),
       // Only narrows the language picker, so anything odd in it is dropped, never payload drift.
@@ -176,6 +192,7 @@ const mangaEntitySchema = z
   })
   .transform((raw): MdMangaEntity => {
     const { title, altTitles, description, status, contentRating, tags } = raw.attributes;
+    const { year, publicationDemographic, lastChapter } = raw.attributes;
     const languages = raw.attributes.availableTranslatedLanguages;
     return {
       id: raw.id,
@@ -184,6 +201,9 @@ const mangaEntitySchema = z
         ...(altTitles !== undefined ? { altTitles: altTitles.map(toStringMap) } : {}),
         ...(description !== undefined ? { description } : {}),
         ...(status !== undefined ? { status } : {}),
+        ...(year !== undefined ? { year } : {}),
+        ...(publicationDemographic !== undefined ? { publicationDemographic } : {}),
+        ...(lastChapter !== undefined ? { lastChapter } : {}),
         ...(contentRating !== undefined ? { contentRating } : {}),
         ...(tags !== undefined ? { tags } : {}),
         ...(languages !== undefined ? { availableTranslatedLanguages: languages } : {}),
@@ -273,7 +293,7 @@ const atHomeSchema = z
   }));
 
 /**
- * Readers' scores by title. `average` is null until someone votes, and then `bayesian` is only the
+ * Readers' scores and followers by title. `average` is null until someone votes, and then `bayesian` is only the
  * site's prior, so such a title has no score. Bayesian keeps a lone 10 from topping the page.
  */
 const statisticsSchema = z
@@ -287,17 +307,22 @@ const statisticsSchema = z
             bayesian: z.number().min(0).max(10).nullish(),
           })
           .nullish(),
+        follows: z.number().nullish().catch(undefined),
       }),
     ),
   })
-  .transform((raw): ReadonlyMap<string, number> => {
-    const scores = new Map<string, number>();
-    for (const [id, { rating }] of Object.entries(raw.statistics)) {
-      const score = rating?.bayesian ?? rating?.average;
-      if (rating?.average == null || score == null || score <= 0) continue;
-      scores.set(id, score);
+  .transform((raw): ReadonlyMap<string, ProviderCommunityNumbers> => {
+    const numbers = new Map<string, ProviderCommunityNumbers>();
+    for (const [id, { rating, follows }] of Object.entries(raw.statistics)) {
+      const score = rating?.average == null ? 0 : (rating.bayesian ?? rating.average);
+      const followers = follows ?? 0;
+      if (score <= 0 && followers <= 0) continue;
+      numbers.set(id, {
+        ...(score > 0 ? { score } : {}),
+        ...(followers > 0 ? { followers } : {}),
+      });
     }
-    return scores;
+    return numbers;
   });
 
 /** The newest chapters across the source, newest first, gathered by title. */
@@ -364,7 +389,7 @@ export function parseChapterNewsResponse(
 export function parseStatisticsResponse(
   json: unknown,
   endpoint: string,
-): ReadonlyMap<string, number> {
+): ReadonlyMap<string, ProviderCommunityNumbers> {
   return parseWith(statisticsSchema, json, endpoint);
 }
 

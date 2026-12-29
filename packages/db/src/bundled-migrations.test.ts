@@ -72,6 +72,7 @@ const readingHistoryIndexesSql = readFileSync(
   `${migrationsRoot}/0022_reading_history_indexes.sql`,
   'utf8',
 );
+const mangaSeriesFactsSql = readFileSync(`${migrationsRoot}/0023_manga_series_facts.sql`, 'utf8');
 const journal = JSON.parse(readFileSync(`${migrationsRoot}/meta/_journal.json`, 'utf8'));
 
 const migrationFiles = [
@@ -189,6 +190,11 @@ const migrationFiles = [
     tag: '0022_reading_history_indexes',
     sql: readingHistoryIndexesSql,
     hash: '9b2dec8249d778668379df0e2e1cb2220e35d1490093354d3ade9be6f5218af4',
+  },
+  {
+    tag: '0023_manga_series_facts',
+    sql: mangaSeriesFactsSql,
+    hash: '6d847cc2194fad85d72dd0830e5dd695e6d85b4d7036615388cf6ae6f4bacc21',
   },
 ];
 
@@ -530,7 +536,7 @@ describe('S20 rollback: a pre-S8 web bundle on a database this build migrated', 
         migrationFiles.slice(0, 13),
       ),
     ).not.toThrow();
-    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(23);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(24);
     expect(raw.exec('SELECT name, sql FROM sqlite_master ORDER BY type, name')[0]?.values).toEqual(
       schema,
     );
@@ -766,7 +772,7 @@ describe('0016 release events', () => {
 
     // Running the migration again applies nothing.
     migrateDatabaseFromBundled(raw, journal, migrationFiles);
-    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(23);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(24);
     expect(singleValue(raw, 'PRAGMA integrity_check')).toBe('ok');
     expect(raw.exec('PRAGMA foreign_key_check')[0]?.values ?? []).toEqual([]);
     raw.close();
@@ -843,6 +849,27 @@ describe('0022 reading history indexes', () => {
     // Re-running migration is a safe no-op.
     migrateDatabaseFromBundled(raw, journal, migrationFiles);
     expect(singleValue(raw, 'SELECT COUNT(*) FROM reading_history')).toBe(2);
+    raw.close();
+  });
+});
+
+describe('0023 what a source says about a series', () => {
+  it('Given a 0022 profile, When migrated, Then a saved title says nothing until its next refresh', async () => {
+    const SQL = await initSqlJs();
+    const raw = new SQL.Database();
+    migrateDatabaseFromBundled(
+      raw,
+      { ...journal, entries: journal.entries.slice(0, 23) },
+      migrationFiles.slice(0, 23),
+    );
+    insertTitle(raw, 'manga-old', 'prov-old', 'old-1');
+
+    migrateDatabaseFromBundled(raw, journal, migrationFiles);
+
+    expect(
+      raw.exec('SELECT id, release_year, demographic, final_chapter FROM manga_identities')[0]
+        ?.values,
+    ).toEqual([['manga-old', null, null, null]]);
     raw.close();
   });
 });

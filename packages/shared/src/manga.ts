@@ -36,6 +36,10 @@ export function toProviderMappingId(id: string): ProviderMappingId {
 
 export type MangaStatus = 'ongoing' | 'completed' | 'hiatus' | 'cancelled' | 'unknown';
 
+/** Who a series is drawn for, as Japanese magazines sort it. */
+export const MANGA_DEMOGRAPHICS = ['shounen', 'shoujo', 'seinen', 'josei'] as const;
+export type MangaDemographic = (typeof MANGA_DEMOGRAPHICS)[number];
+
 export type ContentRating = 'unknown' | 'safe' | 'suggestive' | 'mature' | 'explicit';
 
 export interface MangaTitle {
@@ -104,6 +108,11 @@ export interface MangaIdentity {
   readonly communityScore?: number;
   /** How many chapters the source holds, when a list gave it. */
   readonly chapterCount?: number;
+  /** The year the series started, when the source says. */
+  readonly releaseYear?: number;
+  readonly demographic?: MangaDemographic;
+  /** The number of the last chapter there will ever be, once the source knows it. */
+  readonly finalChapter?: string;
   /** True when this identity was merged from multiple provider results. */
   readonly merged: boolean;
   /** IDs of identities absorbed into this one (for unmerge). */
@@ -120,6 +129,77 @@ export function getDefaultProviderMapping(
   identity: MangaIdentity,
 ): MangaProviderMapping | undefined {
   return identity.providerMappings.find((m) => m.id === identity.defaultProviderMappingId);
+}
+
+/** The words sources use for each status, lower case. Anything else is not a status we know. */
+const STATUS_WORDS: Readonly<Record<Exclude<MangaStatus, 'unknown'>, readonly string[]>> = {
+  ongoing: [
+    'ongoing',
+    'on going',
+    'on-going',
+    'publishing',
+    'releasing',
+    'en curso',
+    'en emisión',
+    'en emision',
+    'activo',
+    'em andamento',
+  ],
+  completed: [
+    'completed',
+    'complete',
+    'finished',
+    'ended',
+    'completado',
+    'completo',
+    'finalizado',
+    'terminado',
+  ],
+  hiatus: [
+    'hiatus',
+    'on hiatus',
+    'on hold',
+    'paused',
+    'season end',
+    'pausado',
+    'en pausa',
+    'hiato',
+    'en espera',
+  ],
+  cancelled: [
+    'cancelled',
+    'canceled',
+    'discontinued',
+    'dropped',
+    'abandoned',
+    'cancelado',
+    'abandonado',
+  ],
+};
+
+/** Reads a source's own word for a series' status; `undefined` when it is not one we know. */
+export function parseMangaStatus(value: string): MangaStatus | undefined {
+  const word = value.trim().toLowerCase();
+  for (const [status, words] of Object.entries(STATUS_WORDS)) {
+    if (words.includes(word)) return status as MangaStatus;
+  }
+  return undefined;
+}
+
+/** A plausible first year of publication, or nothing. */
+export function parseReleaseYear(value: unknown): number | undefined {
+  const text = typeof value === 'number' ? String(value) : typeof value === 'string' ? value : '';
+  const year = Number(/^\s*(\d{4})(?!\d)/.exec(text)?.[1]);
+  return year >= 1900 && year <= 2100 ? year : undefined;
+}
+
+/** Reads a source's own word for the audience; the short spellings are as common. */
+export function parseMangaDemographic(value: unknown): MangaDemographic | undefined {
+  if (typeof value !== 'string') return undefined;
+  const word = value.trim().toLowerCase();
+  if (word === 'shonen') return 'shounen';
+  if (word === 'shojo') return 'shoujo';
+  return MANGA_DEMOGRAPHICS.find((demographic) => demographic === word);
 }
 
 /**
