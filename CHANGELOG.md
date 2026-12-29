@@ -65,6 +65,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- lock shell viewport height and overscroll containment on mobile web and iOS PWA so the bottom navigation bar stays pinned to the bottom edge
 - Store and Settings Y-axis scroll lockups and Settings control flickering on iOS Safari
 - Home/Discover load failures, spurious cancelled detail refresh errors, and slow/failing covers on web shops (#941).
 - Fixed recipe-based chapter loading and page-locator refresh (`ensureProviderChapterPages` and `refreshProviderChapterPageLocator`) to send `chapter.providerChapterId` instead of the release-keyed app chapter id when calling `provider.getPages`, fixing HTTP 404 failures when opening Asura Scans chapters in the reader while keeping page ids keyed on the stable `releaseId` (#942).
