@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A cover now travels: from its card to the title page, on into the reader, and back to its place. Buttons answer while it moves; with reduced motion, or in a browser without view transitions, the page just changes.
+- A title opens with its cover and name at once, while the rest is still loading.
 - Promoted MangaSushi, Olympus Scanlation, and Flame Comics to the production gateway policy.
 - Drafted nightly gateway policy entries for MangaSushi, Olympus Scanlation, and Flame Comics.
 - declarative clientFilter search support with diacritic-insensitive token matching, relevance ranking, local pagination, and bounded in-memory TTL catalog caching for static-index v2 recipes (#951).

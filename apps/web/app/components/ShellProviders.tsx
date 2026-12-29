@@ -150,9 +150,8 @@ function KeyboardShortcuts() {
 }
 
 /**
- * Registers the GSAP plugins once at shell boot (M0 guidance; W3.2 lands the call for the
- * cover morph, m7). Idempotent: the motion helpers call it too, so a lazy chunk landing
- * first is harmless. `useGSAP` never runs during SSR.
+ * Registers the GSAP plugins once at shell boot. Idempotent: the motion helpers call it too, so a
+ * lazy chunk landing first is harmless. `useGSAP` never runs during SSR.
  */
 function MotionBoot() {
   useGSAP(() => {

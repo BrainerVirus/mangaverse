@@ -1,5 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { createRouter } from '@tanstack/react-router';
+import { withCoverTravel } from '@app/design-system/motion';
 import type { PlatformCapabilities } from '@app/platform';
 import { routeTree } from './routeTree.gen';
 import { NotFoundPage, RouteErrorPage } from './components/StatusPages.js';
@@ -37,7 +38,7 @@ function LocalizedRoutePending() {
 }
 
 export function getRouter(options: { platformDetectFn?: () => PlatformCapabilities } = {}) {
-  return createRouter({
+  const router = createRouter({
     routeTree,
     context: {
       platformDetectFn: options.platformDetectFn,
@@ -52,6 +53,15 @@ export function getRouter(options: { platformDetectFn?: () => PlatformCapabiliti
     // the list position on Back, and this selector resets it on a fresh route.
     scrollToTopSelectors: ['[data-scroll-restoration-id="app-main"]'],
   });
+  // The router puts every page on screen through this method. Its own version would move the whole
+  // page; here only a cover both pages show travels (DESIGN.md §5).
+  router.startViewTransition = (commit) => {
+    const from = router.stores.resolvedLocation.get()?.pathname;
+    const to = router.latestLocation.pathname;
+    if (from === undefined || from === to) return commit();
+    return withCoverTravel(commit, { toReader: to.startsWith('/reader/') });
+  };
+  return router;
 }
 
 declare module '@tanstack/react-router' {
