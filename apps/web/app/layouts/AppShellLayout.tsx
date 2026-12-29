@@ -51,7 +51,10 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
   }, [setDeviceLayout]);
 
   return (
-    <div data-app-shell className="relative flex overflow-hidden max-tablet:flex-col">
+    <div
+      data-app-shell
+      className="fixed inset-0 flex h-dvh overflow-hidden overscroll-none max-tablet:flex-col"
+    >
       <AmbientBackdrop />
       {/* The skip link and the title bar come before the shell, in AppLayout. */}
       {/* DESIGN.md §6: one of the rail, the compact tablet rail and the bottom bar shows per screen class. */}
@@ -69,7 +72,7 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
         tabIndex={-1}
         data-app-nav-offset
         data-scroll-restoration-id="app-main"
-        className="scroll-fade-overlay-y relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto outline-none"
+        className="scroll-fade-overlay-y relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain outline-none"
       >
         <AppNotices />
         <PageHeaderAccessoryProvider value={CONNECTIVITY_CHIP}>

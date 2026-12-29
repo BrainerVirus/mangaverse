@@ -1043,6 +1043,7 @@
   html {
     -webkit-text-size-adjust: 100%;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overscroll-behavior: none;
   }
 
   body {
@@ -1052,6 +1053,20 @@
     color: var(--foreground);
     font-family: var(--font-family-sans);
     letter-spacing: -0.011em;
+    overscroll-behavior: none;
+  }
+
+  /* #947 — lock the outer document to the dynamic viewport whenever a shell or reader
+     owns scrolling, so iOS Safari / installed PWA cannot rubber-band the outer viewport
+     and lift the bottom navigation bar off the bottom edge (including on short empty-state
+     views where `<main>` has no vertical overflow). Document-scrolling public pages
+     (Landing, Invite, root error) stay scrollable. */
+  html:has([data-app-shell], [data-onboarding-shell], [data-reader-shell]),
+  body:has([data-app-shell], [data-onboarding-shell], [data-reader-shell]) {
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
   }
 
   img,
@@ -1083,15 +1098,16 @@
   #root {
     isolation: isolate;
     min-height: 100vh;
-    min-height: 100svh;
+    min-height: 100dvh;
   }
 
-  /* The shell fills the small viewport: the height with Safari's toolbar and URL pill
-     present. `dvh` followed the dynamic chrome and moved the shell (and everything
-     anchored to it) while a sheet's scroll lock released, which the owner saw as a
-     full-page flicker after closing the More sheet (#485). The 100vh line is the
-     fallback for engines without `svh`. The background still paints under the bars;
-     the padded content box keeps the rail and main inside the safe area. */
+  /* #947 / #485 — pin the shell to the live dynamic viewport with outer overscroll disabled so
+     iOS Safari / installed PWA cannot rubber-band the outer document behind the bottom nav
+     (even on short empty-state views with no inner overflow) and cannot leave a bottom gap when
+     browser chrome settles. Because `html` and `body` are already overflow-hidden while the shell
+     is mounted, sheet scroll-locks do not reflow the outer document. The 100vh line is the
+     fallback for engines without `dvh`. The background still paints under the bars; the padded
+     content box keeps the rail and main inside the safe area. */
   /* The desktop's app-drawn title bar (TitleBar.tsx) is fixed at the top; the shell and the reader
      start below it. The heights are `TITLE_BAR_HEIGHTS` in @app/platform (macOS 28px, Windows and
      Linux 32px, the native title bar's thickness), so they stay in CSS pixels. Without the strip (the web
@@ -1111,8 +1127,12 @@
 
   [data-app-shell],
   [data-onboarding-shell] {
+    position: fixed;
+    inset: 0;
     height: 100vh;
-    height: 100svh;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
     padding-block-start: calc(env(safe-area-inset-top) + var(--title-bar-height));
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
@@ -3157,15 +3177,18 @@
   }
 }
 
-/* #485 — the phone tab bar sits flush like a native tab bar: square bottom corners
+/* #485 / #947 — the phone tab bar sits flush like a native tab bar: square bottom corners
    and the glass background reaching left, right and bottom edges. `GlassSurface`
    always adds `rounded-glass` and cn does not merge `rounded-none` away, so this
    unlayered rule (higher than the utilities layer) squares the corners reliably and
-   draws the one top hairline. The bar's `edge={false}` keeps GlassSurface's own
-   all-round hairline off. */
+   draws the one top hairline. Disabling overscroll and touch panning on the bar itself
+   prevents iOS Safari / PWA from dragging the viewport upward from the tab strip. The
+   bar's `edge={false}` keeps GlassSurface's own all-round hairline off. */
 [data-mobile-bottom-nav] {
   border-radius: 0;
   border-top: 1px solid var(--glass-edge);
+  overscroll-behavior: none;
+  touch-action: none;
 }
 
 /* DESIGN.md §7.3.2 — on a phone a page with a `data-page-fill` part is as tall as the room left by

@@ -31,7 +31,9 @@ describe('ReaderLayout', () => {
     // The landmark is the fixed full-bleed box itself, so nothing about the
     // reader's sizing or scroll container changed; its top starts below the
     // desktop title bar (`--title-bar-height`, 0 without one or in fullscreen).
+    expect(html).toContain('data-reader-shell');
     expect(html).toContain('below-title-bar fixed inset-x-0 bottom-0 overflow-hidden');
+    expect(html).toContain('overscroll-none');
     expect(html).toContain('Reader surface');
   });
 });

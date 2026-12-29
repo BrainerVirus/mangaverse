@@ -43,6 +43,7 @@ import {
 import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel.js';
 import type { ProviderSessionFailure } from '../session-state.js';
 import { SignInPrompt } from './SignInPrompt.js';
+import { DiscoverExpandedSectionHeader } from './DiscoverExpandedSectionHeader.js';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
 import {
   DiscoverPosterHero,
@@ -1182,12 +1183,10 @@ function LocalizedDiscoverPage({
               className="flex min-w-0 flex-1 flex-col gap-4"
             >
               {isExpandedView ? (
-                <PageHeader
+                <DiscoverExpandedSectionHeader
                   title={expandedSectionState.title}
-                  back={{
-                    label: t({ id: 'discover.backToDiscover', message: 'Back to discover' }),
-                    onClick: onBackFromSection,
-                  }}
+                  backLabel={t({ id: 'discover.backToDiscover', message: 'Back to discover' })}
+                  onBack={onBackFromSection}
                 />
               ) : (
                 <PageHeader

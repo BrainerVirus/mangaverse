@@ -4,6 +4,7 @@ import { commandPaletteEnter, commandPaletteExit } from '../shell/command-palett
 import { gridStaggerReveal, REVEAL_START_OPACITY } from '../shell/grid-stagger-reveal.js';
 import { landingRise } from '../shell/landing-rise.js';
 import { pillGlide } from '../shell/pill-glide.js';
+import { stickyHeaderEnter, stickyHeaderExit, stickyHeaderHide } from '../shell/sticky-header.js';
 import { routeEnter, routeExit } from '../route-transitions/route-enter-exit.js';
 
 vi.mock('gsap', () => ({
@@ -215,5 +216,64 @@ describe('pill glide', () => {
     vi.clearAllMocks();
     pillGlide('.pill', null, { reducedMotion: true });
     expect(gsap.set).toHaveBeenCalledWith('.pill', { autoAlpha: 0, overwrite: 'auto' });
+  });
+});
+
+describe('sticky header motion', () => {
+  const bar = {} as HTMLElement;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('stickyHeaderHide parks the bar hidden and offset above its slot', () => {
+    stickyHeaderHide(bar, { reducedMotion: false });
+    expect(gsap.set).toHaveBeenCalledWith(bar, { autoAlpha: 0, y: -8, overwrite: true });
+    expect(gsap.to).not.toHaveBeenCalled();
+  });
+
+  it('stickyHeaderHide parks at zero travel when reduced motion is enabled', () => {
+    stickyHeaderHide(bar, { reducedMotion: true });
+    expect(gsap.set).toHaveBeenCalledWith(bar, { autoAlpha: 0, y: 0, overwrite: true });
+  });
+
+  it('stickyHeaderEnter glides in with standard duration and settle ease', () => {
+    stickyHeaderEnter(bar, { reducedMotion: false });
+    expect(gsap.set).toHaveBeenCalledWith(bar, { visibility: 'visible' });
+    expect(gsap.to).toHaveBeenCalledWith(bar, {
+      opacity: 1,
+      y: 0,
+      duration: 0.22,
+      ease: 'expo.out',
+      overwrite: true,
+    });
+  });
+
+  it('stickyHeaderEnter snaps immediately with zero travel under reduced motion', () => {
+    stickyHeaderEnter(bar, { reducedMotion: true });
+    expect(gsap.set).toHaveBeenCalledWith(bar, {
+      opacity: 1,
+      visibility: 'visible',
+      y: 0,
+      overwrite: true,
+    });
+    expect(gsap.to).not.toHaveBeenCalled();
+  });
+
+  it('stickyHeaderExit retires with quick duration and decisive ease', () => {
+    stickyHeaderExit(bar, { reducedMotion: false });
+    expect(gsap.to).toHaveBeenCalledWith(bar, {
+      autoAlpha: 0,
+      y: -8,
+      duration: 0.14,
+      ease: 'power2.in',
+      overwrite: true,
+    });
+  });
+
+  it('stickyHeaderExit snaps hidden with zero travel under reduced motion', () => {
+    stickyHeaderExit(bar, { reducedMotion: true });
+    expect(gsap.set).toHaveBeenCalledWith(bar, { autoAlpha: 0, y: 0, overwrite: true });
+    expect(gsap.to).not.toHaveBeenCalled();
   });
 });

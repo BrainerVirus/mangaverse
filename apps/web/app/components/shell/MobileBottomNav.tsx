@@ -207,12 +207,13 @@ function LocalizedMobileBottomNav() {
       {/* A flush native-style tab bar: its background reaches every edge and the
           bottom corners stay square. `GlassSurface` always carries `rounded-glass`,
           which cn does not merge away, so the bar tags itself and the theme's
-          unlayered `[data-mobile-bottom-nav]` rule squares the corners and draws
-          the top hairline. It is anchored to the shell, whose height is the small
-          viewport, so Safari's bottom bar cannot cover it (#485). It sits on the chrome
-          plane (z-40, as the desktop sidebar): every modal layer is z-50 and portals ahead
-          of the app root in the body, so an equal z-index let the bar paint over a dialog's
-          scrim and over the footer of a phone drawer. */}
+          unlayered `[data-mobile-bottom-nav]` rule squares the corners, draws
+          the top hairline, and locks overscroll/touch-panning. It is anchored to
+          the fixed `100dvh` shell so Safari's bottom bar cannot cover it (#485)
+          and elastic overscroll cannot lift it off the bottom edge (#947). It sits
+          on the chrome plane (z-40, as the desktop sidebar): every modal layer is
+          z-50 and portals ahead of the app root in the body, so an equal z-index
+          let the bar paint over a dialog's scrim and over the footer of a phone drawer. */}
       <GlassSurface
         level="thick"
         edge={false}

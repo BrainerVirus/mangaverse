@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - declarative clientFilter search support with diacritic-insensitive token matching, relevance ranking, local pagination, and bounded in-memory TTL catalog caching for static-index v2 recipes (#951).
+- compact sticky glass section header with Back button and truncated title while scrolling Discover expanded section lists (#949).
 - GPU-composited enter/exit animation for the bottom reader deck and mobile page timeline performance optimizations (#948).
 - reviewed, strictly bounded POST operation support (empty, form, and JSON bodies plus XMLHttpRequest header) across the recipe SDK, web gateway plan compiler/Worker, platform transport, and recipe/policy CLI tools to unlock Madara shops such as MangaSushi (#950).
 - Automatic language-based installation of verified default official Store shops (`weebcentral`, `mangapill`, `mangagoku`, `asurascans` for English; `zonatmo`, `ikigai`, `apollcomics`, `olympus` for Spanish) through the signed-recipe verification path once signed in, online, and a verified catalog is saved on the device—respecting adult-content settings, platform and host-version compatibility, and never reinstalling shops the reader explicitly uninstalled—alongside audited language-ranked default Home shop selection in Discover (`resolveHomeProviderId`) that always preserves explicit user choices.
@@ -68,6 +69,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- lock shell viewport height and overscroll containment on mobile web and iOS PWA so the bottom navigation bar stays pinned to the bottom edge (#947).
 - iOS Safari no longer auto-zooms when focusing search or text inputs on mobile (#946).
 - touch scrolling on mobile web grids, rails, and chapter lists no longer accidentally opens manga or chapters (#945).
 - Store and Settings Y-axis scroll lockups and Settings control flickering on iOS Safari (#944).
