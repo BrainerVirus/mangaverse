@@ -75,6 +75,9 @@ const scrollHeight = (page: Page) =>
 
 /** A real finger: raw touch points, so the browser itself decides between a hold and a scroll. */
 async function finger(page: Page, card: Locator) {
+  // A short screen shows only the top of the first row, and a finger lands where the card is seen.
+  await card.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await settledBox(card);
   const box = (await card.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;

@@ -431,7 +431,8 @@ function PosterSourceStatusMeta({
 
 /**
  * One quiet line under a poster's title: rating (glyph + word), source, status, whether it is still
- * being written, then the numbers: the chapter count only when nobody says. Never wraps. The numbers come last because a score can land late and must not push the rest.
+ * being written, then the numbers: the chapter count only when nobody says. Never wraps. The numbers
+ * come last because a score can land late and must not push the rest.
  */
 function PosterMeta({
   rating,

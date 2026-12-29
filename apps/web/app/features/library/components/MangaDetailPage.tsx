@@ -1091,7 +1091,8 @@ function TitleFacts({
       )}
       {alternativeTitles === '' ? null : (
         <DesignFact term={t({ id: 'detail.fact.otherTitles', message: 'Other titles' })}>
-          {alternativeTitles}
+          {/* A title can have dozens; the run of them stays short enough to read. */}
+          <span className="block max-w-prose">{alternativeTitles}</span>
         </DesignFact>
       )}
     </FactList>
