@@ -72,6 +72,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Automatic version bump for manual production web promotions (X.Y.(Z+1)-web.YYYYMMDD.<run>) and per-build /sw.js stamping so installed PWAs detect updates on every deploy.
 - Preserved release IDs during library update checks, forwarded POST requests in Developer Page recipe tests, refined Discover sticky header pointer/focus behavior, and hardened client-side search against standalone combining marks.
 - lock shell viewport height and overscroll containment on mobile web and iOS PWA so the bottom navigation bar stays pinned to the bottom edge (#947).
 - iOS Safari no longer auto-zooms when focusing search or text inputs on mobile (#946).
