@@ -65,6 +65,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- touch scrolling on mobile web grids, rails, and chapter lists no longer accidentally opens manga or chapters.
 - Home/Discover load failures, spurious cancelled detail refresh errors, and slow/failing covers on web shops (#941).
 - Fixed recipe-based chapter loading and page-locator refresh (`ensureProviderChapterPages` and `refreshProviderChapterPageLocator`) to send `chapter.providerChapterId` instead of the release-keyed app chapter id when calling `provider.getPages`, fixing HTTP 404 failures when opening Asura Scans chapters in the reader while keeping page ids keyed on the stable `releaseId` (#942).
 - Accepted benign raster MIME aliases (such as WebP or PNG bytes served with `Content-Type: image/jpeg` by CDNs) in `gateImageBytes()` by normalizing to the sniffed MIME when both sides are safe supported raster formats while keeping JXL, SVG, unsupported AVIF, and corrupt-byte refusals strict; replaced harsh red error boxes on manga detail covers, detail load failures, and chapter/related load failures with calm cover-initial placeholders, silent background transient retries with reconnect/focus recovery, and `ThemedStatusPage` status surfaces.
