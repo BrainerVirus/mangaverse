@@ -29,6 +29,7 @@ interface FieldState {
   /** The uncommitted list, or null to show the saved one. */
   readonly draft: readonly string[] | null;
   readonly unknown: string | null;
+  readonly open: boolean;
 }
 
 /** The languages this person most likely reads: the app's, then the browser's, then English. */
@@ -61,11 +62,15 @@ export function ContentLanguagesField({
   const stored = contentSelectionToDraft(selection);
   const saved = stored.kind === 'only' ? stored.tags : [];
   const savedKey = saved.join(',');
-  const [state, setState] = useStateReducer((_previous: FieldState, next: FieldState) => next, {
-    base: savedKey,
-    draft: null,
-    unknown: null,
-  } as FieldState);
+  const [state, setState] = useStateReducer(
+    (previous: FieldState, patch: Partial<FieldState>): FieldState => ({ ...previous, ...patch }),
+    {
+      base: savedKey,
+      draft: null,
+      unknown: null,
+      open: false,
+    } as FieldState,
+  );
   if (state.base !== savedKey) setState({ base: savedKey, draft: null, unknown: null });
   const tags = state.base === savedKey && state.draft !== null ? state.draft : saved;
   /** The list as edited, for a commit that comes before the next render. */
@@ -105,13 +110,14 @@ export function ContentLanguagesField({
         value={tags}
         maxSelected={MAX_CONTENT_LANGUAGES}
         invalid={unknown !== null}
-        onUnknownValue={(text) => setState({ ...state, unknown: text })}
+        onUnknownValue={(text) => setState({ unknown: text })}
         onQueryChange={(next) => {
           if (unknown !== null && next !== '' && next !== unknown) {
-            setState({ ...state, unknown: null });
+            setState({ unknown: null });
           }
         }}
         onOpenChange={(open) => {
+          setState({ open });
           if (!open) commit();
         }}
         onValueChange={edit}
@@ -130,7 +136,7 @@ export function ContentLanguagesField({
             aria-describedby={hint}
             aria-invalid={unknown !== null}
             placeholder={
-              tags.length === 0
+              tags.length === 0 && !state.open
                 ? t({ id: 'settings.languages.any', message: `Every language` })
                 : t({ id: 'setup.languages.placeholder', message: `Add a language…` })
             }

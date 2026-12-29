@@ -5,6 +5,7 @@ import {
   signInOnLanding,
   test,
   waitForPingQuiet,
+  settledBox,
 } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
@@ -261,6 +262,14 @@ async function expectTokenBlur(page: Page, field: Locator, before: string, after
   expect(frames.every((frame) => frame.state === before || frame.state === after)).toBe(true);
 }
 
+/** A tap on the dimmed page above the sheet closes it, as a person would. */
+async function closeLanguageSheet(page: Page): Promise<void> {
+  const sheet = page.locator('[data-presentation="sheet"]');
+  await expect(sheet).toBeVisible();
+  await page.touchscreen.tap(40, 24);
+  await expect(sheet).toHaveCount(0);
+}
+
 async function openSearch(page: Page) {
   await page.goto('/search?q=berserk');
   // At this phone width the filters live in the bottom sheet behind the Filters button
@@ -271,15 +280,15 @@ async function openSearch(page: Page) {
   });
 }
 
-test('Given Search Language filter, When typed, edited, blurred, refused and cleared, Then a matched blur commits the code and unknown text never does', async ({
+test('Given Search Language filter, When typed, edited, blurred, refused and cleared, Then a tapped match commits the code and unknown text never does', async ({
   page,
   noServiceWorkerOnboarding,
   mockMangaDex,
 }) => {
   await openSearch(page);
   // The language filter is a combobox (W3.5): its accessible name is the field label, and
-  // while typing, the field only paints the query text. Leaving the field commits the
-  // highlighted match (`en` → English); Enter picks the same way (search-discovery).
+  // while typing, the field only paints the query text. On a phone the list is a sheet: hiding
+  // the keyboard keeps the text, and a tap on the match commits it (`en` → English).
   const field = page.getByRole('combobox', { name: 'Language', exact: true });
   const text = 'en';
 
@@ -288,7 +297,16 @@ test('Given Search Language filter, When typed, edited, blurred, refused and cle
   const middle = text.slice(0, -1) + 'x' + text.slice(-1);
   await edit(page, field, text, middle, () => page.keyboard.type('x'), text.length);
   await edit(page, field, middle, text, () => page.keyboard.press('Backspace'), text.length - 1);
-  await expectBlur(page, field, text, 'English');
+  await expectBlur(page, field, text, text);
+  // Hiding the keyboard leaves the sheet open, with the match still in it.
+  await page.waitForTimeout(1_000);
+  await settledBox(page.locator('[data-presentation="sheet"]'));
+  await page
+    .getByRole('option', { name: /^English/ })
+    .first()
+    .tap();
+  await expect(page.locator('[data-presentation="sheet"]')).toHaveCount(0);
+  await expect(field).toHaveValue('English');
   await expect.poll(() => new URL(page.url()).searchParams.get('language')).toBe('en');
 
   // Unknown text is refused with a named field error; the committed code is untouched.
@@ -299,6 +317,8 @@ test('Given Search Language filter, When typed, edited, blurred, refused and cle
   await expect(page.getByText(/isn't a language we know/)).toBeVisible();
   await expect(field).toHaveAttribute('aria-invalid', 'true');
   expect(new URL(page.url()).searchParams.get('language')).toBe('en');
+  const sheet = page.locator('[data-presentation="sheet"]');
+  if (await sheet.isVisible()) await closeLanguageSheet(page);
 
   // Clearing goes through the summary chip, like every other filter.
   await page.getByRole('button', { name: /Show \d+ results?/ }).tap();
@@ -365,7 +385,9 @@ test('Given onboarding language preferences, When edited and cleared, Then the c
   await field.click();
   await field.fill('Jap');
   await page.getByRole('option', { name: /Japanese/ }).click();
+  // The sheet stays for another choice; the languages chosen are behind it.
   await expect(field).toBeFocused();
+  await closeLanguageSheet(page);
   await expect(page.getByRole('button', { name: 'Remove Japanese' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Remove English' }).click();
@@ -393,6 +415,7 @@ test('Given App settings, When languages and the space for covers are edited, Th
   await languages.click();
   await page.keyboard.type('Japanese');
   await page.getByRole('option', { name: /Japanese/ }).click();
+  await closeLanguageSheet(page);
   await expect(page.getByRole('button', { name: 'Remove Japanese' })).toBeVisible();
 
   const space = page.getByRole('slider', { name: 'Space for covers' });

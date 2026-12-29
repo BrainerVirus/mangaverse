@@ -894,11 +894,11 @@ export function ReaderDiagnosticsPanel({
           </dl>
           {diagnostics.events.length > 0 ? (
             <ol
-              className="scroll-fade-y max-h-40 flex flex-col gap-1 overflow-y-auto text-xs"
+              className="scroll-fade-overlay-y max-h-40 overflow-y-auto text-xs"
               aria-label={copy.recentEvents}
             >
               {diagnostics.events.slice(0, 6).map((event) => (
-                <li key={event.id} className="flex justify-between gap-2">
+                <li key={event.id} className="flex justify-between gap-2 py-0.5">
                   <span>
                     {event.kind === 'page'
                       ? copy.pageEvent(

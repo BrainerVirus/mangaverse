@@ -116,6 +116,8 @@ export async function switchToSpanish(page: Page): Promise<void> {
   const locale = page.getByRole('combobox', { name: 'Language', exact: true });
   await expect(locale).toBeVisible({ timeout: 30_000 });
   await locale.click();
+  // On a phone the list is a sheet that slides in: a click before it stands still scrolls it away.
+  await settledBox(page.locator('[data-presentation]'));
   await page.getByRole('option', { name: 'Spanish' }).click();
   await expect(page.getByRole('combobox', { name: 'Idioma', exact: true })).toBeVisible();
 }

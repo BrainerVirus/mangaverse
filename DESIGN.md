@@ -440,8 +440,10 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   device is left out (Updates shows only in the desktop app).
 - **A list of choices suits the device.** `Select` opens a small popup on a pointer device and a
   bottom sheet with 52px rows on a small touch screen, dragged down or tapped away to close. The chosen
-  row has its check at inline-end, here and in every menu and combobox. Every
-  select has it; do not build a second sheet for one.
+  row has its check at inline-end, here and in every menu and combobox. The same holds for every
+  popup the design system ships (Select, Combobox, Menu, Popover, `md`+ Dialog): the sheet is the
+  default, not a prop a caller can forget, and `phone-popups.test.tsx` fails for one without it.
+  A combobox's typing field moves into the sheet. Do not build a second sheet for one.
 - One resting outline per grouping; don't stack a border and ring. Use `DividedList` or plain
   `ListRow` inside settings, and plain/muted rows rather than outlined rows inside cards. Stateful
   warning rows are distinct. Use the row's tones and paddings instead of restyling it.
@@ -878,8 +880,12 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   25%, 24% at 58%, transparent at 100%), never the page background. The page column's
   `data-app-nav-offset` padding-bottom clears the phone bottom bar, so the sticky bottom overlay
   clamps above the bar without reserving its height again; both opacity ramps stay scroll-linked
-  and vanish at their edges. `scroll-fade-y` remains a mask (list fades unchanged), and
-  `data-no-bottom-fade` still hides the bottom overlay on sticky-footer pages such as onboarding.
+  and vanish at their edges. `data-no-bottom-fade` hides the bottom overlay on sticky-footer pages
+  such as onboarding. Every fading list in a popup, sheet or dialog (Select, Combobox, Command, the
+  reader's diagnostics) uses the same utility; a list with padding adds `scroll-fade-inset-N` so
+  the shadow reaches its edges. A vertical scroller is never faded with a mask: its content would
+  dissolve into the surface, a white smear on a light popup. `ui-conventions/no-vertical-fade-mask`
+  and `lint/css-conventions.mjs` fail on it.
 - **Stage tokens** are fixed, never the theme's: `--radius-stage-sheet` (20px inset side sheet),
   `--radius-stage-sheet-top` (22px phone sheet top), `--radius-stage-plate` (24px plates),
   `--radius-stage-tile` (12px sheet tiles) and `--radius-stage-key` (7px keycaps);

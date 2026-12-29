@@ -166,6 +166,7 @@ function useEngineOptions(props: ComboboxBaseProps, options: readonly ComboboxOp
   const shared = {
     ...definedProps({ filter, query, defaultQuery, open, defaultOpen }),
     ...definedProps({ disabled, readOnly, required, name, form }),
+    presentation: 'auto' as const,
     autoHighlight,
     allowCustomValue: onUnknownValue !== undefined,
     announcement: listAnnouncement(announcementLabels),
@@ -392,8 +393,9 @@ interface ComboboxContentProps extends React.HTMLAttributes<HTMLDivElement> {
 /**
  * The popup (DESIGN.md §7.4): SelectContent's material (the popover fill, the theme's edge, the
  * control radius, the third elevation step) and the shared popup presence. It is at least as wide
- * as the field and scrolls its list within the space left in the viewport. Without children it
- * renders the root's `items`.
+ * as the field, never wider than the screen, and scrolls its list within the space left in the
+ * viewport. On a small touch screen it is a bottom sheet, like Select: the engine moves the input
+ * into the sheet's header. Without children it renders the root's `items`.
  */
 const ComboboxContent = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
   (
@@ -422,6 +424,7 @@ const ComboboxContent = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
         className={cn(
           'group/combobox z-50 flex min-w-40 select-list-min select-popup-max flex-col overflow-hidden rounded-control edge bg-popover text-popover-foreground shadow-lg outline-none',
           POPUP_PRESENCE,
+          'select-sheet',
           className,
         )}
       >
@@ -436,7 +439,7 @@ const ComboboxContent = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
         <UiSdkComboboxEmpty className="px-3 py-4 text-center type-meta text-muted-foreground empty:hidden">
           {emptyMessage}
         </UiSdkComboboxEmpty>
-        <UiSdkComboboxList className="scroll-fade-y min-h-0 overflow-y-auto overscroll-contain p-1 empty:hidden">
+        <UiSdkComboboxList className="scroll-fade-overlay-y scroll-fade-inset-1 min-h-0 overflow-y-auto overscroll-contain p-1 empty:hidden">
           {children ??
             options.map((option) => (
               <ComboboxItem
@@ -469,8 +472,8 @@ interface ComboboxItemProps extends Omit<
 }
 
 /**
- * An option: the check slot at inline-start while chosen, the label with the matched run in bold,
- * the meta token at inline-end. The highlight is the accent fill; while the keyboard moves it, the
+ * An option: the label with the matched run in bold, the meta token, and the check at inline-end
+ * while chosen. The highlight is the accent fill; while the keyboard moves it, the
  * inset focus ring marks it too (the fill alone sits near the popover, as on the Menu).
  */
 const ComboboxItem = React.forwardRef<HTMLDivElement, ComboboxItemProps>(

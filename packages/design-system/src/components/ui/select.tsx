@@ -43,11 +43,10 @@ interface BehaviorSelectProps {
   readonly items?: readonly BehaviorSelectItemData[] | undefined;
   /** Screen-reader announcements for result counts and removed values; each defaults to English. */
   readonly labels?: ListAnnouncementLabels | undefined;
-  /** `auto` (the default) opens the options as a bottom sheet on a small touch screen. */
-  readonly presentation?: 'auto' | 'popover' | undefined;
   readonly children?: React.ReactNode;
 }
 
+/** The options open as a bottom sheet on a small touch screen; a caller cannot turn that off. */
 function BehaviorSelect({
   value,
   defaultValue,
@@ -62,12 +61,11 @@ function BehaviorSelect({
   form,
   items,
   labels,
-  presentation = 'auto',
   children,
 }: BehaviorSelectProps) {
   return (
     <UiSdkSelect
-      presentation={presentation}
+      presentation="auto"
       announcement={listAnnouncement(labels)}
       {...(value !== undefined ? { value } : {})}
       {...(defaultValue !== undefined ? { defaultValue } : {})}
@@ -398,7 +396,8 @@ const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps>(
       )}
       listClassName={cn(
         'p-1',
-        position === 'popper' && 'select-list-min scroll-fade-y min-h-0 w-full overflow-y-auto',
+        position === 'popper' &&
+          'select-list-min scroll-fade-overlay-y scroll-fade-inset-1 min-h-0 w-full overflow-y-auto',
       )}
       {...props}
     >
