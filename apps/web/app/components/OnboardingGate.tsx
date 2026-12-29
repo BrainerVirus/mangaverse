@@ -48,8 +48,11 @@ interface GateDecision {
   readonly pathname: string;
   readonly probeFresh: boolean;
   readonly redirectTarget: string | null;
-  /** Neither the database nor the probe has said whether anyone is signed in. */
-  readonly sessionUnknown: boolean;
+  /**
+   * On `/` while neither the database nor the probe has said whether anyone is signed in. An
+   * invite link never waits: it is for whoever opened it, and hidden it could not take focus.
+   */
+  readonly launching: boolean;
   readonly showWelcome: boolean;
   readonly signedIn: boolean;
 }
@@ -94,7 +97,7 @@ function decideGate(input: GateInputs): GateDecision {
     pathname: input.pathname,
     probeFresh: input.probeFresh,
     redirectTarget: input.redirectTarget,
-    sessionUnknown: input.session === undefined && !blocked,
+    launching: input.pathname === '/' && input.session === undefined && !blocked,
     showWelcome: !input.isOnboardingRoute && firstPaint,
     signedIn,
   };
@@ -449,10 +452,10 @@ function useGateRouting(decision: GateDecision): void {
 /** What the closed account gate paints: the landing on a web entry, the splash on a deep link. */
 function SignedOutEntry({
   landing,
-  sessionUnknown,
+  launching,
 }: {
   readonly landing: ReactNode;
-  readonly sessionUnknown: boolean;
+  readonly launching: boolean;
 }) {
   if (landing === undefined) return <LaunchSplash />;
   // Until the session is known, this browser's own hint picks the face: the stylesheet
@@ -460,10 +463,10 @@ function SignedOutEntry({
   // prerendered first frame (`data-returning`, set by `public/theme-boot.js`).
   return (
     <>
-      <div className="contents" data-launch-landing={sessionUnknown ? '' : undefined}>
+      <div className="contents" data-launch-landing={launching ? '' : undefined}>
         {landing}
       </div>
-      {sessionUnknown ? <LaunchSplash returningOnly /> : null}
+      {launching ? <LaunchSplash returningOnly /> : null}
     </>
   );
 }
@@ -487,7 +490,7 @@ export function OnboardingGate({
       (decision.isLandingRoute && decision.keyNeeded) ||
       decision.onboardingCheckPending;
     if (holdsLanding) {
-      return <SignedOutEntry landing={landing} sessionUnknown={decision.sessionUnknown} />;
+      return <SignedOutEntry landing={landing} launching={decision.launching} />;
     }
     // Signed in on `/`: the hand-off to Discover is on its way, so nothing else paints.
     return decision.pathname === '/' ? <LaunchSplash /> : <>{children}</>;

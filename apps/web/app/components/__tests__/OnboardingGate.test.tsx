@@ -203,6 +203,16 @@ describe('OnboardingGate', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
+    it('shows an invite link at once, without waiting behind the splash', () => {
+      pathname = '/invite';
+      dbStatus = 'loading';
+      render(<OnboardingGate landing="Invite page">App content</OnboardingGate>);
+
+      expect(container.textContent).toBe('Invite page');
+      expect(container.querySelector('[data-launch-landing]')).toBeNull();
+      expect(container.querySelector('[data-launch-splash]')).toBeNull();
+    });
+
     it('shows the landing without a splash as soon as a returning reader is known to be signed out', () => {
       pathname = '/';
       dbStatus = 'loading';
