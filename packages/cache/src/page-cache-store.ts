@@ -192,8 +192,14 @@ async function resolveStoredPageUrl(
  */
 const VISIBLE_PAGE_PARK_WAIT_MS = 10_000;
 
-function visiblePageWait(priority: ByteFetchPriority): { readonly maxParkWaitMs?: number } {
-  return priority === 'foreground' ? { maxParkWaitMs: VISIBLE_PAGE_PARK_WAIT_MS } : {};
+function visiblePageWait(priority: ByteFetchPriority): {
+  readonly maxParkWaitMs?: number;
+  readonly newestFirst?: boolean;
+} {
+  // After a fast scroll the pages asked for last are the ones on screen.
+  return priority === 'foreground'
+    ? { maxParkWaitMs: VISIBLE_PAGE_PARK_WAIT_MS, newestFirst: true }
+    : {};
 }
 
 /**

@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A page that failed to load comes back by itself once its site answers again, and after a fast scroll the pages on screen load before the ones you passed.
+- Covers load a full screen ahead while you scroll, the ones on screen go first, and covers you scrolled past no longer hold up the line. Early loading did not work before, because the app scrolls inside its own area.
 - Promoted MangaSushi, Olympus Scanlation, and Flame Comics to the production gateway policy.
 - Drafted nightly gateway policy entries for MangaSushi, Olympus Scanlation, and Flame Comics.
 - declarative clientFilter search support with diacritic-insensitive token matching, relevance ranking, local pagination, and bounded in-memory TTL catalog caching for static-index v2 recipes (#951).

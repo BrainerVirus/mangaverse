@@ -11,6 +11,7 @@ import { getMangaCoverUrl, type MangaId, type MangaIdentity, type ProviderId } f
 import { useLingui } from '@lingui/react/macro';
 import { readerFormatFailureText } from '@/features/reader/reader-labels';
 import { CoverInitial } from './CoverInitial.js';
+import { whenNearViewport } from './near-viewport.js';
 
 export interface CachedCoverImageProps {
   readonly providerId: ProviderId | string;
@@ -30,9 +31,6 @@ export interface CachedCoverImageProps {
    */
   readonly formatFailureFallback?: 'alert' | 'initial';
 }
-
-/** Cards this close to the viewport start fetching; further ones wait. */
-const COVER_VIEWPORT_ROOT_MARGIN = '200px';
 
 /**
  * Gates the cover byte fetch on viewport visibility. `loading="lazy"` only
@@ -58,16 +56,7 @@ function useCoverInViewport(eager: boolean): {
     if (effectiveVisible) return;
     const node = nodeRef.current;
     if (node === null || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        observer.disconnect();
-        reveal(true);
-      },
-      { rootMargin: COVER_VIEWPORT_ROOT_MARGIN },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
+    return whenNearViewport(node, () => reveal(true));
   }, [effectiveVisible]);
 
   return { containerRef, visible: effectiveVisible };

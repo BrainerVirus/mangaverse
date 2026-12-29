@@ -298,7 +298,7 @@ describe('CachedCoverImage', () => {
 
     const observer = observers.instances[0];
     expect(observer).toBeDefined();
-    expect(observer?.rootMargin).toMatch(/200px/);
+    expect(observer?.rootMargin).toBe('100% 0px');
     expect(fetchBytes).not.toHaveBeenCalled();
     expect(container.querySelector('img')).toBeNull();
     const placeholder = container.firstElementChild;
@@ -309,7 +309,7 @@ describe('CachedCoverImage', () => {
     // An explicit non-intersecting report still keeps the fetch gated.
     await act(async () => {
       observer?.callback(
-        [{ isIntersecting: false } as IntersectionObserverEntry],
+        [{ target: placeholder, isIntersecting: false } as unknown as IntersectionObserverEntry],
         observer as unknown as IntersectionObserver,
       );
     });
@@ -317,7 +317,7 @@ describe('CachedCoverImage', () => {
 
     await act(async () => {
       observer?.callback(
-        [{ isIntersecting: true } as IntersectionObserverEntry],
+        [{ target: placeholder, isIntersecting: true } as unknown as IntersectionObserverEntry],
         observer as unknown as IntersectionObserver,
       );
     });

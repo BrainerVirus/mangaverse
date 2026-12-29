@@ -42,6 +42,29 @@ describe('byte fetch scheduler', () => {
     vi.useRealTimers();
   });
 
+  it('Given a fast scroll, Then the covers of the last screen go first, top to bottom, after the pages', async () => {
+    configureByteFetchScheduler({ maxConcurrentPerHost: 1, minSpacingMs: 0 });
+    const started: string[] = [];
+    const first = deferred<AppResult<string>>();
+    const ask = (name: string, newestFirst = true) =>
+      scheduleByteFetch({
+        url: `https://images.test/${name}.jpg`,
+        priority: 'foreground',
+        newestFirst,
+        run: () => {
+          started.push(name);
+          return started.length === 1 ? first.promise : Promise.resolve(ok(name));
+        },
+      });
+    const calls = [ask('busy'), ask('passed-1'), ask('passed-2')];
+    await vi.advanceTimersByTimeAsync(400);
+    calls.push(ask('seen-1'), ask('seen-2'), ask('page', false));
+    first.resolve(ok('busy'));
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.all(calls);
+    expect(started).toEqual(['busy', 'page', 'seen-1', 'seen-2', 'passed-1', 'passed-2']);
+  });
+
   it('Given same-host work, Then it starts one call per 25ms up to six concurrent', async () => {
     const started: string[] = [];
     const gates = new Map<string, () => void>();

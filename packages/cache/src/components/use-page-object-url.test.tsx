@@ -47,14 +47,20 @@ const context = {
   },
 } as unknown as CoverCacheContextValue;
 
-function Probe({ cachedOnly }: { readonly cachedOnly?: boolean }) {
+function Probe({
+  cachedOnly,
+  remoteUrl = 'https://example.test/page-1.jpg',
+}: {
+  readonly cachedOnly?: boolean;
+  readonly remoteUrl?: string;
+}) {
   const { failed, src, retry } = usePageObjectUrl({
     context,
     providerId: 'prov',
     mangaId: 'manga',
     chapterId: 'chapter',
     pageIndex: 0,
-    remoteUrl: 'https://example.test/page-1.jpg',
+    remoteUrl,
     retention: 'read',
     cachedOnly,
   });
@@ -610,6 +616,31 @@ describe('usePageObjectUrl lifecycle and failures', () => {
 });
 
 describe('usePageObjectUrl cached only', () => {
+  it('Given a failed page, When its host works again, Then the page comes back without Retry', async () => {
+    vi.useFakeTimers();
+    mocks.acquire.mockReset();
+    mocks.release.mockClear();
+    mocks.acquire.mockResolvedValueOnce({
+      kind: 'failed',
+      failure: { code: 'network', message: 'The connection was reset.' },
+    });
+    mocks.acquire.mockResolvedValue({ objectUrl: 'blob:back', fromCache: false, byteSize: 1 });
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    await act(async () => root.render(<Probe remoteUrl="https://back.test/page.jpg" />));
+    expect(container.querySelector('[data-testid="failed"]')?.textContent).toBe('true');
+
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(container.querySelector('[data-testid="failed"]')?.textContent).toBe('false');
+    expect(container.querySelector('[data-testid="src"]')?.textContent).toBe('blob:back');
+
+    await act(async () => root.unmount());
+    expect(mocks.release).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mocks.acquire).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
   it('Given a page that is not on this device, Then it stays empty, never fetches, and a full load still can', async () => {
     mocks.acquire.mockReset();
     mocks.resolve.mockReset();

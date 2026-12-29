@@ -15,8 +15,9 @@ import type { AppError, AppResult } from '@app/shared';
  *   already on screen, so waiting is quieter than failing). A refused call that set it
  *   goes back in line for a bounded number of attempts
  *
- * FIFO within a priority class; foreground work (the visible page or card) is
- * dispatched before queued background prefetch work. The store-level in-flight
+ * Foreground work (the visible page or card) is dispatched before queued background prefetch
+ * work, first come first served within a class. Covers opt in to `newestFirst`: after a fast
+ * scroll the ones asked for last are the ones on screen, so they go before the ones passed. The store-level in-flight
  * dedupe still runs before this gate, so duplicate requests share one call.
  */
 export type ByteFetchPriority = 'foreground' | 'background';
@@ -49,6 +50,9 @@ const TRANSIENT_RETRY_DELAYS_MS = [500, 1_500] as const;
 
 const MAX_PARK_MS = 60 * 60 * 1000;
 
+/** `newestFirst` calls this close together are one screenful and keep their order, top to bottom. */
+const SCREENFUL_MS = 150;
+
 let options: ByteFetchSchedulerOptions = { ...DEFAULT_BYTE_FETCH_SCHEDULER_OPTIONS };
 
 interface ScheduleEntry<T> {
@@ -59,6 +63,8 @@ interface ScheduleEntry<T> {
   readonly maxParkWaitMs: number;
   readonly retryRefused: boolean;
   readonly signal: AbortSignal | undefined;
+  /** Later screenfuls have a higher number; a call that waits its turn has the highest. */
+  readonly screenful: number;
   attempts: number;
   notBefore: number;
   settled: boolean;
@@ -71,6 +77,8 @@ interface HostState {
   parkedUntil: number;
   failFastPark: boolean;
   consecutiveParks: number;
+  screenful: number;
+  screenfulStartedAt: number;
   queue: ScheduleEntry<unknown>[];
   timer: ReturnType<typeof setTimeout> | undefined;
   timerAt: number | undefined;
@@ -223,14 +231,18 @@ function isTransientByteError(error: AppError | undefined): boolean {
   return false;
 }
 
+function goesBefore(entry: ScheduleEntry<unknown>, other: ScheduleEntry<unknown>): boolean {
+  if (entry.priority !== other.priority) return entry.priority === 'foreground';
+  return entry.screenful > other.screenful;
+}
+
 function pickNextEntry(host: HostState, now: number): ScheduleEntry<unknown> | undefined {
-  const readyIndex = (priority: ByteFetchPriority): number =>
-    host.queue.findIndex((entry) => entry.priority === priority && entry.notBefore <= now);
-  const foregroundIndex = readyIndex('foreground');
-  const index =
-    foregroundIndex >= 0
-      ? foregroundIndex
-      : host.queue.findIndex((entry) => entry.notBefore <= now);
+  let index = -1;
+  for (const [at, entry] of host.queue.entries()) {
+    if (entry.notBefore > now) continue;
+    const best = host.queue[index];
+    if (best === undefined || goesBefore(entry, best)) index = at;
+  }
   if (index < 0) return undefined;
   const [entry] = host.queue.splice(index, 1);
   return entry;
@@ -414,6 +426,8 @@ function hostStateFor(hostName: string): HostState {
       parkedUntil: 0,
       failFastPark: false,
       consecutiveParks: 0,
+      screenful: 0,
+      screenfulStartedAt: 0,
       queue: [],
       timer: undefined,
       timerAt: undefined,
@@ -423,9 +437,20 @@ function hostStateFor(hostName: string): HostState {
   return host;
 }
 
+function screenfulFor(host: HostState, newestFirst: boolean, now: number): number {
+  if (!newestFirst) return Number.POSITIVE_INFINITY;
+  if (now - host.screenfulStartedAt > SCREENFUL_MS) {
+    host.screenful += 1;
+    host.screenfulStartedAt = now;
+  }
+  return host.screenful;
+}
+
 export interface ScheduleByteFetchInput<T> {
   readonly url: string;
   readonly priority?: ByteFetchPriority;
+  /** Goes before older calls of its kind, and after the ones that wait their turn (pages). */
+  readonly newestFirst?: boolean;
   readonly signal?: AbortSignal | undefined;
   /**
    * Longest park this call waits out, whether queued behind it or refused itself. Without it a
@@ -460,6 +485,7 @@ export function scheduleByteFetch<T>(input: ScheduleByteFetchInput<T>): Promise<
       maxParkWaitMs,
       retryRefused: input.maxParkWaitMs !== undefined,
       signal: input.signal,
+      screenful: screenfulFor(host, input.newestFirst === true, now),
       attempts: 0,
       notBefore: 0,
       settled: false,

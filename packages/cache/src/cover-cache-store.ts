@@ -49,6 +49,11 @@ export interface CoverCacheLookupInput {
    * hero covers) set `false` so they never retry ahead of small covers.
    */
   readonly retryOnRateLimit?: boolean;
+  /**
+   * Aborted when nobody needs the cover any more. A download still in line is dropped once every
+   * caller has left; one that has started finishes and warms the cache.
+   */
+  readonly signal?: AbortSignal;
 }
 
 export interface CoverCacheStoreResult {
@@ -76,6 +81,29 @@ interface InFlightCoverResolution {
   readonly promise: Promise<CoverCacheLookupOutcome>;
   readonly priority: ByteFetchPriority;
   readonly retryOnRateLimit: boolean;
+  readonly controller: AbortController;
+  callers: number;
+}
+
+/**
+ * Waits for a shared resolution and counts this caller in it. The last one to leave takes the
+ * download out of the line; a caller that joined just then asks again instead of failing with it.
+ */
+async function joinResolution(
+  entry: InFlightCoverResolution,
+  input: CoverCacheLookupInput,
+): Promise<CoverCacheLookupOutcome> {
+  const { signal } = input;
+  entry.callers += 1;
+  const leave = () => {
+    entry.callers -= 1;
+    if (entry.callers === 0) entry.controller.abort();
+  };
+  if (signal?.aborted === true) leave();
+  else signal?.addEventListener('abort', leave, { once: true });
+  const outcome = await entry.promise.finally(() => signal?.removeEventListener('abort', leave));
+  const dropped = outcome.kind === 'failed' && entry.controller.signal.aborted;
+  return dropped && signal?.aborted !== true ? resolveCoverObjectUrlOutcome(input) : outcome;
 }
 
 const inFlightResolutions = new WeakMap<
@@ -405,6 +433,8 @@ async function storeCoverInMain(
     const result = await scheduleByteFetch({
       url: input.remoteUrl,
       priority: input.priority ?? 'foreground',
+      newestFirst: true,
+      signal: input.signal,
       ...(input.retryOnRateLimit === false ? {} : { maxParkWaitMs: COVER_PARK_WAIT_MS }),
       run: runFetch,
     });
@@ -449,6 +479,7 @@ async function fetchRemoteCover(
   referer: string | undefined,
   priority: ByteFetchPriority,
   retryOnRateLimit: boolean,
+  signal: AbortSignal,
 ): Promise<
   | { readonly kind: 'fetched'; readonly data: ArrayBuffer; readonly mimeType: string }
   | { readonly kind: 'failed'; readonly failure: CoverCacheFailure }
@@ -471,6 +502,8 @@ async function fetchRemoteCover(
   const result = await scheduleByteFetch({
     url: remoteUrl,
     priority,
+    newestFirst: true,
+    signal,
     ...(retryOnRateLimit ? { maxParkWaitMs: COVER_PARK_WAIT_MS } : {}),
     run: () =>
       adapter.network.fetchBytes(
@@ -506,11 +539,12 @@ export async function resolveCoverObjectUrlOutcome(
   if (activeEntries !== undefined) {
     const compatible = selectCompatibleInFlight(activeEntries, priority, retryOnRateLimit);
     if (compatible !== undefined) {
-      return compatible.promise;
+      return joinResolution(compatible, input);
     }
   }
 
   let entry!: InFlightCoverResolution;
+  const controller = new AbortController();
   const resolutionPromise = (async (): Promise<CoverCacheLookupOutcome> => {
     const cached = await getCachedCoverObjectUrlOutcome(input);
     if (cached.kind !== 'miss') {
@@ -527,7 +561,11 @@ export async function resolveCoverObjectUrlOutcome(
         ? input.adapter.providerNetwork.fetchAndStoreUserInitiated !== undefined
         : input.adapter.providerNetwork.fetchAndStore !== undefined;
     if (canStoreInMain) {
-      return storeCoverInMain(input, await capabilitiesPromise, referer);
+      return storeCoverInMain(
+        { ...input, signal: controller.signal },
+        await capabilitiesPromise,
+        referer,
+      );
     }
     const remote = await fetchRemoteCover(
       input.adapter,
@@ -537,6 +575,7 @@ export async function resolveCoverObjectUrlOutcome(
       referer,
       priority,
       retryOnRateLimit,
+      controller.signal,
     );
     if (remote.kind === 'failed') {
       return remote;
@@ -552,13 +591,13 @@ export async function resolveCoverObjectUrlOutcome(
     }
   });
 
-  entry = { promise: resolutionPromise, priority, retryOnRateLimit };
+  entry = { promise: resolutionPromise, priority, retryOnRateLimit, controller, callers: 0 };
   if (activeEntries === undefined) {
     activeEntries = new Set();
     inFlight.set(fetchKey, activeEntries);
   }
   activeEntries.add(entry);
-  return resolutionPromise;
+  return joinResolution(entry, input);
 }
 
 export async function resolveCoverObjectUrl(

@@ -173,6 +173,7 @@ describe('useCoverObjectUrl', () => {
     expect(view.container.querySelector('[data-testid="ready"]')?.textContent).toBe('true');
     expect(view.container.querySelector('[data-testid="src"]')?.textContent).toBe('blob:cover-1');
     expect(mocks.resolve).toHaveBeenCalledWith({
+      signal: expect.any(AbortSignal),
       db,
       adapter,
       providerId: 'prov',
@@ -355,6 +356,7 @@ describe('useCoverObjectUrl', () => {
     await view.mountInitial();
 
     expect(mocks.resolve).toHaveBeenCalledWith({
+      signal: expect.any(AbortSignal),
       db,
       adapter,
       providerId: 'prov',

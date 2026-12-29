@@ -835,6 +835,51 @@ describe('cover cache store failure paths and concurrency', () => {
     expect(cached?.objectUrl).toMatch(/^blob:mock-/);
   });
 
+  it('Given covers still in line, When every card that wanted one has left, Then only the wanted ones are downloaded', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    const asked: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    configureByteFetchScheduler({ maxConcurrentPerHost: 1, minSpacingMs: 0 });
+    adapter.network.fetchBytes = async (url) => {
+      asked.push(new URL(url).pathname);
+      await gate;
+      return ok({ data: pngBytes(), mimeType: 'image/png' });
+    };
+    const ask = (name: string, signal?: AbortSignal) =>
+      resolveCoverObjectUrl({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: name,
+        remoteUrl: `https://uploads.mangadex.org/${name}.png`,
+        ...(signal === undefined ? {} : { signal }),
+      });
+    const busy = ask('busy');
+    await vi.waitFor(() => expect(asked).toEqual(['/busy.png']));
+    const passed = new AbortController();
+    const calls = [
+      ask('gone', passed.signal),
+      ask('shared', passed.signal),
+      ask('shared', new AbortController().signal),
+      ask('seen'),
+    ];
+    // Until each of them is in line behind the busy one.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    passed.abort();
+    release();
+    await busy;
+    const [gone, leftShared, shared, seen] = await Promise.all(calls);
+    resetByteFetchScheduler();
+    expect([...asked].sort()).toEqual(['/busy.png', '/seen.png', '/shared.png']);
+    expect(gone).toBeUndefined();
+    expect(leftShared?.objectUrl).toBe(shared?.objectUrl);
+    expect(seen?.objectUrl).toMatch(/^blob:/);
+  });
+
   it('Given two concurrent resolutions of a disk-cached cover, Then they coalesce into one blob read and one object URL', async () => {
     const { db } = await createSqlJsHarness();
     const adapter = createMockAdapter();

@@ -169,6 +169,7 @@ export function useCoverObjectUrl({
     }
 
     let cancelled = false;
+    const leaving = new AbortController();
     let stopWaiting: (() => void) | undefined;
 
     const load = async (): Promise<CoverRetryResult> => {
@@ -181,6 +182,7 @@ export function useCoverObjectUrl({
         ...(userProvided ? { userProvided: true } : {}),
         ...(priority !== 'foreground' ? { priority } : {}),
         ...(!retryOnRateLimit ? { retryOnRateLimit: false } : {}),
+        signal: leaving.signal,
       }).catch(() => ({ kind: 'failed' as const, failure: GENERIC_COVER_FAILURE }));
 
       let src = outcome.kind === 'resolved' ? outcome.result.objectUrl : undefined;
@@ -229,6 +231,8 @@ export function useCoverObjectUrl({
 
     return () => {
       cancelled = true;
+      // A card that scrolled away gives up its place in line to the ones on screen.
+      leaving.abort();
       stopWaiting?.();
       if (held !== undefined) releaseCoverMemoryEntry(adapter, memoryKey, held);
     };
