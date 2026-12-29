@@ -15,6 +15,7 @@ import {
   type RecipeRpcWorkerMessage,
 } from '@app/extensions-sdk';
 
+import { recipeToManifest } from './core/recipe-manifest.js';
 import {
   createRecipeRuntimeHost,
   type RecipeProviderFetch,
@@ -1963,19 +1964,7 @@ describe('pages re-resolve charges the shared provider budget', () => {
       revision: 1,
     });
     const provider = createRecipeProvider(parsed.value, {
-      manifest: {
-        id: 'olympus-worker',
-        name: 'Olympus Worker Fixture',
-        version: '1.0.0',
-        minAppVersion: '0.1.0',
-        sourceUrl: 'https://olympus.example',
-        languages: ['es'],
-        domains: ['api.olympus.example'],
-        capabilities: {
-          discovery: { search: true },
-        },
-        contentFlags: { nsfw: false, suggestive: false, violence: false },
-      },
+      manifest: recipeToManifest(parsed.value, { checksum: digest }),
       digest,
       runtime,
     });

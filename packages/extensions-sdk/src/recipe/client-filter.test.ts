@@ -700,15 +700,17 @@ describe('recipe clientFilter execution, matching, ranking, pagination & caching
 
   it('bounds catalog cache by entry count and total items with LRU eviction', async () => {
     const cache = createRecipeCatalogCache({ maxEntries: 2, maxTotalItems: 4 });
-    const makeRecipe = (id: string, path: string) =>
-      staticCatalogRecipe({
+    const makeRecipe = (id: string, path: string) => ({
+      ...staticCatalogRecipe({
         request: { method: 'GET', url: `https://api.olympus.example${path}` },
         clientFilter: { fields: ['title'], cacheTtlMs: 60_000 },
         map: { mangaId: 'slug', title: 'name' },
-      });
-    const r1 = { ...makeRecipe('p1', '/a'), id: 'p1' };
-    const r2 = { ...makeRecipe('p2', '/b'), id: 'p2' };
-    const r3 = { ...makeRecipe('p3', '/c'), id: 'p3' };
+      }),
+      id,
+    });
+    const r1 = makeRecipe('p1', '/a');
+    const r2 = makeRecipe('p2', '/b');
+    const r3 = makeRecipe('p3', '/c');
     const body = catalogBody([
       { slug: '1', name: 'Alpha' },
       { slug: '2', name: 'Beta' },
