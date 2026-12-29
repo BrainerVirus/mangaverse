@@ -20,9 +20,12 @@ import type { KeyboardShortcut } from '@app/shared';
 import {
   chromeShow,
   chromeHide,
+  createReaderDeckMotion,
   DURATION,
   EASING,
+  useGsapContext,
   useReducedMotion,
+  type ReaderDeckMotion,
 } from '@app/design-system/motion';
 import {
   ReaderProgressRail,
@@ -207,9 +210,7 @@ export function ReaderChrome({
   labels,
 }: ReaderChromeProps) {
   const copy = withLabelDefaults(DEFAULT_READER_CHROME_LABELS, labels);
-  const ref = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
-  useChromeVisibilityMotion(ref, visible, reducedMotion);
 
   const rail = {
     currentPage,
@@ -237,7 +238,6 @@ export function ReaderChrome({
   return (
     <>
       <div
-        ref={ref}
         className={cn(
           // Phones anchor the thumb deck to the bottom (§7.6). From `md` up the toolbar
           // spans the stage below the desktop title bar (`--title-bar-height`, 0 on the web and
@@ -245,7 +245,7 @@ export function ReaderChrome({
           // plate) take them, so the page tap zones between stay live. `z-40` keeps the toolbar
           // above the earlier-in-DOM stage while letting the persistent `z-50` `ReaderExitPill`
           // stay first in Tab order and still paint/hit-test above the top plate.
-          'dark below-title-bar fixed inset-x-0 bottom-0 z-40 flex flex-col opacity-0 max-md:top-auto',
+          'dark below-title-bar fixed inset-x-0 bottom-0 z-40 flex flex-col max-md:top-auto',
           visible ? 'max-md:pointer-events-auto md:pointer-events-none' : 'pointer-events-none',
         )}
         role="toolbar"
@@ -260,28 +260,30 @@ export function ReaderChrome({
         */}
         {phoneLayout ? (
           <div ref={phoneDeckRef} className="safe-area-x safe-area-bottom">
-            <ReaderPhoneDeck
-              visible={visible}
-              chapterTitle={chapterTitle}
-              seriesTitle={seriesTitle}
-              chapterLanguage={chapterLanguage}
-              currentPage={currentPage}
-              totalPages={totalPages}
-              showPageNumber={showPageNumber}
-              reducedMotion={reducedMotion}
-              renderPageThumbnail={renderPageThumbnail}
-              onPageChange={onPageChange}
-              onOpenChapters={onOpenChapters}
-              onOpenSettings={onOpenSettings}
-              onClose={onClose}
-              onPreviousChapter={onPreviousChapter}
-              onNextChapter={onNextChapter}
-              shortcuts={shortcuts}
-              settingsButtonRef={settingsButtonRef}
-              chaptersButtonRef={chaptersButtonRef}
-              hideTitleControl={hideTitleControl}
-              labels={copy}
-            />
+            <ReaderDeckMotionSurface visible={visible} reducedMotion={reducedMotion}>
+              <ReaderPhoneDeck
+                visible={visible}
+                chapterTitle={chapterTitle}
+                seriesTitle={seriesTitle}
+                chapterLanguage={chapterLanguage}
+                currentPage={currentPage}
+                totalPages={totalPages}
+                showPageNumber={showPageNumber}
+                reducedMotion={reducedMotion}
+                renderPageThumbnail={renderPageThumbnail}
+                onPageChange={onPageChange}
+                onOpenChapters={onOpenChapters}
+                onOpenSettings={onOpenSettings}
+                onClose={onClose}
+                onPreviousChapter={onPreviousChapter}
+                onNextChapter={onNextChapter}
+                shortcuts={shortcuts}
+                settingsButtonRef={settingsButtonRef}
+                chaptersButtonRef={chaptersButtonRef}
+                hideTitleControl={hideTitleControl}
+                labels={copy}
+              />
+            </ReaderDeckMotionSurface>
           </div>
         ) : (
           <SplitPlateChrome
@@ -408,11 +410,21 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
     settingsButtonRef,
     chapterActionsButtonRef,
     chaptersButtonRef,
+    reducedMotion,
     labels: copy,
   } = props;
+  const topPlateRef = useRef<HTMLDivElement>(null);
+  useChromeVisibilityMotion(topPlateRef, visible, reducedMotion);
+
   return (
     <>
-      <div className="pointer-events-auto absolute inset-x-0 top-0 safe-area-x safe-area-top">
+      <div
+        ref={topPlateRef}
+        className={cn(
+          'absolute inset-x-0 top-0 opacity-0 safe-area-x safe-area-top',
+          visible ? 'pointer-events-auto' : 'pointer-events-none',
+        )}
+      >
         <div data-testid="reader-chrome-plate-top" className="relative isolate">
           <StagePlate alignTop />
           <div
@@ -501,14 +513,21 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
           </div>
         </div>
       </div>
-      <div className="pointer-events-auto absolute inset-x-0 bottom-0 safe-area-x safe-area-bottom">
+      <ReaderDeckMotionSurface
+        visible={visible}
+        reducedMotion={reducedMotion}
+        className={cn(
+          'absolute inset-x-0 bottom-0 safe-area-x safe-area-bottom',
+          visible ? 'pointer-events-auto' : 'pointer-events-none',
+        )}
+      >
         <div className="mx-auto max-w-3xl pb-3 desktop:max-w-none">
           <div data-testid="reader-chrome-plate-bottom" className="relative isolate">
             <StagePlate bleed />
             <SplitPlateRail {...props} />
           </div>
         </div>
-      </div>
+      </ReaderDeckMotionSurface>
     </>
   );
 }
@@ -784,7 +803,54 @@ function ReaderTitleControl({
   );
 }
 
-/** Fades the chrome in and out with its `visible` state. */
+/** GPU-composited bottom deck enter/exit wrapper synced with `visible` and reduced motion. */
+function ReaderDeckMotionSurface({
+  visible,
+  reducedMotion,
+  className,
+  children,
+}: {
+  readonly visible: boolean;
+  readonly reducedMotion: boolean;
+  readonly className?: string;
+  readonly children: ReactNode;
+}) {
+  const deckRef = useRef<HTMLDivElement | null>(null);
+  const motionRef = useRef<ReaderDeckMotion | null>(null);
+
+  useGsapContext(
+    deckRef,
+    () => {
+      const deck = deckRef.current;
+      if (deck === null) return undefined;
+      const created = motionRef.current === null;
+      if (motionRef.current === null) {
+        motionRef.current = createReaderDeckMotion({ deck });
+      }
+      motionRef.current.to({ visible }, { reducedMotion });
+      if (!created) return undefined;
+      return () => {
+        motionRef.current?.dispose();
+        motionRef.current = null;
+      };
+    },
+    [visible, reducedMotion],
+    { revertOnUpdate: false },
+  );
+
+  return (
+    <div
+      ref={deckRef}
+      data-reader-deck-motion=""
+      data-deck-state={visible ? 'visible' : 'hidden'}
+      className={cn(!visible && 'pointer-events-none opacity-0', className)}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Fades the top plate in and out with its `visible` state. */
 function useChromeVisibilityMotion(
   ref: RefObject<HTMLDivElement | null>,
   visible: boolean,

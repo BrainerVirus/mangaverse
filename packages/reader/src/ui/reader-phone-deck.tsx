@@ -8,7 +8,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type Ref,
-  type UIEvent,
 } from 'react';
 import { flushSync } from 'react-dom';
 import { ChevronsLeft, ChevronsRight, Languages, X } from 'lucide-react';
@@ -124,7 +123,7 @@ export function ReaderPhoneDeckSpacer({
  * then the chapter steps around the page count. When rendered standalone without the top-left
  * back pill (`hideTitleControl = false`), row one also carries the title and exit button.
  */
-export function ReaderPhoneDeck({
+export const ReaderPhoneDeck = memo(function ReaderPhoneDeck({
   visible,
   chapterTitle,
   seriesTitle,
@@ -242,7 +241,7 @@ export function ReaderPhoneDeck({
       </div>
     </div>
   );
-}
+});
 
 interface FilmWindow {
   readonly first: number;
@@ -264,6 +263,20 @@ function filmStep(strip: HTMLElement): number {
   return frame > 0 ? (frame * FILM_STEP_PX) / FILM_FRAME_PX : FILM_STEP_PX;
 }
 
+/** Builds only the mounted page numbers (ascending) in O(window) without scanning every page. */
+function buildVisiblePages(range: FilmWindow, tabStop: number, totalPages: number): number[] {
+  if (totalPages <= 0) return [];
+  const start = Math.max(1, range.first);
+  const end = Math.min(totalPages, range.last);
+  const pages: number[] = [];
+  if (tabStop >= 1 && tabStop < start) pages.push(tabStop);
+  for (let page = start; page <= end; page += 1) {
+    pages.push(page);
+  }
+  if (tabStop > end && tabStop <= totalPages) pages.push(tabStop);
+  return pages;
+}
+
 /** The page a key moves to from a focused frame; undefined leaves the key to the reader. */
 function filmKeyTarget(key: string, page: number, totalPages: number): number | undefined {
   switch (key) {
@@ -280,12 +293,20 @@ function filmKeyTarget(key: string, page: number, totalPages: number): number | 
   }
 }
 
+interface StripMetrics {
+  readonly step: number;
+  readonly width: number;
+  readonly measured: boolean;
+}
+
 /**
  * The chapter as numbered frames. Only the frames near the visible stretch exist, so a 300-page
- * chapter mounts a dozen buttons, not 300. The strip is one tab stop, on the current page; the
- * arrow keys, Home and End move between frames.
+ * chapter mounts a dozen buttons, not 300. Scroll range updates coalesce per animation frame using
+ * cached strip metrics (never forcing layout on scroll), and mounted thumbnails stay warm across
+ * chrome toggles so reopening the deck never triggers a decode burst during the enter animation.
+ * The strip is one tab stop, on the current page; the arrow keys, Home and End move between frames.
  */
-function ReaderFilmstrip({
+const ReaderFilmstrip = memo(function ReaderFilmstrip({
   visible,
   currentPage,
   totalPages,
@@ -303,7 +324,13 @@ function ReaderFilmstrip({
   | 'onPageChange'
   | 'labels'
 >) {
-  const stripRef = useRef<HTMLFieldSetElement>(null);
+  const stripRef = useRef<HTMLFieldSetElement | null>(null);
+  const metricsRef = useRef<StripMetrics>({
+    step: FILM_STEP_PX,
+    width: FILM_DEFAULT_WIDTH_PX,
+    measured: false,
+  });
+  const scrollFrameRef = useRef<number | null>(null);
   const [range, setRange] = useStateReducer<FilmWindow, FilmWindow>(
     (current, next) =>
       current.first === next.first && current.last === next.last ? current : next,
@@ -313,30 +340,98 @@ function ReaderFilmstrip({
     (_current, next) => next,
     null,
   );
+  // Keep thumbnails mounted once the deck has opened at least once so hiding and reopening
+  // the bottom bar reuses warm bitmaps/object URLs instead of re-decoding every frame mid-tween.
+  const [hasOpened, markOpened] = useStateReducer<boolean, boolean>(
+    (current, next) => current || next,
+    visible,
+  );
+  if (visible && !hasOpened) {
+    markOpened(true);
+  }
   const shownRef = useRef(false);
 
-  // The current page sits in the middle: at once when the deck opens, gliding while it is open.
+  const measureStrip = useCallback((strip: HTMLFieldSetElement): StripMetrics => {
+    const width = strip.clientWidth > 0 ? strip.clientWidth : FILM_DEFAULT_WIDTH_PX;
+    const step = filmStep(strip);
+    const next: StripMetrics = { step, width, measured: true };
+    metricsRef.current = next;
+    return next;
+  }, []);
+
+  const attachStripRef = useCallback(
+    (node: HTMLFieldSetElement | null) => {
+      stripRef.current = node;
+      if (node === null) return undefined;
+      measureStrip(node);
+      if (typeof ResizeObserver === 'undefined') {
+        return () => {
+          if (scrollFrameRef.current !== null) {
+            cancelAnimationFrame(scrollFrameRef.current);
+            scrollFrameRef.current = null;
+          }
+        };
+      }
+      const observer = new ResizeObserver(() => {
+        measureStrip(node);
+      });
+      observer.observe(node);
+      return () => {
+        observer.disconnect();
+        if (scrollFrameRef.current !== null) {
+          cancelAnimationFrame(scrollFrameRef.current);
+          scrollFrameRef.current = null;
+        }
+      };
+    },
+    [measureStrip],
+  );
+
+  // The current page sits in the middle: snapped before paint when the deck opens (zero
+  // layout thrash during the enter animation), gliding smoothly while already open.
   useLayoutEffect(() => {
     const strip = stripRef.current;
     if (strip === null || !visible) {
       shownRef.current = false;
       return;
     }
-    const step = filmStep(strip);
-    const left = Math.max(0, (currentPage - 0.5) * step - strip.clientWidth / 2);
-    const glide = shownRef.current && !reducedMotion;
+    const { step, width } = metricsRef.current.measured ? metricsRef.current : measureStrip(strip);
+    const left = Math.max(0, (currentPage - 0.5) * step - width / 2);
+    const wasShown = shownRef.current;
     shownRef.current = true;
-    strip.scrollTo?.({ left, behavior: glide ? 'smooth' : 'instant' });
-    if (!glide) setRange(filmWindow(left, strip.clientWidth, step));
-  }, [currentPage, reducedMotion, setRange, visible]);
 
-  const handleScroll = useCallback(
-    (event: UIEvent<HTMLFieldSetElement>) => {
-      const strip = event.currentTarget;
-      setRange(filmWindow(strip.scrollLeft, strip.clientWidth, filmStep(strip)));
-    },
-    [setRange],
-  );
+    if (!wasShown) {
+      if (Math.abs(strip.scrollLeft - left) > 1) {
+        strip.scrollLeft = left;
+      }
+      setRange(filmWindow(left, width, step));
+      return;
+    }
+
+    if (Math.abs(strip.scrollLeft - left) <= 1) return;
+    if (reducedMotion || typeof strip.scrollTo !== 'function') {
+      strip.scrollLeft = left;
+      setRange(filmWindow(left, width, step));
+    } else {
+      strip.scrollTo({ left, behavior: 'smooth' });
+    }
+  }, [currentPage, measureStrip, reducedMotion, setRange, visible]);
+
+  const flushScrollRange = useCallback(() => {
+    scrollFrameRef.current = null;
+    const strip = stripRef.current;
+    if (strip === null) return;
+    const { step, width } = metricsRef.current.measured ? metricsRef.current : measureStrip(strip);
+    setRange(filmWindow(strip.scrollLeft, width, step));
+  }, [measureStrip, setRange]);
+
+  const handleScroll = useCallback(() => {
+    if (typeof requestAnimationFrame !== 'function') {
+      flushScrollRange();
+      return;
+    }
+    scrollFrameRef.current ??= requestAnimationFrame(flushScrollRange);
+  }, [flushScrollRange]);
 
   const handleFrameKey = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>, page: number) => {
@@ -363,17 +458,16 @@ function ReaderFilmstrip({
 
   // The tab stop stays mounted wherever the strip is scrolled, so focus is never dropped.
   const tabStop = Math.min(focusedPage ?? currentPage, totalPages);
-  const pages = Array.from({ length: totalPages }, (_, index) => index + 1).filter(
-    (page) => page === tabStop || (page >= range.first && page <= range.last),
-  );
+  const pages = buildVisiblePages(range, tabStop, totalPages);
+  const activeRenderThumbnail = visible || hasOpened ? renderPageThumbnail : undefined;
 
   return (
     <fieldset
-      ref={stripRef}
+      ref={attachStripRef}
       aria-label={copy.pages}
       data-testid="reader-filmstrip"
       onScroll={handleScroll}
-      className="scrollbar-none -mx-1.5 flex min-w-0 overflow-x-auto overscroll-x-contain px-3 py-1"
+      className="scrollbar-none -mx-1.5 flex min-w-0 overflow-x-auto overscroll-x-contain px-3 py-1 contain-layout contain-style"
     >
       <div
         className="relative h-17 shrink-0"
@@ -386,7 +480,7 @@ function ReaderFilmstrip({
             label={copy.pageNumber(page)}
             current={page === currentPage}
             tabStop={page === tabStop}
-            renderThumbnail={visible ? renderPageThumbnail : undefined}
+            renderThumbnail={activeRenderThumbnail}
             onSelect={onPageChange}
             onFocusPage={setFocusedPage}
             onBlur={handleFrameBlur}
@@ -396,7 +490,7 @@ function ReaderFilmstrip({
       </div>
     </fieldset>
   );
-}
+});
 
 const FilmFrame = memo(function FilmFrame({
   page,
