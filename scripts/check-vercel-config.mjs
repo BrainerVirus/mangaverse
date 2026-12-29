@@ -375,6 +375,11 @@ export function pipelineDefects({
       !releaseVerify.includes("branch=main")
     )
       defects.push("web-release.yml verify must require a green CI push run on main");
+    if (
+      !releaseVerify.includes("scripts/web-release-version.mjs") ||
+      !releaseVerify.includes("version: ${{ steps.verify.outputs.version }}")
+    )
+      defects.push("web-release.yml verify must resolve and expose the web release version");
     if (/secrets\./.test(releaseVerify))
       defects.push("web-release.yml verify must not read secrets");
     if (/contents:\s*write|id-token:\s*write/.test(releaseVerify))
@@ -389,6 +394,15 @@ export function pipelineDefects({
       defects.push("web-release.yml deploy must need verify");
     if (!releaseDeploy.includes("needs.verify.outputs.sha"))
       defects.push("web-release.yml deploy must check out the verified commit");
+    const setVersion = releaseDeploy.indexOf(
+      "WEB_RELEASE_VERSION: ${{ needs.verify.outputs.version }}",
+    );
+    const buildAt = releaseDeploy.indexOf("vercel@63.1.2 build --prod");
+    const assignsVersion = releaseDeploy
+      .slice(Math.max(setVersion, 0), buildAt)
+      .includes("j.version=process.env.WEB_RELEASE_VERSION");
+    if (setVersion === -1 || setVersion > buildAt || !assignsVersion)
+      defects.push("web-release.yml deploy must set WEB_RELEASE_VERSION before the build");
     webDeployJobDefects(defects, "web-release.yml deploy", releaseDeploy, {
       projectVar: "VERCEL_PROJECT_ID_WEB",
       urlVar: "WEB_PROD_URL",
@@ -433,6 +447,11 @@ export function outputDefects(directory) {
   }
   for (const name of CLOUDFLARE_ONLY_FILES) {
     if (existsSync(join(directory, name))) defects.push(`${directory}: ${name} must not ship`);
+  }
+  if (existsSync(join(directory, "sw.js"))) {
+    const sw = readFileSync(join(directory, "sw.js"), "utf8");
+    if (!/^\/\* mangaverse-build: [^\r\n]+ \*\/\r?\n/.test(sw))
+      defects.push(`${directory}/sw.js: missing build version stamp`);
   }
   if (existsSync(join(directory, "index.html"))) {
     const html = readFileSync(join(directory, "index.html"), "utf8");

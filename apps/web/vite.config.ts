@@ -4,6 +4,7 @@ import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
 import { entryBudget } from './entry-budget.js';
 import { webLingui } from './lingui-plugin.js';
+import { createNitroServiceWorkerStampHook } from './sw-version-stamp.js';
 import { nitro } from 'nitro/vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import tailwindcss from '@tailwindcss/vite';
@@ -136,7 +137,11 @@ export default defineConfig({
         ? // Pinned: Nitro auto-selects its `vercel` preset when the host sets VERCEL=1, which
           // writes `.vercel/output` instead of `dist/static-shell/public` and breaks every
           // step after the build. The shell is only prerendered here; no host preset applies.
-          { preset: 'node-server', output: { dir: 'dist/static-shell' } }
+          {
+            preset: 'node-server',
+            output: { dir: 'dist/static-shell' },
+            hooks: { 'vite:compile:before': createNitroServiceWorkerStampHook(appVersion) },
+          }
         : {
             compressPublicAssets: { gzip: true, brotli: true },
             plugins: [
@@ -144,6 +149,7 @@ export default defineConfig({
               './server/plugins/invite-admin.ts',
               './server/plugins/auth.ts',
             ],
+            hooks: { 'vite:compile:before': createNitroServiceWorkerStampHook(appVersion) },
           },
     ),
     ...(desktopShell ? [] : [entryBudget()]),
