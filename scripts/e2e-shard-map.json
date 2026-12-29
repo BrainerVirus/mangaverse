@@ -27,7 +27,7 @@
     },
     {
       "shard": 3,
-      "estimatedSeconds": 512.47,
+      "estimatedSeconds": 552.47,
       "files": [
         "e2e-production/challenge-smoke.spec.ts",
         "e2e-production/discover-same-location.spec.ts",
@@ -35,7 +35,8 @@
         "e2e-production/onboarding-redesign.spec.ts",
         "e2e-production/reader-settings-layout.spec.ts",
         "e2e-production/settings-round2.spec.ts",
-        "e2e-production/sheet-link-navigation.spec.ts"
+        "e2e-production/sheet-link-navigation.spec.ts",
+        "e2e-production/title-info.spec.ts"
       ]
     },
     {

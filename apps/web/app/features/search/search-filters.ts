@@ -2,7 +2,7 @@ import { formatters } from '@/i18n/formatters';
 import type { ContentRating, MangaIdentity, MangaTag } from '@app/shared';
 import { z } from 'zod';
 
-import type { SearchFilters, SearchSort } from './types.js';
+import { SEARCH_STATUSES, type SearchFilters, type SearchSort } from './types.js';
 
 const EXPLICIT_RATINGS: ReadonlySet<ContentRating> = new Set(['mature', 'explicit']);
 
@@ -20,6 +20,7 @@ const searchFiltersSchema = z.object({
   includedTags: z.array(z.string()).exactOptional(),
   excludedTags: z.array(z.string()).exactOptional(),
   contentRating: z.enum(CONTENT_RATINGS).exactOptional(),
+  status: z.enum(SEARCH_STATUSES).exactOptional(),
   sort: z.enum(['relevance', 'title', 'latest'] satisfies SearchSort[]).exactOptional(),
 });
 
@@ -53,7 +54,8 @@ function tagMatches(tag: MangaTag, needle: string): boolean {
 /**
  * Local, attribute-level filters. A missing attribute is treated as unknown and
  * kept: provider search items carry no tags, language or rating, and filtering
- * them out would hide results the provider did return.
+ * them out would hide results the provider did return. The status is the exception: someone who
+ * asks for finished titles wants only titles known to be finished.
  */
 export function matchesSearchFilters(
   identity: MangaIdentity,
@@ -61,6 +63,10 @@ export function matchesSearchFilters(
   explicitContent = false,
 ): boolean {
   if (!explicitContent && EXPLICIT_RATINGS.has(identity.contentRating)) {
+    return false;
+  }
+
+  if (filters.status !== undefined && identity.status !== filters.status) {
     return false;
   }
 

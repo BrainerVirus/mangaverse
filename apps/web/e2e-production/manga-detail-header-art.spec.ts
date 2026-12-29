@@ -347,7 +347,7 @@ test('Given a slow source and a slower cover, When the title and its art arrive,
   expect(await readShifts(page)).toEqual([]);
 });
 
-test('Given the source name arrives after the title, Then it moves nothing on its line at 320, 360 and 390px', async ({
+test('Given an author of any length, Then the first line keeps its place and the status its room at 320, 360 and 390px', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -361,8 +361,8 @@ test('Given the source name arrives after the title, Then it moves nothing on it
   ).toBeVisible();
   await waitForPingQuiet(page);
 
-  const source = page.locator('[data-detail-source]');
-  await expect(source).toContainText('MangaDex');
+  const source = page.locator('[data-detail-byline]');
+  await expect(source).toContainText('Mayoi Tofu');
   for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: PHONE.height });
     // The line before its text, with it, and with a name longer than the screen.
@@ -371,15 +371,15 @@ test('Given the source name arrives after the title, Then it moves nothing on it
       const text = line.textContent ?? '';
       const measure = (value: string) => {
         line.textContent = value;
-        return [
-          ...summary.querySelectorAll('h1, [data-detail-source], [data-detail-source] ~ div *'),
-        ]
+        const status = summary.querySelector('[data-title-status]')!.getBoundingClientRect();
+        if (status.right > window.innerWidth) return ['the status is off the screen'];
+        return [...summary.querySelectorAll('h1, [data-detail-byline]')]
           .map((element) => element.getBoundingClientRect())
-          .map(({ x, y, width: w, height }) => [x, y, w, height].map(Math.round).join(' '));
+          .map(({ x, y, height }) => [x, y, height].map(Math.round).join(' '));
       };
       return [measure(''), measure('A source name '.repeat(12)), measure(text)];
     });
-    // The title and the source line.
+    // The title and the first line.
     expect(layouts[0]).toHaveLength(2);
     expect(layouts[1], `${width}px, long name`).toEqual(layouts[0]);
     expect(layouts[2], `${width}px, name`).toEqual(layouts[0]);
@@ -473,7 +473,7 @@ test('Given the saved-downloads read is slow or fails, Then the saved title does
       await expect(page.locator('html')).toHaveAttribute('data-downloads-read', 'held');
       await waitForPingQuiet(page);
       await expect(badge).toHaveCount(0);
-      await page.locator('[data-detail-source]').evaluate((line) => {
+      await page.locator('[data-detail-byline]').evaluate((line) => {
         line.textContent = 'A source name '.repeat(12);
       });
       // The swapped name may wrap on a wide page: let that shift report before counting.
@@ -760,7 +760,7 @@ test('Given the first chapter behind the bottom bar at rest, When it is focused,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   // Tall enough for the first row to start above the bottom bar.
-  const screen = { width: PHONE.width, height: 890 };
+  const screen = { width: PHONE.width, height: 940 };
   await page.setViewportSize(screen);
   await serveCover(page, artCover());
   await openTitle(page);
@@ -844,18 +844,15 @@ test('@webkit Given a source that scores its titles, When one is opened directly
       body: JSON.stringify({
         result: 'ok',
         statistics: Object.fromEntries(
-          ids.map((id) => [id, { rating: { average: 9, bayesian: 8.71 } }]),
+          ids.map((id) => [id, { rating: { average: 9, bayesian: 8.71 }, follows: 98_700 }]),
         ),
       }),
     });
   });
   await openTitle(page);
-  const line = page.locator('[data-detail-summary] > p');
-  await expect(line.locator('[data-community-score]')).toContainText('8.7');
-  const [score, source] = [
-    await box(line.locator('[data-community-score]')),
-    await box(page.locator('[data-detail-source]')),
-  ];
-  expect(source.x).toBeGreaterThan(score.x + score.width);
-  expect(source.height).toBeGreaterThan(0);
+  const numbers = page.locator('[data-detail-numbers]');
+  await expect(numbers).toContainText('Score8.7');
+  await expect(numbers).toContainText('Followers98.7K');
+  const [actions, row] = [await box(page.locator('[data-detail-actions]')), await box(numbers)];
+  expect(row.y).toBeGreaterThanOrEqual(actions.y + actions.height);
 });

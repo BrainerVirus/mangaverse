@@ -510,6 +510,16 @@ describe('the source’s own numbers', () => {
     expect(poster({}).children).toHaveLength(1);
   });
 
+  it('says whether the title is finished instead of the count, and nothing when nobody knows', () => {
+    const text = poster({ publication: 'completed', communityScore: 8.7, chapterCount: 142 });
+    expect(text.querySelector('[data-title-status="completed"]')).toHaveTextContent('Completed');
+    expect(text.querySelector('[data-community-score]')).not.toBeNull();
+    expect(text.querySelector('[data-chapter-count]')).toBeNull();
+    const unknown = poster({ publication: 'unknown', chapterCount: 142 });
+    expect(unknown.querySelector('[data-title-status]')).toBeNull();
+    expect(unknown.querySelector('[data-chapter-count]')).not.toBeNull();
+  });
+
   it('keeps an empty line for a score that may still land', () => {
     expect(poster({ keepLine: true }).children).toHaveLength(2);
   });

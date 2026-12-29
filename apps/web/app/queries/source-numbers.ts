@@ -8,7 +8,7 @@ import {
   type MangaIdentity,
 } from '@app/shared';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { addChapterNews, addCommunityScores } from '@/stores/useSourceNumbersStore.js';
+import { addChapterNews, addCommunityNumbers } from '@/stores/useSourceNumbersStore.js';
 import { getProviderBinding, resolveInstalledProvider } from '../lib/provider-registry.js';
 import { BACKGROUND_LIMITS, isResting, rest, REST_MS } from './background-requests.js';
 
@@ -49,7 +49,7 @@ function titlesBySource(mangas: readonly MangaIdentity[]): ReadonlyMap<string, r
 }
 
 /** Asks one source about the titles it was not asked about today: one request for a page. */
-async function loadCommunityScores(
+async function loadCommunityNumbers(
   db: AppDrizzleDb,
   providerId: string,
   mangaIds: readonly MangaId[],
@@ -59,32 +59,32 @@ async function loadCommunityScores(
   if (wanted.length === 0 || isResting(providerId)) return null;
   const page = wanted.slice(0, MAX_IDS);
   for (const id of page) askedAt.set(id, now);
-  await askForScores(db, providerId, page).catch(() => {
+  await askForNumbers(db, providerId, page).catch(() => {
     for (const id of page) askedAt.delete(id);
     return rest(providerId);
   });
   // One page after another, never together.
-  return loadCommunityScores(db, providerId, wanted.slice(MAX_IDS));
+  return loadCommunityNumbers(db, providerId, wanted.slice(MAX_IDS));
 }
 
-async function askForScores(
+async function askForNumbers(
   db: AppDrizzleDb,
   providerId: string,
   page: readonly MangaId[],
 ): Promise<null> {
   const binding = getProviderBinding(providerId);
   const provider = await resolveInstalledProvider(db, providerId);
-  if (binding === null || provider?.getCommunityScores === undefined) return null;
+  if (binding === null || provider?.getCommunityNumbers === undefined) return null;
   const appIds = new Map(page.map((id) => [binding.parseAppMangaId(id), id]));
-  const scores = await provider.getCommunityScores(
+  const numbers = await provider.getCommunityNumbers(
     await numbersContext(db, providerId, provider),
     [...appIds.keys()].filter((id) => id !== null).map(toProviderMangaId),
   );
-  addCommunityScores(
+  addCommunityNumbers(
     new Map(
-      [...scores].flatMap(([id, score]) => {
+      [...numbers].flatMap(([id, own]) => {
         const mangaId = appIds.get(id);
-        return mangaId === undefined ? [] : [[mangaId, score] as const];
+        return mangaId === undefined ? [] : [[mangaId, own] as const];
       }),
     ),
   );
@@ -92,19 +92,19 @@ async function askForScores(
 }
 
 /**
- * Loads the scores of the titles on screen once their lists have settled (`ready`). It has no
+ * Loads the readers' numbers of the titles on screen once their lists have settled (`ready`). It has no
  * loading or error state: `ResultCard` reads each score from the store when there is one. Returns
  * whether every source has answered, or refused: what follows a score on its line waits for that.
  */
-export function useCommunityScores(
+export function useCommunityNumbers(
   db: AppDrizzleDb | null,
   mangas: readonly MangaIdentity[] | undefined,
   ready: boolean,
 ): boolean {
   const sources = useQueries({
     queries: [...titlesBySource(mangas ?? [])].map(([providerId, ids]) => ({
-      queryKey: ['community-scores', providerId, ids],
-      queryFn: () => loadCommunityScores(db!, providerId, ids),
+      queryKey: ['community-numbers', providerId, ids],
+      queryFn: () => loadCommunityNumbers(db!, providerId, ids),
       enabled: db !== null && ready,
       staleTime: REST_MS,
       gcTime: 0,

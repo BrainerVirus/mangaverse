@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { getMangaCoverUrl, type MangaIdentity } from '@app/shared';
+import { getMangaCoverUrl, type MangaIdentity, type MangaStatus } from '@app/shared';
 import {
   ActionMenu,
   Badge,
@@ -29,6 +29,7 @@ import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 import { LibraryHeart } from './LibraryHeart.js';
 import { OfflineBadge } from './OfflineBadge.js';
 import { PosterNumbers } from './PosterNumbers.js';
+import { TitleStatus } from './TitleStatus.js';
 
 /** Roving-grid state for the press area (DS `useRovingGrid`'s `getItemProps` shape). */
 interface MangaCardPressButtonProps {
@@ -77,11 +78,13 @@ export interface MangaCardProps {
   libraryItem?: boolean;
   /** Shift+Click shortcut on the press button; plain click still runs `onClick`. */
   onShiftClick?: (() => void) | undefined;
-  /** The source's own numbers: a poster shows them on its fade, a `line` row beside its cover. */
+  /** What the source says: a poster shows it on its fade, a `line` row beside its cover. */
   numbers?: SourceNumbers | undefined;
 }
 
 interface SourceNumbers {
+  /** Whether the title is still being written; a poster then leaves out the chapter count. */
+  readonly publication?: MangaStatus | undefined;
   /** The source readers' score, 0 to 10. */
   readonly communityScore?: number | undefined;
   /** How many chapters the source holds. */
@@ -427,8 +430,8 @@ function PosterSourceStatusMeta({
 }
 
 /**
- * One quiet line under a poster's title: rating (glyph + word), source, status, then the numbers.
- * Never wraps. The numbers come last because a score can land late and must not push the rest.
+ * One quiet line under a poster's title: rating (glyph + word), source, status, whether it is still
+ * being written, then the numbers: the chapter count only when nobody says. Never wraps. The numbers come last because a score can land late and must not push the rest.
  */
 function PosterMeta({
   rating,
@@ -437,12 +440,20 @@ function PosterMeta({
   numbers: info = {},
 }: Pick<CardTextProps, 'rating' | 'sourceLabel' | 'statusLabel' | 'numbers'>) {
   const hasSourceOrStatus = sourceLabel !== undefined || statusLabel !== undefined;
-  const numbers = <PosterNumbers {...info} />;
+  const { publication = 'unknown', communityScore } = info;
+  const chapterCount = publication === 'unknown' ? info.chapterCount : undefined;
+  const numbers = (
+    <>
+      <TitleStatus status={publication} />
+      <PosterNumbers communityScore={communityScore} chapterCount={chapterCount} />
+    </>
+  );
   if (rating === undefined && !hasSourceOrStatus) {
-    const empty = info.communityScore === undefined && info.chapterCount === undefined;
+    const empty =
+      publication === 'unknown' && communityScore === undefined && chapterCount === undefined;
     if (empty && info.keepLine !== true) return null;
     // `min-h-lh`: the line is there before the score is, so the title stays put when it lands.
-    return <span className="flex min-h-lh items-center type-meta">{numbers}</span>;
+    return <span className="flex min-h-lh items-center gap-2 type-meta">{numbers}</span>;
   }
   return (
     <span className="flex min-w-0 items-center gap-1.5 overflow-hidden type-meta">

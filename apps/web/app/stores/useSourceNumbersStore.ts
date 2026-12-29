@@ -6,19 +6,27 @@ export interface ChapterNews {
   readonly newChapters: number;
 }
 
+/** What a source's readers say about a title: their score, 0 to 10, and how many follow it. */
+export interface CommunityNumbers {
+  readonly score?: number;
+  readonly followers?: number;
+}
+
 /**
- * Numbers a source gives apart from its lists: readers' scores and the chapters that just came
+ * Numbers a source gives apart from its lists: readers' numbers and the chapters that just came
  * out. One store, so a number that lands late renders the one card that shows it, and a title
  * seen on Discover keeps its score on Search.
  */
 const useSourceNumbersStore = create<{
-  readonly scores: ReadonlyMap<MangaId, number>;
+  readonly community: ReadonlyMap<MangaId, CommunityNumbers>;
   readonly news: ReadonlyMap<MangaId, ChapterNews>;
-}>(() => ({ scores: new Map(), news: new Map() }));
+}>(() => ({ community: new Map(), news: new Map() }));
 
-export function addCommunityScores(scores: ReadonlyMap<MangaId, number>): void {
-  if (scores.size === 0) return;
-  useSourceNumbersStore.setState((state) => ({ scores: new Map([...state.scores, ...scores]) }));
+export function addCommunityNumbers(numbers: ReadonlyMap<MangaId, CommunityNumbers>): void {
+  if (numbers.size === 0) return;
+  useSourceNumbersStore.setState((state) => ({
+    community: new Map([...state.community, ...numbers]),
+  }));
 }
 
 export function addChapterNews(news: ReadonlyMap<MangaId, ChapterNews>): void {
@@ -27,7 +35,11 @@ export function addChapterNews(news: ReadonlyMap<MangaId, ChapterNews>): void {
 }
 
 export function useCommunityScore(mangaId: MangaId): number | undefined {
-  return useSourceNumbersStore((state) => state.scores.get(mangaId));
+  return useSourceNumbersStore((state) => state.community.get(mangaId)?.score);
+}
+
+export function useFollowers(mangaId: MangaId): number | undefined {
+  return useSourceNumbersStore((state) => state.community.get(mangaId)?.followers);
 }
 
 export function useChapterNews(mangaId: MangaId): ChapterNews | undefined {

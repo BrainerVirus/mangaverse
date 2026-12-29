@@ -153,7 +153,7 @@ test('Given a title without a score, Then its card shows none, and a screen read
   // The name is the same with the cover: the art must not say the title a second time.
   await expect(cards(page).nth(2).locator('img[data-cover-url]')).toBeVisible({ timeout: 30_000 });
   await expect(
-    page.getByRole('button', { name: 'Number 2 Rated 8.7 out of 10', exact: true }),
+    page.getByRole('button', { name: /^Number 2 (Ongoing )?Rated 8\.7 out of 10$/ }),
   ).toBeVisible();
   await shot(page, 'grid-390');
 });

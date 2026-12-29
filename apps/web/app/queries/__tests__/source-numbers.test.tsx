@@ -5,7 +5,7 @@ import type { AppDrizzleDb } from '@app/db/browser';
 import { toProviderMangaId, type MangaId, type MangaIdentity } from '@app/shared';
 
 const mocks = vi.hoisted(() => ({
-  scores: vi.fn<(ctx: unknown, ids: readonly string[]) => Promise<ReadonlyMap<string, number>>>(),
+  scores: vi.fn<(ctx: unknown, ids: readonly string[]) => Promise<ReadonlyMap<string, { score?: number; followers?: number }>>>(),
   news: vi.fn<(ctx: unknown) => Promise<ReadonlyMap<string, object>>>(),
 }));
 
@@ -17,14 +17,14 @@ vi.mock('../../lib/provider-registry.js', () => ({
   }),
   resolveInstalledProvider: async () => ({
     manifest: {},
-    getCommunityScores: mocks.scores,
+    getCommunityNumbers: mocks.scores,
     getChapterNews: mocks.news,
   }),
 }));
 vi.mock('@app/extensions', () => ({ loadProviderSettings: async () => ({}) }));
 
-import { useChapterNews, useCommunityScore } from '@/stores/useSourceNumbersStore.js';
-import { useChapterNewsOf, useCommunityScores } from '../source-numbers.js';
+import { useChapterNews, useCommunityScore, useFollowers } from '@/stores/useSourceNumbersStore.js';
+import { useChapterNewsOf, useCommunityNumbers } from '../source-numbers.js';
 
 const db = {} as AppDrizzleDb;
 
@@ -38,11 +38,12 @@ function titleOf(providerId: string, id: string, communityScore?: number): Manga
 }
 
 function Page({ titles, ready }: { titles: readonly MangaIdentity[]; ready: boolean }) {
-  useCommunityScores(db, titles, ready);
+  useCommunityNumbers(db, titles, ready);
   useChapterNewsOf(db, String(titles[0]!.providerMappings[0]!.providerId), titles, ready);
   const score = useCommunityScore(titles[0]!.id);
+  const followers = useFollowers(titles[0]!.id);
   const news = useChapterNews(titles[0]!.id);
-  return <output>{`${score ?? '-'} ${news?.chapter ?? '-'}`}</output>;
+  return <output>{`${score ?? '-'} ${followers ?? '-'} ${news?.chapter ?? '-'}`}</output>;
 }
 
 function show(titles: readonly MangaIdentity[], ready = true) {
@@ -57,7 +58,7 @@ function show(titles: readonly MangaIdentity[], ready = true) {
 
 describe('numbers a source sends after its lists', () => {
   beforeEach(() => {
-    mocks.scores.mockReset().mockResolvedValue(new Map([['a', 8.7]]));
+    mocks.scores.mockReset().mockResolvedValue(new Map([['a', { score: 8.7, followers: 1200 }]]));
     mocks.news.mockReset().mockResolvedValue(new Map([['a', { chapter: '77', newChapters: 1 }]]));
   });
 
@@ -66,7 +67,7 @@ describe('numbers a source sends after its lists', () => {
     const first = show(titles, false);
     expect(mocks.scores).not.toHaveBeenCalled();
     first.settle();
-    await screen.findByText('8.7 77');
+    await screen.findByText('8.7 1200 77');
     expect(mocks.scores.mock.calls.map(([, ids]) => ids)).toEqual([['a', 'b']]);
     first.unmount();
 
@@ -86,7 +87,7 @@ describe('numbers a source sends after its lists', () => {
     mocks.news.mockRejectedValue(new Error('429'));
     const first = show([titleOf('late-3', 'a')]);
     await waitFor(() => expect(mocks.scores).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(first.container).toHaveTextContent('- -'));
+    await waitFor(() => expect(first.container).toHaveTextContent('- - -'));
     first.unmount();
     show([titleOf('late-3', 'b')]);
     await new Promise((resolve) => setTimeout(resolve, 20));

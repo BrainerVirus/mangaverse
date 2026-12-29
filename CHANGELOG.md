@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Titles say more about themselves. Covers show whether a title is ongoing, completed or on hiatus; the title page names the author, how often a new chapter comes out, the year it started, its score and its followers; About adds the audience, the last chapter, the time you have left at your own reading speed, and genres that open more titles like it. Search has chips for ongoing, completed and hiatus titles. Only what the shop provides is shown.
 - Promoted MangaSushi, Olympus Scanlation, and Flame Comics to the production gateway policy.
 - Drafted nightly gateway policy entries for MangaSushi, Olympus Scanlation, and Flame Comics.
 - declarative clientFilter search support with diacritic-insensitive token matching, relevance ranking, local pagination, and bounded in-memory TTL catalog caching for static-index v2 recipes (#951).

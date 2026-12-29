@@ -66,7 +66,7 @@ const mocks = vi.hoisted(() => ({
 // Its own tests cover it; the titles here are too bare to belong to a source.
 vi.mock('../../queries/source-numbers.js', () => ({
   useChapterNewsOf: () => {},
-  useCommunityScores: () => {},
+  useCommunityNumbers: () => {},
 }));
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();

@@ -34,6 +34,16 @@ A site with a bot check, a sign-in or locked chapters is reported and left alone
 
 The templates are in `scripts/recipe-families.mjs`. For a new type, write the recipe of one site by hand, make it pass, then turn it into a template when a second site needs it.
 
+### What a list and a title can say
+
+A v2 recipe can also map what readers look for before they open a title. In a list (`search` and every
+`browse…` operation): `tags`, `status`, `releaseYear`, `demographic`, `communityScore`, `chapterCount`.
+On the title's page (`detail`): `tags`, `status`, `releaseYear`,
+`demographic`, `authors` and `artists`. Map a field only when the site prints it: the
+app shows nothing for a missing one, and a word it does not know as a status counts as missing. An app older
+than these fields rejects a recipe that uses them, so publish such a recipe only after the release that has
+them.
+
 ## 2. Check it works like the built-in source
 
 ```sh

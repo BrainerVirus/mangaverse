@@ -2026,6 +2026,26 @@ msgstr "Copertina personalizzata"
 msgid "detail.dbNotReady"
 msgstr "Il database locale non è pronto."
 
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.demographic.josei"
+msgstr "Josei"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.demographic.seinen"
+msgstr "Seinen"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.demographic.shoujo"
+msgstr "Shoujo"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.demographic.shounen"
+msgstr "Shounen"
+
 #. Accessible name of a button that cancels a chapter download; chapter number follows.
 #. Accessible name of the sticky download action that cancels a chapter download; chapter number follows.
 #. js-lingui-explicit-id
@@ -2090,6 +2110,11 @@ msgstr "Artista"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.audience"
+msgstr "Pubblico"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.author"
 msgstr "Autore"
@@ -2098,6 +2123,16 @@ msgstr "Autore"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.fact.contentRating"
 msgstr "Classificazione dei contenuti"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.finalChapter"
+msgstr "Ultimo capitolo"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.followers"
+msgstr "Follower"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2116,11 +2151,26 @@ msgid "detail.fact.otherTitles"
 msgstr "Altri titoli"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.score"
+msgstr "Voto"
+
+#. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
 msgstr "Negozio"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.started"
+msgstr "Inizio"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.timeLeft"
+msgstr "Tempo rimasto"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2138,6 +2188,12 @@ msgstr "Non letto"
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.factsLabel"
 msgstr "Fatti manga"
+
+#. The number of a finished title’s last chapter, which its shop has.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.finalChapterHere"
+msgstr "{finalChapter}, ed è qui"
 
 #. Button over a shortened description that shows all of it.
 #. js-lingui-explicit-id
@@ -2393,10 +2449,28 @@ msgstr "Questo titolo non ha alcun negozio collegato da cui migrare."
 msgid "detail.moreActions"
 msgstr "Altre azioni per {title}"
 
+#. A genre button on a title page; it opens that genre in the same shop.
+#. js-lingui-explicit-id
+#. placeholder {0}: tag.label
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.moreOfTag"
+msgstr "Altri {0}"
+
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.notStarted"
 msgstr "Non iniziato"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.numbersLabel"
+msgstr "Il titolo in numeri"
+
+#. How often a new chapter comes out, after the title’s status. Short.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.pace"
+msgstr "{pace, plural, one {nuovo ogni giorno} other {nuovo ogni # giorni}}"
 
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
@@ -2561,25 +2635,25 @@ msgid "detail.startSticky"
 msgstr "Inizia a leggere · Cap. {0}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
+#: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.cancelled"
 msgstr "Annullato"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
+#: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.completed"
 msgstr "Completato"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
+#: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.hiatus"
 msgstr "Iato"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
+#: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.ongoing"
 msgstr "In corso"
@@ -2598,6 +2672,18 @@ msgstr "Relativo"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.tab.sources"
 msgstr "Negozi"
+
+#. How long the unread chapters take this reader.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.timeLeft.hours"
+msgstr "{hours, plural, one {Circa # ora} other {Circa # ore}}"
+
+#. How long the unread chapters take this reader, always 5 or more.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.timeLeft.minutes"
+msgstr "{rounded, plural, one {Circa # minuto} other {Circa # minuti}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -3451,6 +3537,7 @@ msgid "discover.open"
 msgstr "Aperto"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.genres"
 msgstr "Sfoglia per genere"
@@ -3489,6 +3576,7 @@ msgid "discover.searchSource"
 msgstr "Cerca negozi…"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/features/search/components/DiscoverShapedSections.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.finished"
@@ -3510,6 +3598,7 @@ msgid "discover.section.popular"
 msgstr "Popolari"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.recent"
 msgstr "Aggiunti di recente"
@@ -3520,11 +3609,13 @@ msgid "discover.section.spanishWebtoons"
 msgstr "Webtoon spagnoli"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.topRated"
 msgstr "Più votati"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.trending"
 msgstr "Tendenze del mese"
@@ -8358,6 +8449,7 @@ msgid "library.findCategoryPlaceholder"
 msgstr "Trova categoria..."
 
 #. js-lingui-explicit-id
+#: app/components/shell/nav-items.ts
 #: app/features/library/components/ActivityPage.tsx
 #: app/features/library/components/LibraryPage.tsx
 msgid "library.history"
@@ -13294,6 +13386,17 @@ msgstr "Titolo"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
+msgid "search.statusAll"
+msgstr "Tutti"
+
+#. Names the chips that filter search results by publication status.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "search.statusFilter"
+msgstr "Stato di pubblicazione"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
 msgid "search.title"
 msgstr "Cerca"
 
@@ -14507,6 +14610,7 @@ msgstr "Cerca il tuo manga"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
+#: app/features/library/components/MangaDetailPage.tsx
 msgid "state.error.back"
 msgstr "Torna indietro"
 
@@ -14527,6 +14631,9 @@ msgstr "Impossibile copiare"
 #: app/features/invite-link/InvitePage.tsx
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/features/invites/components/RevokeDialog.tsx
+#: app/features/library/components/MangaChapterList.tsx
+#: app/features/library/components/MangaDetailPage.tsx
+#: app/features/library/components/MangaRelatedTitles.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx

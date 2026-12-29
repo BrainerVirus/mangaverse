@@ -461,6 +461,11 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   with one decimal, 0 to 10, then the chapter count. A missing number leaves nothing behind. When a
   source sends scores after its lists, the line is held open from the start and the numbers come last
   in it, so a late one moves nothing. Discover leaves the source's name off; its tab says it.
+- **Whether a title is finished is a shape and a word** (`TitleStatus`): Ongoing, Completed, Hiatus
+  or Cancelled, each with its own shape so colour never carries it alone, and nothing when the shop
+  does not say. On a poster it stands before the score and replaces the chapter count. Search has
+  the first three as chips above the results of every query, and a chosen one keeps only titles
+  known to have it. A library card shows the reader's own status instead.
 - **The heart means "in my library", everywhere.** It is a 30px solid disc (`poster-disc`, or
   `primary` when saved; never blurred) in a 44px target at the poster's top right, and it never opens
   the title. It changes in the frame of the tap, offers Undo for 8 seconds, and turns back with a
@@ -726,7 +731,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   - **Text keeps the theme's own contrast over any cover.** On a phone the cover fades into the solid
     page colour, where the text stands; wider, `poster-hero-fade` is solid page colour for the first fifth and clear from 64%, and
     `poster-hero-text` adds a soft ground as wide as the text, so a long title reads over the art. In order: the section's name, a title of at most two lines (it opens the title page), one line
-    of numbers (score, chapter count; the line is kept while they are missing), then "Read ch. 1"
+    of facts (status, score, chapter count; the line is kept while they are missing), then "Read ch. 1"
     or "Continue" and the library heart, 48px each. The button fills the row on a phone.
   - **A source whose lists give no chapter count is asked for the poster on screen**, once the
     lists and their scores have settled: the title's own chapter request, kept on the device, so "Read ch. 1" opens at once.
@@ -983,11 +988,15 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
     controls keep the theme's own contrast over any cover. The source's larger cover, when it has one,
     fades in over the small one the cards keep.
   - The title (`type-detail-title`, 26px, up to 36px on a wide window) takes at most three lines; a cut
-    title is its own disclosure and unfolds upward over the art. Then one line of facts
-    (`type-detail-facts`: the readers' score and chapter count when known, then the source, truncated, so
-    its late name moves nothing), one action row at 48px: the reading action and the library heart,
-    filled when the title is saved, and two lines of synopsis that unfold on a tap. The content rating,
-    other titles and reading facts are in the About tab, in columns on a wide page. While chapters load
+    title is its own disclosure and unfolds upward over the art. Then one line
+    (`type-detail-facts`) that says who made it and whether it is finished: the author (the shop when
+    unknown, truncated), the status and, for an ongoing title, how often a chapter comes out, worked out
+    from the chapter dates and left out when they show no rhythm. Next, one action row at 48px: the reading action and the library heart,
+    filled when the title is saved, the title in unboxed
+    numbers (year started, score, followers; only those the shop gives, the row held open when it sends
+    them late) and two lines of synopsis that unfold on a tap. The content rating,
+    audience, last chapter, other titles, tags and reading facts (with the time left at this reader's own
+    speed) are in the About tab, in columns on a wide page. While chapters load
     a placeholder holds the reading action's place. Title, reading action and tabs fit the first screen
     at 390x844.
   - Back, Share and the overflow menu float over the art on `poster-disc`s 20px from the top; once the
