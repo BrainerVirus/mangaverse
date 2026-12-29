@@ -241,6 +241,12 @@ interface QuotaClient {
   admit(userId: string, holdMs: number, host?: HostRequest): Promise<Admission>;
   consumeHost(userId: string, holdMs: number, host: HostRequest): Promise<HostConsumeResult>;
   releaseHost(host: string, leaseId: string): Promise<void>;
+  /** Whether the source is parked, without taking a turn. */
+  checkPark(
+    host: string,
+    endpoint: string,
+    providerId: string,
+  ): Promise<{ readonly ok: true } | (QuotaRefusal & { readonly kind: 'endpoint_parked' })>;
   parkProvider(
     providerId: string,
     domains: readonly string[],
@@ -386,6 +392,19 @@ function createQuotaClient(ctx: {
     },
     async consumeHost(userId, holdMs, host) {
       return readHostDecision(await call({ action: 'host', userId, holdMs, ...host }));
+    },
+    async checkPark(host, endpoint, providerId) {
+      const { ok, kind, retryAfterMs } = await call({
+        action: 'park_check',
+        host,
+        endpoint,
+        providerId,
+      });
+      if (ok === true) return { ok };
+      if (ok === false && kind === 'endpoint_parked' && typeof retryAfterMs === 'number') {
+        return { ok, kind, retryAfterMs };
+      }
+      throw new LimiterUnavailableError('quota_park_shape');
     },
     async releaseHost(host, leaseId) {
       const body = await call({ action: 'release', host, leaseId });
@@ -876,6 +895,8 @@ interface FetchPlanContext {
   readonly maxRedirects: number;
   /** The first host's answer, when it came with the admission. */
   readonly hostDecision?: HostConsumeResult | undefined;
+  /** Whether the request waited for its account after that answer. */
+  readonly waited: boolean;
   readonly killState: KillSwitchState;
 }
 
@@ -948,7 +969,7 @@ function hostRequest(
     host,
     endpoint: reviewedEndpoint(entry.document, plan, host, target.pathname),
     providerId: entry.providerId,
-    image: hasImagePace(plan.name, host),
+    image: hasImagePace(entry.document, plan.name, target),
   };
 }
 
@@ -994,6 +1015,16 @@ async function fetchUpstream(
         (holdMs) => quota.consumeHost(userId, holdMs, request),
         hop === 0 ? planContext.hostDecision : undefined,
       );
+      if (hostDecision.ok && (hostDecision.waitMs > 0 || (hop === 0 && planContext.waited))) {
+        // The source may have asked everyone to stop while this one waited its turn.
+        const park = await quota.checkPark(host, endpoint, entry.providerId);
+        if (!park.ok) {
+          if (hostDecision.leaseId !== undefined) {
+            await leaseReleaser(quota, host, hostDecision.leaseId)();
+          }
+          hostDecision = park;
+        }
+      }
     } catch (error) {
       log?.({
         event: 'limiter_unavailable',
@@ -1777,6 +1808,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       maxBytes: effectiveMaxBytes,
       maxRedirects: effectiveMaxRedirects,
       hostDecision,
+      waited: userWaitMs > 0,
       killState,
     };
 

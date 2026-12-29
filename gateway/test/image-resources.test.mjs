@@ -86,6 +86,41 @@ test("images on a host that also serves metadata have the image pace too", async
   assert.deepEqual(new Set(statuses), new Set([200]));
 });
 
+test("a page asked for as a picture keeps the metadata pace of its host", async () => {
+  const statuses = await statusesOf(
+    { providerId: "manhwaus", version: "1.0.0", operation: "cover" },
+    fourteen((index) => `https://manhwaus.net/thumbnail/title-${index}`),
+  );
+  assert.equal(statuses[13], 429);
+});
+
+test("pictures waiting their turn stop when the source answers 429 meanwhile", async () => {
+  const env = { IMAGE_RPM: "1200", IMAGE_BURST: "2", QUOTA_HOLD_MS: "1000" };
+  const { actions, quotaNamespace } = trackedQuota(env);
+  const waiting = [];
+  let sent = 0;
+  const harness = await createHarness({
+    env,
+    quotaNamespace,
+    sleep: () => new Promise((resolve) => waiting.push(resolve)),
+    handler: () => {
+      sent += 1;
+      return new Response("slow down", { status: 429, headers: { "retry-after": "30" } });
+    },
+  });
+  const pages = Array.from({ length: 8 }, (_, index) =>
+    asura(harness, PAGE.replace("001", `${index}`), "page"),
+  );
+  // Two go out at once; the others hold a later turn until the source has said stop.
+  await Promise.all(pages.slice(0, 2));
+  assert.equal(waiting.length, 6);
+  for (const wake of waiting) wake();
+  const responses = await Promise.all(pages);
+  assert.deepEqual(new Set(responses.map((response) => response.status)), new Set([429]));
+  assert.equal(sent, 2);
+  assert.equal(actions.filter((action) => action === "park_check").length, 6);
+});
+
 /** The production quota object, with every action it is asked for. */
 function trackedQuota(env) {
   const { namespace } = createQuotaNamespace(env);
@@ -158,7 +193,9 @@ test("an image over the pace waits its turn once instead of asking again", async
   }
   assert.deepEqual(statuses, [...Array(12).fill(200), 429]);
   assert.deepEqual(waits, [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]);
-  assert.equal(actions.filter((action) => action !== "policy_read").length, 13);
+  // Waiting costs one look at whether the source has said stop, never another turn.
+  assert.equal(actions.filter((action) => action === "admit").length, 13);
+  assert.equal(actions.filter((action) => action === "park_check").length, 10);
 });
 
 test("an image host that answers 429 still parks the source", async () => {

@@ -205,13 +205,21 @@ export function isResourcePlan(name: string): boolean {
   return !(PLAN_OPERATIONS as readonly string[]).includes(name);
 }
 
+const IMAGE_FILE = /\.(?:avif|gif|jpe?g|jxl|png|webp)$/i;
+
 /**
- * Whether image bytes from `host` use the image pace, which is apart from the host's metadata pace.
- * All but MangaDex, which limits each IP to about 5 requests a second (gateway/README.md,
- * "Tuning note").
+ * Whether image bytes from `target` use the image pace, which is apart from the host's metadata
+ * pace. On a host that also serves metadata only an image file does: a resource plan there may
+ * allow any path, and a page asked for as a picture must not skip the metadata pace. MangaDex
+ * never does: it limits each IP to about 5 requests a second (gateway/README.md, "Tuning note").
  */
-export function hasImagePace(plan: string, host: string): boolean {
-  return isResourcePlan(plan) && !/(^|\.)mangadex\.(org|network)$/.test(host);
+export function hasImagePace(document: CompiledDocument, plan: string, target: URL): boolean {
+  if (!isResourcePlan(plan)) return false;
+  if (/(^|\.)mangadex\.(org|network)$/.test(target.hostname.toLowerCase())) return false;
+  if (IMAGE_FILE.test(target.pathname)) return true;
+  return ![...document.operations.values()].some((operation) =>
+    (operation.steps ?? [operation]).some((step) => step.origins.includes(target.origin)),
+  );
 }
 
 /** Image hosts version their files as `?v=<stamp>`; refusing it refuses every page (#894). */

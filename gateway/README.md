@@ -369,9 +369,9 @@ pnpm gateway:policy sign --key path/to/gateway-key.pem
 | Per-account day           | 10,000 / account (share of budget)                                           | `USER_DAILY_BUDGET` var                                                                                                              |
 | Per-site rate (steady)    | 240/min per upstream host (refill 4/s)                                       | `HOST_RPM` var                                                                                                                       |
 | Per-site burst            | 12 tokens (never full rpm)                                                   | `HOST_BURST` var                                                                                                                     |
-| Image pace per host       | 2,400/min, 200 at once; 480 and 48 on production                             | `IMAGE_RPM` and `IMAGE_BURST` vars; `cover` and `page` resources, never MangaDex                                                     |
+| Image pace per host       | 2,400/min, 200 at once; 480 and 48 on production                             | `IMAGE_RPM` and `IMAGE_BURST` vars; image files of `cover` and `page`, never MangaDex                                                |
 | Per-account host share    | 50% of `HOST_RPM` or `IMAGE_RPM` (per host, per UTC minute)                  | `HOST_USER_SHARE_PERCENT` var                                                                                                        |
-| Per-host concurrency      | 8 in-flight metadata requests, expiring leases; images take none             | `HOST_CONCURRENCY` var; `HOST_CONCURRENCY_LEASE_MS` default 15 s (`wrangler.jsonc` sets 25 s)                                        |
+| Per-host concurrency      | 8 in-flight metadata requests, expiring leases; the image pace takes none    | `HOST_CONCURRENCY` var; `HOST_CONCURRENCY_LEASE_MS` default 15 s (`wrangler.jsonc` sets 25 s)                                        |
 | Shared daily budget       | 100,000 (minus reserve); `wrangler.jsonc` sets 90,000, and 10,000 on nightly | `DAILY_BUDGET` var                                                                                                                   |
 | Budget reserve            | 5,000 (5% of a small budget)                                                 | `DAILY_BUDGET_RESERVE` var; keeps revoke/health/operator room                                                                        |
 | Metadata cache TTL        | 300 s (0 disables cache and single-flight)                                   | `METADATA_CACHE_TTL_MS` var                                                                                                          |
@@ -395,17 +395,36 @@ host_rate` without upstream traffic once the burst hold below runs out, and a le
 handling finishes (stream close/cancel/error) or expires after
 `HOST_CONCURRENCY_LEASE_MS`, so a crashed request cannot deadlock a host.
 
-**One limiter request per image.** The free plan allows 100,000 Durable Object
+**Few limiter requests per image.** The free plan allows 100,000 Durable Object
 requests a day for the whole Cloudflare account, both gateways together, next to
 its 100,000 Worker requests. So one `admit` call counts the request, checks the
-account and takes the host. Images take no in-flight lease: their pace already
-bounds them, and a lease costs a second call to release it. A metadata miss still
-makes three calls (admission, host with its lease, release). Every call spends the
-daily budget, so the budget stops the gateway before Cloudflare does.
+account and takes the host:
+
+| Request                            | Calls                          |
+| ---------------------------------- | ------------------------------ |
+| Page, or a cover already cached    | 1 (`admit`)                    |
+| Cover not cached yet               | 2 (`admit`, `host`)            |
+| MangaDex page                      | 2 (`admit`, `release`)         |
+| MangaDex cover or metadata, a miss | 3 (`admit`, `host`, `release`) |
+| Any of them after a wait           | 1 more (`park_check`)          |
+
+Images at the image pace take no in-flight lease: the pace already bounds them, and a
+lease costs a second call to release it. Every call of a request spends the shared
+daily budget, so the budget stops the gateway before Cloudflare does. Reading the
+policy, saving it and `/health` do not.
+
+**What has the image pace.** `cover` and `page` requests, except on MangaDex. On a host
+that also serves metadata the path must end in an image extension, or a page asked for
+as a picture would skip the metadata pace.
+
+**Deploys.** The Worker and its quota object can run different versions for a moment
+during a deploy or a rollback. If their calls differ, the gateway refuses closed with
+`503 limiter_unavailable` until both have moved.
 
 **Burst hold.** An account or image wait that fits in `QUOTA_HOLD_MS`
 (default 3 s, `0` refuses at once) is granted at once with the time to wait, so
-the request waits its turn without asking again. A metadata host wait is held and
+the request waits its turn without asking again. After a wait it only looks whether the source has been
+parked meanwhile, so a 429 stops the requests already in line. A metadata host wait is held and
 asked again instead of answered `429`. A held request is not counted as a refusal. Upstream parks and daily budgets are never held.
 
 **Provider-wide upstream 429 parks.** MangaDex documents that a 429 applies to

@@ -21,7 +21,8 @@
     // USER_RPM/HOST_RPM are steady refill rates; USER_BURST/HOST_BURST are the
     // small independent burst capacities (fresh buckets never start at full rpm).
     // IMAGE_RPM/IMAGE_BURST pace covers and pages per host, apart from its metadata (not MangaDex,
-    // which keeps HOST_RPM). Production keeps the old paces until nightly has measured the new ones.
+    // which keeps HOST_RPM). Production has the numbers image-only hosts had before; nightly measures
+    // the faster ones first.
     // HOST_USER_SHARE_PERCENT caps one account's share of a shared host bucket.
     // HOST_CONCURRENCY caps in-flight metadata requests per host via expiring
     // Durable Object leases. QUOTA_HOLD_MS holds a burst through a short account/host
