@@ -74,11 +74,12 @@ describe('AppSettingsPage content languages', () => {
     expect(onInteractionEnd).toHaveBeenCalledTimes(1);
   });
 
-  it('reads an empty list as every language and saves that once', async () => {
+  it('reads an empty list as every language and saves that at once, and only once', async () => {
     const user = userEvent.setup();
     const { onChange } = renderPage();
 
     await user.click(screen.getByRole('button', { name: 'Remove English' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText(/You see titles in every language/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Elsewhere' }));

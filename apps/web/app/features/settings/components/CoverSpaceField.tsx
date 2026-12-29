@@ -47,7 +47,7 @@ export function CoverSpaceField({
       Math.abs(size - megabytes) < Math.abs(STEPS[best]! - megabytes) ? index : best,
     0,
   );
-  const shown = held === null ? megabytes : STEPS[held]!;
+  const shown = held === null || held === step ? megabytes : STEPS[held]!;
   const used =
     usedBytes === undefined ? undefined : sizeLabel(bytesToMegabytes(usedBytes), i18n.locale);
   const over = usedBytes !== undefined && usedBytes > bytes;

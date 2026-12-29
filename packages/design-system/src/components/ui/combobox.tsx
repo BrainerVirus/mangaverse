@@ -335,6 +335,13 @@ function ComboboxChevron({ label }: { readonly label: string }) {
   );
 }
 
+/** The Done button, while the list is a sheet. */
+function sheetDone(content: HTMLElement | null): HTMLElement | null {
+  return content?.dataset.presentation === 'sheet'
+    ? content.querySelector<HTMLElement>('[data-slot="combobox-done"]')
+    : null;
+}
+
 interface ComboboxInputProps extends Omit<
   React.InputHTMLAttributes<HTMLInputElement>,
   'value' | 'defaultValue' | 'children' | 'readOnly' | 'type'
@@ -348,8 +355,17 @@ interface ComboboxInputProps extends Omit<
  * with a chevron at inline-end; inside `ComboboxChips` it is the bare text run after the chips.
  */
 const ComboboxInput = React.forwardRef<HTMLInputElement, ComboboxInputProps>(
-  ({ triggerLabel = 'Show options', className, 'aria-invalid': ariaInvalid, ...props }, ref) => {
-    const { invalid } = React.use(ComboboxContext);
+  (
+    {
+      triggerLabel = 'Show options',
+      className,
+      'aria-invalid': ariaInvalid,
+      onKeyDownCapture,
+      ...props
+    },
+    ref,
+  ) => {
+    const { invalid, content } = React.use(ComboboxContext);
     const inChips = React.use(ChipsContext);
     const markedInvalid = invalid || ariaInvalid === true || ariaInvalid === 'true';
     const input = (
@@ -357,6 +373,16 @@ const ComboboxInput = React.forwardRef<HTMLInputElement, ComboboxInputProps>(
         ref={ref}
         {...definedProps(props)}
         {...(markedInvalid ? { 'aria-invalid': true } : {})}
+        onKeyDownCapture={(event: React.KeyboardEvent<HTMLInputElement>) => {
+          onKeyDownCapture?.(event);
+          if (event.key !== 'Tab') return;
+          // Tab closes a dropdown; in the sheet it goes to the button beside the field.
+          const done = sheetDone(content.current);
+          if (done === null) return;
+          event.preventDefault();
+          event.stopPropagation();
+          done.focus();
+        }}
         className={cn(
           inChips
             ? 'h-7 min-w-16 flex-1 bg-transparent text-base md:pointer-fine:text-sm text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed'

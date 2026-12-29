@@ -103,6 +103,108 @@ test.describe('on a phone', () => {
       await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
     ).toBeLessThanOrEqual(0);
   });
+
+  test('Given the space slider, When a finger scrolls the page over it, Then the size stays, and a drag along it changes it', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.goto('/settings/app');
+    const slider = page.getByRole('slider', { name: 'Space for covers and pages' });
+    await expect(slider).toBeVisible({ timeout: 30_000 });
+    await slider.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const size = await slider.getAttribute('aria-valuetext');
+    const track = (await page
+      .locator('#image-cache-limit [data-slot="slider-control"]')
+      .boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+      });
+    const scrolled = () =>
+      page.evaluate(() => Math.max(...[...document.querySelectorAll('*')].map((e) => e.scrollTop)));
+    const before = await scrolled();
+    // Down on the track, far from the thumb, then up the page.
+    const x = track.x + track.width * 0.9;
+    const y = track.y + track.height / 2;
+    await touch('touchStart', x, y);
+    for (let step = 1; step <= 10; step += 1) await touch('touchMove', x, y - step * 12);
+    await touch('touchEnd', x, y);
+    await expect.poll(scrolled).not.toBe(before);
+    await expect(slider).toHaveAttribute('aria-valuetext', size!);
+
+    const now = (await page
+      .locator('#image-cache-limit [data-slot="slider-control"]')
+      .boundingBox())!;
+    const line = now.y + now.height / 2;
+    await touch('touchStart', now.x + now.width * 0.6, line);
+    for (let step = 1; step <= 10; step += 1)
+      await touch('touchMove', now.x + now.width * (0.6 + step * 0.04), line);
+    await touch('touchEnd', now.x + now.width, line);
+    await expect(slider).toHaveAttribute('aria-valuetext', '10 GB');
+    await page.reload();
+    await expect(slider).toHaveAttribute('aria-valuetext', '10 GB', { timeout: 30_000 });
+  });
+
+  for (const [source, reduce] of [
+    ['the phone', (page: Page) => page.emulateMedia({ reducedMotion: 'reduce' })],
+    [
+      'the app',
+      (page: Page) => page.evaluate(() => (document.documentElement.dataset.motion = 'reduce')),
+    ],
+  ] as const) {
+    test(`Given less motion asked of ${source}, When a list opens and closes, Then its sheet never slides`, async ({
+      page,
+      quickOnboarding,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.goto('/settings/app');
+      const locale = page.getByRole('combobox', { name: 'Language', exact: true });
+      await expect(locale).toBeVisible({ timeout: 30_000 });
+      await reduce(page);
+      await page.evaluate(() => {
+        const seen = ((window as unknown as { __tops: number[] }).__tops = [] as number[]);
+        const look = () => {
+          const sheet = document.querySelector('[data-presentation="sheet"]');
+          const top = Math.round(sheet?.getBoundingClientRect().top ?? innerHeight);
+          // Below the screen it is gone, whatever the engine still does with it.
+          if (top < innerHeight && sheet?.checkVisibility({ visibilityProperty: true })) {
+            seen.push(top);
+          }
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await locale.tap();
+      await expect(page.getByRole('listbox')).toBeVisible();
+      await page.waitForTimeout(700);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('listbox')).toHaveCount(0);
+      const tops = await page.evaluate(() => (window as unknown as { __tops: number[] }).__tops);
+      expect(tops.length).toBeGreaterThan(10);
+      expect([...new Set(tops)]).toHaveLength(1);
+    });
+  }
+
+  test('Given the languages sheet and a keyboard, When Tab is pressed, Then it reaches Done, which closes it', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.goto('/settings/app');
+    await page.getByRole('button', { name: 'Show languages' }).tap();
+    const field = page.getByRole('combobox', { name: 'Add a language' });
+    await field.focus();
+    const done = page.getByRole('button', { name: 'Done' });
+    await page.keyboard.press('Tab');
+    await expect(done).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(field).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(done).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+  });
 });
 
 test('Given a computer, When Language is pressed, Then a small list opens at the answer', async ({

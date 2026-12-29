@@ -1656,6 +1656,18 @@
   }
 }
 
+/* The engine springs its touch sheet whatever the motion setting says. An important declaration
+   outranks a script's animation, so with reduced motion the sheet is just there, then gone. */
+[data-driver="scroll-snap"] {
+  @variant motion-reduce {
+    translate: none !important;
+
+    &[data-closed] {
+      visibility: hidden !important;
+    }
+  }
+}
+
 /* Only the sheet has it: a dropdown closes when the page is pressed. */
 @utility select-sheet-done {
   display: none;

@@ -9,7 +9,7 @@ import {
   SliderValue,
   type SliderOptions,
 } from '@ui-sdk/react/slider';
-import type { Ref } from 'react';
+import { useRef, type Ref } from 'react';
 
 /**
  * The only place the design system imports UI SDK's slider entries. This
@@ -172,8 +172,12 @@ export function Slider({
   onValueCommit,
   commitKeys = false,
 }: SliderProps) {
+  const pressedAt = useRef(value);
   return (
     <Field
+      onPointerDownCapture={() => {
+        pressedAt.current = value;
+      }}
       className={cn('w-full', className)}
       {...(id === undefined ? {} : { id })}
       {...(ref === undefined ? {} : { ref })}
@@ -198,6 +202,11 @@ export function Slider({
         })}
         onValueChange={(next) => onValueChange?.(next)}
         onValueCommit={(next, details) => {
+          // The browser took the touch to scroll the page: the finger was only passing over.
+          if (details.event?.type === 'pointercancel') {
+            if (pressedAt.current !== undefined) onValueChange?.(pressedAt.current);
+            return;
+          }
           // A stepped key commits on key-up, but the old native slider saved a
           // keyboard run through the settings debounce, not one write per key.
           if (commitKeys || details.reason !== 'step-key') onValueCommit?.(next);

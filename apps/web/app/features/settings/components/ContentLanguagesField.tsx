@@ -120,7 +120,11 @@ export function ContentLanguagesField({
           setState({ open });
           if (!open) commit();
         }}
-        onValueChange={edit}
+        onValueChange={(next) => {
+          edit(next);
+          // Removed by its × with the list closed: nothing closes later to save it.
+          if (!state.open) commit();
+        }}
       >
         <ComboboxChips
           removeLabel={(visible) => {
