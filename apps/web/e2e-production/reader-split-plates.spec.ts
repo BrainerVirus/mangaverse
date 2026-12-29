@@ -16,6 +16,9 @@ const WIDTHS = [
   { width: 1440, height: 900 },
 ] as const;
 
+/** Bottom deck vertical enter/exit travel (`READER_DECK_TRAVEL_PX` in `@app/design-system/motion`). */
+const READER_DECK_TRAVEL_PX = 20;
+
 async function openReader(page: Page) {
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
   await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
@@ -57,34 +60,69 @@ for (const { width, height } of WIDTHS) {
 
     const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
     const hidden = await stageFrame(page);
+    const reducedMotion = await page.evaluate(
+      () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    );
+    const deckTravel = reducedMotion ? 0 : READER_DECK_TRAVEL_PX;
     const plateIds =
       width >= 768
-        ? ['reader-chrome-plate-top', 'reader-chrome-plate-bottom']
-        : ['reader-chrome-plate-phone-deck'];
+        ? (['reader-chrome-plate-top', 'reader-chrome-plate-bottom'] as const)
+        : (['reader-chrome-plate-phone-deck'] as const);
     const chromePlates = async () =>
-      Promise.all(
-        plateIds.map(async (id) => {
-          const box = await page.getByTestId(id).boundingBox();
-          return box === null
-            ? null
-            : {
-                x: Math.round(box.x),
-                y: Math.round(box.y),
-                width: Math.round(box.width),
-                height: Math.round(box.height),
-              };
-        }),
+      Object.fromEntries(
+        await Promise.all(
+          plateIds.map(async (id) => {
+            const box = await page.getByTestId(id).boundingBox();
+            return [
+              id,
+              box === null
+                ? null
+                : {
+                    x: Math.round(box.x),
+                    y: Math.round(box.y),
+                    width: Math.round(box.width),
+                    height: Math.round(box.height),
+                  },
+            ] as const;
+          }),
+        ),
       );
     const platesHidden = await chromePlates();
     await page.screenshot({ path: testInfo.outputPath(`chrome-hidden-${width}.png`) });
 
     await showReaderControls(page);
     await expect(toolbar).toHaveAttribute('aria-hidden', 'false');
-    await page.waitForTimeout(400);
+    await expect
+      .poll(() =>
+        page.locator('[data-reader-deck-motion]').evaluate((el) => {
+          const style = getComputedStyle(el);
+          return Number(style.opacity) === 1 && Math.abs(new DOMMatrix(style.transform).f) < 0.5;
+        }),
+      )
+      .toBe(true);
     // The chrome repaints over the stage; the page art, tap zones and zoom layer stay put.
     expect(await stageFrame(page)).toEqual(hidden);
-    // Chrome shows and hides with opacity only: the plates never slide.
-    expect(await chromePlates()).toEqual(platesHidden);
+    // Top plate fades in place (y unchanged); the bottom deck/plate glides up by
+    // READER_DECK_TRAVEL_PX (0px under reduced motion) and settles cleanly in bounds (#948).
+    const platesVisible = await chromePlates();
+    const expectedVisible = Object.fromEntries(
+      plateIds.map((id) => {
+        const box = platesHidden[id];
+        if (box === null || box === undefined) return [id, box];
+        const isBottomDeck =
+          id === 'reader-chrome-plate-bottom' || id === 'reader-chrome-plate-phone-deck';
+        return [id, isBottomDeck ? { ...box, y: box.y - deckTravel } : box];
+      }),
+    );
+    expect(platesVisible).toEqual(expectedVisible);
+    for (const id of plateIds) {
+      const box = platesVisible[id];
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(height);
+    }
     await page.screenshot({ path: testInfo.outputPath(`chrome-visible-${width}.png`) });
 
     // Every chrome control fits the viewport and keeps a 44px target. The filmstrip's frames scroll

@@ -1,4 +1,4 @@
-import { useRef, type ReactNode, type Ref, type RefObject } from 'react';
+import { useCallback, useRef, type ReactNode, type Ref, type RefObject } from 'react';
 import { withLabelDefaults } from '../ui/label-defaults.js';
 import {
   cn,
@@ -257,6 +257,10 @@ export function ReaderOverlays({
     labels: copy,
   };
   const persistentExitPill = onClose !== undefined;
+  const handleChapterEnd = useCallback(
+    () => onChapterEndOpenChange(true),
+    [onChapterEndOpenChange],
+  );
   return (
     <>
       <ReaderExitPill
@@ -282,9 +286,7 @@ export function ReaderOverlays({
         phoneDeckRef={phoneDeckRef}
         onClose={onClose}
         // With the transition screen off, the last page's Next has nowhere to go.
-        onChapterEnd={
-          settings.showChapterTransition ? () => onChapterEndOpenChange(true) : undefined
-        }
+        onChapterEnd={settings.showChapterTransition ? handleChapterEnd : undefined}
         chapterTitle={chapterTitle}
         seriesTitle={seriesTitle}
         {...(sourceName !== undefined ? { sourceName } : {})}
