@@ -1,6 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
 import { useCallback, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
 import { cn } from '@app/design-system';
 import { createDrum, getReducedMotionPreference, type Drum } from '@app/design-system/motion';
 import { direction } from '@/i18n/locale.js';
@@ -64,6 +63,8 @@ export function ChapterDrum({
   const turns = count > 1;
   const drum = useRef<Drum | null>(null);
   const rail = useRef<HTMLDivElement>(null);
+  /** Where a key press sends the focus once the face it chose is in front. */
+  const focusNext = useRef<'tab' | 'face' | null>(null);
   const latest = useRef({ count, rtl, onSelect, onFaceKey: (_event: DrumKey) => {} });
 
   const attach = useCallback((node: HTMLDivElement | null) => {
@@ -95,12 +96,20 @@ export function ChapterDrum({
     event.preventDefault();
     event.stopPropagation();
     if (next === index) return;
-    // Focus follows onto the new face, which has to be the front one first.
-    flushSync(() => onSelect(next));
-    const face = document.getElementById(faceId(next));
-    const target = onTabs
-      ? document.getElementById(tabId(next))
-      : (face?.querySelector<HTMLElement>('[role="listbox"], button') ?? face);
+    // The new face takes no focus until it is the front one: the render below moves it.
+    focusNext.current = onTabs ? 'tab' : 'face';
+    onSelect(next);
+  };
+
+  const moveFocus = () => {
+    const to = focusNext.current;
+    if (to === null) return;
+    focusNext.current = null;
+    const face = document.getElementById(faceId(index));
+    const target =
+      to === 'tab'
+        ? document.getElementById(tabId(index))
+        : (face?.querySelector<HTMLElement>('[role="listbox"], button') ?? face);
     target?.focus({ preventScroll: true });
   };
 
@@ -109,6 +118,7 @@ export function ChapterDrum({
   useLayoutEffect(() => {
     latest.current = { count, rtl, onSelect, onFaceKey: (event) => handleKey(event, false) };
     drum.current?.show(index);
+    moveFocus();
   });
 
   return (
