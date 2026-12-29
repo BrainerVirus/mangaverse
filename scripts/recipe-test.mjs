@@ -259,6 +259,13 @@ export async function createGatewaySend(recipe, { url, accessToken, version, dig
           ...(digest !== undefined ? { digest } : {}),
           operation,
           targetUrl: request.url,
+          ...(request.method !== undefined && request.method !== "GET"
+            ? { method: request.method }
+            : {}),
+          ...(request.body !== undefined ? { body: request.body } : {}),
+          ...(request.headers?.["content-type"] !== undefined
+            ? { contentType: request.headers["content-type"] }
+            : {}),
           accessToken,
           signal: AbortSignal.timeout(request.timeoutMs),
           ...(fetchImpl !== undefined ? { fetchImpl } : {}),

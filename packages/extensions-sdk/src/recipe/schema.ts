@@ -324,10 +324,18 @@ const headersSchema = z
   .superRefine((headers, ctx) => {
     const allowed: readonly string[] = RECIPE_ALLOWED_HEADERS;
     for (const [name, value] of Object.entries(headers)) {
-      if (!allowed.includes(name.toLowerCase())) {
+      const lower = name.toLowerCase();
+      if (!allowed.includes(lower)) {
         ctx.addIssue({
           code: 'custom',
           message: `header is not allowed; use one of: ${RECIPE_ALLOWED_HEADERS.join(', ')}`,
+          path: [name],
+        });
+      }
+      if (lower === 'x-requested-with' && value !== 'XMLHttpRequest') {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'x-requested-with header must be "XMLHttpRequest"',
           path: [name],
         });
       }
@@ -588,7 +596,7 @@ function refineRequestV2(
 
 const requestV2Schema = z
   .strictObject({
-    method: z.enum(RECIPE_REQUEST_METHODS, { error: 'must be GET, HEAD or POST' }),
+    method: z.enum(RECIPE_REQUEST_METHODS, { error: 'must be GET, HEAD or POST' }).default('GET'),
     ...requestShapeV2,
     body: bodyV2Schema.optional(),
     contextHeaders: z
@@ -637,7 +645,7 @@ export type RecipeLanguagePlan = z.output<typeof languagePlanSchema>;
  */
 const stepV2Schema = z
   .strictObject({
-    method: z.enum(RECIPE_REQUEST_METHODS, { error: 'must be GET, HEAD or POST' }),
+    method: z.enum(RECIPE_REQUEST_METHODS, { error: 'must be GET, HEAD or POST' }).default('GET'),
     ...requestShapeV2,
     body: bodyV2Schema.optional(),
     contextHeaders: z

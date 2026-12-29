@@ -118,6 +118,9 @@ async function gatewayAttempt(
     readonly targetUrl: string;
     readonly accessToken: string;
     readonly operation?: string;
+    readonly method?: 'GET' | 'POST';
+    readonly body?: string;
+    readonly contentType?: string;
     readonly signal: AbortSignal;
   },
   fetchImpl: typeof fetch,
@@ -129,6 +132,9 @@ async function gatewayAttempt(
       ...(access.version !== undefined ? { version: access.version } : {}),
       ...(access.digest !== undefined ? { digest: access.digest } : {}),
       ...(input.operation !== undefined ? { operation: input.operation } : {}),
+      ...(input.method !== undefined ? { method: input.method } : {}),
+      ...(input.body !== undefined ? { body: input.body } : {}),
+      ...(input.contentType !== undefined ? { contentType: input.contentType } : {}),
       accessToken,
       fetchImpl,
       signal: input.signal,
@@ -530,6 +536,18 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
     return signal?.aborted === true;
   }
 
+  function contentTypeHeaderOf(
+    headers: Readonly<Record<string, string>> | undefined,
+  ): string | undefined {
+    if (headers === undefined) return undefined;
+    for (const [name, value] of Object.entries(headers)) {
+      if (name.toLowerCase() === 'content-type' && value.trim().length > 0) {
+        return value.trim();
+      }
+    }
+    return undefined;
+  }
+
   function providerRequestThroughGateway(
     input: PlatformProviderRequest,
     access: GatewayAccess,
@@ -545,12 +563,16 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
       timedOut = true;
       controller.abort();
     }, input.timeoutMs ?? 30_000);
+    const contentType = input.method === 'POST' ? contentTypeHeaderOf(input.headers) : undefined;
     return gatewayAttempt(
       access,
       {
         targetUrl: input.url,
         accessToken: access.accessToken,
         ...(input.operation !== undefined ? { operation: input.operation } : {}),
+        ...(input.method === 'POST' ? { method: 'POST' as const } : {}),
+        ...(input.method === 'POST' && input.body !== undefined ? { body: input.body } : {}),
+        ...(contentType !== undefined ? { contentType } : {}),
         signal: controller.signal,
       },
       sharedFetch,
@@ -1110,12 +1132,15 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
       nextRevision: async () => ok(Date.now()),
       isAllowedHost: (providerId, url) => isProviderHostAllowed(providerId, url),
       request: async (input) => {
-        // S14b: web provider transport is GET-only end to end. A recipe's
-        // desktop declaration (or any client field) cannot widen this surface;
-        // CORS OPTIONS is not provider capability and there is no GET tunnel.
-        if ((input.method !== undefined && input.method !== 'GET') || input.body !== undefined) {
+        // Web permits GET and gateway-reviewed POST (with an explicit operation);
+        // HEAD/PUT/DELETE/PATCH, bodies on GET, and direct browser POST are always refused.
+        const method = input.method ?? 'GET';
+        if (
+          (method !== 'GET' && method !== 'POST') ||
+          (method === 'GET' && input.body !== undefined)
+        ) {
           return err(
-            platformGatewayRefused('This source only supports GET on web.', {
+            platformGatewayRefused('This source only supports GET or reviewed POST on web.', {
               status: 405,
               gatewayError: 'method_not_allowed',
             }),
@@ -1131,6 +1156,33 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
         const gateway = gatewayConfigFor(input.providerId);
+        if (method === 'POST') {
+          if (
+            gateway === undefined ||
+            input.operation === undefined ||
+            input.operation.length === 0
+          ) {
+            return err(
+              platformGatewayRefused('Reviewed POST operations require the web gateway.', {
+                status: 405,
+                gatewayError: 'method_not_allowed',
+              }),
+            );
+          }
+          const access = await gatewayAccess(gateway);
+          if (access === undefined) {
+            return err(
+              platformGatewayRefused('Sign in to use this source.', {
+                gatewayError: 'signed_out',
+              }),
+            );
+          }
+          return gatewayPacer.run(
+            input.url,
+            () => providerRequestThroughGateway(input, access),
+            input.signal,
+          );
+        }
         if (requiresGateway(input.providerId) || gateway?.config.preferGateway === true) {
           if (!gateway)
             return err(platformGatewayRefused('This source requires a configured gateway.'));

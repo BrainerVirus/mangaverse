@@ -1463,28 +1463,139 @@ describe('recipe runtime host v2 transport surfaces', () => {
     host.dispose();
   });
 
-  it('refuses a declared POST on the web surface before any I/O', async () => {
-    const fetchImpl = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
-      async () => new Response(SEARCH_BODY, { status: 200 }),
-    );
+  it('allows reviewed form/JSON POST on the web surface and still refuses HEAD and GraphQL before I/O', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
     const host = hostFor(() => loopbackWorker(), {
       surface: 'web',
-      fetchFor: () => fetchImpl as unknown as RecipeProviderFetch,
+      fetchFor: (_providerId, onFinalUrl) =>
+        (async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input);
+          onFinalUrl(url);
+          calls.push({ url, ...(init !== undefined ? { init } : {}) });
+          return new Response(SEARCH_BODY, {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }) as RecipeProviderFetch,
     });
-    const target = await transportInstallation(POST_JSON);
-    const runtime = host.runtimeFor(target);
-    const post = await runtime.run('search', { query: 'hello' });
-    expect(post.ok).toBe(false);
-    expect(fetchImpl).not.toHaveBeenCalled();
+    const { contextHeaders: _desktopOnly, ...webPostRequest } = POST_JSON.operations.search.request;
+    const target = await transportInstallation({
+      ...POST_JSON,
+      id: 'host-v2-web-post',
+      operations: {
+        search: {
+          ...POST_JSON.operations.search,
+          request: webPostRequest,
+        },
+      },
+    });
+    const post = await host.runtimeFor(target).run('search', { query: 'hello' });
+    expect(post.ok).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(calls[0]?.init?.body).toBe('{"query":"hello","limit":20}');
+    expect(new Headers(calls[0]?.init?.headers).get('content-type')).toBe('application/json');
 
+    // Desktop-only contextHeaders remain refused on web before I/O.
+    const contextTarget = await transportInstallation(POST_JSON);
+    const withContext = await host.runtimeFor(contextTarget).run('search', { query: 'hello' });
+    expect(withContext.ok).toBe(false);
+    expect(calls).toHaveLength(1);
+
+    // Madara-style POST /manga/{mangaId}/ajax/chapters/ with X-Requested-With on web surface.
+    const madaraCalls: Array<{ url: string; init?: RequestInit }> = [];
+    const madaraHost = hostFor(() => loopbackWorker(), {
+      surface: 'web',
+      fetchFor: (_providerId, onFinalUrl) =>
+        (async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input);
+          onFinalUrl(url);
+          madaraCalls.push({ url, ...(init !== undefined ? { init } : {}) });
+          return new Response(
+            '<ul><li class="wp-manga-chapter"><a href="https://mangasushi.org/manga/solo/chapter-1/">Chapter 1</a></li></ul>',
+            { status: 200, headers: { 'content-type': 'text/html' } },
+          );
+        }) as RecipeProviderFetch,
+    });
+    const madaraTarget = await transportInstallation({
+      schemaVersion: 2,
+      id: 'mangasushi',
+      name: 'MangaSushi',
+      version: '1.0.0',
+      source: 'https://mangasushi.org',
+      domains: ['mangasushi.org'],
+      languages: ['en'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      capabilities: ['chapters'],
+      operations: {
+        chapters: {
+          response: 'html',
+          request: {
+            method: 'POST',
+            url: 'https://mangasushi.org/manga/{mangaId}/ajax/chapters/',
+            params: { mangaId: { type: 'string', minLength: 1, maxLength: 120 } },
+            headers: { 'x-requested-with': 'XMLHttpRequest' },
+            body: { kind: 'form', fields: { action: 'manga_get_chapters' } },
+          },
+          items: 'li.wp-manga-chapter',
+          map: {
+            chapterId: {
+              selector: 'a',
+              attr: 'href',
+              transform: { name: 'path-segment', index: 2 },
+            },
+            title: { selector: 'a', transform: 'trim' },
+            index: { selector: 'a', transform: 'number' },
+          },
+        },
+      },
+    });
+    const chapters = await madaraHost.runtimeFor(madaraTarget).run('chapters', { mangaId: 'solo' });
+    expect(chapters.ok).toBe(true);
+    expect(madaraCalls).toHaveLength(1);
+    expect(madaraCalls[0]?.url).toBe('https://mangasushi.org/manga/solo/ajax/chapters/');
+    expect(madaraCalls[0]?.init?.method).toBe('POST');
+    expect(madaraCalls[0]?.init?.body).toBe('action=manga_get_chapters');
+    const madaraHeaders = new Headers(madaraCalls[0]?.init?.headers);
+    expect(madaraHeaders.get('content-type')).toBe('application/x-www-form-urlencoded');
+    expect(madaraHeaders.get('x-requested-with')).toBe('XMLHttpRequest');
+    madaraHost.dispose();
+
+    const blockedFetch = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
+      async () => new Response(SEARCH_BODY, { status: 200 }),
+    );
     const headHost = hostFor(() => loopbackWorker(), {
       surface: 'web',
-      fetchFor: () => fetchImpl as unknown as RecipeProviderFetch,
+      fetchFor: () => blockedFetch as unknown as RecipeProviderFetch,
     });
     const headTarget = await transportInstallation(HEAD_JSON);
     const head = await headHost.runtimeFor(headTarget).run('search', { query: 'x' });
     expect(head.ok).toBe(false);
-    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(blockedFetch).not.toHaveBeenCalled();
+
+    const graphqlTarget = await transportInstallation({
+      ...POST_JSON,
+      id: 'transport-gql',
+      operations: {
+        search: {
+          ...POST_JSON.operations.search,
+          request: {
+            method: 'POST',
+            url: 'https://api.example.com/graphql',
+            params: { query: { type: 'string', required: false, default: '' } },
+            body: {
+              kind: 'graphql',
+              operationName: 'SearchManga',
+              document: 'query SearchManga($query: String!) { search(q: $query) { id title } }',
+              variables: { query: { param: 'query' } },
+            },
+          },
+        },
+      },
+    });
+    const gql = await headHost.runtimeFor(graphqlTarget).run('search', { query: 'hello' });
+    expect(gql.ok).toBe(false);
+    expect(blockedFetch).not.toHaveBeenCalled();
     host.dispose();
     headHost.dispose();
   });

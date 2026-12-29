@@ -211,12 +211,42 @@ test("a draft refuses hosts the recipe does not declare, and private ones", () =
       host,
     );
   }
-  const post = structuredClone(RECIPE);
-  post.operations.search.request.method = "POST";
+  const put = structuredClone(RECIPE);
+  put.operations.search.request.method = "PUT";
   assert.throws(
-    () => draftDocument(post, { ...answers, imageHosts: ["kumo.example"] }),
-    /only GET is allowed/,
+    () => draftDocument(put, { ...answers, imageHosts: ["kumo.example"] }),
+    /only GET or POST is allowed/,
   );
+
+  // Reviewed POST operations (Madara form POST + X-Requested-With + body param constraints) draft cleanly.
+  const madara = structuredClone(RECIPE);
+  madara.operations.chapters.request = {
+    method: "POST",
+    url: "https://kumo.example/m/{mangaId}/ajax/chapters/",
+    headers: { "x-requested-with": "XMLHttpRequest" },
+    params: {
+      mangaId: id,
+      page: { type: "integer", min: 1, max: 20, default: 1 },
+    },
+    body: {
+      kind: "form",
+      fields: { action: "manga_get_chapters", page: { param: "page" } },
+    },
+  };
+  const drafted = draftDocument(madara, { ...answers, imageHosts: ["kumo.example"] });
+  assert.deepEqual(drafted.operations.chapters.request, {
+    method: "POST",
+    url: "https://kumo.example/m/{mangaId}/ajax/chapters/",
+    headers: { "x-requested-with": "XMLHttpRequest" },
+    body: {
+      kind: "form",
+      fields: { action: "manga_get_chapters", page: { param: "page" } },
+    },
+    params: {
+      mangaId: { type: "string" },
+      page: { type: "integer", min: 1, max: 20 },
+    },
+  });
 });
 
 test("without a terminal, a missing answer stops the draft and names the flags", async (t) => {
