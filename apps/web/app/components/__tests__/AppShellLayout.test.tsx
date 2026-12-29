@@ -153,6 +153,16 @@ describe('AppShellLayout', () => {
     expect(html.match(/<main[\s>]/g) ?? []).toHaveLength(1);
   });
 
+  it('isolates main as a vertical-only scroller so Store and Settings do not lock on iOS', () => {
+    useLayoutStore.setState({ deviceLayout: 'mobile', sidebarOpen: false });
+    const { container } = renderShell('mac');
+    const main = container.querySelector('main#main-content');
+    expect(main).not.toBeNull();
+    expect(main!.className).toContain('overflow-x-hidden');
+    expect(main!.className).toContain('overflow-y-auto');
+    expect(main!.className).not.toMatch(/\boverflow-auto\b/);
+  });
+
   it('renders mobile layout with bottom nav', () => {
     useLayoutStore.setState({ deviceLayout: 'mobile', sidebarOpen: true });
     const html = renderWithProviders(

@@ -15,6 +15,7 @@ import type { StoreActions } from '../../model/store-actions.js';
 import type { StoreSource } from '../../model/store-source.js';
 import { SHOP_STATES, shopSource } from '../shop/shop-fixtures.js';
 import { SourceQuickLook } from './SourceQuickLook.js';
+import { createStreetWalker } from './street-walker.js';
 import { StreetView, type StreetViewProps } from './StreetView.js';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
@@ -220,6 +221,60 @@ describe('StreetView', () => {
     expect(atShop()).toBe('Volga Read');
     update({ openId: undefined });
     expect(atShop()).toBe('Volga Read');
+  });
+
+  it('keeps horizontal street scrollers Y-scroll friendly and drops blanket will-change on iOS', () => {
+    street();
+    const road = screen.getByTestId('street-road');
+    expect(road).toHaveClass('overflow-x-auto', 'overflow-y-hidden', 'touch-pan-x', 'touch-pan-y');
+
+    const jumpsList = within(screen.getByRole('navigation', { name: 'Streets' })).getByRole('list');
+    expect(jumpsList).toHaveClass(
+      'overflow-x-auto',
+      'overflow-y-hidden',
+      'touch-pan-x',
+      'touch-pan-y',
+    );
+
+    const skylineLayers = document.querySelectorAll('svg.street-far-roofs, svg.street-near-roofs');
+    expect(skylineLayers).toHaveLength(2);
+    for (const layer of skylineLayers) {
+      expect(layer.getAttribute('class')).not.toContain('will-change-transform');
+    }
+  });
+
+  it('skips redundant scrollLeft writes when placeAt is already at destination so iOS momentum is preserved', () => {
+    const road = document.createElement('div');
+    const stop = document.createElement('div');
+    stop.dataset.stop = '';
+    road.appendChild(stop);
+    document.body.appendChild(road);
+
+    let scrollLeft = 0;
+    const writes: number[] = [];
+    Object.defineProperty(road, 'scrollLeft', {
+      configurable: true,
+      get: () => scrollLeft,
+      set: (value: number) => {
+        writes.push(value);
+        scrollLeft = value;
+      },
+    });
+    Object.defineProperty(road, 'clientWidth', { configurable: true, value: 390 });
+    Object.defineProperty(road, 'scrollWidth', { configurable: true, value: 390 });
+
+    const walker = createStreetWalker({
+      road,
+      layers: [],
+      start: 0,
+      reducedMotion: true,
+      onChange: () => {},
+    });
+    walker.placeAt(0);
+    walker.destroy();
+    road.remove();
+
+    expect(writes).toEqual([]);
   });
 });
 

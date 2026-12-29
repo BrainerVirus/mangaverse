@@ -20,17 +20,20 @@ vi.mock('@tanstack/react-router', () => ({
 
 const motion = vi.hoisted(() => ({
   enters: 0,
+  reducedMotion: false,
   directions: [] as Array<unknown>,
+  reducedFlags: [] as Array<boolean | undefined>,
 }));
 
 vi.mock('@app/design-system/motion', async (importOriginal) => {
   const actual = await importOriginal<typeof Motion>();
   return {
     ...actual,
-    useReducedMotion: () => false,
+    useReducedMotion: () => motion.reducedMotion,
     routeEnter: (...args: Parameters<typeof actual.routeEnter>) => {
       motion.enters += 1;
       motion.directions.push(args[1]?.direction);
+      motion.reducedFlags.push(args[1]?.reducedMotion);
       return actual.routeEnter(...args);
     },
   };
@@ -43,7 +46,9 @@ afterEach(() => {
   router.pathname = '/library';
   router.shown = '/library';
   motion.enters = 0;
+  motion.reducedMotion = false;
   motion.directions = [];
+  motion.reducedFlags = [];
 });
 
 function outletOf(container: HTMLElement): HTMLElement {
@@ -105,5 +110,24 @@ describe('AnimatedRouteOutlet', () => {
     router.shown = '/reader/chapter-1';
     rerender(<AnimatedRouteOutlet>Reader</AnimatedRouteOutlet>);
     expect(motion.directions).toEqual(['back', 'forward', 'none']);
+  });
+
+  it('Given a reducedMotion toggle on the same route, Then it does not replay the fade-in flicker', () => {
+    router.pathname = '/settings/app';
+    router.shown = '/settings/app';
+    const { container, rerender } = render(<AnimatedRouteOutlet>App settings</AnimatedRouteOutlet>);
+    expect(motion.enters).toBe(0);
+
+    // Turning reduced motion on clears inline enter props without animating.
+    motion.reducedMotion = true;
+    rerender(<AnimatedRouteOutlet>App settings</AnimatedRouteOutlet>);
+    expect(motion.enters).toBe(1);
+    expect(motion.reducedFlags).toEqual([true]);
+
+    // Turning reduced motion off while still on /settings/app must NOT replay routeEnter.
+    motion.reducedMotion = false;
+    rerender(<AnimatedRouteOutlet>App settings</AnimatedRouteOutlet>);
+    expect(motion.enters).toBe(1);
+    expect(paint(outletOf(container)).opacity).toBe(1);
   });
 });
