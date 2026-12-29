@@ -35,6 +35,7 @@ import {
   createAppError,
   err,
   hasProviderCapability,
+  isCancellationError,
   isLocatorExpired,
   ok,
   rateLimitFailureOf,
@@ -188,6 +189,8 @@ export async function fetchProviderSearchIdentities(
     noteProviderSuccess(db, providerId, answer);
     return answer.date(binding.toSearchIdentities(result.items));
   } catch (error) {
+    // A cancelled query is not a provider failure; React Query drops it.
+    if (signal?.aborted === true || isCancellationError(error)) throw error;
     const failure = {
       providerId,
       operation: 'search',
@@ -196,8 +199,6 @@ export async function fetchProviderSearchIdentities(
     } as const;
     noteProviderFailure(db, failure);
     await recordProviderFailure(db, failure);
-    // A cancelled query is not a provider failure; React Query drops it.
-    if (signal?.aborted === true) throw error;
     throw providerCallError(error, providerId);
   }
 }
@@ -265,6 +266,9 @@ export async function fetchProviderMangaDetail(
   ]);
 
   if (detailsOutcome.status === 'rejected') {
+    if (signal?.aborted === true || isCancellationError(detailsOutcome.reason)) {
+      throw detailsOutcome.reason;
+    }
     const failure = {
       providerId: binding.providerId,
       operation: 'details',
@@ -285,6 +289,9 @@ export async function fetchProviderMangaDetail(
   }
 
   if (chaptersOutcome.status === 'rejected') {
+    if (signal?.aborted === true || isCancellationError(chaptersOutcome.reason)) {
+      throw chaptersOutcome.reason;
+    }
     // Keep the metadata only across a rate-limited retry; an ordinary
     // transient failure re-fetches both halves on the next attempt.
     if (rateLimitFailureOf(chaptersOutcome.reason) === undefined) recentDetails.delete(retryKey);
@@ -359,13 +366,13 @@ export async function fetchProviderRelatedTitles(
     noteProviderSuccess(db, binding.providerId, answer);
     return binding.toSearchIdentities(result.items);
   } catch (error) {
+    if (signal?.aborted === true || isCancellationError(error)) throw error;
     noteProviderFailure(db, {
       providerId: binding.providerId,
       operation: 'details',
       error,
       ...(signal !== undefined ? { signal } : {}),
     });
-    if (signal?.aborted === true) throw error;
     throw providerCallError(error, binding.providerId);
   }
 }
@@ -396,12 +403,14 @@ export async function ensureProviderChaptersForMapping(
     const chapters = await context.provider
       .getChapters({ ...context.ctx, onAnswerAge: answer.onAnswerAge }, mapping.providerMangaId)
       .catch((error: unknown) => {
-        noteProviderFailure(db, {
-          providerId: binding.providerId,
-          operation: 'chapters',
-          error,
-          ...(signal !== undefined ? { signal } : {}),
-        });
+        if (signal?.aborted !== true && !isCancellationError(error)) {
+          noteProviderFailure(db, {
+            providerId: binding.providerId,
+            operation: 'chapters',
+            error,
+            ...(signal !== undefined ? { signal } : {}),
+          });
+        }
         throw error;
       });
     noteProviderSuccess(db, binding.providerId, answer);
@@ -431,7 +440,7 @@ export async function ensureProviderChaptersForMapping(
     }
     return chapters.length;
   } catch (error) {
-    if (signal?.aborted === true) throw error;
+    if (signal?.aborted === true || isCancellationError(error)) throw error;
     throw providerCallError(error, binding.providerId);
   }
 }
@@ -559,6 +568,7 @@ export async function ensureProviderChapterPages(
     );
     noteProviderSuccess(db, binding.providerId, answer);
   } catch (error) {
+    if (signal?.aborted === true || isCancellationError(error)) throw error;
     const failure = {
       providerId: binding.providerId,
       operation: 'pages',

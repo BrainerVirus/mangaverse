@@ -81,3 +81,20 @@ export function spotlightSection<
     sections.find((section) => section.status === 'loading' || section.results.length > 0)
   );
 }
+
+/** Above-the-fold Discover sections: Spotlight (`trending`), New chapters (`latest`), Most read (`popular`). */
+const PRIMARY_DISCOVER_SECTIONS: ReadonlySet<string> = new Set(['trending', 'latest', 'popular']);
+
+/**
+ * Sections painted above the fold load first so cold single-host shops don't burst
+ * 6-7 simultaneous scrapes alongside covers. Shops without the named ids still load
+ * their first two sections immediately.
+ */
+export function isPrimaryDiscoverSection(
+  sectionId: string,
+  allSectionIds: readonly string[],
+): boolean {
+  if (PRIMARY_DISCOVER_SECTIONS.has(sectionId)) return true;
+  const index = allSectionIds.indexOf(sectionId);
+  return index >= 0 && index < 2;
+}

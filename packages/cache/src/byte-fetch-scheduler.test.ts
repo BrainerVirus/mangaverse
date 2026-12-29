@@ -408,4 +408,70 @@ describe('byte fetch scheduler', () => {
     ).toBeUndefined();
     expect(rateLimitRetryAfterMs(undefined)).toBeUndefined();
   });
+
+  it('Given a transient 502 cover failure, Then an opted-in cover retries quietly and succeeds', async () => {
+    const transient502 = {
+      code: 'network.http-status',
+      message: 'Image request failed with HTTP 502.',
+      retryable: true,
+      details: { status: 502 },
+    } as const;
+    let attempts = 0;
+    const call = scheduleByteFetch({
+      url: 'https://covers.test/transient.jpg',
+      maxParkWaitMs: 60_000,
+      run: async () => {
+        attempts += 1;
+        return attempts === 1 ? err(transient502) : ok('cover-bytes');
+      },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(attempts).toBe(1);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(attempts).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await call).toEqual(ok('cover-bytes'));
+    expect(attempts).toBe(2);
+  });
+
+  it('Given repeated consecutive 429 parks on one host, Then spacing widens to avoid thundering-herd retries', async () => {
+    const starts: number[] = [];
+    const thirdAttempt = deferred<AppResult<string>>();
+    let count = 0;
+    const short429 = {
+      code: 'platform.gateway-refused',
+      message: 'busy',
+      details: { status: 429, retryAfterMs: 1_000, gatewayError: 'rate_limited' },
+    } as const;
+    const a = scheduleByteFetch({
+      url: 'https://single-host.test/a.jpg',
+      maxParkWaitMs: 60_000,
+      run: async () => {
+        starts.push(Date.now());
+        count += 1;
+        if (count <= 2) return err(short429);
+        return thirdAttempt.promise;
+      },
+    });
+    const b = scheduleByteFetch({
+      url: 'https://single-host.test/b.jpg',
+      maxParkWaitMs: 60_000,
+      run: async () => {
+        starts.push(Date.now());
+        return ok('b');
+      },
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    // First park (1000ms) -> second attempt hits 429 again (consecutiveParks=2) -> second park (1000ms)
+    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(1_000);
+    // After 2 consecutive parks, `a` is in flight and `b` waits for widened spacing (300ms).
+    await vi.advanceTimersByTimeAsync(299);
+    expect(starts).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(starts).toHaveLength(4);
+    thirdAttempt.resolve(ok('a'));
+    expect(await Promise.all([a, b])).toEqual([ok('a'), ok('b')]);
+  });
 });

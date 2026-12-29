@@ -6,6 +6,7 @@ import {
   loadDiscoverHomeSourcePrefs,
   resolveHomeProviderId,
 } from '@/features/search';
+import { isPrimaryDiscoverSection } from '@/features/search/components/discover-shapes';
 import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-adapter';
 import { fetchAppSettings, settingsQueryKeys } from '@/features/settings';
 import { readSyncConfig } from '@/features/sync/config';
@@ -21,6 +22,7 @@ import { warmRouteQuery } from '../lib/route-data.js';
 import {
   retryTransient,
   transientRecoveryInterval,
+  transientRecoveryOnResume,
   transientRetryDelay,
 } from './transient-retry.js';
 import type { DiscoverSection } from '@/features/search';
@@ -92,6 +94,8 @@ const savedPreview = savedResults<DiscoverSection>({
   resultsOf: (section) => section.results,
 });
 
+export { isPrimaryDiscoverSection };
+
 export function discoverPreviewQueryOptions(
   db: AppDrizzleDb,
   providerId: string,
@@ -107,6 +111,8 @@ export function discoverPreviewQueryOptions(
     retry: retryTransient,
     retryDelay: transientRetryDelay,
     refetchInterval: transientRecoveryInterval,
+    refetchOnReconnect: transientRecoveryOnResume,
+    refetchOnWindowFocus: transientRecoveryOnResume,
     retryOnMount: false,
     // Explicit freshness: a return to Discover within the window reuses the
     // rail instead of refetching every section after the global 30s.
@@ -116,6 +122,11 @@ export function discoverPreviewQueryOptions(
     // one provider-load failure in the log, while each section keeps its Retry.
     meta: { feedback: { surface: 'inline', coalesce: 'discover-preview' }, providerNetwork: true },
   });
+}
+
+/** A function, not an inline check: `signal.aborted` can flip across awaits. */
+function isSignalAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
 }
 
 /** True on a web build whose providers are only reachable through the gateway session. */
@@ -147,7 +158,7 @@ export async function warmDiscover(
     const signedIn = await loadSyncOverview(db, true)
       .then((overview) => overview.signedIn === true)
       .catch(() => false);
-    if (!signedIn || signal?.aborted === true) return;
+    if (!signedIn || isSignalAborted(signal)) return;
   }
   const [appSettings, providers, homeSource] = await Promise.all([
     // The page runs with safe content when settings fail; the warm-up does the same.
@@ -163,7 +174,7 @@ export async function warmDiscover(
   const explicitContent = appSettings?.explicitContent ?? false;
   // A hover/intent preload warms cheap local reads only: fanning out all section
   // previews on hover would spend the gateway/provider budget before a click.
-  if (search.section !== undefined || signal?.aborted === true || options.preload === true) {
+  if (search.section !== undefined || isSignalAborted(signal) || options.preload === true) {
     return;
   }
   const locale =
@@ -180,13 +191,24 @@ export async function warmDiscover(
     providers[0];
   if (active === undefined) return;
   const scopeKey = active.selectionScopeKey ?? 'unresolved';
-  await Promise.all(
-    active.sections.map((section) =>
-      warmRouteQuery(
-        queryClient,
-        discoverPreviewQueryOptions(db, active.providerId, section.id, explicitContent, scopeKey),
-        signal,
-      ),
-    ),
+  const allSectionIds = active.sections.map((section) => section.id);
+  const primary = active.sections.filter((section) =>
+    isPrimaryDiscoverSection(section.id, allSectionIds),
   );
+  const secondary = active.sections.filter(
+    (section) => !isPrimaryDiscoverSection(section.id, allSectionIds),
+  );
+  const warmSections = (sections: typeof active.sections) =>
+    Promise.allSettled(
+      sections.map((section) =>
+        warmRouteQuery(
+          queryClient,
+          discoverPreviewQueryOptions(db, active.providerId, section.id, explicitContent, scopeKey),
+          signal,
+        ),
+      ),
+    );
+  await warmSections(primary);
+  if (isSignalAborted(signal) || secondary.length === 0) return;
+  await warmSections(secondary);
 }

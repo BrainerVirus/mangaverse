@@ -1633,9 +1633,30 @@ function timeLimited(): AppResult<never> {
   );
 }
 
+const FORWARDED_TRANSPORT_DETAIL_KEYS = [
+  'gatewayError',
+  'source',
+  'scope',
+  'host',
+  'endpoint',
+  'retryAfterSeconds',
+  'aborted',
+] as const;
+
 function transportFailure(error: AppErrorLike): AppResult<never> {
   const status = error.details?.status;
   const retryAfterMs = error.details?.retryAfterMs;
+  const details: Record<string, string | number | boolean | null> = {
+    transport: error.code,
+    ...(typeof status === 'number' ? { status } : {}),
+    ...(typeof retryAfterMs === 'number' ? { retryAfterMs } : {}),
+  };
+  if (error.details !== undefined) {
+    for (const key of FORWARDED_TRANSPORT_DETAIL_KEYS) {
+      const value = error.details[key];
+      if (value !== undefined) details[key] = value;
+    }
+  }
   return err(
     createAppError({
       code: RECIPE_ERROR_CODES.transportFailed,
@@ -1643,11 +1664,7 @@ function transportFailure(error: AppErrorLike): AppResult<never> {
         typeof status === 'number' ? ` (HTTP ${status})` : ''
       }.`,
       retryable: error.retryable === true,
-      details: {
-        transport: error.code,
-        ...(typeof status === 'number' ? { status } : {}),
-        ...(typeof retryAfterMs === 'number' ? { retryAfterMs } : {}),
-      },
+      details,
     }),
   );
 }

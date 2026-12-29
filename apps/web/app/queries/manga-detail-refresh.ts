@@ -1,6 +1,6 @@
 import type { AppDrizzleDb } from '@app/db';
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import { UserFacingError, type MangaId } from '@app/shared';
+import { isCancellationError, UserFacingError, type MangaId } from '@app/shared';
 
 import { fetchMangaDetail, libraryQueryKeys } from '@/features/library';
 import { shouldRefreshMangaDetail } from '../lib/manga-detail-persist.js';
@@ -84,20 +84,28 @@ export async function refreshMangaDetailForRoute(
   // Held back from the queue's log: when nothing is saved locally this call is
   // the page, so its failure is rethrown and the query cache logs it once.
   const failures: unknown[] = [];
+  let cancelled = false;
   await drainMangaRefreshQueue(
     db,
     queryClient,
     { mangaId, ...(signal === undefined ? {} : { signal }) },
-    { log: (error) => failures.push(error) },
+    {
+      log: (error) => failures.push(error),
+      onCancel: () => {
+        cancelled = true;
+      },
+    },
   );
-  if (signal?.aborted === true) return true;
+  if (signal?.aborted === true || cancelled) return true;
 
+  const realFailures = failures.filter((error) => !isCancellationError(error));
   // Cached data is on screen, so a failed refresh stays a background event.
   if (local !== null) {
-    for (const error of failures) logMangaRefreshFailure(error);
+    for (const error of realFailures) logMangaRefreshFailure(error);
     return true;
   }
-  if (failures.length > 0) throw failures[0];
+  if (realFailures.length > 0) throw realFailures[0];
+  if (failures.length > 0) return true;
   // The job sat out its backoff: still nothing to show, and the user can retry.
   if (await hasMangaRefreshJob(db, mangaId)) {
     throw new UserFacingError("The source didn't respond last time. Try again.", {

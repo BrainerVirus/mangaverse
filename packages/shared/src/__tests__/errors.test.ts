@@ -282,6 +282,38 @@ describe('classifyAppError copy and network causes', () => {
     const first = classifyAppError(new Error('mystery'));
     expect(classifyAppError(first, { fallbackMessage: 'Other copy.', online: false })).toBe(first);
   });
+
+  it('extracts timeout and reset causes from recipe transport details and rpc timeouts', () => {
+    expect(
+      classifyAppError(
+        createAppError({
+          code: 'extensions.recipe.transport.failed',
+          message: 'Recipe request failed: extensions.sdk.request.timeout.',
+          details: { transport: 'extensions.sdk.request.timeout' },
+        }),
+      ),
+    ).toMatchObject({ code: 'provider-unavailable', networkCause: 'timeout' });
+    expect(
+      classifyAppError(
+        createAppError({
+          code: 'extensions.recipe.transport.failed',
+          message: 'Recipe request failed: network.reset.',
+          details: { transport: 'network.reset' },
+        }),
+      ),
+    ).toMatchObject({ code: 'provider-unavailable', networkCause: 'reset' });
+    expect(
+      classifyAppError(
+        createAppError({
+          code: 'extensions.recipe.rpc.timeout',
+          message: 'The recipe runtime did not finish in time.',
+        }),
+      ),
+    ).toMatchObject({ code: 'provider-unavailable', networkCause: 'timeout' });
+    expect(
+      classifyAppError(Object.assign(new Error('timeout'), { name: 'TimeoutError' })),
+    ).toMatchObject({ code: 'provider-unavailable', networkCause: 'timeout' });
+  });
 });
 
 describe('rate-limit attribution', () => {
@@ -463,6 +495,46 @@ describe('isCancellationError', () => {
     [Object.assign(new Error('stop'), { name: 'AbortError' }), true],
     [Object.assign(new Error('stop'), { name: 'CancelledError' }), true],
     [{ name: 'AbortError' }, true],
+    [
+      { code: 'extensions.recipe.rpc.cancelled', message: 'The recipe request was cancelled.' },
+      true,
+    ],
+    [{ code: 'extensions.sdk.request.aborted', message: 'Request was aborted.' }, true],
+    [{ code: 'network.cancelled', message: 'The request was cancelled.' }, true],
+    [{ code: 'platform.cancelled', message: 'The provider request was cancelled.' }, true],
+    [
+      {
+        code: 'extensions.sdk.ratelimit.blocked',
+        message: 'Aborted while waiting.',
+        details: { aborted: true },
+      },
+      true,
+    ],
+    [
+      {
+        code: 'extensions.sdk.ratelimit.blocked',
+        message: 'Rate limited.',
+        details: { retryAfterMs: 5_000 },
+      },
+      false,
+    ],
+    [
+      new Error('The recipe request was cancelled.', {
+        cause: {
+          code: 'extensions.recipe.rpc.cancelled',
+          message: 'The recipe request was cancelled.',
+        },
+      }),
+      true,
+    ],
+    [
+      {
+        code: 'extensions.recipe.transport.failed',
+        message: 'Recipe request failed.',
+        details: { transport: 'extensions.sdk.request.aborted' },
+      },
+      true,
+    ],
     [new Error('stop'), false],
     [{ name: 'TimeoutError' }, false],
     [{}, false],

@@ -42,6 +42,11 @@ const SHORT_PARK_PAUSE_MAX_MS = 10_000;
 /** Starts one call may use: the first, then a quiet return after each pause. */
 const MAX_ATTEMPTS = 3;
 
+/** Adaptive spacing after repeated consecutive 429s on the same host. */
+const REPEATED_PARK_SPACING_MS = 300;
+/** Short backoff delays for transient 5xx/timeout/reset cover retries. */
+const TRANSIENT_RETRY_DELAYS_MS = [500, 1_500] as const;
+
 const MAX_PARK_MS = 60 * 60 * 1000;
 
 let options: ByteFetchSchedulerOptions = { ...DEFAULT_BYTE_FETCH_SCHEDULER_OPTIONS };
@@ -55,6 +60,7 @@ interface ScheduleEntry<T> {
   readonly retryRefused: boolean;
   readonly signal: AbortSignal | undefined;
   attempts: number;
+  notBefore: number;
   settled: boolean;
   cleanup: (() => void) | undefined;
 }
@@ -64,6 +70,7 @@ interface HostState {
   lastStartedAt: number | undefined;
   parkedUntil: number;
   failFastPark: boolean;
+  consecutiveParks: number;
   queue: ScheduleEntry<unknown>[];
   timer: ReturnType<typeof setTimeout> | undefined;
   timerAt: number | undefined;
@@ -206,11 +213,35 @@ function dropCancelledQueueEntries(host: HostState): void {
   host.queue = host.queue.filter((entry) => !entry.settled);
 }
 
-function pickNextEntry(host: HostState): ScheduleEntry<unknown> | undefined {
-  const foregroundIndex = host.queue.findIndex((entry) => entry.priority === 'foreground');
-  const index = foregroundIndex >= 0 ? foregroundIndex : 0;
+function isTransientByteError(error: AppError | undefined): boolean {
+  if (error === undefined || error.retryable !== true) return false;
+  if (error.code === 'network.timeout' || error.code === 'network.reset') return true;
+  if (error.code === 'network.http-status') {
+    const status = numberDetail(error.details?.status);
+    return status !== undefined && status >= 500;
+  }
+  return false;
+}
+
+function pickNextEntry(host: HostState, now: number): ScheduleEntry<unknown> | undefined {
+  const readyIndex = (priority: ByteFetchPriority): number =>
+    host.queue.findIndex((entry) => entry.priority === priority && entry.notBefore <= now);
+  const foregroundIndex = readyIndex('foreground');
+  const index =
+    foregroundIndex >= 0
+      ? foregroundIndex
+      : host.queue.findIndex((entry) => entry.notBefore <= now);
+  if (index < 0) return undefined;
   const [entry] = host.queue.splice(index, 1);
   return entry;
+}
+
+function earliestNotBefore(host: HostState): number | undefined {
+  let earliest: number | undefined;
+  for (const entry of host.queue) {
+    if (earliest === undefined || entry.notBefore < earliest) earliest = entry.notBefore;
+  }
+  return earliest;
 }
 
 /** Whether a call stays in line through the host's current park. */
@@ -234,6 +265,7 @@ function parkHost(hostName: string, host: HostState, addedParkMs: number): void 
   const now = nowMs();
   const previousUntil = host.parkedUntil;
   host.parkedUntil = Math.max(previousUntil, now + addedParkMs);
+  host.consecutiveParks += 1;
   const remaining = Math.max(0, host.parkedUntil - now);
   if (remaining > SHORT_PARK_PAUSE_MAX_MS) host.failFastPark = true;
   else if (now >= previousUntil) host.failFastPark = false;
@@ -252,7 +284,28 @@ function requeueRefused<T>(hostName: string, host: HostState, entry: ScheduleEnt
   ) {
     return false;
   }
+  entry.notBefore = 0;
   host.queue.unshift(entry as ScheduleEntry<unknown>);
+  host.active = Math.max(0, host.active - 1);
+  pumpHost(hostName, host);
+  return true;
+}
+
+/** Puts a transiently failed cover/page back in line with a short backoff. */
+function requeueTransient<T>(hostName: string, host: HostState, entry: ScheduleEntry<T>): boolean {
+  if (
+    entry.settled ||
+    !entry.retryRefused ||
+    entry.signal?.aborted === true ||
+    entry.attempts >= MAX_ATTEMPTS
+  ) {
+    return false;
+  }
+  const delayMs =
+    TRANSIENT_RETRY_DELAYS_MS[Math.min(entry.attempts - 1, TRANSIENT_RETRY_DELAYS_MS.length - 1)] ??
+    TRANSIENT_RETRY_DELAYS_MS[TRANSIENT_RETRY_DELAYS_MS.length - 1]!;
+  entry.notBefore = nowMs() + delayMs;
+  host.queue.push(entry as ScheduleEntry<unknown>);
   host.active = Math.max(0, host.active - 1);
   pumpHost(hostName, host);
   return true;
@@ -279,11 +332,15 @@ function runEntry<T>(hostName: string, host: HostState, entry: ScheduleEntry<T>)
   host.lastStartedAt = nowMs();
   void entry.run().then(
     (result) => {
-      if (!result.ok) {
+      if (result.ok) {
+        host.consecutiveParks = 0;
+      } else {
         const parkMs = rateLimitRetryAfterMs(result.error, options.defaultParkMs);
         if (parkMs !== undefined) {
           parkHost(hostName, host, parkMs);
           if (requeueRefused(hostName, host, entry)) return;
+        } else if (isTransientByteError(result.error)) {
+          if (requeueTransient(hostName, host, entry)) return;
         }
       }
       finishEntry(hostName, host, entry, result);
@@ -299,6 +356,14 @@ function runEntry<T>(hostName: string, host: HostState, entry: ScheduleEntry<T>)
       pumpHost(hostName, host);
     },
   );
+}
+
+function effectiveSpacingMs(host: HostState): number {
+  const base = Math.max(0, options.minSpacingMs);
+  if (host.consecutiveParks >= 2) {
+    return Math.max(base, REPEATED_PARK_SPACING_MS);
+  }
+  return base;
 }
 
 function pumpHost(hostName: string, host: HostState): void {
@@ -317,16 +382,21 @@ function pumpHost(hostName: string, host: HostState): void {
 
   while (host.queue.length > 0) {
     if (host.active >= options.maxConcurrentPerHost) return;
-    const spacing = Math.max(0, options.minSpacingMs);
+    const current = nowMs();
+    const spacing = effectiveSpacingMs(host);
     if (spacing > 0 && host.lastStartedAt !== undefined) {
       const nextStart = host.lastStartedAt + spacing;
-      if (nowMs() < nextStart) {
+      if (current < nextStart) {
         wakeHostTimer(hostName, host, nextStart);
         return;
       }
     }
-    const entry = pickNextEntry(host);
-    if (entry === undefined) return;
+    const entry = pickNextEntry(host, current);
+    if (entry === undefined) {
+      const nextReady = earliestNotBefore(host);
+      if (nextReady !== undefined) wakeHostTimer(hostName, host, nextReady);
+      return;
+    }
     if (entry.settled) {
       settleCancelled(entry as ScheduleEntry<unknown>);
       continue;
@@ -343,6 +413,7 @@ function hostStateFor(hostName: string): HostState {
       lastStartedAt: undefined,
       parkedUntil: 0,
       failFastPark: false,
+      consecutiveParks: 0,
       queue: [],
       timer: undefined,
       timerAt: undefined,
@@ -367,7 +438,8 @@ export interface ScheduleByteFetchInput<T> {
 /**
  * Runs one byte fetch under the shared per-host pacing gate. The result is returned
  * verbatim, failures included. With `maxParkWaitMs` a rate-limit refusal is retried after
- * its horizon, never before it, and at most `MAX_ATTEMPTS` times in all; no other failure is retried.
+ * its horizon, never before it; transient 5xx/timeout/reset failures also retry with bounded
+ * backoff, all sharing the `MAX_ATTEMPTS` cap.
  */
 export function scheduleByteFetch<T>(input: ScheduleByteFetchInput<T>): Promise<AppResult<T>> {
   if (input.signal?.aborted === true) return Promise.resolve(cancelledResult<T>());
@@ -389,6 +461,7 @@ export function scheduleByteFetch<T>(input: ScheduleByteFetchInput<T>): Promise<
       retryRefused: input.maxParkWaitMs !== undefined,
       signal: input.signal,
       attempts: 0,
+      notBefore: 0,
       settled: false,
       cleanup: undefined,
     };
@@ -438,6 +511,7 @@ export function resetByteFetchScheduler(): void {
     host.active = 0;
     host.parkedUntil = 0;
     host.failFastPark = false;
+    host.consecutiveParks = 0;
   }
   hosts.clear();
   options = { ...DEFAULT_BYTE_FETCH_SCHEDULER_OPTIONS };

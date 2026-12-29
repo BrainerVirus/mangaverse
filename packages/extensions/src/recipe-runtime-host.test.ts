@@ -1657,4 +1657,100 @@ describe('pages re-resolve charges the shared provider budget', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     host.dispose();
   });
+
+  it('preserves unrelated queued jobs when the active job is cancelled', async () => {
+    let created = 0;
+    let firstStarted!: () => void;
+    const activeStarted = new Promise<void>((resolve) => {
+      firstStarted = resolve;
+    });
+    const host = hostFor(() => {
+      created += 1;
+      const gen = created;
+      return scriptedWorker((message, post) => {
+        respondLoaded(message, post);
+        if (message.kind === 'run') {
+          if (gen === 1) {
+            firstStarted();
+            // Intentionally stays pending until cancelled.
+            return;
+          }
+          respondResult(message, post, {
+            ok: true,
+            value: { items: [{ id: 'm1', title: 'Queued Survived' }], hasMore: false },
+          });
+        }
+      }).transport;
+    });
+    const target = await installation();
+    const runtime = host.runtimeFor(target);
+    const controller = new AbortController();
+
+    const active = runtime.run('search', { query: 'first' }, { signal: controller.signal });
+    const queued = runtime.run('search', { query: 'second' });
+    await activeStarted;
+
+    controller.abort();
+
+    await expect(active).resolves.toMatchObject({
+      ok: false,
+      error: { code: RECIPE_ERROR_CODES.rpcCancelled },
+    });
+    await expect(queued).resolves.toMatchObject({
+      ok: true,
+      value: { items: [{ id: 'm1', title: 'Queued Survived' }] },
+    });
+    expect(created).toBe(2);
+    host.dispose();
+  });
+
+  it('runs multiple jobs concurrently when maxConcurrentJobs > 1 and isolates single-job cancellation', async () => {
+    let created = 0;
+    const runs = new Map<string, () => void>();
+    const host = createRecipeRuntimeHost({
+      createWorker: () => {
+        created += 1;
+        return scriptedWorker((message, post) => {
+          respondLoaded(message, post);
+          if (message.kind === 'run') {
+            runs.set(String(message.payload.params['query']), () =>
+              respondResult(message, post, {
+                ok: true,
+                value: { items: [{ id: String(message.payload.params['query']) }], hasMore: false },
+              }),
+            );
+          }
+        }).transport;
+      },
+      fetchFor: () =>
+        (async () => new Response(SEARCH_BODY, { status: 200 })) as RecipeProviderFetch,
+      gateFor: () => gate() as never,
+      maxConcurrentJobs: 3,
+      idleTimeoutMs: 0,
+      loadTimeoutMs: 500,
+      jobTimeoutMs: 2_000,
+      requestTimeoutMs: 1_000,
+    });
+    const target = await installation();
+    const runtime = host.runtimeFor(target);
+    const controller = new AbortController();
+
+    const first = runtime.run('search', { query: 'a' }, { signal: controller.signal });
+    const second = runtime.run('search', { query: 'b' });
+    await vi.waitFor(() => expect(runs.size).toBe(2));
+
+    controller.abort();
+    await expect(first).resolves.toMatchObject({
+      ok: false,
+      error: { code: RECIPE_ERROR_CODES.rpcCancelled },
+    });
+
+    runs.get('b')?.();
+    await expect(second).resolves.toMatchObject({
+      ok: true,
+      value: { items: [{ id: 'b' }] },
+    });
+    expect(created).toBe(1);
+    host.dispose();
+  });
 });

@@ -127,6 +127,7 @@ export function createProviderFetch(
       ...(body !== undefined ? { body } : {}),
       ...(operation.kind === 'valid' ? { operation: operation.value } : {}),
       ...(stepIndex !== undefined ? { stepIndex } : {}),
+      ...(signal != null ? { signal } : {}),
     });
 
     const aborted = new Promise<never>((_resolve, reject) => {

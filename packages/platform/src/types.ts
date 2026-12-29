@@ -105,8 +105,10 @@ export interface PlatformProviderRequest {
   readonly operation?: string;
   /** Reviewed request-step index for an explicit multi-step recipe operation. */
   readonly stepIndex?: number;
-  /** Bounded by main to 60 s; the caller's own abort only stops waiting. */
+  /** Bounded by main to 60 s; the caller's own abort stops waiting (and aborts web fetches). */
   readonly timeoutMs?: number;
+  /** Optional caller abort signal (honored by the web transport; omitted across desktop IPC). */
+  readonly signal?: AbortSignal;
 }
 
 /** Ask main to fetch an image under the provider's allowlist and store it itself. */

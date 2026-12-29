@@ -234,7 +234,7 @@ describe('fetchProviderSearchIdentities', () => {
     });
   });
 
-  it('an aborted search failure records the signal and rethrows the original error', async () => {
+  it('an aborted search skips failure recording and rethrows the original error', async () => {
     const controller = new AbortController();
     controller.abort();
     const failure = new Error('aborted boom');
@@ -246,12 +246,7 @@ describe('fetchProviderSearchIdentities', () => {
     await expect(
       fetchProviderSearchIdentities(db, 'fake', 'naruto', controller.signal),
     ).rejects.toThrow('aborted boom');
-    expect(mocks.recordProviderFailure).toHaveBeenCalledWith(db, {
-      providerId: 'fake',
-      operation: 'search',
-      error: failure,
-      signal: controller.signal,
-    });
+    expect(mocks.recordProviderFailure).not.toHaveBeenCalled();
   });
 });
 

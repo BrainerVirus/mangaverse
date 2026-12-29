@@ -64,9 +64,10 @@ import {
   DISCOVER_PREVIEW_STALE_MS,
   discoverHomeSourceQueryOptions,
   discoverPreviewQueryOptions,
+  isPrimaryDiscoverSection,
   warmDiscover,
 } from '../discover-query-options.js';
-import { retryTransient } from '../transient-retry.js';
+import { retryTransient, transientRecoveryOnResume } from '../transient-retry.js';
 import {
   localMangaDetailQueryOptions,
   mangaDetailRefreshQueryOptions,
@@ -278,6 +279,47 @@ describe('the Discover loader warm-up', () => {
     // Only a transient failure is retried, and a mount never reruns a settled one.
     expect(options.retry).toBe(retryTransient);
     expect(options.retryOnMount).toBe(false);
+    expect(options.refetchOnReconnect).toBe(transientRecoveryOnResume);
+    expect(options.refetchOnWindowFocus).toBe(transientRecoveryOnResume);
+  });
+
+  it('Given a multi-section shop, Then warmDiscover warms above-the-fold sections before secondary ones', async () => {
+    const order: string[] = [];
+    const primaryGate = deferred<unknown>();
+    mocks.fetchDiscoverProviders.mockResolvedValue([
+      {
+        providerId: 'zonatmo',
+        providerName: 'ZonaTMO',
+        sections: [
+          { id: 'latest' },
+          { id: 'popular' },
+          { id: 'trending' },
+          { id: 'recent' },
+          { id: 'top-rated' },
+          { id: 'finished' },
+        ],
+      },
+    ]);
+    mocks.fetchProviderSectionPreview.mockImplementation(async (_db, _providerId, sectionId) => {
+      order.push(sectionId);
+      if (sectionId === 'latest') return primaryGate.promise;
+      return { results: [] };
+    });
+
+    const warm = warmDiscover(client, db, { provider: 'zonatmo' });
+    await flush();
+    // Only the primary above-the-fold sections start before the primary wave settles.
+    expect(order).toEqual(['latest', 'popular', 'trending']);
+    expect(
+      isPrimaryDiscoverSection('trending', ['latest', 'popular', 'trending', 'finished']),
+    ).toBe(true);
+    expect(
+      isPrimaryDiscoverSection('finished', ['latest', 'popular', 'trending', 'finished']),
+    ).toBe(false);
+
+    primaryGate.resolve({ results: [] });
+    await warm;
+    expect(order).toEqual(['latest', 'popular', 'trending', 'recent', 'top-rated', 'finished']);
   });
 });
 

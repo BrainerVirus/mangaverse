@@ -1,9 +1,10 @@
-import type { AppResult } from '@app/shared';
+import { err, type AppResult } from '@app/shared';
+import { platformCancelled } from './errors.js';
 
 /** The gateway's reviewed baseline for in-flight requests to one upstream host. */
 const MAX_CONCURRENT_PER_HOST = 4;
 /** A refusal that clears within this is waited out here; longer ones reach the caller. */
-const MAX_HOLD_MS = 3_000;
+const MAX_HOLD_MS = 5_000;
 const MAX_HOLDS_PER_REQUEST = 2;
 
 interface HostLane {
@@ -15,13 +16,25 @@ interface HostLane {
 
 export interface GatewayPacer {
   /** Runs one gateway API request in its upstream host's lane. */
-  run<T>(targetUrl: string, send: () => Promise<AppResult<T>>): Promise<AppResult<T>>;
+  run<T>(
+    targetUrl: string,
+    send: () => Promise<AppResult<T>>,
+    signal?: AbortSignal,
+  ): Promise<AppResult<T>>;
 }
 
 function shortRefusalMs<T>(result: AppResult<T>): number | undefined {
   if (result.ok || result.error.details?.gatewayError !== 'rate_limited') return undefined;
   const wait = result.error.details.retryAfterMs;
   return typeof wait === 'number' && wait > 0 && wait <= MAX_HOLD_MS ? wait : undefined;
+}
+
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
+function cancelledResult<T>(): AppResult<T> {
+  return err(platformCancelled('The provider request was cancelled.'));
 }
 
 /**
@@ -49,8 +62,32 @@ export function createGatewayPacer(): GatewayPacer {
     }
   };
 
+  const acquireSlot = (lane: HostLane, signal: AbortSignal | undefined): Promise<boolean> => {
+    if (signal?.aborted === true) return Promise.resolve(false);
+    return new Promise<boolean>((resolve) => {
+      let settled = false;
+      const start = () => {
+        if (settled) return;
+        settled = true;
+        signal?.removeEventListener('abort', onAbort);
+        resolve(true);
+      };
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        const index = lane.waiting.indexOf(start);
+        if (index >= 0) lane.waiting.splice(index, 1);
+        resolve(false);
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
+      lane.waiting.push(start);
+      pump(lane);
+    });
+  };
+
   return {
-    async run(targetUrl, send) {
+    async run(targetUrl, send, signal) {
+      if (isAborted(signal)) return cancelledResult();
       const host = URL.parse(targetUrl)?.host ?? '';
       const lane = lanes.get(host) ?? {
         active: 0,
@@ -60,10 +97,8 @@ export function createGatewayPacer(): GatewayPacer {
       };
       lanes.set(host, lane);
       for (let holds = 0; ; holds += 1) {
-        await new Promise<void>((resolve) => {
-          lane.waiting.push(resolve);
-          pump(lane);
-        });
+        const acquired = await acquireSlot(lane, signal);
+        if (!acquired) return cancelledResult();
         const attempt = async () => {
           const result = await send();
           const wait = shortRefusalMs(result);
@@ -75,7 +110,9 @@ export function createGatewayPacer(): GatewayPacer {
           lane.active -= 1;
           pump(lane);
         });
-        if (wait === undefined || holds >= MAX_HOLDS_PER_REQUEST) return result;
+        if (isAborted(signal) || wait === undefined || holds >= MAX_HOLDS_PER_REQUEST) {
+          return result;
+        }
       }
     },
   };

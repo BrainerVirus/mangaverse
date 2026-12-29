@@ -1,6 +1,6 @@
 import { getAppSetting, upsertAppSetting, type AppDrizzleDb } from '@app/db';
 import type { QueryClient } from '@tanstack/react-query';
-import { rateLimitFailureOf, toMangaId, type MangaId } from '@app/shared';
+import { isCancellationError, rateLimitFailureOf, toMangaId, type MangaId } from '@app/shared';
 import { z } from 'zod';
 
 import { libraryQueryKeys } from '@/features/library/query-keys.js';
@@ -205,6 +205,7 @@ export interface MangaRefreshQueueDeps {
   readonly refresh?: MangaRefreshFn;
   readonly now?: () => number;
   readonly log?: (error: unknown) => void;
+  readonly onCancel?: () => void;
 }
 
 async function refreshMangaDetailFromProvider(
@@ -366,8 +367,11 @@ async function runDrain(
       (error: unknown): RefreshOutcome => ({ ok: false, error }),
     );
 
-    // An aborted run owns no state change: the job stays exactly as it was.
-    if (isAborted(options.signal)) return;
+    // An aborted or cancelled run owns no state change: the job stays exactly as it was.
+    if (isAborted(options.signal) || (!outcome.ok && isCancellationError(outcome.error))) {
+      deps.onCancel?.();
+      return;
+    }
 
     if (outcome.ok) {
       await retireRefreshedJob(db, queryClient, job.mangaId, outcome.refreshed);

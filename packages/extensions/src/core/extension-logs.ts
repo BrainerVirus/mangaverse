@@ -8,7 +8,12 @@ import {
   type ExtensionLogEntry,
   type ExtensionLogLevel,
 } from '@app/db';
-import { errorMessage, sanitizeLogDetails, sanitizeLogMessage } from '@app/shared';
+import {
+  errorMessage,
+  isCancellationError,
+  sanitizeLogDetails,
+  sanitizeLogMessage,
+} from '@app/shared';
 
 // Kept as a re-export so the provider log and the Diagnostics event log share
 // exactly one redactor, and the provider-log assertions keep guarding it.
@@ -111,8 +116,8 @@ export async function recordProviderFailure(
     readonly now?: number;
   },
 ): Promise<void> {
-  // Aborts are user intent, not a provider failure.
-  if (input.signal?.aborted === true) return;
+  // Aborts and cancellations are caller intent, not a provider failure.
+  if (input.signal?.aborted === true || isCancellationError(input.error)) return;
 
   const code = errorCode(input.error);
   if (input.operation === 'pages') {
