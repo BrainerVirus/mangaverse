@@ -72,7 +72,7 @@ test('Given completed onboarding, When Settings opens, Then there is no onboardi
   await expect(page.getByRole('button', { name: /Onboarding/ })).toHaveCount(0);
 });
 
-test('Given durable onboarding and a saved session, When the root opens, Then the landing hands over to the library once with no second document', async ({
+test('Given durable onboarding and a saved session, When the root opens, Then Discover opens once with no second document', async ({
   page,
   durableOnboarding,
 }, testInfo) => {
@@ -88,10 +88,7 @@ test('Given durable onboarding and a saved session, When the root opens, Then th
   });
   expect(response?.request().redirectedFrom()).toBeNull();
   await expect(page.locator('[data-app-shell]')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
   await expect(page.getByRole('link', { name: 'Start reading locally' })).toHaveCount(0);
-  await expect(page).toHaveURL(/\/library$/);
+  await expect(page).toHaveURL(/\/discover$/);
   expect(documents).toEqual(['/']);
 });

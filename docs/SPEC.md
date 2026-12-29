@@ -102,6 +102,7 @@ must meet the web policy. See the [feature audit and production test coverage](b
 
 ### Landing & Sign-In
 
+- A signed-in reader who opens `/` or the installed web app starts at Discover and never sees the landing page, not even while the app starts. A preserved deep link still wins.
 - A web visitor lands on a top-aligned hero with one action card; the hero never moves when the sign-in step, error, keyboard or viewport changes.
 - An invite is a link, `/invite#<token>`, that works once, for 7 days, until the account's first sign-in. Its page names the invited address and expiry; only its button uses the link, because mail scanners open links. An empty device goes straight in; one with a library sees the upload preview first. A visitor who is already signed in goes to the app and the link stays unused.
 - An invite link that was used, replaced or has expired, or whose account is disabled, always gets the same answer and one way out: sign in by email. A server that cannot answer is a retry, never a dead link.

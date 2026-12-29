@@ -152,17 +152,16 @@ async function expectReturningStartup(page: Page, info: TestInfo, dark: boolean,
   });
   const response = await page.goto('/');
   expect(response?.request().redirectedFrom()).toBeNull();
-  // `/` is the landing until the local session is confirmed; a signed-in visitor is
-  // then handed to their library. Signed-out visitors would stay on the landing.
-  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(page.locator('[data-app-shell]')).toBeVisible();
-  await expect(page).toHaveURL(/\/library$/);
+  // The routing hint keeps the landing off the screen while the local session is confirmed;
+  // the reader is then handed to Discover. A first visit has no hint and stays on the landing.
+  await expect(page.locator('[data-app-shell]')).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/discover$/);
   await expect.poll(async () => (await routingCookie())?.expires ?? 0).toBeGreaterThan(expiry);
   const frames = await startupFrames(page, info, 'returning');
-  expect(paths.every((path) => path === '/' || path === '/library')).toBe(true);
-  expect(frames.filter((frame) => frame.surface === 'onboarding')).toEqual([]);
+  expect(paths.every((path) => path === '/' || path === '/discover')).toBe(true);
+  expect(
+    frames.filter((frame) => frame.surface === 'onboarding' || frame.surface === 'landing'),
+  ).toEqual([]);
   expect(frames.some((frame) => frame.surface === 'app')).toBe(true);
   expectTheme(frames, dark, canvas);
 }
@@ -329,16 +328,14 @@ test('Given completed local setup with a missing routing cookie, when the root o
   await sampleStartup(page);
   const response = await page.goto('/');
   expect(response?.request().redirectedFrom()).toBeNull();
-  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect(page.locator('[data-app-shell]')).toBeVisible({ timeout: 30_000 });
   const frames = await startupFrames(page, testInfo, 'missing-cookie');
   expect(surfaceChanges(frames.filter((frame) => frame.surface !== 'empty'))).toEqual([
     'landing',
     'app',
   ]);
-  expect(frames.every((frame) => frame.path === '/' || frame.path === '/library')).toBe(true);
-  await expect(page).toHaveURL(/\/library$/);
+  expect(frames.every((frame) => frame.path === '/' || frame.path === '/discover')).toBe(true);
+  await expect(page).toHaveURL(/\/discover$/);
 });
 
 for (const path of [

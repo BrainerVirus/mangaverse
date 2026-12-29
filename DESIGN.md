@@ -1170,10 +1170,13 @@ eyes and the book never move. Only the head and the colours change.
 - **Brand version:** Sumi on Hanko Pop's stamp red. The favicon, installed and desktop icons,
   README and docs always use it. `pnpm brand:build` regenerates them, and
   `scripts/brand/brand.test.mjs` fails when an SVG is stale.
-- **In the app:** `BrandLogo` (24, 32 or 36px) wears the active theme's pet (or the pinned one) and
+- **In the app:** `BrandLogo` (24, 32 or 36px, and 96px at launch) wears the active theme's pet (or the pinned one) and
   paints `--brand-tile`, `--brand-ink`, `--brand-paper` and `--brand-radius`, which the theme layer
   sets per theme and `theme-boot.js` restores before first paint. Classic and custom themes wear the
   brand version. The logo is decorative; the name beside it keeps the theme's display face.
+- **Launch (web):** until the app knows who is reading, a phone shows the 96px `BrandLogo` centred on
+  the theme's canvas and nothing else; from the tablet class up it shows the plain canvas. A returning
+  reader never sees the landing page while the app starts. It has no animation, text or spinner.
 - **Browser tab:** the icon keeps Sumi and takes the applied theme's light colours, one per theme.
   It changes only when a theme is applied, with no timer or animation. `theme-boot.js` restores it
   while the page loads. Safari may show a change only after a reload.
