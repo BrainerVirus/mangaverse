@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  applyThemeMetadataToRoot,
   applyThemeToRoot,
   DEFAULT_THEME_ID,
   getDefaultThemeSettings,
@@ -258,21 +259,27 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     // Skip the style writes when nothing changed; `system` still re-registers
     // its listener below.
     const previous = appliedRef.current;
-    const alreadyApplied =
+    const paletteUnchanged =
       previous !== null &&
       previous.theme === theme &&
       previous.definition === appliedTheme.definition &&
       previous.settings.themeId === appliedTheme.settings.themeId &&
       previous.settings.dark === appliedTheme.settings.dark &&
-      previous.settings.appearance === appliedTheme.settings.appearance &&
+      previous.settings.appearance === appliedTheme.settings.appearance;
+    const alreadyApplied =
+      paletteUnchanged &&
       previous.settings.pet === appliedTheme.settings.pet &&
       previous.settings.statusStyle === appliedTheme.settings.statusStyle &&
       previous.settings.statusAnimation === appliedTheme.settings.statusAnimation;
     if (!alreadyApplied && !awaitingDefinition) {
-      applyThemeToRoot(document.documentElement, appliedTheme.settings, appliedTheme.definition);
+      if (paletteUnchanged) {
+        applyThemeMetadataToRoot(document.documentElement, appliedTheme.settings);
+      } else {
+        applyThemeToRoot(document.documentElement, appliedTheme.settings, appliedTheme.definition);
+        // Lazy-load only the active theme's display face CSS (local fontsource assets).
+        void loadDisplayFont(resolveThemeDisplayFont(appliedTheme.settings.themeId).id);
+      }
       appliedRef.current = { ...appliedTheme, theme };
-      // Lazy-load only the active theme's display face CSS (local fontsource assets).
-      void loadDisplayFont(resolveThemeDisplayFont(appliedTheme.settings.themeId).id);
     }
     persistThemeLocally(settings);
   }, [appliedTheme, awaitingDefinition, settings, theme]);

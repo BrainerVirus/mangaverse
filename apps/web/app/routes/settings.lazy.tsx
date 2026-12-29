@@ -1,7 +1,7 @@
 import { createLazyFileRoute, Outlet, useChildMatches, useNavigate } from '@tanstack/react-router';
 import { PageHeaderBackProvider } from '@app/design-system';
 import { useQuery } from '@tanstack/react-query';
-import { useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
@@ -59,7 +59,17 @@ function LocalizedSettingsRoute() {
   const dbStatus = useLocalDbStatus();
   const dbReady = dbStatus === 'ready' && db !== null;
   const { capabilities } = usePlatform();
-  const adapter = createAppPlatformAdapter();
+  const adapter = useMemo(() => createAppPlatformAdapter(), []);
+  const handleNavigate = useCallback((to: string) => void navigate({ to }), [navigate]);
+  const allSettingsLabel = t({ id: 'settings.all', message: `All settings` });
+  const backProviderValue = useMemo(
+    () => ({
+      label: allSettingsLabel,
+      onClick: () => void navigate({ to: '/settings' }),
+      className: '@settings-split/settings:hidden',
+    }),
+    [allSettingsLabel, navigate],
+  );
   const readerQuery = useQuery({
     ...readerSettingsQueryOptions(db!),
     enabled: dbReady,
@@ -122,26 +132,16 @@ function LocalizedSettingsRoute() {
         sections={sections}
         currentPath={childPathname}
         detail={
-          <PageHeaderBackProvider
-            value={{
-              label: t({ id: 'settings.all', message: `All settings` }),
-              onClick: () => void navigate({ to: '/settings' }),
-              className: '@settings-split/settings:hidden',
-            }}
-          >
+          <PageHeaderBackProvider value={backProviderValue}>
             <Outlet />
           </PageHeaderBackProvider>
         }
-        onNavigate={(to) => void navigate({ to })}
+        onNavigate={handleNavigate}
       />
     );
   }
 
   return (
-    <SettingsIndexPage
-      sections={sections}
-      currentPath="/settings"
-      onNavigate={(to) => void navigate({ to })}
-    />
+    <SettingsIndexPage sections={sections} currentPath="/settings" onNavigate={handleNavigate} />
   );
 }

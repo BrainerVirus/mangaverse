@@ -653,7 +653,19 @@ describe('v2 multi-step engine execution', () => {
       },
       { surface: 'web', stepIndex: 1 },
     );
-    expect(errorCode(web)).toBe(RECIPE_ERROR_CODES.grantDenied);
+    expect(web.ok).toBe(true);
+    const webTampered = validateRecipeRequestIntent(
+      parsedRecipe,
+      'search',
+      {
+        url: 'https://api.example.com/search',
+        method: 'POST',
+        body: '{"token":"tok-9","limit":20,"extra":1}',
+        timeoutMs: 1_000,
+      },
+      { surface: 'web', stepIndex: 1 },
+    );
+    expect(errorCode(webTampered)).toBe(RECIPE_ERROR_CODES.grantDenied);
   });
 });
 

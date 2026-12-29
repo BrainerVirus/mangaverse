@@ -1,4 +1,5 @@
 export {
+  applyThemeMetadataToRoot,
   applyThemeToRoot,
   buildThemeCssVariables,
   clearAppliedTheme,

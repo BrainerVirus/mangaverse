@@ -7,6 +7,7 @@ import {
   useQueries,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type QueryKey,
 } from '@tanstack/react-query';
 import { msg } from '@lingui/core/macro';
@@ -606,6 +607,25 @@ function useDiscoverSources(
 }
 
 /**
+ * Secondary Discover rails wait behind primary rails on cold load, but once a secondary query
+ * has cached data, an in-flight retry, or a settled error it stays enabled so resetting all
+ * sections on Retry cannot toggle `enabled` off and back on to trigger a duplicate fetch.
+ */
+function isSecondaryPreviewEnabled(
+  queryClient: QueryClient,
+  queryKey: QueryKey,
+  baseEnabled: boolean,
+  primarySettled: boolean,
+): boolean {
+  if (!baseEnabled) return false;
+  if (primarySettled) return true;
+  const state = queryClient.getQueryState(queryKey);
+  return (
+    state?.data !== undefined || state?.fetchStatus === 'fetching' || state?.status === 'error'
+  );
+}
+
+/**
  * Loads above-the-fold sections first so cold single-host shops don't burst 6-7
  * simultaneous scrapes alongside covers. Secondary sections with cached data paint
  * immediately, and the rest unlock as soon as the primary wave settles.
@@ -655,9 +675,12 @@ function useStagedDiscoverPreviews(
       const option = allOptions[index]!;
       return {
         ...option,
-        enabled:
-          baseEnabled &&
-          (primarySettled || queryClient.getQueryData(option.queryKey) !== undefined),
+        enabled: isSecondaryPreviewEnabled(
+          queryClient,
+          option.queryKey,
+          baseEnabled,
+          primarySettled,
+        ),
       };
     }),
   });
@@ -671,8 +694,7 @@ function useStagedDiscoverPreviews(
     enabled:
       baseEnabled &&
       (primaryPosByIndex.has(index) ||
-        primarySettled ||
-        queryClient.getQueryData(option.queryKey) !== undefined),
+        isSecondaryPreviewEnabled(queryClient, option.queryKey, baseEnabled, primarySettled)),
   }));
   return { previews, sectionQueries };
 }

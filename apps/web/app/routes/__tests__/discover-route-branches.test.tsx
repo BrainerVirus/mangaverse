@@ -1298,4 +1298,107 @@ describe('/discover route callbacks and branches', () => {
       true,
     );
   });
+
+  it('keeps staged secondary previews from double-fetching when Retry resets all failed sections', async () => {
+    const sections = [
+      { id: 'latest', title: 'Latest', capability: 'discovery.latest', browse: 'browseLatest' },
+      {
+        id: 'trending',
+        title: 'Trending',
+        capability: 'discovery.browse',
+        browse: 'browseTrending',
+      },
+      { id: 'popular', title: 'Popular', capability: 'discovery.popular', browse: 'browsePopular' },
+      { id: 'recent', title: 'Recent', capability: 'discovery.browse', browse: 'browseRecent' },
+      {
+        id: 'top-rated',
+        title: 'Top Rated',
+        capability: 'discovery.browse',
+        browse: 'browseTopRated',
+      },
+      {
+        id: 'finished',
+        title: 'Finished',
+        capability: 'discovery.browse',
+        browse: 'browseFinished',
+      },
+    ];
+    mocks.providersFn.mockResolvedValue([
+      {
+        providerId: 'recipe-shop',
+        providerName: 'Recipe Shop',
+        selectionScopeKey: 'recipe-shop',
+        sections: sections as never,
+      },
+    ]);
+
+    const callsBySection = new Map<string, number>();
+    const pendingPrimaries: (() => void)[] = [];
+    const primaryIds = new Set(['latest', 'trending', 'popular']);
+
+    mocks.previewFns = Object.fromEntries(
+      sections.map((section) => [
+        section.id,
+        () => {
+          callsBySection.set(section.id, (callsBySection.get(section.id) ?? 0) + 1);
+          if (primaryIds.has(section.id)) {
+            return new Promise<never>((_resolve, reject) => {
+              pendingPrimaries.push(() => reject(new Error('HTTP 403')));
+            });
+          }
+          return Promise.reject(new Error('HTTP 403'));
+        },
+      ]),
+    );
+
+    renderRoute();
+    // Cold load: primary rails fire first while secondary rails stay staged.
+    await waitFor(() => {
+      expect(pendingPrimaries).toHaveLength(3);
+    });
+    expect(callsBySection.get('recent') ?? 0).toBe(0);
+    expect(callsBySection.get('top-rated') ?? 0).toBe(0);
+    expect(callsBySection.get('finished') ?? 0).toBe(0);
+
+    // Let primary rails fail -> secondary rails unlock and fail once.
+    while (pendingPrimaries.length > 0) pendingPrimaries.shift()!();
+    await waitFor(() => {
+      const data = mocks.captured?.data as
+        | { providers: { sections: { id: string; status: string }[] }[] }
+        | undefined;
+      expect(data?.providers[0]?.sections.every((s) => s.status === 'error')).toBe(true);
+    });
+    expect(sections.map((s) => callsBySection.get(s.id))).toEqual([1, 1, 1, 1, 1, 1]);
+
+    // Retry all sections synchronously: secondary fails immediately while primary is still in flight.
+    const onRetrySection = mocks.captured?.onRetrySection as (id: string) => void;
+    for (const round of [2, 3]) {
+      act(() => {
+        for (const section of sections) onRetrySection(section.id);
+      });
+      await waitFor(() => {
+        expect(pendingPrimaries).toHaveLength(3);
+      });
+      // Give secondary rejections a turn to settle before primary finishes.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      act(() => {
+        while (pendingPrimaries.length > 0) pendingPrimaries.shift()!();
+      });
+      await waitFor(() => {
+        const data = mocks.captured?.data as
+          | { providers: { sections: { id: string; status: string }[] }[] }
+          | undefined;
+        expect(data?.providers[0]?.sections.every((s) => s.status === 'error')).toBe(true);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(sections.map((s) => callsBySection.get(s.id))).toEqual([
+        round,
+        round,
+        round,
+        round,
+        round,
+        round,
+      ]);
+    }
+  });
 });

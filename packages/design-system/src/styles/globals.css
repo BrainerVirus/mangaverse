@@ -1561,6 +1561,14 @@
   box-shadow: inset 0 0 0 1px var(--glass-edge);
 }
 
+/* Horizontal sliders span the mobile column width (Settings → Reader); UI SDK writes inline
+   `touch-action: none` on the control, which traps Y-axis scrolling on iOS Safari. Allowing
+   `pan-y` lets vertical scrolls pass through to `<main>` while horizontal drags still move the
+   thumb. */
+[data-slot="slider-control"][data-orientation="horizontal"] {
+  touch-action: pan-y !important;
+}
+
 /* The command palette sits 12vh below the top edge. A position, not padding:
    the top-layer dialog box must end where the panel does, so a press above
    the panel lands on the scrim and closes it. */

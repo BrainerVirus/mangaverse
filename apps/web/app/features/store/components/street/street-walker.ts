@@ -133,7 +133,12 @@ export function createStreetWalker({
   const placeAt = (next: number) => {
     index = next;
     target = next;
-    road.scrollLeft = scrollToShop(layout, next);
+    const destination = scrollToShop(layout, next);
+    // Avoid redundant scrollLeft writes when already at destination: on iOS Safari,
+    // programmatic scroll assignment during a ResizeObserver tick cancels active touch momentum.
+    if (Math.abs(road.scrollLeft - destination) >= 1) {
+      road.scrollLeft = destination;
+    }
     report();
     // Rounded or snapped by the browser: this is where it is.
     target = null;

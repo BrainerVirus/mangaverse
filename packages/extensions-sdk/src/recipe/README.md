@@ -426,9 +426,10 @@ typed as `extensions.recipe.invalid` before I/O.
   template (path traversal, encoded separators, extra query keys, changed host
   or method) is `extensions.recipe.grant.denied` with zero fetch for that step.
   Desktop may use declared `HEAD`/`POST`/context/state per step; web and the
-  gateway remain GET-only per step (the gateway compiles each step as its own
-  reviewed GET alternative; the desktop transport policy mirrors `steps` and
-  requires a `stepIndex` that selects one declared step).
+  gateway allow reviewed `GET` and reviewed form/JSON `POST` per step (HEAD,
+  GraphQL, context headers and isolated state remain desktop-only; the desktop
+  transport policy mirrors `steps` and requires a `stepIndex` that selects one
+  declared step).
 - **Typed parameter refs.** A step param may declare `from` with exactly one
   bounded reference `${stepN.body.<field-path>}`: `N` is a canonical
   non-negative step index that must name an **earlier** step (no self, forward
@@ -505,8 +506,9 @@ ordering beyond mapping remain contract follow-ups.
   control in `offset` pagination, which the engine derives.
 - The built URL must be `https`, carry no credentials or port, and resolve to a
   declared domain. A template whose resolved host is elsewhere is refused.
-- Headers are limited to `accept`, `accept-language` and `user-agent`. Cookies,
-  authorization, host and forwarding headers are refused.
+- Headers are limited to `accept`, `accept-language`, `user-agent`, and
+  `x-requested-with` (fixed to `XMLHttpRequest`). Cookies, authorization, host
+  and forwarding headers are refused.
 - `baseUrl` must be `https` and on a declared domain. It is the base for
   `absolute-url` and for relative mapped links.
 
