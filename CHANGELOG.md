@@ -70,6 +70,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Preserved release IDs during library update checks, forwarded POST requests in Developer Page recipe tests, refined Discover sticky header pointer/focus behavior, and hardened client-side search against standalone combining marks.
 - lock shell viewport height and overscroll containment on mobile web and iOS PWA so the bottom navigation bar stays pinned to the bottom edge (#947).
 - iOS Safari no longer auto-zooms when focusing search or text inputs on mobile (#946).
 - touch scrolling on mobile web grids, rails, and chapter lists no longer accidentally opens manga or chapters (#945).
