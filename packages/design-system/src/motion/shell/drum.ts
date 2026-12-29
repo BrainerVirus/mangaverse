@@ -12,7 +12,7 @@ import { buildDrumSolid, type DrumSolid } from './drum-solid.js';
  */
 
 /** Travel before a touch is read as a turn or left to scrolling. */
-export const DRUM_SLOP_PX = 10;
+const DRUM_SLOP_PX = 10;
 /** Past an end the drum only gives this share of the finger's travel. */
 const END_GIVE = 0.22;
 /** A release faster than this, in px/ms, turns one face however short the drag was. */

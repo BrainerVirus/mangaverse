@@ -13,7 +13,7 @@
  */
 
 /** Angle between two wheels around the vertical axis. */
-export const DRUM_FACE_ANGLE_DEG = 90;
+const DRUM_FACE_ANGLE_DEG = 90;
 const PERSPECTIVE_PX = 1000;
 /** Clear space kept between the discs of two neighbouring wheels. */
 const WHEEL_GAP_PX = 8;
