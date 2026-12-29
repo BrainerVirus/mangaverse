@@ -110,7 +110,30 @@ async function addEntry(policy, document) {
 
 // --- draft ---------------------------------------------------------------------------------------
 
-function draftParam(name, spec) {
+function bodyParamNames(body) {
+  if (!body || typeof body !== "object" || !body.fields || typeof body.fields !== "object") {
+    return new Set();
+  }
+  const names = new Set();
+  for (const value of Object.values(body.fields)) {
+    if (value && typeof value === "object" && typeof value.param === "string") {
+      names.add(value.param);
+    }
+  }
+  return names;
+}
+
+function draftParam(name, spec, isBodyParam) {
+  if (isBodyParam) {
+    return {
+      type: spec.type,
+      ...(spec.min !== undefined ? { min: spec.min } : {}),
+      ...(spec.max !== undefined ? { max: spec.max } : {}),
+      ...(spec.minLength !== undefined ? { minLength: spec.minLength } : {}),
+      ...(spec.maxLength !== undefined ? { maxLength: spec.maxLength } : {}),
+      ...(spec.enum !== undefined ? { enum: spec.enum } : {}),
+    };
+  }
   if (name === "genre" && spec.type === "string") {
     return {
       type: spec.type,
@@ -121,14 +144,22 @@ function draftParam(name, spec) {
   return { type: spec.type };
 }
 
-function draftRequest({ method = "GET", url, headers, params = {} }) {
-  const used = Object.entries(params).filter(([name]) => url.includes(`{${name}}`));
+function draftRequest({ method = "GET", url, headers, body, params = {} }) {
+  const inBody = bodyParamNames(body);
+  const used = Object.entries(params).filter(
+    ([name]) => url.includes(`{${name}}`) || inBody.has(name),
+  );
   return {
     method,
     url,
     ...(headers ? { headers } : {}),
+    ...(body ? { body } : {}),
     ...(used.length > 0
-      ? { params: Object.fromEntries(used.map(([name, spec]) => [name, draftParam(name, spec)])) }
+      ? {
+          params: Object.fromEntries(
+            used.map(([name, spec]) => [name, draftParam(name, spec, inBody.has(name))]),
+          ),
+        }
       : {}),
   };
 }
@@ -280,9 +311,13 @@ function describe({ document, ...entry }) {
   const redirects = (document.redirects ?? []).flatMap(({ from, to, pathTemplates }) =>
     pathTemplates.map((template) => `${from} -> ${to}${template}`),
   );
+  const postOps = Object.entries(document.operations)
+    .filter(([, op]) => (op.steps ?? [op.request]).some((step) => step?.method === "POST"))
+    .map(([name]) => name);
   const rows = {
     hosts: hostsOf(document).join(", "),
     operations: Object.keys(document.operations).join(", "),
+    ...(postOps.length > 0 ? { "POST operations": postOps.join(", ") } : {}),
     "image paths": paths.join(", ") || "none",
     redirects: redirects.join(", ") || "none",
     Referer: document.imageReferer === "origin" ? document.source : "not sent",

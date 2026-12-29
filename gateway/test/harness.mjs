@@ -64,7 +64,12 @@ export function createFakeFetch(options) {
   const calls = [];
   const fetchImpl = async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    calls.push({ url, method: init?.method ?? "GET", headers: new Headers(init?.headers) });
+    calls.push({
+      url,
+      method: init?.method ?? "GET",
+      headers: new Headers(init?.headers),
+      body: typeof init?.body === "string" ? init.body : undefined,
+    });
     if (url === `${SUPABASE}/auth/v1/.well-known/jwks.json`) {
       return new Response(JSON.stringify({ keys: options.jwks }), {
         status: 200,

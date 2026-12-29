@@ -169,9 +169,10 @@ export interface RecipeRuntimeHostOptions {
   readonly now?: () => number;
   readonly createJobId?: () => string;
   /**
-   * Transport surface policy (S14b). Web and gateway paths stay GET-only and
-   * refuse declared POST/HEAD/context/state operations; only the desktop host
-   * passes `'desktop'`. Defaults to the restrictive `'web'` surface.
+   * Transport surface policy. Web and gateway paths permit reviewed GET and
+   * reviewed form/JSON POST while refusing HEAD, GraphQL, context headers and
+   * isolated state; only the desktop host passes `'desktop'`. Defaults to the
+   * restrictive `'web'` surface.
    */
   readonly surface?: RecipeTransportSurface;
 }
