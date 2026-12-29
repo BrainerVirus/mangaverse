@@ -102,6 +102,14 @@ interface Tread {
   readonly height: number;
 }
 
+/**
+ * How strongly a side's thin rings show, `away` faces from the front. Seen almost edge-on they are
+ * thinner than a pixel and break into dashes, so they come in once the side opens up.
+ */
+export function drumRingsOpacity(away: number): number {
+  return Math.min(1, Math.max(0, (Math.abs(away) - 0.1) * 8));
+}
+
 /** The closed, plain body of a wheel: the tread strips and the two discs. */
 function wheelBody(wheel: HTMLElement, width: number, height: number, radius: number): Tread {
   const count = Math.max(MIN_STRIPS, Math.round((2 * Math.PI * radius) / STRIP_PX));
@@ -133,10 +141,10 @@ function wheelBody(wheel: HTMLElement, width: number, height: number, radius: nu
       transform: `rotateY(${turn}deg) translateZ(${width / 2}px)`,
     });
     cap.dataset['drumCap'] = '';
-    cap.append(
-      element('absolute inset-0 rounded-full border-2 border-stage-foreground/25 bg-stage-tile'),
-      element('absolute inset-3 rounded-full border border-stage-foreground/10 bg-stage-tile'),
-    );
+    const rings = element('absolute inset-0 rounded-full border-2 border-stage-foreground/25');
+    rings.dataset['drumRings'] = '';
+    rings.append(element('absolute inset-3 rounded-full border border-stage-foreground/10'));
+    cap.append(element('absolute inset-0 rounded-full bg-stage-tile'), rings);
     wheel.append(cap);
   }
   return { strips, height: strip };
@@ -230,7 +238,7 @@ export function buildDrumSolid(
     const body = wheelBody(wheel, box.width, box.height, radius);
     wheelSurface(body, tread(face), face, radius);
     spinner.append(wheel);
-    return { wheel, index };
+    return { wheel, index, rings: [...wheel.querySelectorAll<HTMLElement>('[data-drum-rings]')] };
   });
   scene.append(spinner);
   container.append(scene);
@@ -239,7 +247,8 @@ export function buildDrumSolid(
   return {
     turnTo(position) {
       spinner.style.transform = drumSpinnerTransform(position, geometry, rtl);
-      for (const { wheel, index } of wheels) {
+      for (const { wheel, index, rings } of wheels) {
+        for (const ring of rings) ring.style.opacity = String(drumRingsOpacity(index - position));
         wheel.style.visibility = Math.abs(index - position) < OUT_OF_SIGHT ? '' : 'hidden';
       }
     },

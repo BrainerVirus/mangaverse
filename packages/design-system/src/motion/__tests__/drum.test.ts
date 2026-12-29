@@ -10,7 +10,12 @@ import {
   drumReleaseTarget,
   drumSettleMs,
 } from '../shell/drum.js';
-import { drumGeometry, drumSpinnerTransform, drumWheelTransform } from '../shell/drum-solid.js';
+import {
+  drumGeometry,
+  drumRingsOpacity,
+  drumSpinnerTransform,
+  drumWheelTransform,
+} from '../shell/drum-solid.js';
 
 const WIDTH = 300;
 
@@ -93,6 +98,11 @@ afterEach(() => {
 });
 
 describe('the solid', () => {
+  it('shows the rings of a side only once it opens up, so they never break into dashes', () => {
+    expect([0, 0.1, -0.1].map(drumRingsOpacity)).toEqual([0, 0, 0]);
+    expect([0.25, 0.5, -1].map(drumRingsOpacity)).toEqual([1, 1, 1]);
+  });
+
   const geometry = drumGeometry(350, 264);
 
   it('keeps neighbouring wheels far enough apart that their discs never cross', () => {
