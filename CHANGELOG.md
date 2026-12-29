@@ -29,7 +29,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- Hanko Pop looks like a printed cover: stamp red and sunflower on neutral paper instead of cream on cream, lighter ink edges, and a deeper black at night. A focused text field shows one bold outline instead of three, and the clear cross of a search field follows the theme.
+- Hanko Pop looks like a printed cover: stamp red and sunflower on neutral paper instead of cream on cream, lighter ink edges, and a deeper black at night. A focused text field shows one bold outline instead of three, the search field on computers has no second box around it, and the clear cross of a search field follows the theme.
 - History is a plain list made for touch: tap a row to go on reading, swipe left to delete, swipe right for the title page and hold for every action. Deleting and clearing a time range offer Undo, chapters read in a row share one line, and wide screens show the last seven days beside the list.
 - Place History in the primary navigation bar (Discover, Library, Search, History) and move Store into the mobile More sheet.
 - outbound recipe, provider, and gateway fetches now send a standard web-browser User-Agent and kind-appropriate Accept/Accept-Language headers while preserving gateway header-injection blocks and imageReferer rules (#943)

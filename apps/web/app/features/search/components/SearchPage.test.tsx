@@ -625,8 +625,6 @@ describe('SearchPage', () => {
       expect(screen.getByRole('button', { name: 'Save search' })).toBeDisabled();
       expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
       expect(screen.queryByText('Search your library and your enabled shops.')).toBeNull();
-      // The field stands alone: no glass bar shares its row.
-      expect(screen.getByTestId('search-bar')).not.toHaveAttribute('data-glass-tier');
 
       rerender(page('berserk'));
       expect(screen.getByRole('button', { name: 'Save search' })).toBeEnabled();
@@ -778,7 +776,9 @@ describe('SearchPage searching and session surfaces', () => {
     );
 
     const bar = screen.getByTestId('search-bar');
-    expect(bar).toHaveAttribute('data-glass-tier', 'regular');
+    // The field has its own edge: a glass box around it would read as three outlines.
+    expect(bar.querySelector('[data-glass-tier]')).toBeNull();
+    expect(bar).not.toHaveAttribute('data-glass-tier');
     expect(bar).toContainElement(screen.getByRole('searchbox', { name: 'Search manga' }));
     // jsdom measures no width, so the page takes the wide inline-column presentation.
     expect(screen.queryByRole('button', { name: /Filters/ })).toBeNull();

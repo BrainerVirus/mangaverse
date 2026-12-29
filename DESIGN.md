@@ -379,9 +379,10 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   clear button, and Filters and Save search sit on a row below it. That row is always there (Save
   search is disabled until there is a query) and the page title keeps room for the result count
   (`PageHeader countReserve`), so nothing moves while typing or when results arrive. At large text
-  the actions wrap to further rows and their labels wrap rather than clip. From 600px the field and
-  Filters share one glass bar. The phone bar stays pinned on a solid, edge-to-edge strip of the canvas
-  (`canvas-strip`, §2.3), the controls below keep its height as scroll margin so focus never stops under it, and
+  the actions wrap to further rows and their labels wrap rather than clip. From 600px the field,
+  Filters and Save search share one row. At every width the bar stays pinned on a solid strip of the canvas
+  (`canvas-strip`, §2.3) that reaches past the content, never in a glass box: a field with its own edge
+  inside one reads as three outlines. The controls below keep its height as scroll margin so focus never stops under it, and
   the phone title has no description line.
 - **Tablets:** an 84px compact rail (icon over a `type-micro` label) and no bottom bar. Its expand
   control opens the full navigation as an overlay sheet that never pushes content. Split views
