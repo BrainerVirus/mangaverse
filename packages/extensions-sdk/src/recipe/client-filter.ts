@@ -149,6 +149,9 @@ export function filterAndPaginateCatalog(
   const normalizedQuery = normalizeFilterText(trimmed);
   const useFallback = normalizedQuery.length === 0;
   const effectiveQuery = useFallback ? normalizeFilterFallbackText(trimmed) : normalizedQuery;
+  if (effectiveQuery.length === 0) {
+    return { items: [], hasMore: false };
+  }
   const tokens =
     match === 'tokens'
       ? effectiveQuery.split(' ').filter(Boolean).slice(0, RECIPE_LIMITS.clientFilterMaxTokens)

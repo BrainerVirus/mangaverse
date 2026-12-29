@@ -128,6 +128,7 @@ export function createLibraryUpdateProviderResolver(
                 : fallbackLanguage;
             return {
               id: chapter.id,
+              ...(chapter.releaseId === undefined ? {} : { releaseId: chapter.releaseId }),
               // Without it a new chapter is stored as unknown and hidden by a language choice.
               ...(language === undefined ? {} : { language }),
               // Keep the binding's app chapter id so a chapter first discovered by an

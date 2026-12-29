@@ -316,7 +316,17 @@ describe('rate budget', () => {
 });
 
 describe('listChapters', () => {
-  it('maps chapters, marks reachable, and omits absent publishedAt', async () => {
+  it('maps chapters, forwards releaseId, marks reachable, and omits absent optional fields', async () => {
+    provider.getChapters = vi.fn<() => Promise<unknown>>(async () => [
+      {
+        id: 'series/chapter-1',
+        releaseId: 'asura-rel-1',
+        title: 'One',
+        index: 1,
+        publishedAt: '2026-01-01',
+      },
+      { id: 'rpc-2', title: 'Two', index: 2 },
+    ]);
     const resolve = createLibraryUpdateProviderResolver(db);
     const outcome = await resolve(toProviderId('fake'));
     if (outcome.status !== 'available') throw new Error('expected available');
@@ -337,8 +347,9 @@ describe('listChapters', () => {
     );
     expect(chapters).toEqual([
       {
-        id: 'rpc-1',
-        appChapterId: 'app-rpc-1',
+        id: 'series/chapter-1',
+        releaseId: 'asura-rel-1',
+        appChapterId: 'app-series/chapter-1',
         title: 'One',
         index: 1,
         publishedAt: '2026-01-01',
@@ -346,6 +357,7 @@ describe('listChapters', () => {
       { id: 'rpc-2', appChapterId: 'app-rpc-2', title: 'Two', index: 2 },
     ]);
     expect(chapters[1]).not.toHaveProperty('publishedAt');
+    expect(chapters[1]).not.toHaveProperty('releaseId');
     expect(mocks.markProviderReachable).toHaveBeenCalledWith('fake');
     expect(mocks.recordSourceSuccess).toHaveBeenCalledWith(db, 'fake');
   });

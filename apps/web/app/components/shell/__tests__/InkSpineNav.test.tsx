@@ -78,8 +78,9 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
     Link: ({
       children,
       to,
+      activeOptions: _activeOptions,
       ...props
-    }: { to: string; children: ReactNode } & Record<string, unknown>) => (
+    }: { to: string; children: ReactNode; activeOptions?: unknown } & Record<string, unknown>) => (
       <a href={to} {...props}>
         {children}
       </a>

@@ -19,7 +19,16 @@ vi.mock('@tanstack/react-router', () => ({
   useBlocker: () => {},
   useRouter: () => ({ navigate: vi.fn<(options: unknown) => void>(), subscribe: () => () => {} }),
   useNavigate: () => vi.fn<() => void>(),
-  Link: ({ children, to, ...props }: { to: string; children: React.ReactNode }) => (
+  Link: ({
+    children,
+    to,
+    activeOptions: _activeOptions,
+    ...props
+  }: {
+    to: string;
+    children: React.ReactNode;
+    activeOptions?: unknown;
+  }) => (
     <a href={to} {...props}>
       {children}
     </a>

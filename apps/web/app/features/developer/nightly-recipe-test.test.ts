@@ -478,16 +478,80 @@ describe('runNightlyGatewayRecipeTest', () => {
     expect(disposeSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects non-GET recipes before calling the gateway', async () => {
+  it('forwards reviewed POST requests with body and contentType to the gateway', async () => {
     const { deps, gatewaySpy, disposeSpy } = makeDeps();
     const review = await makeReview(POST_RECIPE_JSON);
 
-    const result = await runNightlyGatewayRecipeTest({ review, operation: 'search' }, deps);
+    const result = await runNightlyGatewayRecipeTest(
+      { review, operation: 'search', query: 'solo' },
+      deps,
+    );
 
-    expect(result.ok).toBe(false);
-    expect(gatewaySpy).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        operation: 'search',
+        count: 2,
+        previews: ['One Piece', 'One-Punch Man'],
+      },
+    });
+    expect(gatewaySpy).toHaveBeenCalledTimes(1);
+    const [, calledOptions] = gatewaySpy.mock.calls[0]!;
+    expect(calledOptions).toMatchObject({
+      providerId: 'post-source',
+      operation: 'search',
+      targetUrl: 'https://api.post.example/search',
+      method: 'POST',
+      body: JSON.stringify({ q: 'solo' }),
+      contentType: 'application/json',
+      accessToken: 'tok-1',
+    });
     expect(disposeSpy).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['DELETE request', { method: 'DELETE' }],
+    ['PUT request', { method: 'PUT', body: '{}' }],
+    ['GET request with body', { method: 'GET', body: 'unexpected' }],
+    ['POST request with non-string body', { method: 'POST', body: new Uint8Array([1, 2, 3]) }],
+  ] as const)(
+    'rejects unsupported %s with 405 method_not_allowed without calling the gateway',
+    async (_label, requestInit) => {
+      const { deps: baseDeps, gatewaySpy, disposeSpy } = makeDeps();
+      const review = await makeReview();
+      const deps: NightlyRecipeTestDeps = {
+        ...baseDeps,
+        loadRuntimeHost: async () => ({
+          RECIPE_DEFAULT_RATE_LIMIT_RPM,
+          createRecipeRuntimeHost: (hostOptions) => {
+            const fetchFn = hostOptions.fetchFor(review.providerId, () => {});
+            return {
+              runtimeFor: () => ({
+                run: async () => {
+                  await fetchFn('https://api.demo.example/search', requestInit);
+                  return { ok: true as const, value: { items: [], hasMore: false } };
+                },
+              }),
+              retain: () => {},
+              dispose: disposeSpy,
+            } as unknown as RecipeRuntimeHost;
+          },
+        }),
+      };
+
+      const result = await runNightlyGatewayRecipeTest({ review, operation: 'search' }, deps);
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: {
+          code: 'platform.gateway-refused',
+          details: { status: 405, gatewayError: 'method_not_allowed' },
+        },
+      });
+      expect(gatewaySpy).not.toHaveBeenCalled();
+      expect(disposeSpy).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('validates required IDs and supports detail, chapters, pages, and browseLatest', async () => {
     const review = await makeReview();

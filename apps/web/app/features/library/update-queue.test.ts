@@ -1129,4 +1129,69 @@ describe('runLibraryUpdateQueue release radar events (W4.4 B1)', () => {
       chapterTitle: 'Chapter 2',
     });
   });
+
+  it('reconciles chapters whose releaseId differs from providerChapterId without release_conflict', async () => {
+    const { db } = await createSqlJsHarness();
+    const title = await addTitle(db, 'Asura Series', 'asura-scans');
+
+    const existingChapterId = toChapterId('recipe:asura-scans:ch:asura-rel-1');
+    const seeded = await upsertChapterWithPages(db, {
+      chapterId: existingChapterId,
+      mangaId: title.mangaId,
+      providerMappingId: title.mappingId,
+      providerId: 'asura-scans',
+      providerChapterId: 'asura-series/chapter/1',
+      releaseId: 'asura-rel-1',
+      title: 'Chapter 1',
+      index: 1,
+      pages: [],
+    });
+    expect(seeded.ok).toBe(true);
+
+    const report = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({
+        'asura-scans': provider(() => [
+          {
+            id: 'asura-series/chapter/1',
+            releaseId: 'asura-rel-1',
+            appChapterId: existingChapterId,
+            title: 'Chapter 1 (Edited)',
+            index: 1,
+          },
+          {
+            id: 'asura-series/chapter/2',
+            releaseId: 'asura-rel-2',
+            appChapterId: toChapterId('recipe:asura-scans:ch:asura-rel-2'),
+            title: 'Chapter 2',
+            index: 2,
+          },
+        ]),
+      }),
+      now: () => '2026-12-20T09:00:00.000Z',
+    });
+
+    expect(report.status).toBe('done');
+    expect(report.items[0]).toMatchObject({
+      status: 'done',
+      newChapterCount: 1,
+      updatedChapterCount: 1,
+      unreadCount: 2,
+    });
+
+    const headers = await listChapterHeadersForMapping(db, title.mappingId);
+    expect(
+      headers.map((header) => ({
+        id: header.id,
+        releaseId: header.releaseId,
+        title: header.title,
+      })),
+    ).toEqual([
+      { id: existingChapterId, releaseId: 'asura-rel-1', title: 'Chapter 1 (Edited)' },
+      {
+        id: toChapterId('recipe:asura-scans:ch:asura-rel-2'),
+        releaseId: 'asura-rel-2',
+        title: 'Chapter 2',
+      },
+    ]);
+  });
 });
