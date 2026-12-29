@@ -5,10 +5,10 @@ import { join } from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { afterEach, expect, it } from 'vitest';
 import {
+  createNitroServiceWorkerStampHook,
   formatServiceWorkerBuildStamp,
   stampServiceWorkerFile,
   stampServiceWorkerSource,
-  stampServiceWorkerVersion,
 } from '../../sw-version-stamp.js';
 
 const tempDirs: string[] = [];
@@ -76,7 +76,7 @@ it('Given a built sw.js file and precompressed copies, When stamped, Then all co
   expect(brotliDecompressSync(readFileSync(`${swPath}.br`)).toString('utf8')).toBe(expected);
 });
 
-it('Given the Vite plugin, When buildApp runs, Then it stamps only the built output and fails closed if sw.js is missing', async () => {
+it('Given the Nitro compile-before hook, When invoked, Then it stamps only the output sw.js and fails closed if missing', async () => {
   const root = makeTempDir();
   const publicSource = join(root, 'public');
   const outPublic = join(root, 'dist', 'static-shell', 'public');
@@ -86,15 +86,8 @@ it('Given the Vite plugin, When buildApp runs, Then it stamps only the built out
   writeFileSync(join(publicSource, 'sw.js'), SAMPLE_SW, 'utf8');
   writeFileSync(join(outPublic, 'sw.js'), SAMPLE_SW, 'utf8');
 
-  const plugin = stampServiceWorkerVersion('0.2.3-web.20261229.18', 'dist/static-shell/public');
-  const configResolved = plugin.configResolved;
-  const resolveHandler =
-    typeof configResolved === 'function' ? configResolved : configResolved?.handler;
-  await resolveHandler?.call({} as never, { root } as never);
-
-  const buildApp = plugin.buildApp;
-  const buildHandler = typeof buildApp === 'function' ? buildApp : buildApp?.handler;
-  await buildHandler?.call({} as never, {} as never);
+  const hook = createNitroServiceWorkerStampHook('0.2.3-web.20261229.18');
+  hook({ options: { output: { publicDir: outPublic } } });
 
   expect(readFileSync(join(outPublic, 'sw.js'), 'utf8')).toBe(
     `/* mangaverse-build: 0.2.3-web.20261229.18 */\n${SAMPLE_SW}`,
@@ -104,7 +97,7 @@ it('Given the Vite plugin, When buildApp runs, Then it stamps only the built out
 
   // Missing sw.js fails closed.
   rmSync(join(outPublic, 'sw.js'));
-  await expect(buildHandler?.call({} as never, {} as never)).rejects.toThrow(
+  expect(() => hook({ options: { output: { publicDir: outPublic } } })).toThrow(
     /Expected built service worker/,
   );
 });

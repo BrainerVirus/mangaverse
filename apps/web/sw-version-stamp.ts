@@ -1,7 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
-import type { Plugin } from 'vite';
 
 const BUILD_STAMP_PREFIX = '/* mangaverse-build: ';
 const BUILD_STAMP_LINE_RE = /^\/\* mangaverse-build: [^\r\n]* \*\/\r?\n/;
@@ -28,7 +27,7 @@ export function stampServiceWorkerSource(source: string, version: string): strin
 
 /**
  * Stamps a built `sw.js` file in place and refreshes any sibling `.gz` / `.br` precompressed
- * assets emitted by Nitro's `compressPublicAssets` so every representation carries the stamp.
+ * assets if they already exist so every representation carries the stamp.
  */
 export function stampServiceWorkerFile(filePath: string, version: string): boolean {
   if (!existsSync(filePath)) return false;
@@ -47,28 +46,20 @@ export function stampServiceWorkerFile(filePath: string, version: string): boole
 }
 
 /**
- * Vite plugin that stamps the built `sw.js` right after Nitro finishes copying `public/`
- * into the output directory (and before `staticShellBuildExit` terminates static builds).
+ * Nitro `vite:compile:before` hook that stamps the copied `sw.js` inside Nitro's output
+ * public directory BEFORE Nitro compresses public assets and builds its server asset manifest
+ * (`size` / `etag` in `.output/server/index.mjs`), so `Content-Length` matches the stamped bytes.
  */
-export function stampServiceWorkerVersion(version: string, outputPublicDir: string): Plugin {
+export function createNitroServiceWorkerStampHook(
+  version: string,
+): (nitro: { readonly options: { readonly output: { readonly publicDir: string } } }) => void {
   formatServiceWorkerBuildStamp(version);
-  let rootDir = process.cwd();
-  return {
-    name: 'stamp-service-worker-version',
-    apply: 'build',
-    configResolved(config) {
-      rootDir = config.root;
-    },
-    buildApp: {
-      order: 'post',
-      async handler() {
-        const swPath = resolve(rootDir, outputPublicDir, 'sw.js');
-        if (!stampServiceWorkerFile(swPath, version)) {
-          throw new Error(
-            `Expected built service worker at ${swPath} so the build version stamp could be written.`,
-          );
-        }
-      },
-    },
+  return (nitro) => {
+    const swPath = resolve(nitro.options.output.publicDir, 'sw.js');
+    if (!stampServiceWorkerFile(swPath, version)) {
+      throw new Error(
+        `Expected built service worker at ${swPath} so the build version stamp could be written.`,
+      );
+    }
   };
 }
