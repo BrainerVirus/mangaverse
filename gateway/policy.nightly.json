@@ -1,6 +1,6 @@
 {
   "policyVersion": 1,
-  "revision": 6,
+  "revision": 7,
   "minimumClientVersion": 2,
   "bundleKeys": ["mangaverse-gateway-official-v2"],
   "publisherKeys": [
@@ -3245,6 +3245,554 @@
           "page": {
             "origins": ["https://dynasty-scans.com"],
             "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "mangasushi",
+      "version": "1.0.0",
+      "revision": 1,
+      "digest": "545f332934b24a0e060b9d54a81317852fe50b61cf1a23d31cfd2810275953c7",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "mangasushi",
+        "name": "MangaSushi web gateway descriptor",
+        "version": "1.0.0",
+        "source": "https://mangasushi.org",
+        "domains": ["mangasushi.org", "*.mangasushi.org"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": true,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": [
+          "search",
+          "browseLatest",
+          "browsePopular",
+          "browseTrending",
+          "browseRecent",
+          "browseTopRated",
+          "browseFinished",
+          "browseGenre",
+          "detail",
+          "chapters",
+          "pages"
+        ],
+        "operations": {
+          "search": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangasushi.org/page/{page}/?s={query}&post_type=wp-manga",
+              "params": {
+                "query": {
+                  "type": "string"
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangasushi.org/manga/{mangaId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "POST",
+              "url": "https://mangasushi.org/manga/{mangaId}/ajax/chapters/",
+              "headers": {
+                "x-requested-with": "XMLHttpRequest"
+              },
+              "body": {
+                "kind": "form",
+                "fields": {}
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangasushi.org/manga/{mangaId}/{chapterId}/",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangasushi.org/page/{page}/?s=&post_type=wp-manga&m_orderby=latest",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangasushi.org/page/{page}/?s=&post_type=wp-manga&m_orderby=views",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseTrending": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangasushi.org/page/{page}/?s=&post_type=wp-manga&m_orderby=trending",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseRecent": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangasushi.org/page/{page}/?s=&post_type=wp-manga&m_orderby=new-manga",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseTopRated": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangasushi.org/page/{page}/?s=&post_type=wp-manga&m_orderby=rating",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseFinished": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangasushi.org/page/{page}/?s=&post_type=wp-manga&status[]=end&m_orderby=latest",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseGenre": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://mangasushi.org/page/{page}/?s=&post_type=wp-manga&genre[]={genre}&m_orderby=latest",
+              "params": {
+                "genre": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://mangasushi.org", "https://*.mangasushi.org"],
+            "pathTemplates": ["/wp-content/uploads/{*path}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": ["https://mangasushi.org", "https://*.mangasushi.org"],
+            "pathTemplates": ["/wp-content/uploads/{*path}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "olympus",
+      "version": "1.0.0",
+      "revision": 1,
+      "digest": "27c32f21e8b2a7bd6def4e61c8b77db9851803e3d0bfcd12fb6a2f4341fb1fd4",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "olympus",
+        "name": "Olympus Scanlation web gateway descriptor",
+        "version": "1.0.0",
+        "source": "https://olympusxyz.com",
+        "domains": ["olympusxyz.com", "img.imolbl1.site"],
+        "languages": ["es"],
+        "contentFlags": {
+          "nsfw": false,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": [
+          "search",
+          "browseLatest",
+          "browsePopular",
+          "browseTrending",
+          "browseFinished",
+          "browseGenre",
+          "detail",
+          "chapters",
+          "pages"
+        ],
+        "operations": {
+          "search": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://olympusxyz.com/api/series/list",
+              "headers": {
+                "accept": "application/json"
+              }
+            }
+          },
+          "detail": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://olympusxyz.com/api/series/{mangaId}?type=comic",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://olympusxyz.com/api/series/{mangaId}/chapters?page={page}&direction=desc&type=comic",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://olympusxyz.com/api/capitulo/{mangaId}/{chapterId}?type=comic",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://olympusxyz.com/api/new-chapters?page={page}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://olympusxyz.com/api/rankings?page={page}&period=total_ranking",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseTrending": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://olympusxyz.com/api/rankings?page={page}&period=monthly_ranking",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseFinished": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://olympusxyz.com/api/series?page={page}&direction=asc&status=4&type=comic",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseGenre": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://olympusxyz.com/api/series?page={page}&direction=asc&genres={genre}&type=comic",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "genre": {
+                  "type": "string",
+                  "maxLength": 8
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://olympusxyz.com"],
+            "pathTemplates": ["/img/{*path}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": ["https://img.imolbl1.site"],
+            "pathTemplates": ["/comics/{*path}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "flamecomics",
+      "version": "1.0.0",
+      "revision": 1,
+      "digest": "384ea39bef19f96f39477fba7cbedf0ccb7dd8cc5a21d1b73ee95ebffe84e3ca",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "flamecomics",
+        "name": "Flame Comics web gateway descriptor",
+        "version": "1.0.0",
+        "source": "https://flamecomics.xyz",
+        "domains": ["flamecomics.xyz", "cdn.flamecomics.xyz"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": false,
+          "suggestive": false,
+          "violence": true
+        },
+        "capabilities": [
+          "search",
+          "browseLatest",
+          "browsePopular",
+          "browseGenre",
+          "detail",
+          "chapters",
+          "pages"
+        ],
+        "operations": {
+          "search": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/api/series",
+              "headers": {
+                "accept": "application/json"
+              }
+            }
+          },
+          "detail": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/series/{mangaId}",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/api/series/chapter/list?series_id={mangaId}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/series/{mangaId}/{chapterId}",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/"
+            }
+          },
+          "browsePopular": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/"
+            }
+          },
+          "browseGenre": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/genre/{genre}",
+              "params": {
+                "genre": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://cdn.flamecomics.xyz"],
+            "pathTemplates": ["/uploads/images/series/{*path}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": ["https://cdn.flamecomics.xyz"],
+            "pathTemplates": ["/uploads/images/series/{*path}"],
             "contentTypes": ["image/*"]
           }
         },
