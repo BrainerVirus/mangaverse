@@ -373,7 +373,8 @@ const ReaderFilmstrip = memo(function ReaderFilmstrip({
         };
       }
       const observer = new ResizeObserver(() => {
-        measureStrip(node);
+        const next = measureStrip(node);
+        setRange(filmWindow(node.scrollLeft, next.width, next.step));
       });
       observer.observe(node);
       return () => {
@@ -384,7 +385,7 @@ const ReaderFilmstrip = memo(function ReaderFilmstrip({
         }
       };
     },
-    [measureStrip],
+    [measureStrip, setRange],
   );
 
   // The current page sits in the middle: snapped before paint when the deck opens (zero

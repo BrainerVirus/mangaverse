@@ -213,4 +213,68 @@ describe('ReaderChrome bottom deck motion and filmstrip performance', () => {
     expect(screen.getByRole('button', { name: 'Page 51' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Page 150' })).toBeNull();
   });
+
+  it('Given phoneDeckRef, Then ReaderDeckMotionSurface carries safe-area classes directly as the grandparent of the phone plate and runs ref cleanup on unmount', () => {
+    const cleanupSpy = vi.fn<() => void>();
+    let attachedNode: HTMLDivElement | null = null;
+    const phoneDeckRef = vi.fn<(node: HTMLDivElement | null) => () => void>((node) => {
+      attachedNode = node;
+      return cleanupSpy;
+    });
+
+    const { unmount } = render(
+      <ReaderChrome
+        visible={true}
+        currentPage={1}
+        totalPages={20}
+        phoneLayout
+        phoneDeckRef={phoneDeckRef}
+      />,
+    );
+
+    const plate = screen.getByTestId('reader-chrome-plate-phone-deck');
+    const grandparent = plate.parentElement?.parentElement;
+    expect(grandparent).not.toBeNull();
+    expect(grandparent).toHaveAttribute('data-reader-deck-motion');
+    expect(grandparent?.className).toContain('safe-area-x');
+    expect(grandparent?.className).toContain('safe-area-bottom');
+    expect(attachedNode).toBe(grandparent);
+
+    unmount();
+    expect(cleanupSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given an open phone filmstrip that widens on rotation, Then ResizeObserver immediately mounts newly exposed rightmost frames', () => {
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    const OriginalResizeObserver = globalThis.ResizeObserver;
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        resizeCallbacks.push(cb);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', MockResizeObserver);
+
+    try {
+      render(<ReaderChrome visible={true} currentPage={1} totalPages={40} phoneLayout />);
+      const strip = screen.getByTestId('reader-filmstrip');
+
+      // Start narrow (portrait 390px -> ~10 frames mounted with overscan); page 14 is off-screen.
+      expect(screen.queryByRole('button', { name: 'Page 14' })).toBeNull();
+
+      // Rotate to wider phone width (720px) -> ResizeObserver widens the mounted window immediately.
+      Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 720 });
+      act(() => {
+        for (const cb of resizeCallbacks) {
+          cb([], {} as ResizeObserver);
+        }
+      });
+
+      expect(screen.getByRole('button', { name: 'Page 14' })).toBeInTheDocument();
+    } finally {
+      vi.stubGlobal('ResizeObserver', OriginalResizeObserver);
+    }
+  });
 });

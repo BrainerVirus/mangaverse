@@ -259,32 +259,35 @@ export function ReaderChrome({
           bar, with the same inset on both sides.
         */}
         {phoneLayout ? (
-          <div ref={phoneDeckRef} className="safe-area-x safe-area-bottom">
-            <ReaderDeckMotionSurface visible={visible} reducedMotion={reducedMotion}>
-              <ReaderPhoneDeck
-                visible={visible}
-                chapterTitle={chapterTitle}
-                seriesTitle={seriesTitle}
-                chapterLanguage={chapterLanguage}
-                currentPage={currentPage}
-                totalPages={totalPages}
-                showPageNumber={showPageNumber}
-                reducedMotion={reducedMotion}
-                renderPageThumbnail={renderPageThumbnail}
-                onPageChange={onPageChange}
-                onOpenChapters={onOpenChapters}
-                onOpenSettings={onOpenSettings}
-                onClose={onClose}
-                onPreviousChapter={onPreviousChapter}
-                onNextChapter={onNextChapter}
-                shortcuts={shortcuts}
-                settingsButtonRef={settingsButtonRef}
-                chaptersButtonRef={chaptersButtonRef}
-                hideTitleControl={hideTitleControl}
-                labels={copy}
-              />
-            </ReaderDeckMotionSurface>
-          </div>
+          <ReaderDeckMotionSurface
+            deckRef={phoneDeckRef}
+            visible={visible}
+            reducedMotion={reducedMotion}
+            className="safe-area-x safe-area-bottom"
+          >
+            <ReaderPhoneDeck
+              visible={visible}
+              chapterTitle={chapterTitle}
+              seriesTitle={seriesTitle}
+              chapterLanguage={chapterLanguage}
+              currentPage={currentPage}
+              totalPages={totalPages}
+              showPageNumber={showPageNumber}
+              reducedMotion={reducedMotion}
+              renderPageThumbnail={renderPageThumbnail}
+              onPageChange={onPageChange}
+              onOpenChapters={onOpenChapters}
+              onOpenSettings={onOpenSettings}
+              onClose={onClose}
+              onPreviousChapter={onPreviousChapter}
+              onNextChapter={onNextChapter}
+              shortcuts={shortcuts}
+              settingsButtonRef={settingsButtonRef}
+              chaptersButtonRef={chaptersButtonRef}
+              hideTitleControl={hideTitleControl}
+              labels={copy}
+            />
+          </ReaderDeckMotionSurface>
         ) : (
           <SplitPlateChrome
             {...rail}
@@ -803,25 +806,57 @@ function ReaderTitleControl({
   );
 }
 
+/** Attaches a node to an optional ref (object or React 19 cleanup callback) and returns its detach cleanup. */
+function attachRef<T>(ref: React.Ref<T> | undefined, node: T | null): (() => void) | undefined {
+  if (typeof ref === 'function') {
+    const cleanup = ref(node);
+    if (typeof cleanup === 'function') return cleanup;
+    return () => {
+      ref(null);
+    };
+  }
+  if (ref !== null && ref !== undefined) {
+    ref.current = node;
+    return () => {
+      ref.current = null;
+    };
+  }
+  return undefined;
+}
+
 /** GPU-composited bottom deck enter/exit wrapper synced with `visible` and reduced motion. */
 function ReaderDeckMotionSurface({
   visible,
   reducedMotion,
+  deckRef: externalRef,
   className,
   children,
 }: {
   readonly visible: boolean;
   readonly reducedMotion: boolean;
+  readonly deckRef?: React.Ref<HTMLDivElement> | undefined;
   readonly className?: string;
   readonly children: ReactNode;
 }) {
-  const deckRef = useRef<HTMLDivElement | null>(null);
+  const internalRef = useRef<HTMLDivElement | null>(null);
   const motionRef = useRef<ReaderDeckMotion | null>(null);
 
+  const setRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      internalRef.current = node;
+      const detachExternal = attachRef(externalRef, node);
+      return () => {
+        detachExternal?.();
+        internalRef.current = null;
+      };
+    },
+    [externalRef],
+  );
+
   useGsapContext(
-    deckRef,
+    internalRef,
     () => {
-      const deck = deckRef.current;
+      const deck = internalRef.current;
       if (deck === null) return undefined;
       const created = motionRef.current === null;
       if (motionRef.current === null) {
@@ -840,7 +875,7 @@ function ReaderDeckMotionSurface({
 
   return (
     <div
-      ref={deckRef}
+      ref={setRef}
       data-reader-deck-motion=""
       data-deck-state={visible ? 'visible' : 'hidden'}
       className={cn(!visible && 'pointer-events-none opacity-0', className)}

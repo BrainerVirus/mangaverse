@@ -189,14 +189,18 @@ function readingModeChangePatch(
   return { pageLayout: mode === 'double' ? 'double' : 'single' };
 }
 
-/** The bindings the reader honours: the saved set, or the direction-aware defaults. */
-function resolveEffectiveShortcuts(
+/** Memoizes the active bindings so memoized chrome children bail out when shortcuts stay empty. */
+function useEffectiveShortcuts(
   settings: ReaderSettings,
   engine: ReaderState['settings'],
 ): ReaderSettings['keyboardShortcuts'] {
-  return settings.keyboardShortcuts.length > 0
-    ? settings.keyboardShortcuts
-    : defaultKeyboardShortcuts(engine.readingMode, engine.navigationDirection);
+  return useMemo(
+    () =>
+      settings.keyboardShortcuts.length > 0
+        ? settings.keyboardShortcuts
+        : defaultKeyboardShortcuts(engine.readingMode, engine.navigationDirection),
+    [settings.keyboardShortcuts, engine.readingMode, engine.navigationDirection],
+  );
 }
 
 /** One chapter action, one status line: persistence failures must never be silent. */
@@ -692,7 +696,7 @@ function ReaderReadyView({
     readerState.activePageIndex,
     phoneLayout && chromeShown,
   );
-  const effectiveShortcuts = resolveEffectiveShortcuts(settings, readerState.settings);
+  const effectiveShortcuts = useEffectiveShortcuts(settings, readerState.settings);
   const isScrollMode = readerState.mode === 'scroll';
   const handlePageChange = useCallback(
     (page: number) => {
