@@ -112,7 +112,7 @@ function OTPInput({
       onValueChange={(next) => onValueChange?.(next)}
       onValueCommit={(next) => onValueCommit?.(next)}
       className={cn(
-        'group/otp @container flex w-full max-w-full items-center gap-1 @xs:gap-1.5 @sm:gap-2',
+        'group/otp @container flex w-full max-w-full items-center gap-1 text-base @xs:gap-1.5 @sm:gap-2',
         className,
       )}
     >

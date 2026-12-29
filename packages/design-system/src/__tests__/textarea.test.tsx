@@ -49,7 +49,15 @@ describe('Textarea', () => {
   it('draws the mono variant for JSON: code type, a taller floor, and no spellcheck or autocorrect', () => {
     const { rerender } = render(<Textarea aria-label="Manifest" variant="mono" />);
     const field = screen.getByRole('textbox', { name: 'Manifest' });
-    expect(field).toHaveClass('type-code', 'min-h-48', 'max-h-60', 'edge', 'bg-surface');
+    expect(field).toHaveClass(
+      'type-code',
+      'max-md:text-base',
+      'pointer-coarse:text-base',
+      'min-h-48',
+      'max-h-60',
+      'edge',
+      'bg-surface',
+    );
     expect(field).not.toHaveClass('min-h-20');
     expect(field).not.toHaveClass('text-sm');
     expect(field).toHaveAttribute('spellcheck', 'false');
@@ -61,7 +69,7 @@ describe('Textarea', () => {
     expect(field).toHaveAttribute('spellcheck', 'true');
 
     rerender(<Textarea aria-label="Manifest" />);
-    expect(field).toHaveClass('min-h-20', 'text-sm');
+    expect(field).toHaveClass('min-h-20', 'text-base', 'md:pointer-fine:text-sm');
     expect(field).not.toHaveAttribute('spellcheck');
   });
 

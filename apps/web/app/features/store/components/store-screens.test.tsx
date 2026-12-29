@@ -99,6 +99,18 @@ describe('StoreDirectory', () => {
     expect(within(second!).getByRole('link', { name: /^Volga Read/ })).toBeVisible();
     expect(second).toHaveAccessibleName('More languages');
   });
+
+  it('keeps the store search input at 16px on mobile/coarse pointers to prevent iOS Safari auto-zoom', () => {
+    directory([
+      SHOP_STATES.available,
+      SHOP_STATES.installed,
+      SHOP_STATES.update,
+      SHOP_STATES.notResponding,
+    ]);
+    const input = screen.getByRole('searchbox', { name: 'Find a shop' });
+    expect(input).toHaveClass('text-base', 'md:pointer-fine:text-sm');
+    expect(input).not.toHaveClass('text-sm');
+  });
 });
 
 describe('SourceDetails', () => {

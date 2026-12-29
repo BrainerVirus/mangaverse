@@ -75,6 +75,8 @@ describe('SignInForm email step', () => {
     expect(email).toHaveAttribute('autocomplete', 'email');
     expect(email).toHaveAttribute('inputmode', 'email');
     expect(email).toHaveAttribute('enterkeyhint', 'send');
+    expect(email).toHaveClass('text-base', 'md:pointer-fine:text-sm');
+    expect(email).not.toHaveClass('text-sm');
     const send = screen.getByRole('button', { name: 'Send code' });
     expect(send).toBeDisabled();
     fireEvent.change(email, { target: { value: ' reader@test ' } });

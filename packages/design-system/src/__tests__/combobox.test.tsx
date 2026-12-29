@@ -144,6 +144,8 @@ describe('Combobox (single)', () => {
       'bg-surface',
       'rounded-control',
       'h-10',
+      'text-base',
+      'md:pointer-fine:text-sm',
       'pointer-coarse:min-h-11',
     ]) {
       expect(input.className.split(' ')).toContain(token);
@@ -270,9 +272,17 @@ describe('Combobox (multiple)', () => {
     render(<Languages onValueChange={() => {}} />);
     const input = screen.getByRole('combobox', { name: 'Languages' });
     expect(input.className.split(' ')).not.toContain('edge');
+    expect(input).toHaveClass('text-base', 'md:pointer-fine:text-sm');
     const field = input.closest('[data-slot="combobox-chips"]');
     expect(field?.className.split(' ')).toEqual(
-      expect.arrayContaining(['edge', 'bg-surface', 'rounded-control', 'pointer-coarse:min-h-11']),
+      expect.arrayContaining([
+        'edge',
+        'bg-surface',
+        'rounded-control',
+        'text-base',
+        'md:pointer-fine:text-sm',
+        'pointer-coarse:min-h-11',
+      ]),
     );
   });
 

@@ -1,8 +1,11 @@
 import {
+  memo,
   useCallback,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type Dispatch,
   type ReactNode,
   type SetStateAction,
@@ -186,14 +189,18 @@ function readingModeChangePatch(
   return { pageLayout: mode === 'double' ? 'double' : 'single' };
 }
 
-/** The bindings the reader honours: the saved set, or the direction-aware defaults. */
-function resolveEffectiveShortcuts(
+/** Memoizes the active bindings so memoized chrome children bail out when shortcuts stay empty. */
+function useEffectiveShortcuts(
   settings: ReaderSettings,
   engine: ReaderState['settings'],
 ): ReaderSettings['keyboardShortcuts'] {
-  return settings.keyboardShortcuts.length > 0
-    ? settings.keyboardShortcuts
-    : defaultKeyboardShortcuts(engine.readingMode, engine.navigationDirection);
+  return useMemo(
+    () =>
+      settings.keyboardShortcuts.length > 0
+        ? settings.keyboardShortcuts
+        : defaultKeyboardShortcuts(engine.readingMode, engine.navigationDirection),
+    [settings.keyboardShortcuts, engine.readingMode, engine.navigationDirection],
+  );
 }
 
 /** One chapter action, one status line: persistence failures must never be silent. */
@@ -572,12 +579,6 @@ function ReaderReadyView({
   const { status, showStatus } = useChapterStatus(data.chapter.id);
   const modalOpen =
     settingsOpen || chapterEndOpen || chapterActionsOpen || shortcutsOpen || chapterPicker.open;
-  // From the settings sheet the help opens after the sheet closes: the sheet
-  // popup lives in the top layer, so a stacked dialog would paint under it.
-  const handleOpenShortcuts = useCallback(() => {
-    setSettingsOpen(false);
-    setShortcutsOpen(true);
-  }, [setSettingsOpen, setShortcutsOpen]);
   const scrollHandleRef = useRef<ReaderScrollViewHandle | null>(null);
   const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
   const pageTransitionLayerRef = useRef<HTMLDivElement | null>(null);
@@ -588,6 +589,17 @@ function ReaderReadyView({
   const verticalTargetRef = useRef(0);
   const verticalTargetPendingRef = useRef(false);
   const cacheContext = useCoverCacheContext();
+  const overlayHandlers = useReaderOverlayHandlers({
+    data,
+    cacheContext,
+    incognito,
+    onToggleIncognito,
+    showStatus,
+    setSettingsOpen,
+    setChapterActionsOpen,
+    setShortcutsOpen,
+    copy,
+  });
   const diagnosticsEnabled = data.settings.diagnosticsEnabled;
   const diagnostics = useReaderDiagnostics(diagnosticsEnabled);
   const progress = useReaderProgress(data, readerState, onPersistProgress);
@@ -656,7 +668,7 @@ function ReaderReadyView({
     onToggleFullscreen: toggleFullscreen,
     onPreviousChapter,
     onNextChapter,
-    onShowShortcuts: handleOpenShortcuts,
+    onShowShortcuts: overlayHandlers.onOpenShortcuts,
   });
   useReaderPageTransition({
     pageLayer: pageTransitionLayerRef,
@@ -684,7 +696,7 @@ function ReaderReadyView({
     readerState.activePageIndex,
     phoneLayout && chromeShown,
   );
-  const effectiveShortcuts = resolveEffectiveShortcuts(settings, readerState.settings);
+  const effectiveShortcuts = useEffectiveShortcuts(settings, readerState.settings);
   const isScrollMode = readerState.mode === 'scroll';
   const handlePageChange = useCallback(
     (page: number) => {
@@ -790,17 +802,15 @@ function ReaderReadyView({
         chapterLanguage={data.chapterLanguage}
         onOpenChapters={chapterPicker.onOpen}
         chaptersButtonRef={chapterPicker.buttonRef}
-        renderPagePreview={(page) => (
-          <PagePreview data={data} page={page} cacheReady={cacheContext !== null} labels={copy} />
-        )}
+        renderPagePreview={overlayHandlers.renderPagePreview}
         onModeChange={handleModeChange}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onOpenChapterActions={() => setChapterActionsOpen(true)}
+        onOpenSettings={overlayHandlers.onOpenSettings}
+        onOpenChapterActions={overlayHandlers.onOpenChapterActions}
         onToggleFullscreen={toggleFullscreen}
         shortcuts={effectiveShortcuts}
-        onCloseSettings={() => setSettingsOpen(false)}
+        onCloseSettings={overlayHandlers.onCloseSettings}
         onShortcutsOpenChange={setShortcutsOpen}
-        onOpenShortcuts={handleOpenShortcuts}
+        onOpenShortcuts={overlayHandlers.onOpenShortcuts}
         onChangeSettings={onChangeSettings === undefined ? undefined : handleChangeSettings}
         onResetTitleSettings={
           onResetTitleSettings === undefined ? undefined : handleResetTitleSettings
@@ -814,17 +824,66 @@ function ReaderReadyView({
         onMarkRead={onMarkRead === undefined ? undefined : handleMarkRead}
         onMarkPreviousRead={onMarkPreviousRead === undefined ? undefined : handleMarkPreviousRead}
         incognito={incognito}
-        onToggleIncognito={createIncognitoToggleHandler(
-          incognito,
-          onToggleIncognito,
-          showStatus,
-          copy,
-        )}
+        onToggleIncognito={overlayHandlers.onToggleIncognito}
         labels={copy}
       />
       {chapterPicker.element}
     </>
   );
+}
+
+/** Stable overlay callbacks so memoized chrome and filmstrip skip unrelated re-renders. */
+function useReaderOverlayHandlers({
+  data,
+  cacheContext,
+  incognito,
+  onToggleIncognito,
+  showStatus,
+  setSettingsOpen,
+  setChapterActionsOpen,
+  setShortcutsOpen,
+  copy,
+}: {
+  readonly data: ReaderPageData;
+  readonly cacheContext: ReturnType<typeof useCoverCacheContext>;
+  readonly incognito: boolean;
+  readonly onToggleIncognito: (() => void) | undefined;
+  readonly showStatus: (message: string, options?: ReaderStatusShowOptions) => void;
+  readonly setSettingsOpen: Dispatch<SetStateAction<boolean>>;
+  readonly setChapterActionsOpen: Dispatch<SetStateAction<boolean>>;
+  readonly setShortcutsOpen: (open: boolean) => void;
+  readonly copy: ReaderScreenLabels;
+}) {
+  const onOpenSettings = useCallback(() => setSettingsOpen(true), [setSettingsOpen]);
+  const onCloseSettings = useCallback(() => setSettingsOpen(false), [setSettingsOpen]);
+  const onOpenChapterActions = useCallback(
+    () => setChapterActionsOpen(true),
+    [setChapterActionsOpen],
+  );
+  // From the settings sheet the help opens after the sheet closes: the sheet
+  // popup lives in the top layer, so a stacked dialog would paint under it.
+  const onOpenShortcuts = useCallback(() => {
+    setSettingsOpen(false);
+    setShortcutsOpen(true);
+  }, [setSettingsOpen, setShortcutsOpen]);
+  const renderPagePreview = useCallback(
+    (page: number) => (
+      <PagePreview data={data} page={page} cacheReady={cacheContext !== null} labels={copy} />
+    ),
+    [cacheContext, copy, data],
+  );
+  const onToggleIncognitoWithStatus = useMemo(
+    () => createIncognitoToggleHandler(incognito, onToggleIncognito, showStatus, copy),
+    [copy, incognito, onToggleIncognito, showStatus],
+  );
+  return {
+    onOpenSettings,
+    onCloseSettings,
+    onOpenChapterActions,
+    onOpenShortcuts,
+    renderPagePreview,
+    onToggleIncognito: onToggleIncognitoWithStatus,
+  };
 }
 
 /** Wraps the host's Incognito toggle with a quiet reader status announcement. */
@@ -912,9 +971,10 @@ function useChapterPicker(render: ReaderScreenProps['renderChapterPicker'], phon
     (_current, next) => next,
     null,
   );
+  const openPicker = useCallback(() => setOpen(true), [setOpen]);
   return {
     open,
-    onOpen: render === undefined ? undefined : () => setOpen(true),
+    onOpen: render === undefined ? undefined : openPicker,
     buttonRef,
     element: render?.({
       open,
@@ -977,13 +1037,64 @@ function useReaderTapHint({
   };
 }
 
-/** Draws filmstrip pictures from the pages saved on this device. */
+/**
+ * Tiny subscriber store so each filmstrip `PageThumbnail` subscribes only to its own boolean
+ * cached membership (`has(pageIndex)`). Adding a cached page never invalidates `renderPageThumbnail`
+ * or re-renders sibling `FilmFrame` buttons.
+ */
+class CachedPagesStore {
+  private cached: ReadonlySet<number> = new Set();
+  private readonly listeners = new Set<() => void>();
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  has(pageIndex: number): boolean {
+    return this.cached.has(pageIndex);
+  }
+
+  update(next: ReadonlySet<number>): void {
+    if (this.cached === next) return;
+    this.cached = next;
+    for (const listener of this.listeners) listener();
+  }
+}
+
+/** Draws filmstrip pictures from the pages saved on this device with a stable renderer identity. */
 function usePageThumbnails(data: ReaderPageData, activePageIndex: number, enabled: boolean) {
   const cacheContext = useCoverCacheContext();
   const cached = useCachedPageIndexes({ data, cacheContext, activePageIndex, enabled });
+  const [store] = useStateReducer<CachedPagesStore, never>(
+    (current) => current,
+    () => new CachedPagesStore(),
+  );
+
+  useLayoutEffect(() => {
+    store.update(cached);
+  }, [cached, store]);
+
+  const { providerId, mangaId, chapterId } = data;
+  const pages = data.chapter.pages;
   return useCallback(
-    (page: number) => <PageThumbnail data={data} page={page} cached={cached} />,
-    [cached, data],
+    (page: number) => {
+      const target = pages[page - 1];
+      if (target === undefined) return null;
+      return (
+        <PageThumbnail
+          providerId={providerId}
+          mangaId={mangaId}
+          chapterId={chapterId}
+          pageIndex={target.index}
+          remoteUrl={target.image.url}
+          store={store}
+        />
+      );
+    },
+    [chapterId, mangaId, pages, providerId, store],
   );
 }
 
@@ -1149,34 +1260,56 @@ function OfflineNote({ note }: { note: string | null }) {
  * One filmstrip picture, from this device only: a page that is not saved yet keeps its numbered
  * frame, so opening the deck never downloads the chapter.
  */
-function PageThumbnail({
-  data,
-  page,
-  cached,
+const PageThumbnail = memo(function PageThumbnail({
+  providerId,
+  mangaId,
+  chapterId,
+  pageIndex,
+  remoteUrl,
+  store,
 }: {
-  readonly data: ReaderPageData;
-  readonly page: number;
-  readonly cached: ReadonlySet<number>;
+  readonly providerId: ReaderPageData['providerId'];
+  readonly mangaId: ReaderPageData['mangaId'];
+  readonly chapterId: ReaderPageData['chapterId'];
+  readonly pageIndex: number;
+  readonly remoteUrl: string;
+  readonly store: CachedPagesStore;
 }) {
-  const target = data.chapter.pages[page - 1];
-  if (target === undefined || !cached.has(target.index)) return null;
-  return <CachedThumbnail data={data} pageIndex={target.index} remoteUrl={target.image.url} />;
-}
+  const isCached = useSyncExternalStore(
+    store.subscribe,
+    () => store.has(pageIndex),
+    () => false,
+  );
+  if (!isCached) return null;
+  return (
+    <CachedThumbnail
+      providerId={providerId}
+      mangaId={mangaId}
+      chapterId={chapterId}
+      pageIndex={pageIndex}
+      remoteUrl={remoteUrl}
+    />
+  );
+});
 
-function CachedThumbnail({
-  data,
+const CachedThumbnail = memo(function CachedThumbnail({
+  providerId,
+  mangaId,
+  chapterId,
   pageIndex,
   remoteUrl,
 }: {
-  readonly data: ReaderPageData;
+  readonly providerId: ReaderPageData['providerId'];
+  readonly mangaId: ReaderPageData['mangaId'];
+  readonly chapterId: ReaderPageData['chapterId'];
   readonly pageIndex: number;
   readonly remoteUrl: string;
 }) {
   const { src, failed } = usePageObjectUrl({
     context: useCoverCacheContext(),
-    providerId: data.providerId,
-    mangaId: data.mangaId,
-    chapterId: data.chapterId,
+    providerId,
+    mangaId,
+    chapterId,
     pageIndex,
     remoteUrl,
     retention: 'read',
@@ -1185,9 +1318,16 @@ function CachedThumbnail({
   });
   if (failed || src === undefined) return null;
   return (
-    <img src={src} alt="" draggable={false} decoding="async" className="size-full object-cover" />
+    <img
+      src={src}
+      alt=""
+      draggable={false}
+      loading="lazy"
+      decoding="async"
+      className="size-full object-cover"
+    />
   );
-}
+});
 
 function PagePreview({
   data,
