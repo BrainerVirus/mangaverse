@@ -221,6 +221,45 @@ test("each web channel builds with its own channel, and nightly with its own ver
       good.nightlyWorkflow.slice(webJob).replace("NIGHTLY_VERSION: $", "OTHER_VERSION: $"),
   });
   assert.match(unversioned.join("\n"), /set the nightly version before the build/);
+
+  const prodUnresolved = pipelineDefects({
+    ...good,
+    webReleaseWorkflow: good.webReleaseWorkflow.replace(
+      "scripts/web-release-version.mjs",
+      "scripts/other.mjs",
+    ),
+  });
+  assert.match(prodUnresolved.join("\n"), /verify must resolve and expose the web release version/);
+
+  const prodMissingOutput = pipelineDefects({
+    ...good,
+    webReleaseWorkflow: good.webReleaseWorkflow.replace(
+      "version: ${{ steps.verify.outputs.version }}",
+      "other: ${{ steps.verify.outputs.version }}",
+    ),
+  });
+  assert.match(
+    prodMissingOutput.join("\n"),
+    /verify must resolve and expose the web release version/,
+  );
+
+  const prodUnassigned = pipelineDefects({
+    ...good,
+    webReleaseWorkflow: good.webReleaseWorkflow.replace(
+      "j.version=process.env.WEB_RELEASE_VERSION",
+      "j.other=process.env.WEB_RELEASE_VERSION",
+    ),
+  });
+  assert.match(prodUnassigned.join("\n"), /deploy must set WEB_RELEASE_VERSION before the build/);
+
+  const prodLateStamp = pipelineDefects({
+    ...good,
+    webReleaseWorkflow: good.webReleaseWorkflow.replace(
+      /      - name: Set web release version[\s\S]*?(?=      - name: Build the prebuilt Vercel output)/,
+      "",
+    ),
+  });
+  assert.match(prodLateStamp.join("\n"), /deploy must set WEB_RELEASE_VERSION before the build/);
 });
 
 test("nightly web and production web deploy through the pinned prebuilt Vercel flow", () => {
@@ -343,6 +382,11 @@ test("a Vercel output with Cloudflare files or external assets is reported", () 
     rmSync(join(root, "_worker.js"));
     writeFileSync(join(root, "index.html"), '<script src="/theme-boot.js"></script>');
     writeFileSync(join(root, "assets/a.css"), "body{}");
+    assert.deepEqual(outputDefects(root), []);
+
+    writeFileSync(join(root, "sw.js"), "/* unstamped */\n");
+    assert.match(outputDefects(root).join("\n"), /sw\.js: missing build version stamp/);
+    writeFileSync(join(root, "sw.js"), "/* mangaverse-build: 0.2.3-web.20261229.18 */\n");
     assert.deepEqual(outputDefects(root), []);
   } finally {
     rmSync(root, { recursive: true, force: true });
