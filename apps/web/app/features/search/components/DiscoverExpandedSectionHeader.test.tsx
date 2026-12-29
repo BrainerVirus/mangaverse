@@ -266,4 +266,53 @@ describe('DiscoverExpandedSectionHeader', () => {
     expect(animatedBar.style.opacity).toBe('0');
     expect(animatedBar.style.visibility).toBe('hidden');
   });
+
+  it('disconnects its IntersectionObserver on unmount', () => {
+    const { unmount } = render(
+      <main id="main-content">
+        <DiscoverExpandedSectionHeader
+          title="Popular"
+          backLabel="Back to discover"
+          onBack={() => {}}
+        />
+      </main>,
+    );
+
+    const observer = MockIntersectionObserver.instances[0]!;
+    expect(observer.disconnected).toBe(false);
+
+    unmount();
+    expect(observer.disconnected).toBe(true);
+  });
+
+  it('gates pill pointer-events on compact so the full Back button stays clickable while exiting', () => {
+    render(
+      <main id="main-content">
+        <DiscoverExpandedSectionHeader
+          title="Recent"
+          backLabel="Back to discover"
+          onBack={() => {}}
+        />
+      </main>,
+    );
+
+    const sticky = document.querySelector<HTMLElement>('[data-discover-sticky-header]')!;
+    const pillWrapper = sticky.firstElementChild?.firstElementChild as HTMLElement | null;
+    expect(pillWrapper).not.toBeNull();
+    expect(pillWrapper).toHaveClass('pointer-events-none');
+    expect(pillWrapper).not.toHaveClass('pointer-events-auto');
+
+    const observer = MockIntersectionObserver.instances[0]!;
+    act(() => {
+      observer.emit({ isIntersecting: false, top: -64, rootTop: 0 });
+    });
+    expect(pillWrapper).toHaveClass('pointer-events-auto');
+    expect(pillWrapper).not.toHaveClass('pointer-events-none');
+
+    act(() => {
+      observer.emit({ isIntersecting: true, top: 8, rootTop: 0 });
+    });
+    expect(pillWrapper).toHaveClass('pointer-events-none');
+    expect(pillWrapper).not.toHaveClass('pointer-events-auto');
+  });
 });

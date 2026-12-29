@@ -1157,6 +1157,12 @@
     }
   }
 
+  /* Expanded Discover sections stick a compact glass pill at the top; keep reverse keyboard
+     navigation from tucking focused cards behind it. */
+  [data-app-nav-offset]:has([data-discover-sticky-header]) {
+    scroll-padding-top: 4.5rem;
+  }
+
   /* From the tablet class up a rail exists and the shell itself clears the indicator. */
   @media (width >= 37.5rem) {
     [data-app-shell] {

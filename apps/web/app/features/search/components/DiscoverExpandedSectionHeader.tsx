@@ -95,7 +95,13 @@ export function DiscoverExpandedSectionHeader({
           aria-hidden={!compact || undefined}
           className="invisible pt-2 opacity-0 tablet:pt-3"
         >
-          <div className="pointer-events-auto inline-flex max-w-full">
+          <div
+            className={
+              compact
+                ? 'pointer-events-auto inline-flex max-w-full'
+                : 'pointer-events-none inline-flex max-w-full'
+            }
+          >
             <GlassSurface
               level="regular"
               plate

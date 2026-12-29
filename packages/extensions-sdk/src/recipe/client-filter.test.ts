@@ -494,7 +494,18 @@ describe('recipe clientFilter execution, matching, ranking, pagination & caching
     if (!punctuation.ok) return;
     expect(punctuation.value.items).toEqual([]);
 
-    // All 4 queries hit upstream only once!
+    // Standalone combining diacritic mark does NOT collapse to empty and dump the catalog
+    const combiningMark = await runRecipeOperation(
+      staticCatalogRecipe(),
+      'search',
+      { query: '\u0301' },
+      { request: stub.request, catalogCache: cache },
+    );
+    expect(combiningMark.ok).toBe(true);
+    if (!combiningMark.ok) return;
+    expect(combiningMark.value).toEqual({ items: [], hasMore: false });
+
+    // All 5 queries hit upstream only once!
     expect(stub.calls).toHaveLength(1);
     expect(stub.calls[0]?.url).toBe('https://api.olympus.example/api/series');
   });

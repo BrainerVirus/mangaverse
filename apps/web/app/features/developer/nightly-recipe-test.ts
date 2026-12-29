@@ -502,12 +502,18 @@ function readRequestedOperation(init: RequestInit | undefined): string | undefin
   return typeof candidate === 'string' ? candidate : undefined;
 }
 
+function readContentTypeHeader(headers: HeadersInit | undefined): string | undefined {
+  if (headers === undefined) return undefined;
+  const value = new Headers(headers).get('content-type')?.trim();
+  return value !== undefined && value.length > 0 ? value : undefined;
+}
+
 /**
  * Runs a single validated recipe operation against the configured nightly web gateway
  * inside an ephemeral worker host. Always fails closed: never falls back to direct
- * browser `fetch`, refuses non-GET requests or bodies, refreshes once on 401, maps
- * gateway JSON refusals into typed `AppError`s, records events into the developer
- * request log, and disposes the worker host on completion or failure.
+ * browser `fetch`, refuses methods outside GET/POST and invalid bodies, refreshes once
+ * on 401, maps gateway JSON refusals into typed `AppError`s, records events into the
+ * developer request log, and disposes the worker host on completion or failure.
  */
 export async function runNightlyGatewayRecipeTest(
   input: NightlyRecipeTestInput,
@@ -565,11 +571,34 @@ export async function runNightlyGatewayRecipeTest(
     return async (requestInput: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       if (init?.signal?.aborted === true) throw abortFailure(init.signal);
       const method = init?.method?.toUpperCase() ?? 'GET';
-      if (method !== 'GET' || init?.body !== undefined) {
-        const refusal = platformGatewayRefused('Live web tests only support GET requests.', {
+      const rawBody = init?.body;
+      if (method !== 'GET' && method !== 'POST') {
+        const refusal = platformGatewayRefused(
+          'Live web tests only support GET and POST requests.',
+          {
+            status: 405,
+            gatewayError: 'method_not_allowed',
+          },
+        );
+        lastGatewayError = refusal;
+        throw refusal;
+      }
+      if (method === 'GET' && rawBody !== undefined && rawBody !== null) {
+        const refusal = platformGatewayRefused('Live web GET requests cannot carry a body.', {
           status: 405,
           gatewayError: 'method_not_allowed',
         });
+        lastGatewayError = refusal;
+        throw refusal;
+      }
+      if (rawBody !== undefined && rawBody !== null && typeof rawBody !== 'string') {
+        const refusal = platformGatewayRefused(
+          'Live web POST requests only support string bodies.',
+          {
+            status: 405,
+            gatewayError: 'method_not_allowed',
+          },
+        );
         lastGatewayError = refusal;
         throw refusal;
       }
@@ -581,12 +610,17 @@ export async function runNightlyGatewayRecipeTest(
             ? requestInput.toString()
             : requestInput.url;
       const gatewayOperation = readRequestedOperation(init) ?? operation;
+      const body = method === 'POST' && typeof rawBody === 'string' ? rawBody : undefined;
+      const contentType = method === 'POST' ? readContentTypeHeader(init?.headers) : undefined;
 
       const send = (accessToken: string): Promise<Response> =>
         sendGateway(config, {
           providerId: review.providerId,
           operation: gatewayOperation,
           targetUrl,
+          ...(method === 'POST' ? { method: 'POST' as const } : {}),
+          ...(body !== undefined ? { body } : {}),
+          ...(contentType !== undefined ? { contentType } : {}),
           accessToken,
           ...(init?.signal !== undefined ? { signal: init.signal } : {}),
           ...(deps.fetchImpl !== undefined ? { fetchImpl: deps.fetchImpl } : {}),
