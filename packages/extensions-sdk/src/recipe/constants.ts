@@ -142,14 +142,20 @@ export type RecipeParamType = (typeof RECIPE_PARAM_TYPES)[number];
 /**
  * Request headers a recipe may set. Everything else (cookies, authorization,
  * host and forwarding headers) is refused: the transport owns those.
+ * `x-requested-with` is restricted to `XMLHttpRequest` for reviewed AJAX endpoints.
  */
-export const RECIPE_ALLOWED_HEADERS = ['accept', 'accept-language', 'user-agent'] as const;
+export const RECIPE_ALLOWED_HEADERS = [
+  'accept',
+  'accept-language',
+  'user-agent',
+  'x-requested-with',
+] as const;
 export type RecipeAllowedHeader = (typeof RECIPE_ALLOWED_HEADERS)[number];
 
 /**
- * Methods a v2 operation may declare. Desktop main enforces declared POST/HEAD;
- * web and the gateway remain GET-only and refuse every other method regardless
- * of what a recipe declares (S14b, proposal §4 and §A.5 T4).
+ * Methods a v2 operation may declare. Desktop main enforces declared GET/HEAD/POST;
+ * web and the gateway enforce reviewed GET and reviewed form/json POST (HEAD and
+ * GraphQL remain desktop-only).
  */
 export const RECIPE_REQUEST_METHODS = ['GET', 'HEAD', 'POST'] as const;
 export type RecipeRequestMethod = (typeof RECIPE_REQUEST_METHODS)[number];

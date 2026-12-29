@@ -16,6 +16,9 @@ export interface GatewayTargetRequest {
   readonly version?: string;
   readonly digest?: string;
   readonly operation?: string;
+  readonly method?: 'GET' | 'POST';
+  readonly body?: string;
+  readonly contentType?: string;
 }
 
 /** The gateway's fetch endpoint, or undefined when the base is unusable. */
@@ -31,6 +34,15 @@ function gatewayFields(target: GatewayTargetRequest): URLSearchParams {
   for (const name of ['version', 'digest', 'operation'] as const) {
     const value = target[name];
     if (value !== undefined && value.length > 0) fields.set(name, value);
+  }
+  if (target.method !== undefined && target.method !== 'GET') {
+    fields.set('method', target.method);
+  }
+  if (target.body !== undefined) {
+    fields.set('body', target.body);
+  }
+  if (target.contentType !== undefined && target.contentType.length > 0) {
+    fields.set('contentType', target.contentType);
   }
   fields.set('url', target.targetUrl);
   return fields;
@@ -109,6 +121,12 @@ export async function fetchThroughGateway(
     cache: 'no-store',
     ...(options.signal !== undefined ? { signal: options.signal } : {}),
   };
+
+  // Upstream POST operations never tunnel through the legacy GET /fetch query string.
+  const isUpstreamPost = options.method === 'POST' || options.body !== undefined;
+  if (isUpstreamPost) {
+    return fetchImpl(endpoint, { ...init, method: 'POST', body: fields });
+  }
 
   for (;;) {
     const mode = gatewayMethod.get(endpoint.origin);

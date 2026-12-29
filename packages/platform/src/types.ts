@@ -162,7 +162,7 @@ export interface ProviderNetworkRegistration {
   /**
    * Desktop-only per-operation transport grants mirrored from the reviewed
    * recipe (method, URL template, query, headers, body, state). Web and the
-   * gateway ignore it and stay GET-only.
+   * gateway ignore this client hint and enforce server-signed plans instead.
    */
   readonly transport?: ProviderTransportPolicy;
 }

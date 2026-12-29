@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- GPU-composited enter/exit animation for the bottom reader deck and mobile page timeline performance optimizations (#948).
+- reviewed, strictly bounded POST operation support (empty, form, and JSON bodies plus XMLHttpRequest header) across the recipe SDK, web gateway plan compiler/Worker, platform transport, and recipe/policy CLI tools to unlock Madara shops such as MangaSushi (#950).
 - Automatic language-based installation of verified default official Store shops (`weebcentral`, `mangapill`, `mangagoku`, `asurascans` for English; `zonatmo`, `ikigai`, `apollcomics`, `olympus` for Spanish) through the signed-recipe verification path once signed in, online, and a verified catalog is saved on the device—respecting adult-content settings, platform and host-version compatibility, and never reinstalling shops the reader explicitly uninstalled—alongside audited language-ranked default Home shop selection in Discover (`resolveHomeProviderId`) that always preserves explicit user choices.
 - Extended recipe schema v2, web gateway policy plans, recipe provider runtime, and Discover integration to support optional `browseTrending`, `browseRecent`, `browseTopRated`, `browseFinished`, and `browseGenre` operations alongside `sections.{trending,recent,topRated,finished,genres}`, letting recipe-based shops offer the full Discover experience (Spotlight hero, rails, finished cover wall, and localized "Browse by genre" tiles) with strict genre parameter validation and backwards compatibility for existing recipes.
 - Automated CI gateway policy signing and Cloudflare KV (`policy:active`) publishing for both nightly (`gateway-nightly`) and production (`gateway-production`) via `.github/workflows/gateway-policy.yml` and non-interactive `scripts/gateway-policy.mjs sign --key-env <VAR> --channel <nightly|stable> --yes [--out <file>] [--no-write-policy]`, and drafted Weeb Central, MangaPill, TmoManhwa and ZonaTMO into `gateway/policy.nightly.json` (revision 5) (#804).
@@ -66,7 +68,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- Store and Settings Y-axis scroll lockups and Settings control flickering on iOS Safari
+- iOS Safari no longer auto-zooms when focusing search or text inputs on mobile (#946).
+- touch scrolling on mobile web grids, rails, and chapter lists no longer accidentally opens manga or chapters (#945).
+- Store and Settings Y-axis scroll lockups and Settings control flickering on iOS Safari (#944).
 - Home/Discover load failures, spurious cancelled detail refresh errors, and slow/failing covers on web shops (#941).
 - Fixed recipe-based chapter loading and page-locator refresh (`ensureProviderChapterPages` and `refreshProviderChapterPageLocator`) to send `chapter.providerChapterId` instead of the release-keyed app chapter id when calling `provider.getPages`, fixing HTTP 404 failures when opening Asura Scans chapters in the reader while keeping page ids keyed on the stable `releaseId` (#942).
 - Accepted benign raster MIME aliases (such as WebP or PNG bytes served with `Content-Type: image/jpeg` by CDNs) in `gateImageBytes()` by normalizing to the sniffed MIME when both sides are safe supported raster formats while keeping JXL, SVG, unsupported AVIF, and corrupt-byte refusals strict; replaced harsh red error boxes on manga detail covers, detail load failures, and chapter/related load failures with calm cover-initial placeholders, silent background transient retries with reconnect/focus recovery, and `ThemedStatusPage` status surfaces.

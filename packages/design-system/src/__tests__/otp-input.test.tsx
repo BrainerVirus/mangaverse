@@ -33,7 +33,14 @@ describe('OTPInput', () => {
       expect(slot).not.toHaveClass('size-10', 'shrink-0');
     }
     const root = container.querySelector('[data-slot="otp-input"]');
-    expect(root).toHaveClass('@container', 'w-full', 'gap-1', '@xs:gap-1.5', '@sm:gap-2');
+    expect(root).toHaveClass(
+      '@container',
+      'w-full',
+      'text-base',
+      'gap-1',
+      '@xs:gap-1.5',
+      '@sm:gap-2',
+    );
     expect(root).not.toHaveClass('flex-wrap');
     expect(container.querySelector('[data-slot="otp-input-group"]')).toHaveClass(
       'grid',

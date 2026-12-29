@@ -1,4 +1,4 @@
-import { useId, useReducer, useRef, type ReactNode, type UIEvent } from 'react';
+import { useId, useMemo, useReducer, useRef, type ReactNode, type UIEvent } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { getDefaultProviderId, largeCoverCacheId, useCoverObjectUrl } from '@app/cache';
@@ -8,6 +8,7 @@ import { getMangaCoverUrl, type MangaId, type MangaIdentity } from '@app/shared'
 import { Heart, LoaderCircle, Play } from 'lucide-react';
 import { CoverInitial } from '@/components/manga/CoverInitial.js';
 import { PosterNumbers } from '@/components/manga/PosterNumbers.js';
+import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 import { CARD_ACTION } from '@/features/card-actions/card-menu.js';
 import { useLibraryEntryForManga } from '@/features/card-actions/library-entries-context.js';
 import { useLibraryMembership } from '@/stores/useLibraryMembershipStore.js';
@@ -161,6 +162,10 @@ function PosterSlide({
   const inLibrary = useLibraryMembership(manga.id, saved);
   const score = useCommunityScore(manga.id);
   const started = useLibraryEntryForManga(manga.id)?.lastReadChapterId !== undefined;
+  const artTapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
+  const titleTapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
+  const readTapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
+  const heartTapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
   return (
     <li data-poster-slide="" className={cn(SLIDE, 'snap-start snap-always')}>
       {/* The art opens the title too; the title itself is the control that keyboards get. */}
@@ -168,8 +173,11 @@ function PosterSlide({
         type="button"
         tabIndex={-1}
         aria-hidden="true"
-        className="absolute inset-0 -z-10 cursor-pointer"
-        onClick={onOpen}
+        className="touch-manipulation absolute inset-0 -z-10 cursor-pointer"
+        {...artTapGuard.handlers}
+        onClick={(event) => {
+          if (!artTapGuard.shouldSuppressClick(event)) onOpen();
+        }}
       >
         <PosterArt manga={manga} largeUrl={largeUrl} near={near} />
       </button>
@@ -180,8 +188,11 @@ function PosterSlide({
             <button
               type="button"
               title={title}
-              className="block max-w-full cursor-pointer rounded-control text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={onOpen}
+              className="touch-manipulation block max-w-full cursor-pointer rounded-control text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              {...titleTapGuard.handlers}
+              onClick={(event) => {
+                if (!titleTapGuard.shouldSuppressClick(event)) onOpen();
+              }}
             >
               {/* On its own element: Safari does not clamp lines on a button. */}
               <span className="line-clamp-2 pb-0.5 break-words">{title}</span>
@@ -209,7 +220,11 @@ function PosterSlide({
               aria-describedby={titleId}
               aria-busy={starting || undefined}
               aria-disabled={starting || undefined}
-              onClick={starting ? undefined : onRead}
+              {...readTapGuard.handlers}
+              onClick={(event) => {
+                if (readTapGuard.shouldSuppressClick(event) || starting) return;
+                onRead();
+              }}
             >
               {starting ? (
                 <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
@@ -238,7 +253,9 @@ function PosterSlide({
                 comment: 'Toggle button on a cover: pressed means the title is in the library.',
                 message: `Save to library: ${title}`,
               })}
+              {...heartTapGuard.handlers}
               onClick={(event) => {
+                if (heartTapGuard.shouldSuppressClick(event)) return;
                 onAction(inLibrary ? CARD_ACTION.unheart : CARD_ACTION.addToLibrary);
                 togglePop(event.currentTarget.firstElementChild, {
                   reducedMotion: getReducedMotionPreference(),

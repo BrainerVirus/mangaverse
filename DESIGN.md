@@ -1068,7 +1068,9 @@ looping animation or ScrollTrigger to the reading surface.
   side, never the theme's edge. Corner radii are fixed stage tokens: 20px on the inset side sheet
   (inset 12px, at most `max-w-md`), 22px on the phone bottom sheet (at most `85svh`, drag handle),
   never the theme's `--radius-glass`; the top/bottom stage plates are 24px. Open and close fade
-  opacity only (no slide), and chrome show/hide moves opacity only, never y or translate. The
+  opacity only (no slide); top chrome fades opacity only, while the bottom deck enters and exits
+  with a calm 20px GPU-composited `transform`/`opacity` slide (within §5's 24px cap; instant snap
+  with zero travel under `prefers-reduced-motion`). The
   header is one flex row with the title and a 44px close button, followed by the full-width scope
   segmented control (This title / All titles) with two lines of help reserved so switching scope
   never resizes the sheet; header, body and footer share a 20px inset with full-bleed hairlines.
@@ -1125,8 +1127,10 @@ looping animation or ScrollTrigger to the reading surface.
   transition in continuous scroll. No animation may delay navigation, zoom, scroll or preloading.
 - The stage, page art, tap zones, zoom layer and insets never move except through that page-layer
   turn. No Flip, morph or stagger on pages. Chrome buttons press with a colour change or
-  `scale .96` only, never a translate, so tap geometry never shifts. Chrome show/hide and the
-  settings sheet fade opacity only; reader dialogs use opacity only, and reader tooltips and
+  `scale .96` only, never a translate, so tap geometry never shifts. Top chrome, the settings
+  sheet and reader dialogs fade opacity only, while the bottom deck enters and exits with a calm
+  20px GPU-composited `transform`/`opacity` slide (within §5's 24px cap; instant snap under
+  `prefers-reduced-motion`); reader tooltips and
   dialogs wear the stage hairline and fixed shadow, never the theme's edge.
 - Transient reader feedback is an always-mounted polite live region above the phone band when the
   chrome is open; it clears on a timeout, a chapter change or unmount.

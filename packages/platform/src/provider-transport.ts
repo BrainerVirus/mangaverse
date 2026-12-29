@@ -127,7 +127,7 @@ const providerOperationStepTransportSchema = z.strictObject({
         .refine((value) => /^[A-Za-z0-9-]+$/.test(value)),
       z.string().max(512),
     )
-    .refine((headers) => Object.keys(headers).length <= 3, { message: 'too many headers' })
+    .refine((headers) => Object.keys(headers).length <= 4, { message: 'too many headers' })
     .optional(),
   contextHeaders: z
     .array(z.enum(PROVIDER_CONTEXT_HEADERS))

@@ -174,4 +174,36 @@ describe('fetchThroughGateway', () => {
     expect(second.status).toBe(200);
     expect(refusedResponse?.bodyUsed).toBe(true);
   });
+
+  it('sends reviewed POST method, body and contentType in the POST /fetch form and never falls back to GET', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async () => methodNotAllowed());
+    const response = await fetchThroughGateway(
+      { url: 'https://post-op.example', getAccessToken: () => 'session-token' },
+      {
+        providerId: 'mangasushi',
+        version: '1.0.0',
+        operation: 'chapters',
+        targetUrl: 'https://mangasushi.org/manga/solo/ajax/chapters/',
+        method: 'POST',
+        body: 'action=manga_get_chapters',
+        contentType: 'application/x-www-form-urlencoded',
+        accessToken: 'session-token',
+        fetchImpl,
+      },
+    );
+    expect(response.status).toBe(405);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [input, init] = fetchImpl.mock.calls[0]!;
+    expect(String(input)).toBe('https://post-op.example/fetch');
+    expect(init?.method).toBe('POST');
+    expect(Object.fromEntries(new URLSearchParams(String(init?.body)))).toEqual({
+      provider: 'mangasushi',
+      version: '1.0.0',
+      operation: 'chapters',
+      method: 'POST',
+      body: 'action=manga_get_chapters',
+      contentType: 'application/x-www-form-urlencoded',
+      url: 'https://mangasushi.org/manga/solo/ajax/chapters/',
+    });
+  });
 });
