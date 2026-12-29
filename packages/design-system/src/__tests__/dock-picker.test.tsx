@@ -73,6 +73,8 @@ describe('DockPicker', () => {
   it('Given no match or an empty field, Then Enter picks nothing, and no match says so', () => {
     const { list, onValueChange } = renderPicker({ options: many });
     const field = list.getByRole('searchbox');
+    // 16px body size keeps iOS Safari from auto-zooming when focusing the dock search field.
+    expect(field).toHaveClass('type-body-lg');
     fireEvent.keyDown(field, { key: 'Enter' });
     fireEvent.change(field, { target: { value: 'zzz' } });
     expect(list.getByRole('status')).toHaveTextContent('No source matches');

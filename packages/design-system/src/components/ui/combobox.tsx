@@ -293,7 +293,7 @@ const ComboboxInput = React.forwardRef<HTMLInputElement, ComboboxInputProps>(
         {...(markedInvalid ? { 'aria-invalid': true } : {})}
         className={cn(
           inChips
-            ? 'h-7 min-w-16 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed'
+            ? 'h-7 min-w-16 flex-1 bg-transparent text-base md:pointer-fine:text-sm text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed'
             : cn(INPUT_FIELD, 'rounded-control pr-9', markedInvalid && 'border-destructive'),
           className,
         )}
@@ -343,7 +343,7 @@ const ComboboxChips = React.forwardRef<HTMLDivElement, ComboboxChipsProps>(
         ref={ref}
         {...definedProps(props)}
         className={cn(
-          'relative flex min-h-10 w-full cursor-text flex-wrap items-center gap-1 rounded-control edge bg-surface py-1 pl-2 pr-9 text-sm pointer-coarse:min-h-11 ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 data-disabled:cursor-not-allowed data-disabled:opacity-50',
+          'relative flex min-h-10 w-full cursor-text flex-wrap items-center gap-1 rounded-control edge bg-surface py-1 pl-2 pr-9 text-base md:pointer-fine:text-sm pointer-coarse:min-h-11 ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 data-disabled:cursor-not-allowed data-disabled:opacity-50',
           invalid && 'border-destructive',
           className,
         )}
