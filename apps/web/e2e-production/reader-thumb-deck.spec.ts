@@ -164,30 +164,31 @@ test.describe('phone reader', () => {
   }, testInfo) => {
     await openSpanishReader(page);
     await tap(page, 0.5, 0.45);
-    const opener = toolbar(page).getByRole('button', { name: 'Capítulos e idioma' });
+    const opener = toolbar(page).getByRole('button', { name: 'Capítulos', exact: true });
     await opener.click();
-    const sheet = page.getByRole('dialog', { name: 'Capítulos e idioma' });
-    const chapters = sheet.getByRole('listbox', { name: 'Capítulos' }).getByRole('option');
-    await expect(chapters).toHaveCount(7);
+    const sheet = page.getByRole('dialog', { name: 'Capítulos' });
+    const drum = sheet.locator('[data-chapter-drum]');
+    const chapters = drum
+      .locator('[data-drum-face]:not([inert])')
+      .getByRole('listbox', { name: 'Capítulos' })
+      .getByRole('option');
+    await settledBox(drum);
+    await expect(chapters).toHaveCount(CHAPTERS['es']!);
     await expect(sheet.locator('[aria-current="true"]')).toContainText('ES 1');
-    // The saved languages leave room for the chapters; the source's others are one tap away.
     await expect(chapters.first()).toBeInViewport();
-    await expect(sheet.getByRole('button', { name: 'Francés' })).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('chapters.png') });
-    await sheet.getByRole('button', { name: 'Cargar desde la tienda' }).click();
-    await expect(sheet.getByRole('button', { name: 'Francés' })).toBeVisible();
 
-    await sheet.getByRole('button', { name: /^Inglés/ }).click();
-    await expect(chapters).toHaveCount(4);
-    await expect(sheet.getByRole('button', { name: /^Inglés/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    const english = sheet.getByRole('tab', { name: 'Inglés', exact: true });
+    await english.click();
+    await expect(english).toHaveAttribute('aria-selected', 'true');
+    await expect(chapters).toHaveCount(CHAPTERS['en']!);
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
     await expect(opener).toBeFocused();
 
     await opener.click();
+    await settledBox(drum);
+    await english.click();
     const enTwo = chapters.filter({ hasText: 'EN 2' });
     await enTwo.click();
     await expect(enTwo).toHaveAttribute('aria-selected', 'true');
