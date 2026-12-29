@@ -394,6 +394,40 @@ describe('source numbers on a list (v2)', () => {
     ]);
   });
 
+  it('reads the newest chapter and its time, and leaves out what it cannot read', async () => {
+    const rows = [
+      { chapter: '#241', at: '2026-12-29T10:30:00+02:00' },
+      { chapter: 'Chapter 12.5', at: '2026-12-29 10:30' },
+      { chapter: 'Oneshot', at: '2 days ago' },
+      { chapter: 7, at: '2026-12-29' },
+      {},
+    ].map((extra, index) => ({ id: `d-${index}`, title: `Title ${index}`, ...extra }));
+    const recipe = browseRecipe();
+    const latest = operationOf(recipe, 'browseLatest');
+    latest['map'] = {
+      ...(latest['map'] as JsonObject),
+      latestChapter: 'chapter',
+      latestChapterAt: 'at',
+    };
+    const stub = createStubRequest(() => ({ body: JSON.stringify({ total: 5, data: rows }) }));
+    const result = await runRecipeOperation(
+      recipe,
+      'browseLatest',
+      { page: 1, limit: 20 },
+      { request: stub.request, contentSelection: { kind: 'all' } },
+    );
+    expect(result).toMatchObject({ ok: true });
+    if (!result.ok) return;
+    const items = (result.value as unknown as { items: JsonObject[] }).items;
+    expect(items.map((item) => [item['latestChapter'], item['latestChapterAt']])).toEqual([
+      ['241', '2026-12-29T08:30:00.000Z'],
+      ['12.5', '2026-12-29T10:30:00.000Z'],
+      [undefined, undefined],
+      ['7', '2026-12-29T00:00:00.000Z'],
+      [undefined, undefined],
+    ]);
+  });
+
   it('refuses a scale with no score, an unknown scale and v1 documents', () => {
     expect(invalidPath(mapping({}, 5))).toBe('operations.browsePopular.scoreScale');
     expect(invalidPath(mapping(numbers, 7))).toContain('operations.browsePopular');

@@ -878,6 +878,27 @@ function altTitlesFrom(mapper: ItemMapper): AppResult<readonly string[]> {
   return ok(out);
 }
 
+const CHAPTER_NUMBER = /\d+(?:\.\d+)?/;
+const DATE_WITHOUT_ZONE = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?$/;
+
+/** The first number in what the site writes: "#241", "Chapter 12.5", "chapter-8". */
+function chapterNumberIn(value: unknown): string | undefined {
+  const text = templateText(value);
+  return text === undefined ? undefined : CHAPTER_NUMBER.exec(text)?.[0];
+}
+
+/**
+ * An ISO instant, or nothing: a date nobody can read must not cost the title its place. A site that
+ * writes no zone is read as UTC, which is at most a few hours off.
+ */
+function instantIn(value: unknown): string | undefined {
+  const text = templateText(value)?.trim();
+  if (text === undefined || text.length === 0) return undefined;
+  const local = DATE_WITHOUT_ZONE.exec(text);
+  const at = Date.parse(local === null ? text : `${local[1]}T${local[2] ?? '00:00'}Z`);
+  return Number.isNaN(at) ? undefined : new Date(at).toISOString();
+}
+
 function normalizeSearchItem(
   mapper: ItemMapper,
   index: number,
@@ -898,6 +919,12 @@ function normalizeSearchItem(
   if (!count.ok) return count;
   const communityScore = positiveNumber(score.value, scoreScale);
   const chapterCount = positiveNumber(count.value, Number.MAX_SAFE_INTEGER);
+  const newest = mapper.scalar('latestChapter');
+  if (!newest.ok) return newest;
+  const newestAt = mapper.scalar('latestChapterAt');
+  if (!newestAt.ok) return newestAt;
+  const latestChapter = chapterNumberIn(newest.value);
+  const latestChapterAt = instantIn(newestAt.value);
   return ok({
     providerMangaId: toProviderMangaId(mangaId.value),
     title: title.value,
@@ -905,6 +932,8 @@ function normalizeSearchItem(
     ...(coverUrl.value !== undefined ? { coverUrl: coverUrl.value } : {}),
     ...(communityScore !== undefined ? { communityScore: (communityScore / scoreScale) * 10 } : {}),
     ...(chapterCount !== undefined && Number.isInteger(chapterCount) ? { chapterCount } : {}),
+    ...(latestChapter !== undefined ? { latestChapter } : {}),
+    ...(latestChapterAt !== undefined ? { latestChapterAt } : {}),
   });
 }
 

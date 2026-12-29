@@ -325,6 +325,8 @@ export const RECIPE_MAX_TIMEOUT_MS = 30_000;
 export const RECIPE_V2_MAP_FIELDS: readonly string[] = [
   'communityScore',
   'chapterCount',
+  'latestChapter',
+  'latestChapterAt',
   'altTitles',
   'description',
 ];
@@ -332,7 +334,13 @@ export const RECIPE_V2_MAP_FIELDS: readonly string[] = [
 /** The scales a source may score titles on; the app always shows 0 to 10. */
 export const RECIPE_SCORE_SCALES = [5, 10, 100] as const;
 
-const BROWSE_OPTIONAL_FIELDS = ['coverUrl', 'communityScore', 'chapterCount'] as const;
+const BROWSE_OPTIONAL_FIELDS = [
+  'coverUrl',
+  'communityScore',
+  'chapterCount',
+  'latestChapter',
+  'latestChapterAt',
+] as const;
 const SEARCH_OPTIONAL_FIELDS = [...BROWSE_OPTIONAL_FIELDS, 'altTitles', 'description'] as const;
 
 /** Map keys each operation understands; the first n entries are required. */
