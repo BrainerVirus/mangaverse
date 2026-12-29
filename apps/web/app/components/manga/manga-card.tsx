@@ -24,6 +24,7 @@ import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import { buildCardMenuItems, CARD_ACTION } from '@/features/card-actions/card-menu.js';
 import { formatters } from '@/i18n/formatters.js';
 import { createLongPress } from '@/lib/long-press.js';
+import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 import { LibraryHeart } from './LibraryHeart.js';
 import { OfflineBadge } from './OfflineBadge.js';
@@ -709,6 +710,7 @@ function CardPressArea({
   numbers,
 }: CardPressAreaProps) {
   const longPress = useMemo(() => createLongPress(), []);
+  const tapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
   const openMenu = () => onOpenMenu?.();
   const Text = CARD_TEXT[density];
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -721,7 +723,9 @@ function CardPressArea({
   // The cover morph (m7): capture this cover's Flip state on press, before the route
   // commits, so the detail hero can land from here. Capture never blocks the press.
   const handlePress = (event: React.MouseEvent<HTMLButtonElement>) => {
-    if (longPress.swallowsClick(event)) return;
+    const suppressedByScroll = tapGuard.shouldSuppressClick(event);
+    const swallowedByHold = longPress.swallowsClick(event);
+    if (suppressedByScroll || swallowedByHold) return;
     if (event.shiftKey && onShiftClick !== undefined) {
       event.preventDefault();
       onShiftClick();
@@ -757,6 +761,7 @@ function CardPressArea({
       type="button"
       onClick={handlePress}
       onPointerDown={(event) => {
+        tapGuard.onPointerDown(event);
         if (onOpenMenu === undefined) return;
         const card = event.currentTarget.closest('[data-manga-card]');
         longPress.onPointerDown(event, () => {
@@ -764,10 +769,23 @@ function CardPressArea({
           openMenu();
         });
       }}
-      onPointerMove={longPress.onPointerMove}
-      onPointerUp={longPress.onPointerEnd}
-      onPointerCancel={longPress.onPointerEnd}
+      onPointerMove={(event) => {
+        tapGuard.onPointerMove(event);
+        longPress.onPointerMove(event);
+      }}
+      onPointerUp={(event) => {
+        tapGuard.onPointerUp(event);
+        longPress.onPointerEnd();
+      }}
+      onPointerCancel={(event) => {
+        tapGuard.onPointerCancel(event);
+        longPress.onPointerEnd();
+      }}
       onPointerLeave={longPress.onPointerEnd}
+      onTouchStart={tapGuard.onTouchStart}
+      onTouchMove={tapGuard.onTouchMove}
+      onTouchEnd={tapGuard.onTouchEnd}
+      onTouchCancel={tapGuard.onTouchCancel}
       onContextMenu={(event) => longPress.onContextMenu(event, openMenu)}
       {...buttonRovingProps(pressButtonProps)}
       onKeyDown={handleKeyDown}

@@ -20,6 +20,7 @@ import {
   DISCOVER_RAIL_NEXT_PAGE_SKELETON_COUNT,
   DISCOVER_SECTION_PAGE_SIZE,
 } from '../discover-sizes.js';
+import { resetTouchScrollActivity, TOUCH_TAP_SLOP_PX } from '@/lib/touch-tap-guard.js';
 
 if (typeof Element.prototype.scrollIntoView !== 'function') {
   Element.prototype.scrollIntoView = () => {};
@@ -169,6 +170,106 @@ describe('Discover’s poster and shaped sections', () => {
     expect(onResultAction).toHaveBeenLastCalledWith(titles[1], 'unheart');
     fireEvent.click(within(slides[0]!).getByRole('button', { name: 'Save to library: Poster 0' }));
     expect(onResultAction).toHaveBeenLastCalledWith(titles[0], 'add-to-library');
+  });
+
+  it('suppresses horizontal touch swipes starting on poster Read and Heart buttons while keeping stationary taps instant', () => {
+    resetTouchScrollActivity();
+    const onStartReading = vi.fn<(mangaId: MangaIdentity['id']) => void>();
+    const onResultAction = vi.fn<(manga: MangaIdentity, action: string) => void>();
+    renderPage({
+      data: trending,
+      onStartReading,
+      onResultAction,
+    });
+    const slide = within(screen.getByTestId('discover-spotlight')).getAllByRole('listitem')[0]!;
+    const read = within(slide).getByRole('button', { name: 'Read ch. 1' });
+    const heart = within(slide).getByRole('button', { name: 'Save to library: Poster 0' });
+
+    // Horizontal swipe starting on Read CTA must not launch chapter 1.
+    fireEvent.pointerDown(read, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 120,
+      clientY: 200,
+    });
+    fireEvent.pointerMove(read, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 120 - (TOUCH_TAP_SLOP_PX + 8),
+      clientY: 200,
+    });
+    fireEvent.pointerUp(read, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 120 - (TOUCH_TAP_SLOP_PX + 8),
+      clientY: 200,
+    });
+    fireEvent.click(read, { detail: 1 });
+    expect(onStartReading).not.toHaveBeenCalled();
+
+    // Horizontal swipe starting on Heart must not toggle library membership.
+    fireEvent.pointerDown(heart, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 2,
+      clientX: 220,
+      clientY: 200,
+    });
+    fireEvent.pointerMove(heart, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 2,
+      clientX: 220 + TOUCH_TAP_SLOP_PX + 8,
+      clientY: 200,
+    });
+    fireEvent.pointerUp(heart, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 2,
+      clientX: 220 + TOUCH_TAP_SLOP_PX + 8,
+      clientY: 200,
+    });
+    fireEvent.click(heart, { detail: 1 });
+    expect(onResultAction).not.toHaveBeenCalled();
+
+    // Stationary taps on both buttons fire immediately.
+    fireEvent.pointerDown(read, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 3,
+      clientX: 120,
+      clientY: 200,
+    });
+    fireEvent.pointerUp(read, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 3,
+      clientX: 121,
+      clientY: 201,
+    });
+    fireEvent.click(read, { detail: 1 });
+    expect(onStartReading).toHaveBeenCalledWith(titles[0]!.id);
+
+    fireEvent.pointerDown(heart, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 4,
+      clientX: 220,
+      clientY: 200,
+    });
+    fireEvent.pointerUp(heart, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 4,
+      clientX: 220,
+      clientY: 200,
+    });
+    fireEvent.click(heart, { detail: 1 });
+    expect(onResultAction).toHaveBeenCalledWith(titles[0], 'add-to-library');
+    resetTouchScrollActivity();
   });
 
   it('Given every kind of section, Then they come in the page’s order, each in its own shape, and open, save and name their titles', () => {
