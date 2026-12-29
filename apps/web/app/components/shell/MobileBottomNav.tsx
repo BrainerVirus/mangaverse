@@ -244,6 +244,7 @@ function LocalizedMobileBottomNav() {
                 <Link
                   key={to}
                   to={to}
+                  activeOptions={{ exact: true }}
                   onClick={cancelPending}
                   aria-label={navItemLabel(item, itemCount, i18n)}
                   aria-current={isActive ? 'page' : undefined}

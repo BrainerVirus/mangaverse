@@ -118,6 +118,7 @@ describe('TabletRail', () => {
       'Discover',
       'Library',
       'Search',
+      'History',
       'Store',
       'Settings',
     ]);
@@ -125,7 +126,19 @@ describe('TabletRail', () => {
       'aria-current',
       'page',
     );
+    expect(within(nav).getByRole('link', { name: 'History' })).not.toHaveAttribute('aria-current');
     expect(within(nav).getByRole('link', { name: 'Search' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('Given /library/history, Then the rail marks only History current and leaves Library inactive', () => {
+    router.state.location.pathname = '/library/history';
+    renderRail();
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'History' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(nav).getByRole('link', { name: 'Library' })).not.toHaveAttribute('aria-current');
   });
 
   it('Given the command palette button, When pressed, Then the palette opens', () => {

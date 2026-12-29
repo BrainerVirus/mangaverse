@@ -1328,14 +1328,15 @@ test('Given an add link, a known source opens in the store and any other address
 
   await page.getByRole('link', { name: 'Open the store' }).click();
   await isOpen(page);
-  // The store is a tab, and Settings stays one tap away.
+  // History occupies the fourth primary tab, while Store and Settings stay one tap away in More.
   const bar = page.locator('[data-mobile-bottom-nav]');
-  await expect(bar.getByRole('link', { name: 'Store' })).toHaveAttribute('aria-current', 'page');
+  await expect(bar.getByRole('link', { name: 'History' })).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'Store' })).toHaveCount(0);
   await expect(bar.getByRole('link', { name: 'Settings' })).toHaveCount(0);
-  // The highlight slides to the tab; the picture is of where it stops.
-  await page.waitForTimeout(600);
   await shot(page, 'tab-390');
   await bar.getByRole('button', { name: 'Open navigation menu' }).click();
-  await page.getByRole('dialog').getByRole('link', { name: 'Settings' }).click();
+  const more = page.getByRole('dialog', { name: 'More' });
+  await expect(more.getByRole('link', { name: 'Store' })).toHaveAttribute('aria-current', 'page');
+  await more.getByRole('link', { name: 'Settings' }).click();
   await expect(page).toHaveURL(/\/settings/);
 });
