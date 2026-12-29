@@ -152,7 +152,7 @@ describe('OnboardingGate', () => {
 
       keyNeeded = false;
       render(<OnboardingGate landing="Open your data gate">App content</OnboardingGate>);
-      expect(navigate).toHaveBeenCalledWith({ to: '/library', replace: true });
+      expect(navigate).toHaveBeenCalledWith({ to: '/discover', replace: true });
     });
 
     it('sends a signed-out deep link to the landing with its path preserved', () => {
@@ -191,13 +191,50 @@ describe('OnboardingGate', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('keeps the landing while the session is unknown on the web entry', () => {
+    it('offers the landing and the returning-reader splash while the session is unknown on the web entry', () => {
       pathname = '/';
       dbStatus = 'loading';
       render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
 
-      expect(container.textContent).toBe('Public landing');
+      // The stylesheet shows one of the two, from `data-returning` on the root.
+      expect(container.querySelector('[data-launch-landing]')?.textContent).toBe('Public landing');
+      expect(container.querySelector('[data-launch-splash="returning"]')).not.toBeNull();
+      expect(container.textContent).not.toContain('App content');
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('shows the landing without a splash as soon as a returning reader is known to be signed out', () => {
+      pathname = '/';
+      dbStatus = 'loading';
+      render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
+      const landing = container.querySelector('[data-launch-landing]');
+
+      dbStatus = 'ready';
+      signedIn = false;
+      render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
+
+      expect(container.querySelector('[data-launch-splash]')).toBeNull();
+      expect(container.querySelector('[data-launch-landing]')).toBeNull();
+      // The same element: the landing is revealed, not mounted again.
+      expect(landing?.isConnected).toBe(true);
+      expect(landing?.textContent).toBe('Public landing');
+    });
+
+    it('goes to Discover again when a signed-in reader comes back to the entry', () => {
+      pathname = '/';
+      signedIn = true;
+      onboardingState = finishedState;
+      render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
+      expect(navigate).toHaveBeenCalledTimes(1);
+
+      pathname = '/search';
+      render(<OnboardingGate>App content</OnboardingGate>);
+      expect(container.textContent).toBe('App content');
+
+      pathname = '/';
+      render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
+      expect(navigate).toHaveBeenCalledTimes(2);
+      expect(navigate).toHaveBeenLastCalledWith({ to: '/discover', replace: true });
     });
 
     it('treats a fresh browser (no stored snapshot) as signed out before the database answers', () => {
@@ -217,14 +254,14 @@ describe('OnboardingGate', () => {
       });
     });
 
-    it('renders the app for a signed-in visitor and leaves the landing for the destination', () => {
+    it('holds the splash for a signed-in visitor on the entry and hands over to Discover', () => {
       pathname = '/';
       signedIn = true;
       onboardingState = finishedState;
       render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
 
-      expect(container.textContent).toBe('App content');
-      expect(navigate).toHaveBeenCalledWith({ to: '/library', replace: true });
+      expect(container.textContent).toBe('Loading…');
+      expect(navigate).toHaveBeenCalledWith({ to: '/discover', replace: true });
     });
 
     it('hands a signed-in visitor back to the preserved destination', () => {
@@ -245,7 +282,7 @@ describe('OnboardingGate', () => {
         render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
 
       renderEntry();
-      expect(navigate).toHaveBeenCalledWith({ to: '/library', replace: true });
+      expect(navigate).toHaveBeenCalledWith({ to: '/discover', replace: true });
 
       navigate.mockClear();
       signedIn = false;
@@ -266,7 +303,7 @@ describe('OnboardingGate', () => {
       search = { signIn: true, redirect: '//evil.test/steal' };
       render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
 
-      expect(navigate).toHaveBeenCalledWith({ to: '/library', replace: true });
+      expect(navigate).toHaveBeenCalledWith({ to: '/discover', replace: true });
     });
 
     it('sends a signed-in visitor to setup when onboarding is unfinished', () => {
@@ -361,7 +398,7 @@ describe('OnboardingGate', () => {
       search = { signIn: true, redirect: '/search' };
       render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
 
-      expect(navigate).toHaveBeenCalledWith({ to: '/library', replace: true });
+      expect(navigate).toHaveBeenCalledWith({ to: '/discover', replace: true });
     });
 
     it('scopes a cold deep link to the account this profile last signed in with', () => {
@@ -391,7 +428,7 @@ describe('OnboardingGate', () => {
       search = { signIn: true, redirect: '/reader/dev-md-ch-1' };
       render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
 
-      expect(navigate).toHaveBeenLastCalledWith({ to: '/library', replace: true });
+      expect(navigate).toHaveBeenLastCalledWith({ to: '/discover', replace: true });
     });
 
     it('re-reads the local session when another tab announces a session change', () => {
@@ -443,8 +480,8 @@ describe('OnboardingGate', () => {
       onboardingCheckDone = true;
       render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
 
-      expect(container.textContent).toBe('App content');
-      expect(navigate).toHaveBeenCalledWith({ to: '/library', replace: true });
+      expect(container.textContent).toBe('Loading…');
+      expect(navigate).toHaveBeenCalledWith({ to: '/discover', replace: true });
     });
 
     it('routes a fresh signed-in account with no remote completion to onboarding once checked', () => {

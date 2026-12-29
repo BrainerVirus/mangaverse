@@ -2,7 +2,7 @@ import * as React from 'react';
 import { brandTile, type BrandPet } from './brand-art.js';
 import { cn } from '../lib/cn.js';
 
-const SIZES = { sm: 'size-6', md: 'size-8', lg: 'size-9' } as const;
+const SIZES = { sm: 'size-6', md: 'size-8', lg: 'size-9', xl: 'size-24' } as const;
 
 /** The stylesheet's brand tokens; `applyThemeToRoot` paints them per theme. */
 const TOKENS = {
@@ -14,7 +14,7 @@ const TOKENS = {
 export interface BrandMarkProps extends Omit<React.SVGAttributes<SVGSVGElement>, 'children'> {
   /** Whose head peeks over the book; Sumi is the brand face, `'auto'` follows `:root[data-pet]`. */
   pet?: BrandPet;
-  /** 24, 32 or 36px. */
+  /** 24, 32 or 36px; `xl` (96px) is the launch splash. */
   size?: keyof typeof SIZES;
 }
 

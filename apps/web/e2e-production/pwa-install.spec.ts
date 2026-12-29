@@ -183,3 +183,58 @@ test('Given the default tab icon, When the reader picks another theme, Then the 
   expect(await tabIcon()).toContain('#b0141c');
   await expect(page.locator('#app-tab-icon')).toHaveCount(1);
 });
+
+/** Every distinct screen painted since navigation started, sampled once per frame. */
+async function recordLaunch(page: Page) {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { launchScreens: seen });
+    const visible = (selector: string) =>
+      [...document.querySelectorAll(selector)].some((element) => element.checkVisibility());
+    const sample = () => {
+      const screen = [
+        visible('h1, input[type="email"]') && !visible('[data-app-shell]') ? 'landing' : '',
+        visible('[data-launch-splash]') ? 'splash' : '',
+        visible('[data-app-shell]') ? `app:${location.pathname}` : '',
+      ]
+        .filter(Boolean)
+        .join('+');
+      if (screen !== '' && seen.at(-1) !== screen) seen.push(screen);
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  return () =>
+    page.evaluate(() => (window as unknown as { launchScreens: string[] }).launchScreens);
+}
+
+test('Given a signed-in reader, When the installed app starts, Then only the splash shows before Discover', async ({
+  page,
+  mockMangaDex: _mockMangaDex,
+}, testInfo) => {
+  await signInOnLanding(page);
+  await finishOnboarding(page);
+  await expect(page).toHaveURL(/\/library/);
+
+  const screens = await recordLaunch(page);
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/discover$/, { timeout: 30_000 });
+  await expect(page.locator('[data-app-shell]')).toBeVisible({ timeout: 30_000 });
+  expect(await screens()).toEqual(['splash', 'app:/discover']);
+
+  // The splash itself: hold the app's scripts back so the prerendered frame stays up.
+  await page.route('**/assets/*.js', () => undefined);
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.locator('[data-launch-splash] [data-slot="brand-mark"]')).toBeVisible();
+  await expect(page.getByRole('heading')).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('launch-splash.png') });
+});
+
+test('Given a first visit, When the site opens, Then the landing shows and never the splash', async ({
+  page,
+}) => {
+  const screens = await recordLaunch(page);
+  await page.goto('/');
+  await expect(page.getByLabel('Email')).toBeVisible({ timeout: 30_000 });
+  expect(await screens()).toEqual(['landing']);
+});
