@@ -175,6 +175,7 @@ export const replaceChapterPageLocators = /* @__PURE__ */ route('replaceChapterP
 export const requestSyncSignInCode = /* @__PURE__ */ route('requestSyncSignInCode');
 export const resetTitleReaderSettings = /* @__PURE__ */ route('resetTitleReaderSettings');
 export const restoreLibraryEntry = /* @__PURE__ */ route('restoreLibraryEntry');
+export const restoreReadingHistoryEntries = /* @__PURE__ */ route('restoreReadingHistoryEntries');
 export const restoreSyncAfterGenerationStop = /* @__PURE__ */ route(
   'restoreSyncAfterGenerationStop',
 );
@@ -379,6 +380,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'requestSyncSignInCode',
   'resetTitleReaderSettings',
   'restoreLibraryEntry',
+  'restoreReadingHistoryEntries',
   'restoreSyncAfterGenerationStop',
   'revokeSyncSessionByRef',
   'revokeSyncTransferCode',

@@ -463,6 +463,7 @@ msgstr "読んだ章"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ActivityPage.tsx
+#: app/features/library/components/HistoryWeek.tsx
 msgid "activity.recap.countChapters"
 msgstr "{chaptersRead, plural, one {# 章を読んだ} other {# 章を読んだ}}"
 
@@ -3451,6 +3452,7 @@ msgid "discover.open"
 msgstr "開く"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.genres"
 msgstr "ジャンルで探す"
@@ -3489,6 +3491,7 @@ msgid "discover.searchSource"
 msgstr "お店を検索…"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/features/search/components/DiscoverShapedSections.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.finished"
@@ -3510,6 +3513,7 @@ msgid "discover.section.popular"
 msgstr "人気"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.recent"
 msgstr "最近追加"
@@ -3520,11 +3524,13 @@ msgid "discover.section.spanishWebtoons"
 msgstr "スペイン語のウェブトゥーン"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.topRated"
 msgstr "高評価"
 
 #. js-lingui-explicit-id
+#: app/features/developer/NightlyRecipeTester.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.trending"
 msgstr "今月のトレンド"
@@ -7310,13 +7316,9 @@ msgstr "保存中…"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/library-membership.ts
+#: app/routes/library_.history.lazy.tsx
 msgid "feedback.undo"
 msgstr "元に戻す"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.back"
-msgstr "ライブラリ"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7325,54 +7327,39 @@ msgstr "履歴の操作"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: item.chapterIndex
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.chapterFallback"
 msgstr "第{0}話"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.chapterUntitled"
 msgstr "チャプター"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.30d"
 msgstr "過去30日間を消去"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.7d"
 msgstr "過去7日間を消去"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.all"
 msgstr "すべての履歴を消去…"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.hour"
 msgstr "直近1時間を消去"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.clear.menuDescription"
-msgstr "期間を指定して読書履歴を消去します。チャプターの進捗やライブラリには影響しません。"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.clear.menuLabel"
-msgstr "読書履歴を消去"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.clear.today"
 msgstr "今日を消去"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.clear.trigger"
-msgstr "消去"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7410,12 +7397,6 @@ msgid "history.clearedNoneSuccess"
 msgstr "指定された期間に一致する履歴はありませんでした。"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: result.deleted
-#: app/routes/library_.history.lazy.tsx
-msgid "history.clearedPeriodSuccess"
-msgstr "{0, plural, one {履歴を#件消去しました。} other {履歴を#件消去しました。}}"
-
-#. js-lingui-explicit-id
 #: app/routes/library_.history.lazy.tsx
 msgid "history.clearError"
 msgstr "読書履歴を消去できませんでした。"
@@ -7431,6 +7412,11 @@ msgid "history.clearSelection"
 msgstr "選択を解除"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
+msgid "history.closeSearch"
+msgstr "検索を閉じる"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
 msgid "history.day.today"
 msgstr "今日"
@@ -7441,7 +7427,7 @@ msgid "history.day.yesterday"
 msgstr "昨日"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: result.deleted
+#. placeholder {0}: removed.count
 #: app/routes/library_.history.lazy.tsx
 msgid "history.deletedSuccess"
 msgstr "{0, plural, one {履歴を#件削除しました。} other {履歴を#件削除しました。}}"
@@ -7455,11 +7441,6 @@ msgstr "読書履歴を削除できませんでした。"
 #: app/features/library/components/ReadingHistoryPage.tsx
 msgid "history.deleteSelected"
 msgstr "選択した項目を削除"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.description"
-msgstr "このデバイスで読んだチャプターを新しい順に表示します。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7487,24 +7468,14 @@ msgid "history.emptyTitle"
 msgstr "まだ読書履歴がありません"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.incognito.active"
-msgstr "オン"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.incognito.activeDescription"
-msgstr "このセッション中は一時停止中です。開いたチャプターは履歴や進捗に記録されません。"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.incognito.description"
-msgstr "このセッション中の読書履歴とチャプター進捗の記録を一時停止します。"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.incognito.label"
 msgstr "シークレットモード"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
+msgid "history.incognito.note"
+msgstr "シークレットモードがオンです。今読んだものはここに残りません。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
@@ -7526,44 +7497,72 @@ msgstr "読み込み中…"
 msgid "history.loadMore"
 msgstr "さらに読み込む"
 
-#. Remove history entry accessible name; chapter title then manga title.
 #. js-lingui-explicit-id
-#. placeholder {0}: item.mangaTitle
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.row.deleteAria"
-msgstr "{0}の{chapterLabel}を履歴から削除"
+#: app/features/library/components/HistoryHeader.tsx
+msgid "history.moreActions"
+msgstr "履歴のその他の操作"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.row.resume"
-msgstr "続きから読む"
+#. placeholder {0}: run.items.length
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.chapterCount"
+msgstr "{0, plural, one {#話} other {#話}}"
 
-#. Resume button accessible name; chapter title then manga title.
+#. Chapters read one after another: first and last number.
 #. js-lingui-explicit-id
-#. placeholder {0}: item.mangaTitle
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.row.resumeAria"
-msgstr "{0}の{chapterLabel}を再開"
+#. placeholder {0}: range.from
+#. placeholder {1}: range.to
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.chapterRange"
+msgstr "第{0}～{1}話"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.continue"
+msgstr "続きを読む"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.delete"
+msgstr "削除"
+
+#. Removes this row from history; the title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.deleteTitleAria"
+msgstr "{title}を履歴から削除"
 
 #. Checkbox accessible name; manga title then chapter title.
 #. js-lingui-explicit-id
-#. placeholder {0}: item.mangaTitle
-#: app/features/library/components/ReadingHistoryPage.tsx
+#. placeholder {0}: newest.mangaTitle
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.row.selectAria"
 msgstr "{0}、{chapterLabel}を選択"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.titlePage"
+msgstr "作品ページ"
+
+#. Opens the page of this title; the title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryRow.tsx
+msgid "history.row.titlePageAria"
+msgstr "{title}の作品ページ"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.searchAria"
 msgstr "タイトルで読書履歴を絞り込む"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 msgid "history.searchPlaceholder"
 msgstr "タイトルで絞り込み…"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
+#: app/features/library/components/HistoryRow.tsx
 msgid "history.select"
 msgstr "選択"
 
@@ -7602,9 +7601,21 @@ msgid "history.showingCount"
 msgstr "{total}件中{0}件を表示"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ReadingHistoryPage.tsx
-msgid "history.title"
-msgstr "読書履歴"
+#: app/routes/library_.history.lazy.tsx
+msgid "history.undoError"
+msgstr "項目を元に戻せませんでした。"
+
+#. For screen readers: a weekday and how many chapters were read on it.
+#. js-lingui-explicit-id
+#. placeholder {0}: day.chapters
+#: app/features/library/components/HistoryWeek.tsx
+msgid "history.week.day"
+msgstr "{0, plural, other {{weekday}：#話}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/HistoryWeek.tsx
+msgid "history.week.title"
+msgstr "過去7日間"
 
 #. js-lingui-explicit-id
 #: app/features/invite-link/InvitePage.tsx
@@ -8055,8 +8066,8 @@ msgid "library.activeFilters"
 msgstr "{activeFilterCount} 件有効"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/HistoryHeader.tsx
 #: app/features/library/components/LibraryPage.tsx
-#: app/features/library/components/ReadingHistoryPage.tsx
 msgid "library.activity"
 msgstr "アクティビティ"
 
@@ -8358,8 +8369,11 @@ msgid "library.findCategoryPlaceholder"
 msgstr "カテゴリを探す…"
 
 #. js-lingui-explicit-id
+#: app/components/shell/nav-items.ts
 #: app/features/library/components/ActivityPage.tsx
+#: app/features/library/components/HistoryHeader.tsx
 #: app/features/library/components/LibraryPage.tsx
+#: app/features/library/components/ReadingHistoryPage.tsx
 msgid "library.history"
 msgstr "履歴"
 
@@ -14507,6 +14521,7 @@ msgstr "漫画を検索"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
+#: app/features/library/components/MangaDetailPage.tsx
 msgid "state.error.back"
 msgstr "戻る"
 
@@ -14527,6 +14542,9 @@ msgstr "コピーできませんでした"
 #: app/features/invite-link/InvitePage.tsx
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/features/invites/components/RevokeDialog.tsx
+#: app/features/library/components/MangaChapterList.tsx
+#: app/features/library/components/MangaDetailPage.tsx
+#: app/features/library/components/MangaRelatedTitles.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx

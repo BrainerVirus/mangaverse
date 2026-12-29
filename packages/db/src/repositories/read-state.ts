@@ -578,6 +578,18 @@ export interface ReadingHistoryEntry {
   readonly providerMappingId?: ProviderMappingId;
 }
 
+function toReadingHistoryEntry(row: typeof readingHistory.$inferSelect): ReadingHistoryEntry {
+  return {
+    id: row.id,
+    mangaId: toMangaId(row.mangaId),
+    chapterId: toChapterId(row.chapterId),
+    readAt: row.readAt,
+    ...(row.providerMappingId !== null && row.providerMappingId !== ''
+      ? { providerMappingId: toProviderMappingId(row.providerMappingId) }
+      : {}),
+  };
+}
+
 /** Every reading-history row, newest first: backup export carries the whole list. */
 export async function listReadingHistory(db: AppDrizzleDb): Promise<ReadingHistoryEntry[]> {
   return db
@@ -585,17 +597,7 @@ export async function listReadingHistory(db: AppDrizzleDb): Promise<ReadingHisto
     .from(readingHistory)
     .orderBy(desc(readingHistory.readAt))
     .all()
-    .map((row) => ({
-      id: row.id,
-      mangaId: toMangaId(row.mangaId),
-      chapterId: toChapterId(row.chapterId),
-      readAt: row.readAt,
-      ...(row.providerMappingId !== null &&
-      row.providerMappingId !== undefined &&
-      row.providerMappingId !== ''
-        ? { providerMappingId: toProviderMappingId(row.providerMappingId) }
-        : {}),
-    }));
+    .map(toReadingHistoryEntry);
 }
 
 export interface ReadingHistoryListItem {
@@ -634,6 +636,11 @@ export interface ReadingHistoryQueryResult {
 
 export interface DeleteReadingHistoryResult {
   readonly deleted: number;
+  /**
+   * The rows that were removed, for Undo (`restoreReadingHistoryEntries`). Empty after clearing
+   * `all`, which asks first instead of offering a way back.
+   */
+  readonly rows: readonly ReadingHistoryEntry[];
 }
 
 export interface ClearReadingHistoryInput {
@@ -797,23 +804,58 @@ export async function deleteReadingHistoryEntries(
   ids: readonly string[],
 ): Promise<DeleteReadingHistoryResult> {
   const uniqueIds = [...new Set(ids.filter((value) => value.length > 0))];
-  if (uniqueIds.length === 0) return { deleted: 0 };
+  if (uniqueIds.length === 0) return { deleted: 0, rows: [] };
 
-  let deleted = 0;
+  const rows: ReadingHistoryEntry[] = [];
   withTransaction(db, (tx) => {
     for (let offset = 0; offset < uniqueIds.length; offset += DELETE_HISTORY_CHUNK_SIZE) {
       const chunk = uniqueIds.slice(offset, offset + DELETE_HISTORY_CHUNK_SIZE);
       const existing = tx
-        .select({ id: readingHistory.id })
+        .select()
         .from(readingHistory)
         .where(inArray(readingHistory.id, chunk))
         .all();
       if (existing.length === 0) continue;
       tx.delete(readingHistory).where(inArray(readingHistory.id, chunk)).run();
-      deleted += existing.length;
+      rows.push(...existing.map(toReadingHistoryEntry));
     }
   });
-  return { deleted };
+  return { deleted: rows.length, rows };
+}
+
+/**
+ * Puts removed reading-history rows back exactly as they were (Undo). A row that is there again,
+ * or whose title has since left the database, is skipped.
+ */
+export async function restoreReadingHistoryEntries(
+  db: AppDrizzleDb,
+  rows: readonly ReadingHistoryEntry[],
+): Promise<{ readonly restored: number }> {
+  let restored = 0;
+  withTransaction(db, (tx) => {
+    for (let offset = 0; offset < rows.length; offset += DELETE_HISTORY_CHUNK_SIZE) {
+      const chunk = rows.slice(offset, offset + DELETE_HISTORY_CHUNK_SIZE);
+      const known = new Set(
+        tx
+          .select({ id: mangaIdentities.id })
+          .from(mangaIdentities)
+          .where(inArray(mangaIdentities.id, [...new Set(chunk.map((row) => row.mangaId))]))
+          .all()
+          .map((row) => row.id),
+      );
+      for (const row of chunk) {
+        if (!known.has(row.mangaId)) continue;
+        const inserted = tx
+          .insert(readingHistory)
+          .values(row)
+          .onConflictDoNothing()
+          .returning({ id: readingHistory.id })
+          .all();
+        restored += inserted.length;
+      }
+    }
+  });
+  return { restored };
 }
 
 /**
@@ -828,6 +870,7 @@ export async function clearReadingHistory(
   const since = readingHistoryClearSince(now, input.period, input.timeZone);
 
   let deleted = 0;
+  let rows: readonly ReadingHistoryEntry[] = [];
   withTransaction(db, (tx) => {
     if (since === undefined) {
       const countRow = tx
@@ -841,15 +884,16 @@ export async function clearReadingHistory(
       return;
     }
 
-    const countRow = tx
-      .select({ count: sql<number>`count(*)` })
+    rows = tx
+      .select()
       .from(readingHistory)
       .where(gte(readingHistory.readAt, since))
-      .get();
-    deleted = countRow?.count ?? 0;
+      .all()
+      .map(toReadingHistoryEntry);
+    deleted = rows.length;
     if (deleted > 0) {
       tx.delete(readingHistory).where(gte(readingHistory.readAt, since)).run();
     }
   });
-  return { deleted };
+  return { deleted, rows };
 }

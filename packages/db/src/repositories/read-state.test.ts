@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
-import { toChapterId, toChapterPageId, toProviderId } from '@app/shared';
+import { toChapterId, toChapterPageId, toMangaId, toProviderId } from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import { mangaIdentities, mangaTitles, readingHistory } from '../schema.js';
 import { createMangaIdentityWithInitialMapping } from './identities.js';
@@ -12,6 +12,7 @@ import {
   appendReadingHistory,
   clearReadingHistory,
   deleteReadingHistoryEntries,
+  restoreReadingHistoryEntries,
   getChapterReadState,
   listReadingHistory,
   markPreviousChaptersCompleted,
@@ -236,8 +237,16 @@ describe('reading history data layer (#764 H1)', () => {
 
     // Deleting the collapsed item removes every underlying duplicate row.
     const removed = await deleteReadingHistoryEntries(db, result.items[1]!.rowIds);
-    expect(removed).toEqual({ deleted: 2 });
+    expect(removed.deleted).toBe(2);
     expect((await listReadingHistory(db)).map((row) => row.id)).toEqual(['legacy-3']);
+
+    // Undo puts the same rows back once; a row whose title is gone is skipped.
+    const orphan = { ...removed.rows[0]!, id: 'orphan', mangaId: toMangaId('gone') };
+    expect(await restoreReadingHistoryEntries(db, [...removed.rows, orphan])).toEqual({
+      restored: 2,
+    });
+    expect(await restoreReadingHistoryEntries(db, removed.rows)).toEqual({ restored: 0 });
+    expect(await queryReadingHistory(db, { timeZone: 'UTC' })).toEqual(result);
     raw.close();
   });
 
@@ -358,31 +367,37 @@ describe('reading history data layer (#764 H1)', () => {
     const recapBefore = await getReadingRecap(db, { period: 'week', timeZone: 'UTC', now });
     expect(recapBefore.chaptersRead).toBe(3);
 
-    expect(await clearReadingHistory(db, { period: 'hour', timeZone: 'UTC', now })).toEqual({
+    expect(await clearReadingHistory(db, { period: 'hour', timeZone: 'UTC', now })).toMatchObject({
       deleted: 1,
+      rows: [{ readAt: '2026-12-26T14:30:00.000Z' }],
     });
     expect(await listReadingHistory(db)).toHaveLength(4);
 
-    expect(await clearReadingHistory(db, { period: 'today', timeZone: 'UTC', now })).toEqual({
+    expect(await clearReadingHistory(db, { period: 'today', timeZone: 'UTC', now })).toMatchObject({
       deleted: 1,
+      rows: [{ readAt: '2026-12-26T02:00:00.000Z' }],
     });
     expect(await listReadingHistory(db)).toHaveLength(3);
 
-    expect(await clearReadingHistory(db, { period: '7d', timeZone: 'UTC', now })).toEqual({
+    expect(await clearReadingHistory(db, { period: '7d', timeZone: 'UTC', now })).toMatchObject({
       deleted: 1,
+      rows: [{ readAt: '2026-12-23T12:00:00.000Z' }],
     });
     expect(await listReadingHistory(db)).toHaveLength(2);
     // Activity recap drops after clearing this week's history.
     const recapAfterWeekClear = await getReadingRecap(db, { period: 'week', timeZone: 'UTC', now });
     expect(recapAfterWeekClear.chaptersRead).toBe(0);
 
-    expect(await clearReadingHistory(db, { period: '30d', timeZone: 'UTC', now })).toEqual({
+    expect(await clearReadingHistory(db, { period: '30d', timeZone: 'UTC', now })).toMatchObject({
       deleted: 1,
+      rows: [{ readAt: '2026-12-05T12:00:00.000Z' }],
     });
     expect(await listReadingHistory(db)).toHaveLength(1);
 
+    // Clearing everything has no Undo, so it returns no rows.
     expect(await clearReadingHistory(db, { period: 'all', timeZone: 'UTC', now })).toEqual({
       deleted: 1,
+      rows: [],
     });
     expect(await listReadingHistory(db)).toHaveLength(0);
 
