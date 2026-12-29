@@ -7506,7 +7506,7 @@ msgstr "Tindakan riwayat lainnya"
 #. placeholder {0}: run.items.length
 #: app/features/library/components/HistoryRow.tsx
 msgid "history.row.chapterCount"
-msgstr "{0, plural, other {# bab}}"
+msgstr "{0, plural, one {# bab} other {# bab}}"
 
 #. Chapters read one after another: first and last number.
 #. js-lingui-explicit-id

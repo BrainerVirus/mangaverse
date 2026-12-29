@@ -7506,7 +7506,7 @@ msgstr "履歴のその他の操作"
 #. placeholder {0}: run.items.length
 #: app/features/library/components/HistoryRow.tsx
 msgid "history.row.chapterCount"
-msgstr "{0, plural, other {#話}}"
+msgstr "{0, plural, one {#話} other {#話}}"
 
 #. Chapters read one after another: first and last number.
 #. js-lingui-explicit-id
