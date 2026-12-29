@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- compact sticky glass section header with Back button and truncated title while scrolling Discover expanded section lists (#949).
 - GPU-composited enter/exit animation for the bottom reader deck and mobile page timeline performance optimizations (#948).
 - reviewed, strictly bounded POST operation support (empty, form, and JSON bodies plus XMLHttpRequest header) across the recipe SDK, web gateway plan compiler/Worker, platform transport, and recipe/policy CLI tools to unlock Madara shops such as MangaSushi (#950).
 - Automatic language-based installation of verified default official Store shops (`weebcentral`, `mangapill`, `mangagoku`, `asurascans` for English; `zonatmo`, `ikigai`, `apollcomics`, `olympus` for Spanish) through the signed-recipe verification path once signed in, online, and a verified catalog is saved on the device—respecting adult-content settings, platform and host-version compatibility, and never reinstalling shops the reader explicitly uninstalled—alongside audited language-ranked default Home shop selection in Discover (`resolveHomeProviderId`) that always preserves explicit user choices.
