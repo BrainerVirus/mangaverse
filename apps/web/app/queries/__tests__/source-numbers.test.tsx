@@ -5,7 +5,13 @@ import type { AppDrizzleDb } from '@app/db/browser';
 import { toProviderMangaId, type MangaId, type MangaIdentity } from '@app/shared';
 
 const mocks = vi.hoisted(() => ({
-  scores: vi.fn<(ctx: unknown, ids: readonly string[]) => Promise<ReadonlyMap<string, { score?: number; followers?: number }>>>(),
+  scores:
+    vi.fn<
+      (
+        ctx: unknown,
+        ids: readonly string[],
+      ) => Promise<ReadonlyMap<string, { score?: number; followers?: number }>>
+    >(),
   news: vi.fn<(ctx: unknown) => Promise<ReadonlyMap<string, object>>>(),
 }));
 
