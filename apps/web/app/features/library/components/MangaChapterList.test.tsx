@@ -13,6 +13,7 @@ import {
   type ChapterReadState,
 } from '@app/shared';
 import { LONG_PRESS_MS } from '@/lib/long-press.js';
+import { resetTouchScrollActivity, TOUCH_TAP_SLOP_PX } from '@/lib/touch-tap-guard.js';
 import { MangaChapterList } from './MangaChapterList.js';
 
 if (typeof HTMLElement.prototype.scrollIntoView !== 'function') {
@@ -1129,5 +1130,95 @@ describe('MangaChapterList branch coverage', () => {
     );
     expect(screen.getByTestId('chapter-summary')).toBeInTheDocument();
     expect(screen.queryByRole('radiogroup', { name: 'Filter chapters' })).toBeNull();
+  });
+
+  it('guards chapter rows against accidental opens during touch drags and scrolls while keeping tap, mouse, and keyboard instant', async () => {
+    resetTouchScrollActivity();
+    const onOpenChapter = vi.fn<(chapterId: unknown) => void>();
+    const { container } = render(
+      <div data-scroller>
+        <MangaChapterList
+          chapters={chapters}
+          mappingId={MAPPING_ID}
+          onOpenChapter={onOpenChapter}
+        />
+      </div>,
+    );
+    const scroller = container.querySelector('[data-scroller]')!;
+    const open = screen.getByRole('button', { name: 'Open Chapter 1' });
+
+    // Vertical touch drag beyond slop cancels opening, even when no row menu exists.
+    fireEvent.pointerDown(open, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 120,
+      clientY: 200,
+    });
+    fireEvent.pointerMove(open, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 120,
+      clientY: 200 + TOUCH_TAP_SLOP_PX + 4,
+    });
+    fireEvent.pointerUp(open, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 120,
+      clientY: 200 + TOUCH_TAP_SLOP_PX + 4,
+    });
+    fireEvent.click(open, { detail: 1 });
+    expect(onOpenChapter).not.toHaveBeenCalled();
+
+    // Scroll event during touch cancels opening.
+    fireEvent.pointerDown(open, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 2,
+      clientX: 120,
+      clientY: 200,
+    });
+    scroller.dispatchEvent(new Event('scroll'));
+    fireEvent.pointerUp(open, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 2,
+      clientX: 120,
+      clientY: 200,
+    });
+    fireEvent.click(open, { detail: 1 });
+    expect(onOpenChapter).not.toHaveBeenCalled();
+
+    // Stationary touch tap opens immediately once not scrolling.
+    resetTouchScrollActivity();
+    fireEvent.pointerDown(open, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 3,
+      clientX: 120,
+      clientY: 200,
+    });
+    fireEvent.pointerUp(open, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 3,
+      clientX: 122,
+      clientY: 202,
+    });
+    fireEvent.click(open, { detail: 1 });
+    expect(onOpenChapter).toHaveBeenCalledTimes(1);
+
+    // Mouse click and keyboard Enter/Space remain unaffected.
+    const user = userEvent.setup({ delay: null });
+    await user.click(open);
+    expect(onOpenChapter).toHaveBeenCalledTimes(2);
+    open.focus();
+    await user.keyboard('{Enter}');
+    expect(onOpenChapter).toHaveBeenCalledTimes(3);
+    await user.keyboard(' ');
+    expect(onOpenChapter).toHaveBeenCalledTimes(4);
+    resetTouchScrollActivity();
   });
 });

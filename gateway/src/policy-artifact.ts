@@ -125,6 +125,8 @@ export type PolicyEvaluation =
       readonly entry: CompiledPolicyEntry;
       readonly plan: CompiledOperationPlan;
       readonly url: URL;
+      readonly body?: string | undefined;
+      readonly contentType?: string | undefined;
     }
   | {
       readonly ok: false;
@@ -184,6 +186,7 @@ const CONSTRAINT_RANK: Readonly<Record<PlanConstraint, number>> = {
   query: 6,
   header: 7,
   language: 8,
+  body: 9,
 };
 
 interface OpenedPolicy extends PolicyHeader {
@@ -572,12 +575,16 @@ export function createPolicyRegistry(
       const alternatives = plan.steps ?? [plan];
       let matchedPlan: CompiledOperationPlan | undefined;
       let matchedUrl: URL | undefined;
+      let matchedBody: string | undefined;
+      let matchedContentType: string | undefined;
       let best: { readonly constraint: PlanConstraint; readonly reason: string } | undefined;
       for (const alternative of alternatives) {
         const validated = validatePlanIntent(entry.document, alternative, input.intent);
         if (validated.ok) {
           matchedPlan = alternative;
           matchedUrl = validated.url;
+          matchedBody = validated.body;
+          matchedContentType = validated.contentType;
           break;
         }
         if (
@@ -595,10 +602,21 @@ export function createPolicyRegistry(
           best?.constraint,
         );
       }
-      return { ok: true, entry, plan: matchedPlan, url: matchedUrl };
+      return {
+        ok: true,
+        entry,
+        plan: matchedPlan,
+        url: matchedUrl,
+        ...(matchedBody !== undefined ? { body: matchedBody } : {}),
+        ...(matchedContentType !== undefined ? { contentType: matchedContentType } : {}),
+      };
     }
 
-    // Untyped legacy caller fallback: no operation named. The server still
+    // Untyped legacy caller fallback: no operation named. Only GET is permitted
+    // without an explicit operation name; POST must always select its reviewed plan.
+    if (input.intent.method !== 'GET') {
+      return failure(403, 'plan_denied', 'POST requires an explicit operation.', 'method');
+    }
     // refuses to widen anything. It tries every enabled reviewed plan for this
     // provider/version/digest in declared order and uses the first that matches
     // the bounded target (deterministic first-validate, fail-closed no-match);

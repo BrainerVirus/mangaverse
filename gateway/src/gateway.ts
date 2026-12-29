@@ -10,8 +10,9 @@
  * - compiles the reviewed descriptor document from `gateway/policy.json`, or
  *   from a newer signed bundle in KV (policy-source.ts), on the server and
  *   verifies its canonical digest;
- * - checks GET-only upstream requests, origin, declared domain, path template, query names and
- *   literal values, header subset, language mode/count and redirect edges
+ * - checks reviewed GET or POST upstream requests, origin, declared domain,
+ *   path template, query names and literal values, declared header subset,
+ *   canonicalized form/JSON body bounds, language mode/count and redirect edges
  *   against that compiled plan before any outbound request;
  * - verifies Supabase JWTs and the invite/session gates exactly as S4/S5
  *   (positive cache keyed `(issuer, sub, sid)` ≤ 30 s, fail-closed verifier);
@@ -114,8 +115,8 @@ const METADATA_CACHE_OPERATIONS: ReadonlySet<string> = new Set([
   'detail',
   'chapters',
 ]);
-/** Fits the longest URL and `headers` field the checks below accept, percent-encoded. */
-const MAX_FETCH_FORM_BYTES = 32 * 1024;
+/** Fits the longest URL, `headers`, and percent-encoded 16 KiB reviewed POST body. */
+const MAX_FETCH_FORM_BYTES = 64 * 1024;
 const PROVIDER_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
 const OPERATION_PATTERN = /^[a-z][A-Za-z0-9-]*$/;
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/;
@@ -849,6 +850,8 @@ type FetchOutcome =
 interface FetchPlanContext {
   readonly entry: CompiledPolicyEntry;
   readonly plan: CompiledOperationPlan;
+  readonly body?: string | undefined;
+  readonly contentType?: string | undefined;
   readonly userId: string;
   readonly timeoutMs: number;
   readonly maxBytes: number;
@@ -916,15 +919,22 @@ function reviewedEndpoint(
     : host;
 }
 
+type FetchFieldsResult =
+  | { readonly ok: true; readonly params: URLSearchParams }
+  | { readonly ok: false; readonly reason: 'body_too_large' | 'read_error' };
+
 /** The request's fields: a POST form body, or the query string of the older GET form. */
-async function readFetchFields(request: Request): Promise<URLSearchParams> {
-  if (request.method === 'GET') return new URL(request.url).searchParams;
+async function readFetchFields(request: Request): Promise<FetchFieldsResult> {
+  if (request.method === 'GET') {
+    return { ok: true, params: new URL(request.url).searchParams };
+  }
   try {
     const body = await readCappedBody(request.body, MAX_FETCH_FORM_BYTES);
-    return new URLSearchParams(new TextDecoder().decode(body.bytes));
+    if (!body.ok) return { ok: false, reason: 'body_too_large' };
+    return { ok: true, params: new URLSearchParams(new TextDecoder().decode(body.bytes)) };
   } catch {
     // The caller went away mid-body.
-    return new URLSearchParams();
+    return { ok: false, reason: 'read_error' };
   }
 }
 
@@ -1030,15 +1040,19 @@ async function fetchUpstream(
               : {}),
           }),
           ...(plan.declaredHeaders ?? {}),
+          ...(planContext.contentType !== undefined
+            ? { 'content-type': planContext.contentType }
+            : {}),
           'accept-encoding': 'gzip, br',
         };
         if (plan.imageReferer === 'origin' && entry.document.sourceOrigin !== undefined) {
           outboundHeaders['referer'] = `${entry.document.sourceOrigin}/`;
         }
         response = await ctx.fetchImpl(target, {
-          method: 'GET',
+          method: plan.method,
           redirect: 'manual',
           headers: outboundHeaders,
+          ...(planContext.body !== undefined ? { body: planContext.body } : {}),
           signal: AbortSignal.timeout(timeoutMs),
         });
       } catch (error) {
@@ -1074,6 +1088,14 @@ async function fetchUpstream(
       });
 
       if (response.status >= 300 && response.status < 400) {
+        // Non-idempotent POST requests are never replayed or downgraded across redirects.
+        if (plan.method !== 'GET') {
+          await response.body?.cancel().catch(() => undefined);
+          return {
+            kind: 'refused',
+            response: json({ error: 'redirect_not_allowed' }, 403, ctx.cors),
+          };
+        }
         const location = response.headers.get('location');
         if (location === null) {
           return {
@@ -1498,7 +1520,14 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       return json({ error: 'not_available' }, 404, cors);
     }
 
-    const params = await readFetchFields(request);
+    const fieldsResult = await readFetchFields(request);
+    if (!fieldsResult.ok) {
+      if (fieldsResult.reason === 'body_too_large') {
+        return json({ error: 'plan_denied', constraint: 'body' }, 403, cors);
+      }
+      return json({ error: 'bad_url' }, 400, cors);
+    }
+    const params = fieldsResult.params;
     const raw = params.get('url');
     if (raw === null || raw.length === 0) {
       return json({ error: 'bad_url' }, 400, cors);
@@ -1543,6 +1572,26 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     if (!headersParam.ok) {
       return json({ error: 'plan_denied', constraint: 'header' }, 403, cors);
     }
+    const rawMethodParam = params.get('method')?.trim();
+    const upstreamMethod =
+      rawMethodParam === undefined || rawMethodParam.length === 0
+        ? 'GET'
+        : rawMethodParam.toUpperCase();
+    const hasBodyParam = params.has('body');
+    const upstreamBody = hasBodyParam ? (params.get('body') ?? '') : undefined;
+    const rawContentType = params.get('contentType')?.trim();
+    const upstreamContentType =
+      rawContentType !== undefined && rawContentType.length > 0 ? rawContentType : undefined;
+
+    // Legacy `GET /fetch` may never tunnel upstream POST methods or request bodies.
+    if (request.method === 'GET') {
+      if (upstreamMethod !== 'GET') {
+        return json({ error: 'plan_denied', constraint: 'method' }, 403, cors);
+      }
+      if (hasBodyParam || upstreamContentType !== undefined) {
+        return json({ error: 'plan_denied', constraint: 'body' }, 403, cors);
+      }
+    }
 
     const { registry } = await policySource.current();
     const evaluation = await registry.evaluate({
@@ -1552,8 +1601,10 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       operation: operationParam.length > 0 ? operationParam : undefined,
       intent: {
         url: raw,
-        method: 'GET',
+        method: upstreamMethod,
         ...(headersParam.value !== undefined ? { headers: headersParam.value } : {}),
+        ...(upstreamBody !== undefined ? { body: upstreamBody } : {}),
+        ...(upstreamContentType !== undefined ? { contentType: upstreamContentType } : {}),
       },
       nowMs: now(),
     });
@@ -1571,7 +1622,13 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       if (evaluation.constraint !== undefined) body['constraint'] = evaluation.constraint;
       return json(body, evaluation.status, cors);
     }
-    const { entry, plan, url: targetUrl } = evaluation;
+    const {
+      entry,
+      plan,
+      url: targetUrl,
+      body: canonicalBody,
+      contentType: canonicalContentType,
+    } = evaluation;
 
     if (killSwitch.isProviderDisabled(killState, entry.providerId, entry.version, entry.digest)) {
       return json({ error: 'not_available', scope: 'provider' }, 404, cors);
@@ -1680,6 +1737,8 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     const planContext: FetchPlanContext = {
       entry,
       plan,
+      ...(canonicalBody !== undefined ? { body: canonicalBody } : {}),
+      ...(canonicalContentType !== undefined ? { contentType: canonicalContentType } : {}),
       userId,
       timeoutMs: effectiveTimeout,
       maxBytes: effectiveMaxBytes,
@@ -1688,12 +1747,16 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       killState,
     };
 
+    // Never cache POST responses in edge/isolate caches: Cache API rejects POST
+    // keys and POST payloads vary by body, so caching would risk cross-request leaks.
     const cacheKind: CacheKind | undefined =
-      cache.enabled && METADATA_CACHE_OPERATIONS.has(plan.name)
-        ? 'metadata'
-        : coverCache.enabled && isCoverCacheEligible(entry, plan, operationParam, targetUrl)
-          ? 'cover'
-          : undefined;
+      plan.method !== 'GET'
+        ? undefined
+        : cache.enabled && METADATA_CACHE_OPERATIONS.has(plan.name)
+          ? 'metadata'
+          : coverCache.enabled && isCoverCacheEligible(entry, plan, operationParam, targetUrl)
+            ? 'cover'
+            : undefined;
 
     if (cacheKind !== undefined) {
       const activeCache = cacheKind === 'cover' ? coverCache : cache;

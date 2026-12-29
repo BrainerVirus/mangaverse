@@ -3,6 +3,11 @@ import { fireEvent, render, screen, cleanup } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
 import { LONG_PRESS_MS } from '@/lib/long-press.js';
+import {
+  resetTouchScrollActivity,
+  TOUCH_RECENT_SCROLL_MS,
+  TOUCH_TAP_SLOP_PX,
+} from '@/lib/touch-tap-guard.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { LibraryHeart } from '../LibraryHeart.js';
 import { MangaCard } from '../manga-card.js';
@@ -515,5 +520,204 @@ describe('the source’s own numbers', () => {
     const row = screen.getByRole('button', { name: /^Test Manga/ });
     expect(row).toHaveAccessibleName(/Chapter 77.*New chapters: 2/);
     expect(row).not.toHaveTextContent('9');
+  });
+});
+
+describe('MangaCard touch-scroll guard', () => {
+  beforeEach(() => {
+    cleanup();
+    resetTouchScrollActivity();
+  });
+
+  it('opens immediately on a stationary touch tap and tolerates small finger tremor', () => {
+    const onClick = vi.fn<() => void>();
+    render(<MangaCard manga={createMockManga()} variant="grid" onClick={onClick} />);
+    const face = screen.getByRole('button', { name: 'Test Manga' });
+
+    fireEvent.pointerDown(face, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 100,
+      clientY: 200,
+    });
+    fireEvent.pointerMove(face, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 103,
+      clientY: 204,
+    });
+    fireEvent.pointerUp(face, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 103,
+      clientY: 204,
+    });
+    fireEvent.click(face, { detail: 1 });
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['grid', 'vertical drag', 0, TOUCH_TAP_SLOP_PX + 2],
+    ['rail', 'horizontal swipe', -(TOUCH_TAP_SLOP_PX + 4), 1],
+    ['list', 'vertical drag without menu', 0, -(TOUCH_TAP_SLOP_PX + 3)],
+  ] as const)(
+    'cancels navigation on a %s card when a touch %s exceeds the slop threshold',
+    (variant, _gesture, dx, dy) => {
+      const onClick = vi.fn<() => void>();
+      render(
+        <MangaCard
+          manga={createMockManga()}
+          variant={variant}
+          showOverflow={variant !== 'list'}
+          onClick={onClick}
+        />,
+      );
+      const face = screen.getByRole('button', { name: 'Test Manga' });
+
+      fireEvent.pointerDown(face, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 1,
+        clientX: 120,
+        clientY: 240,
+      });
+      fireEvent.pointerMove(face, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 1,
+        clientX: 120 + dx,
+        clientY: 240 + dy,
+      });
+      fireEvent.pointerUp(face, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 1,
+        clientX: 120 + dx,
+        clientY: 240 + dy,
+      });
+      fireEvent.click(face, { detail: 1 });
+
+      expect(onClick).not.toHaveBeenCalled();
+    },
+  );
+
+  it('cancels navigation when an ancestor scrolls during or right before a touch tap', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(20_000);
+    try {
+      const onClick = vi.fn<() => void>();
+      const { container } = render(
+        <div data-scroller>
+          <MangaCard manga={createMockManga()} variant="grid" onClick={onClick} />
+        </div>,
+      );
+      const scroller = container.querySelector('[data-scroller]')!;
+      const face = screen.getByRole('button', { name: 'Test Manga' });
+
+      // Scroll occurring during the touch gesture.
+      fireEvent.pointerDown(face, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 1,
+        clientX: 50,
+        clientY: 50,
+      });
+      scroller.dispatchEvent(new Event('scroll'));
+      fireEvent.pointerUp(face, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 1,
+        clientX: 50,
+        clientY: 50,
+      });
+      fireEvent.click(face, { detail: 1 });
+      expect(onClick).not.toHaveBeenCalled();
+
+      // Tap-to-stop during active momentum scrolling.
+      scroller.dispatchEvent(new Event('scroll'));
+      vi.advanceTimersByTime(TOUCH_RECENT_SCROLL_MS - 30);
+      fireEvent.pointerDown(face, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 2,
+        clientX: 50,
+        clientY: 50,
+      });
+      fireEvent.pointerUp(face, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 2,
+        clientX: 50,
+        clientY: 50,
+      });
+      fireEvent.click(face, { detail: 1 });
+      expect(onClick).not.toHaveBeenCalled();
+
+      // Once scrolling settles, a stationary tap opens immediately.
+      vi.advanceTimersByTime(TOUCH_RECENT_SCROLL_MS);
+      fireEvent.pointerDown(face, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 3,
+        clientX: 50,
+        clientY: 50,
+      });
+      fireEvent.pointerUp(face, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 3,
+        clientX: 50,
+        clientY: 50,
+      });
+      fireEvent.click(face, { detail: 1 });
+      expect(onClick).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels LibraryHeart toggles when a touch drag exceeds the slop threshold', () => {
+    const onToggle = vi.fn<(inLibrary: boolean) => void>();
+    render(
+      <LocaleScope>
+        <LibraryHeart
+          mangaId={createMockManga().id}
+          title="Test Manga"
+          saved={false}
+          tabIndex={0}
+          onToggle={onToggle}
+        />
+      </LocaleScope>,
+    );
+    const heart = screen.getByRole('button', { name: 'Save to library: Test Manga' });
+
+    fireEvent.pointerDown(heart, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 10,
+      clientY: 10,
+    });
+    fireEvent.pointerMove(heart, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 10,
+      clientY: 10 + TOUCH_TAP_SLOP_PX + 4,
+    });
+    fireEvent.pointerUp(heart, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 10,
+      clientY: 10 + TOUCH_TAP_SLOP_PX + 4,
+    });
+    fireEvent.click(heart, { detail: 1 });
+
+    expect(onToggle).not.toHaveBeenCalled();
   });
 });

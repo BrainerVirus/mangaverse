@@ -471,3 +471,82 @@ test("--gateway needs a token and an https address", async () => {
   );
   assert.throws(() => parseCommand(["a", "--image", "--parity"]), /Use one or the other/);
 });
+
+test("--gateway forwards method, body and contentType for a Madara POST chapters operation", async (t) => {
+  process.env.MANGAVERSE_GATEWAY_TOKEN = "secret-token";
+  t.after(() => delete process.env.MANGAVERSE_GATEWAY_TOKEN);
+  const dir = await mkdtemp(path.join(tmpdir(), "recipe-post-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const madaraRecipe = {
+    schemaVersion: 2,
+    id: "mangasushi",
+    name: "MangaSushi",
+    version: "1.0.0",
+    source: "https://mangasushi.org",
+    domains: ["mangasushi.org"],
+    languages: ["en"],
+    contentFlags: { nsfw: false, suggestive: false, violence: false },
+    capabilities: ["search", "chapters"],
+    operations: {
+      search: {
+        response: "html",
+        request: {
+          method: "GET",
+          url: "https://mangasushi.org/?s={query}&post_type=wp-manga",
+          params: { query: { type: "string", required: false, default: "one" } },
+        },
+        items: ".card",
+        map: {
+          mangaId: { selector: "a", attr: "data-id" },
+          title: { selector: "a", transform: "trim" },
+        },
+      },
+      chapters: {
+        response: "html",
+        request: {
+          method: "POST",
+          url: "https://mangasushi.org/manga/{mangaId}/ajax/chapters/",
+          params: { mangaId: { type: "string", minLength: 1, maxLength: 120 } },
+          headers: { "x-requested-with": "XMLHttpRequest" },
+          body: { kind: "form", fields: { action: "manga_get_chapters" } },
+        },
+        items: "li.wp-manga-chapter",
+        map: {
+          chapterId: { selector: "a", attr: "data-id" },
+          title: { selector: "a", transform: "trim" },
+          index: { selector: "a", transform: "number" },
+        },
+      },
+    },
+  };
+  const recipePath = path.join(dir, "mangasushi.recipe.json");
+  await writeFile(recipePath, JSON.stringify(madaraRecipe));
+
+  const seen = [];
+  const { code, output } = await command(
+    [recipePath, "--gateway", "https://gateway.example.com"],
+    {
+      fetchImpl: async (_url, init) => {
+        seen.push(Object.fromEntries(init.body));
+        const op = init.body.get("operation");
+        const html =
+          op === "search"
+            ? '<div class="card"><a data-id="solo-leveling">Solo Leveling</a></div>'
+            : '<ul><li class="wp-manga-chapter"><a data-id="ch-1">Chapter 1</a></li></ul>';
+        return new Response(html, { headers: { "content-type": "text/html" } });
+      },
+    },
+  );
+  assert.equal(code, 0, output);
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0].operation, "search");
+  assert.equal(seen[0].method, undefined);
+  assert.deepEqual(seen[1], {
+    provider: "mangasushi",
+    operation: "chapters",
+    method: "POST",
+    body: "action=manga_get_chapters",
+    contentType: "application/x-www-form-urlencoded",
+    url: "https://mangasushi.org/manga/solo-leveling/ajax/chapters/",
+  });
+});

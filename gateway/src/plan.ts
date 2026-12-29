@@ -34,7 +34,20 @@ export const PLAN_OPERATIONS = [
 export type PlanOperationName = (typeof PLAN_OPERATIONS)[number];
 
 /** The header names S9 lets a recipe declare. Caller values are never forwarded. */
-export const PLAN_ALLOWED_HEADERS = ['accept', 'accept-language', 'user-agent'] as const;
+export const PLAN_ALLOWED_HEADERS = [
+  'accept',
+  'accept-language',
+  'user-agent',
+  'x-requested-with',
+] as const;
+
+export type PlanHttpMethod = 'GET' | 'POST';
+export type PlanBodyKind = 'form' | 'json';
+
+export const PLAN_BODY_CONTENT_TYPES: Readonly<Record<PlanBodyKind, string>> = {
+  form: 'application/x-www-form-urlencoded',
+  json: 'application/json',
+};
 
 const PLAN_LIMITS = {
   urlLength: 4096,
@@ -47,6 +60,9 @@ const PLAN_LIMITS = {
   maxTimeoutMs: 30_000,
   minTimeoutMs: 1_000,
   maxRedirects: 5,
+  maxBodyBytes: 16 * 1024,
+  maxBodyFields: 32,
+  maxBodyValueLength: 1024,
 } as const;
 
 const WIRE_LANGUAGE = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
@@ -60,6 +76,10 @@ const DOMAIN_PATTERN =
 const PROVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+$/;
 const RESOURCE_ID_PATTERN = /^[a-z][a-z0-9-]*$/;
+const BODY_FIELD_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
+const PARAM_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const FORBIDDEN_BODY_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const UTF8_ENCODER = new TextEncoder();
 
 export type PlanConstraint =
   | 'method'
@@ -69,7 +89,8 @@ export type PlanConstraint =
   | 'path'
   | 'query'
   | 'header'
-  | 'language';
+  | 'language'
+  | 'body';
 
 const CONSTRAINT_RANK: Readonly<Record<PlanConstraint, number>> = {
   method: 1,
@@ -80,6 +101,7 @@ const CONSTRAINT_RANK: Readonly<Record<PlanConstraint, number>> = {
   query: 6,
   header: 7,
   language: 8,
+  body: 9,
 };
 
 export interface QueryGrant {
@@ -104,19 +126,41 @@ export interface GenreConstraint {
   readonly allowedValues?: readonly string[];
 }
 
+export interface PlanParamSpec {
+  readonly type: 'string' | 'integer' | 'boolean';
+  readonly min?: number;
+  readonly max?: number;
+  readonly minLength?: number;
+  readonly maxLength?: number;
+  readonly enum?: readonly (string | number | boolean)[];
+}
+
+export type PlanBodyFieldValue =
+  | { readonly kind: 'literal'; readonly value: string | number | boolean }
+  | { readonly kind: 'param'; readonly name: string; readonly spec: PlanParamSpec };
+
+export interface CompiledBodyPlan {
+  readonly kind: PlanBodyKind;
+  readonly contentType: string;
+  readonly fields: ReadonlyMap<string, PlanBodyFieldValue>;
+}
+
 export interface CompiledOperationPlan {
   readonly name: string;
+  readonly method: PlanHttpMethod;
   /** HTTPS origin patterns. A recipe operation has one; a resource may have several. */
   readonly origins: readonly string[];
   readonly paths: readonly string[];
   readonly query: ReadonlyMap<string, QueryGrant>;
   readonly headers: readonly string[];
   /**
-   * Reviewed static `accept` / `accept-language` header values from the signed
-   * policy document. Applied by the gateway on top of standard web-traffic
-   * defaults; never populated from caller input and never overrides `user-agent`.
+   * Reviewed static `accept` / `accept-language` / `x-requested-with` header
+   * values from the signed policy document. Applied by the gateway on top of
+   * standard web-traffic defaults; never populated from caller input and never
+   * overrides `user-agent`.
    */
   readonly declaredHeaders?: Readonly<Record<string, string>> | undefined;
+  readonly body?: CompiledBodyPlan | undefined;
   readonly language: LanguageConstraint | undefined;
   readonly genreConstraints?: readonly GenreConstraint[] | undefined;
   readonly contentTypes: readonly string[];
@@ -127,8 +171,8 @@ export interface CompiledOperationPlan {
   readonly imageReferer?: 'origin' | undefined;
   /**
    * Explicit multi-step operation alternatives. Each step is compiled as its
-   * own reviewed GET plan; a request must match one declared step plan (no
-   * cross-step origin/path/query/header mix). Single-step plans omit this.
+   * own reviewed GET/POST plan; a request must match one declared step plan
+   * (no cross-step origin/path/query/header/body mix). Single-step plans omit this.
    */
   readonly steps?: readonly CompiledOperationPlan[];
 }
@@ -323,6 +367,9 @@ function headersFrom(value: unknown):
     }
     if (typeof rawValue !== 'string' || rawValue.length > PLAN_LIMITS.headerLength) {
       return { ok: false, message: `header "${name}" has an invalid value` };
+    }
+    if (name === 'x-requested-with' && rawValue !== 'XMLHttpRequest') {
+      return { ok: false, message: 'header "x-requested-with" must be "XMLHttpRequest"' };
     }
     for (let index = 0; index < rawValue.length; index += 1) {
       const code = rawValue.charCodeAt(index);
@@ -593,6 +640,211 @@ function genreConstraintsFrom(
   return { ok: true, value: constraints };
 }
 
+function parsePlanParamSpec(
+  raw: unknown,
+  path: string,
+):
+  | { readonly ok: true; readonly value: PlanParamSpec }
+  | { readonly ok: false; readonly error: PlanCompileError } {
+  const fail = (message: string): { readonly ok: false; readonly error: PlanCompileError } => ({
+    ok: false,
+    error: { code: 'invalid_operation', message, path },
+  });
+  if (!isRecord(raw)) return fail('param spec must be an object');
+  const type = field(raw, 'type');
+  if (type !== 'string' && type !== 'integer' && type !== 'boolean') {
+    return fail('param type must be string, integer or boolean');
+  }
+  const min = field(raw, 'min');
+  const max = field(raw, 'max');
+  const minLength = field(raw, 'minLength');
+  const maxLength = field(raw, 'maxLength');
+  const rawEnum = field(raw, 'enum');
+
+  if (type === 'string') {
+    if (min !== undefined || max !== undefined) {
+      return fail('min/max apply to integer params only');
+    }
+    if (
+      minLength !== undefined &&
+      (typeof minLength !== 'number' || !Number.isSafeInteger(minLength) || minLength < 0)
+    ) {
+      return fail('minLength must be a non-negative integer');
+    }
+    if (
+      maxLength !== undefined &&
+      (typeof maxLength !== 'number' || !Number.isSafeInteger(maxLength) || maxLength < 0)
+    ) {
+      return fail('maxLength must be a non-negative integer');
+    }
+    if (minLength !== undefined && maxLength !== undefined && minLength > maxLength) {
+      return fail('minLength must not exceed maxLength');
+    }
+  } else if (type === 'integer') {
+    if (minLength !== undefined || maxLength !== undefined) {
+      return fail('minLength/maxLength apply to string params only');
+    }
+    if (min !== undefined && (typeof min !== 'number' || !Number.isFinite(min))) {
+      return fail('min must be a finite number');
+    }
+    if (max !== undefined && (typeof max !== 'number' || !Number.isFinite(max))) {
+      return fail('max must be a finite number');
+    }
+    if (min !== undefined && max !== undefined && min > max) {
+      return fail('min must not exceed max');
+    }
+  } else {
+    if (
+      min !== undefined ||
+      max !== undefined ||
+      minLength !== undefined ||
+      maxLength !== undefined
+    ) {
+      return fail('boolean params do not accept numeric or length bounds');
+    }
+  }
+
+  let allowedEnum: readonly (string | number | boolean)[] | undefined;
+  if (rawEnum !== undefined) {
+    if (!Array.isArray(rawEnum) || rawEnum.length === 0 || rawEnum.length > 50) {
+      return fail('param enum must be a non-empty bounded array');
+    }
+    for (const entry of rawEnum) {
+      if (type === 'string' && typeof entry !== 'string') {
+        return fail('string param enum entries must be strings');
+      }
+      if (type === 'integer' && (typeof entry !== 'number' || !Number.isSafeInteger(entry))) {
+        return fail('integer param enum entries must be safe integers');
+      }
+      if (type === 'boolean' && typeof entry !== 'boolean') {
+        return fail('boolean param enum entries must be booleans');
+      }
+    }
+    allowedEnum = rawEnum as readonly (string | number | boolean)[];
+  }
+
+  return {
+    ok: true,
+    value: {
+      type,
+      ...(typeof min === 'number' ? { min } : {}),
+      ...(typeof max === 'number' ? { max } : {}),
+      ...(typeof minLength === 'number' ? { minLength } : {}),
+      ...(typeof maxLength === 'number' ? { maxLength } : {}),
+      ...(allowedEnum !== undefined ? { enum: allowedEnum } : {}),
+    },
+  };
+}
+
+function parseBodyPlan(
+  rawBody: unknown,
+  rawParams: unknown,
+  path: string,
+):
+  | { readonly ok: true; readonly value: CompiledBodyPlan }
+  | { readonly ok: false; readonly error: PlanCompileError } {
+  const fail = (
+    message: string,
+    subPath = path,
+  ): { readonly ok: false; readonly error: PlanCompileError } => ({
+    ok: false,
+    error: { code: 'invalid_operation', message, path: subPath },
+  });
+  if (!isRecord(rawBody)) return fail('request.body must be an object');
+  for (const key of Object.keys(rawBody)) {
+    if (key !== 'kind' && key !== 'fields') {
+      return fail(`request.body contains unsupported property "${key}"`, `${path}.${key}`);
+    }
+  }
+  const kind = field(rawBody, 'kind');
+  if (kind !== 'form' && kind !== 'json') {
+    return fail('request.body.kind must be "form" or "json"', `${path}.kind`);
+  }
+  const rawFields = field(rawBody, 'fields');
+  if (!isRecord(rawFields)) {
+    return fail('request.body.fields must be an object', `${path}.fields`);
+  }
+  const entries = Object.entries(rawFields);
+  if (entries.length > PLAN_LIMITS.maxBodyFields) {
+    return fail(
+      `request.body.fields may declare at most ${PLAN_LIMITS.maxBodyFields} fields`,
+      `${path}.fields`,
+    );
+  }
+  const paramsRecord = isRecord(rawParams) ? rawParams : undefined;
+  const fields = new Map<string, PlanBodyFieldValue>();
+  for (const [name, value] of entries) {
+    if (
+      name.length === 0 ||
+      name.length > 64 ||
+      !BODY_FIELD_NAME_PATTERN.test(name) ||
+      FORBIDDEN_BODY_KEYS.has(name)
+    ) {
+      return fail(`request.body field name "${name}" is invalid`, `${path}.fields.${name}`);
+    }
+    if (typeof value === 'string') {
+      if (value.length > PLAN_LIMITS.maxBodyValueLength) {
+        return fail(`request.body field "${name}" exceeds length limit`, `${path}.fields.${name}`);
+      }
+      fields.set(name, { kind: 'literal', value });
+      continue;
+    }
+    if (typeof value === 'number') {
+      if (!Number.isFinite(value)) {
+        return fail(`request.body field "${name}" must be finite`, `${path}.fields.${name}`);
+      }
+      fields.set(name, { kind: 'literal', value });
+      continue;
+    }
+    if (typeof value === 'boolean') {
+      fields.set(name, { kind: 'literal', value });
+      continue;
+    }
+    if (isRecord(value)) {
+      const valueKeys = Object.keys(value);
+      const paramName = field(value, 'param');
+      if (
+        valueKeys.length !== 1 ||
+        valueKeys[0] !== 'param' ||
+        typeof paramName !== 'string' ||
+        paramName.length === 0 ||
+        paramName.length > 64 ||
+        !PARAM_NAME_PATTERN.test(paramName)
+      ) {
+        return fail(
+          `request.body field "${name}" has an invalid binding`,
+          `${path}.fields.${name}`,
+        );
+      }
+      if (
+        paramsRecord === undefined ||
+        !Object.prototype.hasOwnProperty.call(paramsRecord, paramName)
+      ) {
+        return fail(
+          `request.body field "${name}" references undeclared param "${paramName}"`,
+          `${path}.fields.${name}`,
+        );
+      }
+      const parsedSpec = parsePlanParamSpec(
+        paramsRecord[paramName],
+        `${path.replace(/\.body$/, '')}.params.${paramName}`,
+      );
+      if (!parsedSpec.ok) return parsedSpec;
+      fields.set(name, { kind: 'param', name: paramName, spec: parsedSpec.value });
+      continue;
+    }
+    return fail(`request.body field "${name}" has an unsupported value`, `${path}.fields.${name}`);
+  }
+  return {
+    ok: true,
+    value: {
+      kind,
+      contentType: PLAN_BODY_CONTENT_TYPES[kind],
+      fields,
+    },
+  };
+}
+
 function compileOperationRequest(
   name: string,
   rawOperation: Readonly<Record<string, unknown>>,
@@ -604,11 +856,29 @@ function compileOperationRequest(
   | { readonly ok: true; readonly value: CompiledOperationPlan }
   | { readonly ok: false; readonly error: PlanCompileError } {
   const method = field(request, 'method') ?? 'GET';
-  if (method !== 'GET') {
+  if (method !== 'GET' && method !== 'POST') {
     return {
       ok: false,
-      error: { code: 'invalid_operation', message: 'only GET is allowed', path },
+      error: { code: 'invalid_operation', message: 'only GET or POST is allowed', path },
     };
+  }
+  const rawBody = field(request, 'body');
+  let bodyPlan: CompiledBodyPlan | undefined;
+  if (method === 'GET') {
+    if (rawBody !== undefined) {
+      return {
+        ok: false,
+        error: {
+          code: 'invalid_operation',
+          message: 'only POST requests may declare a body',
+          path: `${path}.request.body`,
+        },
+      };
+    }
+  } else if (rawBody !== undefined) {
+    const parsedBody = parseBodyPlan(rawBody, field(request, 'params'), `${path}.request.body`);
+    if (!parsedBody.ok) return parsedBody;
+    bodyPlan = parsedBody.value;
   }
   const url = field(request, 'url');
   if (typeof url !== 'string') {
@@ -665,11 +935,13 @@ function compileOperationRequest(
     ok: true,
     value: {
       name,
+      method,
       origins: template.origins,
       paths: [template.path],
       query: queryResult.value,
       headers: headers.names,
       ...(Object.keys(headers.values).length > 0 ? { declaredHeaders: headers.values } : {}),
+      ...(bodyPlan !== undefined ? { body: bodyPlan } : {}),
       language: language.value,
       ...(genreConstraints.value !== undefined ? { genreConstraints: genreConstraints.value } : {}),
       contentTypes: contentTypes.value,
@@ -740,6 +1012,7 @@ function parseOperation(
       ok: true,
       value: {
         name,
+        method: 'GET',
         origins: [],
         paths: [],
         query: new Map(),
@@ -840,6 +1113,7 @@ function parseResource(
     ok: true,
     value: {
       name,
+      method: 'GET',
       origins,
       paths,
       query: new Map(),
@@ -1289,10 +1563,18 @@ export interface RequestIntent {
   readonly url: string;
   readonly method: string;
   readonly headers?: Readonly<Record<string, string>>;
+  readonly body?: string | undefined;
+  readonly contentType?: string | undefined;
 }
 
 export type PlanValidation =
-  | { readonly ok: true; readonly url: URL }
+  | {
+      readonly ok: true;
+      readonly url: URL;
+      readonly method: PlanHttpMethod;
+      readonly body?: string | undefined;
+      readonly contentType?: string | undefined;
+    }
   | {
       readonly ok: false;
       readonly constraint: PlanConstraint;
@@ -1386,17 +1668,145 @@ function validateGenreConstraints(
   return undefined;
 }
 
+function sameBodyKeys(actual: readonly string[], expected: readonly string[]): boolean {
+  if (actual.length !== expected.length) return false;
+  const expectedSet = new Set(expected);
+  return actual.every((name) => expectedSet.has(name));
+}
+
+function stringParamValid(spec: PlanParamSpec, value: string): boolean {
+  if (spec.type === 'string') {
+    const maxLen = Math.min(
+      spec.maxLength ?? PLAN_LIMITS.maxBodyValueLength,
+      PLAN_LIMITS.maxBodyValueLength,
+    );
+    if (value.length > maxLen) return false;
+    if (spec.minLength !== undefined && value.length < spec.minLength) return false;
+    if (spec.enum !== undefined && !spec.enum.includes(value)) return false;
+    return true;
+  }
+  if (spec.type === 'integer') {
+    if (!/^-?\d{1,16}$/.test(value)) return false;
+    const parsed = Number(value);
+    if (!Number.isSafeInteger(parsed)) return false;
+    if (spec.min !== undefined && parsed < spec.min) return false;
+    if (spec.max !== undefined && parsed > spec.max) return false;
+    if (spec.enum !== undefined && !spec.enum.includes(parsed)) return false;
+    return true;
+  }
+  if (value !== 'true' && value !== 'false') return false;
+  const parsed = value === 'true';
+  return spec.enum === undefined || spec.enum.includes(parsed);
+}
+
+function jsonParamValid(spec: PlanParamSpec, value: unknown): value is string | number | boolean {
+  if (spec.type === 'string') {
+    if (typeof value !== 'string') return false;
+    return stringParamValid(spec, value);
+  }
+  if (spec.type === 'integer') {
+    if (typeof value !== 'number' || !Number.isSafeInteger(value)) return false;
+    if (spec.min !== undefined && value < spec.min) return false;
+    if (spec.max !== undefined && value > spec.max) return false;
+    if (spec.enum !== undefined && !spec.enum.includes(value)) return false;
+    return true;
+  }
+  if (typeof value !== 'boolean') return false;
+  return spec.enum === undefined || spec.enum.includes(value);
+}
+
+function parseJsonBodyText(
+  raw: string,
+): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
+  try {
+    return { ok: true, value: JSON.parse(raw) as unknown };
+  } catch {
+    return { ok: false };
+  }
+}
+
+function validateBodyIntent(
+  planBody: CompiledBodyPlan,
+  rawBody: string,
+): { readonly ok: true; readonly value: string } | { readonly ok: false; readonly reason: string } {
+  if (UTF8_ENCODER.encode(rawBody).byteLength > PLAN_LIMITS.maxBodyBytes) {
+    return { ok: false, reason: 'The request body exceeds the reviewed limit.' };
+  }
+  const declaredNames = [...planBody.fields.keys()];
+  if (planBody.kind === 'form') {
+    const parsed = new URLSearchParams(rawBody);
+    const seen = new Set<string>();
+    const values = new Map<string, string>();
+    for (const [name, value] of parsed.entries()) {
+      if (seen.has(name)) {
+        return { ok: false, reason: 'A form body field is repeated.' };
+      }
+      seen.add(name);
+      values.set(name, value);
+    }
+    if (!sameBodyKeys([...seen], declaredNames)) {
+      return { ok: false, reason: 'The form body fields do not match the reviewed plan.' };
+    }
+    const canonical = new URLSearchParams();
+    for (const [name, fieldSpec] of planBody.fields) {
+      const value = values.get(name) ?? '';
+      if (fieldSpec.kind === 'literal') {
+        if (value !== String(fieldSpec.value)) {
+          return { ok: false, reason: 'A form body field changed its reviewed value.' };
+        }
+        canonical.append(name, String(fieldSpec.value));
+      } else {
+        if (!stringParamValid(fieldSpec.spec, value)) {
+          return { ok: false, reason: 'A form body parameter is outside its reviewed bounds.' };
+        }
+        canonical.append(name, value);
+      }
+    }
+    return { ok: true, value: canonical.toString() };
+  }
+
+  const parsedJson = parseJsonBodyText(rawBody);
+  if (!parsedJson.ok || !isRecord(parsedJson.value)) {
+    return { ok: false, reason: 'The JSON body must be a valid object.' };
+  }
+  const actualKeys = Object.keys(parsedJson.value);
+  if (!sameBodyKeys(actualKeys, declaredNames)) {
+    return { ok: false, reason: 'The JSON body fields do not match the reviewed plan.' };
+  }
+  const canonical: Record<string, string | number | boolean> = {};
+  for (const [name, fieldSpec] of planBody.fields) {
+    const value = parsedJson.value[name];
+    if (fieldSpec.kind === 'literal') {
+      if (value !== fieldSpec.value) {
+        return { ok: false, reason: 'A JSON body field changed its reviewed value.' };
+      }
+      canonical[name] = fieldSpec.value;
+    } else {
+      if (!jsonParamValid(fieldSpec.spec, value)) {
+        return { ok: false, reason: 'A JSON body parameter is outside its reviewed bounds.' };
+      }
+      canonical[name] = value;
+    }
+  }
+  return { ok: true, value: JSON.stringify(canonical) };
+}
+
 /**
  * Independently re-checks one request intent against one compiled plan. The
  * plan map is rebuilt from the reviewed document; no value on the caller's
- * request can add an origin, path, query name, header or language value.
+ * request can add an origin, path, query name, header, body field or language value.
  */
 function validateSinglePlanIntent(
   document: CompiledDocument,
   plan: CompiledOperationPlan,
   intent: RequestIntent,
 ): PlanValidation {
-  if (intent.method !== 'GET') return denied('method', 'Only GET is permitted.');
+  if (intent.method !== 'GET' && intent.method !== 'POST') {
+    return denied('method', 'Only GET or POST is permitted.');
+  }
+  if (intent.method !== plan.method) {
+    return denied('method', 'The request method is outside the reviewed plan.');
+  }
   const parsed = parseIntentUrl(intent.url);
   if (!parsed.ok) return denied('url', parsed.reason);
   const url = parsed.value;
@@ -1437,8 +1847,19 @@ function validateSinglePlanIntent(
 
   const headers = intent.headers ?? {};
   if (!headerIntentIsSafe(headers)) return denied('header', 'A request header is invalid.');
-  for (const name of Object.keys(headers)) {
-    if (!plan.headers.includes(name.toLowerCase())) {
+  for (const [rawName, rawValue] of Object.entries(headers)) {
+    const name = rawName.toLowerCase();
+    if (name === 'content-type') {
+      if (
+        plan.method !== 'POST' ||
+        plan.body === undefined ||
+        rawValue.trim().toLowerCase() !== plan.body.contentType
+      ) {
+        return denied('header', 'The request content type is not permitted.');
+      }
+      continue;
+    }
+    if (!plan.headers.includes(name)) {
       return denied('header', 'A request header is not declared.');
     }
   }
@@ -1454,7 +1875,39 @@ function validateSinglePlanIntent(
       }
     }
   }
-  return { ok: true, url };
+  if (intent.contentType !== undefined) {
+    if (
+      plan.method !== 'POST' ||
+      plan.body === undefined ||
+      intent.contentType.trim().toLowerCase() !== plan.body.contentType
+    ) {
+      return denied('body', 'The request content type does not match the reviewed plan.');
+    }
+  }
+  if (plan.method === 'GET') {
+    if (intent.body !== undefined) {
+      return denied('body', 'A GET operation may not carry a request body.');
+    }
+    return { ok: true, url, method: 'GET' };
+  }
+  if (plan.body === undefined) {
+    if (intent.body !== undefined && intent.body !== '') {
+      return denied('body', 'This POST operation does not allow a request body.');
+    }
+    return { ok: true, url, method: 'POST' };
+  }
+  if (typeof intent.body !== 'string') {
+    return denied('body', 'This POST operation requires its reviewed body.');
+  }
+  const validatedBody = validateBodyIntent(plan.body, intent.body);
+  if (!validatedBody.ok) return denied('body', validatedBody.reason);
+  return {
+    ok: true,
+    url,
+    method: 'POST',
+    body: validatedBody.value,
+    contentType: plan.body.contentType,
+  };
 }
 
 /**
@@ -1514,6 +1967,10 @@ export function matchRedirect(
   currentHost: string,
   nextRaw: string,
 ): RedirectMatch {
+  // Never replay or downgrade a POST request across a redirect hop.
+  if (activePlan.method !== 'GET') {
+    return { ok: false, reason: 'post_redirect_refused' };
+  }
   const parsed = parseIntentUrl(nextRaw);
   if (!parsed.ok) return { ok: false, reason: parsed.reason };
   const url = parsed.value;
