@@ -4,6 +4,7 @@ import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
 import { entryBudget } from './entry-budget.js';
 import { webLingui } from './lingui-plugin.js';
+import { stampServiceWorkerVersion } from './sw-version-stamp.js';
 import { nitro } from 'nitro/vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import tailwindcss from '@tailwindcss/vite';
@@ -147,6 +148,10 @@ export default defineConfig({
           },
     ),
     ...(desktopShell ? [] : [entryBudget()]),
+    stampServiceWorkerVersion(
+      appVersion,
+      staticShell ? 'dist/static-shell/public' : '.output/public',
+    ),
     ...(staticShell ? [staticShellBuildExit()] : []),
   ],
 });
