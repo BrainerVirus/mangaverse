@@ -141,7 +141,7 @@ describe('useChapterPrefetch cache sweep', () => {
     // Turning it off restores the sweep.
     const off = { ...data, settings: { ...data.settings, dataSaver: false } };
     await act(async () => root.render(<Probe data={off} context={context} activePageIndex={3} />));
-    expect(mocks.prefetchChapterPages).toHaveBeenCalledTimes(1);
+    expect(mocks.prefetchChapterPages).toHaveBeenCalled();
     act(() => root.unmount());
   });
 
@@ -420,9 +420,11 @@ describe('useChapterPrefetch page-turn plans', () => {
     }
     expect(mocks.markChapterPagesAsRead).toHaveBeenCalledTimes(1);
     expect(mocks.evictCacheToLimit).toHaveBeenCalledTimes(1);
-    expect(mocks.prefetchChapterPages.mock.calls.at(-1)?.[0]).toMatchObject({
-      pages: [{ pageIndex: 2 }, { pageIndex: 4 }, { pageIndex: 5 }],
-    });
+    // Only the last turn goes on to the rest of the chapter.
+    expect(mocks.prefetchChapterPages.mock.calls.slice(3).map(([input]) => input)).toMatchObject([
+      { pages: [{ pageIndex: 2 }, { pageIndex: 4 }, { pageIndex: 5 }] },
+      { pages: [{ pageIndex: 1 }, { pageIndex: 0 }], concurrency: 2 },
+    ]);
 
     probe.unmount();
   });
@@ -431,13 +433,17 @@ describe('useChapterPrefetch page-turn plans', () => {
     mocks.prefetchChapterPages.mockReset();
     mocks.markChapterPagesAsRead.mockClear();
     mocks.evictCacheToLimit.mockClear();
-    mocks.prefetchChapterPages.mockResolvedValue({
-      downloadedBytes: 100,
-      cachedPages: 0,
-      fetchedPages: 4,
-      failedPages: 0,
-      failures: [],
-    } as never);
+    // Four new pages around each turn, and nothing new in the rest of the chapter.
+    mocks.prefetchChapterPages.mockImplementation(
+      async (input) =>
+        ({
+          downloadedBytes: 100,
+          cachedPages: 0,
+          fetchedPages: 'concurrency' in input ? 0 : 4,
+          failedPages: 0,
+          failures: [],
+        }) as never,
+    );
     const data = buildData(20);
     const probe = mountProbe(data);
 
@@ -447,12 +453,12 @@ describe('useChapterPrefetch page-turn plans', () => {
 
     // Second turn fetches 4 pages (total 4 < 10 since last eviction): skips eviction.
     await act(async () => probe.render(1));
-    await vi.waitFor(() => expect(mocks.prefetchChapterPages).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(mocks.prefetchChapterPages).toHaveBeenCalledTimes(4));
     expect(mocks.evictCacheToLimit).toHaveBeenCalledTimes(1);
 
     // Third turn fetches 4 more (total 8 < 10): still skips eviction.
     await act(async () => probe.render(2));
-    await vi.waitFor(() => expect(mocks.prefetchChapterPages).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(mocks.prefetchChapterPages).toHaveBeenCalledTimes(6));
     expect(mocks.evictCacheToLimit).toHaveBeenCalledTimes(1);
 
     // Fourth turn fetches 4 more (total 12 >= 10): triggers eviction again.
@@ -460,6 +466,39 @@ describe('useChapterPrefetch page-turn plans', () => {
     await vi.waitFor(() => expect(mocks.evictCacheToLimit).toHaveBeenCalledTimes(2));
 
     probe.unmount();
+  });
+
+  it('Given the near pages are here, Then the rest of the chapter follows, except with a spent budget, a rate limit or low memory', async () => {
+    const asked = async (
+      outcome: { readonly downloadedBytes: number; readonly rateLimited?: boolean },
+      settings: Parameters<typeof buildData>[1] = {},
+    ) => {
+      mocks.prefetchChapterPages.mockReset();
+      mocks.prefetchChapterPages.mockResolvedValue(outcome as never);
+      const probe = mountProbe(buildData(9, { preloadAhead: 2, preloadBehind: 1, ...settings }));
+      await act(async () => probe.render(3));
+      probe.unmount();
+      return mocks.prefetchChapterPages.mock.calls.map(([input]) => {
+        const { pages, budgetBytes } = input as unknown as {
+          pages: { pageIndex: number }[];
+          budgetBytes: number;
+        };
+        return [pages.map((page) => page.pageIndex), budgetBytes];
+      });
+    };
+    const near = [2, 4, 5];
+    const rest = [6, 7, 8, 1, 0];
+    expect(await asked({ downloadedBytes: 30 }, { prefetchBudgetBytes: 100 })).toEqual([
+      [near, 100],
+      [rest, 70],
+    ]);
+    expect(await asked({ downloadedBytes: 30 }, { prefetchBudgetBytes: 0 })).toEqual([
+      [near, 0],
+      [rest, 0],
+    ]);
+    expect(await asked({ downloadedBytes: 100 }, { prefetchBudgetBytes: 100 })).toHaveLength(1);
+    expect(await asked({ downloadedBytes: 0, rateLimited: true })).toHaveLength(1);
+    expect(await asked({ downloadedBytes: 0 }, { lowMemoryMode: true })).toHaveLength(1);
   });
 
   it('Given a chapter with nextChapterId, When reaching the last 25%, Then onWarmNextChapter fires once and respects dataSaver', async () => {

@@ -408,12 +408,12 @@ describe('useCoverObjectUrl', () => {
     const text = (id: string) => view.container.querySelector(`[data-testid="${id}"]`)?.textContent;
     const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
     await view.mountInitial();
-    await wait(10_000);
+    await wait(2_000);
     expect(mocks.resolve).toHaveBeenCalledTimes(2);
     expect(text('failed')).toBe('true');
 
     mocks.resolve.mockResolvedValue({ objectUrl: 'blob:back', fromCache: false });
-    await wait(20_000);
+    await wait(8_000);
     expect(text('src')).toBe('blob:back');
     expect(text('failed')).toBe('false');
     expect(text('recovered')).toBe('true');

@@ -7,9 +7,12 @@ import { hostOf } from './byte-fetch-scheduler.js';
  * the shared byte-fetch pacing. Coming back online or back to the app tries again at once.
  */
 
-/** Pause before each check of a host; the last one repeats while the host stays down. */
+/**
+ * Pause before each check of a host; the last one repeats while the host stays down. The first is
+ * short: most failures are one dropped request, and the cover should be back before it is missed.
+ */
 const CHECK_DELAYS_MS = [
-  10_000, 20_000, 30_000, 30_000, 30_000, 30_000, 60_000, 120_000, 300_000,
+  2_000, 8_000, 20_000, 30_000, 30_000, 30_000, 30_000, 60_000, 120_000, 300_000,
 ] as const;
 
 /** Never check a host more often than this, however often the user leaves and returns. */

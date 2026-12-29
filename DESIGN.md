@@ -710,7 +710,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   same in every theme), the letter in the theme's display face at 44% of the cover's width. Where the
   title fades over the art, `cover-initial-rise-*` lifts the letter clear of the fade. It is
   not an error: no icon, no words. When the images work again the cover fades in over the card.
-  `@app/cache` checks a failed host with at most three covers, after 10 seconds and then less and
+  `@app/cache` checks a failed host with at most three covers, after 2 seconds and then less and
   less often (every 5 minutes at the slowest), on coming back online or to the app, and never before
   the time a rate limit names; the rest follow once one loads. A title that has no cover at all
   keeps the `texture-cover` placeholder, and an image this device cannot show keeps its message.

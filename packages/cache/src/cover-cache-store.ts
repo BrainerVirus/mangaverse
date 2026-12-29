@@ -321,57 +321,72 @@ export async function getCachedCoverObjectUrl(
   return outcome.kind === 'resolved' ? outcome.result : undefined;
 }
 
-async function storeCoverInCacheOutcome(
-  input: CoverCacheLookupInput & {
-    readonly data: ArrayBuffer;
-    readonly mimeType: string;
-  },
-): Promise<CoverCacheLookupOutcome> {
+interface DownloadedCover {
+  readonly data: ArrayBuffer;
+  readonly mimeType: string;
+}
+
+/** The downloaded cover as an image this device can show, before anything is stored. */
+async function displayDownloadedCover(
+  input: CoverCacheLookupInput,
+  cover: DownloadedCover,
+): Promise<{ readonly outcome: CoverCacheLookupOutcome; readonly mimeType: string }> {
+  const refused = (failure: CoverCacheFailure) => ({
+    outcome: { kind: 'failed', failure } as const,
+    mimeType: cover.mimeType,
+  });
+  if (await isPlaceholderImage(cover.data)) return refused(PLACEHOLDER_IMAGE_FAILURE);
+  const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
+  const gated = gateCachedImageBytes(cover.data, cover.mimeType, capabilities);
+  if (!gated.ok) return refused(gated.failure);
+  const objectUrl = await createObjectUrlFromBlob(input.adapter, cover.data, gated.mimeType);
+  if (objectUrl === undefined) {
+    return refused({ code: 'storage', message: 'The cover could not be displayed.' });
+  }
+  return {
+    outcome: { kind: 'resolved', result: { objectUrl, fromCache: false } },
+    mimeType: gated.mimeType,
+  };
+}
+
+async function saveDownloadedCover(
+  input: CoverCacheLookupInput,
+  { data, mimeType }: DownloadedCover,
+): Promise<CoverCacheFailure | undefined> {
   const providerId = String(input.providerId);
   const mangaId = String(input.mangaId);
   const blobKey = buildCoverBlobKey(providerId, mangaId);
-  const entryId = buildCoverCacheEntryId(providerId, mangaId);
-  if (await isPlaceholderImage(input.data)) {
-    return { kind: 'failed', failure: PLACEHOLDER_IMAGE_FAILURE };
-  }
-  const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
-  const gated = gateCachedImageBytes(input.data, input.mimeType, capabilities);
-  if (!gated.ok) {
-    return { kind: 'failed', failure: gated.failure };
-  }
-  const mimeType = gated.mimeType;
-
   const putError = await withBlobWrite(blobKey, async () => {
-    const put = await input.adapter.blobStorage.put(blobKey, input.data, mimeType);
+    const put = await input.adapter.blobStorage.put(blobKey, data, mimeType);
     if (!put.ok) return put.error;
     await upsertCacheEntry(input.db, {
-      id: entryId,
+      id: buildCoverCacheEntryId(providerId, mangaId),
       providerId,
       mangaId,
       cacheKind: COVER_CACHE_KIND,
       sourceUrl: input.remoteUrl,
       mimeType,
-      byteSize: input.data.byteLength,
+      byteSize: data.byteLength,
       blobKey,
     });
     return undefined;
   });
-  if (putError !== undefined) {
-    return {
-      kind: 'failed',
-      failure: imageCacheFailureFromError(putError, 'storage'),
-    };
-  }
+  return putError === undefined ? undefined : imageCacheFailureFromError(putError, 'storage');
+}
 
-  const objectUrl = await createObjectUrlFromBlob(input.adapter, input.data, mimeType);
-  if (objectUrl === undefined) {
-    return {
-      kind: 'failed',
-      failure: { code: 'storage', message: 'The cover could not be displayed.' },
-    };
+/**
+ * Shows a downloaded cover at once and saves it behind it, so a cover never waits for the disk. A
+ * save that fails (a full device) costs a download next time, not the cover on screen now.
+ */
+async function showThenSaveCover(
+  input: CoverCacheLookupInput,
+  cover: DownloadedCover,
+): Promise<CoverCacheLookupOutcome> {
+  const { outcome, mimeType } = await displayDownloadedCover(input, cover);
+  if (outcome.kind === 'resolved') {
+    void saveDownloadedCover(input, { data: cover.data, mimeType }).catch(() => undefined);
   }
-
-  return { kind: 'resolved', result: { objectUrl, fromCache: false } };
+  return outcome;
 }
 
 export async function storeCoverInCache(
@@ -380,8 +395,12 @@ export async function storeCoverInCache(
     readonly mimeType: string;
   },
 ): Promise<CoverCacheStoreResult | undefined> {
-  const outcome = await storeCoverInCacheOutcome(input);
-  return outcome.kind === 'resolved' ? outcome.result : undefined;
+  const { outcome, mimeType } = await displayDownloadedCover(input, input);
+  if (outcome.kind !== 'resolved') return undefined;
+  const failure = await saveDownloadedCover(input, { data: input.data, mimeType });
+  if (failure === undefined) return outcome.result;
+  void input.adapter.blobStorage.revokeObjectUrl(outcome.result.objectUrl);
+  return undefined;
 }
 
 /**
@@ -581,7 +600,7 @@ export async function resolveCoverObjectUrlOutcome(
       return remote;
     }
     const capabilities = await capabilitiesPromise;
-    return storeCoverInCacheOutcome({ ...input, imageCapabilities: capabilities, ...remote });
+    return showThenSaveCover({ ...input, imageCapabilities: capabilities }, remote);
   })().finally(() => {
     const entries = inFlight.get(fetchKey);
     if (entries === undefined) return;

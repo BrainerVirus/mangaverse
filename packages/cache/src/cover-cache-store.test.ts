@@ -704,30 +704,25 @@ describe('cover cache store failure paths and concurrency', () => {
   it('Given object URL creation fails while reading or storing, When resolving, Then it reports no cover', async () => {
     const { db } = await createSqlJsHarness();
     const adapter = createMockAdapter();
-    adapter.blobStorage.createObjectUrl = async () =>
-      err({ code: 'blob.create_failed', message: 'no URL' });
-
-    const stored = await storeCoverInCache({
+    const cover = {
       db,
       adapter,
       providerId: 'mangadex',
       mangaId: 'no-url',
       remoteUrl: 'https://example.com/cover.jpg',
-      data: jpegBytes(),
-      mimeType: 'image/jpeg',
-    });
-    expect(stored).toBeUndefined();
-    expect((await getCoverCacheUsage(db)).totalCount).toBe(1);
+    };
+    const working = adapter.blobStorage.createObjectUrl.bind(adapter.blobStorage);
+    const broken: typeof working = async () =>
+      err({ code: 'blob.create_failed', message: 'no URL' });
 
-    expect(
-      await getCachedCoverObjectUrl({
-        db,
-        adapter,
-        providerId: 'mangadex',
-        mangaId: 'no-url',
-        remoteUrl: 'https://example.com/cover.jpg',
-      }),
-    ).toBeUndefined();
+    adapter.blobStorage.createObjectUrl = broken;
+    const bytes = { data: jpegBytes(), mimeType: 'image/jpeg' };
+    expect(await storeCoverInCache({ ...cover, ...bytes })).toBeUndefined();
+
+    adapter.blobStorage.createObjectUrl = working;
+    expect(await storeCoverInCache({ ...cover, ...bytes })).toBeDefined();
+    adapter.blobStorage.createObjectUrl = broken;
+    expect(await getCachedCoverObjectUrl(cover)).toBeUndefined();
   });
 
   it('Given the blob write fails, When storing a cover, Then no row is written and nothing is returned', async () => {
@@ -749,12 +744,16 @@ describe('cover cache store failure paths and concurrency', () => {
     expect((await getCoverCacheUsage(db)).totalCount).toBe(0);
   });
 
-  it('Given web blob storage reports storage-full, When resolving a cover, Then the storage-full failure code is preserved', async () => {
+  it('Given a web device that is slow to save or full, When resolving a cover, Then it shows without waiting for the save', async () => {
     const { db } = await createSqlJsHarness();
     const adapter = createMockAdapter();
     adapter.network.fetchBytes = async () => ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
-    adapter.blobStorage.put = async () =>
-      err({ code: 'platform.storage-full', message: 'This device is out of storage.' });
+    const full = err({ code: 'platform.storage-full', message: 'This device is out of storage.' });
+    let finishSave!: (result: typeof full) => void;
+    adapter.blobStorage.put = () =>
+      new Promise((resolve) => {
+        finishSave = resolve;
+      });
 
     const outcome = await resolveCoverObjectUrlOutcome({
       db,
@@ -763,11 +762,11 @@ describe('cover cache store failure paths and concurrency', () => {
       mangaId: 'quota-exceeded',
       remoteUrl: 'https://uploads.mangadex.org/cover.jpg',
     });
+    expect(outcome.kind).toBe('resolved');
 
-    expect(outcome).toEqual({
-      kind: 'failed',
-      failure: { code: 'storage-full', message: 'This device is out of storage.' },
-    });
+    finishSave(full);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect((await getCoverCacheUsage(db)).totalCount).toBe(0);
   });
 
   it('Given web cover bytes cannot be fetched, When resolving, Then nothing is stored', async () => {

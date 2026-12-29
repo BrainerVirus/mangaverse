@@ -9,6 +9,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Scrolling fast through a chapter no longer asks to retry pages: a page that came on screen while it was still waiting in the background line stayed at its end, and the next page turn could cancel it. Now it goes to the front.
+- The whole chapter loads quietly after the pages around you, so jumping ahead finds them ready. Data saver and low-memory mode load only what they did before.
+- Covers and pages show as soon as they arrive on the web instead of waiting to be saved, also when the device is full.
+- A cover that failed tries again after 2 seconds instead of 10.
 - A page that failed to load comes back by itself once its site answers again, and after a fast scroll the pages on screen load before the ones you passed.
 - Covers load a full screen ahead while you scroll, the ones on screen go first, and covers you scrolled past no longer hold up the line. Early loading did not work before, because the app scrolls inside its own area.
 - Promoted MangaSushi, Olympus Scanlation, and Flame Comics to the production gateway policy.

@@ -105,10 +105,75 @@ export interface PageCacheStoreResult {
   readonly byteSize: number;
 }
 
-const inFlightPageFetches = new Map<string, Promise<RemotePageResult>>();
+interface PageFetchOptions {
+  readonly priority: ByteFetchPriority;
+  readonly signal?: AbortSignal;
+}
+
+interface SharedPageFetch<T> {
+  readonly priority: ByteFetchPriority;
+  /** Aborted by the caller that started it, or by a visible page that takes it over. */
+  readonly controller: AbortController;
+  readonly promise: Promise<T>;
+}
+
+const inFlightPageFetches = new Map<string, SharedPageFetch<RemotePageResult>>();
 
 /** In-flight main-side stores; they return a URL and size, never bytes. */
-const inFlightPageStores = new Map<string, Promise<MainStoreResult>>();
+const inFlightPageStores = new Map<string, SharedPageFetch<MainStoreResult>>();
+
+/**
+ * One request per page, however many ask for it. A page that comes on screen takes over its own
+ * background download: one still in line gives its place up and starts again at the front, and one
+ * already running is waited for. So a visible page never waits in the background line, and is never
+ * cancelled by the page turn that cancels the background work around it.
+ */
+async function sharePageFetch<T extends { readonly kind: string }>(
+  inFlight: Map<string, SharedPageFetch<T>>,
+  key: string,
+  options: PageFetchOptions,
+  start: (options: PageFetchOptions) => Promise<T>,
+): Promise<T> {
+  const running = inFlight.get(key);
+  const joins =
+    running !== undefined &&
+    (running.priority === 'foreground' || options.priority === 'background');
+  const entry = joins ? running : startPageFetch(inFlight, key, options, start, running);
+  const result = await entry.promise;
+  // Cancelled for a reason that is not this caller's: join whoever took over, or ask again.
+  const cancelledByAnother =
+    result.kind === 'failed' && entry.controller.signal.aborted && options.signal?.aborted !== true;
+  return cancelledByAnother ? sharePageFetch(inFlight, key, options, start) : result;
+}
+
+function startPageFetch<T extends { readonly kind: string }>(
+  inFlight: Map<string, SharedPageFetch<T>>,
+  key: string,
+  { priority, signal }: PageFetchOptions,
+  start: (options: PageFetchOptions) => Promise<T>,
+  takenOver: SharedPageFetch<T> | undefined,
+): SharedPageFetch<T> {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  if (signal?.aborted === true) cancel();
+  else signal?.addEventListener('abort', cancel, { once: true });
+  const run = () => start({ priority, signal: controller.signal });
+  takenOver?.controller.abort();
+  const settled =
+    takenOver === undefined
+      ? run()
+      : takenOver.promise.then((result) => (result.kind === 'failed' ? run() : result), run);
+  const entry: SharedPageFetch<T> = {
+    priority,
+    controller,
+    promise: settled.finally(() => {
+      signal?.removeEventListener('abort', cancel);
+      if (inFlight.get(key) === entry) inFlight.delete(key);
+    }),
+  };
+  inFlight.set(key, entry);
+  return entry;
+}
 
 type MainStoreResult =
   | { readonly kind: 'unsupported' }
@@ -118,6 +183,15 @@ type MainStoreResult =
 type RemotePageResult =
   | { readonly kind: 'fetched'; readonly data: ArrayBuffer; readonly mimeType: string }
   | { readonly kind: 'failed'; readonly failure: PageCacheFailure };
+
+function pageBlobKey(input: PageCacheLookupInput): string {
+  return buildPageBlobKey(
+    String(input.providerId),
+    String(input.mangaId),
+    String(input.chapterId),
+    input.pageIndex,
+  );
+}
 
 async function createObjectUrlFromBlob(
   adapter: PlatformAdapter,
@@ -209,26 +283,29 @@ function visiblePageWait(priority: ByteFetchPriority): {
  */
 async function storeRemotePageInMain(
   input: PageCacheLookupInput & { readonly retention?: CacheRetention },
-  options: {
-    readonly priority: ByteFetchPriority;
-    readonly signal?: AbortSignal;
-  } = { priority: 'background' },
+  options: PageFetchOptions,
 ): Promise<MainStoreResult> {
   const store = input.adapter.providerNetwork.fetchAndStore;
   if (store === undefined) return { kind: 'unsupported' };
+  return sharePageFetch(inFlightPageStores, pageBlobKey(input), options, (shared) =>
+    runPageStore(input, store, shared),
+  );
+}
 
+async function runPageStore(
+  input: PageCacheLookupInput & { readonly retention?: CacheRetention },
+  store: NonNullable<PlatformAdapter['providerNetwork']['fetchAndStore']>,
+  options: PageFetchOptions,
+): Promise<MainStoreResult> {
   const providerId = String(input.providerId);
   const mangaId = String(input.mangaId);
   const chapterId = String(input.chapterId);
-  const blobKey = buildPageBlobKey(providerId, mangaId, chapterId, input.pageIndex);
-  const existing = inFlightPageStores.get(blobKey);
-  if (existing !== undefined) return existing;
-
+  const blobKey = pageBlobKey(input);
   const entryId = buildPageCacheEntryId(providerId, mangaId, chapterId, input.pageIndex);
   // Main writes the file, so the guard must start before that call: a sweep in the window
   // between the file landing and the row upsert would see a row-less, not-in-flight blob
   // and reclaim it. Holding the key from before the request through the upsert closes it.
-  const promise = withBlobWrite(blobKey, async (): Promise<MainStoreResult> => {
+  return withBlobWrite(blobKey, async (): Promise<MainStoreResult> => {
     const result = await scheduleByteFetch({
       url: input.remoteUrl,
       priority: options.priority,
@@ -269,12 +346,6 @@ async function storeRemotePageInMain(
     });
     return { kind: 'stored', objectUrl: stored.url, byteSize: stored.byteSize };
   });
-  inFlightPageStores.set(blobKey, promise);
-  try {
-    return await promise;
-  } finally {
-    inFlightPageStores.delete(blobKey);
-  }
 }
 
 type ResolvedRemoteLocator =
@@ -342,10 +413,7 @@ async function fetchRemotePage(
   adapter: PlatformAdapter,
   providerId: string,
   remoteUrl: string,
-  options: {
-    readonly priority: ByteFetchPriority;
-    readonly signal?: AbortSignal;
-  } = { priority: 'background' },
+  options: PageFetchOptions,
   referer: string | undefined,
 ): Promise<RemotePageResult> {
   // Web has no main process; refuse an undeclared host before the bytes leave
@@ -387,37 +455,19 @@ async function fetchRemotePage(
  * for the same page; awaiting one promise keeps that from becoming two network
  * requests. Each caller still owns its own object URL.
  */
-async function fetchPageBytes(
+function fetchPageBytes(
   input: PageCacheLookupInput,
-  options: {
-    readonly priority: ByteFetchPriority;
-    readonly signal?: AbortSignal;
-  } = { priority: 'background' },
+  options: PageFetchOptions,
 ): Promise<RemotePageResult> {
-  const fetchKey = buildPageBlobKey(
-    String(input.providerId),
-    String(input.mangaId),
-    String(input.chapterId),
-    input.pageIndex,
+  return sharePageFetch(inFlightPageFetches, pageBlobKey(input), options, (shared) =>
+    fetchRemotePage(
+      input.adapter,
+      String(input.providerId),
+      input.remoteUrl,
+      shared,
+      input.referer,
+    ),
   );
-  const existingFetch = inFlightPageFetches.get(fetchKey);
-  if (existingFetch !== undefined) {
-    return existingFetch;
-  }
-
-  const fetchPromise = fetchRemotePage(
-    input.adapter,
-    String(input.providerId),
-    input.remoteUrl,
-    options,
-    input.referer,
-  );
-  inFlightPageFetches.set(fetchKey, fetchPromise);
-  try {
-    return await fetchPromise;
-  } finally {
-    inFlightPageFetches.delete(fetchKey);
-  }
 }
 
 export async function getCachedPageObjectUrlOutcome(
@@ -502,52 +552,64 @@ type PageStoreWrite =
   | { readonly kind: 'stored'; readonly byteSize: number; readonly mimeType: string }
   | { readonly kind: 'failed'; readonly failure: PageCacheFailure };
 
-async function storePageBlob(
-  input: PageCacheLookupInput & {
-    readonly data: ArrayBuffer;
-    readonly mimeType: string;
-    readonly retention?: CacheRetention;
-  },
+interface PageBytes {
+  readonly data: ArrayBuffer;
+  readonly mimeType: string;
+}
+
+/** The page's real image type, or why this device cannot show these bytes. */
+async function gatePageBytes(
+  input: PageCacheLookupInput,
+  page: PageBytes,
+): Promise<
+  | { readonly ok: true; readonly mimeType: string }
+  | { readonly ok: false; readonly failure: PageCacheFailure }
+> {
+  if (await isPlaceholderImage(page.data)) return { ok: false, failure: PLACEHOLDER_IMAGE_FAILURE };
+  const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
+  return gateCachedImageBytes(page.data, page.mimeType, capabilities);
+}
+
+async function savePageBlob(
+  input: PageCacheLookupInput & { readonly retention?: CacheRetention },
+  { data, mimeType }: PageBytes,
 ): Promise<PageStoreWrite> {
   const providerId = String(input.providerId);
   const mangaId = String(input.mangaId);
   const chapterId = String(input.chapterId);
-  const blobKey = buildPageBlobKey(providerId, mangaId, chapterId, input.pageIndex);
-  const entryId = buildPageCacheEntryId(providerId, mangaId, chapterId, input.pageIndex);
-  if (await isPlaceholderImage(input.data)) {
-    return { kind: 'failed', failure: PLACEHOLDER_IMAGE_FAILURE };
-  }
-  const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
-  const gated = gateCachedImageBytes(input.data, input.mimeType, capabilities);
-  if (!gated.ok) {
-    return { kind: 'failed', failure: gated.failure };
-  }
-  const mimeType = gated.mimeType;
-
-  const stored = await withBlobWrite(blobKey, async (): Promise<PageStoreWrite> => {
-    const putResult = await input.adapter.blobStorage.put(blobKey, input.data, mimeType);
+  const blobKey = pageBlobKey(input);
+  return withBlobWrite(blobKey, async (): Promise<PageStoreWrite> => {
+    const putResult = await input.adapter.blobStorage.put(blobKey, data, mimeType);
     if (!putResult.ok) {
       return { kind: 'failed', failure: failureFromError(putResult.error, 'storage') };
     }
 
     await upsertCacheEntry(input.db, {
-      id: entryId,
+      id: buildPageCacheEntryId(providerId, mangaId, chapterId, input.pageIndex),
       providerId,
       mangaId,
       chapterId,
       cacheKind: PAGE_CACHE_KIND,
       sourceUrl: input.remoteUrl,
       mimeType,
-      byteSize: input.data.byteLength,
+      byteSize: data.byteLength,
       blobKey,
       metadata: {
         pageIndex: input.pageIndex,
         retention: input.retention ?? 'normal',
       },
     });
-    return { kind: 'stored', byteSize: input.data.byteLength, mimeType };
+    return { kind: 'stored', byteSize: data.byteLength, mimeType };
   });
-  return stored;
+}
+
+async function storePageBlob(
+  input: PageCacheLookupInput & PageBytes & { readonly retention?: CacheRetention },
+): Promise<PageStoreWrite> {
+  const gated = await gatePageBytes(input, input);
+  return gated.ok
+    ? savePageBlob(input, { data: input.data, mimeType: gated.mimeType })
+    : { kind: 'failed', failure: gated.failure };
 }
 
 export async function storePageInCache(
@@ -611,6 +673,7 @@ async function prefetchPageToCache(
   const mangaId = String(input.mangaId);
   const chapterId = String(input.chapterId);
   const entryId = buildPageCacheEntryId(providerId, mangaId, chapterId, input.pageIndex);
+  await pageSaves.get(pageBlobKey(input));
   const [entry, capabilities] = await Promise.all([
     getCacheEntryById(input.db, entryId),
     imageDecodeCapabilities(input.imageCapabilities),
@@ -736,50 +799,16 @@ async function resolvePageObjectUrlUncached(
   if (remote.kind === 'failed') {
     return { kind: 'failed', failure: remote.failure };
   }
-
-  const write = await storePageBlob({
-    ...remoteInput,
-    data: remote.data,
-    mimeType: remote.mimeType,
-  });
-  if (write.kind === 'failed') {
-    return { kind: 'failed', failure: write.failure };
+  if (input.adapter.blobStorage.resolveUrl === undefined) {
+    return showThenSavePage(remoteInput, remote);
   }
 
-  const blobKey = buildPageBlobKey(
-    String(input.providerId),
-    String(input.mangaId),
-    String(input.chapterId),
-    input.pageIndex,
-  );
-  const storedUrl = await resolveStoredPageUrl(input.adapter, blobKey);
-  if (storedUrl.kind === 'refused') {
-    return { kind: 'failed', failure: storedUrl.failure };
-  }
-  if (storedUrl.kind === 'missing') {
-    return {
-      kind: 'failed',
-      failure: { code: 'storage', message: 'The page could not be stored.' },
-    };
-  }
-  if (storedUrl.kind === 'resolved') {
-    return {
-      kind: 'resolved',
-      result: {
-        objectUrl: withDisplayCap(storedUrl.url, input.maxDisplayEdge),
-        fromCache: false,
-        byteSize: write.byteSize,
-      },
-    };
-  }
-
-  const objectUrl = await createObjectUrlFromBlob(
-    input.adapter,
-    remote.data,
-    write.mimeType,
-    input.maxDisplayEdge,
-  );
-  if (objectUrl === undefined) {
+  // A store that serves pages by its own URLs has to hold the page before it can show it.
+  const write = await storePageBlob({ ...remoteInput, ...remote });
+  if (write.kind === 'failed') return { kind: 'failed', failure: write.failure };
+  const storedUrl = await resolveStoredPageUrl(input.adapter, pageBlobKey(input));
+  if (storedUrl.kind === 'refused') return { kind: 'failed', failure: storedUrl.failure };
+  if (storedUrl.kind !== 'resolved') {
     return {
       kind: 'failed',
       failure: { code: 'storage', message: 'The page could not be stored.' },
@@ -787,7 +816,50 @@ async function resolvePageObjectUrlUncached(
   }
   return {
     kind: 'resolved',
-    result: { objectUrl, fromCache: false, byteSize: write.byteSize },
+    result: {
+      objectUrl: withDisplayCap(storedUrl.url, input.maxDisplayEdge),
+      fromCache: false,
+      byteSize: write.byteSize,
+    },
+  };
+}
+
+/** Pages on screen whose save is still running, by blob key. */
+const pageSaves = new Map<string, Promise<unknown>>();
+
+/**
+ * Web: shows a downloaded page at once and saves it behind it, so a page never waits for the disk.
+ * A save that fails (a full device) costs a download next time, not the page being read.
+ */
+async function showThenSavePage(
+  input: PageCacheLookupInput & { readonly retention?: CacheRetention },
+  page: PageBytes,
+): Promise<PageCacheLookupOutcome> {
+  const gated = await gatePageBytes(input, page);
+  if (!gated.ok) return { kind: 'failed', failure: gated.failure };
+  const { mimeType } = gated;
+  const objectUrl = await createObjectUrlFromBlob(
+    input.adapter,
+    page.data,
+    mimeType,
+    input.maxDisplayEdge,
+  );
+  if (objectUrl === undefined) {
+    return {
+      kind: 'failed',
+      failure: { code: 'storage', message: 'The page could not be displayed.' },
+    };
+  }
+  const blobKey = pageBlobKey(input);
+  const save = savePageBlob(input, { data: page.data, mimeType })
+    .catch(() => undefined)
+    .finally(() => {
+      if (pageSaves.get(blobKey) === save) pageSaves.delete(blobKey);
+    });
+  pageSaves.set(blobKey, save);
+  return {
+    kind: 'resolved',
+    result: { objectUrl, fromCache: false, byteSize: page.data.byteLength },
   };
 }
 
@@ -799,17 +871,15 @@ export async function resolvePageObjectUrlOutcome(
 ): Promise<PageCacheLookupOutcome> {
   if (input.refresh === true) return resolvePageObjectUrlUncached(input);
 
+  const blobKey = pageBlobKey(input);
+  // Shown a moment ago and still being saved: wait for that instead of downloading it again.
+  await pageSaves.get(blobKey);
   const cached = await getCachedPageObjectUrlOutcome(input);
   if (cached.kind !== 'miss') {
     return cached;
   }
 
-  const key = `${buildPageBlobKey(
-    String(input.providerId),
-    String(input.mangaId),
-    String(input.chapterId),
-    input.pageIndex,
-  )}\u0000${input.maxDisplayEdge === undefined ? 'original' : String(input.maxDisplayEdge)}`;
+  const key = `${blobKey}\u0000${input.maxDisplayEdge === undefined ? 'original' : String(input.maxDisplayEdge)}`;
   const existing = inFlightPageResolutions.get(key);
   if (existing !== undefined) return existing;
   const promise = resolvePageObjectUrlUncached(input);
@@ -1060,6 +1130,8 @@ export interface PrefetchQueueOutcome {
 export async function runPrefetchQueue(input: {
   readonly pages: readonly PrefetchPage[];
   readonly budgetBytes: number;
+  /** Pages at a time, up to and by default `PREFETCH_CONCURRENCY`. */
+  readonly concurrency?: number | undefined;
   readonly signal?: AbortSignal;
   readonly resolvePage: (page: PrefetchPage) => Promise<PrefetchPageOutcome>;
   /** Called once per settled page, so a download can persist progress per page. */
@@ -1104,7 +1176,8 @@ export async function runPrefetchQueue(input: {
     }
   };
 
-  await Promise.all(Array.from({ length: Math.min(PREFETCH_CONCURRENCY, queue.length) }, worker));
+  const workers = Math.min(input.concurrency ?? PREFETCH_CONCURRENCY, PREFETCH_CONCURRENCY);
+  await Promise.all(Array.from({ length: Math.min(workers, queue.length) }, worker));
   return {
     downloadedBytes,
     cachedPages,
@@ -1122,6 +1195,8 @@ export async function prefetchChapterPages(
     readonly retention?: CacheRetention;
     /** Maximum newly downloaded bytes; 0 or omitted means unlimited. */
     readonly budgetBytes?: number;
+    /** Pages at a time; fewer for pages nobody is waiting for. */
+    readonly concurrency?: number;
     /** Downloads set this: a row whose blob is gone must be fetched again. */
     readonly verifyCachedBlobs?: boolean;
     readonly signal?: AbortSignal;
@@ -1145,6 +1220,7 @@ export async function prefetchChapterPages(
   return runPrefetchQueue({
     pages: input.pages,
     budgetBytes: input.budgetBytes ?? 0,
+    concurrency: input.concurrency,
     ...(input.signal !== undefined ? { signal: input.signal } : {}),
     ...(input.onPage !== undefined ? { onPage: input.onPage } : {}),
     resolvePage: (page) =>

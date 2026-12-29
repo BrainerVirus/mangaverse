@@ -2294,3 +2294,72 @@ describe('expired page locator refresh', () => {
     expect(seeded.fetchedUrls).toEqual([NEW_URL]);
   });
 });
+
+describe('a page that comes on screen while the chapter loads in the background', () => {
+  /** One download at a time; the first one is held until `release`. */
+  async function crowdedChapter() {
+    const { db } = await createSqlJsHarness();
+    configureByteFetchScheduler({ minSpacingMs: 0, maxConcurrentPerHost: 1 });
+    const base = createPageAdapter();
+    const asked: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const adapter: PlatformAdapter = {
+      ...base.adapter,
+      network: {
+        fetchBytes: async (url) => {
+          asked.push(new URL(url).pathname);
+          if (asked.length === 1) await held;
+          return ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
+        },
+      },
+    };
+    const page = (pageIndex: number) => ({
+      pageIndex,
+      remoteUrl: `https://pages.test/${pageIndex}`,
+    });
+    return { db, adapter, asked, release, page };
+  }
+
+  it('Then it goes to the front, and the page turn that cancels the background work does not cancel it', async () => {
+    const { db, adapter, asked, release, page } = await crowdedChapter();
+    const turn = new AbortController();
+    const sweep = prefetchChapterPages({
+      db,
+      adapter,
+      ...CHAPTER,
+      pages: [0, 1, 2, 3].map(page),
+      signal: turn.signal,
+    });
+    await vi.waitFor(() => expect(asked).toEqual(['/0']));
+
+    const visible = resolvePageObjectUrlOutcome({ db, adapter, ...CHAPTER, ...page(3) });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    turn.abort();
+    release();
+
+    expect((await visible).kind).toBe('resolved');
+    await sweep;
+    expect(asked).toEqual(['/0', '/3']);
+  });
+
+  it('Then a download of the chapter still gets that page, with one request for it', async () => {
+    const { db, adapter, asked, release, page } = await crowdedChapter();
+    const download = prefetchChapterPages({
+      db,
+      adapter,
+      ...CHAPTER,
+      pages: [0, 1, 2, 3].map(page),
+    });
+    await vi.waitFor(() => expect(asked).toEqual(['/0']));
+    const visible = resolvePageObjectUrlOutcome({ db, adapter, ...CHAPTER, ...page(3) });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    release();
+
+    expect((await visible).kind).toBe('resolved');
+    expect(await download).toMatchObject({ fetchedPages: 4, failedPages: 0 });
+    expect(asked).toEqual(['/0', '/3', '/1', '/2']);
+  });
+});
