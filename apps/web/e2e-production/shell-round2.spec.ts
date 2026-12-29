@@ -269,7 +269,7 @@ async function tapDuringExit(page: Page, target: Locator): Promise<void> {
 const TABS = [
   { name: 'Discover', path: /\/discover$/, heading: 'Discover' },
   { name: 'Search', path: /\/search$/, heading: 'Search' },
-  { name: 'Store', path: /\/extensions(\?.*)?$/, heading: 'Store' },
+  { name: 'History', path: /\/library\/history(\?.*)?$/, heading: 'Reading history' },
   { name: 'Library', path: /\/library$/, heading: 'Library' },
 ] as const;
 
@@ -322,7 +322,7 @@ test('Given the phone tab bar, When tabs are tapped back and forth faster than p
 }, testInfo) => {
   await startFrames(page);
   // Taps land 40 ms apart: inside one route enter, and before a lazy chunk can resolve.
-  const sequence = ['Search', 'Library', 'Discover', 'Search', 'Store', 'Library', 'Search'];
+  const sequence = ['Search', 'Library', 'Discover', 'Search', 'History', 'Library', 'Search'];
   for (const name of sequence) {
     await tab(page, name).tap({ noWaitAfter: true });
     await page.waitForTimeout(40);
@@ -398,6 +398,7 @@ for (const [how, dismiss] of DISMISSALS) {
 }
 
 for (const link of [
+  { name: 'Store', path: /\/extensions(\?.*)?$/, heading: 'Store' },
   { name: 'Backup', path: /\/backup$/, heading: 'Backup & Restore' },
   { name: 'Diagnostics', path: /\/advanced\/diagnostics$/, heading: 'Diagnostics' },
   { name: 'Settings', path: /\/settings$/, heading: 'Settings' },

@@ -58,6 +58,7 @@ describe('DesktopSidebar', () => {
     expect(html).toContain('Discover');
     expect(html).toContain('Library');
     expect(html).toContain('Search');
+    expect(html).toContain('History');
     expect(html).toContain('Settings');
   });
 
@@ -92,9 +93,18 @@ describe('DesktopSidebar', () => {
     expect(html).toContain('aria-label="Browse"');
     expect(html).toContain('aria-label="Manage"');
     expect(html).toContain('data-nav-group');
-    expect(hrefs).toEqual(['/discover', '/library', '/search', '/extensions', '/settings']);
+    expect(hrefs).toEqual([
+      '/discover',
+      '/library',
+      '/search',
+      '/library/history',
+      '/extensions',
+      '/settings',
+    ]);
     expect(html.indexOf('aria-label="Browse"')).toBeLessThan(html.indexOf('href="/discover"'));
-    expect(html.indexOf('href="/search"')).toBeLessThan(html.indexOf('aria-label="Manage"'));
+    expect(html.indexOf('href="/library/history"')).toBeLessThan(
+      html.indexOf('aria-label="Manage"'),
+    );
     expect(html.indexOf('aria-label="Manage"')).toBeLessThan(html.indexOf('href="/extensions"'));
   });
 

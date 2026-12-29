@@ -665,7 +665,7 @@ test.describe('tablet rail', () => {
     await expect(expand).toHaveAttribute('aria-expanded', 'true');
     // An overlay: the content column does not move or shrink.
     expect(await mainBox()).toEqual(before);
-    for (const label of ['Discover', 'Library', 'Search', 'Store', 'Settings']) {
+    for (const label of ['Discover', 'Library', 'Search', 'History', 'Store', 'Settings']) {
       await expect(dialog.getByRole('link', { name: label })).toBeVisible();
     }
 

@@ -80,19 +80,21 @@ describe('MobileBottomNav', () => {
     useLayoutStore.setState({ deviceLayout: 'mobile' });
     const { MobileBottomNav } = await import('../shell/MobileBottomNav.js');
     const html = renderWithProviders(<MobileBottomNav />);
+    expect(html).toContain('Discover');
     expect(html).toContain('Library');
     expect(html).toContain('Search');
-    expect(html).toContain('Store');
+    expect(html).toContain('History');
+    expect(html).not.toContain('Store');
   });
 
-  it('keeps the four primary destinations in the bar and everything else in More', async () => {
+  it('keeps the four primary destinations in the bar and Store + secondary tools in More', async () => {
     const { MobileBottomNav } = await import('../shell/MobileBottomNav.js');
     const bar = renderWithProviders(<MobileBottomNav />);
     expect([...bar.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([
       '/discover',
       '/library',
       '/search',
-      '/extensions',
+      '/library/history',
     ]);
     expect(bar.match(/flex-1 basis-0/g)).toHaveLength(5);
 
@@ -101,9 +103,10 @@ describe('MobileBottomNav', () => {
       '/discover',
       '/library',
       '/search',
-      '/extensions',
+      '/library/history',
     ]);
     expect(mobileMoreItems.map((i) => i.to)).toEqual([
+      '/extensions',
       '/settings',
       '/backup',
       '/advanced',

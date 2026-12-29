@@ -5,6 +5,7 @@ import {
   ArrowRightLeft,
   BookOpen,
   Compass,
+  History,
   Search,
   Settings,
   Store,
@@ -22,6 +23,8 @@ export interface NavItem {
   readonly shortcut?: readonly string[];
   /** Extra path prefixes that keep this item current, for pages reached through its hub. */
   readonly activeFor?: readonly string[];
+  /** Child path prefixes that have their own nav entry and should not keep this item current. */
+  readonly excludeFor?: readonly string[];
 }
 
 export interface NavGroup {
@@ -40,12 +43,18 @@ const library = {
   to: '/library',
   icon: BookOpen,
   shortcut: ['g', 'l'],
+  excludeFor: ['/library/history'],
 } as const;
 const search = {
   label: msg({ id: 'nav.search', message: 'Search' }),
   to: '/search',
   icon: Search,
   shortcut: ['/'],
+} as const;
+const history = {
+  label: msg({ id: 'library.history', message: 'History' }),
+  to: '/library/history',
+  icon: History,
 } as const;
 const extensions = {
   label: sourcesPlaceName,
@@ -66,15 +75,18 @@ const settings = {
  * replay entry (the wizard is first-run only).
  */
 export const sidebarNavGroups: readonly NavGroup[] = [
-  { label: msg({ id: 'nav.group.browse', message: 'Browse' }), items: [discover, library, search] },
+  {
+    label: msg({ id: 'nav.group.browse', message: 'Browse' }),
+    items: [discover, library, search, history],
+  },
   {
     label: msg({ id: 'nav.group.manage', message: 'Manage' }),
     items: [extensions, settings],
   },
 ];
 
-/** Mobile bottom bar tabs. The store has one, and Settings then opens the "More" sheet's list. */
-export const mobileTabs: readonly NavItem[] = [discover, library, search, extensions];
+/** Mobile bottom bar tabs. History takes the fourth slot; Store and Settings open from "More". */
+export const mobileTabs: readonly NavItem[] = [discover, library, search, history];
 
 export const themeEditorItem: NavItem = {
   label: msg({ id: 'settings.nav.themeEditor', message: 'Theme editor' }),
@@ -82,8 +94,9 @@ export const themeEditorItem: NavItem = {
   icon: SparkIcon,
 };
 
-/** Mobile "More" sheet: every route the bottom bar and the sidebar do not list. */
+/** Mobile "More" sheet: Store and every route the bottom bar does not list. */
 export const mobileMoreItems: readonly NavItem[] = [
+  extensions,
   { ...settings, activeFor: ['/storage', '/theme'] },
   { label: msg({ id: 'nav.backup', message: 'Backup' }), to: '/backup', icon: CloudIcon },
   {
@@ -127,10 +140,16 @@ export function navDirection(fromPath: string, toPath: string): TabDirection {
 
 /**
  * The Advanced hub is only current on itself: each tool below it has its own entry. Items with
- * `activeFor` also stay current on the pages their hub links to.
+ * `activeFor` also stay current on the pages their hub links to, and `excludeFor` keeps child
+ * routes that have their own primary entry (such as `/library/history`) from also marking a
+ * parent entry current.
  */
-export function isNavActive(currentPath: string, item: Pick<NavItem, 'to' | 'activeFor'>): boolean {
-  const { to, activeFor = [] } = item;
+export function isNavActive(
+  currentPath: string,
+  item: Pick<NavItem, 'to' | 'activeFor' | 'excludeFor'>,
+): boolean {
+  const { to, activeFor = [], excludeFor = [] } = item;
+  if (excludeFor.some((prefix) => matchesPrefix(currentPath, prefix))) return false;
   return (
     currentPath === to ||
     (to !== '/advanced' && currentPath.startsWith(to + '/')) ||

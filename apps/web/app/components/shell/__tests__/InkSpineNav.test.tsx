@@ -292,6 +292,7 @@ describe('Ink Spine navigation', () => {
       '/discover',
       '/library',
       '/search',
+      '/library/history',
       '/extensions',
       '/settings',
     ]);
@@ -302,15 +303,72 @@ describe('Ink Spine navigation', () => {
     const focusables = [...nav.querySelectorAll<HTMLElement>('a, button')].map(
       (element) => element.getAttribute('aria-label') ?? element.textContent?.trim() ?? '',
     );
-    expect(focusables.slice(0, 7).map((label) => label.split(/\s/)[0])).toEqual([
+    expect(focusables.slice(0, 8).map((label) => label.split(/\s/)[0])).toEqual([
       'Jump',
       'Discover',
       'Library',
       'Search',
+      'History',
       'Store',
       'Settings',
       'Theme:',
     ]);
+  });
+
+  it('Given /library/history, Then History is active in the primary navigation and Library is not', () => {
+    mocks.pathname = '/library/history';
+    const desktop = render(
+      <Providers>
+        <DesktopSidebar />
+      </Providers>,
+    );
+    const sidebarNav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(sidebarNav).getByRole('link', { name: 'History' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(sidebarNav).getByRole('link', { name: 'Library' })).not.toHaveAttribute(
+      'aria-current',
+    );
+    desktop.unmount();
+
+    useLayoutStore.setState({ deviceLayout: 'mobile' });
+    render(
+      <Providers>
+        <MobileBottomNav />
+      </Providers>,
+    );
+    const bottomNav = screen.getByRole('navigation', { name: 'Primary' });
+    expect(within(bottomNav).getByRole('link', { name: 'History' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(bottomNav).getByRole('link', { name: 'Library' })).not.toHaveAttribute(
+      'aria-current',
+    );
+    expect(within(bottomNav).queryByRole('link', { name: 'Store' })).toBeNull();
+  });
+
+  it('Given a phone on Store, Then Store is inside the More sheet with active state and navigates when chosen', async () => {
+    mocks.pathname = '/extensions';
+    useLayoutStore.setState({ deviceLayout: 'mobile' });
+    render(
+      <Providers>
+        <MobileBottomNav />
+      </Providers>,
+    );
+    const bottomNav = screen.getByRole('navigation', { name: 'Primary' });
+    expect(bottomNav.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'More' });
+    const storeLink = within(dialog).getByRole('link', { name: 'Store' });
+    expect(storeLink).toBeVisible();
+    expect(storeLink).toHaveAttribute('aria-current', 'page');
+    expect(storeLink).toHaveAttribute('href', '/extensions');
+    fireEvent.click(storeLink);
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({ to: '/extensions' }));
   });
 
   it('Given a phone, Then the More sheet carries the theme value with truncation and keeps every destination', async () => {
@@ -333,7 +391,9 @@ describe('Ink Spine navigation', () => {
     expect(name.className).toContain('text-ellipsis');
     // The row shows the name alone; its accessible name keeps the mode.
     expect(within(themeRow).queryByText('Light')).toBeNull();
+    expect(within(dialog).getByRole('link', { name: 'Store' })).toBeVisible();
     expect(within(dialog).getByRole('link', { name: 'Settings' })).toBeVisible();
+    expect(within(dialog).queryByRole('link', { name: 'History' })).toBeNull();
     expect(within(dialog).queryByRole('link', { name: 'Onboarding' })).toBeNull();
     expect(within(dialog).getByRole('link', { name: 'Diagnostics' })).toBeVisible();
   });

@@ -383,7 +383,10 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   (such as Settings, Extensions or a two-column detail) start at an 840px container width.
 - **Navigation — Ink Spine (all classes):** the rail paints the theme canvas texture; the active
   item is a raised paper tab with the theme edge and elevation, a primary icon seal and a 5px
-  primary spine on the window edge (on phones the active item uses the primary pill/seal). The
+  primary spine on the window edge (on phones the active item uses the primary pill/seal). Primary
+  destinations are Discover, Library, Search and History (the phone bottom bar tabs, plus More; the
+  Browse group on tablet/desktop); Manage holds Store and Settings on tablet/desktop, while on
+  phones Store opens from the More sheet alongside Settings and secondary tools. The
   expanded desktop sidebar carries the logo and wordmark (§7.7), a `Jump to…` command field (Ctrl/⌘K), small
   caps section labels with a hairline rule, a theme row with name-over-mode taking the 7-theme
   menu plus appearance control, a Collapse control with the Ctrl/⌘\\ hint, and the local-library
