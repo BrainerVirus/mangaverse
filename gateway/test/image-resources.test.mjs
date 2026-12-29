@@ -117,22 +117,28 @@ test("a page image asks the quota object once, and a denied request once", async
 });
 
 test("a chapter's pages load side by side, past the metadata concurrency", async () => {
+  const enough = 31;
   let running = 0;
-  let most = 0;
+  let release;
+  // Every picture waits until enough of them are open together; a slow machine only takes longer.
+  const together = new Promise((resolve) => {
+    release = resolve;
+  });
+  const giveUp = setTimeout(() => release("never together"), 10_000);
   const harness = await createHarness({
     env: { HOST_CONCURRENCY: "8", QUOTA_HOLD_MS: "0" },
     handler: async () => {
       running += 1;
-      most = Math.max(most, running);
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      running -= 1;
+      if (running === enough) release("together");
+      await together;
       return image();
     },
   });
   const pages = Array.from({ length: 60 }, (_, index) => PAGE.replace("001", `${index}`));
   const responses = await Promise.all(pages.map((url) => asura(harness, url, "page")));
   assert.deepEqual(new Set(responses.map((response) => response.status)), new Set([200]));
-  assert.ok(most > 30, `${most} at once`);
+  assert.equal(await together, "together");
+  clearTimeout(giveUp);
 });
 
 test("an image over the pace waits its turn once instead of asking again", async () => {
