@@ -60,6 +60,7 @@ function SidebarNavLink({
     return (
       <Link
         to={to}
+        activeOptions={{ exact: true }}
         aria-label={accessibleLabel}
         aria-current={active ? 'page' : undefined}
         data-nav-item=""
@@ -92,6 +93,7 @@ function SidebarNavLink({
   const link = (
     <Link
       to={to}
+      activeOptions={{ exact: true }}
       aria-label={accessibleLabel}
       aria-current={active ? 'page' : undefined}
       data-nav-item=""

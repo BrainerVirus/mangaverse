@@ -53,6 +53,7 @@ export function SheetNavLinks({
           <Link
             key={to}
             to={to}
+            activeOptions={{ exact: true }}
             aria-label={navItemLabel(item, itemCount, i18n)}
             aria-current={isActive ? 'page' : undefined}
             onClick={(event) => {
