@@ -119,7 +119,7 @@ test('Given an invite link, When it is opened, Then nothing is used until the gu
   const before = invite.actions.length;
   await waitForPingQuiet(page);
   await page.goto(LINK);
-  await expect(page).toHaveURL(/\/library/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/discover/, { timeout: 30_000 });
   expect(invite.actions.slice(before)).not.toContain('redeem');
 });
 

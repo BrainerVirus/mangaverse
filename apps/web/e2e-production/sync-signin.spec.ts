@@ -662,5 +662,5 @@ test('Given a reader open in one tab, When another tab signs out and a different
   // A different account gets a fresh app: the ended account's route is discarded.
   supabase.userId = USER_B;
   await signInOnLanding(page, /Sign in with a different account/);
-  await expect.poll(() => new URL(page.url()).pathname, { timeout: 30_000 }).toBe('/library');
+  await expect.poll(() => new URL(page.url()).pathname, { timeout: 30_000 }).toBe('/discover');
 });
