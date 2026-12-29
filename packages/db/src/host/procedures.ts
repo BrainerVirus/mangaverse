@@ -692,6 +692,17 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
     ]),
   ]),
   deleteReadingHistoryEntries: z.tuple([ids]),
+  restoreReadingHistoryEntries: z.tuple([
+    z.array(
+      z.object({
+        id,
+        mangaId: id,
+        chapterId: id,
+        readAt: text,
+        providerMappingId: id.optional(),
+      }),
+    ),
+  ]),
   clearReadingHistory: z.tuple([
     z.object({
       period: z.enum(READING_HISTORY_CLEAR_PERIODS),

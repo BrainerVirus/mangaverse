@@ -486,6 +486,19 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   it peeks and never toggles. _Favorite_ is a star. A list or compact row stacks the same heart
   above its menu button in a column the title never enters; with no art behind it, it has no disc and
   wears `progress-fill`, which clears 3:1 on `card` in every theme.
+- **History is a plain list a finger works.** Rows lie on the canvas with no frame, fill or gap;
+  chapters of one title read one after another share a row ("Chapters 140–142"). A tap goes on
+  reading. On touch, `createSwipeRows` moves the row 1:1: left uncovers a 92px _Delete_ that stays
+  after a short swipe and runs past 45% of the row or on a flick, right past 76px opens the title
+  page, and the uncovered icon grows once letting go would act. Deleting never asks; it offers Undo
+  for 8 seconds, and the list closes the gap. A hold, right-click, Shift+F10 or the menu key lists
+  every action, the Delete key deletes, and a hovering pointer gets both actions in the row. The
+  content stands on the page's edge like the headings; from the tablet class the hover fill and the
+  focus ring reach 12px past it on both sides with control corners, and focus rings the whole row.
+  From that class up hairlines part the rows (`row-rules`), and each day and the week stand on a `surface-wide`: a soft fill, no outline. A hold ends the
+  swipe, and a swipe that turned back never deletes. The
+  title's line holds Incognito (filled while on), search and "…"; from the desktop class the last
+  seven days stand beside the list as bars. Reduced motion snaps every settle.
 - **Hold a cover to peek.** `createLongPress` (420ms; 10px of travel or any scroll cancels it) opens
   the card's actions as a sheet with the art large, its synopsis when one is saved and four quick
   actions above the rest. Right-click, the menu key and Shift+F10 open the same actions. A fine

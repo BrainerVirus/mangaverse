@@ -2705,6 +2705,19 @@
   }
 }
 
+/* The opaque front of a row with swipe actions behind it (`createSwipeRows`). Sideways travel is
+   the row's; up, down and pinch stay the browser's. It can be held too, like `touch-hold`. */
+@utility swipe-face {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
+
+  & img {
+    -webkit-user-drag: none;
+  }
+}
+
 /* A group's own surface from the tablet class: a soft fill and no outline, so a wide page has
    something to stand on. A phone's groups lie on the page. */
 @utility surface-wide {

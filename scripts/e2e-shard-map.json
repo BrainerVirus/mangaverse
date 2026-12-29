@@ -5,8 +5,9 @@
   "assignments": [
     {
       "shard": 1,
-      "estimatedSeconds": 509.7,
+      "estimatedSeconds": 549.7,
       "files": [
+        "e2e-production/history-swipe.spec.ts",
         "e2e-production/shell-layout.spec.ts",
         "e2e-production/status-styles.spec.ts",
         "e2e-production/theme-editor.spec.ts"

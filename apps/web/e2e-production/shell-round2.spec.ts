@@ -269,7 +269,7 @@ async function tapDuringExit(page: Page, target: Locator): Promise<void> {
 const TABS = [
   { name: 'Discover', path: /\/discover$/, heading: 'Discover' },
   { name: 'Search', path: /\/search$/, heading: 'Search' },
-  { name: 'History', path: /\/library\/history(\?.*)?$/, heading: 'Reading history' },
+  { name: 'History', path: /\/library\/history(\?.*)?$/, heading: 'History' },
   { name: 'Library', path: /\/library$/, heading: 'Library' },
 ] as const;
 

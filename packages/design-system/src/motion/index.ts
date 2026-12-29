@@ -48,6 +48,17 @@ export {
 } from './shell/drawer-drag.js';
 
 export {
+  createSwipeRows,
+  SWIPE_ACTION_PX,
+  swipeOutcome,
+  type SwipeOutcome,
+  type SwipeRelease,
+  type SwipeRows,
+  type SwipeRowsOptions,
+  type SwipeSide,
+} from './shell/swipe-row.js';
+
+export {
   createPullToRefresh,
   HOLD_EVENT,
   pullOffset,
