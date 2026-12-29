@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createHarness, targetRequest } from "./harness.mjs";
+import { createHarness, createQuotaNamespace, targetRequest } from "./harness.mjs";
 
 const image = () =>
   new Response(new Uint8Array([1]), { status: 200, headers: { "content-type": "image/webp" } });
@@ -78,10 +78,91 @@ test("MangaDex images keep the usual host pace", async () => {
   assert.equal(statuses[13], 429);
 });
 
-test("images on a host that also serves metadata keep the usual host pace", async () => {
+test("images on a host that also serves metadata have the image pace too", async () => {
   const statuses = await statusesOf(
     { providerId: "manhwaus", version: "1.0.0", operation: "cover" },
     fourteen((index) => `https://manhwaus.net/thumbnail/t${index}.jpg`),
   );
-  assert.equal(statuses[13], 429);
+  assert.deepEqual(new Set(statuses), new Set([200]));
+});
+
+/** The production quota object, with every action it is asked for. */
+function trackedQuota(env) {
+  const { namespace } = createQuotaNamespace(env);
+  const actions = [];
+  return {
+    actions,
+    quotaNamespace: {
+      idFromName: (name) => namespace.idFromName(name),
+      get: (id) => ({
+        fetch: async (request) => {
+          actions.push((await request.clone().json()).action);
+          return namespace.get(id).fetch(request);
+        },
+      }),
+    },
+  };
+}
+
+test("a page image asks the quota object once, and a denied request once", async () => {
+  const { actions, quotaNamespace } = trackedQuota({});
+  const harness = await createHarness({ handler: image, quotaNamespace });
+  await (await asura(harness, PAGE, "page")).arrayBuffer();
+  assert.deepEqual(actions, ["policy_read", "admit"]);
+
+  actions.length = 0;
+  const denied = await harness.gateway.handle(targetRequest(PAGE, "x.y.z"));
+  assert.equal(denied.status, 401);
+  assert.deepEqual(actions, ["count"]);
+});
+
+test("a chapter's pages load side by side, past the metadata concurrency", async () => {
+  let running = 0;
+  let most = 0;
+  const harness = await createHarness({
+    env: { HOST_CONCURRENCY: "8", QUOTA_HOLD_MS: "0" },
+    handler: async () => {
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      running -= 1;
+      return image();
+    },
+  });
+  const pages = Array.from({ length: 60 }, (_, index) => PAGE.replace("001", `${index}`));
+  const responses = await Promise.all(pages.map((url) => asura(harness, url, "page")));
+  assert.deepEqual(new Set(responses.map((response) => response.status)), new Set([200]));
+  assert.ok(most > 30, `${most} at once`);
+});
+
+test("an image over the pace waits its turn once instead of asking again", async () => {
+  const env = { IMAGE_RPM: "1200", IMAGE_BURST: "2", QUOTA_HOLD_MS: "1000" };
+  const { actions, quotaNamespace } = trackedQuota(env);
+  const waits = [];
+  const harness = await createHarness({
+    env,
+    quotaNamespace,
+    handler: image,
+    sleep: async (ms) => void waits.push(ms),
+  });
+  const statuses = [];
+  // Half of 1200 a minute is one account's share: 10 a second.
+  for (let index = 0; index < 13; index += 1) {
+    statuses.push((await asura(harness, PAGE.replace("001", `${index}`), "page")).status);
+  }
+  assert.deepEqual(statuses, [...Array(12).fill(200), 429]);
+  assert.deepEqual(waits, [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]);
+  assert.equal(actions.filter((action) => action !== "policy_read").length, 13);
+});
+
+test("an image host that answers 429 still parks the source", async () => {
+  const harness = await createHarness({
+    handler: () => new Response("slow down", { status: 429, headers: { "retry-after": "30" } }),
+  });
+  assert.equal((await asura(harness, PAGE, "page")).status, 429);
+  const next = await asura(harness, PAGE.replace("001", "002"), "page");
+  assert.equal(next.status, 429);
+  assert.equal((await next.json()).scope, "endpoint_parked");
+  const upstream = harness.calls.filter(({ url }) => url.startsWith("https://cdn.asurascans.com"));
+  assert.equal(upstream.length, 1);
 });

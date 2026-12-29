@@ -364,14 +364,14 @@ pnpm gateway:policy sign --key path/to/gateway-key.pem
 
 | Control                   | Default                                                                      | Where                                                                                                                                |
 | ------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Per-account rate (steady) | 60/min (refill 1/s)                                                          | `USER_RPM` var                                                                                                                       |
-| Per-account burst         | 6 tokens (never full rpm)                                                    | `USER_BURST` var                                                                                                                     |
+| Per-account rate (steady) | 1,200/min (refill 20/s); `wrangler.jsonc` sets 240 on production             | `USER_RPM` var                                                                                                                       |
+| Per-account burst         | 240 tokens; 60 on production                                                 | `USER_BURST` var                                                                                                                     |
 | Per-account day           | 10,000 / account (share of budget)                                           | `USER_DAILY_BUDGET` var                                                                                                              |
-| Per-site rate (steady)    | 120/min per upstream host (refill 2/s)                                       | `HOST_RPM` var                                                                                                                       |
-| Per-site burst            | 4 tokens (never full rpm)                                                    | `HOST_BURST` var                                                                                                                     |
-| Image-only host pace      | 2 × `HOST_RPM`, 4 × `HOST_BURST`                                             | `cover` and `page` resources on a host no operation uses; never MangaDex                                                             |
-| Per-account host share    | 50% of `HOST_RPM` (per host, per UTC minute)                                 | `HOST_USER_SHARE_PERCENT` var                                                                                                        |
-| Per-host concurrency      | 4 in-flight upstream requests, expiring leases                               | `HOST_CONCURRENCY` var; `HOST_CONCURRENCY_LEASE_MS` default 15 s (`wrangler.jsonc` sets 25 s)                                        |
+| Per-site rate (steady)    | 240/min per upstream host (refill 4/s)                                       | `HOST_RPM` var                                                                                                                       |
+| Per-site burst            | 12 tokens (never full rpm)                                                   | `HOST_BURST` var                                                                                                                     |
+| Image pace per host       | 2,400/min, 200 at once; 480 and 48 on production                             | `IMAGE_RPM` and `IMAGE_BURST` vars; `cover` and `page` resources, never MangaDex                                                     |
+| Per-account host share    | 50% of `HOST_RPM` or `IMAGE_RPM` (per host, per UTC minute)                  | `HOST_USER_SHARE_PERCENT` var                                                                                                        |
+| Per-host concurrency      | 8 in-flight metadata requests, expiring leases; images take none             | `HOST_CONCURRENCY` var; `HOST_CONCURRENCY_LEASE_MS` default 15 s (`wrangler.jsonc` sets 25 s)                                        |
 | Shared daily budget       | 100,000 (minus reserve); `wrangler.jsonc` sets 90,000, and 10,000 on nightly | `DAILY_BUDGET` var                                                                                                                   |
 | Budget reserve            | 5,000 (5% of a small budget)                                                 | `DAILY_BUDGET_RESERVE` var; keeps revoke/health/operator room                                                                        |
 | Metadata cache TTL        | 300 s (0 disables cache and single-flight)                                   | `METADATA_CACHE_TTL_MS` var                                                                                                          |
@@ -385,20 +385,28 @@ pnpm gateway:policy sign --key path/to/gateway-key.pem
 **Smooth buckets, fairness and concurrency.** Each bucket refills at its steady
 `rpm / 60 s` rate and has a small separate burst capacity (`min(burst, rpm)`).
 A fresh bucket starts at that small burst, never at the full per-minute rate, so
-a cold bucket cannot fire a 120-request burst at MangaDex. One account also draws
+a cold bucket cannot fire a minute's requests at MangaDex at once. One account also draws
 from a per-host share bucket (`HOST_USER_SHARE_PERCENT`, default 50%) so a single
 heavy account cannot drain a shared host allowance while other users still need
-it; the per-account `USER_RPM` cap remains in force. Before an upstream fetch,
-the Durable Object grants a per-host in-flight lease (`HOST_CONCURRENCY`, default
-4); excess in-flight fetches are refused `429 source: gateway_quota, scope:
+it; the per-account `USER_RPM` cap remains in force. Before a metadata
+fetch, the Durable Object grants a per-host in-flight lease (`HOST_CONCURRENCY`, default
+8); excess in-flight fetches are refused `429 source: gateway_quota, scope:
 host_rate` without upstream traffic once the burst hold below runs out, and a lease is released when headers/body
 handling finishes (stream close/cancel/error) or expires after
 `HOST_CONCURRENCY_LEASE_MS`, so a crashed request cannot deadlock a host.
 
-**Burst hold.** An account or host rate wait that fits in `QUOTA_HOLD_MS`
-(default 3 s in total per check, `0` refuses at once) is held and asked again
-instead of answered `429`, so a page's opening burst is smoothed. A held request
-is not counted as a refusal. Upstream parks and daily budgets are never held.
+**One limiter request per image.** The free plan allows 100,000 Durable Object
+requests a day for the whole Cloudflare account, both gateways together, next to
+its 100,000 Worker requests. So one `admit` call counts the request, checks the
+account and takes the host. Images take no in-flight lease: their pace already
+bounds them, and a lease costs a second call to release it. A metadata miss still
+makes three calls (admission, host with its lease, release). Every call spends the
+daily budget, so the budget stops the gateway before Cloudflare does.
+
+**Burst hold.** An account or image wait that fits in `QUOTA_HOLD_MS`
+(default 3 s, `0` refuses at once) is granted at once with the time to wait, so
+the request waits its turn without asking again. A metadata host wait is held and
+asked again instead of answered `429`. A held request is not counted as a refusal. Upstream parks and daily budgets are never held.
 
 **Provider-wide upstream 429 parks.** MangaDex documents that a 429 applies to
 all `*.mangadex.org` until the rate recovers, and persisting through 429 can
@@ -501,11 +509,12 @@ stale served, in-flight),
 `byHost`, active `parkHorizons` with remaining ms/domains), `budgetRemaining`,
 `effectiveBudget`, plus the existing auth/policy/limiter fields. Refusal and
 upstream 429/park counters persist in the quota Durable Object and reset at UTC
-day rollover. **Tuning note:** keep the conservative defaults until `/health` and
-the structured refusal logs show which source (own quota vs upstream park) is
-firing; do not raise `HOST_RPM`/`USER_RPM` merely to suppress gateway refusals,
-because the shared Cloudflare egress IP is also subject to MangaDex's ~5 req/s
-per-IP limit. Use the KV `disabled-routes` kill (e.g. `mangadex:pages`) as the
+day rollover. **Tuning note:** only the daily limits protect the free plan. `USER_RPM` guards
+against a runaway client, and the host and image paces keep a source from blocking
+the gateway's shared address. Raise the image pace on nightly first and watch
+`upstream.rateLimited429` and the parks in `/health`. Do not raise `HOST_RPM` for
+speed: MangaDex allows ~5 requests a second per address, and everything it serves
+shares that pace. Use the KV `disabled-routes` kill (e.g. `mangadex:pages`) as the
 emergency lever for upstream 403/429 escalation without deploying.
 
 **Kill switch** (KV namespace bound as `GATEWAY_KV`, read at most every 30 s per

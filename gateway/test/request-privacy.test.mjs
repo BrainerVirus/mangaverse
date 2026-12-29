@@ -237,7 +237,8 @@ test("account ids stored by an older Worker are removed on the first request", a
   });
   assert.equal((await harness.gateway.handle(targetRequest(SEARCH, harness.token))).status, 200);
   const state = storage.values.get("quota");
-  assert.equal(state.used, 8);
+  // The request, its host lease and the release.
+  assert.equal(state.used, 10);
   assert.equal(JSON.stringify(state).includes(USER_ID), false);
   assert.equal(JSON.stringify(state).includes(OTHER_USER_ID), false);
 });
