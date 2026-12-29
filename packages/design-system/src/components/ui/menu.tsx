@@ -233,8 +233,8 @@ const ITEM =
 const DESTRUCTIVE_ITEM =
   'text-destructive data-highlighted:bg-destructive/10 data-highlighted:text-destructive';
 
-/** The check or dot slot at inline-start of checkbox and radio items. */
-const INDICATOR_SLOT = 'absolute left-2 flex size-4 items-center justify-center';
+/** The check or dot slot at inline-end of checkbox and radio items. */
+const INDICATOR_SLOT = 'absolute end-2 flex size-4 items-center justify-center';
 
 interface MenuItemProps extends Omit<
   React.HTMLAttributes<HTMLDivElement>,
@@ -353,7 +353,7 @@ const MenuCheckboxItem = React.forwardRef<HTMLDivElement, MenuCheckboxItemProps>
         {...(onCheckedChange !== undefined
           ? { onCheckedChange: (next: boolean) => onCheckedChange(next) }
           : {})}
-        className={cn(ITEM, 'pl-8', className)}
+        className={cn(ITEM, 'pe-8', className)}
       >
         <span className={INDICATOR_SLOT}>
           <UiSdkMenuItemIndicator>
@@ -415,7 +415,7 @@ const MenuRadioItem = React.forwardRef<HTMLDivElement, MenuRadioItemProps>(
       {...(label !== undefined ? { label } : {})}
       {...(disabled !== undefined ? { disabled } : {})}
       {...(closeOnSelect !== undefined ? { closeOnSelect } : {})}
-      className={cn(ITEM, 'pl-8', className)}
+      className={cn(ITEM, 'pe-8', className)}
     >
       <span className={INDICATOR_SLOT}>
         <UiSdkMenuItemIndicator>

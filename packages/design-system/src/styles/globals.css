@@ -1570,6 +1570,27 @@
   max-height: min(24rem, var(--available-height, 24rem));
 }
 
+/* DESIGN.md §7.4 — the same options on a small touch screen: a bottom sheet with 52px rows at the
+   thumb. The engine owns `translate` (the drag), so the popup's own entry keyframes come off. */
+@utility select-sheet {
+  &[data-presentation="sheet"] {
+    --sheet-backdrop: rgb(0 0 0 / 0.55);
+
+    width: 100%;
+    max-width: 100%;
+    max-height: min(86svh, var(--available-height, 86svh));
+    padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+    border-width: 0;
+    border-radius: 1.375rem 1.375rem 0 0;
+    animation: none;
+
+    & [role="option"] {
+      min-height: 3.25rem;
+      font-size: 1rem;
+    }
+  }
+}
+
 @utility popover-scroll-max {
   max-height: min(32rem, var(--available-height, 32rem));
 }
@@ -2064,6 +2085,17 @@
     & > :nth-child(2):not(:last-child) {
       grid-row: auto;
     }
+  }
+}
+
+/* Two columns as soon as each holds a name and its answer (320px): rows need far less room than cards. */
+@utility page-columns-snug {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+
+  @container (width >= 42rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -2670,6 +2702,47 @@
 
   & img {
     -webkit-user-drag: none;
+  }
+}
+
+/* A group's own surface from the tablet class: a soft fill and no outline, so a wide page has
+   something to stand on. A phone's groups lie on the page. */
+@utility surface-wide {
+  @media (width >= 37.5rem) {
+    border-radius: var(--radius-box);
+    background-color: var(--card);
+    padding: 1.25rem;
+  }
+}
+
+/* Hairlines between the rows of a list on the page, from the tablet class: a wide row's two ends are
+   far apart and need a line to follow, a phone's are not. Each stands on the content's edge
+   (`row-rules-bleed` for rows whose fill hangs 12px outside it) and gives way to a lit row. */
+@utility row-rules {
+  & > li {
+    position: relative;
+  }
+
+  @media (width >= 37.5rem) {
+    & > li:not(:first-child)::before {
+      content: "";
+      position: absolute;
+      z-index: 1;
+      inset-block-start: 0;
+      inset-inline: var(--row-rules-inset, 0px);
+      height: 1px;
+      background-color: var(--border);
+      pointer-events: none;
+    }
+  }
+}
+
+@utility row-rules-bleed {
+  --row-rules-inset: 0.75rem;
+
+  & > li:is(:hover, :focus-within)::before,
+  & > li:is(:hover, :focus-within) + li::before {
+    visibility: hidden;
   }
 }
 

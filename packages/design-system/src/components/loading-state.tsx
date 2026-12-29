@@ -1,7 +1,7 @@
 import { useId } from 'react';
+import { cn } from '../lib/cn.js';
 import { StateFrame } from './state-frame.js';
 import { Skeleton } from './ui/skeleton.js';
-import { Card, CardContent, CardHeader } from './ui/card.js';
 import {
   BROWSE_GRID_CLASSES,
   BROWSE_ROW_GRID_CLASSES,
@@ -22,7 +22,9 @@ export interface LoadingStateProps {
    * browse-role row (Discover).
    */
   columns?: 'browse' | 'related' | 'row';
-  /** `sections` only: placeholder rows inside each card. */
+  /** `sections` only: in two columns where the page has them (`PageColumns snug`). */
+  paired?: boolean;
+  /** `sections` only: placeholder rows under each heading. */
   rows?: number;
 }
 
@@ -108,41 +110,47 @@ function GridSkeleton({
 function SectionsSkeleton({
   count,
   rows,
+  paired,
   baseId,
 }: {
   count: number;
   rows: number;
+  paired: boolean;
   baseId: string;
 }) {
   return (
-    <div className="page-columns gap-6">
+    <div className={cn(paired ? 'page-columns-snug' : 'flex flex-col', 'gap-8 tablet:gap-6')}>
       {Array.from({ length: count }).map((_, i) => (
-        <Card key={`${baseId}-section-${i}`} className="w-full">
-          <CardHeader className="pb-4">
-            <div className="type-heading flex h-lh items-center">
-              <Skeleton className="h-4 w-40 rounded-control" />
+        <div
+          key={`${baseId}-section-${i}`}
+          data-section-skeleton=""
+          className="flex w-full flex-col gap-2 surface-wide"
+        >
+          <div className="type-heading flex h-lh items-center">
+            <Skeleton className="h-4 w-40 rounded-control" />
+          </div>
+          {Array.from({ length: rows }).map((_row, r) => (
+            <div
+              key={`${baseId}-section-${i}-row-${r}`}
+              className="flex h-13 items-center justify-between gap-4"
+            >
+              <Skeleton className="h-4 w-36 rounded-control" />
+              <Skeleton className="h-4 w-20 rounded-control" />
             </div>
-            <div className="type-body flex h-lh items-center">
-              <Skeleton className="h-3.5 w-72 max-w-full rounded-control" />
-            </div>
-          </CardHeader>
-          <CardContent className="pt-0">
-            <div className="flex flex-col gap-4">
-              {Array.from({ length: rows }).map((_row, r) => (
-                <Skeleton
-                  key={`${baseId}-section-${i}-row-${r}`}
-                  className="h-11 w-full rounded-control"
-                />
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+          ))}
+        </div>
       ))}
     </div>
   );
 }
 
-export function LoadingState({ type, count, columns = 'browse', rows = 2 }: LoadingStateProps) {
+export function LoadingState({
+  type,
+  count,
+  columns = 'browse',
+  rows = 2,
+  paired = false,
+}: LoadingStateProps) {
   const itemCount = type === 'list' ? 8 : type === 'sections' ? 3 : 1;
   const actualCount = count !== undefined && count > 0 ? count : itemCount;
   const baseId = useId();
@@ -165,7 +173,9 @@ export function LoadingState({ type, count, columns = 'browse', rows = 2 }: Load
           ))}
         </div>
       )}
-      {type === 'sections' && <SectionsSkeleton count={actualCount} rows={rows} baseId={baseId} />}
+      {type === 'sections' && (
+        <SectionsSkeleton count={actualCount} rows={rows} paired={paired} baseId={baseId} />
+      )}
       {type === 'detail' && <DetailSkeleton />}
     </StateFrame>
   );

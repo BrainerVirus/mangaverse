@@ -20,15 +20,12 @@ describe('ReaderSettingsPage', () => {
       />,
     );
 
-    expect(
-      screen.getByText('Reading mode, layout, gestures, and display preferences for this title.')
-        .textContent,
-    ).toContain('for this title');
+    expect(screen.getByText('Changes here apply only to this title.')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Reset title settings' }));
     expect(onReset).toHaveBeenCalledTimes(1);
   });
 
-  it('Given a title reading in Auto and a tall chapter, the stored global, title and effective values differ', () => {
+  it('Given a title reading in Auto and a tall chapter, the row says what the pages get and what other titles use', () => {
     const globalSettings = { ...getDefaultReaderSettings(), readingMode: 'rtl' } as const;
     render(
       <ReaderSettingsPage
@@ -51,13 +48,12 @@ describe('ReaderSettingsPage', () => {
       />,
     );
 
-    const row = screen.getByRole('group', { name: 'Reading mode values' });
-    expect(row).toHaveTextContent('Stored global: Right to left');
-    expect(row).toHaveTextContent('Title override: Auto');
-    expect(row).toHaveTextContent('Effective: Strip (page shape)');
-    expect(screen.getByRole('group', { name: 'Page fit values' })).toHaveTextContent(
-      'Effective: Fit width',
-    );
+    const mode = screen.getByRole('combobox', { name: 'Reading mode' }).closest('li');
+    expect(mode).toHaveTextContent('Strip (page shape) · Other titles: Right to left');
+    const fit = screen.getByRole('combobox', { name: 'Page fit' }).closest('li');
+    expect(fit).toHaveTextContent('Fit width');
+    // A row the title leaves alone, and that applies as it reads, says nothing more.
+    expect(fit).not.toHaveTextContent('Other titles');
   });
 
   it('Given the global reader settings, only the six section headings show and Advanced starts collapsed', () => {
@@ -78,6 +74,10 @@ describe('ReaderSettingsPage', () => {
       'aria-expanded',
       'false',
     );
+    expect(screen.getByRole('switch', { name: 'Data saver' })).toHaveAccessibleDescription(
+      /Load only the page being read/,
+    );
+    expect(screen.getByText(/Load only the page being read/)).toHaveClass('sr-only');
     expect(screen.queryByRole('combobox', { name: 'Spread offset' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reset global settings' }));
     expect(onResetGlobal).toHaveBeenCalledOnce();
@@ -135,14 +135,19 @@ describe('ReaderSettingsPage', () => {
         onInteractionEnd={onInteractionEnd}
       />,
     );
-    const color = screen.getByLabelText('Background color');
+    const color = screen.getByRole('radio', { name: 'Custom' });
     expect(color).toHaveAttribute('type', 'color');
+    expect(screen.getByRole('radio', { name: 'Black' })).toBeChecked();
     expect(color).toHaveValue('#000000');
     fireEvent.change(color, { target: { value: '#2a2a2c' } });
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ backgroundColor: '#2a2a2c' });
     expect(onInteractionEnd).not.toHaveBeenCalled();
     fireEvent.blur(color);
     expect(onInteractionEnd).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Paper' }));
+    expect(onChange).toHaveBeenLastCalledWith({ backgroundColor: '#efe9dd' });
+    expect(onInteractionEnd).toHaveBeenCalledTimes(2);
   });
 
   it('Given the strip gap, When the focused slider steps, Then it updates and commits only that setting', () => {
@@ -243,8 +248,8 @@ describe('ReaderSettingsPage branch coverage', () => {
     expect(screen.getAllByText(/Off \(Data saver\)/).length).toBeGreaterThan(0);
   });
 
-  it('shows auto page layout determined per chapter and chapter context note', () => {
-    const { unmount } = render(
+  it('shows auto page layout determined per chapter', () => {
+    render(
       <ReaderSettingsPage
         settings={{ ...getDefaultReaderSettings(), pageLayout: 'auto', fitMode: 'auto' }}
         isLoading={false}
@@ -254,18 +259,6 @@ describe('ReaderSettingsPage branch coverage', () => {
       />,
     );
     expect(screen.getAllByText(/Determined per chapter/).length).toBeGreaterThan(0);
-    unmount();
-
-    render(
-      <ReaderSettingsPage
-        settings={getDefaultReaderSettings()}
-        isLoading={false}
-        isError={false}
-        onChange={() => {}}
-        chapterContext={{ pages: [], tags: [] }}
-      />,
-    );
-    expect(screen.getByText(/Effective values are for the chapter/)).toBeInTheDocument();
   });
 });
 

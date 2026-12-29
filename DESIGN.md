@@ -349,7 +349,7 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
     window. `PageContainer variant="read"` takes `columns`, the number the page has at its widest: `1` (the
     default) keeps the compact 704px of a page with a few rows, one card or an empty list (Advanced, an
     empty Updates, Activity, Smart shelves, a failed page); `2` stops at 800px a column (Backup, Migration,
-    Theme, the theme editor); `3` uses the whole page (Storage, Diagnostics, app and reader settings, Updates
+    Theme, the theme editor, app and reader settings); `3` uses the whole page (Storage, Diagnostics, Updates
     with chapters in it). The page keeps the start edge of every other page and the far side stays blank. A
     loading frame gives the same number as its page. A list or a message inside a wide page stops at
     `max-w-compact` (a title's sources, `EmptyNote`).
@@ -424,6 +424,24 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - Cards are content, not layout. Compose `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`
   and `CardFooter` as needed; never nest `Card` or `SettingsSection`. Separate sections with a
   heading and space. A preview frame is flat and borderless and contains at most one sample card.
+- **Settings are a quiet list of names and answers.** A `SettingsSection` is a heading over its rows
+  on the page itself on a phone: no fill, border or shadow, and 32px between groups. From the tablet
+  class up each group stands on a soft surface without an outline (`surface-wide`), a hairline parts two
+  rows (`row-rules`), and the groups fill two columns where they fit (`PageColumns snug`), so a wide page
+  is neither blank nor boxed in. A row is 52px:
+  the name at inline-start and the answer at inline-end (a switch, or the value and a chevron from
+  `SelectTrigger variant="quiet"`). The name must say what the setting is, so its description is for
+  screen readers only (`hideDescription`); obscure reader options under Advanced keep it in sight. A
+  line shows under a row only as a `note`: what the choice in force costs ("Screens change at once,
+  without movement."). A switch reads as what you get: Motion and Transparency are on by default.
+  The hub shows an answer only where there is one (theme, language, reading mode, storage), and
+  beside an open page it is a sidebar: names alone in 40px rows (44px for a finger) without
+  chevrons, held in view, with one line between it and the page. A row that does nothing on this
+  device is left out (Updates shows only in the desktop app).
+- **A list of choices suits the device.** `Select` opens a small popup on a pointer device and a
+  bottom sheet with 52px rows on a small touch screen, dragged down or tapped away to close. The chosen
+  row has its check at inline-end, here and in every menu and combobox. Every
+  select has it; do not build a second sheet for one.
 - One resting outline per grouping; don't stack a border and ring. Use `DividedList` or plain
   `ListRow` inside settings, and plain/muted rows rather than outlined rows inside cards. Stateful
   warning rows are distinct. Use the row's tones and paddings instead of restyling it.
@@ -963,9 +981,12 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   `RadioCard`s), over a live bounded preview of a 404 page with a 44px Replay animation button; the
   choices persist as nullable `status_style` and `status_animation` columns (migration 0018), travel
   in backups and sync, and an unknown stored value reads as the default. Style and concept names are
-  proper nouns and stay untranslated. Content languages in Settings → App use the shared `ContentLanguagesPicker`
-  (the same All / Only choices and chip combobox as setup), never a free-text field; its All / Only
-  choices sit flat inside the Content settings card (no nested card edge or elevation). A
+  proper nouns and stay untranslated. Setup picks content languages with `ContentLanguagesPicker` (All / Only
+  choices and a chip combobox). Settings → App has one field instead (`ContentLanguagesField`): the
+  languages are tags, no tag means every language, and the likely ones are one tap away. The app's
+  language lists each one in its own name (`LanguageSelect`), the space for covers is a slider over real
+  sizes with what is in use under it (`CoverSpaceField`), and Reader settings open with a small live
+  page (`ReaderPreview`) that shows every choice and what Auto comes to on this screen. A
   `SettingRow` keeps its switch or other control inline at inline-end beside the label from phones
   up, wrapping under only when a wider control cannot fit, and its rows keep 44px targets. The
   phone More sheet is one divided list of bottom-sheet rows with straight hairlines (the row's square

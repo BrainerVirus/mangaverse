@@ -64,14 +64,13 @@ for (const { width, height } of [
         await expect(
           page.getByRole('heading', { name: 'Reader settings', level: 1 }),
         ).toBeVisible();
-        await expect(page.getByRole('group', { name: 'Reading mode values' })).toContainText(
-          'Stored global: Auto',
-        );
+        await expect(page.getByRole('combobox', { name: 'Reading mode' })).toContainText('Auto');
         await expect(page.getByRole('link', { name: 'Back to chapter' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toHaveAttribute(
-          'aria-expanded',
-          'false',
-        );
+        await expect(
+          page
+            .locator('[data-settings-section]')
+            .getByRole('button', { name: 'Advanced', exact: true }),
+        ).toHaveAttribute('aria-expanded', 'false');
         await page.screenshot({ path: testInfo.outputPath('title-settings.png') });
         const titleGap = page.getByRole('slider', { name: 'Strip gap', exact: true });
         await expect(titleGap).toHaveAttribute('aria-valuetext', '0px');

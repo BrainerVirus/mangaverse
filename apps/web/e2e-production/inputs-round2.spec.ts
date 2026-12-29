@@ -383,26 +383,26 @@ test('Given onboarding language preferences, When edited and cleared, Then the c
   await expect(page.getByRole('heading', { level: 1, name: 'Shops' })).toBeVisible();
 });
 
-test('Given App settings, When languages and cache size are edited, Then saving never resets a focused draft', async ({
+test('Given App settings, When languages and the space for covers are edited, Then both stay saved', async ({
   page,
   noServiceWorkerOnboarding,
 }) => {
   await page.goto('/settings/app');
-  // Default scope is `all`; switch to Only so the chip combobox renders (seeded with English).
-  await page.getByRole('radio', { name: /Only these languages/ }).click();
+  await page.getByRole('button', { name: 'Add English' }).click();
   const languages = page.getByRole('combobox', { name: 'Add a language' });
   await languages.click();
   await page.keyboard.type('Japanese');
   await page.getByRole('option', { name: /Japanese/ }).click();
   await expect(page.getByRole('button', { name: 'Remove Japanese' })).toBeVisible();
 
-  const cacheLimit = page.getByLabel('Local cache limit', { exact: true });
-  await replaceByTyping(page, cacheLimit, '750', false);
+  const space = page.getByRole('slider', { name: 'Space for covers' });
+  await space.focus();
+  await page.keyboard.press('ArrowRight');
   await waitForPingQuiet(page);
-  await expect(cacheLimit).toBeFocused();
-  await expectBlur(page, cacheLimit, '750', '750');
+  await expect(space).toBeFocused();
+  await expect(space).toHaveAttribute('aria-valuetext', '1 GB');
   await page.reload();
-  await expect(cacheLimit).toHaveValue('750');
+  await expect(space).toHaveAttribute('aria-valuetext', '1 GB');
   await expect(page.getByRole('button', { name: 'Remove English' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove Japanese' })).toBeVisible();
 });

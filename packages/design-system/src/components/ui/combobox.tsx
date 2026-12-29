@@ -483,11 +483,11 @@ const ComboboxItem = React.forwardRef<HTMLDivElement, ComboboxItemProps>(
       {...(keywords !== undefined ? { keywords: [...keywords] } : {})}
       {...(disabled !== undefined ? { disabled } : {})}
       className={cn(
-        'relative flex min-h-8 w-full cursor-default select-none items-center gap-2 rounded-control-sm py-1.5 pl-8 pr-2 text-sm outline-none pointer-coarse:min-h-11 data-highlighted:bg-accent data-highlighted:text-accent-foreground group-data-[modality=keyboard]/combobox:data-highlighted:ring-2 group-data-[modality=keyboard]/combobox:data-highlighted:ring-inset group-data-[modality=keyboard]/combobox:data-highlighted:ring-ring data-disabled:pointer-events-none data-disabled:opacity-50',
+        'relative flex min-h-8 w-full cursor-default select-none items-center gap-2 rounded-control-sm py-1.5 ps-2 pe-8 text-sm outline-none pointer-coarse:min-h-11 data-highlighted:bg-accent data-highlighted:text-accent-foreground group-data-[modality=keyboard]/combobox:data-highlighted:ring-2 group-data-[modality=keyboard]/combobox:data-highlighted:ring-inset group-data-[modality=keyboard]/combobox:data-highlighted:ring-ring data-disabled:pointer-events-none data-disabled:opacity-50',
         className,
       )}
     >
-      <span className="absolute left-2 flex size-4 items-center justify-center">
+      <span className="absolute end-2 flex size-4 items-center justify-center">
         <UiSdkComboboxItemIndicator>
           <Check aria-hidden="true" className="size-4" />
         </UiSdkComboboxItemIndicator>

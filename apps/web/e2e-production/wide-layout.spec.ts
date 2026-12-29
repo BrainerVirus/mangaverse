@@ -173,7 +173,6 @@ const SCREENS: readonly Screen[] = [
   { name: 'settings-app', path: '/settings/app', ready: '#content-languages-label' },
   { name: 'settings-reader', path: '/settings/reader', ready: 'main h2' },
   { name: 'settings-shelves', path: '/settings/shelves', ready: 'main h1' },
-  { name: 'settings-updates', path: '/settings/updates', ready: 'main h1' },
   { name: 'theme', path: '/theme', ready: 'main h2' },
   { name: 'theme-editor', path: '/advanced/theme', ready: 'main h2, main h1' },
   { name: 'storage', path: '/storage', ready: 'main h2' },
@@ -214,12 +213,19 @@ const ONE_COLUMN = new Set([
   'library-updates',
   'library-activity',
   'settings-shelves',
-  'settings-updates',
   'invites',
 ]);
 /** `--container-pair`: two columns of 800px and the gap between them. */
 const PAIR = 1624;
-const TWO_COLUMNS = new Set(['backup', 'migration', 'theme', 'theme-editor']);
+const TWO_COLUMNS = new Set([
+  'settings',
+  'backup',
+  'migration',
+  'theme',
+  'theme-editor',
+  'settings-app',
+  'settings-reader',
+]);
 /** The widest a row, a card or a message gets, so its two ends are read together. */
 const ROW = 800;
 /** Posters, cards with a cover, a source's whole summary and the component samples: not rows to read across. */
@@ -394,18 +400,12 @@ test('Given the longest genre names, Then no tile breaks one in the middle of a 
 }) => {
   await serve(page);
   for (const [option, code] of [
-    ['German', 'de'],
-    ['French', 'fr'],
+    ['Deutsch', 'de'],
+    ['Français', 'fr'],
   ] as const) {
     await page.goto('/settings/app');
-    await page.locator('#app-locale, [role="combobox"]').first().click();
-    await page
-      .getByRole('option')
-      .filter({
-        hasText: new RegExp(`${option}|${code === 'de' ? 'Deutsch|Französisch' : 'Französisch'}`),
-      })
-      .first()
-      .click();
+    await page.locator('#locale').click();
+    await page.getByRole('option', { name: option }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', code);
     await page.goto('/discover');
     const tiles = page.getByTestId('discover-genres').getByRole('button');

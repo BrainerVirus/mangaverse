@@ -113,11 +113,11 @@ export async function closeReader(page: Page): Promise<void> {
 /** Switches the app language through App Settings so catalogs reload in Spanish. */
 export async function switchToSpanish(page: Page): Promise<void> {
   await page.goto('/settings/app');
-  const locale = page.getByRole('combobox', { name: 'Locale' });
+  const locale = page.getByRole('combobox', { name: 'Language', exact: true });
   await expect(locale).toBeVisible({ timeout: 30_000 });
   await locale.click();
   await page.getByRole('option', { name: 'Spanish' }).click();
-  await expect(page.getByRole('combobox', { name: 'Idioma de la aplicación' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Idioma', exact: true })).toBeVisible();
 }
 
 export async function stubCapableHardware(page: Page): Promise<void> {
@@ -176,18 +176,15 @@ async function mockMangaDexApi(page: Page, calls?: ApiCalls) {
 
 /**
  * Settings → App: makes the app content languages exactly `names` (display names such as
- * `Spanish`) through the shared picker. Switches to Only, adds each name, drops English if it
- * was only the seed, and commits by leaving the field.
+ * `Spanish`) through the field. Adds each name, drops every other one, and commits by leaving
+ * the field.
  */
 export async function setAppContentLanguages(page: Page, names: readonly string[]): Promise<void> {
   await page.goto('/settings/app');
-  const only = page.getByRole('radio', { name: /Only these languages/ });
-  await expect(only).toBeVisible({ timeout: 30_000 });
-  if (!(await only.isChecked())) await only.click();
   const input = page.getByRole('combobox', { name: 'Add a language' });
-  await expect(input).toBeVisible();
+  await expect(input).toBeVisible({ timeout: 30_000 });
   for (const name of names) {
-    // Picking a language that is already on (the English seed) would turn it off.
+    // Picking a language that is already on would turn it off.
     if (await page.getByRole('button', { name: `Remove ${name}`, exact: true }).isVisible()) {
       continue;
     }
@@ -200,7 +197,7 @@ export async function setAppContentLanguages(page: Page, names: readonly string[
   }
   // An open popup makes the page inert; Escape closes it (and commits the draft).
   await page.keyboard.press('Escape');
-  // Drop every other chip (the English seed, or a previous choice).
+  // Drop every other chip (a previous choice).
   // (The Sync section has its own "Remove local data" button; chips are "Remove <language>".)
   const removers = page.getByRole('button', { name: /^Remove (?!local data)/ });
   for (const label of await removers.evaluateAll((nodes) =>

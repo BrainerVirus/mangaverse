@@ -29,6 +29,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Settings are a quiet list now: only names and their answers, and a short line only where a choice has a cost. On phones the choices open from the bottom of the screen, here and in every other list of choices. On a computer the groups stand on soft panels in two columns, thin lines part the rows, and the list beside an open page is a small sidebar. Updates shows only in the desktop app, where it does something.
+- The basic settings were made again: the languages you read are tags, with yours one tap away and none meaning every language; the app's language lists each one in its own name; the space for covers is a slider over real sizes that says what is in use; and reader settings open with a small page that shows each choice at once.
+- Every list of choices marks the chosen one with a check on the right, on phones and computers.
+- App settings put the language, space for covers and shortcuts together under "This device", and the reader settings of one title show only what differs from your other titles.
 - Place History in the primary navigation bar (Discover, Library, Search, History) and move Store into the mobile More sheet.
 - outbound recipe, provider, and gateway fetches now send a standard web-browser User-Agent and kind-appropriate Accept/Accept-Language headers while preserving gateway header-injection blocks and imageReferer rules (#943)
 - Unified the reader's top-left `ReaderBackPill` into a single persistent control that keeps showing the series title and chapter for a brief intro peek after a chapter opens (cancelling immediately on tap, scroll, or page turn), then smoothly GSAP-morphs down to the round exit button and expands smoothly back in place whenever center-tap chrome opens (snapping instantly under reduced motion).
@@ -72,6 +76,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The Motion and Transparency switches read as off while both were fully on.
 - The installed web app and `/` now open at Discover for a signed-in reader, with the logo on the theme's canvas on phones while it starts, instead of flashing the landing page and an empty page on the way to Library.
 - Automatic version bump for manual production web promotions (X.Y.(Z+1)-web.YYYYMMDD.<run>) and per-build /sw.js stamping so installed PWAs detect updates on every deploy.
 - Preserved release IDs during library update checks, forwarded POST requests in Developer Page recipe tests, refined Discover sticky header pointer/focus behavior, and hardened client-side search against standalone combining marks.

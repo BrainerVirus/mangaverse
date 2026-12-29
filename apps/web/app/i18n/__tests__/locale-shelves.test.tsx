@@ -31,11 +31,10 @@ afterEach(async () => {
 describe('Spanish smart-shelf render probes', () => {
   it('localizes the settings nav entry and the shelves editor flow', async () => {
     await activateLocale('es');
-    const sections = localizeSettingsNav((descriptor) => i18n._(descriptor));
+    const sections = localizeSettingsNav((descriptor) => i18n._(descriptor), { desktop: true });
     const items = sections.flatMap((section) => section.items);
     expect(items.find((item) => item.to === '/settings/shelves')).toMatchObject({
       label: 'Estantes inteligentes',
-      value: 'Estantes de biblioteca basados en reglas',
     });
 
     const user = userEvent.setup();

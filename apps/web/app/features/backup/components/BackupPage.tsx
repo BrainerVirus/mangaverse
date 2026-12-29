@@ -465,16 +465,9 @@ function LocalizedBackupPage({
           onDismissRestoreStatus={onDismissRestoreStatus}
         />
 
-        <PageColumns gap="loose">
+        <PageColumns>
           <PageColumn>
-            <SettingsSection
-              title={t({ id: 'backup.export.title', message: 'Export backup' })}
-              description={t({
-                id: 'backup.export.description',
-                message:
-                  'Download a JSON snapshot of library entries, categories, chapter progress, reading history, migration history, manga identities, installed shops, and settings.',
-              })}
-            >
+            <SettingsSection title={t({ id: 'backup.export.title', message: 'Export backup' })}>
               <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center gap-3">
                   <Button onClick={onExport} disabled={isExporting}>
@@ -525,14 +518,7 @@ function LocalizedBackupPage({
             </SettingsSection>
           </PageColumn>
           <PageColumn>
-            <SettingsSection
-              title={t({ id: 'backup.import.title', message: 'Import backup' })}
-              description={t({
-                id: 'backup.import.description',
-                message:
-                  'Select a MangaVerse backup file. The app validates format, shows what the backup carries, and previews conflicts before replacing data.',
-              })}
-            >
+            <SettingsSection title={t({ id: 'backup.import.title', message: 'Import backup' })}>
               <div className="flex flex-col gap-4">
                 <FileInput
                   accept="application/json,.json"
