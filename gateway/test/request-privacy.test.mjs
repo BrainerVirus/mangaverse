@@ -76,7 +76,7 @@ test("a POST body gets the same checks as the GET form", async () => {
   assert.deepEqual(await status(postRequest(SEARCH, token, { body: "" })), [400, "bad_url"]);
   assert.deepEqual(
     await status(postRequest(SEARCH, token, { body: `url=${"a".repeat(64 * 1024)}` })),
-    [400, "bad_url"],
+    [403, "plan_denied"],
   );
   assert.equal(upstreamCalls(harness.calls, API).length, 0);
 });

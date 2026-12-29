@@ -62,6 +62,7 @@ describe('Command keyboard, pointer and filtering', () => {
 
     const field = screen.getByRole('combobox', { name: 'Search commands' });
     expect(field).toHaveAttribute('placeholder', 'Type a command...');
+    expect(field).toHaveClass('text-base', 'md:pointer-fine:text-sm');
     expect(screen.getByRole('listbox', { name: 'Commands' })).toBeInTheDocument();
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
       'View Library',

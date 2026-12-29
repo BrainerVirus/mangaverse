@@ -944,4 +944,77 @@ describe('web gateway routing', () => {
     });
     expect(cover404).toEqual({ ok: true, value: undefined });
   });
+
+  it('routes reviewed POST operations strictly through the gateway and refuses direct/untyped POST', async () => {
+    const fetchImpl = vi.fn<FetchFn>(
+      async () =>
+        new Response('<ul><li>Ch 1</li></ul>', {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        }),
+    );
+    const adapter = createWebPlatformAdapter({
+      fetch: fetchImpl,
+      gateway: gatewayConfig(),
+    });
+    await adapter.providerNetwork.replaceProviders(
+      [
+        {
+          providerId: 'mangasushi',
+          domains: ['mangasushi.org'],
+          gateway: { required: true, version: '1.0.0', digest: 'c'.repeat(64) },
+        },
+      ],
+      1,
+    );
+
+    const postOk = await adapter.providerNetwork.request({
+      providerId: 'mangasushi',
+      url: 'https://mangasushi.org/manga/solo/ajax/chapters/',
+      method: 'POST',
+      operation: 'chapters',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'action=manga_get_chapters',
+    });
+    expect(postOk.ok).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const fields = gatewayFields(fetchImpl.mock.calls[0]);
+    expect(fields.get('provider')).toBe('mangasushi');
+    expect(fields.get('operation')).toBe('chapters');
+    expect(fields.get('method')).toBe('POST');
+    expect(fields.get('body')).toBe('action=manga_get_chapters');
+    expect(fields.get('contentType')).toBe('application/x-www-form-urlencoded');
+    expect(fields.get('url')).toBe('https://mangasushi.org/manga/solo/ajax/chapters/');
+
+    // Missing operation on POST is refused before any network call.
+    const untyped = await adapter.providerNetwork.request({
+      providerId: 'mangasushi',
+      url: 'https://mangasushi.org/manga/solo/ajax/chapters/',
+      method: 'POST',
+      body: 'action=manga_get_chapters',
+    });
+    expect(untyped).toMatchObject({
+      ok: false,
+      error: { code: 'platform.gateway-refused', details: { gatewayError: 'method_not_allowed' } },
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+
+    // Signed-out POST is refused without contacting the site directly.
+    const signedOutAdapter = createWebPlatformAdapter({
+      fetch: fetchImpl,
+      gateway: gatewayConfig({ getAccessToken: () => undefined }),
+    });
+    const signedOut = await signedOutAdapter.providerNetwork.request({
+      providerId: 'mangasushi',
+      url: 'https://mangasushi.org/manga/solo/ajax/chapters/',
+      method: 'POST',
+      operation: 'chapters',
+      body: 'action=manga_get_chapters',
+    });
+    expect(signedOut).toMatchObject({
+      ok: false,
+      error: { code: 'platform.gateway-refused', details: { gatewayError: 'signed_out' } },
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
 });

@@ -69,6 +69,15 @@ export { createTimeline } from './helpers/timeline.js';
 
 export { chromeShow, chromeHide } from './reader-safe/chrome.js';
 export {
+  createReaderDeckMotion,
+  READER_DECK_TIMING,
+  READER_DECK_TRAVEL_PX,
+  type ReaderDeckMotion,
+  type ReaderDeckMotionFrame,
+  type ReaderDeckMotionOptions,
+  type ReaderDeckMotionParts,
+} from './reader-safe/bottom-deck.js';
+export {
   createReaderBackPillMotion,
   READER_BACK_PILL_TIMING,
   type ReaderBackPillMotion,

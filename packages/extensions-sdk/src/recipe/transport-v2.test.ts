@@ -186,6 +186,21 @@ describe('v2 desktop transport declarations', () => {
         ),
       ).ok,
     ).toBe(true);
+    // x-requested-with is allowed strictly as XMLHttpRequest.
+    expect(
+      validateRecipeDocument(recipe({}, { headers: { 'x-requested-with': 'XMLHttpRequest' } })).ok,
+    ).toBe(true);
+    expect(invalid(recipe({}, { headers: { 'x-requested-with': 'Other' } }))).toBe(
+      'operations.search.request.headers.x-requested-with',
+    );
+    // v2 method defaults to GET when omitted.
+    const omittedMethod = recipe();
+    const searchRequest = ((omittedMethod['operations'] as JsonObject)['search'] as JsonObject)[
+      'request'
+    ] as JsonObject;
+    delete searchRequest['method'];
+    const parsedDefault = parsed(omittedMethod);
+    expect((parsedDefault.operations.search as RecipeOperationV2).request?.method).toBe('GET');
   });
 
   it('validates POST bodies against the reviewed plan before I/O', () => {
@@ -351,20 +366,44 @@ describe('v2 desktop transport declarations', () => {
         }),
       ).details,
     ).toMatchObject({ grant: 'header' });
-    // Web refuses a declared POST/HEAD/context/state even when the declaration matches.
+    // Web permits reviewed form/JSON POST, while still refusing GraphQL, HEAD,
+    // context headers and isolated state even when declared.
+    expect(
+      normalized(
+        post,
+        {
+          url: 'https://api.example.com/search',
+          method: 'POST',
+          body: '{"query":"x","limit":"20"}',
+        },
+        'web',
+      ).ok,
+    ).toBe(true);
+    const graphql = parsed(
+      URL_BODY_RECIPE({
+        kind: 'graphql',
+        operationName: 'SearchManga',
+        document: 'query SearchManga($query: String!) { search(q: $query) { id title } }',
+        variables: { query: { param: 'query' } },
+      }),
+    );
     expect(
       denied(
         normalized(
-          post,
+          graphql,
           {
             url: 'https://api.example.com/search',
             method: 'POST',
-            body: '{"query":"x","limit":"20"}',
+            body: JSON.stringify({
+              operationName: 'SearchManga',
+              query: 'query SearchManga($query: String!) { search(q: $query) { id title } }',
+              variables: { query: 'x' },
+            }),
           },
           'web',
         ),
       ).details,
-    ).toMatchObject({ grant: 'method' });
+    ).toMatchObject({ grant: 'body' });
     const head = parsed(recipe({}, { method: 'HEAD' }));
     expect(
       denied(normalized(head, { url: 'https://api.example.com/search?q=x', method: 'HEAD' }, 'web'))

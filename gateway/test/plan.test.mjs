@@ -717,16 +717,18 @@ test("compile rejects unsafe templates, ports, fragments and unknown operations"
     });
     assert.equal(result.ok, false, url);
   }
-  const post = compileReviewedDocument({
-    ...base,
-    operations: {
-      search: {
-        ...base.operations.search,
-        request: { method: "POST", url: "https://api.example.com/search" },
+  for (const method of ["PUT", "DELETE", "PATCH", "HEAD"]) {
+    const disallowed = compileReviewedDocument({
+      ...base,
+      operations: {
+        search: {
+          ...base.operations.search,
+          request: { method, url: "https://api.example.com/search" },
+        },
       },
-    },
-  });
-  assert.equal(post.ok, false);
+    });
+    assert.equal(disallowed.ok, false, method);
+  }
   const unknownOperation = compileReviewedDocument({
     ...base,
     operations: { login: base.operations.search },

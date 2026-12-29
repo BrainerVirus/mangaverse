@@ -40,8 +40,9 @@ export type RecipeTransportSurface = 'desktop' | 'web';
 
 export interface ValidateRecipeRequestOptions {
   /**
-   * Web and gateway paths are GET-only end to end (S14b). The default is the
-   * stricter web surface; the desktop host opts in explicitly.
+   * Web and gateway paths permit reviewed GET and reviewed form/json POST
+   * (HEAD, GraphQL, context headers and isolated state remain desktop-only).
+   * The default is the stricter web surface; the desktop host opts in explicitly.
    */
   readonly surface?: RecipeTransportSurface;
   /**
@@ -615,8 +616,14 @@ export function validateRecipeRequestIntent(
   const request = step.request;
   const languagePlan = step.language;
   if (surface !== 'desktop') {
-    if (request.method !== 'GET' || intent.method !== 'GET') {
-      return denied(operation, 'method', 'Only GET is allowed on this transport surface.');
+    if (
+      (request.method !== 'GET' && request.method !== 'POST') ||
+      (intent.method !== 'GET' && intent.method !== 'POST')
+    ) {
+      return denied(operation, 'method', 'Only GET or POST is allowed on this transport surface.');
+    }
+    if (request.method === 'POST' && request.body?.kind === 'graphql') {
+      return denied(operation, 'body', 'GraphQL POST operations are desktop-only.');
     }
     if (request.contextHeaders !== undefined && request.contextHeaders.length > 0) {
       return denied(operation, 'header', 'Context headers are desktop-only.');

@@ -12,6 +12,7 @@ import {
 } from '@app/shared';
 import { ContinueCard } from './ContinueCard.js';
 import type { LibraryOverviewItem } from '../fetch-library-overview.js';
+import { resetTouchScrollActivity, TOUCH_TAP_SLOP_PX } from '@/lib/touch-tap-guard.js';
 
 afterEach(() => {
   cleanup();
@@ -99,5 +100,54 @@ describe('ContinueCard', () => {
     expect(screen.getByRole('button', { name: 'More actions for Title One' })).toBeInTheDocument();
     fireEvent.contextMenu(screen.getByRole('button', { name: 'Title One' }));
     expect(screen.getByText('Quick look')).toBeInTheDocument();
+  });
+
+  it('suppresses accidental title open on touch drag while keeping stationary taps instant', () => {
+    resetTouchScrollActivity();
+    const onOpenManga = vi.fn<(id: string) => void>();
+    render(<ContinueCard item={item} onOpenManga={onOpenManga} onResume={() => {}} />);
+    const titleButton = screen.getByRole('button', { name: 'Title One' });
+
+    fireEvent.pointerDown(titleButton, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 40,
+      clientY: 80,
+    });
+    fireEvent.pointerMove(titleButton, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 40,
+      clientY: 80 + TOUCH_TAP_SLOP_PX + 5,
+    });
+    fireEvent.pointerUp(titleButton, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 40,
+      clientY: 80 + TOUCH_TAP_SLOP_PX + 5,
+    });
+    fireEvent.click(titleButton, { detail: 1 });
+    expect(onOpenManga).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(titleButton, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 2,
+      clientX: 40,
+      clientY: 80,
+    });
+    fireEvent.pointerUp(titleButton, {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 2,
+      clientX: 41,
+      clientY: 81,
+    });
+    fireEvent.click(titleButton, { detail: 1 });
+    expect(onOpenManga).toHaveBeenCalledTimes(1);
+    resetTouchScrollActivity();
   });
 });

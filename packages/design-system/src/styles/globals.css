@@ -1164,6 +1164,29 @@
     }
   }
 
+  /* iOS Safari auto-zooms editable controls whose computed font-size is below 16px (1rem),
+     leaving the viewport zoomed in afterward (#946). Keep unwrapped native controls and
+     contenteditable hosts at least 1rem on mobile viewports and coarse pointers without
+     disabling pinch-to-zoom. */
+  @media (pointer: coarse), (width < 48rem) {
+    select,
+    textarea,
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="hidden"],
+      [type="file"],
+      [type="color"],
+      [type="button"],
+      [type="submit"],
+      [type="reset"]
+    ),
+    [contenteditable]:not([contenteditable="false"]) {
+      font-size: 1rem;
+    }
+  }
+
   /* Scrollbars — DESIGN.md §3.3. The platform default on Windows is a 17px light
      rail that ignores the palette (and a bright track in dark mode). Both the
      standard properties and the WebKit pseudo-elements are declared: Chromium
