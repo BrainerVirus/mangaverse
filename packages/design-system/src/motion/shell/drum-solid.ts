@@ -5,6 +5,9 @@
  * faces show: the live wheels scroll, and a scrolling box flattens 3D. Turning moves one element,
  * so only `transform` changes per frame.
  *
+ * The only surfaces in 3D are tread strips and discs; rows, band and note are painted on a strip.
+ * A plane of their own would be cut along every other plane, which shows as seams.
+ *
  * A face marks its scrolling surface `data-drum-tread`, its rows `data-drum-row`, its selection band
  * `data-drum-band` and anything it says instead of rows `data-drum-note`.
  */
@@ -15,10 +18,12 @@ const PERSPECTIVE_PX = 1000;
 /** Clear space kept between the discs of two neighbouring wheels. */
 const WHEEL_GAP_PX = 8;
 /** How far the solid draws back halfway through a turn, per px of a wheel's width plus radius. */
-const DIP_PER_PX = 0.9;
+const DIP_PER_PX = 1.5;
 /** The height of one tread strip, about one row. */
 const STRIP_PX = 48;
-const MIN_STRIPS = 14;
+const MIN_STRIPS = 12;
+/** A wheel this many faces from the front is round the back. */
+const OUT_OF_SIGHT = 0.98;
 /** Rows past this angle from the front are round the back. */
 const LAST_ROW_RAD = 1.45;
 
@@ -74,26 +79,34 @@ function side(className: string, style: Partial<CSSStyleDeclaration>): HTMLDivEl
   return element(className, { backfaceVisibility: 'hidden', ...style });
 }
 
+interface Tread {
+  /** The strips in order round the wheel: 0 faces front, 1 is the one below it. */
+  readonly strips: readonly HTMLElement[];
+  /** The height of one strip. */
+  readonly height: number;
+}
+
 /** The closed, plain body of a wheel: the tread strips and the two discs. */
-function wheelBody(wheel: HTMLElement, width: number, height: number, radius: number) {
+function wheelBody(wheel: HTMLElement, width: number, height: number, radius: number): Tread {
   const count = Math.max(MIN_STRIPS, Math.round((2 * Math.PI * radius) / STRIP_PX));
   const strip = 2 * radius * Math.tan(Math.PI / count) + 1;
-  for (let at = 0; at < count; at += 1) {
+  const strips = Array.from({ length: count }, (_, at) => {
     const angle = (at * 360) / count;
     const tread = side('absolute inset-x-0 bg-stage-selected-foreground', {
       top: `${(height - strip) / 2}px`,
       height: `${strip}px`,
-      transform: `rotateX(${angle}deg) translateZ(${radius}px)`,
+      transform: `rotateX(${-angle || 0}deg) translateZ(${radius}px)`,
     });
     tread.dataset['drumStrip'] = '';
     // Lighter toward the front, so the curve reads.
     tread.append(
       element('absolute inset-0 border-b border-stage-foreground/10 bg-stage-foreground', {
-        opacity: String(0.04 + 0.05 * Math.max(0, Math.cos((angle * Math.PI) / 180))),
+        opacity: String(0.04 + 0.06 * Math.max(0, Math.cos((angle * Math.PI) / 180))),
       }),
     );
     wheel.append(tread);
-  }
+    return tread;
+  });
   const disc = radius / Math.cos(Math.PI / count);
   for (const turn of [90, -90]) {
     const cap = side('absolute rounded-full bg-stage-selected-foreground', {
@@ -110,34 +123,30 @@ function wheelBody(wheel: HTMLElement, width: number, height: number, radius: nu
     );
     wheel.append(cap);
   }
-  // Above the polygon's corners, so nothing on the tread cuts into what lies on it.
-  return disc + 0.5;
+  return { strips, height: strip };
 }
 
-/** What the face shows, laid on the tread: its band, its rows at their own angles, or its note. */
+/** What the face shows, painted on the tread: its band, its rows strip by strip, or its note. */
 function wheelSurface(
-  wheel: HTMLElement,
+  { strips, height: strip }: Tread,
   tread: HTMLElement,
   face: HTMLElement,
-  { radius, surface }: { readonly radius: number; readonly surface: number },
+  radius: number,
 ) {
   const box = tread.getBoundingClientRect();
-  const lay = (node: HTMLElement, rows: number, height: number) => {
-    const angle = (rows * height) / radius;
+  /** Centres `node` on the strip `at` rows below the front one, `off` rows further down. */
+  const paint = (node: HTMLElement, height: number, at = 0, off = 0) => {
     Object.assign(node.style, {
-      top: `${(box.height - height) / 2}px`,
+      top: `${(strip - height) / 2 + off * height}px`,
       height: `${height}px`,
-      transform: `rotateX(${-angle || 0}rad) translateZ(${surface}px)`,
-      backfaceVisibility: 'hidden',
     });
-    wheel.append(node);
+    strips[(at + strips.length) % strips.length]?.append(node);
   };
   if (face.querySelector('[data-drum-band]') !== null) {
-    lay(
+    paint(
       element(
         'absolute inset-x-0 rounded-control border-y border-stage-foreground/15 bg-stage-foreground/10',
       ),
-      0,
       STRIP_PX,
     );
   }
@@ -154,13 +163,14 @@ function wheelSurface(
     const label = element('absolute inset-x-0 flex items-center px-3');
     label.dataset['drumLabel'] = '';
     label.append(content);
-    lay(label, offset, height);
+    const at = Math.round(offset);
+    paint(label, height, at, offset - at);
   }
   const note = face.querySelector<HTMLElement>('[data-drum-note]')?.cloneNode(true);
   if (note instanceof HTMLElement) {
     const plate = element('absolute inset-x-0');
     plate.append(note);
-    lay(plate, 0, box.height);
+    paint(plate, box.height);
   }
 }
 
@@ -195,16 +205,18 @@ export function buildDrumSolid(
   scene.setAttribute('inert', '');
   const spinner = element('absolute inset-0', { transformStyle: 'preserve-3d' });
   spinner.dataset['drumSpinner'] = '';
-  for (const face of faces) {
+  const wheels = faces.map((face) => {
+    const index = Number(face.dataset['drumFace']);
     const wheel = element('absolute inset-0', {
       transformStyle: 'preserve-3d',
-      transform: drumWheelTransform(Number(face.dataset['drumFace']), geometry, rtl),
+      transform: drumWheelTransform(index, geometry, rtl),
     });
-    wheel.dataset['drumWheel'] = face.dataset['drumFace'] ?? '';
-    const surface = wheelBody(wheel, box.width, box.height, radius);
-    wheelSurface(wheel, tread(face), face, { radius, surface });
+    wheel.dataset['drumWheel'] = String(index);
+    const body = wheelBody(wheel, box.width, box.height, radius);
+    wheelSurface(body, tread(face), face, radius);
     spinner.append(wheel);
-  }
+    return { wheel, index };
+  });
   scene.append(spinner);
   container.append(scene);
   container.dataset['drumTurning'] = '';
@@ -212,6 +224,9 @@ export function buildDrumSolid(
   return {
     turnTo(position) {
       spinner.style.transform = drumSpinnerTransform(position, geometry, rtl);
+      for (const { wheel, index } of wheels) {
+        wheel.style.visibility = Math.abs(index - position) < OUT_OF_SIGHT ? '' : 'hidden';
+      }
     },
     remove() {
       scene.remove();

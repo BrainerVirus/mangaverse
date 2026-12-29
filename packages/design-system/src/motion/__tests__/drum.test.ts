@@ -218,13 +218,28 @@ describe('createDrum', () => {
         ['rotateY(90deg)', 'rotateY(-90deg)'],
       );
       expect([...caps].map((cap) => cap.textContent)).toEqual(['', '']);
-      expect(wheel.querySelectorAll('[data-drum-strip]').length).toBeGreaterThanOrEqual(14);
+      expect(wheel.querySelectorAll('[data-drum-strip]').length).toBeGreaterThanOrEqual(12);
     }
     // The rows go on the tread as copies, curved by the solid and not by the live wheel.
     const label = wheels[1]!.querySelector<HTMLElement>('[data-drum-label] > span')!;
     expect(label.textContent).toBe('Row of face 1');
     expect(label.style.transform).toBe('');
+    // Only strips and discs stand in 3D: rows are painted on a strip, never a plane of their own.
+    for (const node of wheels[1]!.children) {
+      expect(node.matches('[data-drum-strip], [data-drum-cap]')).toBe(true);
+    }
     expect(container.hasAttribute('data-drum-turning')).toBe(true);
+  });
+
+  it('Given the finger holds a whole face, Then only the wheel in front is painted', () => {
+    const { container, faces } = setup({ start: 1 });
+    send(faces[1]!.button, 'pointerdown', 350, 100);
+    send(faces[1]!.button, 'pointermove', 50, 100, 400);
+    expect(
+      [...scene(container)!.querySelectorAll<HTMLElement>('[data-drum-wheel]')].map(
+        (wheel) => wheel.style.visibility,
+      ),
+    ).toEqual(['hidden', 'hidden', '']);
   });
 
   it('Given a mostly vertical drag, Then nothing turns, even if it drifts sideways later', () => {
