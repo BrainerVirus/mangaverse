@@ -100,6 +100,19 @@
   }).catch(function () {});
 })();
 
+// Marks a browser that has finished setup, from the routing cookie the app writes
+// (`app/lib/onboarding-cookie.ts`). The prerendered `/` holds the landing page, so without this
+// a signed-in reader sees it flash at every launch until the database answers.
+new Promise(function (resolve) {
+  resolve(markReturning());
+
+  function markReturning() {
+    if (/(?:^|;\s*)mangaverse_onboarding=done(?:;|$)/.test(document.cookie)) {
+      document.documentElement.dataset.returning = "";
+    }
+  }
+}).catch(function () {});
+
 // The tab icon in the saved theme's colours, from `app/features/theme/tab-icon.ts`. Browsers use
 // the last icon link, and Safari reads it once, when the page finishes loading.
 new Promise(function (resolve) {

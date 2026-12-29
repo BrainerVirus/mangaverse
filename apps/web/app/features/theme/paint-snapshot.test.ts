@@ -402,3 +402,28 @@ describe('applyThemeToRoot snapshot', () => {
     expect(stored()?.split('|')[1]).toBe(variables['--background']);
   });
 });
+
+describe('public/theme-boot.js returning reader', () => {
+  const setCookie = (value: string) => {
+    document.cookie = `mangaverse_onboarding=${value}; Path=/`;
+  };
+
+  afterEach(() => {
+    document.cookie = 'mangaverse_onboarding=; Path=/; Max-Age=0';
+    delete document.documentElement.dataset.returning;
+  });
+
+  it.each([
+    ['done', true],
+    ['setup', false],
+  ])('given the routing cookie %s, then data-returning is %s', async (value, expected) => {
+    setCookie(value);
+    await runBootScript();
+    expect(document.documentElement.hasAttribute('data-returning')).toBe(expected);
+  });
+
+  it('given a first visit, then data-returning is absent', async () => {
+    await runBootScript();
+    expect(document.documentElement.hasAttribute('data-returning')).toBe(false);
+  });
+});

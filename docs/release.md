@@ -58,16 +58,22 @@ The served web app in production (`mangaverse-web`, <https://mangaverse-web.verc
 deployment while pull request and branch previews still build.
 
 - **Release tag:** pushing `vX.Y.Z` (excluding `v*-nightly.*`) triggers `release.yml` and `web-release.yml` in
-  parallel. The web workflow verifies the tag matches `apps/desktop/package.json`, the commit is reachable
-  from `origin/main`, and the commit has a successful `CI` run **as a push to `main`** (a green pull-request
-  run does not count), then deploys that commit. It never builds or publishes desktop assets and holds only
-  read-only permissions.
+  parallel. The web workflow verifies the tag matches `apps/desktop/package.json`, preserves that exact `X.Y.Z`
+  version, checks the commit is reachable from `origin/main` and has a successful `CI` run **as a push to `main`**
+  (a green pull-request run does not count), then deploys that commit. It never builds or publishes desktop assets
+  and holds only read-only permissions.
 - **Manual promotion / rollback:** Actions → **Web release** → _Run workflow_ with `ref` (default `main`;
   accepts a branch, tag or full SHA reachable from `main` with a green `CI` push run). Use this to promote
-  `main` without a tag or to redeploy an older verified commit.
+  `main` without a tag or to redeploy an older verified commit. Redeploying a release tag (`vX.Y.Z`) keeps
+  its exact `X.Y.Z` version; promoting a branch or commit SHA automatically resolves the next patch version
+  as `X.Y.(Z+1)-web.YYYYMMDD.<run>` (matching `nightly.yml`'s next-patch progression while staying on the
+  `stable` channel) via `scripts/web-release-version.mjs` and stamps it into `apps/desktop/package.json` for
+  the build.
 - **Flow:** preflight (fails naming any missing secret or variable, never its value), then the pinned
-  prebuilt Vercel CLI flow: `vercel pull --yes --environment=production`, `vercel build --prod`,
-  `node scripts/check-vercel-config.mjs --output apps/web/dist/vercel`, `vercel deploy --prebuilt --prod`,
+  prebuilt Vercel CLI flow: `vercel pull --yes --environment=production`, stamp `WEB_RELEASE_VERSION`,
+  `vercel build --prod` (which also stamps `/* mangaverse-build: <version> */` into the built `/sw.js` without
+  modifying `apps/web/public/sw.js`, so installed PWAs always detect a byte-changed worker and show the update
+  prompt), `node scripts/check-vercel-config.mjs --output apps/web/dist/vercel`, `vercel deploy --prebuilt --prod`,
   and `bash scripts/probe-vercel-web.sh "$WEB_PROD_URL"` (shell + CSP/HSTS, 404s, `/_serverFn` no-store,
   broker CSRF refusal). Production deploys are serialized by the `web-release` concurrency group; only the
   `deploy` job reads `VERCEL_TOKEN`.

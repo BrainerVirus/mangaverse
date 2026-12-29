@@ -44,6 +44,7 @@ jobs:
       actions: read
     outputs:
       sha: ${{ steps.verify.outputs.sha }}
+      version: ${{ steps.verify.outputs.version }}
     steps:
       # Full history so ancestry against origin/main is checkable for a tag or dispatch ref.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -65,35 +66,13 @@ jobs:
           sha=$(git rev-parse HEAD)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-          if [ "$EVENT" = "push" ]; then
-            if [ "$REF_TYPE" != "tag" ]; then
-              echo "::error::A tag push must be a tag, not $REF_TYPE $REF_NAME."
-              exit 1
-            fi
-            if ! [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-              echo "::error::Tag $REF_NAME is not vMAJOR.MINOR.PATCH[-suffix]."
-              exit 1
-            fi
-            case "$REF_NAME" in
-              *-nightly.*)
-                echo "::error::Nightly tag $REF_NAME is deployed by nightly.yml, never by web-release.yml."
-                exit 1
-                ;;
-            esac
-            version=$(node -p "require('./apps/desktop/package.json').version")
-            if [ "$REF_NAME" != "v$version" ]; then
-              echo "::error::Tag $REF_NAME does not match apps/desktop/package.json version v$version."
-              exit 1
-            fi
-          elif [ "$EVENT" = "workflow_dispatch" ]; then
-            if [ -z "${INPUT_REF:-}" ]; then
-              echo "::error::workflow_dispatch needs a non-empty ref input (default main)."
-              exit 1
-            fi
-          else
-            echo "::error::Unsupported event $EVENT; production web deploys require a release tag or workflow_dispatch."
-            exit 1
-          fi
+          version=$(node scripts/web-release-version.mjs \
+            --event "$EVENT" \
+            --ref-type "$REF_TYPE" \
+            --ref-name "$REF_NAME" \
+            --input-ref "$INPUT_REF" \
+            --run-number "$GITHUB_RUN_NUMBER")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
           if ! git merge-base --is-ancestor "$sha" origin/main; then
             echo "::error::Commit $sha is not reachable from origin/main."
@@ -109,7 +88,7 @@ jobs:
             echo "::error::No successful CI run (event push, branch main) found for $SHA. A green pull-request run does not count."
             exit 1
           fi
-          echo "Verified $sha for the production web deploy."
+          echo "Verified $sha ($version) for the production web deploy."
 
   deploy:
     name: Deploy production web
@@ -169,6 +148,14 @@ jobs:
       - name: Pull the Vercel production environment
         run: npx --yes vercel@63.1.2 pull --yes --environment=production --token="$VERCEL_TOKEN"
 
+      # Bake the resolved release version (exact semver on tags, X.Y.(Z+1)-web.YYYYMMDD.<run> on
+      # manual branch/SHA promotions) into the web build and built /sw.js stamp.
+      - name: Set web release version
+        env:
+          WEB_RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          node -e "const fs=require('node:fs');const p='apps/desktop/package.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.version=process.env.WEB_RELEASE_VERSION;fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n')"
+
       - name: Build the prebuilt Vercel output
         env:
           MANGAVERSE_CHANNEL: stable
@@ -199,11 +186,13 @@ jobs:
         env:
           DEPLOY_URL: ${{ steps.deploy.outputs.url }}
           PROBE_OUTCOME: ${{ steps.probe.outcome }}
+          WEB_RELEASE_VERSION: ${{ needs.verify.outputs.version }}
         run: |
           {
             echo "### Web production deploy"
             echo ""
             echo "- Commit: ${DEPLOY_SHA:-unknown}"
+            echo "- Version: ${WEB_RELEASE_VERSION:-unknown}"
             echo "- Deployment: ${DEPLOY_URL:-not deployed}"
             echo "- Stable URL: ${WEB_PROD_URL:-not configured}"
             echo "- Probe: ${PROBE_OUTCOME:-skipped}"

@@ -4076,6 +4076,13 @@
   font-weight: 700;
 }
 
+/* Launch on `/` while the session is unknown: a returning reader (`data-returning`, set by
+   `theme-boot.js` before the first frame) sees the splash, everyone else the landing. */
+:root[data-returning] [data-launch-landing],
+:root:not([data-returning]) [data-launch-splash="returning"] {
+  display: none;
+}
+
 /* The logo tile's corner, in the mark's 64-unit square, follows the theme. */
 [data-slot="brand-mark"] .brand-tile {
   rx: var(--brand-radius);
