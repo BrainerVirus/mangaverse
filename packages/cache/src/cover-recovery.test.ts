@@ -40,14 +40,24 @@ afterEach(() => {
 describe('waitForCoverRecovery', () => {
   it('Given a host that stays down, Then an hour costs few requests however many covers failed', async () => {
     const covers = failCovers(40, () => ({ answered: false }));
-    await vi.advanceTimersByTimeAsync(9_000);
+    await vi.advanceTimersByTimeAsync(1_900);
     expect(covers.calls()).toBe(0);
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(100);
     expect(covers.calls()).toBe(3);
-    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync(8_000);
     expect(covers.calls()).toBe(6);
     await vi.advanceTimersByTimeAsync(60 * 60_000);
     expect(covers.calls()).toBeLessThanOrEqual(3 * 20);
+  });
+
+  it('Given a host that is down, When more covers keep failing, Then it is not checked more often', async () => {
+    const covers = failCovers(3, () => ({ answered: false }));
+    await vi.advanceTimersByTimeAsync(2_000);
+    for (let second = 0; second < 10; second += 1) {
+      failCovers(1, () => ({ answered: false }));
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    expect(covers.calls()).toBeLessThanOrEqual(6);
   });
 
   it('Given a host that works again, Then the next check brings every cover back once', async () => {
@@ -113,7 +123,7 @@ describe('waitForCoverRecovery', () => {
   it('Given two hosts, Then one being back does not touch the other', async () => {
     failCovers(1, () => ({ answered: true }));
     const other = failCovers(9, () => ({ answered: false }), 'https://other.test');
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(2_000);
     expect(other.calls()).toBe(3);
   });
 
@@ -135,9 +145,9 @@ describe('waitForCoverRecovery', () => {
     stops.push(
       waitForCoverRecovery({ remoteUrl: `${HOST}/rejects.jpg`, retryAfterMs: undefined, retry }),
     );
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(2_000);
     expect(retry).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync(8_000);
     expect(retry).toHaveBeenCalledTimes(2);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -146,7 +156,7 @@ describe('waitForCoverRecovery', () => {
     const covers = failCovers(5, (index) =>
       index === 0 ? { answered: false, giveUp: true } : { answered: false },
     );
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(2_000);
     // Only the first 3 covers were probed; cover 0 gave up without triggering covers 3 and 4.
     expect(covers.retries[0]).toHaveBeenCalledTimes(1);
     expect(covers.retries[3]).toHaveBeenCalledTimes(0);

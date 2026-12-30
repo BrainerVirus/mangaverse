@@ -287,11 +287,14 @@ async function checkImages(
   return { verdict: good(`Downloaded ${sizes.join(', ')}.`) };
 }
 
+const readsCovers = ({ operations }: Recipe): boolean =>
+  JSON.stringify([operations.search, operations.detail]).includes('"coverUrl"');
+
 /**
- * Runs search, details, chapters and pages, then downloads and checks one page image.
- * Keeps daily health checks modest (~5 requests per source) while testing the full app path.
+ * Runs search, details, chapters and pages, then downloads and checks one page and one cover.
+ * Keeps daily health checks modest (~6 requests per source) while testing the full app path.
  */
-export async function runRecipePageImageCheck(
+export async function runRecipeImageCheck(
   recipe: Recipe,
   { fetchImage, onCheck, ...options }: RecipeParityOptions,
 ): Promise<RecipeParityReport> {
@@ -306,28 +309,43 @@ export async function runRecipePageImageCheck(
   const checks: RecipeParityCheck[] = [];
   if (test.outcome !== 'pass') return { outcome: test.outcome, test, checks };
 
-  const pagesOp = test.operations.find(({ operation }) => operation === 'pages');
-  if (pagesOp === undefined) return { outcome: 'pass', test, checks };
+  const deps = { fetchImage, userAgent: options.userAgent, waitForTurn };
+  const add = (
+    name: 'pages' | 'covers',
+    result: Awaited<ReturnType<typeof checkImages>>,
+  ): RecipeParityReport['outcome'] => {
+    const check: RecipeParityCheck = { name, ...result.verdict };
+    checks.push(check);
+    onCheck?.(check);
+    if (result.unreachable === true) return 'site-unreachable';
+    return check.status === 'failed' ? 'recipe-problem' : 'pass';
+  };
 
-  const firstPage = rowsOf(pagesOp).slice(0, 1);
-  const pageResult = await checkImages(
-    'page',
-    firstPage.map((page) => ({
-      url: text(page, 'imageUrl') ?? '',
-      referer: text(page, 'referer'),
-    })),
-    { fetchImage, userAgent: options.userAgent, waitForTurn },
-  );
-  const check: RecipeParityCheck = { name: 'pages', ...pageResult.verdict };
-  checks.push(check);
-  onCheck?.(check);
-  const outcome: RecipeParityReport['outcome'] =
-    pageResult.unreachable === true
-      ? 'site-unreachable'
-      : pageResult.verdict.status === 'failed'
-        ? 'recipe-problem'
-        : 'pass';
-  return { outcome, test, checks };
+  const pagesOp = test.operations.find(({ operation }) => operation === 'pages');
+  if (pagesOp !== undefined) {
+    const [page] = rowsOf(pagesOp);
+    const url = text(page, 'imageUrl') ?? '';
+    const images = [{ url, referer: text(page, 'referer') }];
+    const outcome = add('pages', await checkImages('page', images, deps));
+    if (outcome !== 'pass') return { outcome, test, checks };
+  }
+
+  // Some sites have no covers in their lists, and any site has one title whose cover is gone.
+  const referer = coverReferer(recipe);
+  const [first, second] = texts(test.operations.flatMap(rowsOf), 'coverUrl');
+  if (first === undefined) {
+    // A recipe that reads covers and finds none is broken, or the site changed.
+    if (!readsCovers(recipe)) return { outcome: 'pass', test, checks };
+    const verdict = bad('No title has a cover: check `coverUrl`.', {
+      code: 'recipe-parity.no-covers',
+    });
+    return { outcome: add('covers', { verdict }), test, checks };
+  }
+  let cover = await checkImages('cover', [{ url: first, referer }], deps);
+  if (cover.verdict.status === 'failed' && cover.unreachable !== true && second !== undefined) {
+    cover = await checkImages('cover', [{ url: second, referer }], deps);
+  }
+  return { outcome: add('covers', cover), test, checks };
 }
 
 export async function runRecipeParity(

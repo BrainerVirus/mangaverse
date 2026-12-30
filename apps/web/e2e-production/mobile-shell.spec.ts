@@ -376,9 +376,9 @@ test.describe('desktop notice control', () => {
     });
     expect(desktop.radiusTopLeft).not.toBe('0px');
     // Above the notice reset breakpoint the banner wears the Alert's theme edge
-    // frame (3px in the default Hanko Pop theme), not the old 1px hairline.
-    expect(desktop.borderTopWidth).toBe('3px');
-    expect(desktop.borderBottomWidth).toBe('3px');
+    // frame (2px in the default Hanko Pop theme), not the old 1px hairline.
+    expect(desktop.borderTopWidth).toBe('2px');
+    expect(desktop.borderBottomWidth).toBe('2px');
     expect(
       await page
         .locator('[data-app-notices]')
@@ -538,8 +538,15 @@ for (const { code, name } of [
     async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
       if (name !== undefined) {
         await page.goto('/settings/app');
-        await page.getByRole('combobox', { name: 'Locale' }).click();
-        await page.getByRole('option', { name, exact: true }).click();
+        await page.getByRole('combobox', { name: 'Language', exact: true }).click();
+        // The sheet has to stand still first: the click scrolls its target, and a scroll closes it.
+        await expect
+          .poll(async () => {
+            const sheet = await page.locator('[data-presentation="sheet"]').boundingBox();
+            return sheet === null ? null : Math.round(sheet.y + sheet.height);
+          })
+          .toBe(844);
+        await page.getByRole('option', { name }).click();
         await expect(page.locator('html')).toHaveAttribute('lang', code);
         await waitForPingQuiet(page);
       }

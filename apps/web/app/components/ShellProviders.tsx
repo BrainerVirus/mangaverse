@@ -24,6 +24,7 @@ import { AppLayout } from '../layouts/AppLayout.js';
 import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 import { useShortcutsHelpStore } from '../stores/useShortcutsHelpStore';
 import { useQuickLookStore } from '../stores/useQuickLookStore';
+import { lazyExtra } from '../lib/lazy-extra.js';
 import type { ShellNavigationTarget } from '../lib/shell-shortcuts.js';
 import {
   createAppPlatformAdapter,
@@ -39,10 +40,10 @@ import { useShellHotkeys } from './shell/use-shell-hotkeys.js';
  * paint. Their dialog/sheet engines (and the palette's local-command reads) load
  * on first use, keeping them out of the entry chunk that gates the page.
  */
-const LazyCommandPalette = lazy(() =>
+const LazyCommandPalette = lazyExtra(() =>
   import('./shell/CommandPalette.js').then((module) => ({ default: module.CommandPalette })),
 );
-const LazyProviderFailureDetailsSheet = lazy(() =>
+const LazyProviderFailureDetailsSheet = lazyExtra(() =>
   import('./ProviderFailureDetailsSheet.js').then((module) => ({
     default: module.ProviderFailureDetailsSheet,
   })),
@@ -52,7 +53,7 @@ const LazyInvitePage = lazy(() =>
     default: module.InvitePage,
   })),
 );
-const LazyShellShortcutsDialog = lazy(() =>
+const LazyShellShortcutsDialog = lazyExtra(() =>
   import('./shell/ShellShortcutsDialog.js').then((module) => ({
     default: module.ShellShortcutsDialog,
   })),
@@ -150,9 +151,8 @@ function KeyboardShortcuts() {
 }
 
 /**
- * Registers the GSAP plugins once at shell boot (M0 guidance; W3.2 lands the call for the
- * cover morph, m7). Idempotent: the motion helpers call it too, so a lazy chunk landing
- * first is harmless. `useGSAP` never runs during SSR.
+ * Registers the GSAP plugins once at shell boot. Idempotent: the motion helpers call it too, so a
+ * lazy chunk landing first is harmless. `useGSAP` never runs during SSR.
  */
 function MotionBoot() {
   useGSAP(() => {

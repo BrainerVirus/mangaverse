@@ -57,7 +57,7 @@ function LocalizedProviderFailureDetailsSheet() {
         if (!open) setExitingDetails(null);
       }}
     >
-      <SheetContent side="right">
+      <SheetContent>
         <SheetHeader>
           <SheetTitle>
             {t({ id: 'providerFailure.sheet.title', message: 'Shop unreachable' })}

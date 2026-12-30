@@ -27,7 +27,7 @@ type BadgeProps = StampBadgeProps | CautionBadgeProps;
 
 /**
  * DESIGN.md §2.6: a badge is a stamp. It is framed by the theme's edge (`--edge` at
- * `--edge-width`) on the theme's badge radius, so Hanko Pop prints a pill seal in a 3px ink
+ * `--edge-width`) on the theme's badge radius, so Hanko Pop prints a pill seal in a 2px ink
  * rule, Sumi a square 1.5px seal, and the soft themes a quiet outline.
  */
 const Badge = React.forwardRef<HTMLElement, BadgeProps>(

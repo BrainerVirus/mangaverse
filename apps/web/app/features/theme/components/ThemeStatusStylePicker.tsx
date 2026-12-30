@@ -93,14 +93,7 @@ export function ThemeStatusStylePicker({
   };
 
   return (
-    <SettingsSection
-      title={t({ id: 'theme.status.title', message: 'Status pages' })}
-      description={t({
-        id: 'theme.status.description',
-        message:
-          'The artwork on error pages such as 404 and crash recovery. Empty states and setup always keep your theme pet.',
-      })}
-    >
+    <SettingsSection title={t({ id: 'theme.status.title', message: 'Status pages' })}>
       <div className="flex flex-col gap-5">
         <RadioGroup
           aria-label={styleLabel}

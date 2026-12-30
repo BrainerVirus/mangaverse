@@ -15,9 +15,13 @@ import type { AppError, AppResult } from '@app/shared';
  *   already on screen, so waiting is quieter than failing). A refused call that set it
  *   goes back in line for a bounded number of attempts
  *
- * FIFO within a priority class; foreground work (the visible page or card) is
- * dispatched before queued background prefetch work. The store-level in-flight
- * dedupe still runs before this gate, so duplicate requests share one call.
+ * Foreground work (the visible page or card) is dispatched before queued background prefetch
+ * work, first come first served within a class. A cover asked for before its card is on screen
+ * says so with `onScreen` and lets the ones on screen go first, those still looking in the cache
+ * included (`expectByteFetch`). Covers also opt in to
+ * `newestFirst`: after a fast scroll the ones asked for last are nearest, so they go before the
+ * ones passed. The store-level in-flight dedupe still runs before this gate, so duplicate requests
+ * share one call.
  */
 export type ByteFetchPriority = 'foreground' | 'background';
 
@@ -49,6 +53,9 @@ const TRANSIENT_RETRY_DELAYS_MS = [500, 1_500] as const;
 
 const MAX_PARK_MS = 60 * 60 * 1000;
 
+/** `newestFirst` calls this close together are one screenful and keep their order, top to bottom. */
+const SCREENFUL_MS = 150;
+
 let options: ByteFetchSchedulerOptions = { ...DEFAULT_BYTE_FETCH_SCHEDULER_OPTIONS };
 
 interface ScheduleEntry<T> {
@@ -59,6 +66,9 @@ interface ScheduleEntry<T> {
   readonly maxParkWaitMs: number;
   readonly retryRefused: boolean;
   readonly signal: AbortSignal | undefined;
+  /** Later screenfuls have a higher number; a call that waits its turn has the highest. */
+  readonly screenful: number;
+  readonly onScreen: (() => boolean) | undefined;
   attempts: number;
   notBefore: number;
   settled: boolean;
@@ -71,7 +81,13 @@ interface HostState {
   parkedUntil: number;
   failFastPark: boolean;
   consecutiveParks: number;
+  /** A call used up its quick retries and nothing has loaded since. */
+  down: boolean;
+  screenful: number;
+  screenfulStartedAt: number;
   queue: ScheduleEntry<unknown>[];
+  /** Calls that may come in a moment, by their `onScreen`. */
+  expected: Set<() => boolean>;
   timer: ReturnType<typeof setTimeout> | undefined;
   timerAt: number | undefined;
 }
@@ -223,22 +239,38 @@ function isTransientByteError(error: AppError | undefined): boolean {
   return false;
 }
 
+function goesBefore(entry: ScheduleEntry<unknown>, other: ScheduleEntry<unknown>): boolean {
+  if (entry.priority !== other.priority) return entry.priority === 'foreground';
+  const shown = entry.onScreen?.() ?? true;
+  if (shown !== (other.onScreen?.() ?? true)) return shown;
+  return entry.screenful > other.screenful;
+}
+
+/** Whether a call must leave the free places to ones on screen that are about to ask. */
+function yieldsToExpected(host: HostState): (entry: ScheduleEntry<unknown>) => boolean {
+  const expecting = [...host.expected].some((onScreen) => onScreen());
+  return (entry) => expecting && entry.onScreen?.() === false;
+}
+
 function pickNextEntry(host: HostState, now: number): ScheduleEntry<unknown> | undefined {
-  const readyIndex = (priority: ByteFetchPriority): number =>
-    host.queue.findIndex((entry) => entry.priority === priority && entry.notBefore <= now);
-  const foregroundIndex = readyIndex('foreground');
-  const index =
-    foregroundIndex >= 0
-      ? foregroundIndex
-      : host.queue.findIndex((entry) => entry.notBefore <= now);
+  const yields = yieldsToExpected(host);
+  let index = -1;
+  for (const [at, entry] of host.queue.entries()) {
+    if (entry.notBefore > now || yields(entry)) continue;
+    const best = host.queue[index];
+    if (best === undefined || goesBefore(entry, best)) index = at;
+  }
   if (index < 0) return undefined;
   const [entry] = host.queue.splice(index, 1);
   return entry;
 }
 
 function earliestNotBefore(host: HostState): number | undefined {
+  const yields = yieldsToExpected(host);
   let earliest: number | undefined;
   for (const entry of host.queue) {
+    // The expected call wakes the host, whether it comes or not.
+    if (yields(entry)) continue;
     if (earliest === undefined || entry.notBefore < earliest) earliest = entry.notBefore;
   }
   return earliest;
@@ -291,10 +323,14 @@ function requeueRefused<T>(hostName: string, host: HostState, entry: ScheduleEnt
   return true;
 }
 
-/** Puts a transiently failed cover/page back in line with a short backoff. */
+/**
+ * Puts a transiently failed cover/page back in line with a short backoff. Not while its host is
+ * down: `waitForCoverRecovery` asks such a host on its own thin schedule, once per check.
+ */
 function requeueTransient<T>(hostName: string, host: HostState, entry: ScheduleEntry<T>): boolean {
   if (
     entry.settled ||
+    host.down ||
     !entry.retryRefused ||
     entry.signal?.aborted === true ||
     entry.attempts >= MAX_ATTEMPTS
@@ -334,6 +370,7 @@ function runEntry<T>(hostName: string, host: HostState, entry: ScheduleEntry<T>)
     (result) => {
       if (result.ok) {
         host.consecutiveParks = 0;
+        host.down = false;
       } else {
         const parkMs = rateLimitRetryAfterMs(result.error, options.defaultParkMs);
         if (parkMs !== undefined) {
@@ -341,6 +378,7 @@ function runEntry<T>(hostName: string, host: HostState, entry: ScheduleEntry<T>)
           if (requeueRefused(hostName, host, entry)) return;
         } else if (isTransientByteError(result.error)) {
           if (requeueTransient(hostName, host, entry)) return;
+          if (entry.attempts >= MAX_ATTEMPTS) host.down = true;
         }
       }
       finishEntry(hostName, host, entry, result);
@@ -414,7 +452,11 @@ function hostStateFor(hostName: string): HostState {
       parkedUntil: 0,
       failFastPark: false,
       consecutiveParks: 0,
+      down: false,
+      screenful: 0,
+      screenfulStartedAt: 0,
       queue: [],
+      expected: new Set(),
       timer: undefined,
       timerAt: undefined,
     };
@@ -423,9 +465,22 @@ function hostStateFor(hostName: string): HostState {
   return host;
 }
 
+function screenfulFor(host: HostState, newestFirst: boolean, now: number): number {
+  if (!newestFirst) return Number.POSITIVE_INFINITY;
+  if (now - host.screenfulStartedAt > SCREENFUL_MS) {
+    host.screenful += 1;
+    host.screenfulStartedAt = now;
+  }
+  return host.screenful;
+}
+
 export interface ScheduleByteFetchInput<T> {
   readonly url: string;
   readonly priority?: ByteFetchPriority;
+  /** Goes before older calls of its kind, and after the ones that wait their turn (pages). */
+  readonly newestFirst?: boolean;
+  /** Asked each time a place frees up: false lets the calls of its kind that are on screen go first. */
+  readonly onScreen?: (() => boolean) | undefined;
   readonly signal?: AbortSignal | undefined;
   /**
    * Longest park this call waits out, whether queued behind it or refused itself. Without it a
@@ -433,6 +488,20 @@ export interface ScheduleByteFetchInput<T> {
    */
   readonly maxParkWaitMs?: number;
   readonly run: () => Promise<AppResult<T>>;
+}
+
+/**
+ * Announces a call that first looks in the cache. While it is on screen, the ones off screen leave
+ * the free places to it. The announcement ends when a call with the same `onScreen` joins the line,
+ * or with the returned function when none is needed.
+ */
+export function expectByteFetch(url: string, onScreen: () => boolean): () => void {
+  const hostName = hostOf(url);
+  const host = hostStateFor(hostName);
+  host.expected.add(onScreen);
+  return () => {
+    if (host.expected.delete(onScreen)) pumpHost(hostName, host);
+  };
 }
 
 /**
@@ -460,6 +529,8 @@ export function scheduleByteFetch<T>(input: ScheduleByteFetchInput<T>): Promise<
       maxParkWaitMs,
       retryRefused: input.maxParkWaitMs !== undefined,
       signal: input.signal,
+      screenful: screenfulFor(host, input.newestFirst === true, now),
+      onScreen: input.onScreen,
       attempts: 0,
       notBefore: 0,
       settled: false,
@@ -481,6 +552,7 @@ export function scheduleByteFetch<T>(input: ScheduleByteFetchInput<T>): Promise<
       entry.cleanup = () => signal.removeEventListener('abort', onAbort);
     }
     host.queue.push(entry as ScheduleEntry<unknown>);
+    if (input.onScreen !== undefined) host.expected.delete(input.onScreen);
     pumpHost(hostName, host);
   });
 }
@@ -512,6 +584,7 @@ export function resetByteFetchScheduler(): void {
     host.parkedUntil = 0;
     host.failFastPark = false;
     host.consecutiveParks = 0;
+    host.down = false;
   }
   hosts.clear();
   options = { ...DEFAULT_BYTE_FETCH_SCHEDULER_OPTIONS };

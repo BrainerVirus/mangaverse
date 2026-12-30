@@ -6,7 +6,7 @@ import { cn } from '../lib/cn.js';
  * fill/border and padding so copies cannot drift (`p-2`/`p-3`/`px-3 py-2`, `bg-muted/30|40|50`)
  * and so the alpha ladder stays inside the glass tiers (DESIGN.md §2.5, §7.3).
  *
- * Theme character (§2.6): `accent-solid` wears the theme's edge (`--edge` at `--edge-width`: a 3px
+ * Theme character (§2.6): `accent-solid` wears the theme's edge (`--edge` at `--edge-width`: a 2px
  * ink frame in Hanko Pop, a 1.5px ink rule in Sumi, a quiet line elsewhere); the status tones take
  * the edge weight in their own colour; `card` sits on the first elevation step (a hard offset in
  * Hanko Pop, a soft shadow elsewhere) over its hairline. `muted` and `outline` stay quiet.

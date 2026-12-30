@@ -654,9 +654,9 @@
   --font-eyebrow: var(--font-family-sans);
   /* DESIGN.md §3 — the first paint is the default theme, Hanko Pop (`hanko-pop`); the theme
      layer repaints every role below and the geometry/material set on the root after hydration. */
-  --background: #fff6e5;
+  --background: #f7f4ed;
   --foreground: #121010;
-  --muted: #f1e2c6;
+  --muted: #fdebae;
   --muted-foreground: #4d463f;
   --surface: #ffffff;
   --surface-raised: #ffffff;
@@ -664,8 +664,8 @@
   --popover-foreground: #121010;
   --card: #ffffff;
   --card-foreground: #121010;
-  --border: #ecdcbc;
-  --input: #ecdcbc;
+  --border: #e4dccb;
+  --input: #e4dccb;
   --primary: #c8261b;
   --primary-foreground: #fffaf0;
   --primary-soft: rgb(200 38 27 / 0.12);
@@ -673,10 +673,10 @@
      derives it per theme); Hanko Pop's primary already clears it. */
   --progress-fill: #c8261b;
   /* The same colour as text: 4.5:1 on a popover and on `--muted` (derived per theme too). */
-  --accent-text: #c42117;
-  --secondary: #d6c9b0;
+  --accent-text: #c8261b;
+  --secondary: #ffe48a;
   --secondary-foreground: #121010;
-  --accent: #f1e2c6;
+  --accent: #fdebae;
   --accent-foreground: #121010;
   --destructive: #c81e1e;
   --destructive-glass: #b91c1c;
@@ -687,14 +687,14 @@
   --warning-glass: #b45309;
   --ring: #121010;
   --reader-background: #faf8f5;
-  --sidebar: #ffe7c2;
+  --sidebar: #ffd23f;
   --sidebar-foreground: #121010;
-  --sidebar-border: #ecdcbc;
-  --sidebar-accent: #bbb09a;
+  --sidebar-border: #dba91f;
+  --sidebar-accent: #ffc21a;
   --sidebar-accent-foreground: #121010;
   /* §2.6 — the theme's control edge: boundary colour (3:1) and width. */
   --edge: #121010;
-  --edge-width: 3px;
+  --edge-width: 2px;
   /* The logo's own tile (DESIGN.md §7.7); the theme layer repaints these per theme. */
   --brand-tile: #c8261b;
   --brand-ink: #121010;
@@ -946,53 +946,53 @@
   --font-wordmark-case: none;
   --font-display-scale: 1;
   --font-eyebrow: var(--font-family-sans);
-  --background: #16110e;
-  --foreground: #fff3e0;
-  --muted: #2d251f;
-  --muted-foreground: #c9bca8;
-  --surface: #211a16;
-  --surface-raised: #2a221d;
-  --popover: #211a16;
-  --popover-foreground: #fff3e0;
-  --card: #211a16;
-  --card-foreground: #fff3e0;
-  --border: #3b322b;
-  --input: #3b322b;
+  --background: #141110;
+  --foreground: #fff6e8;
+  --muted: #2c2623;
+  --muted-foreground: #c6baa9;
+  --surface: #1f1b19;
+  --surface-raised: #2a2522;
+  --popover: #1f1b19;
+  --popover-foreground: #fff6e8;
+  --card: #1f1b19;
+  --card-foreground: #fff6e8;
+  --border: #3a332e;
+  --input: #3a332e;
   --primary: #ff5a47;
-  --primary-foreground: #16110e;
+  --primary-foreground: #141110;
   --primary-soft: rgb(255 90 71 / 0.18);
   --progress-fill: #ff5a47;
   --accent-text: #ff5a47;
-  --secondary: #463e36;
-  --secondary-foreground: #fff3e0;
-  --accent: #2d251f;
-  --accent-foreground: #fff3e0;
+  --secondary: #4a3a10;
+  --secondary-foreground: #fff6e8;
+  --accent: #2c2623;
+  --accent-foreground: #fff6e8;
   --destructive: #f87171;
   --destructive-glass: #f87171;
-  --destructive-foreground: #16110e;
+  --destructive-foreground: #141110;
   --success: #4ade80;
   --success-glass: #4ade80;
   --warning: #fbbf24;
   --warning-glass: #fbbf24;
-  --ring: #a39886;
+  --ring: #a99d8b;
   --reader-background: #0c0b0a;
-  --sidebar: #0d0a08;
-  --sidebar-foreground: #fff3e0;
-  --sidebar-border: #3b322b;
-  --sidebar-accent: #5f564d;
-  --sidebar-accent-foreground: #fff3e0;
+  --sidebar: #0c0a09;
+  --sidebar-foreground: #fff6e8;
+  --sidebar-border: #3a332e;
+  --sidebar-accent: #3d3110;
+  --sidebar-accent-foreground: #fff6e8;
   /* §2.6 — the theme's control edge: boundary colour (3:1) and width. */
-  --edge: #a39886;
-  --edge-width: 3px;
+  --edge: #a99d8b;
+  --edge-width: 2px;
   --brand-tile: #ff5a47;
-  --brand-ink: #16110e;
-  --brand-paper: #fff3e0;
+  --brand-ink: #141110;
+  --brand-paper: #fff6e8;
   --scroll-fade-top-color: rgb(0 0 0 / 0.4);
   --scroll-fade-bottom-color: rgb(0 0 0 / 0.4);
 
-  --glass-thin: rgb(33 26 22 / 1);
-  --glass-regular: rgb(33 26 22 / 1);
-  --glass-thick: rgb(33 26 22 / 1);
+  --glass-thin: rgb(31 27 25 / 1);
+  --glass-regular: rgb(31 27 25 / 1);
+  --glass-thick: rgb(31 27 25 / 1);
   --glass-edge: rgb(255 255 255 / 0.08);
   --glass-specular: rgb(255 255 255 / 0.1);
   --glass-inner: inset 0 -1px 0 rgb(0 0 0 / 0.45);
@@ -1015,7 +1015,7 @@
   --glass-depth-caustic-thin: rgb(126 146 255 / 0.06);
   --glass-depth-caustic-regular: rgb(126 146 255 / 0.09);
   --glass-depth-caustic-thick: rgb(126 146 255 / 0.12);
-  --glass-muted-foreground: #c9bca8;
+  --glass-muted-foreground: #c6baa9;
   --wash-a: #5a2b3f;
   --wash-b: #2a2f7a;
   --wash-c: #1d4a52;
@@ -1045,6 +1045,31 @@
     -webkit-text-size-adjust: 100%;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     overscroll-behavior: none;
+    /* A view transition lifts one cover (motion/shell/cover-travel.ts), never the page. */
+    view-transition-name: none;
+  }
+
+  /* The page under a travelling cover answers presses from its first frame. */
+  ::view-transition {
+    pointer-events: none;
+  }
+
+  ::view-transition-group(cover-travel) {
+    overflow: clip;
+    background: var(--cover-travel-image, none) no-repeat;
+    background-size: var(--cover-travel-fit, cover);
+  }
+
+  [data-cover-landing] [data-detail-cover] {
+    opacity: 0;
+  }
+
+  ::view-transition-old(cover-travel) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    animation: none;
   }
 
   body {
@@ -1491,6 +1516,34 @@
   backdrop-filter: blur(24px);
 }
 
+/* The browser's own clear button on a search field, drawn in the theme's ink: Chrome's is a fixed
+   blue cross. */
+@layer base {
+  input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 1rem;
+    height: 1rem;
+    margin-inline-start: 0.5rem;
+    cursor: pointer;
+    background:
+      linear-gradient(
+          45deg,
+          transparent calc(50% - 1px),
+          currentColor calc(50% - 1px) calc(50% + 1px),
+          transparent calc(50% + 1px)
+        )
+        center / 0.75rem 0.75rem no-repeat,
+      linear-gradient(
+          -45deg,
+          transparent calc(50% - 1px),
+          currentColor calc(50% - 1px) calc(50% + 1px),
+          transparent calc(50% + 1px)
+        )
+        center / 0.75rem 0.75rem no-repeat;
+  }
+}
+
 @utility edge {
   border-style: solid;
   border-width: var(--edge-width);
@@ -1568,7 +1621,120 @@
 }
 
 @utility select-popup-max {
+  max-width: calc(100vw - 1rem);
   max-height: min(24rem, var(--available-height, 24rem));
+}
+
+/* DESIGN.md §7.4 — the same options on a small touch screen: a bottom sheet with 52px rows at the
+   thumb. The engine owns `translate` (the drag), so the popup's own entry keyframes come off. */
+@utility select-sheet {
+  &[data-presentation="sheet"] {
+    --sheet-backdrop: rgb(0 0 0 / 0.55);
+
+    width: 100%;
+    max-width: 100%;
+    max-height: min(86svh, var(--available-height, 86svh));
+    padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+    border-width: 0;
+    border-radius: 1.375rem 1.375rem 0 0;
+    animation: none;
+
+    /* The small handle every bottom sheet has. */
+    &:not([data-surface])::before {
+      content: "";
+      display: block;
+      flex: none;
+      width: 2.25rem;
+      height: 0.25rem;
+      margin: 0 auto 0.5rem;
+      border-radius: 9999px;
+      background-color: color-mix(in srgb, var(--edge) 60%, transparent);
+    }
+
+    /* The list owns the inset, so its scroll shadow runs from side to side of the sheet. */
+    &:has(> [role="listbox"]) {
+      padding-inline: 0;
+      padding-bottom: 0;
+    }
+
+    & > [role="listbox"] {
+      --scroll-fade-inset: 0.5rem;
+      --scroll-fade-inset-end: calc(0.5rem + env(safe-area-inset-bottom));
+
+      padding: 0.5rem 0.5rem var(--scroll-fade-inset-end);
+    }
+
+    & :is([role="option"], [role^="menuitem"]) {
+      min-height: 3.25rem;
+      font-size: 1rem;
+    }
+
+    /* The typing field a combobox brings along: a field here too, whatever it was on the page. */
+    & [data-slot="combobox-input"] {
+      display: block;
+      flex: none;
+      width: calc(100% - 2rem);
+      height: 2.75rem;
+      margin: 0.25rem 1rem;
+      padding-inline: 0.75rem;
+      border: var(--edge-width) solid var(--edge);
+      border-radius: var(--radius-control);
+      background-color: var(--surface);
+      font-size: 1rem;
+
+      &:focus {
+        box-shadow: 0 0 0 2px var(--ring);
+      }
+    }
+
+    /* Several choices: the way out stands beside the field, in view at every height of the sheet. */
+    &:has(> [data-slot="combobox-done"]) [data-slot="combobox-input"] {
+      width: calc(100% - 7rem);
+      margin-inline-end: 6rem;
+    }
+
+    /* A tall list opens half way up, with its own end under the screen: the shadow stands at the
+       screen's edge there and goes as the sheet rises. */
+    &::after {
+      --drawer-expand: inherit;
+
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      top: calc(50dvh - 1.5rem);
+      height: 1.5rem;
+      background: linear-gradient(to top, var(--scroll-fade-bottom-color), transparent);
+      opacity: calc(1 - var(--drawer-expand));
+      pointer-events: none;
+    }
+  }
+}
+
+/* The engine springs its touch sheet whatever the motion setting says. An important declaration
+   outranks a script's animation, so with reduced motion the sheet is just there, then gone. */
+[data-driver="scroll-snap"] {
+  @variant motion-reduce {
+    translate: none !important;
+
+    &[data-closed] {
+      visibility: hidden !important;
+    }
+  }
+}
+
+/* Only the sheet has it: a dropdown closes when the page is pressed. */
+@utility select-sheet-done {
+  display: none;
+
+  [data-presentation="sheet"] > & {
+    display: inline-flex;
+    position: absolute;
+    inset-inline-end: 0.75rem;
+    top: 1.5rem;
+    z-index: 1;
+    width: 5rem;
+    min-height: 2.75rem;
+  }
 }
 
 @utility popover-scroll-max {
@@ -1799,18 +1965,24 @@
   transition-timing-function: var(--ease-ink-out);
 }
 
-/* A shop, an arch, a lamp and the far roofs fit the height of the street (a size container), so on
+/* A shop, a lamp and the far roofs fit the height of the street (a size container), so on
    a short phone they get smaller at the same ratio and the dock under them always shows. */
 @utility street-shop-width {
-  width: min(16.875rem, (100cqh - 2.75rem) * 350 / 440);
+  width: var(--street-shop);
 
   @media (width >= 68.75rem) {
     width: 20rem;
   }
 }
 
-@utility street-arch-height {
-  height: min(13.125rem, 100cqh - 2.75rem);
+/* A sign starts at its first shop and ends at its last one. With either of them in the middle of a
+   phone, this is the widest that is not cut at the edge of the screen. */
+@utility street-place-sign {
+  max-width: min(17.5rem, 50cqw + var(--street-shop) / 2 - 0.5rem);
+
+  @media (width >= 37.5rem) {
+    max-width: 17.5rem;
+  }
 }
 
 @utility street-lamp-height {
@@ -2065,6 +2237,17 @@
     & > :nth-child(2):not(:last-child) {
       grid-row: auto;
     }
+  }
+}
+
+/* Two columns as soon as each holds a name and its answer (320px): rows need far less room than cards. */
+@utility page-columns-snug {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+
+  @container (width >= 42rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -3054,73 +3237,19 @@
   justify-content: safe center;
 }
 
-/* Scroll-edge fades (DESIGN.md "Scroll edges"). A scroller that has hidden content above or
-   below fades that edge out, and the fade is gone once the edge is reached, so the fade itself
-   says "there is more". It is driven by the scroll position with a scroll timeline, so there is
-   no script, no listener and nothing to keep in sync: the top fade grows over the first
-   `--scroll-fade-size` of scrolling and the bottom fade shrinks over the last one. A scroller
-   that does not overflow has an inactive timeline and shows no fade. The mask also fades the
-   element's own background and border, so use it on a scroller with no chrome of its own (a
-   page column, a list inside a surface), not on the surface itself. Engines without scroll
-   timelines (the `@supports` gate) simply show no fade. */
-@property --scroll-fade-top {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
+/* Scroll edges (DESIGN.md "Scroll fades"). A vertical scroller with hidden content above or below
+   shows a dark shadow on that edge, and the shadow is gone once the edge is reached. There is one
+   recipe, for the page column and for every list in a popup, a sheet or a dialog: two sticky
+   overlays above the content (z-index 1) and below sticky chrome (z-index 10 and up), whose
+   opacity follows the scroll position with a scroll timeline, so there is no script. A scroller
+   that does not overflow, and an engine without scroll timelines, shows nothing. Both edges are
+   neutral black in both modes (Option A): 24px with a four-stop eased falloff. The page column
+   already reserves the phone bottom bar with `data-app-nav-offset` padding-bottom, so the bottom
+   overlay clamps above the bar without reserving its height a second time.
 
-@property --scroll-fade-bottom {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes scroll-fade-top {
-  from {
-    --scroll-fade-top: 0px;
-  }
-  to {
-    --scroll-fade-top: var(--scroll-fade-size, 2rem);
-  }
-}
-
-@keyframes scroll-fade-bottom {
-  from {
-    --scroll-fade-bottom: var(--scroll-fade-size, 2rem);
-  }
-  to {
-    --scroll-fade-bottom: 0px;
-  }
-}
-
-@utility scroll-fade-y {
-  @supports (animation-timeline: scroll()) {
-    animation:
-      scroll-fade-top linear both,
-      scroll-fade-bottom linear both;
-    animation-timeline: scroll(self block), scroll(self block);
-    animation-range:
-      0 var(--scroll-fade-size, 2rem),
-      calc(100% - var(--scroll-fade-size, 2rem)) 100%;
-    mask-image: linear-gradient(
-      to bottom,
-      transparent 0,
-      #000 var(--scroll-fade-top),
-      #000 calc(100% - var(--scroll-fade-bottom)),
-      transparent 100%
-    );
-  }
-}
-
-/* The page-column form of the same fade. A mask fades everything under it, including sticky
-   chrome (the notices pinned to the top of the column, the onboarding footer), so the page
-   column draws the fade as two sticky overlays: they sit above the content (z-index 1) and
-   below any sticky chrome (z-index 10 and up), and their opacity follows the same scroll
-   position. The overlays are transparent when the column does not overflow. Both edges are
-   neutral black cast shadows in both modes (Option A): a 24px fade with a four-stop eased
-   falloff, symmetric top and bottom on every screen class. The page column already reserves
-   the phone bottom bar with `data-app-nav-offset` padding-bottom, so the sticky bottom
-   overlay clamps above the bar without reserving the bar height a second time. */
+   Never fade a scroller with a mask: its content dissolves into the surface behind it, which
+   reads as a white smear on a light popup. `lint/css-conventions.mjs` and
+   `ui-conventions/no-vertical-fade-mask` fail on it. */
 @keyframes scroll-fade-overlay-in {
   from {
     opacity: 0;
@@ -3155,8 +3284,9 @@
       animation-timeline: scroll(nearest block);
     }
     &::before {
-      top: 0;
+      top: calc(var(--scroll-fade-inset, 0px) * -1);
       height: var(--fade);
+      margin-inline: calc(var(--scroll-fade-inset, 0px) * -1);
       margin-bottom: calc(var(--fade) * -1);
       background: linear-gradient(
         to bottom,
@@ -3181,8 +3311,9 @@
       display: none;
     }
     &::after {
-      bottom: 0;
+      bottom: calc(var(--scroll-fade-inset-end, var(--scroll-fade-inset, 0px)) * -1);
       height: var(--fade);
+      margin-inline: calc(var(--scroll-fade-inset, 0px) * -1);
       margin-top: calc(var(--fade) * -1);
       background: linear-gradient(
         to top,
@@ -3195,6 +3326,12 @@
       animation-range: calc(100% - var(--fade)) 100%;
     }
   }
+}
+
+/* A list with its own padding names it here (`p-1` goes with `scroll-fade-inset-1`), so the shadow
+   reaches the list's edges on all four sides instead of stopping at the padding. */
+@utility scroll-fade-inset-* {
+  --scroll-fade-inset: calc(var(--spacing) * --value(integer));
 }
 
 /* The clamped text box (ExpandableText): its height and bottom fade come from custom
@@ -3316,6 +3453,11 @@
   /* The stagger law: 30ms a step, at most 8 items step (CSS twin of `STAGGER`). */
   --motion-stagger-step: 30ms;
   --motion-stagger-cap: 8;
+  /* The store's street: the room for the hanging signs over the roofs, and the width of a shop.
+     Both are read inside the scene, a size container. */
+  --street-sign-room: clamp(0rem, 100cqh - 11.5rem, 3.5rem);
+  --street-shop: min(16.875rem, (100cqh - 2.75rem - var(--street-sign-room)) * 350 / 440);
+
   /* The ink stamp (m1): a solid control travels 2px into its offset; a ghost control scales. */
   --press-depth: 2px;
   --press-scale: 0.96;
@@ -3990,7 +4132,7 @@
 }
 
 [data-theme-swatch="hanko-pop"] {
-  --swatch-bg: #fff6e5;
+  --swatch-bg: #f7f4ed;
   --swatch-primary: #c8261b;
   --swatch-fg: #121010;
   --swatch-edge: #121010;
@@ -4082,6 +4224,20 @@
 :root[data-returning] [data-launch-landing],
 :root:not([data-returning]) [data-launch-splash="returning"] {
   display: none;
+}
+
+/* A start that hangs offers a reload. Timed here, so it also works before any script runs. */
+[data-launch-slow] {
+  animation: launch-slow 1ms linear 8s both;
+}
+
+@keyframes launch-slow {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
 }
 
 /* The logo tile's corner, in the mark's 64-unit square, follows the theme. */

@@ -42,7 +42,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
     // The track's inside is drawn 40x20 (`box-content`), and the theme's edge (DESIGN.md §2.6,
     // `--edge` at `--edge-width`) sits outside it, so the thumb's travel never depends on the edge
     // weight. The outer track is therefore theme-dependent: 40 + 2 x edge wide and 20 + 2 x edge
-    // tall (Hanko Pop, 3px: 46x26; Sumi & Tone, 1.5px: 43x23; the soft themes, 1px: 42x22).
+    // tall (Hanko Pop, 2px: 44x24; Sumi & Tone, 1.5px: 43x23; the soft themes, 1px: 42x22).
     // A coarse pointer gets its target from an invisible `after` layer, the Checkbox/Radio
     // mechanism. The layer is positioned against the 40x20 padding box: 4px across (48 wide,
     // covering any edge up to 4px, so the drawn track has no dead rim and the target clears 44)

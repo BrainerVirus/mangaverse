@@ -5,8 +5,6 @@ import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Button,
   DividedList,
-  DividedRow,
-  Input,
   Label,
   LoadingState,
   PageColumn,
@@ -21,6 +19,7 @@ import {
   SettingsSection,
   Slider,
   Switch,
+  cn,
 } from '@app/design-system';
 import { Select } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
@@ -50,6 +49,8 @@ import {
   READER_SETTING_DESCRIPTION_DESCRIPTORS,
   READER_SETTING_LABEL_DESCRIPTORS,
 } from '../reader-vocabulary.js';
+import { ReaderBackgroundField } from './ReaderBackgroundField.js';
+import { ReaderPreview } from './ReaderPreview.js';
 import {
   READER_CONTROLS,
   choiceLabel,
@@ -80,58 +81,21 @@ export interface ReaderSettingsPageProps {
 }
 
 /** Section keys match `READER_SETTING_PRESENTATION[key].section`; titles are catalog messages. */
-const SECTIONS = [
+const NEEDS_A_COMPUTER: ReadonlySet<string> = new Set(['keyboardShortcuts', 'wheelBehavior']);
+
+/** The two columns of a wide page; a phone reads the first, then the second. */
+const COLUMNS = [
   [
-    'Reading',
-    msg({ id: 'readerSettings.section.reading', message: `Reading` }),
-    msg({
-      id: 'readerSettings.section.readingHelp',
-      message: `Direction, page layout, and spread alignment.`,
-    }),
+    ['Reading', msg({ id: 'readerSettings.section.reading', message: `Reading` })],
+    ['Display', msg({ id: 'readerSettings.section.display', message: `Display` })],
+    ['Performance', msg({ id: 'readerSettings.section.performance', message: `Performance` })],
   ],
   [
-    'Navigation',
-    msg({ id: 'readerSettings.section.navigation', message: `Navigation` }),
-    msg({
-      id: 'readerSettings.section.navigationHelp',
-      message: `Tap zones, scroll wheel, and keyboard shortcuts.`,
-    }),
-  ],
-  [
-    'Display',
-    msg({ id: 'readerSettings.section.display', message: `Display` }),
-    msg({
-      id: 'readerSettings.section.displayHelp',
-      message: `Page fit, background, strip width, and page numbers.`,
-    }),
-  ],
-  [
-    'Behavior',
-    msg({ id: 'readerSettings.section.behavior', message: `Behavior` }),
-    msg({
-      id: 'readerSettings.section.behaviorHelp',
-      message: `Reader controls, transitions, screen, and fullscreen.`,
-    }),
-  ],
-  [
-    'Performance',
-    msg({ id: 'readerSettings.section.performance', message: `Performance` }),
-    msg({
-      id: 'readerSettings.section.performanceHelp',
-      message: `Preloading, memory, and network use.`,
-    }),
-  ],
-  [
-    'Advanced',
-    msg({ id: 'readerSettings.section.advanced', message: `Advanced` }),
-    msg({
-      id: 'readerSettings.section.advancedHelp',
-      message: `Less common rendering, gesture, and diagnostic options.`,
-    }),
+    ['Navigation', msg({ id: 'readerSettings.section.navigation', message: `Navigation` })],
+    ['Behavior', msg({ id: 'readerSettings.section.behavior', message: `Behavior` })],
+    ['Advanced', msg({ id: 'readerSettings.section.advanced', message: `Advanced` })],
   ],
 ] as const;
-/** What each column holds on a wide page: the short sections together, in reading order. */
-const SECTION_COLUMNS = [SECTIONS.slice(0, 2), SECTIONS.slice(2, 3), SECTIONS.slice(3)];
 
 type SettingKey = Extract<keyof ReaderSettings, string>;
 const SETTING_KEYS = Object.keys(READER_SETTING_PRESENTATION).filter((key): key is SettingKey =>
@@ -192,10 +156,11 @@ function ShortcutRow({
   const isCapturing = recorder.isRecording;
 
   return (
-    <div className="flex items-center justify-between gap-4">
+    // The button's own padding hangs outside, so the keys end where the other answers do.
+    <div className="-me-3 flex items-center justify-between gap-4">
       <span className="text-sm">{actionLabel}</span>
       <Button
-        variant={isCapturing ? 'default' : 'outline'}
+        variant={isCapturing ? 'default' : 'ghost'}
         size="sm"
         aria-label={t({
           id: 'readerSettings.shortcuts.change',
@@ -321,17 +286,14 @@ function ReaderSettingsHeader({
   return (
     <PageHeader
       title={t({ id: 'readerSettings.title', message: `Reader settings` })}
-      description={
-        titleScoped
-          ? t({
-              id: 'readerSettings.titleHelp',
-              message: `Reading mode, layout, gestures, and display preferences for this title.`,
-            })
-          : t({
-              id: 'readerSettings.globalHelp',
-              message: `Default reading mode, layout, gestures, and display preferences.`,
-            })
-      }
+      {...(titleScoped
+        ? {
+            description: t({
+              id: 'readerSettings.noteTitle',
+              message: `Changes here apply only to this title.`,
+            }),
+          }
+        : {})}
       actions={
         <>
           {returnLink}
@@ -353,35 +315,6 @@ function ReaderSettingsHeader({
         </>
       }
     />
-  );
-}
-
-function ReaderSettingsNote({
-  titleScoped,
-  chapterContext,
-}: {
-  readonly titleScoped: boolean;
-  readonly chapterContext: ReaderSettingsPageProps['chapterContext'];
-}) {
-  const { t } = useLingui();
-  return (
-    <p className="text-sm text-muted-foreground">
-      {titleScoped
-        ? t({ id: 'readerSettings.noteTitle', message: `Changes here apply only to this title.` })
-        : t({
-            id: 'readerSettings.noteGlobal',
-            message: `Changes here update defaults without editing title overrides.`,
-          })}{' '}
-      {chapterContext === undefined
-        ? t({
-            id: 'readerSettings.noteNoChapter',
-            message: `Open More settings from a chapter to see how its pages affect Auto.`,
-          })
-        : t({
-            id: 'readerSettings.noteChapter',
-            message: `Effective values are for the chapter you opened.`,
-          })}
-    </p>
   );
 }
 
@@ -417,6 +350,8 @@ function effectiveDisplay(
     case 'readingMode': {
       if (!presentation) return perChapter();
       const mode = formatReaderSetting(key, presentation.readingMode);
+      // The row already says it; only a choice made elsewhere needs its reason.
+      if (presentation.readingMode === settings.readingMode) return mode;
       const source = i18n._(MODE_SOURCE_LABELS[presentation.readingModeSource]);
       return i18n._(
         msg({
@@ -476,7 +411,7 @@ function SettingControl({
   if (setting === 'keyboardShortcuts') {
     return (
       <>
-        <h3 className="type-label">{label}</h3>
+        <h3 className="pt-4 type-label">{label}</h3>
         <KeyboardShortcutsEditor
           settings={
             presentation ? { ...settings, readingMode: presentation.readingMode } : settings
@@ -491,7 +426,7 @@ function SettingControl({
   switch (control.kind) {
     case 'toggle':
       return (
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex min-h-11 items-center justify-between gap-4">
           <Label htmlFor={id}>{label}</Label>
           <Switch
             id={id}
@@ -504,17 +439,14 @@ function SettingControl({
       );
     case 'color':
       return (
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor={id}>{label}</Label>
-          <Input
-            id={id}
-            aria-describedby={descriptionId}
-            type="color"
-            value={String(value)}
-            onBlur={onCommit}
-            onChange={(event) => update(event.target.value, false)}
-          />
-        </div>
+        <ReaderBackgroundField
+          label={label}
+          value={String(value)}
+          aria-describedby={descriptionId}
+          onPick={(next) => update(next, true)}
+          onMix={(next) => update(next, false)}
+          onCommit={onCommit}
+        />
       );
     case 'slider': {
       const { min, max, step, format } = control;
@@ -537,7 +469,7 @@ function SettingControl({
       const choices = control.options;
       const hasChoice = choices.some(([choice]) => choice === value);
       return (
-        <div className="grid gap-2">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4">
           <Label htmlFor={id}>{label}</Label>
           <Select
             value={String(value)}
@@ -546,10 +478,15 @@ function SettingControl({
               if (choice) update(choice[0], true);
             }}
           >
-            <SelectTrigger id={id} aria-label={label} aria-describedby={descriptionId}>
+            <SelectTrigger
+              id={id}
+              variant="quiet"
+              aria-label={label}
+              aria-describedby={descriptionId}
+            >
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent align="end">
               <SelectGroup>
                 {choices.map(([choice, text]) => (
                   <SelectItem key={choice} value={String(choice)}>
@@ -572,49 +509,98 @@ function SettingControl({
   }
 }
 
-function SettingValues({
+/**
+ * What one title changes, and only that: the answer every other title keeps, and what the pages get
+ * where that is not what the row says ("Auto" that reads as a strip here).
+ */
+function TitleDifference({
   setting,
+  value,
   global,
-  override,
+  overridden,
   effective,
 }: {
   readonly setting: SettingKey;
+  readonly value: ReaderSettings[SettingKey];
   readonly global: ReaderSettings[SettingKey];
-  readonly override: ReaderSettings[SettingKey] | undefined;
+  readonly overridden: boolean;
   readonly effective: string;
 }) {
-  const { t, i18n } = useLingui();
-  const label = i18n._(READER_SETTING_LABEL_DESCRIPTORS[setting]);
+  const { t } = useLingui();
+  const elsewhere = formatReaderSetting(setting, global);
+  const lines = [
+    effective === formatReaderSetting(setting, value) ? null : effective,
+    overridden
+      ? t({
+          id: 'readerSettings.elsewhere',
+          comment: 'Under a setting changed for one title: the value all other titles use.',
+          message: `Other titles: ${elsewhere}`,
+        })
+      : null,
+  ].filter((line) => line !== null);
+  if (lines.length === 0) return null;
+  return <p className="type-meta pb-2 text-muted-foreground">{lines.join(' · ')}</p>;
+}
+
+const STACKED: ReadonlySet<string> = new Set(
+  Object.entries(READER_CONTROLS)
+    .filter(([, control]) => control.kind === 'slider' || control.kind === 'color')
+    .map(([key]) => key),
+);
+
+function ReaderSettingRow({
+  setting,
+  settings,
+  presentation,
+  explained,
+  difference,
+  onChange,
+  onCommit,
+}: {
+  readonly setting: SettingKey;
+  readonly settings: ReaderSettings;
+  readonly presentation: ReaderPresentation | undefined;
+  /** Shows the description; elsewhere only a screen reader gets it. */
+  readonly explained: boolean;
+  readonly difference: ReactNode;
+  readonly onChange: (patch: Partial<ReaderSettings>) => void;
+  readonly onCommit: (() => void) | undefined;
+}) {
+  const { t, i18n: active } = useLingui();
   return (
-    <fieldset>
-      <legend className="sr-only">
-        {t({ id: 'readerSettings.values', message: `${label} values` })}
-      </legend>
-      <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        <div>
-          <dt className="inline">
-            {t({ id: 'readerSettings.storedGlobal', message: `Stored global:` })}{' '}
-          </dt>
-          <dd className="inline">{formatReaderSetting(setting, global)}</dd>
-        </div>
-        <div>
-          <dt className="inline">
-            {t({ id: 'readerSettings.override', message: `Title override:` })}{' '}
-          </dt>
-          <dd className="inline">
-            {override === undefined
-              ? t({ id: 'readerSettings.inherits', message: `Inherits global` })
-              : formatReaderSetting(setting, override)}
-          </dd>
-        </div>
-        <div>
-          <dt className="inline">
-            {t({ id: 'readerSettings.effective', message: `Effective:` })}{' '}
-          </dt>
-          <dd className="inline">{effective}</dd>
-        </div>
-      </dl>
-    </fieldset>
+    <li
+      data-reader-setting={setting}
+      className={cn(
+        'flex min-h-13 flex-col justify-center text-sm',
+        // A name over its control needs more room than a name beside its answer.
+        STACKED.has(setting) ? 'py-3' : 'py-1',
+        // A phone has no keys to bind and no wheel to turn.
+        NEEDS_A_COMPUTER.has(setting) && 'max-tablet:pointer-coarse:hidden',
+      )}
+    >
+      <SettingControl
+        setting={setting}
+        settings={settings}
+        presentation={presentation}
+        onChange={onChange}
+        onCommit={onCommit}
+      />
+      {difference}
+      {setting === 'dataSaver' && settings.dataSaver ? (
+        <p className="type-meta pb-2 text-muted-foreground">
+          {t({
+            id: 'readerSettings.dataSaverNote',
+            message: `Nothing loads ahead, so each page can take a moment.`,
+          })}
+        </p>
+      ) : null}
+      <p
+        id={`reader-setting-${setting}-description`}
+        className={explained ? 'type-meta pb-2 text-muted-foreground' : 'sr-only'}
+      >
+        {active._(READER_SETTING_DESCRIPTION_DESCRIPTORS[setting])}
+      </p>
+    </li>
   );
 }
 
@@ -654,18 +640,17 @@ function LocalizedReaderSettingsPage({
   );
   if (isLoading) {
     return (
-      <PageContainer variant="read" columns={3}>
-        <section aria-label={pageLabel} className="flex flex-col gap-4">
+      <PageContainer variant="read" columns={2}>
+        <section aria-label={pageLabel} className="flex flex-col gap-8">
           {header}
-          <ReaderSettingsNote titleScoped={titleScoped} chapterContext={chapterContext} />
-          <LoadingState type="sections" count={4} />
+          <LoadingState type="sections" count={4} paired />
         </section>
       </PageContainer>
     );
   }
   if (isError || settings === undefined) {
     return (
-      <PageContainer variant="read">
+      <PageContainer variant="read" columns={2}>
         <section aria-label={pageLabel}>
           <ErrorState
             title={t({ id: 'readerSettings.loadError', message: `Could not load reader settings` })}
@@ -695,48 +680,49 @@ function LocalizedReaderSettingsPage({
         })
       : undefined;
   return (
-    <PageContainer variant="read" columns={3}>
-      <section aria-label={pageLabel} className="flex flex-col gap-4">
+    <PageContainer variant="read" columns={2}>
+      <section aria-label={pageLabel} className="flex flex-col gap-8">
         {header}
-        <ReaderSettingsNote titleScoped={titleScoped} chapterContext={chapterContext} />
-        <PageColumns>
-          {SECTION_COLUMNS.map((sections) => (
-            <PageColumn key={sections[0]?.[0]}>
-              {sections.map(([section, title, description]) => (
+        <PageColumns snug>
+          {COLUMNS.map((sections) => (
+            <PageColumn key={sections[0][0]}>
+              {sections.map(([section, title]) => (
                 <SettingsSection
                   key={section}
                   title={active._(title)}
-                  description={active._(description)}
                   collapsed={section === 'Advanced'}
                 >
-                  <DividedList>
+                  {section === 'Reading' ? <ReaderPreview settings={settings} /> : null}
+                  <DividedList rules="wide">
                     {SETTING_KEYS.filter((key) => {
                       const meta = READER_SETTING_PRESENTATION[key];
                       return meta.section === section && (meta.scope === 'both' || titleScoped);
                     }).map((key) => (
-                      <DividedRow key={key} layout="form">
-                        <SettingControl
-                          setting={key}
-                          settings={settings}
-                          presentation={presentation}
-                          onChange={onChange}
-                          onCommit={onInteractionEnd}
-                        />
-                        {titleScoped ? (
-                          <SettingValues
-                            setting={key}
-                            global={global[key]}
-                            override={overrides?.[key]}
-                            effective={effectiveDisplay(key, settings, presentation, reducedMotion)}
-                          />
-                        ) : null}
-                        <p
-                          id={`reader-setting-${key}-description`}
-                          className="text-sm text-muted-foreground"
-                        >
-                          {active._(READER_SETTING_DESCRIPTION_DESCRIPTORS[key])}
-                        </p>
-                      </DividedRow>
+                      <ReaderSettingRow
+                        key={key}
+                        setting={key}
+                        settings={settings}
+                        presentation={presentation}
+                        explained={section === 'Advanced'}
+                        difference={
+                          titleScoped ? (
+                            <TitleDifference
+                              setting={key}
+                              value={settings[key]}
+                              global={global[key]}
+                              overridden={overrides?.[key] !== undefined}
+                              effective={effectiveDisplay(
+                                key,
+                                settings,
+                                presentation,
+                                reducedMotion,
+                              )}
+                            />
+                          ) : null
+                        }
+                        onChange={onChange}
+                        onCommit={onInteractionEnd}
+                      />
                     ))}
                   </DividedList>
                 </SettingsSection>

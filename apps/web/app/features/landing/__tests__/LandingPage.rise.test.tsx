@@ -16,13 +16,11 @@ const motionState = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => ({
-    useSearch: ({
-      select,
-    }: {
-      select: (search: { signIn?: boolean; redirect?: string }) => unknown;
-    }) => select({}),
-  }),
+  useSearch: ({
+    select,
+  }: {
+    select: (search: { signIn?: boolean; redirect?: string }) => unknown;
+  }) => select({}),
   Link: ({
     children,
     to,

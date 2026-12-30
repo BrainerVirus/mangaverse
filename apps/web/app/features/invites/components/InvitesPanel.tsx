@@ -380,7 +380,7 @@ function LocalizedInvitesPanel({ transport }: InvitesPanelProps) {
   return (
     <section aria-label={title} className="flex flex-col gap-6">
       {header}
-      <PageColumns gap="loose">
+      <PageColumns>
         <PageColumn>
           <InviteCreateCard
             busy={busy}

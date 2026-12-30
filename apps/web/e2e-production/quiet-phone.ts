@@ -18,6 +18,8 @@ const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': 'authorization, apikey, content-type',
 };
+/** What the real gateway allows at once per host (`HOST_CONCURRENCY` in gateway/wrangler.jsonc). */
+const HOST_CONCURRENCY = 8;
 export const NOTE_ES = 'Los títulos están tardando más de lo habitual en cargar.';
 const SHOTS = process.env.SILENT_RECOVERY_SHOTS;
 
@@ -46,6 +48,8 @@ export interface FakeGateway {
   image: () => Reply;
   readonly apiTimes: number[];
   readonly imageTimes: number[];
+  /** The picture each entry of `imageTimes` asked for. */
+  readonly imageUrls: string[];
   readonly directImages: string[];
   refused: number;
 }
@@ -77,6 +81,7 @@ async function fakeGateway(context: BrowserContext): Promise<FakeGateway> {
     image: () => 'ok',
     apiTimes: [],
     imageTimes: [],
+    imageUrls: [],
     directImages: [],
     refused: 0,
   };
@@ -94,11 +99,13 @@ async function fakeGateway(context: BrowserContext): Promise<FakeGateway> {
       if (route.request().method() === 'OPTIONS') {
         return route.fulfill({ status: 204, headers: CORS });
       }
-      const host = new URL(gatewayTarget(route.request()) || 'http://none.test').host;
+      const target = gatewayTarget(route.request()) || 'http://none.test';
+      const { host } = new URL(target);
       const image = isMangaDexImage(route.request());
       (image ? gateway.imageTimes : gateway.apiTimes).push(Date.now());
+      if (image) gateway.imageUrls.push(target);
       const active = inFlight.get(host) ?? 0;
-      if (active >= 4) {
+      if (active >= HOST_CONCURRENCY) {
         gateway.refused += 1;
         return answer(route, { retryAfterMs: 1_000 }, '', '');
       }

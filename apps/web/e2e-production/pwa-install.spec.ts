@@ -92,7 +92,7 @@ test('Given an installed app, When the reader moves between routes and goes offl
   const canvas = () =>
     page.evaluate(() => document.documentElement.style.getPropertyValue('--background').trim());
   await expect.poll(() => themeColor(page)).toBe(await canvas());
-  expect(await themeColor(page)).not.toBe('#fff6e5');
+  expect(await themeColor(page)).not.toBe('#f7f4ed');
 
   // The tab bar's row stays above the home indicator.
   const nav = page.getByRole('navigation', { name: 'Primary' });
@@ -196,6 +196,8 @@ async function recordLaunch(page: Page) {
         visible('h1, input[type="email"]') && !visible('[data-app-shell]') ? 'landing' : '',
         visible('[data-launch-splash]') ? 'splash' : '',
         visible('[data-app-shell]') ? `app:${location.pathname}` : '',
+        // The shell with nothing in it while the page's code is still on its way.
+        visible('[data-app-shell] output[aria-label="Loading page"]') ? 'empty' : '',
       ]
         .filter(Boolean)
         .join('+');
@@ -211,7 +213,7 @@ async function recordLaunch(page: Page) {
 test('Given a signed-in reader, When the installed app starts, Then only the splash shows before Discover', async ({
   page,
   mockMangaDex: _mockMangaDex,
-}, testInfo) => {
+}) => {
   await signInOnLanding(page);
   await finishOnboarding(page);
   await expect(page).toHaveURL(/\/library/);
@@ -221,13 +223,49 @@ test('Given a signed-in reader, When the installed app starts, Then only the spl
   await expect(page).toHaveURL(/\/discover$/, { timeout: 30_000 });
   await expect(page.locator('[data-app-shell]')).toBeVisible({ timeout: 30_000 });
   expect(await screens()).toEqual(['splash', 'app:/discover']);
+});
 
-  // The splash itself: hold the app's scripts back so the prerendered frame stays up.
-  await page.route('**/assets/*.js', () => undefined);
-  await page.goto('/', { waitUntil: 'commit' });
-  await expect(page.locator('[data-launch-splash] [data-slot="brand-mark"]')).toBeVisible();
-  await expect(page.getByRole('heading')).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath('launch-splash.png') });
+test.describe('a start that hangs', () => {
+  // The worker could answer with saved scripts, and nothing would hang.
+  test.use({ serviceWorkers: 'block' });
+
+  test('Given scripts that never arrive, When 8 seconds pass, Then Reload is offered and keeps the address', async ({
+    page,
+    mockMangaDex: _mockMangaDex,
+  }, testInfo) => {
+    await signInOnLanding(page);
+    await finishOnboarding(page);
+    await expect(page).toHaveURL(/\/library/);
+
+    // Without scripts the prerendered frame stays up, on the entry and on a deep link.
+    const mark = page.locator('[data-launch-splash] [data-slot="brand-mark"]');
+    await page.route('**/assets/*.js', () => undefined);
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect(mark).toBeVisible();
+    await expect(page.getByRole('heading')).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('launch-splash.png') });
+    await page.goto('/search?q=frieren', { waitUntil: 'commit' });
+    await expect(mark).toBeVisible();
+    const reload = page.getByRole('link', { name: 'Reload' });
+    await expect(reload).toHaveCount(0);
+    // The stylesheet's own clock, moved to its end instead of waited for.
+    const delay = await page.evaluate(() => {
+      const clock = document
+        .getAnimations()
+        .find((animation) => (animation as CSSAnimation).animationName === 'launch-slow');
+      const wait = clock?.effect?.getTiming().delay;
+      clock?.finish();
+      return wait;
+    });
+    expect(delay).toBe(8000);
+    await expect(reload).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('launch-slow.png') });
+
+    await page.unroute('**/assets/*.js');
+    await reload.click();
+    await expect(page.locator('[data-app-shell]')).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/search\?q=frieren$/);
+  });
 });
 
 test('Given a first visit, When the site opens, Then the landing shows and never the splash', async ({

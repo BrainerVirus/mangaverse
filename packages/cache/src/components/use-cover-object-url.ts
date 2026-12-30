@@ -34,6 +34,8 @@ interface CoverObjectUrlInput {
    * covers) set `false` so they never starve small covers on the same host.
    */
   readonly retryOnRateLimit?: boolean;
+  /** Whether the card is on screen now, not only near it. Keep it the same function every render. */
+  readonly onScreen?: () => boolean;
 }
 
 interface CoverState {
@@ -65,9 +67,14 @@ function isRateLimitedFailure(failure: CoverCacheFailure): boolean {
   return failure.rateLimited === true || failure.retryAfterMs !== undefined;
 }
 
-/** Trying again cannot help an image this device cannot show, full storage, or an opt-out 429. */
+/** The site answered for good: this device cannot show the image, or the site has none. */
+function isFinalAnswer(failure: CoverCacheFailure): boolean {
+  return isImageFormatFailureCode(failure.code) || failure.gone === true;
+}
+
+/** Trying again cannot help after a final answer, with full storage, or on an opt-out 429. */
 function mayRecover(failure: CoverCacheFailure, retryOnRateLimit: boolean): boolean {
-  if (isImageFormatFailureCode(failure.code) || failure.code === 'storage-full') return false;
+  if (isFinalAnswer(failure) || failure.code === 'storage-full') return false;
   if (!retryOnRateLimit && isRateLimitedFailure(failure)) return false;
   return true;
 }
@@ -110,6 +117,7 @@ export function useCoverObjectUrl({
   enabled = true,
   priority = 'foreground',
   retryOnRateLimit = true,
+  onScreen,
 }: CoverObjectUrlInput): {
   readonly src: string | undefined;
   /** The image replaced a visible placeholder, so it may fade in; a memory hit never does. */
@@ -169,6 +177,7 @@ export function useCoverObjectUrl({
     }
 
     let cancelled = false;
+    const leaving = new AbortController();
     let stopWaiting: (() => void) | undefined;
 
     const load = async (): Promise<CoverRetryResult> => {
@@ -181,6 +190,8 @@ export function useCoverObjectUrl({
         ...(userProvided ? { userProvided: true } : {}),
         ...(priority !== 'foreground' ? { priority } : {}),
         ...(!retryOnRateLimit ? { retryOnRateLimit: false } : {}),
+        ...(onScreen !== undefined ? { onScreen } : {}),
+        signal: leaving.signal,
       }).catch(() => ({ kind: 'failed' as const, failure: GENERIC_COVER_FAILURE }));
 
       let src = outcome.kind === 'resolved' ? outcome.result.objectUrl : undefined;
@@ -208,7 +219,7 @@ export function useCoverObjectUrl({
           stopWaiting = undefined;
         }
         return {
-          answered: isImageFormatFailureCode(failure.code),
+          answered: isFinalAnswer(failure),
           ...(giveUp ? { giveUp: true } : {}),
           retryAfterMs,
         };
@@ -229,6 +240,8 @@ export function useCoverObjectUrl({
 
     return () => {
       cancelled = true;
+      // A card that scrolled away gives up its place in line to the ones on screen.
+      leaving.abort();
       stopWaiting?.();
       if (held !== undefined) releaseCoverMemoryEntry(adapter, memoryKey, held);
     };
@@ -237,6 +250,7 @@ export function useCoverObjectUrl({
     enabled,
     mangaId,
     memoryKey,
+    onScreen,
     priority,
     providerId,
     remoteUrl,

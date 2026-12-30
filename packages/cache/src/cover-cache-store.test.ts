@@ -704,30 +704,25 @@ describe('cover cache store failure paths and concurrency', () => {
   it('Given object URL creation fails while reading or storing, When resolving, Then it reports no cover', async () => {
     const { db } = await createSqlJsHarness();
     const adapter = createMockAdapter();
-    adapter.blobStorage.createObjectUrl = async () =>
-      err({ code: 'blob.create_failed', message: 'no URL' });
-
-    const stored = await storeCoverInCache({
+    const cover = {
       db,
       adapter,
       providerId: 'mangadex',
       mangaId: 'no-url',
       remoteUrl: 'https://example.com/cover.jpg',
-      data: jpegBytes(),
-      mimeType: 'image/jpeg',
-    });
-    expect(stored).toBeUndefined();
-    expect((await getCoverCacheUsage(db)).totalCount).toBe(1);
+    };
+    const working = adapter.blobStorage.createObjectUrl.bind(adapter.blobStorage);
+    const broken: typeof working = async () =>
+      err({ code: 'blob.create_failed', message: 'no URL' });
 
-    expect(
-      await getCachedCoverObjectUrl({
-        db,
-        adapter,
-        providerId: 'mangadex',
-        mangaId: 'no-url',
-        remoteUrl: 'https://example.com/cover.jpg',
-      }),
-    ).toBeUndefined();
+    adapter.blobStorage.createObjectUrl = broken;
+    const bytes = { data: jpegBytes(), mimeType: 'image/jpeg' };
+    expect(await storeCoverInCache({ ...cover, ...bytes })).toBeUndefined();
+
+    adapter.blobStorage.createObjectUrl = working;
+    expect(await storeCoverInCache({ ...cover, ...bytes })).toBeDefined();
+    adapter.blobStorage.createObjectUrl = broken;
+    expect(await getCachedCoverObjectUrl(cover)).toBeUndefined();
   });
 
   it('Given the blob write fails, When storing a cover, Then no row is written and nothing is returned', async () => {
@@ -749,12 +744,16 @@ describe('cover cache store failure paths and concurrency', () => {
     expect((await getCoverCacheUsage(db)).totalCount).toBe(0);
   });
 
-  it('Given web blob storage reports storage-full, When resolving a cover, Then the storage-full failure code is preserved', async () => {
+  it('Given a web device that is slow to save or full, When resolving a cover, Then it shows without waiting for the save', async () => {
     const { db } = await createSqlJsHarness();
     const adapter = createMockAdapter();
     adapter.network.fetchBytes = async () => ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
-    adapter.blobStorage.put = async () =>
-      err({ code: 'platform.storage-full', message: 'This device is out of storage.' });
+    const full = err({ code: 'platform.storage-full', message: 'This device is out of storage.' });
+    let finishSave!: (result: typeof full) => void;
+    adapter.blobStorage.put = () =>
+      new Promise((resolve) => {
+        finishSave = resolve;
+      });
 
     const outcome = await resolveCoverObjectUrlOutcome({
       db,
@@ -763,11 +762,11 @@ describe('cover cache store failure paths and concurrency', () => {
       mangaId: 'quota-exceeded',
       remoteUrl: 'https://uploads.mangadex.org/cover.jpg',
     });
+    expect(outcome.kind).toBe('resolved');
 
-    expect(outcome).toEqual({
-      kind: 'failed',
-      failure: { code: 'storage-full', message: 'This device is out of storage.' },
-    });
+    finishSave(full);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect((await getCoverCacheUsage(db)).totalCount).toBe(0);
   });
 
   it('Given web cover bytes cannot be fetched, When resolving, Then nothing is stored', async () => {
@@ -833,6 +832,145 @@ describe('cover cache store failure paths and concurrency', () => {
     const cached = await resolveCoverObjectUrl(input);
     expect(cached).toMatchObject({ fromCache: true });
     expect(cached?.objectUrl).toMatch(/^blob:mock-/);
+  });
+
+  it('Given covers still in line, When every card that wanted one has left, Then only the wanted ones are downloaded', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    const asked: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    configureByteFetchScheduler({ maxConcurrentPerHost: 1, minSpacingMs: 0 });
+    adapter.network.fetchBytes = async (url) => {
+      asked.push(new URL(url).pathname);
+      await gate;
+      return ok({ data: pngBytes(), mimeType: 'image/png' });
+    };
+    const ask = (name: string, signal?: AbortSignal) =>
+      resolveCoverObjectUrl({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: name,
+        remoteUrl: `https://uploads.mangadex.org/${name}.png`,
+        ...(signal === undefined ? {} : { signal }),
+      });
+    const busy = ask('busy');
+    await vi.waitFor(() => expect(asked).toEqual(['/busy.png']));
+    const passed = new AbortController();
+    const calls = [
+      ask('gone', passed.signal),
+      ask('shared', passed.signal),
+      ask('shared', new AbortController().signal),
+      ask('seen'),
+    ];
+    // Until each of them is in line behind the busy one.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    passed.abort();
+    release();
+    await busy;
+    const [gone, leftShared, shared, seen] = await Promise.all(calls);
+    resetByteFetchScheduler();
+    expect([...asked].sort()).toEqual(['/busy.png', '/seen.png', '/shared.png']);
+    expect(gone).toBeUndefined();
+    expect(leftShared?.objectUrl).toBe(shared?.objectUrl);
+    expect(seen?.objectUrl).toMatch(/^blob:/);
+  });
+
+  it('Given a cover on screen that was in the cache, When one off screen asks, Then it does not wait for the first', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    configureByteFetchScheduler({ minSpacingMs: 0 });
+    adapter.network.fetchBytes = async () => ok({ data: pngBytes(), mimeType: 'image/png' });
+    const ask = (name: string, onScreen: boolean) =>
+      resolveCoverObjectUrl({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: name,
+        remoteUrl: `https://uploads.mangadex.org/${name}.png`,
+        onScreen: () => onScreen,
+      });
+    await ask('seen', true);
+    await vi.waitFor(async () =>
+      expect(await ask('seen', true)).toMatchObject({ fromCache: true }),
+    );
+    const below = await ask('below', false);
+    resetByteFetchScheduler();
+    expect(below?.objectUrl).toMatch(/^blob:/);
+  });
+
+  it('Given a cover that was just dropped from the line, When another card asks for it, Then it is asked for again', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    const asked: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    configureByteFetchScheduler({ maxConcurrentPerHost: 1, minSpacingMs: 0 });
+    adapter.network.fetchBytes = async (url) => {
+      asked.push(new URL(url).pathname);
+      await gate;
+      return ok({ data: pngBytes(), mimeType: 'image/png' });
+    };
+    const ask = (name: string, signal?: AbortSignal) =>
+      resolveCoverObjectUrl({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: name,
+        remoteUrl: `https://uploads.mangadex.org/${name}.png`,
+        ...(signal === undefined ? {} : { signal }),
+      });
+    const busy = ask('busy');
+    await vi.waitFor(() => expect(asked).toEqual(['/busy.png']));
+    const passed = new AbortController();
+    const left = ask('back', passed.signal);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The card leaves and another one takes its place before the drop has settled.
+    passed.abort();
+    const back = ask('back');
+    release();
+    await busy;
+    expect(await left).toBeUndefined();
+    expect((await back)?.objectUrl).toMatch(/^blob:/);
+    resetByteFetchScheduler();
+    expect(asked).toEqual(['/busy.png', '/back.png']);
+  });
+
+  it('Given a cover on screen that is still being saved, When it is asked for again, Then it is not downloaded twice', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    let downloads = 0;
+    adapter.network.fetchBytes = async () => {
+      downloads += 1;
+      return ok({ data: pngBytes(), mimeType: 'image/png' });
+    };
+    let finishSave!: () => void;
+    const saving = new Promise<void>((resolve) => {
+      finishSave = resolve;
+    });
+    const put = adapter.blobStorage.put.bind(adapter.blobStorage);
+    adapter.blobStorage.put = async (...args) => {
+      await saving;
+      return put(...args);
+    };
+    const input = {
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'saving',
+      remoteUrl: 'https://uploads.mangadex.org/saving.png',
+    };
+    expect((await resolveCoverObjectUrl(input))?.fromCache).toBe(false);
+    const again = resolveCoverObjectUrl(input);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    finishSave();
+    expect((await again)?.fromCache).toBe(true);
+    expect(downloads).toBe(1);
   });
 
   it('Given two concurrent resolutions of a disk-cached cover, Then they coalesce into one blob read and one object URL', async () => {

@@ -274,8 +274,11 @@ function dismissals(
   ];
 }
 
-/** The page-level dropdowns (the onboarding steps). */
-const DISMISSALS = dismissals(tapOutside);
+/**
+ * The onboarding steps' selects. On a phone the list is a sheet that can cover its own trigger, so
+ * a tap where the trigger was would choose an option: the dimmed page above it is the way out.
+ */
+const DISMISSALS = dismissals(tapOutside).filter(([how]) => how !== 'a trigger tap');
 /** The Search filters are a modal sheet on a phone, so "outside" is the sheet's own surface. */
 const SHEET_DISMISSALS = dismissals(tapInsideSheetOutsideSelect);
 

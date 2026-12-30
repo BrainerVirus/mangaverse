@@ -226,7 +226,7 @@ test('Given a fresh production app, when the hosted landing opens, then sign-in 
   await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible();
   const frames = await startupFrames(page, testInfo, 'landing-to-onboarding');
   expect(surfaceChanges(frames)).toEqual(['landing', 'onboarding']);
-  expectTheme(frames, false, 'rgb(255, 246, 229)');
+  expectTheme(frames, false, 'rgb(247, 244, 237)');
   await page.getByRole('button', { name: 'Get started', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Make it yours' })).toBeVisible();
   expect(errors).toEqual([]);
@@ -241,11 +241,11 @@ test('Given completed setup with a saved dark theme, when the root opens, then t
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Get started', exact: true }).click();
   await page.getByRole('radio', { name: 'Dark' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(22, 17, 14)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 17, 16)');
   await finishOnboarding(page);
   await expect(page).toHaveURL(/\/library$/);
   await sampleStartup(page);
-  await expectReturningStartup(page, testInfo, true, 'rgb(22, 17, 14)');
+  await expectReturningStartup(page, testInfo, true, 'rgb(20, 17, 16)');
 });
 
 test('Given an invited reader on a fresh phone, when the emailed code is verified, then they enter the app with their session', async ({
@@ -296,14 +296,14 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
   await finishOnboarding(page);
   await expect(page).toHaveURL(/\/library$/);
   await goToSettings(page);
-  await page.getByRole('button', { name: /^App, Locale/ }).click();
+  await page.getByRole('button', { name: /^App, / }).click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   expect(paths).toContain('/auth/v1/otp');
   expect(paths).toContain('/api/auth/verify');
   expect(paths).not.toContain('/auth/v1/verify');
   expect(paths).not.toContain('/auth/v1/signup');
   await sampleStartup(page);
-  await expectReturningStartup(page, testInfo, false, 'rgb(255, 246, 229)');
+  await expectReturningStartup(page, testInfo, false, 'rgb(247, 244, 237)');
 });
 
 function surfaceChanges(frames: StartupFrame[]) {
@@ -390,3 +390,19 @@ for (const [path, title] of [
     }
   });
 }
+
+test('Given a background part whose file never arrives, Then the page stays and the file is asked for again', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  let asked = 0;
+  await page.route(/\/assets\/DefaultCatalogShopsHost-[^/]+\.js$/, (route) => {
+    asked += 1;
+    return route.abort();
+  });
+  await page.goto('/settings');
+  await expect.poll(() => asked, { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toHaveCount(0);
+});

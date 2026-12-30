@@ -1,24 +1,15 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
 
 // W3.2 acceptance (proposal §3.5 + §4 m7/m9 + W3.2 row): first chapter row reach, sticky
-// CTA thumb reach, two tab stops per chapter row, and the frame-sampled cover morph.
+// CTA thumb reach, two tab stops per chapter row, and the cover travel.
 test.describe.configure({ timeout: 120_000 });
 
 const MANGA_PATH = `/manga/${MANGADEX_APP_MANGA_ID}`;
 const TITLE = 'Kuro no Shoukanshi';
-
-interface MorphFrame {
-  readonly dt: number;
-  readonly x?: number;
-  readonly y?: number;
-  readonly w?: number;
-  readonly h?: number;
-  readonly concurrent: number;
-}
 
 async function gotoDetail(page: Page): Promise<void> {
   await page.goto(MANGA_PATH);
@@ -217,174 +208,155 @@ test.describe('touch', () => {
   );
 });
 
-test('Given a card on Discover, When it is tapped, Then its cover morphs into the detail hero cover (frame-sampled)', async ({
+interface CoverFlight {
+  readonly from: string;
+  readonly to: string;
+  /** How strongly the lifted picture shows as the flight starts; "0" is a flight nobody sees. */
+  readonly shown: string;
+}
+
+/** Every flight of the travelling cover since the page opened, as the browser was asked to run it. */
+async function recordFlights(page: Page) {
+  await page.addInitScript(() => {
+    const store = window as unknown as { __flights: { from: string; to: string; shown: string }[] };
+    store.__flights = [];
+    // oxlint-disable-next-line typescript/unbound-method -- called back with its element below
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      if (typeof options === 'object' && options.pseudoElement?.includes('group(cover-travel)')) {
+        const [from, to] = frames as Keyframe[];
+        if (from?.['transform'] === undefined) return animate.call(this, frames, options);
+        const box = (frame: Keyframe | undefined) =>
+          `${frame?.['transform']} ${frame?.['width']} ${frame?.['height']}`;
+        const { opacity } = getComputedStyle(this, '::view-transition-old(cover-travel)');
+        store.__flights.push({ from: box(from), to: box(to), shown: opacity });
+      }
+      return animate.call(this, frames, options);
+    };
+  });
+  return () =>
+    page.evaluate(() => (window as unknown as { __flights: CoverFlight[] }).__flights.slice());
+}
+
+async function boxOf(cover: Locator) {
+  const box = await cover.boundingBox();
+  if (box === null) throw new Error('The cover is not on screen.');
+  return `translate(${box.x}px, ${box.y}px) ${box.width}px ${box.height}px`;
+}
+
+test('Given a card on Discover, When its title, a chapter and Back twice follow, Then the cover travels each way and lands where the page shows it', async ({
   page,
   quickOnboarding,
   mockMangaDex,
-}, testInfo) => {
+}) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 390, height: 844 });
+  const flights = await recordFlights(page);
   await page.goto('/discover');
-  await expect(page.getByRole('heading', { name: 'Discover' })).toBeVisible({ timeout: 30_000 });
-
   const card = page.locator('[data-manga-card]').filter({ hasText: TITLE }).first();
-  const sourceCover = card.locator(`[data-flip-id="${MANGADEX_APP_MANGA_ID}"]`);
-  await expect(sourceCover).toBeVisible({ timeout: 30_000 });
+  const cardCover = card.locator(`[data-flip-id="${MANGADEX_APP_MANGA_ID}"]`);
+  await expect(cardCover).toBeVisible({ timeout: 30_000 });
   await expect
-    .poll(
-      async () =>
-        sourceCover.evaluate((element) => {
-          const img = element.querySelector('img');
-          return img?.complete === true && img.naturalWidth > 0;
-        }),
-      { timeout: 20_000 },
-    )
-    .toBe(true);
-  const sourceBox = await sourceCover.boundingBox();
-  expect(sourceBox).not.toBeNull();
-
-  // Frame sampler (method): rAF deltas + hero-cover rect + how many elements changed their
-  // inline transform since the previous frame (the concurrent-motion count), from the tap
-  // until ~240 frames have been sampled. The morph window starts at the first frame that
-  // sees the hero cover, so route-load frames are excluded from the budget math.
+    .poll(() => cardCover.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  // Where the cover is when it is pressed: the click may scroll the list first.
   await page.evaluate(() => {
-    const store = window as unknown as { __morphFrames?: MorphFrame[]; __pressed?: DOMRect };
-    const frames: MorphFrame[] = [];
-    store.__morphFrames = frames;
-    // The card's cover where it is pressed: the click may scroll the list first.
     document.addEventListener(
       'pointerdown',
       (event) => {
-        const pressed = (event.target as Element).closest('[data-manga-card]');
-        const cover = pressed?.querySelector('[data-flip-id]');
-        if (cover) store.__pressed = cover.getBoundingClientRect();
+        const cover = (event.target as Element)
+          .closest('[data-manga-card]')
+          ?.querySelector('[data-flip-id]');
+        const box = cover?.getBoundingClientRect();
+        const store = window as unknown as { __pressed: string };
+        store.__pressed = `translate(${box?.x}px, ${box?.y}px) ${box?.width}px ${box?.height}px`;
       },
       { capture: true, once: true },
     );
-    const previous = new Map<Element, string>();
-    let last = performance.now();
-    let heroSeen = false;
-    const loop = (now: number): void => {
-      const rect = document.querySelector('[data-detail-cover]')?.getBoundingClientRect();
-      let concurrent = 0;
-      for (const element of document.querySelectorAll<HTMLElement>('*')) {
-        const transform = element.style.transform;
-        if (previous.get(element) !== transform) {
-          previous.set(element, transform);
-          if (transform !== '' && transform !== 'none') concurrent += 1;
-        }
-      }
-      frames.push({
-        dt: now - last,
-        concurrent,
-        ...(rect === undefined ? {} : { x: rect.x, y: rect.y, w: rect.width, h: rect.height }),
-      });
-      // The hero's first frame can carry a timestamp from before the route commit that mounted it
-      // (the commit ran while the frame was queued). Its next interval counts from here, so the
-      // route load stays out of the morph; every later interval is timestamp to timestamp. The
-      // loading skeleton's cover has no flip id, so it is not the hero yet.
-      const hero = document.querySelector('[data-detail-cover][data-flip-id]') !== null;
-      last = hero && !heroSeen ? Math.max(now, performance.now()) : now;
-      heroSeen ||= hero;
-      if (frames.length < 240) requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
   });
 
   await card
     .getByRole('button', { name: /Kuro no Shoukanshi/ })
     .first()
     .click();
-  await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(1_200);
+  const hero = page.locator('[data-detail-cover][data-flip-id]');
+  const read = page.getByRole('button', { name: /^(Start|Continue) reading/ }).first();
+  await expect(read).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => (await flights()).length).toBe(1);
+  // On phones the art ends above its box; the cover lands on the art.
+  const onHero = await boxOf(hero.locator('img').first());
+  const onCard = await page.evaluate(() => (window as unknown as { __pressed: string }).__pressed);
+  expect((await flights())[0]).toEqual({ from: onCard, to: onHero, shown: '1' });
 
-  const { frames, finalRect, pressed } = await page.evaluate(() => {
-    const store = window as unknown as { __morphFrames?: MorphFrame[]; __pressed?: DOMRect };
-    const rect = document.querySelector('[data-detail-cover]')?.getBoundingClientRect();
-    return {
-      frames: store.__morphFrames ?? [],
-      pressed: store.__pressed && { x: store.__pressed.x, y: store.__pressed.y },
-      finalRect:
-        rect === undefined ? undefined : { x: rect.x, y: rect.y, w: rect.width, h: rect.height },
-    };
-  });
-  expect(finalRect).toBeDefined();
+  await read.click();
+  const reader = page.locator('[data-reader-shell]');
+  await expect(reader).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => (await flights()).length).toBe(2);
+  const onReader = await boxOf(reader);
+  expect((await flights())[1]).toEqual({ from: onHero, to: onReader, shown: '1' });
 
-  const withRect = frames.filter((frame) => frame.w !== undefined);
-  const firstHero = withRect.findIndex(
-    (frame) =>
-      Math.abs((frame.w ?? 0) - finalRect!.w) > 0.5 ||
-      Math.abs((frame.x ?? 0) - finalRect!.x) > 0.5,
-  );
-  expect(firstHero).toBeGreaterThanOrEqual(0);
-  // The morph window ends once the rect settles at the final box for good.
-  let settle = withRect.length;
-  for (let i = firstHero; i < withRect.length; i += 1) {
-    const settled = [0, 1, 2].every((offset) => {
-      const frame = withRect[i + offset];
-      return (
-        frame !== undefined &&
-        Math.abs((frame.w ?? 0) - finalRect!.w) <= 0.5 &&
-        Math.abs((frame.x ?? 0) - finalRect!.x) <= 0.5
-      );
-    });
-    if (settled) {
-      settle = i;
-      break;
-    }
-  }
-  const morphFrames = withRect.slice(firstHero, settle);
-  // It really travelled: intermediate frames sit away from the final box, between the
-  // source card box and the hero box.
-  expect(morphFrames.length).toBeGreaterThanOrEqual(4);
-  // Distance on both axes: this card sits right below the hero slot at nearly its width, so the
-  // travel is vertical and x/w alone stay within a few px of the final box.
-  const travel = (frame: MorphFrame | undefined) =>
-    Math.hypot((frame?.x ?? 0) - finalRect!.x, (frame?.y ?? 0) - finalRect!.y);
-  const firstTravel = travel(morphFrames[0]);
-  expect(firstTravel).toBeGreaterThan(8);
-  // It starts on the card: the route commit must not use up the travel before the first paint.
-  expect(firstTravel).toBeGreaterThan(
-    0.9 * Math.hypot(pressed!.x - finalRect!.x, pressed!.y - finalRect!.y),
-  );
-  expect(firstTravel).toBeGreaterThan(travel(morphFrames.at(-1)));
+  await page.goBack();
+  await expect.poll(async () => (await flights()).length).toBe(3);
+  expect((await flights())[2]).toEqual({ from: onReader, to: onHero, shown: '1' });
 
-  const deltas = morphFrames
-    .slice(1)
-    .map((frame) => frame.dt)
-    .sort((a, b) => a - b);
-  const median = deltas[Math.floor(deltas.length / 2)] ?? 0;
-  const max = deltas[deltas.length - 1] ?? 0;
-  const concurrent = Math.max(...morphFrames.map((frame) => frame.concurrent), 0);
-  testInfo.annotations.push({
-    type: 'morph-frames',
-    description: `frames=${morphFrames.length} medianDt=${median.toFixed(2)}ms maxDt=${max.toFixed(2)}ms maxConcurrent=${concurrent} source=${JSON.stringify(sourceBox)} final=${JSON.stringify(finalRect)}`,
-  });
-  const evidence = JSON.stringify(
-    {
-      frames: morphFrames,
-      medianDt: median,
-      maxDt: max,
-      maxConcurrent: concurrent,
-      sourceBox,
-      finalRect,
-    },
-    null,
-    2,
-  );
-  await testInfo.attach('morph-frames.json', { body: evidence, contentType: 'application/json' });
-  if (process.env.W32_EVIDENCE_DIR !== undefined) {
-    await mkdir(process.env.W32_EVIDENCE_DIR, { recursive: true });
-    await writeFile(join(process.env.W32_EVIDENCE_DIR, 'morph-frames.json'), evidence);
-  }
-  // 60fps budget, sampled headless: the median frame holds 16.7ms and no frame in the
-  // morph window drops more than ~3 frames; at most 12 elements animate at once (m7+m8).
-  expect(median).toBeLessThanOrEqual(17.5);
-  expect(max).toBeLessThanOrEqual(50);
-  expect(concurrent).toBeLessThanOrEqual(12);
+  await page.goBack();
+  await expect.poll(async () => (await flights()).length).toBe(4);
+  expect((await flights())[3]).toEqual({ from: onHero, to: await boxOf(cardCover), shown: '1' });
 });
 
-test('Given a morph in flight, When the user goes back, Then it cancels cleanly with no errors', async ({
+test('Given a cover in flight, When a button under it is pressed, Then the button answers at once', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const flights = await recordFlights(page);
+  await page.goto('/discover');
+  const card = page.locator('[data-manga-card]').filter({ hasText: TITLE }).first();
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  // The flight held open, so the press surely comes while the cover is over the page.
+  await page.evaluate(() => {
+    // oxlint-disable-next-line typescript/unbound-method -- called back with its element below
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      const running = animate.call(this, frames, options);
+      if (typeof options === 'object' && options.pseudoElement?.includes('cover-travel')) {
+        running.pause();
+        running.currentTime = 120;
+      }
+      return running;
+    };
+  });
+  await card
+    .getByRole('button', { name: /Kuro no Shoukanshi/ })
+    .first()
+    .click();
+  await expect.poll(async () => (await flights()).length, { timeout: 30_000 }).toBe(1);
+  const back = await page.locator('[data-detail-top-bar] button').first().boundingBox();
+  await page.mouse.click(back!.x + back!.width / 2, back!.y + back!.height / 2);
+  await expect(page.getByRole('heading', { name: 'Discover' })).toBeVisible({ timeout: 30_000 });
+});
+
+test('Given reduced motion, When a card is opened, Then nothing travels', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const flights = await recordFlights(page);
+  await page.goto('/discover');
+  const card = page.locator('[data-manga-card]').filter({ hasText: TITLE }).first();
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await card
+    .getByRole('button', { name: /Kuro no Shoukanshi/ })
+    .first()
+    .click();
+  await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
+  expect(await flights()).toEqual([]);
+});
+
+test('Given a cover in flight, When the user goes back, Then it cancels cleanly with no errors', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -406,5 +378,5 @@ test('Given a morph in flight, When the user goes back, Then it cancels cleanly 
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Discover' })).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('[data-detail-cover]')).toHaveCount(0);
-  expect(errors.filter((message) => /flip|gsap/i.test(message))).toEqual([]);
+  expect(errors).toEqual([]);
 });

@@ -18,6 +18,7 @@ import { definedProps, renderAsChild } from './sdk-parts.js';
  * (placement, focus in and back to the trigger, dismissal, the top layer). The content is a
  * non-modal dialog by default: Escape, an outside press or focus leaving closes it, and only the
  * topmost layer closes on Escape, so a popover opened inside a dialog or the palette closes alone.
+ * On a small touch screen it is a bottom sheet, like every popup here.
  */
 
 type Side = 'top' | 'right' | 'bottom' | 'left';
@@ -48,6 +49,7 @@ function Popover({
 }: PopoverProps) {
   return (
     <UiSdkPopover
+      presentation="auto"
       {...(open !== undefined ? { open } : {})}
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
       {...(modal !== undefined ? { modal } : {})}
@@ -165,6 +167,7 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
         className={cn(
           reader ? cn(READER_PANEL, 'rounded-stage-sheet') : PANEL,
           POPUP_PRESENCE,
+          'select-sheet',
           scrollable && 'popover-scroll-max flex flex-col',
           !reader && !glass && 'rounded-glass bg-popover',
           className,

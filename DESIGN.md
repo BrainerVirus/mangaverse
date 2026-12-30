@@ -116,7 +116,7 @@ inherits its `basedOn` built-in's, else the legacy shape below, so its look does
 
 | Theme (`id`)                                   | box / control / btn / badge / glass               | Edge  | Texture    | Glass (thin / regular / thick)         | Elevation        |
 | ---------------------------------------------- | ------------------------------------------------- | ----- | ---------- | -------------------------------------- | ---------------- |
-| Hanko Pop (`hanko-pop`, default)               | 1.25rem / 0.875rem / 0.875rem / 9999px / 1.5rem   | 3px   | `burst`    | opaque                                 | hard ink offset  |
+| Hanko Pop (`hanko-pop`, default)               | 1.25rem / 0.875rem / 0.875rem / 9999px / 1.5rem   | 2px   | `burst`    | opaque                                 | hard ink offset  |
 | Sumi & Tone (`sumi-tone`)                      | 0.375rem / 0.25rem / 0.25rem / 0.1875rem / 0.5rem | 1.5px | `tone`     | opaque                                 | soft             |
 | Sumi Glass (`sumi-glass`)                      | 1.5rem / 0.875rem / 9999px / 9999px / 1.75rem     | 1px   | `tone`     | .72 / .86 / .92                        | soft             |
 | Gekiga (`gekiga`)                              | 1.125rem / 0.75rem / 9999px / 9999px / 1.375rem   | 2px   | `hatch`    | opaque                                 | hard ink offset  |
@@ -157,8 +157,13 @@ A test pins this table to the shipped presets. Rules every theme keeps:
 | Glass ink and edges            | `--foreground`, `--glass-muted-foreground`, `--glass-edge`, `--glass-plate`         |
 | Shell and stage                | `--sidebar-*`, `--wash-a` through `--wash-d`, `--reader-background`, `--stage-*`    |
 
+Hanko Pop prints in two inks. Stamp red marks what to press and what is chosen; sunflower
+(`#ffd23f`, an ochre `#4a3a10` in dark) fills the navigation rail in light and, paler, secondary
+buttons and quiet tracks, always under dark ink and never as text. Its page is a neutral paper (`#f7f4ed`), so a
+white card stands out without an outline.
+
 The default theme's `--primary` is stamp red `#c8261b` with `#fffaf0` ink in light and `#ff5a47`
-with `#16110e` ink in dark; Minimal's coral is `#ff5a3c` / `#ff7a5c` with `#1a0d09`. Every theme's
+with `#141110` ink in dark; Minimal's coral is `#ff5a3c` / `#ff7a5c` with `#1a0d09`. Every theme's
 primary pair clears 4.5:1 for normal text. `--primary-soft` is the theme's primary at `.12`–`.2`
 opacity. Do not use coral as standalone text or
 as a substitute for `--ring`. Do not make every subtle `--accent` hover fill coral or confuse
@@ -271,11 +276,12 @@ the shared skeleton animation is unchanged. Use GSAP through `@app/design-system
 coordinated sequences, route continuity and reader-safe imperative motion. CSS and GSAP must not
 drive the same property on the same element.
 
-| Engine                                                                  | Owns                                                                                                                                                                                                                                    | Rules                                                                                                                                                                                                          |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CSS / Tailwind, with UI SDK `data-starting-style` / `data-ending-style` | Every single-element state change (press, toggle, indicator, success check) and every popup presence: Dialog, Sheet, Select, Menu, Popover, Tooltip                                                                                     | One element, at most two named properties (never `transition-all`), no sequencing beyond `delay`; durations and easings come from the tokens' CSS twins.                                                       |
-| GSAP, only through `@app/design-system/motion`                          | Coordinated and measured motion: shared cover morph and bounded list/grid reflow (Flip), result-set reveal, route enter/exit, the palette, ActionBar _(additive, not yet shipped)_ choreography, phone drawer drag, the reader-safe set | Features call the module's helpers and hooks, never `gsap`. Plugins are registered once; the additions are Flip and CustomEase, with Draggable and InertiaPlugin loaded lazily _(additive, not yet shipped)_.  |
-| View Transitions, WAAPI, CSS `spring()`                                 | Nothing                                                                                                                                                                                                                                 | Unverified on the Electron and web targets. Adopting one needs a capability test with an instant fallback and an amendment to this section. Springs are expressed as cubic-bezier twins and CustomEase curves. |
+| Engine                                                                  | Owns                                                                                                                                                                                                             | Rules                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CSS / Tailwind, with UI SDK `data-starting-style` / `data-ending-style` | Every single-element state change (press, toggle, indicator, success check) and every popup presence: Dialog, Sheet, Select, Menu, Popover, Tooltip                                                              | One element, at most two named properties (never `transition-all`), no sequencing beyond `delay`; durations and easings come from the tokens' CSS twins.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| GSAP, only through `@app/design-system/motion`                          | Coordinated and measured motion: bounded list/grid reflow (Flip), result-set reveal, route enter/exit, the palette, ActionBar _(additive, not yet shipped)_ choreography, phone drawer drag, the reader-safe set | Features call the module's helpers and hooks, never `gsap`. Plugins are registered once; the additions are Flip and CustomEase, with Draggable and InertiaPlugin loaded lazily _(additive, not yet shipped)_.                                                                                                                                                                                                                                                                                                                                                                                             |
+| View Transitions, with WAAPI on their pseudo-elements                   | One thing: the cover that travels between a card, its title page and the reader, both ways (`withCoverTravel` in `@app/design-system/motion`, run by the router)                                                 | Only the outgoing cover is lifted, never the page or a control: whatever takes part in a view transition hears no press until it ends. The new page is live from its first frame. 360ms `inkOut`, carrying the cover's own image, and the title page's larger one as soon as it is there, always cropped as the page crops it. It follows its target until it lands; the real cover shows from two thirds on, when the two lie on each other. Back to a scrolled list, it waits up to 200ms for its card. No API, reduced motion, or a cover the new page does not show on screen: the page just changes. |
+| CSS `spring()`                                                          | Nothing                                                                                                                                                                                                          | Springs are expressed as cubic-bezier twins and CustomEase curves.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 Each animated property on an element has one owner: CSS, GSAP or the UI SDK presence lifecycle.
 
@@ -283,8 +289,8 @@ Reuse the shipped [durations](packages/design-system/src/motion/tokens/duration.
 instant 0ms, micro 90ms, quick 140ms, standard 220ms, expressive 360ms and cinematic 520ms, plus
 `press` 60ms for press-in _(additive, not yet shipped)_. Micro covers press release and toggles;
 quick covers hover, tooltip and menu entry, route settle and number swaps; standard covers dialog,
-sheet and popover entry, indicators, reflow and step changes; expressive covers the shared cover
-morph and a drawer settling after a throw; cinematic is for once-per-lifetime moments only. Exits
+sheet and popover entry, indicators, reflow and step changes; expressive covers the cover
+travel and a drawer settling after a throw; cinematic is for once-per-lifetime moments only. Exits
 run about 0.65× their entry (a standard 220ms entry exits in 140ms). Use shared
 [easings](packages/design-system/src/motion/tokens/easing.ts): `standardOut` for exits,
 `standardInOut` for state changes, and `emphasizedOut` (`expo.out`) for settling. Make feedback
@@ -295,7 +301,7 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
 
 | Token        | GSAP                                                      | CSS twin                           | Use                                         |
 | ------------ | --------------------------------------------------------- | ---------------------------------- | ------------------------------------------- |
-| `settle`     | `expo.out` (= `emphasizedOut`)                            | `cubic-bezier(0.16, 1, 0.3, 1)`    | Arrivals, morph landing, sheet entry        |
+| `settle`     | `expo.out` (= `emphasizedOut`)                            | `cubic-bezier(0.16, 1, 0.3, 1)`    | Arrivals, sheet entry                       |
 | `inkOut`     | `power3.out`                                              | `cubic-bezier(0.22, 1, 0.36, 1)`   | Indicators, hover, route settle             |
 | `decisive`   | `power2.in`                                               | `cubic-bezier(0.55, 0, 1, 0.45)`   | Exits                                       |
 | `stamp`      | CustomEase `M0,0 C0.3,1.4 0.6,1 1,1` (about 6% overshoot) | `cubic-bezier(0.34, 1.4, 0.64, 1)` | Small tokens only: badge, check, count chip |
@@ -310,7 +316,7 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   count chips may overshoot by up to 6%. **Stagger:** 30ms per item, at most 8 animated items (the
   rest arrive with the eighth), 300ms total, and only for a new result set, never on scroll or
   virtual recycling. **Travel:** 1–2px or scale .98 for micro feedback, 8px or scale .96–.98 for
-  presence and routes, nothing beyond 24px except the cover morph and drawers.
+  presence and routes, nothing beyond 24px except the cover travel and drawers.
 - **Budget:** at most 12 elements animate at once, with one focal motion plus one companion (such
   as a scrim) per viewport, and no more than 4ms of motion work per frame on the low-end profile.
   Flip batches every read before any write; no layout reads or React/Zustand writes per frame.
@@ -349,7 +355,7 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
     window. `PageContainer variant="read"` takes `columns`, the number the page has at its widest: `1` (the
     default) keeps the compact 704px of a page with a few rows, one card or an empty list (Advanced, an
     empty Updates, Activity, Smart shelves, a failed page); `2` stops at 800px a column (Backup, Migration,
-    Theme, the theme editor); `3` uses the whole page (Storage, Diagnostics, app and reader settings, Updates
+    Theme, the theme editor, app and reader settings); `3` uses the whole page (Storage, Diagnostics, Updates
     with chapters in it). The page keeps the start edge of every other page and the far side stays blank. A
     loading frame gives the same number as its page. A list or a message inside a wide page stops at
     `max-w-compact` (a title's sources, `EmptyNote`).
@@ -374,9 +380,10 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   clear button, and Filters and Save search sit on a row below it. That row is always there (Save
   search is disabled until there is a query) and the page title keeps room for the result count
   (`PageHeader countReserve`), so nothing moves while typing or when results arrive. At large text
-  the actions wrap to further rows and their labels wrap rather than clip. From 600px the field and
-  Filters share one glass bar. The phone bar stays pinned on a solid, edge-to-edge strip of the canvas
-  (`canvas-strip`, §2.3), the controls below keep its height as scroll margin so focus never stops under it, and
+  the actions wrap to further rows and their labels wrap rather than clip. From 600px the field,
+  Filters and Save search share one row. At every width the bar stays pinned on a solid strip of the canvas
+  (`canvas-strip`, §2.3) that reaches past the content, never in a glass box: a field with its own edge
+  inside one reads as three outlines. The controls below keep its height as scroll margin so focus never stops under it, and
   the phone title has no description line.
 - **Tablets:** an 84px compact rail (icon over a `type-micro` label) and no bottom bar. Its expand
   control opens the full navigation as an overlay sheet that never pushes content. Split views
@@ -424,6 +431,26 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - Cards are content, not layout. Compose `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`
   and `CardFooter` as needed; never nest `Card` or `SettingsSection`. Separate sections with a
   heading and space. A preview frame is flat and borderless and contains at most one sample card.
+- **Settings are a quiet list of names and answers.** A `SettingsSection` is a heading over its rows
+  on the page itself on a phone: no fill, border or shadow, and 32px between groups. From the tablet
+  class up each group stands on a soft surface without an outline (`surface-wide`), a hairline parts two
+  rows (`row-rules`), and the groups fill two columns where they fit (`PageColumns snug`), so a wide page
+  is neither blank nor boxed in. A row is 52px:
+  the name at inline-start and the answer at inline-end (a switch, or the value and a chevron from
+  `SelectTrigger variant="quiet"`). The name must say what the setting is, so its description is for
+  screen readers only (`hideDescription`); obscure reader options under Advanced keep it in sight. A
+  line shows under a row only as a `note`: what the choice in force costs ("Screens change at once,
+  without movement."). A switch reads as what you get: Motion and Transparency are on by default.
+  The hub shows an answer only where there is one (theme, language, reading mode, storage), and
+  beside an open page it is a sidebar: names alone in 40px rows (44px for a finger) without
+  chevrons, held in view, with one line between it and the page. A row that does nothing on this
+  device is left out (Updates shows only in the desktop app).
+- **A list of choices suits the device.** `Select` opens a small popup on a pointer device and a
+  bottom sheet with 52px rows on a small touch screen, dragged down or tapped away to close. The chosen
+  row has its check at inline-end, here and in every menu and combobox. The same holds for every
+  popup the design system ships (Select, Combobox, Menu, Popover, `md`+ Dialog): the sheet is the
+  default, not a prop a caller can forget, and `phone-popups.test.tsx` fails for one without it.
+  A combobox's typing field moves into the sheet. Do not build a second sheet for one.
 - One resting outline per grouping; don't stack a border and ring. Use `DividedList` or plain
   `ListRow` inside settings, and plain/muted rows rather than outlined rows inside cards. Stateful
   warning rows are distinct. Use the row's tones and paddings instead of restyling it.
@@ -468,7 +495,7 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   it peeks and never toggles. _Favorite_ is a star. A list or compact row stacks the same heart
   above its menu button in a column the title never enters; with no art behind it, it has no disc and
   wears `progress-fill`, which clears 3:1 on `card` in every theme.
-- **History is a plain list a finger works.** Rows lie on the canvas with no frame, fill or gap;
+- **History is a plain list a finger works.** Rows have no frame, fill or gap of their own;
   chapters of one title read one after another share a row ("Chapters 140–142"). A tap goes on
   reading. On touch, `createSwipeRows` moves the row 1:1: left uncovers a 92px _Delete_ that stays
   after a short swipe and runs past 45% of the row or on a flick, right past 76px opens the title
@@ -540,12 +567,19 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
 
 - **The street gives way, the dock never does.** From 600px the scene has a fixed height. On a phone it
   is the page's `data-page-fill` part: it takes the height the header, the notices, the dock and the
-  bottom bar leave, and shops, arches, lamps and roofs scale with it (`cqh`) at one ratio. So every
+  bottom bar leave, and shops, lamps and roofs scale with it (`cqh`) at one ratio. So every
   button of the dock and the street chips are over the bottom bar without scrolling.
 
 - **The reader moves it.** The street is a native horizontal scroller, never pinned or tied to the page
   scroll. On a phone it stops at one shop in the middle, with its neighbours peeking in; from 600px it
   scrolls freely.
+- **The sign walks along.** Each street, or each type of a long one, has a sign with its name and its
+  number of shops. It hangs over the first shop, stays at the left edge while its shops pass, and the end
+  of its street takes it away as the next sign arrives. So the first shop stands in the middle of a phone
+  with its sign in full view. A sign is never wider than what is left of a phone's screen with its first
+  or last shop in the middle (`street-place-sign`): it drops the number first, then the language of a
+  type. It takes no height, so on a very short street it hangs before the roof and every shop still
+  stands on the pavement. It is `position: sticky`: only the browser moves it.
 - **One tab stop.** Every shop is a button with its full name, in a list named after its street. Arrows,
   Home and End walk with the focus, Enter opens the details, Space takes a quick look.
 - **The dock says and does everything.** Under the street, the shop the reader is at has its name with
@@ -556,8 +590,9 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   (`DialogContent surface="none"`): the shop lifted off the street beside its menu, with no panel around
   them. Hiding a source is there alone, never for one the reader has, and comes with an undo and a
   button at the end of the list that brings all of them back.
-- **No connection floats over the sky.** The notice is placed on the scene, so it moves nothing when it
-  comes or goes.
+- **No connection is written on the pavement.** One line under the shops, so it moves nothing when it
+  comes or goes and hides no sign and no shop. On a phone the crossed-out Wi-Fi icon stands for "No
+  connection" (a screen reader still says it).
 - **Only what is near is drawn.** The visible shops and three on each side have their drawing. The others
   keep their button, name and exact box with `ShopPlaceholder still`.
 - **Motion.** Only the far roofs (`createParallaxLayer`), the selected shop (`street-shop`) and the roof
@@ -592,7 +627,12 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   top-end (44px on a coarse pointer) and dismisses on Escape or an outside press.
 - Below 600px, `md` and larger dialogs present as a bottom drawer _(additive, not yet shipped)_:
   full width, up to 92svh, a drag handle and a sticky footer above the safe inset; drag-down
-  dismisses. `sm` dialogs and alertdialogs stay centred. Sheets always have a title and description and an explicitly scrolling body.
+  dismisses. `sm` dialogs and alertdialogs stay centred. A side
+  `Sheet` does the same: `side` defaults to `auto`, a panel at the right that is a bottom sheet below
+  600px. Name `side="right"` only for a panel that fills the phone (the shop details). Sheets always have a title and description and an explicitly scrolling body.
+- **A sheet for several choices has its own way out.** It stays open after a choice, so a `multiple`
+  Combobox shows a Done button beside its search field, in view at every height of the sheet. When a
+  sheet closes, the focus goes back to the field that opened it.
 - **A sheet never carries a popover.** On phones (below 600px, §6) a menu reached from a bottom sheet
   is a second page of that same sheet: it replaces the sheet's content under a 44px back arrow and
   its own title, pins that row (`layout="fixed"` + `SheetBody`) and scrolls the rest. The in-sheet
@@ -710,7 +750,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   same in every theme), the letter in the theme's display face at 44% of the cover's width. Where the
   title fades over the art, `cover-initial-rise-*` lifts the letter clear of the fade. It is
   not an error: no icon, no words. When the images work again the cover fades in over the card.
-  `@app/cache` checks a failed host with at most three covers, after 10 seconds and then less and
+  `@app/cache` checks a failed host with at most three covers, after 2 seconds and then less and
   less often (every 5 minutes at the slowest), on coming back online or to the app, and never before
   the time a rate limit names; the rest follow once one loads. A title that has no cover at all
   keeps the `texture-cover` placeholder, and an image this device cannot show keeps its message.
@@ -775,10 +815,15 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   | Genres       | six flat `genre-tile` plates, two columns, one tone each | page        | 8px           | 44px        |
   | Finished     | wall: four columns, two rows of bare covers              | page        | 4px           | 28px        |
   | Any other    | the usual rail of covers, after the shaped ones          | page        | 12px          | 32px        |
-  - A shape shows a fixed number of titles and its full list holds the rest: "See all" on the news
-    and the wall (#895), and the heading itself (`type-shelf`, 44px target) on the chart. The rail alone loads
-    more in place. Its loading frame is the same box, and a short answer keeps the empty slots, so no
+  - A shape shows a fixed number of titles and its full list holds the rest: "See all" beside the
+    heading of every section but the genres. The rail alone loads more in place. Its loading frame is the same box, and a short answer keeps the empty slots, so no
     heading moves.
+  - **A full list has no dead end.** The next titles load two screens ahead. When the shop's list ends,
+    the shop's paged list goes on under "More from <shop>", without the titles already shown.
+  - **New chapters are grouped by when they came out** when the shop gives dates: Last hour, Today,
+    Yesterday, the weekday, Last week, the month, the year. A row of chips on glass jumps between them; it
+    stays under the floating title and follows the list. A card
+    then says the newest chapter and how long ago ("Ch. 241", "2 hr. ago") instead of the count.
   - Wider screens show more, by the room the page has. The loading frame and the loaded section hold
     the same places, and CSS hides the ones there is no room for:
 
@@ -860,8 +905,12 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   25%, 24% at 58%, transparent at 100%), never the page background. The page column's
   `data-app-nav-offset` padding-bottom clears the phone bottom bar, so the sticky bottom overlay
   clamps above the bar without reserving its height again; both opacity ramps stay scroll-linked
-  and vanish at their edges. `scroll-fade-y` remains a mask (list fades unchanged), and
-  `data-no-bottom-fade` still hides the bottom overlay on sticky-footer pages such as onboarding.
+  and vanish at their edges. `data-no-bottom-fade` hides the bottom overlay on sticky-footer pages
+  such as onboarding. Every fading list in a popup, sheet or dialog (Select, Combobox, Command, the
+  reader's diagnostics) uses the same utility; a list with padding adds `scroll-fade-inset-N` so
+  the shadow reaches its edges. A vertical scroller is never faded with a mask: its content would
+  dissolve into the surface, a white smear on a light popup. `ui-conventions/no-vertical-fade-mask`
+  and `lint/css-conventions.mjs` fail on it.
 - **Stage tokens** are fixed, never the theme's: `--radius-stage-sheet` (20px inset side sheet),
   `--radius-stage-sheet-top` (22px phone sheet top), `--radius-stage-plate` (24px plates),
   `--radius-stage-tile` (12px sheet tiles) and `--radius-stage-key` (7px keycaps);
@@ -976,9 +1025,12 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   `RadioCard`s), over a live bounded preview of a 404 page with a 44px Replay animation button; the
   choices persist as nullable `status_style` and `status_animation` columns (migration 0018), travel
   in backups and sync, and an unknown stored value reads as the default. Style and concept names are
-  proper nouns and stay untranslated. Content languages in Settings → App use the shared `ContentLanguagesPicker`
-  (the same All / Only choices and chip combobox as setup), never a free-text field; its All / Only
-  choices sit flat inside the Content settings card (no nested card edge or elevation). A
+  proper nouns and stay untranslated. Setup picks content languages with `ContentLanguagesPicker` (All / Only
+  choices and a chip combobox). Settings → App has one field instead (`ContentLanguagesField`): the
+  languages are tags, no tag means every language, and the likely ones are one tap away. The app's
+  language lists each one in its own name (`LanguageSelect`), the space for covers and pages is a slider over real
+  sizes with what is in use under it (`CoverSpaceField`), and Reader settings open with a small live
+  page (`ReaderPreview`) that shows every choice and what Auto comes to on this screen. A
   `SettingRow` keeps its switch or other control inline at inline-end beside the label from phones
   up, wrapping under only when a wider control cannot fit, and its rows keep 44px targets. The
   phone More sheet is one divided list of bottom-sheet rows with straight hairlines (the row's square
@@ -1063,13 +1115,29 @@ looping animation or ScrollTrigger to the reading surface.
   the title bar with a plain title control (series over `Ch. N · p / total · Source`), a flat view
   toggle (Single / Double / Strip, borderless icon buttons whose pressed item is a brighter stage
   plate fill with `aria-pressed`, never a trough or morphing highlight), a hairline, then settings,
-  chapters (opens the chapter and language sheet, never an exit), more and fullscreen. A separate bottom plate sits at the bottom edge (safe
+  chapters (a list icon; opens the chapter sheet, never an exit), more and fullscreen. A separate bottom plate sits at the bottom edge (safe
   inset kept), as wide as the top one from the desktop class, with previous and next chapter/page steps around the page slider and its end counters.
   The bottom plate bleeds 4px past its row so hover and pressed fills never touch its rounded edge;
   the top plate starts 12px from the stage top and stands 6px clear of its controls on all four
   sides, its title is 15/600, and the divider
   between the view toggle and actions is white at 18%. The stage between them stays clear and the
   toolbar passes pointers through it. No gradient band sits under the plates.
+- **Chapter sheet:** titled Chapters, it holds the chapter wheel; the title's language chips stay on
+  the title page. When the title has, or can load, chapters in more than one of the reader's content
+  languages, each language is a solid wheel on one drum that turns around its vertical axis: the
+  rows lie on the curved tread and two plain discs close the sides, with no text. Above it one
+  segmented rail names the languages (equal columns, 44px tabs, the row scrolls sideways): a white
+  pill follows the same progress as the turn, and a name takes the pill's ink where the pill covers
+  it. Tabs answer taps, clicks and Left / Right; on touch a sideways drag turns the drum 1:1, gives
+  at both ends and settles at the finger's speed. The axis locks after 10px, so a vertical drag only
+  scrolls chapters and a sideways one only turns. Right-to-left mirrors the drum and the rail. Only
+  transform and opacity move per frame, and the 3D solid exists only while turning: at rest the live
+  wheel shows. Reduced motion changes sides with no solid and no travel. Rows never name their
+  language. One language means no rail and no gesture. A language opens at the number being read, or
+  the closest. Turning saves nothing; opening a chapter from a language outside those in effect sets
+  the title's chapter language, so Next and Previous stay in it. A language with no saved chapters
+  loads when turned to, with loading, failure with Retry and offline states in place that keep the
+  sheet's height.
 - Visible controls outrank tap zones. Reuse the reader's gesture thresholds and safe insets; never
   move tap zones, chrome insets or the zoom layer during a page transition. Keep width/original pages
   reachable from the top/leading edge without clipping and base strip geometry on real image dimensions.
@@ -1180,7 +1248,11 @@ eyes and the book never move. Only the head and the colours change.
   brand version. The logo is decorative; the name beside it keeps the theme's display face.
 - **Launch (web):** until the app knows who is reading, a phone shows the 96px `BrandLogo` centred on
   the theme's canvas and nothing else; from the tablet class up it shows the plain canvas. A returning
-  reader never sees the landing page while the app starts. It has no animation, text or spinner.
+  reader never sees the landing page while the app starts. It has no animation or spinner, and
+  stays until the first page can be drawn whole, so an empty shell never shows between them. Whoever
+  signs in on the landing or with an invite keeps seeing that page until then, without a splash
+  between. Only a wait of over 8 seconds, counted from the first frame, adds a quiet line and a
+  Reload link at the bottom; Reload keeps the address.
 - **Browser tab:** the icon keeps Sumi and takes the applied theme's light colours, one per theme.
   It changes only when a theme is applied, with no timer or animation. `theme-boot.js` restores it
   while the page loads. Safari may show a change only after a reload.

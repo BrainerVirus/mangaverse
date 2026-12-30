@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation } from '@tanstack/react-router';
+import { Link, useRouterState } from '@tanstack/react-router';
 import { CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
 import {
   Alert,
@@ -125,21 +125,13 @@ function InviteGone() {
   );
 }
 
-function OpenInvite({
-  token,
-  invite,
-}: {
-  readonly token: string;
-  readonly invite: Extract<InviteLinkState, { kind: 'open' }>;
-}) {
-  const { t } = useLingui();
+/** Coming in with an invite: what its button does, and when it may be pressed. */
+function useInviteSignIn(token: string) {
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
   const retryDb = useLocalDbRetry();
   const flow = useSignInFlow(db, dbStatus === 'ready');
-  const { email } = invite;
-  const expires = formatters().day.format(new Date(invite.expiresAt));
 
   // The link is used from the first accepted answer on, so nothing after it can go back.
   const markGone = () => {
@@ -155,8 +147,25 @@ function OpenInvite({
     const completed = await flow.complete(started.pending, 'upload');
     if (completed.kind === 'error') markGone();
   };
-  const busy = flow.isSubmitting || flow.isCompleting || flow.isSignedIn;
+  // A signed-in reader is on their way into the app, and must not spend a link meant for a guest.
+  const signedIn = flow.isSignedIn || flow.overview.signedIn;
+  const busy = flow.isSubmitting || flow.isCompleting || signedIn;
+  const checking = dbStatus === 'loading' || (dbStatus === 'ready' && flow.overviewQuery.isPending);
   const dbFailed = dbStatus === 'error';
+  return { accept, busy, checking, db, dbFailed, flow, markGone, retryDb };
+}
+
+function OpenInvite({
+  token,
+  invite,
+}: {
+  readonly token: string;
+  readonly invite: Extract<InviteLinkState, { kind: 'open' }>;
+}) {
+  const { t } = useLingui();
+  const { accept, busy, checking, db, dbFailed, flow, markGone, retryDb } = useInviteSignIn(token);
+  const { email } = invite;
+  const expires = formatters().day.format(new Date(invite.expiresAt));
 
   if (flow.overview.signedIn && flow.overview.keyNeeded && db !== null && flow.config !== null) {
     return (
@@ -200,7 +209,7 @@ function OpenInvite({
         <Button
           size="lg"
           className="w-full"
-          disabled={busy || dbStatus === 'loading'}
+          disabled={busy || checking}
           aria-busy={busy}
           onClick={() => {
             if (dbFailed) retryDb();
@@ -236,7 +245,11 @@ function OpenInvite({
 }
 
 function Invite() {
-  const token = useLocation({ select: (location) => location.hash });
+  // The page stays while the next one loads, and by then the address is already that page's.
+  const token = useRouterState({
+    select: ({ location, resolvedLocation }) =>
+      (location.pathname === '/invite' ? location : (resolvedLocation ?? location)).hash,
+  });
   const invite = useQuery({
     queryKey: inviteLinkQueryKey(token),
     queryFn: () => readInviteLink(token),

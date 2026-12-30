@@ -13,21 +13,19 @@ import {
   type ActionMenuEntry,
   type ActionMenuPeek,
 } from '@app/design-system';
-import {
-  captureCoverFlip,
-  getReducedMotionPreference,
-  posterLift,
-} from '@app/design-system/motion';
+import { pressCover, getReducedMotionPreference, posterLift } from '@app/design-system/motion';
 import { Check, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import { buildCardMenuItems, CARD_ACTION } from '@/features/card-actions/card-menu.js';
 import { formatters } from '@/i18n/formatters.js';
 import { createLongPress } from '@/lib/long-press.js';
+import { rememberOpenedTitle } from '@/lib/opened-title.js';
 import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 import { LibraryHeart } from './LibraryHeart.js';
 import { OfflineBadge } from './OfflineBadge.js';
+import { timeAgo } from '@/i18n/time-ago.js';
 import { PosterNumbers } from './PosterNumbers.js';
 
 /** Roving-grid state for the press area (DS `useRovingGrid`'s `getItemProps` shape). */
@@ -88,6 +86,8 @@ interface SourceNumbers {
   readonly chapterCount?: number | undefined;
   /** The newest chapter's number and how many just came out; only a `line` row shows them. */
   readonly latestChapter?: string | undefined;
+  /** When it came out, as an ISO instant. */
+  readonly latestChapterAt?: string | undefined;
   readonly newChapters?: number | undefined;
   /** Holds the line open for a number that may still land. */
   readonly keepLine?: boolean | undefined;
@@ -354,6 +354,7 @@ function ArtOnlyText({ manga }: CardTextProps) {
 function LineText({ manga, numbers = {} }: CardTextProps) {
   const { t } = useLingui();
   const { latestChapter: chapter, newChapters = 0, keepLine } = numbers;
+  const ago = timeAgo(numbers.latestChapterAt);
   return (
     <>
       {/* Room for the actions button, which takes the badge's place on hover and focus. */}
@@ -366,7 +367,7 @@ function LineText({ manga, numbers = {} }: CardTextProps) {
         <span data-manga-card-title className="line-clamp-1 type-news font-bold wrap-anywhere">
           {manga.canonicalTitle}
         </span>
-        {chapter !== undefined || keepLine === true ? (
+        {chapter !== undefined || ago !== undefined || keepLine === true ? (
           <span data-latest-chapter className="min-h-lh truncate type-meta text-muted-foreground">
             {chapter === undefined
               ? null
@@ -375,6 +376,10 @@ function LineText({ manga, numbers = {} }: CardTextProps) {
                   comment: 'Under a title in the new chapters list: its newest chapter.',
                   message: `Chapter ${chapter}`,
                 })}
+            {chapter === undefined || ago === undefined ? null : (
+              <span aria-hidden="true"> · </span>
+            )}
+            {ago === undefined ? null : <time dateTime={numbers.latestChapterAt}>{ago}</time>}
           </span>
         ) : null}
       </span>
@@ -439,7 +444,11 @@ function PosterMeta({
   const hasSourceOrStatus = sourceLabel !== undefined || statusLabel !== undefined;
   const numbers = <PosterNumbers {...info} />;
   if (rating === undefined && !hasSourceOrStatus) {
-    const empty = info.communityScore === undefined && info.chapterCount === undefined;
+    const empty =
+      info.communityScore === undefined &&
+      info.chapterCount === undefined &&
+      info.latestChapter === undefined &&
+      info.latestChapterAt === undefined;
     if (empty && info.keepLine !== true) return null;
     // `min-h-lh`: the line is there before the score is, so the title stays put when it lands.
     return <span className="flex min-h-lh items-center type-meta">{numbers}</span>;
@@ -720,8 +729,7 @@ function CardPressArea({
     }
     pressButtonProps?.onKeyDown?.(event);
   };
-  // The cover morph (m7): capture this cover's Flip state on press, before the route
-  // commits, so the detail hero can land from here. Capture never blocks the press.
+  // The cover this press lifts, if it opens the title's page or a chapter.
   const handlePress = (event: React.MouseEvent<HTMLButtonElement>) => {
     const suppressedByScroll = tapGuard.shouldSuppressClick(event);
     const swallowedByHold = longPress.swallowsClick(event);
@@ -732,7 +740,8 @@ function CardPressArea({
       return;
     }
     const cover = event.currentTarget.querySelector('[data-flip-id]');
-    if (cover !== null) captureCoverFlip(cover);
+    if (cover !== null) pressCover(cover);
+    rememberOpenedTitle(manga);
     onClick?.();
   };
   const content = (

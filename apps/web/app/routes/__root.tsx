@@ -38,7 +38,7 @@ export const Route = createRootRoute({
       { name: 'apple-mobile-web-app-title', content: 'MangaVerse' },
       // The default theme's canvas. The saved theme's meta goes in front of this one
       // (`features/theme/theme-color.ts`), so React never sees its own tag change.
-      { name: 'theme-color', content: '#fff6e5' },
+      { name: 'theme-color', content: '#f7f4ed' },
     ],
     links: [
       {

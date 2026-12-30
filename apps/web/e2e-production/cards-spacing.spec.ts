@@ -138,7 +138,7 @@ for (const theme of THEMES) {
   });
 }
 
-test('Given the Advanced hub on a phone, Then its tools are one divided list, not a card each', async ({
+test('Given the Advanced hub on a phone, Then its tools are one plain list, not a card each', async ({
   page,
   quickOnboarding,
 }) => {
@@ -150,10 +150,9 @@ test('Given the Advanced hub on a phone, Then its tools are one divided list, no
   });
   await waitForAdvancedHub(page);
 
-  // One surface, one hairline between rows: no per-tool card and no second box per row.
-  // The hub is a single NavList Card (W3.6) — exactly one card, not one per tool.
+  // The rows lie on the page itself: no card around the list and no box per row.
   const report = await cardReport(page);
-  expect(report.cards, 'the Advanced hub draws a card').toBe(1);
+  expect(report.cards, 'the Advanced hub draws a card').toBe(0);
 
   const rows = hub.locator('ul > li > a');
   await expect(rows).toHaveCount(3);
@@ -176,19 +175,30 @@ test('Given the settings hubs, Then sections keep one tight rhythm instead of pa
 }) => {
   await setTheme(page, 'light');
 
-  // The hub: every section starts the same distance after the one before it, no 32px band.
+  // The hub on a phone: every section starts the same 32px after the one before it; with no cards,
+  // that space alone separates them. (A wide page puts them on surfaces in two columns.)
+  const room = page.viewportSize()!;
+  await page.setViewportSize({ width: 393, height: 852 });
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible({
     timeout: 30_000,
   });
-  // Sections now live inside the single nav wrapper (NavList groups), so the
-  // rhythm is measured between the group sections themselves (3 groups = 2 gaps).
-  const hubGaps = await stackGaps(page, 'Settings sections');
-  expect(hubGaps.length).toBeGreaterThanOrEqual(2);
-  expect(new Set(hubGaps).size, `uneven hub rhythm: ${hubGaps.join(', ')}`).toBe(1);
-  expect(Math.max(...hubGaps), 'a padded band between hub sections').toBeLessThanOrEqual(24);
+  const hubGaps = await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .locator('section')
+    .evaluateAll((sections) =>
+      sections
+        .slice(1)
+        .map((section, index) =>
+          Math.round(
+            section.getBoundingClientRect().top - sections[index]!.getBoundingClientRect().bottom,
+          ),
+        ),
+    );
+  expect(hubGaps).toEqual([32, 32]);
+  await page.setViewportSize(room);
 
-  // The Advanced hub and the subpages stack their sections at the same 16px cadence.
+  // The Advanced hub is one list, a step under its heading.
   await page.goto('/advanced');
   await waitForAdvancedHub(page);
   const advancedGaps = await stackGaps(page, 'Advanced');
@@ -198,7 +208,7 @@ test('Given the settings hubs, Then sections keep one tight rhythm instead of pa
     `/advanced keeps a padded band: ${advancedGaps.join(', ')}`,
   ).toBeLessThanOrEqual(16);
 
-  // Subpages stack their sections at the same 16px cadence.
+  // Subpages keep the hub's 32px between groups.
   for (const [path, region, ready] of [
     ['/settings/app', 'App settings', 'Appearance'],
     ['/settings/reader', 'Reader settings', 'Reading'],
@@ -212,11 +222,11 @@ test('Given the settings hubs, Then sections keep one tight rhythm instead of pa
     expect(
       Math.max(...gaps),
       `${path} keeps a padded band: ${gaps.join(', ')}`,
-    ).toBeLessThanOrEqual(16);
+    ).toBeLessThanOrEqual(32);
   }
 });
 
-test('Given App settings on a phone, Then the toggle groups are divided rows, not padded blocks', async ({
+test('Given App settings on a phone, Then its groups are plain rows on the page, with no surface, border or hairline', async ({
   page,
   quickOnboarding,
 }) => {
@@ -228,16 +238,18 @@ test('Given App settings on a phone, Then the toggle groups are divided rows, no
   });
 
   for (const title of ['Appearance', 'Content']) {
-    const card = pageRegion
-      .getByRole('heading', { name: title, exact: true })
-      .locator(
-        'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " bg-card ")][1]',
-      );
-    await expect(card, `${title} is not in one section surface`).toHaveCount(1);
-    const list = card.locator('ul');
-    await expect(list, `${title} is not a divided list`).toHaveCount(1);
-    expect(await list.getAttribute('class')).toContain('divide-y');
-    // The rows sit flush: the hairline separates them, no padded gap band between rows.
+    const group = pageRegion
+      .locator('[data-settings-section]')
+      .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+    await expect(group).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(group).toHaveCSS('border-top-width', '0px');
+    await expect(group).toHaveCSS('box-shadow', 'none');
+    const list = group.locator('ul');
+    await expect(list, `${title} is not one list`).toHaveCount(1);
+    const row = list.locator(':scope > li').last();
+    await expect(row).toHaveCSS('border-bottom-width', '0px');
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // The rows sit flush: their own height is the target, with no padded band between them.
     const gaps = await list.evaluate((element) => {
       const rows = Array.from(element.children).map((row) => row.getBoundingClientRect());
       return rows.slice(1).map((row, index) => Math.round(row.top - rows[index]!.bottom));

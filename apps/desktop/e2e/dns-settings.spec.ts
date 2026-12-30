@@ -51,13 +51,14 @@ test('Given an unreachable custom resolver, When saved and relaunched, Then the 
     await page.goto(SETTINGS_URL);
     const select = page.getByRole('combobox', { name: 'DNS resolver' });
     await expect(select).toHaveText('System default');
-    await expect(page.getByText(/including parental controls and corporate DNS/)).toBeVisible();
-    await expect(page.getByText(/IP-level or SNI blocks/)).toBeVisible();
     await select.click();
     await expect(page.getByRole('option', { name: 'Cloudflare' })).toBeVisible();
     await expect(page.getByRole('option', { name: 'Google' })).toBeVisible();
     await expect(page.getByRole('option', { name: 'Quad9' })).toBeVisible();
     await page.getByRole('option', { name: 'Custom' }).click();
+    // What the choice costs shows once it is no longer the system's own.
+    await expect(page.getByText(/including parental controls and corporate DNS/)).toBeVisible();
+    await expect(page.getByText(/IP-level or SNI blocks/)).toBeVisible();
 
     const url = page.getByLabel('Custom DNS-over-HTTPS URL');
     const apply = page.getByRole('button', { name: 'Apply DNS resolver' });

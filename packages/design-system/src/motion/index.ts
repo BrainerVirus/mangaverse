@@ -9,7 +9,6 @@ export {
 export { withThemeSwitchGuard } from './utils/theme-switch-guard.js';
 export { useIsClient } from './hooks/use-is-client.js';
 export { useGridStaggerReveal } from './hooks/use-grid-stagger-reveal.js';
-export { useCoverMorph } from './hooks/use-cover-morph.js';
 export { useSkeletonReveal } from './hooks/use-skeleton-reveal.js';
 export {
   actionBarEnter,
@@ -23,14 +22,7 @@ export {
   stickyHeaderHide,
   type StickyHeaderMotionOptions,
 } from './shell/sticky-header.js';
-export {
-  cancelCoverMorph,
-  captureCoverFlip,
-  consumeCoverFlip,
-  playCoverMorph,
-  type CoverMorphCapture,
-  type CoverMorphOptions,
-} from './shell/cover-morph.js';
+export { pressCover, withCoverTravel } from './shell/cover-travel.js';
 export {
   captureFlipReflow,
   flipReflowChangeCount,
@@ -57,6 +49,8 @@ export {
   type SwipeRowsOptions,
   type SwipeSide,
 } from './shell/swipe-row.js';
+
+export { createDrum, type Drum, type DrumOptions } from './shell/drum.js';
 
 export {
   createPullToRefresh,

@@ -76,9 +76,9 @@ describe('glass tokens', () => {
     expect(token(light, '--glass-thin')).toBe('rgb(255 255 255 / 1)');
     expect(token(light, '--glass-regular')).toBe('rgb(255 255 255 / 1)');
     expect(token(light, '--glass-thick')).toBe('rgb(255 255 255 / 1)');
-    expect(token(dark, '--glass-thin')).toBe('rgb(33 26 22 / 1)');
-    expect(token(dark, '--glass-regular')).toBe('rgb(33 26 22 / 1)');
-    expect(token(dark, '--glass-thick')).toBe('rgb(33 26 22 / 1)');
+    expect(token(dark, '--glass-thin')).toBe('rgb(31 27 25 / 1)');
+    expect(token(dark, '--glass-regular')).toBe('rgb(31 27 25 / 1)');
+    expect(token(dark, '--glass-thick')).toBe('rgb(31 27 25 / 1)');
     // §2.1 — the stage is theme-independent.
     expect(token(block(':root {'), '--glass-stage')).toBe('rgb(0 0 0 / 0.78)');
     expect(dark).not.toContain('--glass-stage');
@@ -93,7 +93,7 @@ describe('glass tokens', () => {
     expect(token(dark, '--glass-edge')).toBe('rgb(255 255 255 / 0.08)');
     expect(token(dark, '--glass-plate')).toBe('rgb(20 18 16 / 0.35)');
     expect(token(light, '--glass-muted-foreground')).toBe('#4d463f');
-    expect(token(dark, '--glass-muted-foreground')).toBe('#c9bca8');
+    expect(token(dark, '--glass-muted-foreground')).toBe('#c6baa9');
   });
 
   it('keeps displacement inactive in low-transparency and reduced-motion profiles', () => {
@@ -429,8 +429,8 @@ describe('glass contrast floors (DESIGN.md §3.5)', () => {
     expect(contrast(ringLight, token(light, '--surface'))).toBeGreaterThanOrEqual(3);
     expect(contrast(ringDark, token(dark, '--surface'))).toBeGreaterThanOrEqual(3);
     // The default theme's (Hanko Pop) measured values: an ink ring in light, a warm grey in dark.
-    expect(contrast(ringLight, canvasLight)).toBeCloseTo(17.67, 1);
-    expect(contrast(ringDark, canvasDark)).toBeCloseTo(6.6, 1);
+    expect(contrast(ringLight, canvasLight)).toBeCloseTo(17.27, 1);
+    expect(contrast(ringDark, canvasDark)).toBeCloseTo(7.05, 1);
   });
 
   it('keeps white stage labels above 4.5:1 over a white page at the 0.78 alpha floor', () => {

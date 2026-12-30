@@ -13,7 +13,7 @@ const buttonBase =
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-btn type-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background pointer-coarse:min-h-11 pointer-coarse:min-w-11 disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0';
 
 // DESIGN.md §2.6: a solid action wears the theme's material. `edge` is the theme's control
-// boundary (Hanko Pop's 3px ink, Sumi's 1.5px ink, Glass's 1px hairline), so a pale fill
+// boundary (Hanko Pop's 2px ink, Sumi's 1.5px ink, Glass's 1px hairline), so a pale fill
 // still clears 3:1 against the canvas; `shadow-sm` is the theme's first elevation step (a
 // hard ink offset on Hanko Pop and Gekiga, a soft lift, glow or rule elsewhere). A press
 // stamps the control into its own shadow; reduced motion and aria-disabled keep it still.

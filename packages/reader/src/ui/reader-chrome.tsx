@@ -84,7 +84,7 @@ export const DEFAULT_READER_CHROME_LABELS: ReaderChromeLabels = {
   controls: 'Reader controls',
   previousChapter: 'Previous chapter',
   settings: 'Settings',
-  chapters: 'Chapters and language',
+  chapters: 'Chapters',
   moreControls: 'More reader controls',
   pages: 'Pages',
   pageNumber: (page) => `Page ${page}`,

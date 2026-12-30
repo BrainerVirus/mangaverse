@@ -11,16 +11,16 @@ const tokens = {
   light: {
     coral: 'rgb(200, 38, 27)',
     onCoral: 'rgb(255, 250, 240)',
-    background: 'rgb(255, 246, 229)',
+    background: 'rgb(247, 244, 237)',
     card: 'rgb(255, 255, 255)',
     surface: 'rgb(255, 255, 255)',
   },
   dark: {
     coral: 'rgb(255, 90, 71)',
-    onCoral: 'rgb(22, 17, 14)',
-    background: 'rgb(22, 17, 14)',
-    card: 'rgb(33, 26, 22)',
-    surface: 'rgb(33, 26, 22)',
+    onCoral: 'rgb(20, 17, 16)',
+    background: 'rgb(20, 17, 16)',
+    card: 'rgb(31, 27, 25)',
+    surface: 'rgb(31, 27, 25)',
   },
 } as const;
 

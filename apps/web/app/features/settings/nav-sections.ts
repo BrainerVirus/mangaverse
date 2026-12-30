@@ -20,9 +20,10 @@ import type { SettingsNavItem } from './components/SettingsIndexPage.js';
 
 interface SettingsNavEntry {
   readonly label: MessageDescriptor;
-  readonly value: MessageDescriptor;
   readonly to: string;
   readonly icon: LucideIcon;
+  /** Only in a window of the desktop app: a browser always runs the current version. */
+  readonly desktopOnly?: true;
 }
 
 export type SettingsNavSectionKey = 'general' | 'data' | 'advanced';
@@ -40,37 +41,27 @@ export const SETTINGS_NAV_SECTIONS: readonly {
     items: [
       {
         label: msg({ id: 'settings.nav.app', message: `App` }),
-        value: msg({
-          id: 'settings.nav.appHint',
-          message: `Content, storage, and language preferences`,
-        }),
         to: '/settings/app',
         icon: Settings2,
       },
       {
         label: msg({ id: 'settings.nav.reader', message: `Reader` }),
-        value: msg({ id: 'settings.nav.readerHint', message: `Paged, right-to-left` }),
         to: '/settings/reader',
         icon: BookOpen,
       },
       {
         label: msg({ id: 'settings.nav.theme', message: `Theme` }),
-        value: msg({ id: 'settings.nav.themeHint', message: `Hanko Pop · Light` }),
         to: '/theme',
         icon: Palette,
       },
       {
         label: msg({ id: 'settings.nav.updates', message: `Updates` }),
-        value: msg({ id: 'settings.nav.updatesHint', message: `Check for updates` }),
         to: '/settings/updates',
         icon: RefreshCw,
+        desktopOnly: true,
       },
       {
         label: msg({ id: 'settings.nav.shelves', message: `Smart shelves` }),
-        value: msg({
-          id: 'settings.nav.shelvesHint',
-          message: `Rule-based library shelves`,
-        }),
         to: '/settings/shelves',
         icon: Bookmark,
       },
@@ -82,22 +73,16 @@ export const SETTINGS_NAV_SECTIONS: readonly {
     items: [
       {
         label: sourcesPlaceName,
-        value: msg({
-          id: 'settings.nav.extensionsHint',
-          message: `Installed shops and shop settings`,
-        }),
         to: '/extensions',
         icon: Store,
       },
       {
         label: msg({ id: 'settings.nav.backup', message: `Backup & restore` }),
-        value: msg({ id: 'settings.nav.backupHint', message: `Local backup and restore` }),
         to: '/backup',
         icon: Archive,
       },
       {
         label: msg({ id: 'settings.nav.storage', message: `Storage` }),
-        value: msg({ id: 'settings.nav.storageHint', message: `Usage and cache controls` }),
         to: '/storage',
         icon: HardDrive,
       },
@@ -109,28 +94,21 @@ export const SETTINGS_NAV_SECTIONS: readonly {
     items: [
       {
         label: msg({ id: 'settings.nav.advanced', message: `Advanced` }),
-        value: msg({ id: 'settings.nav.advancedHint', message: `Advanced tools and diagnostics` }),
         to: '/advanced',
         icon: SlidersHorizontal,
       },
       {
         label: msg({ id: 'settings.nav.themeEditor', message: `Theme editor` }),
-        value: msg({ id: 'settings.nav.themeEditorHint', message: `Create custom themes` }),
         to: '/advanced/theme',
         icon: Brush,
       },
       {
         label: msg({ id: 'settings.nav.diagnostics', message: `Diagnostics` }),
-        value: msg({
-          id: 'settings.nav.diagnosticsHint',
-          message: `Health checks and troubleshooting`,
-        }),
         to: '/advanced/diagnostics',
         icon: Activity,
       },
       {
         label: msg({ id: 'settings.nav.migration', message: `Migration` }),
-        value: msg({ id: 'settings.nav.migrationHint', message: `Move titles between shops` }),
         to: '/advanced/migration',
         icon: ArrowRightLeft,
       },
@@ -138,10 +116,16 @@ export const SETTINGS_NAV_SECTIONS: readonly {
   },
 ] as const;
 
-/** Resolves the hub's descriptors in the active catalog. */
+/** Resolves the hub's descriptors in the active catalog, without what this device has no use for. */
 export function localizeSettingsNav(
   translate: (descriptor: MessageDescriptor) => string,
-  sections = SETTINGS_NAV_SECTIONS,
+  {
+    sections = SETTINGS_NAV_SECTIONS,
+    desktop,
+  }: {
+    readonly sections?: typeof SETTINGS_NAV_SECTIONS;
+    readonly desktop: boolean;
+  },
 ): {
   readonly key: SettingsNavSectionKey;
   readonly title: string;
@@ -150,11 +134,12 @@ export function localizeSettingsNav(
   return sections.map((section) => ({
     key: section.key,
     title: translate(section.title),
-    items: section.items.map((item) => ({
-      label: translate(item.label),
-      value: translate(item.value),
-      to: item.to,
-      icon: item.icon,
-    })),
+    items: section.items
+      .filter((item) => desktop || item.desktopOnly !== true)
+      .map((item) => ({
+        label: translate(item.label),
+        to: item.to,
+        icon: item.icon,
+      })),
   }));
 }

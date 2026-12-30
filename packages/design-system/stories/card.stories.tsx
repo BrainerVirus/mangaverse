@@ -109,7 +109,7 @@ export const States: Story = {
 
 /**
  * The density budget and the theme frame: 16px interiors on every part, and a border drawn at
- * the theme's `--edge-width` in its `--edge` colour (3px ink in Hanko Pop, the default theme).
+ * the theme's `--edge-width` in its `--edge` colour (2px ink in Hanko Pop, the default theme).
  */
 export const Density: Story = {
   play: async ({ canvasElement }) => {

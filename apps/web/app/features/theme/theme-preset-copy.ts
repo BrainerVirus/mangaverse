@@ -17,7 +17,7 @@ const THEME_PRESET_COPY: Readonly<Record<ThemePresetId, ThemePresetCopy>> = {
     name: msg({ id: 'theme.preset.hankoPop.name', message: 'Hanko Pop' }),
     description: msg({
       id: 'theme.preset.hankoPop.description',
-      message: 'Stamp red, heavy ink edges and hard offset shadows.',
+      message: 'Stamp red and sunflower, ink edges and hard offset shadows.',
     }),
   },
   'sumi-tone': {

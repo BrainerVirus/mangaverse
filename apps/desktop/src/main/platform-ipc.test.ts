@@ -370,6 +370,30 @@ describe('registerPlatformIpc', () => {
     expect(requestHop).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [404, false],
+    [503, true],
+  ])(
+    'says that the site answered %i, so a missing image is not asked again',
+    async (status, retryable) => {
+      const requestHop = vi.fn<RequestHop>(async ({ url }) => ({
+        kind: 'response',
+        status,
+        headers: {},
+        body: Buffer.from('x'),
+        finalUrl: url,
+      }));
+      const handlers = register({
+        networkTransport: { resolveHostAddresses: async () => ['93.184.216.34'], requestHop },
+      });
+      const fn = handlers.get(PLATFORM_IPC.NETWORK_FETCH_BYTES)!;
+      expect(await fn(null, 'https://example.com/page.png')).toMatchObject({
+        ok: false,
+        error: { code: 'network.http-status', retryable, details: { status } },
+      });
+    },
+  );
+
   it('rejects a hostname that resolves to a private address', async () => {
     const requestHop = vi.fn<RequestHop>();
     const handlers = register({

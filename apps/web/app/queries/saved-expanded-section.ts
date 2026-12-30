@@ -2,13 +2,13 @@ import type { InfiniteData, QueryPersister } from '@tanstack/react-query';
 import type { discoverQueryKeys } from '@/features/search';
 
 import { isResultsPage, savedResults } from '../lib/saved-results.js';
-import type { ProviderSectionPage } from './provider-discover.js';
+import type { ProviderSectionPage, ProviderSectionPosition } from './provider-discover.js';
 
 /** The section's key, or the resting key of a page with no section open. */
 type SectionKey =
   | ReturnType<typeof discoverQueryKeys.section>
   | readonly ['discover', 'section', 'idle', boolean];
-type SectionPages = InfiniteData<ProviderSectionPage, number>;
+type SectionPages = InfiniteData<ProviderSectionPage, ProviderSectionPosition>;
 
 function isFirstPage(data: unknown): data is SectionPages {
   const { pages, pageParams } = (data ?? {}) as Partial<Record<keyof SectionPages, unknown>>;
@@ -36,4 +36,4 @@ export const savedExpandedSection = savedResults<SectionPages>({
       ? { pages: pages.slice(0, 1), pageParams: pageParams.slice(0, 1) }
       : undefined,
   resultsOf: ({ pages }) => pages[0]?.results,
-}) as unknown as QueryPersister<ProviderSectionPage, SectionKey, number>;
+}) as unknown as QueryPersister<ProviderSectionPage, SectionKey, ProviderSectionPosition>;
