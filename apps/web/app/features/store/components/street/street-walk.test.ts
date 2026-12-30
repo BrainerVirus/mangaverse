@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { scrollToShop, shopAt, shopForKey, shopsToDraw, type StreetLayout } from './street-walk.js';
 
-/** Shops of 256px, 32px apart, after a 168px arch. */
+/** Shops of 256px, 32px apart, after 168px of room. */
 function street(count: number, view: number, snaps: boolean): StreetLayout {
   const centers = Array.from({ length: count }, (_, index) => 168 + index * 288 + 128);
   const width = 168 + count * 288 + (snaps ? view / 3 : 16);

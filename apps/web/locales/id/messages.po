@@ -15565,7 +15565,7 @@ msgstr "Karena itu kami bertanya sebelum memperbarui."
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
 msgid "store.saved.day"
-msgstr "Anda melihat daftar yang disimpan pada {day}."
+msgstr "Daftar yang disimpan pada {day}."
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -15576,7 +15576,7 @@ msgstr "Tidak ada koneksi."
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
 msgid "store.saved.today"
-msgstr "Anda melihat daftar yang disimpan hari ini pukul {time}."
+msgstr "Daftar yang disimpan hari ini pukul {time}."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15775,7 +15775,9 @@ msgid "store.street.waiting"
 msgstr "{count, plural, one {# info} other {# info}}"
 
 #. A source is drawn as a shop on a street.
+#. A source is drawn as a shop on a street.
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.summary.shops"
 msgstr "{count, plural, one {# toko} other {# toko}}"
@@ -15880,7 +15882,6 @@ msgid "store.view.list"
 msgstr "Daftar"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.view.street"
 msgstr "Jalan"

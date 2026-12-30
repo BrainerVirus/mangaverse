@@ -15565,7 +15565,7 @@ msgstr "C’est pourquoi nous vous demandons avant de mettre à jour."
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
 msgid "store.saved.day"
-msgstr "Vous voyez la liste enregistrée le {day}."
+msgstr "Liste enregistrée le {day}."
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -15576,7 +15576,7 @@ msgstr "Hors connexion."
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
 msgid "store.saved.today"
-msgstr "Vous voyez la liste enregistrée aujourd’hui à {time}."
+msgstr "Liste enregistrée aujourd’hui à {time}."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
@@ -15775,7 +15775,9 @@ msgid "store.street.waiting"
 msgstr "{count, plural, one {# avis} other {# avis}}"
 
 #. A source is drawn as a shop on a street.
+#. A source is drawn as a shop on a street.
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.summary.shops"
 msgstr "{count, plural, one {# boutique} other {# boutiques}}"
@@ -15880,7 +15882,6 @@ msgid "store.view.list"
 msgstr "Liste"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.view.street"
 msgstr "Rue"

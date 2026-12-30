@@ -15749,7 +15749,7 @@ msgstr "Straße der Läden"
 #. js-lingui-explicit-id
 #: app/features/store/components/use-place-names.ts
 msgid "store.street.more"
-msgstr "Weitere Sprachen"
+msgstr "Mehr Sprachen"
 
 #. Short button after "Spanish" and "English": all the other languages.
 #. js-lingui-explicit-id
@@ -15775,7 +15775,9 @@ msgid "store.street.waiting"
 msgstr "{count, plural, one {# Hinweis} other {# Hinweise}}"
 
 #. A source is drawn as a shop on a street.
+#. A source is drawn as a shop on a street.
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.summary.shops"
 msgstr "{count, plural, one {# Laden} other {# Läden}}"
@@ -15880,7 +15882,6 @@ msgid "store.view.list"
 msgstr "Liste"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.view.street"
 msgstr "Straße"

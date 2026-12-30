@@ -15775,7 +15775,9 @@ msgid "store.street.waiting"
 msgstr "{count, plural, one {# avviso} other {# avvisi}}"
 
 #. A source is drawn as a shop on a street.
+#. A source is drawn as a shop on a street.
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.summary.shops"
 msgstr "{count, plural, one {# negozio} other {# negozi}}"
@@ -15880,7 +15882,6 @@ msgid "store.view.list"
 msgstr "Elenco"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.view.street"
 msgstr "Via"
