@@ -18,6 +18,10 @@
       "types": "./dist/motion/index.d.ts",
       "default": "./dist/motion/index.js"
     },
+    "./icons": {
+      "types": "./dist/icons/index.d.ts",
+      "default": "./dist/icons/index.js"
+    },
     "./agent": {
       "types": "./dist/agent.d.ts",
       "default": "./dist/agent.js"
