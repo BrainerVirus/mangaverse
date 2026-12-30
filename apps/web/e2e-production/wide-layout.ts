@@ -65,7 +65,8 @@ export function widthUse(page: Page): Promise<WidthUse> {
         (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== '',
       );
       const painted =
-        element.matches('img, svg, button, input, a, textarea') ||
+        // A settings group has no box of its own, but it takes its column.
+        element.matches('img, svg, button, input, a, textarea, [data-settings-section]') ||
         style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
         parseFloat(style.borderTopWidth) > 0 ||
         style.boxShadow !== 'none';

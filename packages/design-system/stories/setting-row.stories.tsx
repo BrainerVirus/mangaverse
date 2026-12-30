@@ -89,7 +89,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * Rows in one `SettingsSection` with a `DividedList`: one outline for the group, hairlines
+ * Rows in one `SettingsSection` with a `DividedList`: one soft surface for the group, hairlines
  * between, no fill per row. Flipping a switch announces "Saved"; a failing save offers Retry.
  */
 export const Default: Story = {
@@ -113,10 +113,9 @@ export const Default: Story = {
     await waitFor(() => expect(region).toHaveTextContent('Saved'));
 
     await expect(canvas.getByRole('textbox', { name: 'Cache limit' })).toBeDisabled();
-    // Each row holds the 56px floor and paints no fill of its own: the section is the surface.
+    // Each row holds the 52px floor and paints no fill of its own: the section is the surface.
     for (const row of canvasElement.querySelectorAll('[data-setting-row]')) {
-      const layout = present(row.firstElementChild);
-      await expect(layout.getBoundingClientRect().height).toBeGreaterThanOrEqual(56);
+      await expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(52);
       await expect(getComputedStyle(row).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     }
   },
@@ -157,7 +156,9 @@ export const ContainerStacking: Story = {
       present(el).getBoundingClientRect(),
     );
     await expect(present(wideControl).left).toBeGreaterThan(present(wideLabel).right);
-    await expect(wide.getBoundingClientRect().height).toBeGreaterThanOrEqual(56);
+    await expect(present(wide.parentElement).getBoundingClientRect().height).toBeGreaterThanOrEqual(
+      52,
+    );
   },
 };
 

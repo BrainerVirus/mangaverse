@@ -208,14 +208,7 @@ function LocalizedBulkEditBar({
             </span>
           </ActionBarButton>
 
-          {/*
-            The menu popover, not the sheet: the sheet's thick glass cannot nest inside the
-            floating ActionBar's regular glass (DESIGN.md §2.5, GlassSurface refuses it), so a
-            phone would get no actions at all. A menu is the allowed layer and its items keep
-            44px coarse targets.
-          */}
           <ActionMenu
-            presentation="menu"
             label={t({
               id: 'library.actionsForSelected',
               comment: 'Accessible name of the selected-titles actions menu.',

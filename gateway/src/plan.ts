@@ -205,16 +205,42 @@ export function isResourcePlan(name: string): boolean {
   return !(PLAN_OPERATIONS as readonly string[]).includes(name);
 }
 
+const IMAGE_FILE = /\.(?:avif|gif|jpe?g|jxl|png|webp)$/i;
+/** A server may cut the path at these, so what follows says nothing about what it answers. */
+const PATH_CUT = /;|%(?:00|23|25|2f|3b|3f|5c)/i;
+
+const bareHost = (hostname: string) => hostname.toLowerCase().replace(/^www\./, '');
+
 /**
- * Whether image bytes from `host` may use the faster image pace: only a host that serves nothing
- * else. Metadata hosts keep one shared pace, and MangaDex limits each IP to about 5 requests a
+ * Whether image bytes from `path` on `host` (normalized) use the image pace, which is apart from
+ * the host's metadata pace. On a host that also serves metadata only an image file that is no page
+ * of the recipe does: a resource plan there may allow any path, and a page asked for as a picture
+ * must not skip the metadata pace. MangaDex never does: it limits each IP to about 5 requests a
  * second (gateway/README.md, "Tuning note").
  */
-export function hasImagePace(document: CompiledDocument, plan: string, host: string): boolean {
+export function hasImagePace(
+  document: CompiledDocument,
+  plan: string,
+  host: string,
+  path: string,
+): boolean {
   if (!isResourcePlan(plan) || /(^|\.)mangadex\.(org|network)$/.test(host)) return false;
-  const origin = `https://${host}`;
-  return ![...document.operations.values()].some((operation) =>
-    (operation.steps ?? [operation]).some((step) => step.origins.includes(origin)),
+  const pages = [...document.operations.values()]
+    .flatMap((operation) => operation.steps ?? [operation])
+    .filter(({ origins }) =>
+      origins.some((origin) => bareHost(origin.slice('https://'.length)) === bareHost(host)),
+    );
+  if (pages.length === 0) return true;
+  return (
+    IMAGE_FILE.test(path) &&
+    !PATH_CUT.test(path) &&
+    // Servers answer a page with or without its last slash.
+    !pages.some(({ paths }) =>
+      paths.some(
+        (template) =>
+          matchesPathTemplate(path, template) || matchesPathTemplate(`${path}/`, template),
+      ),
+    )
   );
 }
 

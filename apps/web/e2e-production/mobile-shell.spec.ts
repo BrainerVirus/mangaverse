@@ -538,8 +538,15 @@ for (const { code, name } of [
     async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
       if (name !== undefined) {
         await page.goto('/settings/app');
-        await page.getByRole('combobox', { name: 'Locale' }).click();
-        await page.getByRole('option', { name, exact: true }).click();
+        await page.getByRole('combobox', { name: 'Language', exact: true }).click();
+        // The sheet has to stand still first: the click scrolls its target, and a scroll closes it.
+        await expect
+          .poll(async () => {
+            const sheet = await page.locator('[data-presentation="sheet"]').boundingBox();
+            return sheet === null ? null : Math.round(sheet.y + sheet.height);
+          })
+          .toBe(844);
+        await page.getByRole('option', { name }).click();
         await expect(page.locator('html')).toHaveAttribute('lang', code);
         await waitForPingQuiet(page);
       }

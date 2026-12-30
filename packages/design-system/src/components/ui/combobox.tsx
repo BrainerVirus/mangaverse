@@ -15,7 +15,9 @@ import {
   ComboboxList as UiSdkComboboxList,
   ComboboxTrigger as UiSdkComboboxTrigger,
   ComboboxValue as UiSdkComboboxValue,
+  createComboboxController,
 } from '@ui-sdk/react/combobox';
+import { Button } from './button.js';
 import { INPUT_FIELD, POPUP_PRESENCE } from './control-classes.js';
 import { definedProps } from './sdk-parts.js';
 import { listAnnouncement, type ListAnnouncementLabels } from './list-announcement.js';
@@ -42,11 +44,21 @@ interface ComboboxOption {
 interface ComboboxContextValue {
   readonly options: readonly ComboboxOption[];
   readonly invalid: boolean;
+  readonly multiple: boolean;
+  /** The chevron, which takes the focus back from a sheet that a finger closed. */
+  readonly chevron: React.RefObject<HTMLButtonElement | null>;
+  /** The popup, to know which form it had when it closed. */
+  readonly content: React.RefObject<HTMLDivElement | null>;
+  readonly close: () => void;
 }
 
 const ComboboxContext = React.createContext<ComboboxContextValue>({
   options: [],
   invalid: false,
+  multiple: false,
+  chevron: { current: null },
+  content: { current: null },
+  close: () => {},
 });
 
 /** Whether a `ComboboxInput` sits inside `ComboboxChips`, which then owns the field's box. */
@@ -129,6 +141,33 @@ interface CancelableDetails {
   readonly cancel: () => void;
 }
 
+type FocusReturn = 'input' | 'chevron' | null;
+
+/**
+ * The parts the root holds for its sheet. The engine moves the input into the sheet and back, which
+ * drops the focus, so the root puts it back when the sheet is gone: in the input after a key, on the
+ * chevron after a finger, because focusing the input there would bring up the on-screen keyboard.
+ */
+function useComboboxSheet() {
+  const chevron = React.useRef<HTMLButtonElement>(null);
+  const content = React.useRef<HTMLDivElement>(null);
+  const back = React.useRef<FocusReturn>(null);
+  const controller = React.useMemo(() => createComboboxController<string>(), []);
+  const onClose = (reason: string) => {
+    const sheet = content.current?.dataset.presentation === 'sheet';
+    back.current = sheet ? (reason === 'escape-key' ? 'input' : 'chevron') : null;
+  };
+  const onClosed = () => {
+    const target = back.current;
+    back.current = null;
+    if (target === 'input') controller.focus();
+    if (target === 'chevron') chevron.current?.focus({ preventScroll: true });
+  };
+  return { chevron, content, controller, onClose, onClosed };
+}
+
+type ComboboxSheet = ReturnType<typeof useComboboxSheet>;
+
 /**
  * What both roots hand the engine: the plain options, the label lookup, and the unknown-value
  * guard. Unmatched text reaches `onValueChange` only with a custom value allowed; it is then
@@ -136,7 +175,11 @@ interface CancelableDetails {
  * code. The engine empties the input after the refused commit; that one clear is refused too, so
  * the rejected text stays in the field for the person to correct, beside the error that names it.
  */
-function useEngineOptions(props: ComboboxBaseProps, options: readonly ComboboxOption[]) {
+function useEngineOptions(
+  props: ComboboxBaseProps,
+  options: readonly ComboboxOption[],
+  sheet: ComboboxSheet,
+) {
   const {
     filter,
     query,
@@ -166,6 +209,7 @@ function useEngineOptions(props: ComboboxBaseProps, options: readonly ComboboxOp
   const shared = {
     ...definedProps({ filter, query, defaultQuery, open, defaultOpen }),
     ...definedProps({ disabled, readOnly, required, name, form }),
+    presentation: 'auto' as const,
     autoHighlight,
     allowCustomValue: onUnknownValue !== undefined,
     announcement: listAnnouncement(announcementLabels),
@@ -182,7 +226,13 @@ function useEngineOptions(props: ComboboxBaseProps, options: readonly ComboboxOp
       }
       onQueryChange?.(next);
     },
-    onOpenChange: (next: boolean) => onOpenChange?.(next),
+    onOpenChange: (next: boolean, details: { readonly reason: string }) => {
+      if (!next) sheet.onClose(details.reason);
+      onOpenChange?.(next);
+    },
+    onOpenChangeComplete: (next: boolean) => {
+      if (!next) sheet.onClosed();
+    },
   };
   const isUnknown = (value: string) =>
     onUnknownValue !== undefined && !options.some((option) => option.value === value);
@@ -190,13 +240,16 @@ function useEngineOptions(props: ComboboxBaseProps, options: readonly ComboboxOp
   return { shared, refuse, isUnknown };
 }
 
-function SingleRoot({
-  options,
-  ...props
-}: ComboboxSingleProps & { readonly options: readonly ComboboxOption[] }) {
-  const { shared, refuse, isUnknown } = useEngineOptions(props, options);
+interface RootParts {
+  readonly options: readonly ComboboxOption[];
+  readonly sheet: ComboboxSheet;
+}
+
+function SingleRoot({ options, sheet, ...props }: ComboboxSingleProps & RootParts) {
+  const { shared, refuse, isUnknown } = useEngineOptions(props, options, sheet);
   return (
     <UiSdkCombobox
+      controller={sheet.controller}
       {...shared}
       {...definedProps({ value: props.value, defaultValue: props.defaultValue })}
       onValueChange={(next: string | null, details: CancelableDetails) => {
@@ -209,13 +262,11 @@ function SingleRoot({
   );
 }
 
-function MultipleRoot({
-  options,
-  ...props
-}: ComboboxMultipleProps & { readonly options: readonly ComboboxOption[] }) {
-  const { shared, refuse, isUnknown } = useEngineOptions(props, options);
+function MultipleRoot({ options, sheet, ...props }: ComboboxMultipleProps & RootParts) {
+  const { shared, refuse, isUnknown } = useEngineOptions(props, options, sheet);
   return (
     <UiSdkCombobox<string, true>
+      controller={sheet.controller}
       {...shared}
       multiple
       {...definedProps({
@@ -244,14 +295,27 @@ function Combobox(props: ComboboxProps) {
     collectOptions(children, collected);
     return collected;
   }, [children, items]);
-  const context = React.useMemo(() => ({ options, invalid }), [options, invalid]);
+  const sheet = useComboboxSheet();
+  const { chevron, content, controller } = sheet;
+  const multiple = props.multiple === true;
+  const context = React.useMemo(
+    () => ({
+      options,
+      invalid,
+      multiple,
+      chevron,
+      content,
+      close: () => controller.close(),
+    }),
+    [options, invalid, multiple, chevron, content, controller],
+  );
 
   return (
     <ComboboxContext value={context}>
       {props.multiple === true ? (
-        <MultipleRoot {...props} options={options} />
+        <MultipleRoot {...props} options={options} sheet={sheet} />
       ) : (
-        <SingleRoot {...props} options={options} />
+        <SingleRoot {...props} options={options} sheet={sheet} />
       )}
     </ComboboxContext>
   );
@@ -259,14 +323,23 @@ function Combobox(props: ComboboxProps) {
 
 /** The chevron that opens the list; out of the tab order (the input opens it from the keyboard). */
 function ComboboxChevron({ label }: { readonly label: string }) {
+  const { chevron } = React.use(ComboboxContext);
   return (
     <UiSdkComboboxTrigger
+      ref={chevron}
       aria-label={label}
-      className="absolute inset-y-0 right-0 flex w-9 cursor-default items-center justify-center text-muted-foreground data-disabled:cursor-not-allowed [&_svg]:size-4 [&_svg]:transition-transform [&_svg]:duration-quick data-open:[&_svg]:rotate-180 motion-reduce:[&_svg]:transition-none"
+      className="absolute inset-y-0 right-0 flex w-9 cursor-default items-center justify-center rounded-control text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-disabled:cursor-not-allowed [&_svg]:size-4 [&_svg]:transition-transform [&_svg]:duration-quick data-open:[&_svg]:rotate-180 motion-reduce:[&_svg]:transition-none"
     >
       <ChevronDown aria-hidden="true" />
     </UiSdkComboboxTrigger>
   );
+}
+
+/** The Done button, while the list is a sheet. */
+function sheetDone(content: HTMLElement | null): HTMLElement | null {
+  return content?.dataset.presentation === 'sheet'
+    ? content.querySelector<HTMLElement>('[data-slot="combobox-done"]')
+    : null;
 }
 
 interface ComboboxInputProps extends Omit<
@@ -282,8 +355,17 @@ interface ComboboxInputProps extends Omit<
  * with a chevron at inline-end; inside `ComboboxChips` it is the bare text run after the chips.
  */
 const ComboboxInput = React.forwardRef<HTMLInputElement, ComboboxInputProps>(
-  ({ triggerLabel = 'Show options', className, 'aria-invalid': ariaInvalid, ...props }, ref) => {
-    const { invalid } = React.use(ComboboxContext);
+  (
+    {
+      triggerLabel = 'Show options',
+      className,
+      'aria-invalid': ariaInvalid,
+      onKeyDownCapture,
+      ...props
+    },
+    ref,
+  ) => {
+    const { invalid, content } = React.use(ComboboxContext);
     const inChips = React.use(ChipsContext);
     const markedInvalid = invalid || ariaInvalid === true || ariaInvalid === 'true';
     const input = (
@@ -291,6 +373,16 @@ const ComboboxInput = React.forwardRef<HTMLInputElement, ComboboxInputProps>(
         ref={ref}
         {...definedProps(props)}
         {...(markedInvalid ? { 'aria-invalid': true } : {})}
+        onKeyDownCapture={(event: React.KeyboardEvent<HTMLInputElement>) => {
+          onKeyDownCapture?.(event);
+          if (event.key !== 'Tab') return;
+          // Tab closes a dropdown; in the sheet it goes to the button beside the field.
+          const done = sheetDone(content.current);
+          if (done === null) return;
+          event.preventDefault();
+          event.stopPropagation();
+          done.focus();
+        }}
         className={cn(
           inChips
             ? 'h-7 min-w-16 flex-1 bg-transparent text-base md:pointer-fine:text-sm text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed'
@@ -387,13 +479,17 @@ interface ComboboxContentProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly emptyMessage?: React.ReactNode;
   /** A muted heading line above the list, e.g. the current match count and query. */
   readonly header?: React.ReactNode;
+  /** The button that closes the sheet of a `multiple` combobox, which stays open after a choice. */
+  readonly doneLabel?: string | undefined;
 }
 
 /**
  * The popup (DESIGN.md §7.4): SelectContent's material (the popover fill, the theme's edge, the
  * control radius, the third elevation step) and the shared popup presence. It is at least as wide
- * as the field and scrolls its list within the space left in the viewport. Without children it
- * renders the root's `items`.
+ * as the field, never wider than the screen, and scrolls its list within the space left in the
+ * viewport. On a small touch screen it is a bottom sheet, like Select: the engine moves the input
+ * into the sheet's header. A `multiple` one stays open after a choice, so its sheet has a Done button
+ * beside the input. Without children it renders the root's `items`.
  */
 const ComboboxContent = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
   (
@@ -404,16 +500,22 @@ const ComboboxContent = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
       collisionPadding = 8,
       emptyMessage = 'No matches',
       header,
+      doneLabel = 'Done',
       className,
       children,
       ...props
     },
     ref,
   ) => {
-    const { options } = React.use(ComboboxContext);
+    const { options, multiple, content, close } = React.use(ComboboxContext);
+    React.useImperativeHandle<HTMLDivElement | null, HTMLDivElement | null>(
+      ref,
+      () => content.current,
+      [content],
+    );
     return (
       <UiSdkComboboxContent
-        ref={ref}
+        ref={content}
         {...definedProps(props)}
         side={side}
         align={align}
@@ -422,9 +524,21 @@ const ComboboxContent = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
         className={cn(
           'group/combobox z-50 flex min-w-40 select-list-min select-popup-max flex-col overflow-hidden rounded-control edge bg-popover text-popover-foreground shadow-lg outline-none',
           POPUP_PRESENCE,
+          'select-sheet',
           className,
         )}
       >
+        {multiple ? (
+          <Button
+            type="button"
+            variant="ghost"
+            data-slot="combobox-done"
+            className="select-sheet-done"
+            onClick={close}
+          >
+            {doneLabel}
+          </Button>
+        ) : null}
         {header === undefined || header === null || header === false ? null : (
           <p
             data-slot="combobox-header"
@@ -436,7 +550,7 @@ const ComboboxContent = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
         <UiSdkComboboxEmpty className="px-3 py-4 text-center type-meta text-muted-foreground empty:hidden">
           {emptyMessage}
         </UiSdkComboboxEmpty>
-        <UiSdkComboboxList className="scroll-fade-y min-h-0 overflow-y-auto overscroll-contain p-1 empty:hidden">
+        <UiSdkComboboxList className="scroll-fade-overlay-y scroll-fade-inset-1 min-h-0 overflow-y-auto overscroll-contain p-1 empty:hidden">
           {children ??
             options.map((option) => (
               <ComboboxItem
@@ -469,8 +583,8 @@ interface ComboboxItemProps extends Omit<
 }
 
 /**
- * An option: the check slot at inline-start while chosen, the label with the matched run in bold,
- * the meta token at inline-end. The highlight is the accent fill; while the keyboard moves it, the
+ * An option: the label with the matched run in bold, the meta token, and the check at inline-end
+ * while chosen. The highlight is the accent fill; while the keyboard moves it, the
  * inset focus ring marks it too (the fill alone sits near the popover, as on the Menu).
  */
 const ComboboxItem = React.forwardRef<HTMLDivElement, ComboboxItemProps>(
@@ -483,11 +597,11 @@ const ComboboxItem = React.forwardRef<HTMLDivElement, ComboboxItemProps>(
       {...(keywords !== undefined ? { keywords: [...keywords] } : {})}
       {...(disabled !== undefined ? { disabled } : {})}
       className={cn(
-        'relative flex min-h-8 w-full cursor-default select-none items-center gap-2 rounded-control-sm py-1.5 pl-8 pr-2 text-sm outline-none pointer-coarse:min-h-11 data-highlighted:bg-accent data-highlighted:text-accent-foreground group-data-[modality=keyboard]/combobox:data-highlighted:ring-2 group-data-[modality=keyboard]/combobox:data-highlighted:ring-inset group-data-[modality=keyboard]/combobox:data-highlighted:ring-ring data-disabled:pointer-events-none data-disabled:opacity-50',
+        'relative flex min-h-8 w-full cursor-default select-none items-center gap-2 rounded-control-sm py-1.5 ps-2 pe-8 text-sm outline-none pointer-coarse:min-h-11 data-highlighted:bg-accent data-highlighted:text-accent-foreground group-data-[modality=keyboard]/combobox:data-highlighted:ring-2 group-data-[modality=keyboard]/combobox:data-highlighted:ring-inset group-data-[modality=keyboard]/combobox:data-highlighted:ring-ring data-disabled:pointer-events-none data-disabled:opacity-50',
         className,
       )}
     >
-      <span className="absolute left-2 flex size-4 items-center justify-center">
+      <span className="absolute end-2 flex size-4 items-center justify-center">
         <UiSdkComboboxItemIndicator>
           <Check aria-hidden="true" className="size-4" />
         </UiSdkComboboxItemIndicator>

@@ -27,8 +27,8 @@ import { Kbd } from './kbd.js';
  * placement). The context trigger is the same engine's `MenuContextTrigger`; UI SDK's separate
  * `trigger-menu` family is the `@`/`/` caret menu for text fields and is not used here.
  *
- * v1 scope (proposal N1): no submenus (`MenuSub*` are not exported), no sheet presentation (the
- * phone presentation is ActionMenu's Sheet) and no menus-as-data.
+ * v1 scope (proposal N1): no submenus (`MenuSub*` are not exported) and no menus-as-data. On a small
+ * touch screen it is a bottom sheet, like every popup here; `ActionMenu` is the richer phone form.
  */
 
 type Side = 'top' | 'right' | 'bottom' | 'left';
@@ -66,6 +66,7 @@ function Menu({
 }: MenuProps) {
   return (
     <UiSdkMenu
+      presentation="auto"
       {...(open !== undefined ? { open } : {})}
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
       {...(modal !== undefined ? { modal } : {})}
@@ -169,6 +170,7 @@ MenuContextTrigger.displayName = 'MenuContextTrigger';
 const CONTENT = cn(
   'z-50 min-w-40 select-popup-max overflow-y-auto overscroll-contain rounded-control edge bg-popover p-1 text-popover-foreground shadow-lg outline-none',
   POPUP_PRESENCE,
+  'select-sheet',
 );
 
 interface MenuContentProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -233,8 +235,8 @@ const ITEM =
 const DESTRUCTIVE_ITEM =
   'text-destructive data-highlighted:bg-destructive/10 data-highlighted:text-destructive';
 
-/** The check or dot slot at inline-start of checkbox and radio items. */
-const INDICATOR_SLOT = 'absolute left-2 flex size-4 items-center justify-center';
+/** The check or dot slot at inline-end of checkbox and radio items. */
+const INDICATOR_SLOT = 'absolute end-2 flex size-4 items-center justify-center';
 
 interface MenuItemProps extends Omit<
   React.HTMLAttributes<HTMLDivElement>,
@@ -353,7 +355,7 @@ const MenuCheckboxItem = React.forwardRef<HTMLDivElement, MenuCheckboxItemProps>
         {...(onCheckedChange !== undefined
           ? { onCheckedChange: (next: boolean) => onCheckedChange(next) }
           : {})}
-        className={cn(ITEM, 'pl-8', className)}
+        className={cn(ITEM, 'pe-8', className)}
       >
         <span className={INDICATOR_SLOT}>
           <UiSdkMenuItemIndicator>
@@ -415,7 +417,7 @@ const MenuRadioItem = React.forwardRef<HTMLDivElement, MenuRadioItemProps>(
       {...(label !== undefined ? { label } : {})}
       {...(disabled !== undefined ? { disabled } : {})}
       {...(closeOnSelect !== undefined ? { closeOnSelect } : {})}
-      className={cn(ITEM, 'pl-8', className)}
+      className={cn(ITEM, 'pe-8', className)}
     >
       <span className={INDICATOR_SLOT}>
         <UiSdkMenuItemIndicator>

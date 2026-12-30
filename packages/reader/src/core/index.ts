@@ -123,3 +123,8 @@ export {
   type ReaderPageMeasurement,
 } from './measured-page-shape.js';
 export type { ReaderPageData } from './reader-page-data.js';
+export {
+  READER_BACKGROUND_SWATCHES,
+  readerBackgroundSwatch,
+  type ReaderBackgroundSwatch,
+} from './background-swatches.js';

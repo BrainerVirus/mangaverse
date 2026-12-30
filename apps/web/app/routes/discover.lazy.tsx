@@ -56,6 +56,11 @@ import {
   fetchProviderSectionPage,
   getSectionTitle,
   PROVIDER_SECTION_PAGE_SIZE,
+  nextSectionPosition,
+  restSectionOf,
+  splitSectionPages,
+  uniqueTitles,
+  type ProviderSectionPosition,
 } from '../queries/provider-discover.js';
 import {
   discoverHomeSourceQueryOptions,
@@ -236,16 +241,20 @@ function useExpandedSection(
       fetchProviderSectionPage(
         db!,
         meta!.binding,
-        meta!.sectionId,
-        pageParam,
+        typeof pageParam === 'number'
+          ? meta!.sectionId
+          : (restSectionOf(meta!.binding, meta!.sectionId) ?? meta!.sectionId),
+        typeof pageParam === 'number' ? pageParam : pageParam.rest,
         PROVIDER_SECTION_PAGE_SIZE,
         signal,
         explicitContent,
       ),
     persister: savedExpandedSection,
-    initialPageParam: 0,
-    getNextPageParam: (lastPage) =>
-      lastPage.hasMore ? lastPage.offset + PROVIDER_SECTION_PAGE_SIZE : undefined,
+    initialPageParam: 0 as ProviderSectionPosition,
+    getNextPageParam: (_last, pages, _position, positions) =>
+      meta === null
+        ? undefined
+        : nextSectionPosition(meta.binding, meta.sectionId, pages, positions),
     meta: { feedback: { surface: 'inline' }, providerNetwork: true },
     retry: retryTransient,
     retryDelay: transientRetryDelay,
@@ -260,10 +269,8 @@ function useExpandedSection(
     ),
   });
 
-  const results = useMemo(
-    () => query.data?.pages.flatMap((page) => page.results) ?? [],
-    [query.data?.pages],
-  );
+  // Each title once: sites repeat titles between pages, and the rest repeats the section's own.
+  const { results, rest } = useMemo(() => splitSectionPages(query.data), [query.data]);
 
   const [heldFailure] = useHeldFailures([hashKey(queryKey)], [query]);
   const failure = query.isError ? query.error : heldFailure;
@@ -298,6 +305,8 @@ function useExpandedSection(
       : {
           title: meta.title,
           results,
+          rest,
+          ...(meta.sectionId === 'latest' ? { loadedAt: query.dataUpdatedAt } : {}),
           lateNumbers: meta.binding.lateNumbers === true,
           isLoading: query.isLoading,
           isFetchingNextPage: query.isFetchingNextPage,
@@ -339,15 +348,6 @@ function shouldShowProviderHint(
 // The cursor belongs to the cached preview, not to the mounted route. A fresh first
 // page resets it, and overlapping provider pages still advance by the requested limit.
 type CachedPreview = DiscoverSection & { readonly nextOffset?: number };
-
-function uniqueTitles(results: readonly MangaIdentity[]) {
-  const seen = new Set<string>();
-  return results.filter(({ id }) => {
-    if (seen.has(id)) return false;
-    seen.add(id);
-    return true;
-  });
-}
 
 type RailSectionLoadState = { readonly isFetching: boolean; readonly error: unknown };
 

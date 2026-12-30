@@ -107,13 +107,13 @@ function ChipBody({
 }) {
   return (
     <>
-      {GLYPH_OF[state]}
       <span>{children}</span>
       {count === undefined ? null : (
         <span className={cn('tabular-nums', state === 'off' ? 'text-muted-foreground' : undefined)}>
           {count}
         </span>
       )}
+      {GLYPH_OF[state]}
     </>
   );
 }
@@ -124,11 +124,13 @@ export interface ChipProps {
   readonly count?: number | undefined;
   readonly disabled?: boolean | undefined;
   readonly className?: string | undefined;
+  /** Every press, also of the chosen chip, which the group's `onValueChange` leaves out. */
+  readonly onClick?: (() => void) | undefined;
   readonly children: React.ReactNode;
 }
 
 /** One chip inside a {@link ChipGroup}; the group owns its state and focus. */
-export function Chip({ value, count, disabled, className, children }: ChipProps) {
+export function Chip({ value, count, disabled, className, onClick, children }: ChipProps) {
   const group = React.useContext(ChipGroupContext);
   if (group === null) throw new Error('Chip must be rendered inside a ChipGroup.');
   const state = group.stateOf(value);
@@ -151,6 +153,7 @@ export function Chip({ value, count, disabled, className, children }: ChipProps)
         data-state={state}
         {...named}
         {...(disabled !== undefined ? { disabled } : {})}
+        {...(onClick !== undefined ? { onClick } : {})}
         className={classes}
       >
         {body}
@@ -164,6 +167,7 @@ export function Chip({ value, count, disabled, className, children }: ChipProps)
       data-state={state}
       {...named}
       {...(disabled !== undefined ? { disabled } : {})}
+      {...(onClick !== undefined ? { onClick } : {})}
       className={classes}
     >
       {body}

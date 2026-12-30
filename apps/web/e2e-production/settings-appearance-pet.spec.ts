@@ -254,24 +254,23 @@ for (const viewport of VIEWPORTS) {
 
     await setAppContentLanguages(page, ['Spanish', 'Japanese']);
     await expect(page.getByRole('button', { name: 'Remove English' })).toHaveCount(0);
-    await expect(page.getByText('2 of 32 selected')).toBeVisible();
+    await expect(page.getByText('You see only titles in these languages.')).toBeVisible();
     await expectNoOverflow(page, `${viewport.name} languages`);
     await shot(page, `${viewport.name}-${viewport.mode.toLowerCase()}-languages`);
 
     await reloadDurable(page);
-    await expect(page.getByRole('radio', { name: /Only these languages/ })).toBeChecked();
     await expect(page.getByRole('button', { name: 'Remove Spanish' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Remove Japanese' })).toBeVisible();
 
-    // An empty list is refused inline and never saved; All languages is saved at once.
+    // An empty list means every language again, and that is saved too.
     await page.getByRole('button', { name: 'Remove Spanish' }).click();
     await page.getByRole('button', { name: 'Remove Japanese' }).click();
-    await expect(page.getByRole('alert')).toContainText('Choose at least one language');
-    await page.getByRole('radio', { name: /All languages/ }).click();
-    await expect(page.getByRole('combobox', { name: 'Add a language' })).toHaveCount(0);
+    await expect(page.getByText('You see titles in every language.')).toBeVisible();
+    await page.getByRole('heading', { level: 1, name: 'App settings' }).click();
     await waitForPingQuiet(page);
     await reloadDurable(page);
-    await expect(page.getByRole('radio', { name: /All languages/ })).toBeChecked();
+    await expect(page.getByText('You see titles in every language.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Remove (?!local data)/ })).toHaveCount(0);
 
     expect(errors, 'console and page errors').toEqual([]);
   });

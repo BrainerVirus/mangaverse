@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ChevronLeft, X } from 'lucide-react';
 import { cn } from '@design-system/lib/cn.js';
+import { useMediaQuery } from '@design-system/hooks/use-media-query.js';
 import { GlassPanel } from '../glass-panel.js';
 import { OverlayTexture } from './dialog.js';
 import { buttonSizes, buttonVariants } from './button-variants.js';
@@ -338,7 +339,11 @@ interface SheetContentProps extends Omit<
   BehaviorSheetPopupProps,
   'ref' | 'onCloseAutoFocus' | 'onEscapeKeyDown'
 > {
-  side?: keyof typeof sideClasses;
+  /**
+   * `auto` (the default) is a panel at the right, and a bottom sheet on a phone. Name a side only
+   * for a panel that keeps it at every width.
+   */
+  side?: keyof typeof sideClasses | 'auto';
   /**
    * `glass` is the GSAP-driven path the reader settings sheet uses. `reader`
    * is the same path on the dark stage tier (§7.6): stage glass, never the
@@ -374,6 +379,9 @@ interface SheetContentProps extends Omit<
   slide?: boolean;
 }
 
+/** A window as narrow as a phone's, where a side panel would leave a strip of dead page. */
+const PHONE_QUERY = '(max-width: 599.98px)';
+
 /** Whether the sheet panel paints the reader stage tier (§7.6). */
 const SheetReaderContext = React.createContext(false);
 
@@ -406,7 +414,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
     {
       className,
       children,
-      side = 'right',
+      side: wantedSide = 'auto',
       surface = 'default',
       onCloseAutoFocus,
       onEscapeKeyDown,
@@ -418,6 +426,8 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
     },
     ref,
   ) => {
+    const phone = useMediaQuery(PHONE_QUERY);
+    const side = wantedSide === 'auto' ? (phone ? 'bottom' : 'right') : wantedSide;
     const fixed = layout === 'fixed';
     const bottomSheet = surface === 'default' && side === 'bottom';
     const modal = React.use(SheetModalContext);

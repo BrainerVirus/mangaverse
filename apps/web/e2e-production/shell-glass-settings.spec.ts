@@ -10,7 +10,7 @@ test('Given the web build, When opening App settings, Then no DNS controls are e
 }) => {
   await page.goto('/settings/app');
   await expect(page.getByRole('heading', { name: 'App settings', exact: true })).toBeVisible();
-  await expect(page.getByLabel('Locale', { exact: true })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Language', exact: true })).toBeVisible();
   await expect(page.getByLabel('DNS resolver', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Apply DNS resolver' })).toHaveCount(0);
 });
@@ -29,7 +29,7 @@ test('Given Reduced transparency, When enabled, Then shell glass resolves solid 
 
   const transparency = page.getByRole('switch', { name: 'Transparency' });
   await expect(transparency).toBeVisible();
-  await expect(transparency).not.toBeChecked();
+  await expect(transparency).toBeChecked();
   await transparency.click();
 
   await expect(page.locator('html')).toHaveAttribute('data-transparency', 'solid');
@@ -46,7 +46,7 @@ test('Given Reduced transparency, When enabled, Then shell glass resolves solid 
   expect(stageFilter).toBe('none');
 
   await reloadDurable(page);
-  await expect(page.getByRole('switch', { name: 'Transparency' })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Transparency' })).not.toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('data-transparency', 'solid');
 
   await page.getByRole('switch', { name: 'Transparency' }).click();
@@ -65,7 +65,7 @@ test('Given Reduced motion, When enabled, Then the app stays reduced across OS c
   await page.goto('/settings/app');
 
   const motion = page.getByRole('switch', { name: 'Motion' });
-  await expect(motion).not.toBeChecked();
+  await expect(motion).toBeChecked();
   await motion.click();
   await expect(page.locator('html')).toHaveAttribute('data-glass', 'cheap');
 
@@ -74,7 +74,7 @@ test('Given Reduced motion, When enabled, Then the app stays reduced across OS c
   await expect(page.locator('html')).toHaveAttribute('data-glass', 'cheap');
 
   await reloadDurable(page);
-  await expect(page.getByRole('switch', { name: 'Motion' })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Motion' })).not.toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('data-glass', 'cheap');
 });
 

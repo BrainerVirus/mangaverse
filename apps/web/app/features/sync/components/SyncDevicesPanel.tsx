@@ -73,12 +73,6 @@ function LocalizedSyncDevicesPanel({ db, config }: SyncDevicesPanelProps) {
       <h3 className="type-heading text-foreground">
         {t({ id: 'sync.devices.title', message: `Signed-in devices` })}
       </h3>
-      <p className="type-body text-muted-foreground">
-        {t({
-          id: 'sync.devices.hint',
-          message: `Revoking a session blocks it from MangaVerse sync and services with its current or a refreshed sign-in. It does not erase downloads on that device, revoke your email, or delete your account. If an email inbox is compromised, disable the account instead.`,
-        })}
-      </p>
       {!shown ? (
         <div className="flex">
           <Button variant="outline" onClick={() => dispatchShown(true)}>
@@ -86,7 +80,15 @@ function LocalizedSyncDevicesPanel({ db, config }: SyncDevicesPanelProps) {
           </Button>
         </div>
       ) : (
-        <ShownSyncDevicesPanel db={db} config={config} />
+        <>
+          <p className="type-meta text-muted-foreground">
+            {t({
+              id: 'sync.devices.revokeHint',
+              message: `Revoking signs a device out of sync; its downloads and your account stay. If someone got into your email, disable the account instead.`,
+            })}
+          </p>
+          <ShownSyncDevicesPanel db={db} config={config} />
+        </>
       )}
     </div>
   );

@@ -219,7 +219,7 @@ function QuickLookSession({
         if (!open) close();
       }}
     >
-      <SheetContent side="right" className="max-w-md">
+      <SheetContent className="tablet:max-w-md">
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>

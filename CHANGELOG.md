@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Discover's full lists no longer stop at the first page: every title a shop sends is shown, and when a shop's list ends its other titles continue under "More from" the shop. "Most read" has "See all" too.
+- New chapters are grouped by when they came out (last hour, today, yesterday, weekday, last week, month, year), with chips to jump between them, for shops whose recipe gives dates. Recipes can now declare `latestChapter` and `latestChapterAt`.
 - Promoted MangaSushi, Olympus Scanlation, and Flame Comics to the production gateway policy.
 - Drafted nightly gateway policy entries for MangaSushi, Olympus Scanlation, and Flame Comics.
 - declarative clientFilter search support with diacritic-insensitive token matching, relevance ranking, local pagination, and bounded in-memory TTL catalog caching for static-index v2 recipes (#951).
@@ -30,6 +32,15 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - Hanko Pop looks like a printed cover: stamp red and sunflower on neutral paper instead of cream on cream, lighter ink edges, and a deeper black at night. A focused text field shows one bold outline instead of three, the search field on computers has no second box around it, and the clear cross of a search field follows the theme.
+- Settings are a quiet list now: only names and their answers, and a short line only where a choice has a cost. On phones the choices open from the bottom of the screen, here and in every other list of choices. On a computer the groups stand on soft panels in two columns, thin lines part the rows, and the list beside an open page is a small sidebar. Updates shows only in the desktop app, where it does something.
+- The basic settings were made again: the languages you read are tags, with yours one tap away and none meaning every language; the app's language lists each one in its own name; the space for covers and pages is a slider over real sizes that says what is in use and applies when it is let go; and reader settings open with a small page that shows each choice at once.
+- Every list of choices marks the chosen one with a check on the right, on phones and computers.
+- On phones the languages you read, the search language and the actions for selected titles open from the bottom of the screen, instead of a list that could be wider than the screen. The languages list has a Done button.
+- On phones the library filters, a title's preview and a shop's error details open from the bottom of the screen too, not from the side.
+- The edge of a scrolling list is the same dark shadow as the page's; it no longer fades to white.
+- App settings put the language, space for covers and shortcuts together under "This device", and the reader settings of one title show only what differs from your other titles.
+- The web gateway's daily limit per account is flexible: past a share of 10,000 requests a reader goes on while 40,000 are left for the four others (`DAILY_KEPT_FOR_OTHERS`). One account may use 80% of a source's pace instead of half.
+- The web gateway asks its limiter once for most pages and twice for a new cover instead of up to four times (one more on MangaDex). Pictures have their own pace on every source but MangaDex (`IMAGE_RPM`, `IMAGE_BURST`), also when a shop serves them from its own site, and no longer count toward how many requests a source gets at once. Nightly runs faster paces first, to be measured.
 - History is a plain list made for touch: tap a row to go on reading, swipe left to delete, swipe right for the title page and hold for every action. Deleting and clearing a time range offer Undo, chapters read in a row share one line, and wide screens show the last seven days beside the list.
 - Place History in the primary navigation bar (Discover, Library, Search, History) and move Store into the mobile More sheet.
 - outbound recipe, provider, and gateway fetches now send a standard web-browser User-Agent and kind-appropriate Accept/Accept-Language headers while preserving gateway header-injection blocks and imageReferer rules (#943)
@@ -74,6 +85,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The Motion and Transparency switches read as off while both were fully on.
 - The installed web app and `/` now open at Discover for a signed-in reader, with the logo on the theme's canvas on phones while it starts, instead of flashing the landing page and an empty page on the way to Library.
 - Automatic version bump for manual production web promotions (X.Y.(Z+1)-web.YYYYMMDD.<run>) and per-build /sw.js stamping so installed PWAs detect updates on every deploy.
 - Preserved release IDs during library update checks, forwarded POST requests in Developer Page recipe tests, refined Discover sticky header pointer/focus behavior, and hardened client-side search against standalone combining marks.

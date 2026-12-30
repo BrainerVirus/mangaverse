@@ -7,7 +7,7 @@ import {
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router';
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { notify } from '@app/design-system';
 import { resolveReadingRecapTimeZone, type ReadingHistoryClearPeriod } from '@app/shared';
 import {
@@ -29,6 +29,12 @@ import { saveFeedback } from '../lib/feedback.js';
 import { historyQueryFromSearch, historySearchFromQuery } from '../lib/history-route-search.js';
 import { readerSessionState } from '../lib/navigation-history.js';
 import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
+
+/**
+ * The undo offers still open. Clearing everything withdraws them: one row would come back alone.
+ * An offer outlives the page (it is a toast), so the list does too.
+ */
+const undoKeys = new Set<string>();
 
 export const Route = createLazyFileRoute('/library_/history')({
   component: HistoryRoute,
@@ -109,8 +115,6 @@ function LocalizedHistoryRoute() {
     onSettled: invalidateHistory,
   });
 
-  /** The undo offers still open. Clearing everything withdraws them: one row would come back alone. */
-  const undoKeys = useRef(new Set<string>());
   /** Says what went and offers it back for eight seconds. */
   const offerUndo = (removed: {
     readonly rows: readonly ReadingHistoryEntry[];
@@ -119,7 +123,7 @@ function LocalizedHistoryRoute() {
     const [first] = removed.rows;
     if (first === undefined) return;
     const key = `history:${first.id}`;
-    undoKeys.current.add(key);
+    undoKeys.add(key);
     notify.undoable({
       key,
       message: t({
@@ -173,8 +177,8 @@ function LocalizedHistoryRoute() {
     },
     onSuccess: (result, period) => {
       if (period === 'all') {
-        for (const key of undoKeys.current) notify.dismissUndoable(key);
-        undoKeys.current.clear();
+        for (const key of undoKeys) notify.dismissUndoable(key);
+        undoKeys.clear();
         feedback.onSuccess(
           t({ id: 'history.clearedAllSuccess', message: 'Reading history cleared.' }),
         );
