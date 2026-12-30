@@ -33,7 +33,7 @@ export function RollingText({ text, className }: RollingTextProps) {
   return (
     <span data-slot="rolling-text" className={cn('tabular-nums', className)}>
       <span className="sr-only select-none">{text}</span>
-      <span aria-hidden="true">
+      <span aria-hidden="true" className="isolate">
         {piecesOf(text).map((piece) =>
           piece.number ? (
             <span key={piece.key} className="whitespace-nowrap">
@@ -41,6 +41,7 @@ export function RollingText({ text, className }: RollingTextProps) {
                 /\d/.test(character) ? (
                   <span key={place} data-digit={character} className="rolling-digit">
                     {character}
+                    <span className="rolling-digit-reel" />
                   </span>
                 ) : (
                   character

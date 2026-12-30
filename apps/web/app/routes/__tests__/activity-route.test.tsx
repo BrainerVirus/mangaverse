@@ -214,7 +214,7 @@ describe('/library/activity route', () => {
       mocks.db,
       expect.objectContaining({ period: 'month' }),
     );
-    expect(screen.getByText('8', { selector: '.sr-only' })).toBeInTheDocument();
+    expect(await screen.findByText('8', { selector: '.sr-only' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'History' }));
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library/history' });

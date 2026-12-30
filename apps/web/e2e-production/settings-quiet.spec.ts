@@ -152,6 +152,56 @@ test.describe('on a phone', () => {
     await expect(slider).toHaveAttribute('aria-valuetext', '10 GB', { timeout: 30_000 });
   });
 
+  test('Given the space slider, When a finger lets go between two sizes, Then the thumb goes from there to its size without a jerk', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.goto('/settings/app');
+    const slider = page.getByRole('slider', { name: 'Space for covers and pages' });
+    await expect(slider).toBeVisible({ timeout: 30_000 });
+    await slider.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const track = (await page
+      .locator('#image-cache-limit [data-slot="slider-track"]')
+      .boundingBox())!;
+    const thumb = page.locator('#image-cache-limit [data-slot="slider-thumb"]');
+    const centre = () =>
+      thumb.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return box.left + box.width / 2;
+      });
+    const touch = await finger(page);
+    const start = await centre();
+    const line = track.y + track.height / 2;
+    // Seven sizes, so six gaps: let go 0.35 of a gap past the fifth size.
+    const gap = (track.width - 20) / 6;
+    const size = track.x + 10 + gap * 4;
+    const end = size + gap * 0.35;
+    await touch('touchStart', start, line);
+    for (let step = 1; step <= 10; step += 1)
+      await touch('touchMove', start + ((end - start) * step) / 10, line);
+    // It stands under the finger, not on the size.
+    await expect.poll(async () => Math.abs((await centre()) - end)).toBeLessThan(2);
+    const painted = thumb.evaluate(
+      (element) =>
+        new Promise<number[]>((done) => {
+          const seen: number[] = [];
+          const look = () => {
+            const box = element.getBoundingClientRect();
+            seen.push(box.left + box.width / 2);
+            if (seen.length < 90) requestAnimationFrame(look);
+            else done(seen);
+          };
+          requestAnimationFrame(look);
+        }),
+    );
+    await touch('touchEnd', end, line);
+    const seen = await painted;
+    expect(Math.min(...seen)).toBeGreaterThan(size - 2);
+    expect(Math.max(...seen)).toBeLessThan(end + 2);
+    expect(Math.abs(seen.at(-1)! - size)).toBeLessThan(2);
+    await expect(slider).toHaveAttribute('aria-valuetext', '2 GB');
+  });
+
   for (const [source, reduce] of [
     ['the phone', (page: Page) => page.emulateMedia({ reducedMotion: 'reduce' })],
     [

@@ -129,6 +129,18 @@ test('Given read and added titles, When the recap is enabled, Then period switch
   await expect(statCell(page, 'Chapters read').locator('dd .sr-only')).toHaveText('1');
   await expect(statCell(page, 'Series read').locator('dd .sr-only')).toHaveText('1');
   await expect(statCell(page, 'New titles').locator('dd .sr-only')).toHaveText('2');
+  // What is painted is the digit itself, and nothing clips a theme's glow around it.
+  const digit = await statCell(page, 'New titles')
+    .locator('.rolling-digit')
+    .evaluate((element) => {
+      const reel = element.querySelector('.rolling-digit-reel')!;
+      const moved = Number.parseFloat(getComputedStyle(reel, '::before').translate.split(' ')[1]!);
+      return {
+        overflow: getComputedStyle(element).overflow,
+        shown: Math.round(-moved / element.getBoundingClientRect().height),
+      };
+    });
+  expect(digit).toEqual({ overflow: 'visible', shown: 2 });
   await expect(page.getByText('Local only')).toBeVisible();
   const recapText = await page.locator('[data-page-container="read"]').innerText();
   expect(recapText).not.toMatch(/\b(duration|minutes?|hours?|time spent)\b/i);

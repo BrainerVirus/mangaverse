@@ -9,6 +9,12 @@ export interface SliderFollowOptions {
   readonly reducedMotion?: boolean;
 }
 
+/** How to stop what still moves a slider: a finger on it, or its thumb settling. */
+const moving = new WeakMap<
+  HTMLElement,
+  { readonly held: () => boolean; readonly stop: () => void }
+>();
+
 /** Where the thumb's centre is painted for `share` of a track, its edges kept inside. */
 const place = (share: number, track: number, thumb: number) => thumb / 2 + share * (track - thumb);
 
@@ -27,7 +33,10 @@ export function sliderFollow(
   const track = control.querySelector<HTMLElement>('[data-slot="slider-track"]');
   const input = control.querySelector<HTMLInputElement>('input[type="range"]');
   if (reducedMotion || thumb === null || fill === null || track === null || input === null) return;
-  gsap.killTweensOf(thumb);
+  // A second finger leaves the slider to the first; a new press ends the last one's settling.
+  const before = moving.get(thumb);
+  if (before?.held() === true) return;
+  before?.stop();
 
   // Read once: the track does not move while a finger holds it.
   const box = track.getBoundingClientRect();
@@ -42,16 +51,18 @@ export function sliderFollow(
   const paint = (offset: number) => {
     // The thumb is turned by its own `rotate`, so the push is turned back to stay level.
     thumb.style.transform = `rotate(-${angle}) translateX(${offset * forward}px) rotate(${angle})`;
-    const width = stepped() - size / 2;
-    const share = width / Math.max(1, box.width - size);
-    const painted = share * box.width;
-    fill.style.transform = painted < 1 ? '' : `scaleX(${Math.max(0, 1 + offset / painted)})`;
+    const share = (stepped() - size / 2) / Math.max(1, box.width - size);
+    // On the first step the fill has no width to scale, so it gets one pixel of it.
+    const painted = Math.max(1, share * box.width);
+    fill.style.minWidth = painted === 1 ? '1px' : '';
+    fill.style.transform = `scaleX(${Math.max(0, 1 + offset / painted)})`;
     fill.style.transformOrigin = forward === 1 ? 'left' : 'right';
   };
   const clear = () => {
     thumb.style.transform = '';
     fill.style.transform = '';
     fill.style.transformOrigin = '';
+    fill.style.minWidth = '';
   };
 
   let finger = clientX;
@@ -66,25 +77,51 @@ export function sliderFollow(
   };
   const onMove = (event: PointerEvent) => {
     if (event.pointerId !== pointerId) return;
+    // The button was let go where the page could not hear it, such as over another window.
+    if (event.pointerType === 'mouse' && event.buttons === 0) {
+      letGo();
+      return;
+    }
     finger = event.clientX;
     dragging ||= Math.abs(finger - clientX) > DRAG_SLOP_PX;
   };
-  const onEnd = (event: PointerEvent) => {
-    if (event.pointerId !== pointerId) return;
+  const release = () => {
     gsap.ticker.remove(tick);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onEnd);
     window.removeEventListener('pointercancel', onEnd);
-    if (!dragging) return;
-    const from = { offset: offset() };
-    gsap.to(from, {
-      offset: 0,
+  };
+  const letGo = () => {
+    release();
+    if (!dragging) {
+      moving.delete(thumb);
+      return;
+    }
+    // What is left of the way from the step to the finger. The step is read again every frame, so
+    // the thumb stays put when the saved value arrives a moment after the finger left.
+    const left = { share: 1 };
+    const settling = gsap.to(left, {
+      share: 0,
       duration: DURATION.standard / 1000,
       ease: EASING.settle,
-      onUpdate: () => paint(from.offset),
-      onComplete: clear,
+      onUpdate: () => paint(left.share * offset()),
+      onComplete: () => {
+        clear();
+        moving.delete(thumb);
+      },
+    });
+    moving.set(thumb, {
+      held: () => false,
+      stop: () => {
+        settling.kill();
+        clear();
+      },
     });
   };
+  const onEnd = (event: PointerEvent) => {
+    if (event.pointerId === pointerId) letGo();
+  };
+  moving.set(thumb, { held: () => true, stop: release });
   // The ticker runs just before a frame is painted, after the slider has moved its thumb to a step.
   gsap.ticker.add(tick);
   window.addEventListener('pointermove', onMove);
