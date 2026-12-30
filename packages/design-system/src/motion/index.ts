@@ -58,6 +58,8 @@ export {
   type SwipeSide,
 } from './shell/swipe-row.js';
 
+export { createDrum, type Drum, type DrumOptions } from './shell/drum.js';
+
 export {
   createPullToRefresh,
   HOLD_EVENT,

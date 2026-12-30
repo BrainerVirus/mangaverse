@@ -124,7 +124,7 @@ test('Given a phone, Then the chrome is one thumb deck on an inset stage plate',
   expect(box.y).toBeGreaterThan(844 - 220);
   expect(844 - (box.y + box.height)).toBeLessThanOrEqual(16);
 
-  for (const name of ['Settings', 'Chapters and language', 'Previous chapter', 'Next chapter']) {
+  for (const name of ['Settings', 'Chapters', 'Previous chapter', 'Next chapter']) {
     await expect(toolbar.getByRole('button', { name, exact: true })).toHaveCount(1);
     await expect(toolbar.getByRole('button', { name, exact: true })).toBeVisible();
   }
