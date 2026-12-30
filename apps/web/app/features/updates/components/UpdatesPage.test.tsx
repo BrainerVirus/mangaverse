@@ -14,19 +14,15 @@ const idle: PlatformUpdateState = {
   phase: { kind: 'idle' },
 };
 
-function renderPage(state: PlatformUpdateState | null, isDesktop = true) {
+function renderPage(state: PlatformUpdateState | null) {
   const onCheck = vi.fn<() => void>();
   const onInstall = vi.fn<() => void>();
-  const view = render(
-    <UpdatesPage state={state} isDesktop={isDesktop} onCheck={onCheck} onInstall={onInstall} />,
-  );
+  const view = render(<UpdatesPage state={state} onCheck={onCheck} onInstall={onInstall} />);
   return {
     onCheck,
     onInstall,
     rerender: (next: PlatformUpdateState | null) =>
-      view.rerender(
-        <UpdatesPage state={next} isDesktop={isDesktop} onCheck={onCheck} onInstall={onInstall} />,
-      ),
+      view.rerender(<UpdatesPage state={next} onCheck={onCheck} onInstall={onInstall} />),
   };
 }
 
@@ -101,12 +97,6 @@ describe('UpdatesPage', () => {
       true,
     );
     expect(screen.getByRole('status').textContent).toBe('Updates are off in this build');
-  });
-
-  it('Given the web build, Then it explains and offers no button', () => {
-    renderPage(null, false);
-    expect(screen.getByText(/handled by the desktop app/)).toBeTruthy();
-    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('Given the state is not known yet, Then it shows loading and no button', () => {

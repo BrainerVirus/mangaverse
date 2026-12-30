@@ -223,8 +223,10 @@ test('Given a library card, When status and favorite are changed from its overfl
     .locator('[data-library-card]')
     .getByRole('button', { name: `More actions for ${TITLE}` })
     .click();
-  await expect(page.getByRole('menuitem', { name: 'Status: Planned (current)' })).toBeVisible();
-  await page.getByRole('menuitem', { name: 'Status: Reading' }).click();
+  await expect(
+    page.getByRole('menuitemradio', { name: 'Status: Planned (current)' }),
+  ).toBeVisible();
+  await page.getByRole('menuitemradio', { name: 'Status: Reading' }).click();
   await expect(page.getByText('Status set to Reading').first()).toBeVisible({ timeout: 10_000 });
   await expect(card.locator('[data-manga-card-status]')).toHaveText('Reading');
   await expect(page.getByRole('menu')).toHaveCount(0);
@@ -264,7 +266,9 @@ test('Given a library card, When status and favorite are changed from its overfl
     .getByRole('button', { name: `More actions for ${TITLE}` })
     .click();
   await expect(page.getByRole('menuitem', { name: 'Remove favorite' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Status: Reading (current)' })).toBeVisible();
+  await expect(
+    page.getByRole('menuitemradio', { name: 'Status: Reading (current)' }),
+  ).toBeVisible();
   await page.keyboard.press('Escape');
 });
 
@@ -450,7 +454,7 @@ test('Given the Settings shelf editor, When a shelf is created, applied, edited,
     .locator('[data-library-card]')
     .getByRole('button', { name: `More actions for ${TITLE}` })
     .click();
-  await page.getByRole('menuitem', { name: 'Status: Reading' }).click();
+  await page.getByRole('menuitemradio', { name: 'Status: Reading' }).click();
   await expect(page.getByText('Status set to Reading').first()).toBeVisible({ timeout: 10_000 });
   await waitForPingQuiet(page);
 
@@ -491,7 +495,7 @@ test('Given the Settings shelf editor, When a shelf is created, applied, edited,
     .locator('[data-library-card]')
     .getByRole('button', { name: `More actions for ${TITLE}` })
     .click();
-  await page.getByRole('menuitem', { name: 'Status: Completed' }).click();
+  await page.getByRole('menuitemradio', { name: 'Status: Completed' }).click();
   await expect(page.getByText('Status set to Completed').first()).toBeVisible({
     timeout: 10_000,
   });

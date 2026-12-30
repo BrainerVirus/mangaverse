@@ -90,7 +90,7 @@ test('Given Settings → App signed-in, Then the Sync status row and signed-in d
             fullPage: true,
           });
           const syncCard = page
-            .locator('div.rounded-box.bg-card')
+            .locator('[data-settings-section]')
             .filter({ has: page.getByRole('heading', { name: 'Sync', exact: true }) })
             .first();
           await syncCard.screenshot({

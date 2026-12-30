@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -292,8 +292,79 @@ export function findTransitionAllViolations(root = ROOT) {
   return findings;
 }
 
+/**
+ * The only stylesheet rules that may fade with a mask, each because it is art or a clamped text,
+ * not the edge of a scroller. A scroller uses `scroll-fade-overlay-y`: a mask dissolves its content
+ * into the surface behind it, which reads as a white smear on a light popup (DESIGN.md "Scroll
+ * fades"). Adding a name here needs the same reason.
+ */
+const FADE_MASK_RULES = [
+  /^@utility genre-tile$/, // the screentone of a tile
+  /^@utility peek-art$/, // the cover above a peek sheet
+  /^@utility expandable-box$/, // text folded behind Show more; it does not scroll
+  /^\[data-slot="?status-page-texture"?\]$/, // a decorative band
+  /^\[data-chapter-wheel\]$/, // a wheel picker, whose rows turn away on the dark stage
+];
+const MASK = /(?:^|[;{])\s*((?:-webkit-)?mask(?:-image)?)\s*:\s*([^;{}]*)/gim;
+
+/** The prelude of the outermost rule that encloses `index`, skipping `@layer` and `@media`. */
+function enclosingRule(css, index) {
+  const open = [];
+  let start = 0;
+  for (let i = 0; i < index; i += 1) {
+    if (css[i] === "{") {
+      open.push(css.slice(start, i).trim().replace(/\s+/g, " "));
+      start = i + 1;
+    } else if (css[i] === "}") {
+      open.pop();
+      start = i + 1;
+    } else if (css[i] === ";") start = i + 1;
+  }
+  return open.find((prelude) => !/^@(?:layer|media|supports|container)\b/.test(prelude)) ?? "";
+}
+
+function stylesheets(root) {
+  const files = [];
+  const walk = (dir) => {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (SKIP.has(entry.name)) continue;
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith(".css")) files.push(path);
+    }
+  };
+  walk(join(root, "apps"));
+  walk(join(root, "packages"));
+  return files;
+}
+
+/** Every gradient mask outside the named art and text rules under apps/ and packages/. */
+export function findFadeMaskViolations(root = ROOT) {
+  const findings = [];
+  for (const path of stylesheets(root)) {
+    const raw = readFileSync(path, "utf8");
+    const content = stripCommentsAndStrings(raw);
+    for (const match of content.matchAll(MASK)) {
+      if (!/gradient|var\(/i.test(match[2])) continue;
+      const at = match.index + match[0].indexOf(match[1]);
+      // Attribute values are blanked with the strings, so the rule's name is read from the source.
+      const rule = enclosingRule(
+        raw.replace(/\/\*[\s\S]*?\*\//g, (text) => text.replace(/[^\n]/g, " ")),
+        at,
+      );
+      if (FADE_MASK_RULES.some((allowed) => allowed.test(rule))) continue;
+      findings.push({
+        location: `${toPosixPath(relative(root, path))}:${lineAt(content, at)}`,
+        message: `"${rule}" fades with a mask, which dissolves content into its surface. Use scroll-fade-overlay-y, the shared dark edge shadow.`,
+      });
+    }
+  }
+  return findings;
+}
+
 function main() {
-  const findings = findTransitionAllViolations(ROOT);
+  const findings = [...findTransitionAllViolations(ROOT), ...findFadeMaskViolations(ROOT)];
   if (findings.length === 0) {
     console.log("css conventions: ok");
     return;

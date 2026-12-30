@@ -117,7 +117,7 @@ describe('Spanish batch 6 render probes', () => {
       lastCheckedAt: null,
       phase: { kind: 'idle' },
     };
-    render(<UpdatesPage state={state} isDesktop onCheck={() => {}} onInstall={() => {}} />);
+    render(<UpdatesPage state={state} onCheck={() => {}} onInstall={() => {}} />);
 
     expect(screen.getByRole('region', { name: 'Actualizaciones' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Actualizaciones' })).toBeVisible();

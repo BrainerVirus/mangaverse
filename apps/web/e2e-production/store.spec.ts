@@ -656,7 +656,7 @@ test('Given a session that ended, Refresh asks the reader to sign in', async ({
 });
 
 for (const [locale, option, label, tooNew] of [
-  ['es', 'Spanish', 'Idioma de la aplicación', 'Requiere una app más nueva'],
+  ['es', 'Spanish', 'Idioma', 'Requiere una app más nueva'],
   ['ja', 'Japanese', null, '新しいアプリが必要'],
 ] as const)
   test(`Given ${option}, no name or status is cut in the list`, async ({
@@ -665,9 +665,10 @@ for (const [locale, option, label, tooNew] of [
   }) => {
     await openFixtureStore(page);
     await page.goto('/settings/app');
-    await page.getByRole('combobox', { name: 'Locale' }).click();
+    await page.getByRole('combobox', { name: 'Language', exact: true }).click();
     await page.getByRole('option', { name: option }).click();
-    if (label !== null) await expect(page.getByRole('combobox', { name: label })).toBeVisible();
+    if (label !== null)
+      await expect(page.getByRole('combobox', { name: label, exact: true })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
     for (const width of [320, 390, 834, 1440]) {
       await page.setViewportSize({ width, height: 844 });
@@ -1153,7 +1154,7 @@ for (const width of [1100, 1440]) {
 
 async function speak(page: Page, option: string, locale: string) {
   await page.goto('/settings/app');
-  await page.getByRole('combobox', { name: 'Locale' }).click();
+  await page.getByRole('combobox', { name: 'Language', exact: true }).click();
   await page.getByRole('option', { name: option }).click();
   // Saved, not only shown: a page that opens anew speaks it.
   await expect(async () => {

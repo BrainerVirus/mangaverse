@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createAppError, err, getDefaultAppSettings, ok } from '@app/shared';
 import type { fetchAppSettings } from '@/features/settings/fetch-app-settings.js';
 import type { saveAppSettings } from '@/features/settings/save-app-settings.js';
-import { settingsQueryKeys } from '@/features/settings';
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn<typeof fetchAppSettings>(),
@@ -32,8 +31,10 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('app cache limit', () => {
-  it('keeps invalid and empty drafts local, then saves a correction', async () => {
+const findSpace = () => screen.findByRole('slider', { name: 'Space for covers and pages' });
+
+describe('space for covers', () => {
+  it('saves the chosen size and shows it again', async () => {
     let durable = getDefaultAppSettings();
     mocks.fetch.mockImplementation(async () => ({ settings: durable }));
     mocks.save.mockImplementation(async (_db, settings) => {
@@ -46,31 +47,23 @@ describe('app cache limit', () => {
         <Route.options.component />
       </QueryClientProvider>,
     );
-    const input = (await screen.findByLabelText('Local cache limit')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: '20' } });
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    const space = await findSpace();
+    expect(space.getAttribute('aria-valuetext')).toBe('500 MB');
+    fireEvent.keyDown(space, { key: 'ArrowLeft' });
     expect(mocks.save).not.toHaveBeenCalled();
-    expect(durable.imageCacheLimitBytes).toBe(524288000);
-    expect(input.value).toBe('20');
-    expect(screen.getByText(/50.*10.?240/i)).toBeTruthy();
-    fireEvent.change(input, { target: { value: '' } });
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    expect(mocks.save).not.toHaveBeenCalled();
-    fireEvent.change(input, { target: { value: '200' } });
+    fireEvent.keyUp(space, { key: 'ArrowLeft' });
     await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
-    expect(durable.imageCacheLimitBytes).toBe(209715200);
+    expect(durable.imageCacheLimitBytes).toBe(250 * 1024 * 1024);
     view.unmount();
     render(
       <QueryClientProvider client={new QueryClient()}>
         <Route.options.component />
       </QueryClientProvider>,
     );
-    expect(((await screen.findByLabelText('Local cache limit')) as HTMLInputElement).value).toBe(
-      '200',
-    );
+    expect((await findSpace()).getAttribute('aria-valuetext')).toBe('250 MB');
   });
 
-  it('retains a failed cache limit draft and offers a field-specific retry', async () => {
+  it('offers a retry beside the slider when the size was not saved', async () => {
     const durable = getDefaultAppSettings();
     mocks.fetch.mockResolvedValue({ settings: durable });
     mocks.save.mockResolvedValue(
@@ -82,15 +75,12 @@ describe('app cache limit', () => {
         <Route.options.component />
       </QueryClientProvider>,
     );
-    const input = (await screen.findByLabelText('Local cache limit')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: '200' } });
-    await screen.findByText(/Could not save the local cache limit/);
-    expect(input.value).toBe('200');
+    const space = await findSpace();
+    fireEvent.keyDown(space, { key: 'ArrowRight' });
+    fireEvent.keyUp(space, { key: 'ArrowRight' });
+    const retry = await screen.findByRole('button', { name: 'Retry' });
     expect(durable.imageCacheLimitBytes).toBe(524288000);
-    await waitFor(() =>
-      expect(client.getQueryData(settingsQueryKeys.app())).toEqual({ settings: durable }),
-    );
-    fireEvent.blur(input);
+    fireEvent.click(retry);
     await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(2));
   });
 });

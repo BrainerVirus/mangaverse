@@ -86,6 +86,18 @@ describe('a new-chapters list by time', () => {
     expect(spans).toEqual(['today', 'yesterday', 'weekday']);
   });
 
+  it('puts a day without a time under that day, never under the last hour', () => {
+    const zone = process.env['TZ'];
+    process.env['TZ'] = 'America/Santiago';
+    const spans = groupByRelease(
+      [title('today', '2026-12-29'), title('yesterday', '2026-12-28')],
+      new Date(2026, 11, 29, 0, 30).getTime(),
+    )?.map((group) => group.span.kind);
+    if (zone === undefined) delete process.env['TZ'];
+    else process.env['TZ'] = zone;
+    expect(spans).toEqual(['today', 'yesterday']);
+  });
+
   it('says so for a title without a date, and gives no groups when no title has one', () => {
     expect(kinds([title('a', at(2026, 11, 29, 1)), title('b')])).toEqual([
       ['today', ['a']],

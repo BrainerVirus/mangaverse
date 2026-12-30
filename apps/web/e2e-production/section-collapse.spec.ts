@@ -59,7 +59,9 @@ test('Given a section that is still opening, When a control in it is scrolled to
   quickOnboarding,
 }) => {
   await page.goto('/settings/reader');
-  const toggle = page.getByRole('button', { name: 'Advanced', exact: true });
+  const toggle = page
+    .locator('[data-settings-section]')
+    .getByRole('button', { name: 'Advanced', exact: true });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false', { timeout: 40_000 });
   // Pressed and sampled in the page, so a slow driver cannot miss the 300 ms opening. On its
   // first frames the body is taller than its clip: a clip that can scroll would take the scroll

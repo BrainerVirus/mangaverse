@@ -253,13 +253,7 @@ function CustomThemesSection({
 }: CustomThemesSectionProps) {
   const { t } = useLingui();
   return (
-    <ThemeSection
-      title={t({ id: 'theme.gallery.yourThemes', message: 'Your themes' })}
-      description={t({
-        id: 'theme.gallery.yourThemes.description',
-        message: 'Custom themes stored on this device.',
-      })}
-    >
+    <ThemeSection title={t({ id: 'theme.gallery.yourThemes', message: 'Your themes' })}>
       {areCustomThemesError ? (
         <Alert variant="destructive">
           <AlertTitle>
@@ -423,16 +417,7 @@ function ThemeSection({
 
 function ThemeHeading() {
   const { t } = useLingui();
-  return (
-    <PageHeader
-      title={t({ id: 'settings.nav.theme', message: 'Theme' })}
-      description={t({
-        id: 'theme.gallery.description',
-        message:
-          'Choose a visual preset or one of your custom themes. Changes apply across the app and are saved locally.',
-      })}
-    />
-  );
+  return <PageHeader title={t({ id: 'settings.nav.theme', message: 'Theme' })} />;
 }
 
 export function ThemeCustomizationPage(props: ThemeCustomizationPageProps) {
@@ -537,7 +522,7 @@ function LocalizedThemeCustomizationPage({
           </Alert>
         )}
 
-        <PageColumns gap="loose">
+        <PageColumns>
           <PageColumn>
             <AppearanceSection
               settings={settings}

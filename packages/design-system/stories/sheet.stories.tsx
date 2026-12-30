@@ -21,10 +21,13 @@ import { keysOf } from './keys-of.js';
 type SheetContentProps = React.ComponentProps<typeof SheetContent>;
 type Side = NonNullable<SheetContentProps['side']>;
 
-const SIDES = keysOf({ right: true, left: true, top: true, bottom: true } satisfies Record<
-  Side,
-  true
->);
+const SIDES = keysOf({
+  auto: true,
+  right: true,
+  left: true,
+  top: true,
+  bottom: true,
+} satisfies Record<Side, true>);
 
 interface DemoSheetProps {
   readonly label: string;
@@ -111,6 +114,12 @@ async function closeWithEscape(trigger: HTMLElement, label: string) {
   await waitFor(() => expect(trigger).toHaveFocus());
 }
 
+/** `auto` is a bottom sheet in a window as narrow as a phone's, else a panel at the right. */
+function shownSide(side: Side): Exclude<Side, 'auto'> {
+  if (side !== 'auto') return side;
+  return window.matchMedia('(max-width: 599.98px)').matches ? 'bottom' : 'right';
+}
+
 /** Opens and Escape-closes each side's sheet in turn: only one modal is open at a time. */
 async function cycleSides(canvasElement: HTMLElement, sides: readonly Side[]): Promise<void> {
   const [side, ...rest] = sides;
@@ -119,7 +128,7 @@ async function cycleSides(canvasElement: HTMLElement, sides: readonly Side[]): P
   const { trigger, dialog } = await openSheet(canvasElement, label);
   await expect(dialog).toHaveAttribute('aria-modal', 'true');
   await expect(dialog).toHaveAttribute('data-sheet-popup');
-  await expect(dialog).toHaveClass(`data-open:slide-in-from-${side}`);
+  await expect(dialog).toHaveClass(`data-open:slide-in-from-${shownSide(side)}`);
   await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
   await closeWithEscape(trigger, label);
   await cycleSides(canvasElement, rest);

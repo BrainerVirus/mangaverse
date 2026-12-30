@@ -93,18 +93,10 @@ describe('/settings/reader?title', () => {
     });
 
     const { root, container } = await renderRoute();
-    const findReadingMode = () =>
-      [...container.querySelectorAll('fieldset')].find(
-        (field) => field.querySelector('legend')?.textContent === 'Reading mode values',
-      );
-    await waitFor(
-      () =>
-        findReadingMode()?.textContent?.includes('Effective: Right to left (title override)') ===
-        true,
-    );
+    const findReadingMode = () => container.querySelector('[data-reader-setting="readingMode"]');
+    await waitFor(() => findReadingMode()?.textContent?.includes('Other titles: Auto') === true);
     const readingMode = findReadingMode();
-    expect(readingMode?.textContent).toContain('Stored global: Auto');
-    expect(readingMode?.textContent).toContain('Title override: Right to left');
+    expect(readingMode?.textContent).toContain('Right to left');
     await toggleKeepScreenOn(container);
 
     await waitFor(() => mocks.writeReaderSettings.mock.calls.length > 0);

@@ -50,7 +50,7 @@ test('saved low-memory/preload, background, and always-visible chrome apply to t
   await page.getByRole('switch', { name: 'Low-memory mode', exact: true }).click();
   await page.getByRole('combobox', { name: 'Reader chrome', exact: true }).click();
   await page.getByRole('option', { name: 'Always visible', exact: true }).click();
-  await page.getByLabel('Background color', { exact: true }).fill('#123456');
+  await page.getByRole('radio', { name: 'Custom' }).fill('#123456');
   // Colour input commits on blur; moving focus also flushes the burst.
   await preload.focus();
   await waitForPingQuiet(page);
