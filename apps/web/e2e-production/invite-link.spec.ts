@@ -27,6 +27,12 @@ interface FakeInvite {
   readonly actions: string[];
 }
 
+declare global {
+  interface Window {
+    inviteOffered?: boolean;
+  }
+}
+
 /** The `accounts` function and Supabase Auth behind the real broker: a link that works once. */
 async function fakeInvite(page: Page): Promise<FakeInvite> {
   const invite: FakeInvite = { state: 'open', actions: [] };
@@ -116,8 +122,7 @@ test('Given an invite link, When it is opened, Then nothing is used until the gu
     const sample = () => {
       const heading = document.querySelector('h1')?.textContent;
       if (heading === gone) seen.add('gone');
-      if (document.querySelector('[data-app-shell] output[aria-label="Loading page"]'))
-        seen.add('empty');
+      if (heading === undefined) seen.add('empty');
       requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
@@ -204,4 +209,37 @@ test('Given a device with a library, Then coming in asks first, and in Spanish',
   await expect(title(page, 'Este enlace ya no sirve')).toBeVisible();
   await expectSoundLayout(page, 'dead-es-3840');
   expect(invite.state).toBe('gone');
+});
+
+test.describe('on a slow start', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('Given a reader who is signed in, When they open an invite, Then they can never use it up', async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    const invite = await fakeInvite(page);
+    await waitForPingQuiet(page);
+    await page.addInitScript(() => {
+      const sample = () => {
+        for (const button of document.querySelectorAll('button'))
+          if (button.textContent === 'Come in' && !button.disabled) window.inviteOffered = true;
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    let held = 0;
+    await page.route(/\/assets\/discover\.lazy-[^/]+\.js$/, async (route) => {
+      held += 1;
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
+      await route.continue();
+    });
+    await page.goto(LINK);
+    await expect(page).toHaveURL(/\/discover/, { timeout: 30_000 });
+    await expect(title(page, 'Discover')).toBeVisible({ timeout: 30_000 });
+    expect(held).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.inviteOffered)).toBeUndefined();
+    expect(invite.actions).not.toContain('redeem');
+  });
 });

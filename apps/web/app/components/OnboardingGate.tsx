@@ -53,6 +53,8 @@ interface GateDecision {
    * invite link never waits: it is for whoever opened it, and hidden it could not take focus.
    */
   readonly launching: boolean;
+  /** Neither the database nor the probe has said whether anyone is signed in. */
+  readonly undecided: boolean;
   readonly showWelcome: boolean;
   readonly signedIn: boolean;
 }
@@ -79,6 +81,7 @@ interface GateInputs {
 function decideGate(input: GateInputs): GateDecision {
   const signedIn = input.session?.signedIn === true;
   const blocked = input.dbError || (input.session === undefined ? input.probeFresh : !signedIn);
+  const undecided = input.session === undefined && !blocked;
   // Before the database answers, the cookie decides the first paint. After it
   // answers, the database is authoritative and a mismatch is corrected in place.
   const firstPaint = input.dbAnswered ? !input.dbFinished : input.initialCookie !== 'done';
@@ -97,7 +100,8 @@ function decideGate(input: GateInputs): GateDecision {
     pathname: input.pathname,
     probeFresh: input.probeFresh,
     redirectTarget: input.redirectTarget,
-    launching: input.pathname === '/' && input.session === undefined && !blocked,
+    launching: input.pathname === '/' && undecided,
+    undecided,
     showWelcome: !input.isOnboardingRoute && firstPaint,
     signedIn,
   };
@@ -405,7 +409,9 @@ function useGateRouting(
     });
 
     if (decision.accountGate) {
-      if (decision.isLandingRoute && !decision.launching && holdsLanding(decision)) {
+      // Only a visitor known to be signed out keeps the entry: a reader who was signed in all along
+      // must not be left with an invite they could use up.
+      if (decision.isLandingRoute && !decision.undecided && holdsLanding(decision)) {
         landingOnScreenRef.current = landing;
       } else if (!isEntryPath(decision.pathname) && !leavingEntry) {
         landingOnScreenRef.current = undefined;
@@ -467,6 +473,7 @@ function useGateRouting(
     decision.probeFresh,
     decision.redirectTarget,
     decision.signedIn,
+    decision.undecided,
     navigate,
     queryClient,
     router,

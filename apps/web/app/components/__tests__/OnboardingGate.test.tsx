@@ -378,6 +378,20 @@ describe('OnboardingGate', () => {
       expect(splash()).toBe(first);
     });
 
+    it('does not keep an invite for a reader who was signed in all along', () => {
+      pathname = '/invite';
+      arrivedAt = '/invite';
+      dbStatus = 'loading';
+      render(<OnboardingGate landing="Invite page">App content</OnboardingGate>);
+      expect(container.textContent).toBe('Invite page');
+
+      dbStatus = 'ready';
+      signedIn = true;
+      onboardingState = finishedState;
+      render(<OnboardingGate landing="Invite page">App content</OnboardingGate>);
+      expect(container.textContent).toBe(SPLASH_TEXT);
+    });
+
     it('hands a signed-in visitor back to the preserved destination', () => {
       pathname = '/';
       signedIn = true;
