@@ -27,12 +27,12 @@ export interface RollingTextProps {
 /**
  * A line whose digits roll to their new value when it changes, each on its own reel, so only the
  * ones that differ move (DESIGN.md §5). It never moves on its first paint. Assistive tech gets the
- * line as one piece.
+ * line as one piece, and copying it takes the shown digits only.
  */
 export function RollingText({ text, className }: RollingTextProps) {
   return (
     <span data-slot="rolling-text" className={cn('tabular-nums', className)}>
-      <span className="sr-only">{text}</span>
+      <span className="sr-only select-none">{text}</span>
       <span aria-hidden="true">
         {piecesOf(text).map((piece) =>
           piece.number ? (

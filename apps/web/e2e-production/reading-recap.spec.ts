@@ -126,9 +126,9 @@ test('Given read and added titles, When the recap is enabled, Then period switch
   await expect(page.getByRole('heading', { name: 'This week in reading' })).toBeVisible({
     timeout: 20_000,
   });
-  await expect(statCell(page, 'Chapters read').locator('dd')).toHaveText('1');
-  await expect(statCell(page, 'Series read').locator('dd')).toHaveText('1');
-  await expect(statCell(page, 'New titles').locator('dd')).toHaveText('2');
+  await expect(statCell(page, 'Chapters read').locator('dd .sr-only')).toHaveText('1');
+  await expect(statCell(page, 'Series read').locator('dd .sr-only')).toHaveText('1');
+  await expect(statCell(page, 'New titles').locator('dd .sr-only')).toHaveText('2');
   await expect(page.getByText('Local only')).toBeVisible();
   const recapText = await page.locator('[data-page-container="read"]').innerText();
   expect(recapText).not.toMatch(/\b(duration|minutes?|hours?|time spent)\b/i);
@@ -137,7 +137,7 @@ test('Given read and added titles, When the recap is enabled, Then period switch
   await page.getByRole('radio', { name: 'This month' }).click();
   await expect(page).toHaveURL(/\/library\/activity\?period=month/);
   await expect(page.getByRole('heading', { name: 'This month in reading' })).toBeVisible();
-  await expect(statCell(page, 'Chapters read').locator('dd')).toHaveText('1');
+  await expect(statCell(page, 'Chapters read').locator('dd .sr-only')).toHaveText('1');
   await page.getByRole('radio', { name: 'This week' }).click();
   await expect(page).toHaveURL(/\/library\/activity$/);
   await expect(page.getByRole('heading', { name: 'This week in reading' })).toBeVisible();
@@ -150,7 +150,7 @@ test('Given read and added titles, When the recap is enabled, Then period switch
   await expect(page.getByRole('heading', { name: 'This week in reading' })).toBeVisible({
     timeout: 20_000,
   });
-  await expect(statCell(page, 'Chapters read').locator('dd')).toHaveText('1');
+  await expect(statCell(page, 'Chapters read').locator('dd .sr-only')).toHaveText('1');
 
   // Phone width stays within the frame.
   await page.setViewportSize({ width: 390, height: 844 });

@@ -20,6 +20,10 @@ function readFixture<T>(name: string): T {
   return JSON.parse(readFileSync(`${fixturesDir}/${name}`, 'utf8')) as T;
 }
 
+/** The shown line, once: a rolling number also keeps its text for assistive tech. */
+const rollingLine = (page: Page, text: string) =>
+  page.locator('[data-slot="rolling-text"]').filter({ hasText: text });
+
 /**
  * Two chapters with two-page chapters, and an image switch the test flips to fail the
  * second chapter's pages so the download ends failed, then reloads through Retry missing pages.
@@ -128,7 +132,7 @@ test('Given a title with offline chapters, Then cards, detail facts, storage sum
   await expect(detailBadge).toBeVisible({ timeout: 60_000 });
   await expect(detailBadge).toHaveAttribute('aria-label', '1 of 2 chapters offline');
   await page.getByRole('tab', { name: 'About' }).click();
-  await expect(page.getByText('1 of 2 chapters offline')).toBeVisible();
+  await expect(rollingLine(page, '1 of 2 chapters offline')).toBeVisible();
   await page.getByRole('tab', { name: 'Chapters' }).click();
   await waitForPingQuiet(page);
 
@@ -187,7 +191,7 @@ test('Given a title with offline chapters, Then cards, detail facts, storage sum
   await expect(completeDetailBadge).toBeVisible({ timeout: 30_000 });
   await expect(completeDetailBadge).toHaveAttribute('aria-label', '2 of 2 chapters offline');
   await page.getByRole('tab', { name: 'About' }).click();
-  await expect(page.getByText('2 of 2 chapters offline')).toBeVisible();
+  await expect(rollingLine(page, '2 of 2 chapters offline')).toBeVisible();
   await page.getByRole('tab', { name: 'Chapters' }).click();
 
   // Offline reading of a downloaded chapter stays local and names its state in the reader chrome.
