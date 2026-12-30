@@ -407,9 +407,7 @@ account and takes the host:
 | Page at the metadata pace (MangaDex), or a recipe's `pages`  | 2 (`admit`, `release`)         |
 | New cover at the metadata pace, or other metadata not cached | 3 (`admit`, `host`, `release`) |
 | Any of them that waited for its turn                         | 1 more (`park_check`)          |
-
-A turn at the metadata pace that is at most a second away is granted with its wait, so it is
-not asked for again. A later turn is refused with its time, and asking again is one more call.
+| Each time a metadata request asks again for its turn         | 1 more (`host`)                |
 
 Images at the image pace take no in-flight lease: the pace already bounds them, and a
 lease costs a second call to release it. Every call of a request spends the shared
@@ -533,8 +531,8 @@ stale served, in-flight),
 upstream 429/park counters persist in the quota Durable Object and reset at UTC
 day rollover. **Tuning note:** only the daily limits protect the free plan. `DAILY_KEPT_FOR_OTHERS` is one pool
 for everyone else, in budget units: a request that has to reach the source costs one to three,
-more when it waits for a place, and a refused one still costs one, so a share is room kept, not
-a promised number of pages. `USER_RPM` guards
+and at the metadata pace one more each time it asks again for a turn. A refused one costs what it
+asked, so a share is room kept, not a promised number of pages. `USER_RPM` guards
 against a runaway client, and the host and image paces keep a source from blocking
 the gateway's shared address. Raise the image pace on nightly first and watch
 `upstream.rateLimited429` and the parks in `/health`. Do not raise `HOST_RPM` for
