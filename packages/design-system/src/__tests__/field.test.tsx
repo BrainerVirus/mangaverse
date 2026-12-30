@@ -180,7 +180,7 @@ describe('SettingRow', () => {
     expect(onCheckedChange).toHaveBeenCalledWith(true);
   });
 
-  it('keeps the control inline beside the label at every width, wrapping only when it cannot fit, at least 56px tall', () => {
+  it('keeps the control inline beside the label at every width, wrapping only when it cannot fit, at least 52px tall', () => {
     render(
       <SettingRow label="Reading mode">
         <Input />
@@ -190,7 +190,7 @@ describe('SettingRow', () => {
     expect(root).toHaveClass('@container');
     const layout = root?.firstElementChild;
     expect(layout).toHaveClass(
-      'min-h-14',
+      'min-h-11',
       'flex-wrap',
       'items-center',
       'justify-between',
@@ -198,6 +198,25 @@ describe('SettingRow', () => {
     );
     expect(layout).not.toHaveClass('flex-col');
     expect(root?.className).not.toMatch(/\b(border|bg-|shadow)/);
+  });
+
+  it('keeps a hidden description and a note for the control, and shows only the note', () => {
+    render(
+      <SettingRow
+        label="Data saver"
+        description="Loads smaller pages."
+        hideDescription
+        note="Fine lines look softer."
+      >
+        <Switch checked />
+      </SettingRow>,
+    );
+    expect(describedBy(screen.getByRole('switch', { name: 'Data saver' }))).toEqual([
+      'Loads smaller pages.',
+      'Fine lines look softer.',
+    ]);
+    expect(screen.getByText('Loads smaller pages.')).toHaveClass('sr-only');
+    expect(screen.getByText('Fine lines look softer.')).not.toHaveClass('sr-only');
   });
 
   it('shows its error and status, with the error describing the control', () => {

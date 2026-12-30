@@ -158,7 +158,7 @@ describe('/settings route', () => {
     expect(mocks.captured?.detail).toBeUndefined();
     const items = sections().flatMap((section) => section.items);
     expect(items.find((item) => item.to === '/theme')?.value).toBe('ink · Dark');
-    expect(items.find((item) => item.to === '/settings/app')?.value).toBe('Locale · en');
+    expect(items.find((item) => item.to === '/settings/app')?.value).toBe('English');
     await waitFor(() =>
       expect(
         sections()
@@ -174,7 +174,7 @@ describe('/settings route', () => {
     });
   });
 
-  it('falls back to the static storage hint while loading and on error', async () => {
+  it('shows no storage answer while loading and on error', async () => {
     let resolveSummary: ((value: unknown) => void) | undefined;
     mocks.fetchStorageSummary.mockImplementationOnce(
       () =>
@@ -184,7 +184,7 @@ describe('/settings route', () => {
     );
     const { unmount } = renderRoute();
     await waitFor(() => expect(mocks.captured).not.toBeNull());
-    expect(storageValue()).toBe('Usage and cache controls');
+    expect(storageValue()).toBeUndefined();
     await act(async () => {
       resolveSummary?.(mocks.storageSummary);
     });
@@ -194,7 +194,7 @@ describe('/settings route', () => {
     mocks.fetchStorageSummary.mockRejectedValueOnce(new Error('summary failed'));
     renderRoute();
     await waitFor(() => expect(mocks.fetchStorageSummary).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(storageValue()).toBe('Usage and cache controls'));
+    await waitFor(() => expect(storageValue()).toBeUndefined());
   });
 
   it('formats zero and singular offline title counts', async () => {
@@ -233,10 +233,8 @@ describe('/settings route', () => {
     await waitFor(() => expect(mocks.captured).not.toBeNull());
     const items = sections().flatMap((section) => section.items);
     expect(items.find((item) => item.to === '/theme')?.value).toBe('paper · Light');
-    expect(items.find((item) => item.to === '/settings/app')?.value).toBe('Locale · es-419');
-    expect(items.find((item) => item.to === '/settings/reader')?.value).toBe(
-      'Paged, right-to-left',
-    );
+    expect(items.find((item) => item.to === '/settings/app')?.value).toBe('es-419 (using Spanish)');
+    expect(items.find((item) => item.to === '/settings/reader')?.value).toBeUndefined();
   });
 
   it.each([
@@ -269,7 +267,7 @@ describe('/settings route', () => {
         sections()
           .flatMap((section) => section.items)
           .find((item) => item.to === '/settings/app')?.value,
-      ).toBe('Locale · ja'),
+      ).toBe('Japanese'),
     );
     unmount();
     expect(remove).toHaveBeenCalledWith('languagechange', expect.any(Function));
@@ -298,7 +296,7 @@ describe('/settings route', () => {
       sections()
         .flatMap((section) => section.items)
         .find((item) => item.to === '/settings/reader')?.value,
-    ).toBe('Paged, right-to-left');
-    expect(storageValue()).toBe('Usage and cache controls');
+    ).toBeUndefined();
+    expect(storageValue()).toBeUndefined();
   });
 });

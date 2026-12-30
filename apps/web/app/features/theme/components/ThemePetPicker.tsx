@@ -59,14 +59,7 @@ export function ThemePetPicker({ settings, disabled = false, onChange }: ThemePe
   const title = t({ id: 'theme.pet.title', message: 'Theme pet' });
 
   return (
-    <SettingsSection
-      title={title}
-      description={t({
-        id: 'theme.pet.description',
-        message:
-          'The pet that keeps you company on status pages, empty states and in setup. It follows your theme unless you pick one.',
-      })}
-    >
+    <SettingsSection title={title}>
       <RadioGroup
         aria-label={title}
         value={preference}

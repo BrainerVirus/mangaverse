@@ -41,7 +41,6 @@ import {
   ArrowRightLeft,
   ArrowUpToLine,
   ChevronLeft,
-  Check,
   ExternalLink,
   Heart,
   Image,
@@ -1791,10 +1790,12 @@ function buildDetailMenuItems(
       items.push({
         value: `status:${option.value}`,
         label: i18n._(option.label),
-        ...(option.value === entry.status ? { icon: <Check className="size-4" /> } : {}),
+        checked: option.value === entry.status,
         disabled: isLibraryPending,
       });
     }
+    // The choices are a group of their own, apart from the actions after them.
+    items.push({ type: 'separator' });
   }
   if (props.onOpenMigration !== undefined) {
     items.push({

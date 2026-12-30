@@ -1497,7 +1497,7 @@ export function ProviderDetailPage({
 
       <ProviderWarningsAlert provider={provider} labels={copy} />
 
-      <PageColumns gap="loose">
+      <PageColumns>
         <PageColumn>
           {affectedTitles === undefined ? null : (
             <ProviderAffectedTitlesSection

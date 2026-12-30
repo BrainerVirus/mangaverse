@@ -10,11 +10,23 @@ import { cn } from '../lib/cn.js';
 export interface DividedListProps extends React.HTMLAttributes<HTMLElement> {
   /** `ul`/`ol` for lists of rows, `dl` for label and value pairs. */
   as?: 'ul' | 'ol' | 'dl';
+  /** `wide` draws them from the tablet class up: on a phone a name and its answer are close enough. */
+  rules?: 'hairline' | 'wide' | 'none';
 }
 
-export function DividedList({ as: Component = 'ul', className, ...props }: DividedListProps) {
+export function DividedList({
+  as: Component = 'ul',
+  rules = 'hairline',
+  className,
+  ...props
+}: DividedListProps) {
   return React.createElement(Component, {
-    className: cn('flex flex-col divide-y divide-border', className),
+    className: cn(
+      'flex flex-col',
+      rules === 'hairline' && 'divide-y divide-border',
+      rules === 'wide' && 'row-rules',
+      className,
+    ),
     ...props,
   });
 }

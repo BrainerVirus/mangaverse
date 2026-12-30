@@ -25,6 +25,7 @@ import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 import { LibraryHeart } from './LibraryHeart.js';
 import { OfflineBadge } from './OfflineBadge.js';
+import { timeAgo } from '@/i18n/time-ago.js';
 import { PosterNumbers } from './PosterNumbers.js';
 
 /** Roving-grid state for the press area (DS `useRovingGrid`'s `getItemProps` shape). */
@@ -85,6 +86,8 @@ interface SourceNumbers {
   readonly chapterCount?: number | undefined;
   /** The newest chapter's number and how many just came out; only a `line` row shows them. */
   readonly latestChapter?: string | undefined;
+  /** When it came out, as an ISO instant. */
+  readonly latestChapterAt?: string | undefined;
   readonly newChapters?: number | undefined;
   /** Holds the line open for a number that may still land. */
   readonly keepLine?: boolean | undefined;
@@ -351,6 +354,7 @@ function ArtOnlyText({ manga }: CardTextProps) {
 function LineText({ manga, numbers = {} }: CardTextProps) {
   const { t } = useLingui();
   const { latestChapter: chapter, newChapters = 0, keepLine } = numbers;
+  const ago = timeAgo(numbers.latestChapterAt);
   return (
     <>
       {/* Room for the actions button, which takes the badge's place on hover and focus. */}
@@ -363,7 +367,7 @@ function LineText({ manga, numbers = {} }: CardTextProps) {
         <span data-manga-card-title className="line-clamp-1 type-news font-bold wrap-anywhere">
           {manga.canonicalTitle}
         </span>
-        {chapter !== undefined || keepLine === true ? (
+        {chapter !== undefined || ago !== undefined || keepLine === true ? (
           <span data-latest-chapter className="min-h-lh truncate type-meta text-muted-foreground">
             {chapter === undefined
               ? null
@@ -372,6 +376,10 @@ function LineText({ manga, numbers = {} }: CardTextProps) {
                   comment: 'Under a title in the new chapters list: its newest chapter.',
                   message: `Chapter ${chapter}`,
                 })}
+            {chapter === undefined || ago === undefined ? null : (
+              <span aria-hidden="true"> · </span>
+            )}
+            {ago === undefined ? null : <time dateTime={numbers.latestChapterAt}>{ago}</time>}
           </span>
         ) : null}
       </span>
@@ -436,7 +444,11 @@ function PosterMeta({
   const hasSourceOrStatus = sourceLabel !== undefined || statusLabel !== undefined;
   const numbers = <PosterNumbers {...info} />;
   if (rating === undefined && !hasSourceOrStatus) {
-    const empty = info.communityScore === undefined && info.chapterCount === undefined;
+    const empty =
+      info.communityScore === undefined &&
+      info.chapterCount === undefined &&
+      info.latestChapter === undefined &&
+      info.latestChapterAt === undefined;
     if (empty && info.keepLine !== true) return null;
     // `min-h-lh`: the line is there before the score is, so the title stays put when it lands.
     return <span className="flex min-h-lh items-center type-meta">{numbers}</span>;

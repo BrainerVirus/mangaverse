@@ -95,7 +95,7 @@ function BehaviorDialog({
   open,
   defaultOpen,
   onOpenChange,
-  presentation = 'dialog',
+  presentation = 'auto',
   children,
 }: BehaviorDialogProps) {
   const content = React.useRef<HTMLElement | null>(null);

@@ -187,7 +187,8 @@ test('mobile More and library filters retain their sheet surface and close contr
   // Status is a chip group in the sheet now (W3.3): radios, "All statuses" pinned first.
   await expect(filters.getByRole('radio', { name: 'All statuses' })).toBeVisible();
   await expect(filters.getByRole('radio', { name: 'Reading' })).toBeVisible();
-  await expect(filters.locator('[data-glass-tier="thick"]')).toBeVisible();
+  // From the bottom on a phone, so the same solid surface as More.
+  await expect(filters.locator('[data-sheet-surface="solid"]')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('library-filters.png') });
   await page.keyboard.press('Escape');
   await expect(filters).toBeHidden();

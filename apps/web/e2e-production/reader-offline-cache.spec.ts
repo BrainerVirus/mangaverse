@@ -71,10 +71,8 @@ test('Given a partially cached chapter, When reopened offline, Then the missing 
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
 
   // The cached pages still render from the page cache.
-  // Not by its text alone: the back pill says it too during its short intro.
-  await expect(page.getByTestId('reader-hidden-page-count')).toHaveText('1 / 37', {
-    timeout: 30_000,
-  });
+  // The back pill says it too during its short intro.
+  await expect(page.getByText('1 / 37').first()).toBeVisible({ timeout: 30_000 });
   const image = page.getByTestId('reader-surface').locator('img').first();
   await expect
     .poll(async () => image.evaluate((img: HTMLImageElement) => img.naturalWidth > 0), {

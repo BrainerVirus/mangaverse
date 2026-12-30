@@ -90,8 +90,8 @@ async function openChapterSheet(page: Page) {
   if (!(await toolbar.isVisible())) {
     await showReaderControls(page);
   }
-  await toolbar.getByRole('button', { name: 'Chapters and language' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Chapters and language' });
+  await toolbar.getByRole('button', { name: 'Chapters' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Chapters' });
   await expect(sheet).toBeVisible();
   return sheet;
 }
@@ -197,6 +197,19 @@ test.describe('desktop chapter wheel', () => {
     await expect
       .poll(async () => wheel.evaluate((el) => Math.round(el.scrollTop / 48)))
       .toBeGreaterThan(11);
+    // The wheel coasts after the drag; the row to step from is the one it stops at.
+    let last = -1;
+    await expect
+      .poll(
+        async () => {
+          const top = await wheel.evaluate((el) => el.scrollTop);
+          const still = top === last;
+          last = top;
+          return still;
+        },
+        { intervals: [250] },
+      )
+      .toBe(true);
 
     // Keyboard stepping updates aria-selected and Enter opens that chapter.
     await wheel.focus();

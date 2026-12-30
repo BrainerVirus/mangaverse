@@ -533,11 +533,6 @@ msgid "activity.turnOff"
 msgstr "요약 끄기"
 
 #. js-lingui-explicit-id
-#: app/routes/advanced.lazy.tsx
-msgid "advanced.description"
-msgstr "테마 꾸미기, 문제 해결, 가게 간 작품 이동을 위한 도구입니다."
-
-#. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.actionsAria"
 msgstr "복원 작업"
@@ -684,11 +679,6 @@ msgstr "백업 만드는 중…"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
-msgid "backup.export.description"
-msgstr "라이브러리 항목, 카테고리, 회차 진행률, 읽기 기록, 마이그레이션 기록, 작품 정보, 설치된 가게, 설정이 담긴 JSON 스냅샷을 다운로드합니다."
-
-#. js-lingui-explicit-id
-#: app/features/backup/components/BackupPage.tsx
 msgid "backup.export.title"
 msgstr "백업 내보내기"
 
@@ -706,11 +696,6 @@ msgstr "백업 파일 선택"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.import.chosen"
 msgstr "선택한 백업 파일"
-
-#. js-lingui-explicit-id
-#: app/features/backup/components/BackupPage.tsx
-msgid "backup.import.description"
-msgstr "MangaVerse 백업 파일을 선택하세요. 앱이 형식을 검증하고, 백업 내용을 표시하며, 데이터를 교체하기 전에 충돌을 미리 보여 줍니다."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -1307,6 +1292,26 @@ msgid "chapters.emptyUnread"
 msgstr "읽지 않은 챕터가 없습니다."
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.empty"
+msgstr "이 가게에는 {name} 챕터가 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.failed"
+msgstr "{name} 챕터를 불러올 수 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.loading"
+msgstr "{name} 챕터를 불러오는 중…"
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.offline"
+msgstr "오프라인 상태입니다. {name} 챕터를 불러오려면 연결하세요."
+
+#. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.filter.all"
 msgstr "전체"
@@ -1328,7 +1333,6 @@ msgstr "챕터 필터"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.all"
 msgstr "모든 언어"
 
@@ -1340,13 +1344,11 @@ msgstr "전체"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.count"
 msgstr "{count, plural, one {#개 챕터} other {#개 챕터}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.description"
 msgstr "이 작품에만 적용됩니다. 전체 설정은 바뀌지 않습니다."
 
@@ -1356,13 +1358,7 @@ msgid "chapters.language.empty"
 msgstr "이 가게에는 이 언어의 회차가 없습니다. 위에서 다른 언어를 선택하세요."
 
 #. js-lingui-explicit-id
-#: app/features/reader/components/ReaderChapterPicker.tsx
-msgid "chapters.language.fromSource"
-msgstr "가게에서 불러오기"
-
-#. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.offline"
 msgstr "오프라인 상태라 저장된 언어만 표시됩니다."
 
@@ -1374,13 +1370,12 @@ msgstr "챕터 언어를 저장하지 못했습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.settings"
 msgstr "내 설정과 동일"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
+#: app/features/reader/components/ChapterDrum.tsx
 msgid "chapters.language.title"
 msgstr "챕터 언어"
 
@@ -1518,7 +1513,6 @@ msgstr "챕터 정렬"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/reader/components/ChapterWheel.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "챕터"
 
@@ -1610,6 +1604,12 @@ msgstr "VPN을 사용해 보세요."
 #: app/features/reader/reader-labels.ts
 msgid "chrome.close"
 msgstr "닫기"
+
+#. Button that closes a list where several things can be chosen.
+#. js-lingui-explicit-id
+#: app/components/chrome/combobox.tsx
+msgid "chrome.combobox.done"
+msgstr "완료"
 
 #. js-lingui-explicit-id
 #: app/components/chrome/combobox.tsx
@@ -2690,11 +2690,6 @@ msgid "developer.description"
 msgstr "소스를 만드는 사람을 위한 기능입니다. 켜거나 꺼도 읽기에는 영향이 없습니다."
 
 #. js-lingui-explicit-id
-#: app/routes/advanced.lazy.tsx
-msgid "developer.hint"
-msgstr "소스를 시험하고 요청 내용을 확인"
-
-#. js-lingui-explicit-id
 #: app/features/developer/RequestLog.tsx
 msgid "developer.log.answer"
 msgstr "응답의 앞부분"
@@ -2913,11 +2908,6 @@ msgstr "앱"
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.about.description"
-msgstr "애플리케이션 식별 정보 및 빌드 정보."
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.about.generated"
 msgstr "생성됨"
 
@@ -2941,11 +2931,6 @@ msgstr "버전"
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.capabilities.aria"
 msgstr "플랫폼 기능"
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.capabilities.description"
-msgstr "이 기기와 런타임에서 사용할 수 있는 기능."
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
@@ -2976,11 +2961,6 @@ msgstr "손상된 확장 프로그램"
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.database.categories"
 msgstr "카테고리"
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.database.description"
-msgstr "기기의 SQLite 라이브러리에서 가져온 개수."
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
@@ -3124,11 +3104,6 @@ msgstr "구성됨"
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.platform.description"
-msgstr "활성 플랫폼 어댑터의 환경 스냅샷."
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.platform.notConfigured"
 msgstr "구성되지 않음"
 
@@ -3176,11 +3151,6 @@ msgstr "실행 중"
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.service.title"
 msgstr "로컬 서비스"
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.storage.description"
-msgstr "가능한 경우 브라우저 또는 데스크톱 저장공간 추정치."
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
@@ -3406,6 +3376,12 @@ msgstr "탐색 불러오는 중"
 msgid "discover.loadMoreFailed"
 msgstr "더 불러오지 못했습니다"
 
+#. Heading over a shop's other titles, after a list that has ended.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.moreFromShop"
+msgstr "{providerName}의 다른 작품"
+
 #. Last row of the source list: opens the store of sources.
 #. Last row of the source list: opens the store of sources.
 #. js-lingui-explicit-id
@@ -3478,6 +3454,27 @@ msgstr "{providerName}에서 탐색을 불러오지 못했습니다"
 #: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.readFirst"
 msgstr "1화 읽기"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.hour"
+msgstr "최근 1시간"
+
+#. Names a row of times (Last hour, Today, Yesterday…) that jump down the list.
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.jump"
+msgstr "시간으로 이동"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.lastWeek"
+msgstr "지난주"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.undated"
+msgstr "날짜 없음"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -7418,11 +7415,13 @@ msgstr "검색 닫기"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/search/components/ReleaseGroups.tsx
 msgid "history.day.today"
 msgstr "오늘"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/search/components/ReleaseGroups.tsx
 msgid "history.day.yesterday"
 msgstr "어제"
 
@@ -7679,7 +7678,6 @@ msgstr "초대를 열지 못했습니다"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
-#: app/routes/advanced.lazy.tsx
 msgid "invites.description"
 msgstr "이메일로 사람을 초대하고 접근 권한을 관리합니다."
 
@@ -8461,7 +8459,7 @@ msgid "library.paginator.capped"
 msgstr "이 보기는 처음 {0}개 작품으로 제한됩니다."
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
 msgid "library.paginator.loading"
@@ -9521,6 +9519,12 @@ msgstr "즐겨찾기에서 제거됨"
 msgid "mangaCard.latestChapter"
 msgstr "{chapter}화"
 
+#. Very short: the number of the newest chapter on a title card, e.g. Ch. 142.
+#. js-lingui-explicit-id
+#: app/components/manga/PosterNumbers.tsx
+msgid "mangaCard.latestChapterShort"
+msgstr "{latestChapter}화"
+
 #. Toggle button on a cover: pressed means the title is in the library.
 #. Toggle button on a cover: pressed means the title is in the library.
 #. js-lingui-explicit-id
@@ -9991,11 +9995,6 @@ msgstr "선택한 가게를 사용할 수 없음"
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.history.aria"
 msgstr "마이그레이션 기록"
-
-#. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
-msgid "migration.history.description"
-msgstr "로컬 데이터베이스에 기록된 적용된 마이그레이션."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -11438,14 +11437,9 @@ msgstr "챕터 {number}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/components/ReaderChapterPicker.tsx
-msgid "reader.chapters.noneInLanguage"
-msgstr "이 언어로 저장된 챕터가 없습니다."
-
-#. js-lingui-explicit-id
-#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
-msgid "reader.chrome.chaptersAndLanguage"
-msgstr "챕터 및 언어"
+msgid "reader.chrome.chapters"
+msgstr "챕터"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11745,31 +11739,37 @@ msgstr "적용 대상"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.black"
 msgstr "검정"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.custom"
 msgstr "사용자 지정"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.graphite"
 msgstr "그래파이트"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.paper"
 msgstr "종이"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.stage"
 msgstr "스테이지"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.white"
 msgstr "흰색"
 
@@ -12025,6 +12025,11 @@ msgid "readerSettings.chrome.hidden"
 msgstr "숨김"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx
+msgid "readerSettings.dataSaverNote"
+msgstr "미리 불러오지 않으므로 각 페이지가 조금 늦게 나타날 수 있습니다."
+
+#. js-lingui-explicit-id
 #: app/routes/settings.reader.lazy.tsx
 msgid "readerSettings.dbNotReady"
 msgstr "로컬 데이터베이스가 준비되지 않았습니다."
@@ -12044,20 +12049,11 @@ msgstr "반전"
 msgid "readerSettings.downscale.auto"
 msgstr "자동(긴 변 {autoEdge}px)"
 
+#. Under a setting changed for one title: the value all other titles use.
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.effective"
-msgstr "적용 중:"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.globalHelp"
-msgstr "기본 읽기 모드, 레이아웃, 제스처, 표시 환경설정."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.inherits"
-msgstr "전역 상속"
+msgid "readerSettings.elsewhere"
+msgstr "다른 작품: {elsewhere}"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
@@ -12077,21 +12073,6 @@ msgstr "{mode}({source})"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.noteChapter"
-msgstr "적용 값은 연 챕터에 대한 것입니다."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.noteGlobal"
-msgstr "여기의 변경 사항은 작품별 재정의를 편집하지 않고 기본값을 업데이트합니다."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.noteNoChapter"
-msgstr "챕터에서 추가 설정을 열어 페이지가 자동에 미치는 영향을 확인하세요."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.noteTitle"
 msgstr "여기의 변경 사항은 이 작품에만 적용됩니다."
 
@@ -12106,11 +12087,6 @@ msgid "readerSettings.on"
 msgstr "켜기"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.override"
-msgstr "작품 재정의:"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
 msgid "readerSettings.pages"
 msgstr "{value, plural, one {#페이지} other {#페이지}}"
@@ -12119,6 +12095,11 @@ msgstr "{value, plural, one {#페이지} other {#페이지}}"
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.perChapter"
 msgstr "챕터별로 결정"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderPreview.tsx
+msgid "readerSettings.preview"
+msgstr "미리보기"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
@@ -12157,28 +12138,13 @@ msgstr "고급"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.advancedHelp"
-msgstr "덜 사용되는 렌더링, 제스처, 진단 옵션."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.section.behavior"
 msgstr "동작"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.behaviorHelp"
-msgstr "리더 컨트롤, 전환, 화면, 전체 화면."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.section.display"
 msgstr "표시"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.displayHelp"
-msgstr "페이지 맞춤, 배경, 스트립 너비, 페이지 번호."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -12188,28 +12154,13 @@ msgstr "탐색"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.navigationHelp"
-msgstr "탭 영역, 스크롤 휠, 키보드 단축키."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.section.performance"
 msgstr "성능"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.performanceHelp"
-msgstr "미리 로드, 메모리, 네트워크 사용."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.section.reading"
 msgstr "읽기"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.readingHelp"
-msgstr "방향, 페이지 레이아웃, 펼침 정렬."
 
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
@@ -12642,11 +12593,6 @@ msgid "readerSettings.spread.offset"
 msgstr "한 페이지 오프셋"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.storedGlobal"
-msgstr "저장된 전역 값:"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
 msgid "readerSettings.stripAuto"
 msgstr "100%(자동)"
@@ -12672,11 +12618,6 @@ msgstr "L자형"
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.title"
 msgstr "리더 설정"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.titleHelp"
-msgstr "이 작품의 읽기 모드, 레이아웃, 제스처, 표시 환경설정."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
@@ -12707,11 +12648,6 @@ msgstr "단일 페이지에서 사용되지 않음"
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.unusedStrip"
 msgstr "스트립에서 사용되지 않음"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.values"
-msgstr "{label} 값"
 
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
@@ -13317,11 +13253,6 @@ msgid "searchGrid.label"
 msgstr "검색 결과"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.accessibility"
-msgstr "접근성"
-
-#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr "모든 설정"
@@ -13336,9 +13267,15 @@ msgid "settings.appearance"
 msgstr "모양"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.cacheHelp"
-msgstr "표지와 리더 페이지는 로컬에 저장되며 이후 방문 시 재사용됩니다. 다운로드는 한도에 도달해도 자동으로 삭제되지 않습니다. 한도: {limit}"
+#: app/features/settings/components/CoverSpaceField.tsx
+msgid "settings.cacheOver"
+msgstr "{used} 사용 중. 공간을 만들기 위해 가장 오래된 것부터 지워집니다. 다운로드는 그대로 남습니다."
+
+#. Under a slider that sets the most space saved covers and pages may take.
+#. js-lingui-explicit-id
+#: app/features/settings/components/CoverSpaceField.tsx
+msgid "settings.cacheUsed"
+msgstr "{used} 사용 중"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13348,17 +13285,12 @@ msgstr "콘텐츠"
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentLanguages"
-msgstr "콘텐츠 언어"
+msgstr "읽는 언어"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentLanguagesHelp"
-msgstr "표시할 회차 번역 언어를 선택합니다. 가게마다 따로 지정할 수 있으며, 검색 필터는 해당 검색에만 적용됩니다."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.description"
-msgstr "콘텐츠, 성능, 지역화에 대한 전역 환경설정."
+msgid "settings.device"
+msgstr "이 기기"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13382,12 +13314,11 @@ msgstr "검색 및 둘러보기 결과에서 성인 시리즈를 허용합니다
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.fullMotion"
-msgstr "전체 모션"
+msgid "settings.explicitOnNote"
+msgstr "표지에 성인용 내용이 보일 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
-#: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.fullTransparency"
 msgstr "전체 투명도"
 
@@ -13398,20 +13329,31 @@ msgstr "전체 투명도"
 msgid "settings.hub"
 msgstr "설정"
 
+#. Button that adds one language to the ones someone reads.
 #. js-lingui-explicit-id
-#: app/features/settings/components/SettingsIndexPage.tsx
-msgid "settings.hubHelp"
-msgstr "앱 동작, 읽기 기본값, 데이터를 관리합니다."
+#: app/features/settings/components/ContentLanguagesField.tsx
+msgid "settings.languages.addOne"
+msgstr "{name} 추가"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.invalidLimit"
-msgstr "캐시 한도를 50~10,240 MiB 사이로 입력하세요."
+#: app/features/settings/components/ContentLanguagesField.tsx
+msgid "settings.languages.allHint"
+msgstr "모든 언어의 작품이 보입니다. 읽는 언어를 추가하면 그 언어만 보입니다."
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
+msgid "settings.languages.any"
+msgstr "모든 언어"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ContentLanguagesField.tsx
+msgid "settings.languages.onlyHint"
+msgstr "이 언어의 작품만 보입니다."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.limit"
-msgstr "로컬 캐시 한도"
+msgstr "표지와 페이지 저장 공간"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13420,18 +13362,19 @@ msgstr "앱 설정을 불러올 수 없습니다"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
+#: app/features/settings/components/LanguageSelect.tsx
 msgid "settings.locale"
 msgstr "언어"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.localization"
-msgstr "지역화"
+msgid "settings.motion"
+msgstr "모션"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.motion"
-msgstr "모션"
+msgid "settings.motionOffNote"
+msgstr "화면이 움직임 없이 바로 바뀝니다."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -13442,11 +13385,6 @@ msgid "settings.nav.advanced"
 msgstr "고급"
 
 #. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.advancedHint"
-msgstr "고급 도구 및 진단"
-
-#. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.app"
@@ -13454,18 +13392,8 @@ msgstr "앱"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
-msgid "settings.nav.appHint"
-msgstr "콘텐츠, 저장공간, 언어 환경설정"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
 msgid "settings.nav.backup"
 msgstr "백업 및 복원"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.backupHint"
-msgstr "로컬 백업 및 복원"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13481,23 +13409,8 @@ msgstr "진단"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
-msgid "settings.nav.diagnosticsHint"
-msgstr "상태 확인 및 문제 해결"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.extensionsHint"
-msgstr "설치된 가게 및 가게 설정"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
 msgid "settings.nav.general"
 msgstr "일반"
-
-#. js-lingui-explicit-id
-#: app/routes/settings.lazy.tsx
-msgid "settings.nav.locale"
-msgstr "로케일 · {locale}"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -13508,18 +13421,8 @@ msgstr "마이그레이션"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
-msgid "settings.nav.migrationHint"
-msgstr "가게 간 작품 이동"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
 msgid "settings.nav.reader"
 msgstr "리더"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.readerHint"
-msgstr "페이지, 오른쪽에서 왼쪽"
 
 #. Accessible name of a settings hub row: its label, then its current value.
 #. js-lingui-explicit-id
@@ -13535,18 +13438,8 @@ msgstr "스마트 선반"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
-msgid "settings.nav.shelvesHint"
-msgstr "규칙 기반 라이브러리 선반"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
 msgid "settings.nav.storage"
 msgstr "저장공간"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.storageHint"
-msgstr "사용량 및 캐시 제어"
 
 #. Settings hub Storage row: local storage used and titles whose chapters are ready offline.
 #. js-lingui-explicit-id
@@ -13575,16 +13468,6 @@ msgid "settings.nav.themeEditor"
 msgstr "테마 편집기"
 
 #. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.themeEditorHint"
-msgstr "사용자 지정 테마 만들기"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.themeHint"
-msgstr "Hanko Pop · 라이트"
-
-#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
 msgstr "{theme} · 라이트"
@@ -13596,29 +13479,9 @@ msgid "settings.nav.updates"
 msgstr "업데이트"
 
 #. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.updatesHint"
-msgstr "업데이트 확인"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.reducedMotion"
-msgstr "모션 줄이기"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.reducedTransparency"
-msgstr "투명도 줄이기"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.retry"
 msgstr "로컬 설정을 불러오지 못했습니다. 잠시 후 다시 시도하세요."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.saveError"
-msgstr "로컬 캐시 한도를 저장할 수 없습니다. 저장공간을 확인하고 값을 변경하거나 필드를 벗어나 다시 시도하세요."
 
 #. js-lingui-explicit-id
 #: app/routes/settings.app.lazy.tsx
@@ -13643,7 +13506,6 @@ msgstr "단일 문자를 사용하는 단축키(예: /, ?, G 다음 L, 리더의
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.storage"
 msgstr "저장공간"
 
@@ -13657,11 +13519,6 @@ msgstr "앱 설정"
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.transparency"
 msgstr "투명도"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.used"
-msgstr " · 사용: {used}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: progress.current
@@ -13802,6 +13659,7 @@ msgstr "언어"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.add"
 msgstr "언어 추가"
 
@@ -13827,28 +13685,33 @@ msgstr "“{trimmedQuery}” 일치 · {matchesCount}"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.noMatches"
 msgstr "일치하는 언어가 없습니다"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.placeholder"
 msgstr "언어 추가…"
 
 #. js-lingui-explicit-id
 #: app/components/chrome/combobox.tsx
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.remove"
 msgstr "{label} 제거"
 
 #. js-lingui-explicit-id
 #: app/components/chrome/combobox.tsx
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.showOptions"
 msgstr "언어 표시"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.unknown"
 msgstr "“{unknown}”은(는) 유효한 언어 코드가 아닙니다. 목록에서 선택하세요."
 
@@ -14545,6 +14408,7 @@ msgstr "복사하지 못했습니다"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/library/components/MangaRelatedTitles.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
@@ -14638,7 +14502,7 @@ msgid "status.koma.notfound"
 msgstr "칸 하나가 빠지고 404가 적힌 만화 페이지"
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "페이지 불러오는 중"
@@ -14713,11 +14577,6 @@ msgstr "테마 마스코트가 찢어진 404 페이지를 호기심 있게 바�
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.actionFailedTitle"
 msgstr "작업 실패"
-
-#. js-lingui-explicit-id
-#: app/features/storage/components/StoragePage.tsx
-msgid "storage.browser.description"
-msgstr "활성 플랫폼 어댑터가 보고한 할당량 및 사용량."
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -15045,11 +14904,6 @@ msgstr "누락된 페이지를 다시 시도할 수 없습니다."
 #: app/routes/storage.lazy.tsx
 msgid "storage.retryMissingStarted"
 msgstr "누락된 페이지를 다시 시도하는 중입니다."
-
-#. js-lingui-explicit-id
-#: app/features/storage/components/StoragePage.tsx
-msgid "storage.search.description"
-msgstr "로컬에 저장된 최근 쿼리와 저장된 검색."
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -16029,11 +15883,6 @@ msgstr "한 기기의 세션"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncDevicesPanel.tsx
-msgid "sync.devices.hint"
-msgstr "세션을 취소하면 현재 또는 갱신된 로그인으로 MangaVerse 동기화 및 서비스에 접근할 수 없습니다. 해당 기기의 다운로드를 지우거나 이메일을 취소하거나 계정을 삭제하지 않습니다. 이메일 받은편지함이 침해된 경우 계정을 비활성화하세요."
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 msgid "sync.devices.loading"
 msgstr "로그인한 기기 불러오는 중…"
 
@@ -16056,6 +15905,11 @@ msgstr "취소"
 #: app/features/sync/components/SyncDevicesPanel.tsx
 msgid "sync.devices.revoked"
 msgstr "취소됨"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.revokeHint"
+msgstr "해지하면 그 기기는 동기화에서 빠지지만 다운로드와 계정은 남습니다. 누군가 이메일에 접근했다면 대신 계정을 비활성화하세요."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncDevicesPanel.tsx
@@ -16807,11 +16661,6 @@ msgstr "{name} 테마 삭제"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
-msgid "theme.gallery.description"
-msgstr "시각적 프리셋 또는 사용자 지정 테마를 선택하세요. 변경 사항은 앱 전체에 적용되며 로컬에 저장됩니다."
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.duplicateLabel"
 msgstr "{name} 테마 복제"
 
@@ -16869,11 +16718,6 @@ msgstr "테마를 업데이트할 수 없습니다"
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.yourThemes"
 msgstr "내 테마"
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeCustomizationPage.tsx
-msgid "theme.gallery.yourThemes.description"
-msgstr "이 기기에 저장된 사용자 지정 테마."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
@@ -17283,11 +17127,6 @@ msgstr "현재 {followedName}"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemePetPicker.tsx
-msgid "theme.pet.description"
-msgstr "상태 페이지, 빈 화면, 설정 과정에서 함께하는 마스코트입니다. 직접 고르지 않으면 테마를 따라갑니다."
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemePetPicker.tsx
 msgid "theme.pet.title"
 msgstr "테마 마스코트"
 
@@ -17583,11 +17422,6 @@ msgstr "도장이 눌리듯 내려앉습니다"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeStatusStylePicker.tsx
-msgid "theme.status.description"
-msgstr "404와 충돌 복구 같은 오류 페이지의 일러스트입니다. 빈 상태와 설정 과정에서는 항상 테마 펫이 표시됩니다."
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeStatusStylePicker.tsx
 msgid "theme.status.preview"
 msgstr "404 페이지 미리보기입니다. 동작 줄이기를 켜면 멈춰 있고 화면 밖에서는 일시 정지됩니다."
 
@@ -17795,11 +17629,6 @@ msgstr "{label}: MangaVerse {0} 설치 중"
 #: app/features/updates/describe-update.ts
 msgid "updates.titleBar.restartToUpdate"
 msgstr "다시 시작하여 업데이트"
-
-#. js-lingui-explicit-id
-#: app/features/updates/components/UpdatesPage.tsx
-msgid "updates.webNote"
-msgstr "업데이트는 데스크톱 앱이 처리합니다. 브라우저에서는 항상 현재 버전을 실행합니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

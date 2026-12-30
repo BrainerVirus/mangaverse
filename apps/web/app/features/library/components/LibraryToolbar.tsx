@@ -542,7 +542,7 @@ function FiltersSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right">
+      <SheetContent>
         <SheetHeader>
           <SheetTitle>{t({ id: 'library.filters', message: 'Filters' })}</SheetTitle>
           <SheetDescription>

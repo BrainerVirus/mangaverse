@@ -309,7 +309,7 @@ describe('fetchReaderPage', () => {
     expect(fromEnglish?.nextChapterId).toBe(toChapterId('ch-en-4'));
     expect(fromEnglish?.previousChapterId).toBeUndefined();
 
-    // The picker lists what Next walks through, and still counts every saved language.
+    // The picker has every saved language, and the filter Next walks through.
     await upsertChapterReadState(db, {
       chapterId: toChapterId('ch-en-2'),
       mangaId,
@@ -317,9 +317,11 @@ describe('fetchReaderPage', () => {
     });
     const picker = await fetchReaderChapters(db, { mangaId, providerId: 'prov-a' });
     expect(picker.readIds).toEqual(new Set(['ch-en-2']));
-    expect(picker.chapters.map((chapter) => chapter.id)).toEqual(['ch-en-2', 'ch-en-4']);
+    expect(picker.languages).toEqual(['en']);
     expect(picker.saved).toHaveLength(4);
     expect(picker.title).toEqual({ kind: 'only', tags: ['en'] });
+    // The settings' own choice is kept apart from the title's.
+    expect(picker.settings).toEqual({ kind: 'only', tags: ['es'] });
     // No installed source to ask, so no unsaved language can be offered.
     expect(picker.canFetch).toBe(false);
     expect(fromEnglish?.chapterLanguage).toBe('en');
@@ -394,7 +396,7 @@ describe('fetchReaderPage', () => {
     expect(page?.nextChapterId).toBe(toChapterId('asura-ch-2'));
 
     const picker = await fetchReaderChapters(db, { mangaId, providerId: 'asura' });
-    expect(picker.chapters.map((chapter) => [chapter.id, chapter.language])).toEqual([
+    expect(picker.saved.map((chapter) => [chapter.id, chapter.language])).toEqual([
       ['asura-ch-1', 'en'],
       ['asura-ch-2', 'en'],
     ]);

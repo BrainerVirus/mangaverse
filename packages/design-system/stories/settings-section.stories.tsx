@@ -50,7 +50,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A reading settings group: a divided list of toggles on one card surface. */
+/** A reading settings group: a divided list of toggles on one soft surface. */
 export const Default: Story = {};
 
 /** The three shapes the props produce: plain, collapsible and danger. */
@@ -73,24 +73,25 @@ export const Variants: Story = {
 };
 
 /**
- * The compact interior: 16px around, a 12px step from the header to its divided rows, and every
- * row at least the 44px touch height. One outline (the card's) frames the whole group.
+ * The compact interior: 20px around from the tablet class up and none on a phone, 8px between the
+ * heading and its rows, and every row at least the 44px touch height. The group has no outline.
  */
 export const Compact: Story = {
   play: async ({ canvasElement }) => {
-    const card = canvasElement.querySelector<HTMLElement>('.rounded-box');
-    await expect(card).not.toBeNull();
-    const surface = present(card);
-    await expect(Array.from(surface.children, (part) => getComputedStyle(part).padding)).toEqual([
-      '16px 16px 12px',
-      '0px 16px 16px',
-    ]);
+    const surface = present(canvasElement.querySelector<HTMLElement>('[data-settings-section]'));
+    const isWide = globalThis.matchMedia('(width >= 37.5rem)').matches;
+    const { padding, borderTopWidth, rowGap } = getComputedStyle(surface);
+    await expect({ padding, borderTopWidth, rowGap }).toEqual({
+      padding: isWide ? '20px' : '0px',
+      borderTopWidth: '0px',
+      rowGap: '8px',
+    });
     const rows = Array.from(surface.querySelectorAll('li'));
     await expect(rows).toHaveLength(2);
     await expect(
       Math.min(...rows.map((row) => row.getBoundingClientRect().height)),
     ).toBeGreaterThanOrEqual(44);
-    // A row is no second box: no fill of its own inside the card.
+    // A row is no second box: no fill of its own inside the group.
     await expect(rows.map((row) => getComputedStyle(row).backgroundColor)).toEqual([
       'rgba(0, 0, 0, 0)',
       'rgba(0, 0, 0, 0)',
@@ -103,7 +104,7 @@ export const Compact: Story = {
   },
 };
 
-/** Collapsed (closed), open, and danger with its warning icon and tinted outline. */
+/** Collapsed (closed), open, and danger with its warning icon and tinted heading. */
 export const States: Story = {
   render: (args) => (
     <div className="flex max-w-2xl flex-col gap-6">
@@ -149,7 +150,7 @@ export const Dark: Story = {
   globals: { theme: 'dark' },
 };
 
-/** Cheap glass profile: the card is opaque already, so nothing should change. */
+/** Cheap glass profile: the surface is opaque already, so nothing should change. */
 export const CheapGlass: Story = {
   ...Variants,
   globals: { glass: 'cheap' },

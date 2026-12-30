@@ -21,6 +21,7 @@ import {
   recipeError,
   type Recipe,
   type RecipeOperationName,
+  type RecipeOperationV2,
   type RecipeRuntimeResultMap,
 } from '@app/extensions-sdk';
 
@@ -163,6 +164,24 @@ const RECIPE_SECTION_SPECS: readonly {
 ];
 
 /**
+ * How a section's operation pages. A recipe without a limit gets whatever length the site sends,
+ * and one without pagination has a single page.
+ */
+function pagingOf({
+  pagination,
+}: Pick<RecipeOperationV2, 'pagination'>): Pick<
+  ProviderSectionDefinition,
+  'ownPageSize' | 'onePage'
+> {
+  const sized =
+    pagination !== undefined && 'limitParam' in pagination && pagination.limitParam !== undefined;
+  return {
+    ...(sized ? {} : { ownPageSize: true }),
+    ...(pagination === undefined ? { onePage: true } : {}),
+  };
+}
+
+/**
  * Discover sections a v2 recipe explicitly declares, in fixed order. Each section
  * must match its declared browse operation and capability; an absent declaration
  * is omitted rather than guessed.
@@ -172,9 +191,10 @@ export function recipeDiscoverSections(recipe: Recipe): readonly ProviderSection
   const sections: ProviderSectionDefinition[] = [];
   for (const spec of RECIPE_SECTION_SPECS) {
     if (recipe.sections[spec.key]?.operation !== spec.operation) continue;
-    if (recipe.operations[spec.operation] === undefined) continue;
+    const operation = recipe.operations[spec.operation];
+    if (operation === undefined) continue;
     if (!recipe.capabilities.includes(spec.operation)) continue;
-    sections.push(spec.definition);
+    sections.push({ ...spec.definition, ...pagingOf(operation) });
   }
   return sections;
 }
@@ -188,12 +208,14 @@ export function recipeDiscoverGenres(recipe: Recipe): readonly ProviderSectionDe
   if (recipe.sections.genres.operation !== 'browseGenre') return [];
   if (recipe.operations.browseGenre === undefined) return [];
   if (!recipe.capabilities.includes('browseGenre')) return [];
+  const paging = pagingOf(recipe.operations.browseGenre);
   return recipe.sections.genres.items.map((item) => ({
     id: item.id,
     title: item.title,
     capability: 'discovery.browse',
     browse: 'browseGenre',
     tagId: item.genre,
+    ...paging,
   }));
 }
 

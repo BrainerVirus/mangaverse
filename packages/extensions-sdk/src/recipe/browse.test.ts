@@ -394,6 +394,105 @@ describe('source numbers on a list (v2)', () => {
     ]);
   });
 
+  it('reads the newest chapter and its time, and leaves out what it cannot read', async () => {
+    const rows = [
+      { chapter: '#241', at: '2026-12-29T10:30:00+02:00' },
+      { chapter: 'Chapter 12.5', at: '2026-12-29 10:30' },
+      { chapter: 'Oneshot', at: '2 days ago' },
+      { chapter: 7, at: '2026-12-29' },
+      {},
+    ].map((extra, index) => ({ id: `d-${index}`, title: `Title ${index}`, ...extra }));
+    const recipe = browseRecipe();
+    const latest = operationOf(recipe, 'browseLatest');
+    latest['map'] = {
+      ...(latest['map'] as JsonObject),
+      latestChapter: 'chapter',
+      latestChapterAt: 'at',
+    };
+    const stub = createStubRequest(() => ({ body: JSON.stringify({ total: 5, data: rows }) }));
+    const result = await runRecipeOperation(
+      recipe,
+      'browseLatest',
+      { page: 1, limit: 20 },
+      { request: stub.request, contentSelection: { kind: 'all' } },
+    );
+    expect(result).toMatchObject({ ok: true });
+    if (!result.ok) return;
+    const items = (result.value as unknown as { items: JsonObject[] }).items;
+    expect(items.map((item) => [item['latestChapter'], item['latestChapterAt']])).toEqual([
+      ['241', '2026-12-29T08:30:00.000Z'],
+      ['12.5', '2026-12-29T10:30:00.000Z'],
+      [undefined, undefined],
+      ['7', '2026-12-29'],
+      [undefined, undefined],
+    ]);
+  });
+
+  it('reads the chapter the site means, and only dates that say which day they are', async () => {
+    const recipe = browseRecipe();
+    const latest = operationOf(recipe, 'browseLatest');
+    latest['map'] = {
+      ...(latest['map'] as JsonObject),
+      latestChapter: 'chapter',
+      latestChapterAt: 'at',
+    };
+    const read = async (field: 'chapter' | 'at', written: readonly unknown[]) => {
+      const data = written.map((value, index) => ({
+        id: `t${index}`,
+        name: `Title ${index}`,
+        title: `Title ${index}`,
+        [field]: value,
+      }));
+      const stub = createStubRequest(() => ({ body: JSON.stringify({ total: 5, data }) }));
+      const result = await runRecipeOperation(
+        recipe,
+        'browseLatest',
+        { page: 1, limit: 20 },
+        { request: stub.request, contentSelection: { kind: 'all' } },
+      );
+      if (!result.ok) throw new Error(result.error.message);
+      const items = (result.value as unknown as { items: JsonObject[] }).items;
+      return items.map((item) => item[field === 'at' ? 'latestChapterAt' : 'latestChapter']);
+    };
+    const chapters = {
+      '#241': '241',
+      'Vol. 2 Ch. 14': '14',
+      'Season 2 - 40': '40',
+      '#1 pick - Chapter 40': '40',
+      'Vol #2 Ch. 14': '14',
+      'Chapter #15': '15',
+      [`Chapter 3${','.repeat(100_000)}`]: undefined,
+      'S2 Episode 7.5': '7.5',
+      'Capítulo 12': '12',
+      'chapter-8': '8',
+      'Chapter 1,234': '1234',
+      '007': '7',
+      '2 of 40': undefined,
+      '-3': undefined,
+      '0': undefined,
+      Oneshot: undefined,
+      ['4'.repeat(400)]: undefined,
+    };
+    expect(await read('chapter', Object.keys(chapters))).toEqual(Object.values(chapters));
+    const dates = {
+      '2026-12-28': '2026-12-28',
+      // Without a zone it is UTC wherever the reader is, not the reader's own hour.
+      '2026-12-28 08:30': '2026-12-28T08:30:00.000Z',
+      '2026-12-28T08:30:15': '2026-12-28T08:30:15.000Z',
+      '2026-12-28T08:30:15.250-03:00': '2026-12-28T11:30:15.000Z',
+      '2026-12-28T08:30:15+0530': '2026-12-28T03:00:15.000Z',
+      '2024-02-29': '2024-02-29',
+      '2026-02-31': undefined,
+      '2026-13-01': undefined,
+      '2026-12-28T25:00': undefined,
+      '05/12/2026': undefined,
+      'Dec 28': undefined,
+      'Chapter 5': undefined,
+      '2 hours ago': undefined,
+    };
+    expect(await read('at', Object.keys(dates))).toEqual(Object.values(dates));
+  });
+
   it('refuses a scale with no score, an unknown scale and v1 documents', () => {
     expect(invalidPath(mapping({}, 5))).toBe('operations.browsePopular.scoreScale');
     expect(invalidPath(mapping(numbers, 7))).toContain('operations.browsePopular');

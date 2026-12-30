@@ -1,16 +1,36 @@
 import { useLingui } from '@lingui/react/macro';
 import { Star } from 'lucide-react';
 import { formatters } from '@/i18n/formatters.js';
+import { timeAgo } from '@/i18n/time-ago.js';
 
 interface PosterNumbersProps {
   readonly communityScore?: number | undefined;
   readonly chapterCount?: number | undefined;
+  readonly latestChapter?: string | undefined;
+  readonly latestChapterAt?: string | undefined;
 }
 
-/** The readers' score and how many chapters there are, each only when the source says. */
-export function PosterNumbers({ communityScore, chapterCount }: PosterNumbersProps) {
+/**
+ * The readers' score and how many chapters there are, each only when the source says. A title from a
+ * new-chapters list says its newest chapter and how long ago it came out instead of the count.
+ */
+export function PosterNumbers({
+  communityScore,
+  chapterCount: chapters,
+  latestChapter,
+  latestChapterAt,
+}: PosterNumbersProps) {
   const { t } = useLingui();
-  if (communityScore === undefined && chapterCount === undefined) return null;
+  const ago = timeAgo(latestChapterAt);
+  const chapterCount = latestChapter === undefined && ago === undefined ? chapters : undefined;
+  if (
+    communityScore === undefined &&
+    chapterCount === undefined &&
+    latestChapter === undefined &&
+    ago === undefined
+  ) {
+    return null;
+  }
   const format = formatters();
   const score = communityScore === undefined ? undefined : format.score.format(communityScore);
   const count = chapterCount === undefined ? undefined : format.number.format(chapterCount);
@@ -29,6 +49,16 @@ export function PosterNumbers({ communityScore, chapterCount }: PosterNumbersPro
           </span>
         </span>
       ) : null}
+      {latestChapter === undefined ? null : (
+        <span data-latest-chapter>
+          {t({
+            id: 'mangaCard.latestChapterShort',
+            comment: 'Very short: the number of the newest chapter on a title card, e.g. Ch. 142.',
+            message: `Ch. ${latestChapter}`,
+          })}
+        </span>
+      )}
+      {ago === undefined ? null : <time dateTime={latestChapterAt}>{ago}</time>}
       {count !== undefined ? (
         <span data-chapter-count>
           <span aria-hidden="true">

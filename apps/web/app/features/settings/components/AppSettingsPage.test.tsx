@@ -45,15 +45,14 @@ function withLanguages(tags: string[]): AppSettings {
 }
 
 describe('AppSettingsPage content languages', () => {
-  it('uses the shared picker: All / Only cards and a chip combobox, no free-text token input', () => {
+  it('shows the chosen languages as tags in one field, with no mode to pick', () => {
     renderPage(withLanguages(['en', 'ja']));
 
-    expect(screen.getByRole('radio', { name: /Only these languages/ })).toBeChecked();
+    expect(screen.queryByRole('radio', { name: /these languages/ })).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Add a language' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove English' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove Japanese' })).toBeInTheDocument();
-    expect(screen.getByText('2 of 32 selected')).toBeInTheDocument();
-    expect(document.querySelector('[data-slot="token-input-token"]')).toBeNull();
+    expect(screen.getByText('You see only titles in these languages.')).toBeInTheDocument();
   });
 
   it('adds a language to the draft and commits once on blur, not per chip', async () => {
@@ -75,20 +74,17 @@ describe('AppSettingsPage content languages', () => {
     expect(onInteractionEnd).toHaveBeenCalledTimes(1);
   });
 
-  it('blocks an empty Only list with the inline error and saves nothing', async () => {
+  it('reads an empty list as every language and saves that at once, and only once', async () => {
     const user = userEvent.setup();
     const { onChange } = renderPage();
 
     await user.click(screen.getByRole('button', { name: 'Remove English' }));
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Choose at least one language, or pick All languages.',
-    );
-    expect(screen.getByRole('combobox', { name: 'Add a language' })).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText(/You see titles in every language/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
-    expect(onChange).not.toHaveBeenCalled();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0]?.[0].contentLanguages).toEqual({ kind: 'all' });
   });
 
   it('announces unknown typed text instead of saving it', async () => {
@@ -103,19 +99,19 @@ describe('AppSettingsPage content languages', () => {
     expect(screen.getByRole('button', { name: 'Remove English' })).toBeInTheDocument();
   });
 
-  it('switches the atomic value to all languages and back to a seeded list at once', async () => {
+  it('offers the likely languages one tap away, and saves that tap at once', async () => {
     const user = userEvent.setup();
-    const { onChange, onInteractionEnd, rerender } = renderPage(withLanguages(['ja', 'fr']));
+    const { onChange, onInteractionEnd, rerender } = renderPage({
+      ...getDefaultAppSettings(),
+      contentLanguages: { kind: 'all' },
+    });
 
-    await user.click(screen.getByRole('radio', { name: /All languages/ }));
-    expect(onChange.mock.calls[0]?.[0].contentLanguages).toEqual({ kind: 'all' });
+    await user.click(screen.getByRole('button', { name: 'Add English' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0]?.[0].contentLanguages).toEqual({ kind: 'only', tags: ['en'] });
     expect(onInteractionEnd).toHaveBeenCalledTimes(1);
-    rerender({ ...getDefaultAppSettings(), contentLanguages: { kind: 'all' } });
-    expect(screen.queryByRole('combobox', { name: 'Add a language' })).toBeNull();
-
-    await user.click(screen.getByRole('radio', { name: /Only these languages/ }));
-    expect(onChange.mock.calls[1]?.[0].contentLanguages).toEqual({ kind: 'only', tags: ['en'] });
-    expect(onInteractionEnd).toHaveBeenCalledTimes(2);
+    rerender(withLanguages(['en']));
+    expect(screen.queryByRole('button', { name: 'Add English' })).toBeNull();
   });
 
   it('shows a list saved from elsewhere in place of a stale draft', async () => {
@@ -144,17 +140,40 @@ describe('AppSettingsPage provider errors', () => {
   });
 });
 
+describe('AppSettingsPage quiet rows', () => {
+  it('Given the defaults, Then Motion and Transparency read as on, with no cost to mention', async () => {
+    const user = userEvent.setup();
+    const base = getDefaultAppSettings();
+    const onChange = vi.fn<(next: AppSettings) => void>();
+    const page = (settings: AppSettings) => (
+      <AppSettingsPage settings={settings} isLoading={false} isError={false} onChange={onChange} />
+    );
+    const view = render(page(base));
+
+    expect(screen.getByRole('switch', { name: 'Motion' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Transparency' })).toBeChecked();
+    expect(screen.queryByText('Screens change at once, without movement.')).toBeNull();
+
+    await user.click(screen.getByRole('switch', { name: 'Motion' }));
+    expect(onChange).toHaveBeenCalledWith({ ...base, reduceMotion: true });
+
+    view.rerender(page({ ...base, reduceMotion: true }));
+    expect(screen.getByRole('switch', { name: 'Motion' })).not.toBeChecked();
+    expect(screen.getByText('Screens change at once, without movement.')).toBeVisible();
+  });
+});
+
 describe('AppSettingsPage low-memory mode', () => {
   it('Given app settings, When rendered, Then low-memory mode lives only on the reader settings page', () => {
     renderPage();
 
     expect(screen.queryByRole('switch', { name: 'Low-memory mode' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Local cache limit')).toBeInTheDocument();
+    expect(screen.getByRole('slider', { name: 'Space for covers and pages' })).toBeInTheDocument();
   });
 });
 
 describe('AppSettingsPage single-key shortcut suspension', () => {
-  it('renders the Accessibility toggle, commits the checked change and wires save feedback and retry', async () => {
+  it('renders the single-key shortcuts toggle, commits the checked change and wires save feedback and retry', async () => {
     const user = userEvent.setup();
     const base = getDefaultAppSettings();
     const onChange = vi.fn<(next: AppSettings) => void>();
@@ -172,11 +191,11 @@ describe('AppSettingsPage single-key shortcut suspension', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: 'Accessibility' })).toBeVisible();
     expect(screen.getByRole('switch', { name: 'Suspend single-key shortcuts' })).not.toBeChecked();
+    // The help is a screen reader's; the row itself shows only the name.
     expect(
-      screen.getByText(/Turn off shortcuts that use a single character, such as \/, \?/),
-    ).toBeVisible();
+      screen.getByRole('switch', { name: 'Suspend single-key shortcuts' }),
+    ).toHaveAccessibleDescription(/Turn off shortcuts that use a single character, such as \/, \?/);
 
     await user.click(screen.getByRole('switch', { name: 'Suspend single-key shortcuts' }));
     expect(onChange).toHaveBeenCalledWith({ ...base, suspendCharacterShortcuts: true });
@@ -235,7 +254,7 @@ describe('AppSettingsPage single-key shortcut suspension', () => {
     expect(motionRow).not.toHaveTextContent('Saved');
   });
 
-  it('renders the Accessibility toggle and help from the Spanish catalog', async () => {
+  it('renders the toggle and its help from the Spanish catalog', async () => {
     await activateLocale('es');
     render(
       <AppSettingsPage
@@ -246,10 +265,9 @@ describe('AppSettingsPage single-key shortcut suspension', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: 'Accesibilidad' })).toBeVisible();
     expect(
       screen.getByRole('switch', { name: 'Suspender atajos de una sola tecla' }),
     ).toBeVisible();
-    expect(screen.getByText(/Desactiva los atajos que usan un solo carácter/)).toBeVisible();
+    expect(screen.getByText(/Desactiva los atajos que usan un solo carácter/)).toBeInTheDocument();
   });
 });

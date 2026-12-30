@@ -148,7 +148,7 @@ export function buildCardMenuItems(i18n: I18n, input: CardMenuInput): readonly A
               message: `${statusLabel}: ${name}`,
             }),
           ),
-      ...(current ? { icon: <Check aria-hidden="true" className="size-4" /> } : {}),
+      checked: current,
     };
   });
   const canDownloadNextUnread = entry.unreadCount > 0;
