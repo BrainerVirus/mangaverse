@@ -1597,6 +1597,22 @@ describe('SearchPage branch coverage', () => {
     expect(screen.getByRole('button', { name: 'Clear search' })).toBeVisible();
   });
 
+  it('Given a status nothing matches, Then the copy blames the status and not the spelling', () => {
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        providers={[{ providerId: 'prov-a', label: 'Provider A' }]}
+        viewState={{ query: 'berserk', filters: { status: 'completed' } }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+    expect(screen.getByText(/^Not every shop says whether a title is finished/)).toBeVisible();
+    expect(screen.queryByText(/^Check the spelling/)).toBeNull();
+  });
+
   it('Given the search input, Then it keeps 16px text on mobile/coarse pointers to prevent iOS Safari auto-zoom', () => {
     render(
       <SearchPage

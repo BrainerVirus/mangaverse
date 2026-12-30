@@ -468,17 +468,18 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   opens its actions, with Select titles on a saved cover. The first card and the New chapters rows
   show a menu button only with keyboard focus, never on hover.
 - **A cover card is a poster.** The 2:3 cover is the whole card (`rounded-box`, no frame, nothing
-  under it), and everything it says sits inside: unread at top start, and offline, a two-line
-  title, one meta line (rating glyph + word, source, status) and progress on `poster-fade`. That
-  ink is fixed, not themed, so white text clears 4.5:1 over any art. Text is absolute, so late data
-  never changes the box, and a virtualized row is exactly `width × 1.5` (`getCoverGridRowHeight`).
+  under it), and everything it says sits inside: unread at top start, and the offline and content
+  rating badges, a two-line title, a line for the shop and the reader's own status, a line for
+  whether it is finished and its numbers, and progress on `poster-fade`. No word is cut to fit a
+  neighbour. That ink is fixed, not themed, so white text clears 4.5:1 over any art. Text is
+  absolute, so late data never changes the box, and a virtualized row is exactly `width × 1.5` (`getCoverGridRowHeight`).
   Covers sit 8px apart on phones and 16px from the tablet class. All saved is a denser wall
   (`cover-grid-wall`: 3 columns on phones, then 120px covers 12px apart, at most 8, then 10 from
   1400px of page and 14 from 2000px). A wall poster
   keeps the unread count, offline mark, heart, title and content rating; its source, reading status
   and progress are left out. List and compact stay framed rows.
-- **A source's own numbers sit in that meta line** (`PosterNumbers`): the readers' score as a star
-  with one decimal, 0 to 10, then the chapter count. A missing number leaves nothing behind. When a
+- **A source's own numbers sit in the last of those lines** (`PosterNumbers`): the readers' score
+  as a star with one decimal, 0 to 10, then the chapter count. A missing number leaves nothing behind. When a
   source sends scores after its lists, the line is held open from the start and the numbers come last
   in it, so a late one moves nothing. Discover leaves the source's name off; its tab says it.
 - **Whether a title is finished is a shape and a word** (`TitleStatus`): Ongoing, Completed, Hiatus

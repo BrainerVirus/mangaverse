@@ -14447,6 +14447,12 @@ msgstr ""
 msgid "state.empty.noResults.spelling"
 msgstr ""
 
+#. Search found nothing with the chosen publication status. All is the chip.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.status"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noResults.title"

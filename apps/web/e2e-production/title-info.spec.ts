@@ -39,7 +39,7 @@ async function serve(page: Page): Promise<void> {
     attributes: {
       ...list.data[0].attributes,
       altTitles: [],
-      contentRating: 'safe',
+      contentRating: index === 1 ? 'suggestive' : 'safe',
       status,
       title: { en: `Lantern ${index}` },
     },
@@ -132,3 +132,42 @@ for (const [name, viewport] of [
     await expect(results).toHaveCount(STATUSES.length);
   });
 }
+
+/** The words on covers that are cut off sideways. */
+const cutWords = (page: Page) =>
+  page.locator('[data-poster-text] *').evaluateAll((nodes) =>
+    nodes
+      .filter((node) => !node.closest('.sr-only, svg') && node.clientWidth > 0)
+      .filter((node) => node.scrollWidth > node.clientWidth + 1)
+      .map((node) => node.textContent),
+  );
+
+test.describe('on the narrowest phone', () => {
+  test.use({ viewport: { width: 320, height: 844 } });
+
+  test('Given each language, Then no cover cuts a word about its title', async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    await serve(page);
+    await page.addInitScript(() => {
+      const locale = sessionStorage.getItem('e2eLocale');
+      if (locale === null) return;
+      Object.defineProperty(navigator, 'languages', { configurable: true, value: [locale] });
+    });
+    const status = page.locator('[data-poster-text] [data-title-status]').first();
+    const score = page.locator('[data-poster-text] [data-community-score]').first();
+    for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt-BR', 'id', 'ja', 'ko', 'zh-Hans']) {
+      await page.evaluate((next) => sessionStorage.setItem('e2eLocale', next), locale);
+      for (const path of ['/search?q=lantern', '/discover?provider=mangadex&section=popular']) {
+        await page.goto(path);
+        await expect(status).toBeVisible({ timeout: 30_000 });
+        await expect(score).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('lang', locale);
+        await shot(page, `narrow-${path.slice(1, 5)}-${locale}`);
+        expect(await cutWords(page), `${path} in ${locale}`).toEqual([]);
+      }
+    }
+  });
+});

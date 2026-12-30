@@ -14447,6 +14447,12 @@ msgstr "Tidak ada yang cocok untuk “{queryText}”"
 msgid "state.empty.noResults.spelling"
 msgstr "Periksa ejaan atau coba pencarian lain."
 
+#. Search found nothing with the chosen publication status. All is the chip.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.status"
+msgstr "Tidak semua toko memberi tahu apakah sebuah judul sudah selesai. Pilih Semua untuk melihat sisanya."
+
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noResults.title"

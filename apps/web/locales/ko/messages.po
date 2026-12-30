@@ -14447,6 +14447,12 @@ msgstr "“{queryText}”와 일치하는 항목이 없습니다"
 msgid "state.empty.noResults.spelling"
 msgstr "철자를 확인하거나 다른 검색어로 시도해 보세요."
 
+#. Search found nothing with the chosen publication status. All is the chip.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.status"
+msgstr "작품의 완결 여부를 알려 주지 않는 상점도 있습니다. 나머지를 보려면 ‘전체’를 선택하세요."
+
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noResults.title"

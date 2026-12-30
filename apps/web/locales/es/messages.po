@@ -14447,6 +14447,12 @@ msgstr "Sin coincidencias para «{queryText}»"
 msgid "state.empty.noResults.spelling"
 msgstr "Revisa la ortografía o prueba con otra búsqueda."
 
+#. Search found nothing with the chosen publication status. All is the chip.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.status"
+msgstr "No todas las tiendas dicen si un título está terminado. Elige Todos para ver el resto."
+
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noResults.title"

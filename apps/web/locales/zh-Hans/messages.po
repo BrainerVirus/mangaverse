@@ -14447,6 +14447,12 @@ msgstr "没有与“{queryText}”匹配的内容"
 msgid "state.empty.noResults.spelling"
 msgstr "请检查拼写，或尝试其他搜索。"
 
+#. Search found nothing with the chosen publication status. All is the chip.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.status"
+msgstr "并非每家商店都会标明作品是否已完结。选择“全部”可查看其余作品。"
+
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noResults.title"

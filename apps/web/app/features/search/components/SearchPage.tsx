@@ -2156,15 +2156,21 @@ function QueryEmptyState({
   const description =
     queryText === ''
       ? undefined
-      : narrowed
+      : viewState.filters?.status !== undefined
         ? t({
-            id: 'state.empty.noResults.widen',
-            message: 'Check the spelling, or widen the search to every shop.',
+            id: 'state.empty.noResults.status',
+            comment: 'Search found nothing with the chosen publication status. All is the chip.',
+            message: 'Not every shop says whether a title is finished. Choose All to see the rest.',
           })
-        : t({
-            id: 'state.empty.noResults.spelling',
-            message: 'Check the spelling, or try a different search.',
-          });
+        : narrowed
+          ? t({
+              id: 'state.empty.noResults.widen',
+              message: 'Check the spelling, or widen the search to every shop.',
+            })
+          : t({
+              id: 'state.empty.noResults.spelling',
+              message: 'Check the spelling, or try a different search.',
+            });
   const suggestion =
     suggestionQuery === undefined ? undefined : (
       <div className="flex flex-wrap items-center justify-center gap-2">

@@ -520,6 +520,24 @@ describe('the source’s own numbers', () => {
     expect(unknown.querySelector('[data-chapter-count]')).not.toBeNull();
   });
 
+  it('gives the shop and the status a line each, and the rating a badge', () => {
+    render(
+      <MangaCard
+        manga={createMockManga({ contentRating: 'suggestive' })}
+        variant="grid"
+        sourceLabel="MangaDex"
+        numbers={{ publication: 'completed', communityScore: 8.7 }}
+      />,
+    );
+    const text = document.querySelector('[data-poster-text]')!;
+    expect([...text.children].map((line) => line.textContent)).toEqual([
+      'Test Manga',
+      'MangaDex',
+      'Completed8.7Rated 8.7 out of 10',
+      'Suggestive',
+    ]);
+  });
+
   it('keeps an empty line for a score that may still land', () => {
     expect(poster({ keepLine: true }).children).toHaveLength(2);
   });

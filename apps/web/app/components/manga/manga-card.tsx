@@ -408,16 +408,6 @@ function LineText({ manga, numbers = {} }: CardTextProps) {
   );
 }
 
-function PosterRatingMeta({ rating }: { readonly rating: NonNullable<CardTextProps['rating']> }) {
-  const RatingIcon = rating.explicit ? ShieldAlert : EyeOff;
-  return (
-    <span className="flex min-w-0 items-center gap-1">
-      <RatingIcon aria-hidden="true" className="size-3 shrink-0" />
-      <span className="truncate">{rating.label}</span>
-    </span>
-  );
-}
-
 function PosterSourceStatusMeta({
   sourceLabel,
   statusLabel,
@@ -427,7 +417,7 @@ function PosterSourceStatusMeta({
 }) {
   if (sourceLabel === undefined && statusLabel === undefined) return null;
   return (
-    <span className="min-w-0 truncate">
+    <span data-poster-shop="" className="min-w-0 truncate type-meta">
       {sourceLabel}
       {sourceLabel !== undefined && statusLabel !== undefined ? (
         <span aria-hidden="true"> · </span>
@@ -453,42 +443,33 @@ function posterFacts(info: NonNullable<CardTextProps['numbers']>) {
 }
 
 /**
- * One quiet line under a poster's title: rating (glyph + word), source, status, whether it is still
- * being written, then the numbers: the chapter count only when nobody says. Never wraps. The numbers
- * come last because a score can land late and must not push the rest.
+ * The quiet lines under a poster's title: its shop and the reader's own status, then whether it is
+ * still being written and the numbers, the chapter count only when nobody says. Each has a line of
+ * its own because a small cover has no room for both, and a word cut in half says nothing. The
+ * numbers come last because a score can land late and must not push the rest.
  */
 function PosterMeta({
-  rating,
   sourceLabel,
   statusLabel,
   numbers: info = {},
-}: Pick<CardTextProps, 'rating' | 'sourceLabel' | 'statusLabel' | 'numbers'>) {
-  const hasSourceOrStatus = sourceLabel !== undefined || statusLabel !== undefined;
+}: Pick<CardTextProps, 'sourceLabel' | 'statusLabel' | 'numbers'>) {
   const { publication, chapterCount, empty } = posterFacts(info);
-  const numbers = (
-    <>
-      <TitleStatus status={publication} />
-      <PosterNumbers
-        communityScore={info.communityScore}
-        chapterCount={chapterCount}
-        latestChapter={info.latestChapter}
-        latestChapterAt={info.latestChapterAt}
-      />
-    </>
-  );
-  if (rating === undefined && !hasSourceOrStatus) {
-    if (empty && info.keepLine !== true) return null;
-    // `min-h-lh`: the line is there before the score is, so the title stays put when it lands.
-    return <span className="flex min-h-lh items-center gap-2 type-meta">{numbers}</span>;
-  }
   return (
-    <span className="flex min-w-0 items-center gap-1.5 overflow-hidden type-meta">
-      {rating !== undefined ? <PosterRatingMeta rating={rating} /> : null}
-      {rating !== undefined && hasSourceOrStatus ? <span aria-hidden="true">·</span> : null}
-      {/* One run of text, so a narrow poster cuts its end instead of every part of it. */}
+    <>
       <PosterSourceStatusMeta sourceLabel={sourceLabel} statusLabel={statusLabel} />
-      {numbers}
-    </span>
+      {empty && info.keepLine !== true ? null : (
+        // `min-h-lh`: the line is there before the score is, so the title stays put when it lands.
+        <span className="flex min-h-lh items-center gap-1.5 type-meta">
+          <TitleStatus status={publication} />
+          <PosterNumbers
+            communityScore={info.communityScore}
+            chapterCount={chapterCount}
+            latestChapter={info.latestChapter}
+            latestChapterAt={info.latestChapterAt}
+          />
+        </span>
+      )}
+    </>
   );
 }
 
@@ -523,7 +504,6 @@ function PosterText({
           {manga.canonicalTitle}
         </span>
         <PosterMeta
-          rating={rating}
           {...(rail || sourceLabel === undefined ? {} : { sourceLabel })}
           {...(rail || statusLabel === undefined ? {} : { statusLabel })}
           numbers={numbers}
@@ -531,9 +511,10 @@ function PosterText({
         {!rail && progressPercent !== undefined ? (
           <CardProgress manga={manga} value={progressPercent} />
         ) : null}
-        {hasOfflineBadge(offline) ? (
-          <span className="order-first flex">
+        {hasOfflineBadge(offline) || rating !== undefined ? (
+          <span className="order-first flex flex-wrap gap-1">
             <OfflineBadge summary={offline} size="meta" />
+            {rating === undefined ? null : <RatingBadge rating={rating} />}
           </span>
         ) : null}
       </span>

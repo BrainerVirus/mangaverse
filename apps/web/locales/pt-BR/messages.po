@@ -2657,7 +2657,7 @@ msgstr "Hiato"
 #: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.ongoing"
-msgstr "Em andamento"
+msgstr "Em curso"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -14446,6 +14446,12 @@ msgstr "Nenhuma correspondência para “{queryText}”"
 #: app/features/search/components/SearchPage.tsx
 msgid "state.empty.noResults.spelling"
 msgstr "Verifique a ortografia ou tente uma pesquisa diferente."
+
+#. Search found nothing with the chosen publication status. All is the chip.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.status"
+msgstr "Nem toda loja diz se um título foi concluído. Escolha Todos para ver o resto."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx

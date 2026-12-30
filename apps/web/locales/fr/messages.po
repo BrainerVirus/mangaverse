@@ -14447,6 +14447,12 @@ msgstr "Aucune correspondance pour « {queryText} »"
 msgid "state.empty.noResults.spelling"
 msgstr "Vérifiez l’orthographe ou essayez une autre recherche."
 
+#. Search found nothing with the chosen publication status. All is the chip.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.status"
+msgstr "Toutes les boutiques n’indiquent pas si un titre est terminé. Choisissez Tous pour voir les autres."
+
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noResults.title"

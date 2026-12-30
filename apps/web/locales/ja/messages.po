@@ -2639,7 +2639,7 @@ msgstr "閲覧を開始 · チャプター {0}"
 #: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.cancelled"
-msgstr "キャンセル済み"
+msgstr "打ち切り"
 
 #. js-lingui-explicit-id
 #: app/components/manga/title-status.ts
@@ -14446,6 +14446,12 @@ msgstr "「{queryText}」に一致するものはありません"
 #: app/features/search/components/SearchPage.tsx
 msgid "state.empty.noResults.spelling"
 msgstr "つづりを確認するか、別の検索語を試してください。"
+
+#. Search found nothing with the chosen publication status. All is the chip.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.status"
+msgstr "完結したかどうかを示さないショップもあります。「すべて」を選ぶと残りも表示されます。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx

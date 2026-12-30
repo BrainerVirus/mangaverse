@@ -2645,7 +2645,7 @@ msgstr "Abgesagt"
 #: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.completed"
-msgstr "Abgeschlossen"
+msgstr "Beendet"
 
 #. js-lingui-explicit-id
 #: app/components/manga/title-status.ts
@@ -14446,6 +14446,12 @@ msgstr "Keine Treffer für „{queryText}“"
 #: app/features/search/components/SearchPage.tsx
 msgid "state.empty.noResults.spelling"
 msgstr "Prüfe die Schreibweise oder versuche eine andere Suche."
+
+#. Search found nothing with the chosen publication status. All is the chip.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.status"
+msgstr "Nicht jeder Laden gibt an, ob ein Titel beendet ist. Wähle „Alle“, um den Rest zu sehen."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
