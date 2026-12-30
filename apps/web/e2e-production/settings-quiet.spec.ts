@@ -276,7 +276,8 @@ test.describe('on a phone', () => {
     const before = await colour();
     const track = (await page
       .locator('[data-slot="slider-control"]')
-      .filter({ has: slider })
+      .filter({ has: page.getByRole('slider', { name: 'Accent fill lightness' }) })
+      .first()
       .boundingBox())!;
     const touch = await finger(page);
     // At the dark end, where no chroma is left to keep.
