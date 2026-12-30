@@ -40,11 +40,13 @@ export interface LimitConfig {
   readonly hostConcurrency: number;
   /** In-flight lease lifetime; a crashed request's lease expires at this bound. */
   readonly hostConcurrencyLeaseMs: number;
-  /** Requests one account may always make per UTC day, whatever the others do. */
+  /** Requests one account may make per UTC day before it needs room to spare. */
   readonly userDaily: number;
   /**
-   * Past that share an account goes on while this many requests are left for the others. The whole
-   * budget, which is the default, makes the share a hard limit.
+   * Past that share an account goes on while this many requests are left for all the others
+   * together, so set it to the share times the other accounts. It is one pool in budget units: a
+   * request that has to reach the source costs up to three, and a refused one still costs one.
+   * The whole budget, which is what an unset variable means, makes the share a hard limit.
    */
   readonly dailyKeptForOthers: number;
   /** Requests per UTC day before the gateway stops fetching. */
@@ -922,7 +924,7 @@ export function readPositiveInt(value: string | undefined, fallback: number): nu
 
 /** Reads a non-negative integer env value, falling back to `fallback`. */
 export function readNonNegativeInt(value: string | undefined, fallback: number): number {
-  if (value === undefined) return fallback;
+  if (value === undefined || value.trim() === '') return fallback;
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : fallback;
 }

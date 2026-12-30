@@ -147,10 +147,7 @@ export function quotaConfigFromEnv(env: QuotaEnv): LimitConfig {
       DEFAULT_LIMITS.hostConcurrencyLeaseMs,
     ),
     userDaily: readPositiveInt(env.USER_DAILY_BUDGET, DEFAULT_LIMITS.userDaily),
-    dailyKeptForOthers: readNonNegativeInt(
-      env.DAILY_KEPT_FOR_OTHERS,
-      DEFAULT_LIMITS.dailyKeptForOthers,
-    ),
+    dailyKeptForOthers: readNonNegativeInt(env.DAILY_KEPT_FOR_OTHERS, dailyBudget),
     dailyBudget,
     dailyReserve: readNonNegativeInt(env.DAILY_BUDGET_RESERVE, defaultReserve),
   };

@@ -362,25 +362,25 @@ pnpm gateway:policy sign --key path/to/gateway-key.pem
 
 ## Quotas, limits and kill switch
 
-| Control                   | Default                                                                                | Where                                                                                                                                |
-| ------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Per-account rate (steady) | 1,200/min (refill 20/s); `wrangler.jsonc` sets 240 on production                       | `USER_RPM` var                                                                                                                       |
-| Per-account burst         | 240 tokens; 60 on production                                                           | `USER_BURST` var                                                                                                                     |
-| Per-account day           | 10,000 always; more while 20,000 are left for the others                               | `USER_DAILY_BUDGET` and `DAILY_KEPT_FOR_OTHERS` vars; 2,000 and 2,000 on nightly                                                     |
-| Per-site rate (steady)    | 240/min per upstream host (refill 4/s)                                                 | `HOST_RPM` var                                                                                                                       |
-| Per-site burst            | 12 tokens (never full rpm)                                                             | `HOST_BURST` var                                                                                                                     |
-| Image pace per host       | 2,400/min, 200 at once; 480 and 48 on production                                       | `IMAGE_RPM` and `IMAGE_BURST` vars; image files of `cover` and `page`, never MangaDex                                                |
-| Per-account host share    | 50% of `HOST_RPM` or `IMAGE_RPM` (per host, per UTC minute); `wrangler.jsonc` sets 80% | `HOST_USER_SHARE_PERCENT` var                                                                                                        |
-| Per-host concurrency      | 8 in-flight metadata requests, expiring leases; the image pace takes none              | `HOST_CONCURRENCY` var; `HOST_CONCURRENCY_LEASE_MS` default 15 s (`wrangler.jsonc` sets 25 s)                                        |
-| Shared daily budget       | 100,000 (minus reserve); `wrangler.jsonc` sets 90,000, and 10,000 on nightly           | `DAILY_BUDGET` var                                                                                                                   |
-| Budget reserve            | 5,000 (5% of a small budget)                                                           | `DAILY_BUDGET_RESERVE` var; keeps revoke/health/operator room                                                                        |
-| Metadata cache TTL        | 300 s (0 disables cache and single-flight)                                             | `METADATA_CACHE_TTL_MS` var                                                                                                          |
-| Metadata stale limit      | 24 h total age, only while the source fails (0 disables)                               | `METADATA_STALE_MAX_AGE_MS` var                                                                                                      |
-| Limiter timeout           | 5 s                                                                                    | `QUOTA_TIMEOUT_MS` var                                                                                                               |
-| Upstream 429 park         | `Retry-After` / `x-ratelimit-retry-after`, else 60 s, clamp ≤1 h                       | Durable Object state; provider-wide across reviewed host patterns (plus legacy endpoint/host keys) and bounded 0–50 ms resume jitter |
-| Upstream timeout          | 10 s default (`wrangler.jsonc` sets 20 s; plan may lower)                              | `GATEWAY_TIMEOUT_MS` var                                                                                                             |
-| Response cap              | 8 MiB (plan may lower)                                                                 | `GATEWAY_MAX_BYTES` var                                                                                                              |
-| Allowed origin            | `*`                                                                                    | `GATEWAY_ORIGIN` var: comma-separated exact http(s) origins (unset/empty is `*`; invalid entries fail closed)                        |
+| Control                   | Default                                                                                  | Where                                                                                                                                |
+| ------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Per-account rate (steady) | 1,200/min (refill 20/s); `wrangler.jsonc` sets 240 on production                         | `USER_RPM` var                                                                                                                       |
+| Per-account burst         | 240 tokens; 60 on production                                                             | `USER_BURST` var                                                                                                                     |
+| Per-account day           | 10,000, and more while 40,000 are left for the four others; unset makes 10,000 the limit | `USER_DAILY_BUDGET` and `DAILY_KEPT_FOR_OTHERS` vars; 1,000 and 4,000 on nightly                                                     |
+| Per-site rate (steady)    | 240/min per upstream host (refill 4/s)                                                   | `HOST_RPM` var                                                                                                                       |
+| Per-site burst            | 12 tokens (never full rpm)                                                               | `HOST_BURST` var                                                                                                                     |
+| Image pace per host       | 2,400/min, 200 at once; 480 and 48 on production                                         | `IMAGE_RPM` and `IMAGE_BURST` vars; image files of `cover` and `page`, never MangaDex                                                |
+| Per-account host share    | 50% of `HOST_RPM` or `IMAGE_RPM` (per host, per UTC minute); `wrangler.jsonc` sets 80%   | `HOST_USER_SHARE_PERCENT` var                                                                                                        |
+| Per-host concurrency      | 8 in-flight metadata requests, expiring leases; the image pace takes none                | `HOST_CONCURRENCY` var; `HOST_CONCURRENCY_LEASE_MS` default 15 s (`wrangler.jsonc` sets 25 s)                                        |
+| Shared daily budget       | 100,000 (minus reserve); `wrangler.jsonc` sets 90,000, and 10,000 on nightly             | `DAILY_BUDGET` var                                                                                                                   |
+| Budget reserve            | 5,000 (5% of a small budget)                                                             | `DAILY_BUDGET_RESERVE` var; keeps revoke/health/operator room                                                                        |
+| Metadata cache TTL        | 300 s (0 disables cache and single-flight)                                               | `METADATA_CACHE_TTL_MS` var                                                                                                          |
+| Metadata stale limit      | 24 h total age, only while the source fails (0 disables)                                 | `METADATA_STALE_MAX_AGE_MS` var                                                                                                      |
+| Limiter timeout           | 5 s                                                                                      | `QUOTA_TIMEOUT_MS` var                                                                                                               |
+| Upstream 429 park         | `Retry-After` / `x-ratelimit-retry-after`, else 60 s, clamp ≤1 h                         | Durable Object state; provider-wide across reviewed host patterns (plus legacy endpoint/host keys) and bounded 0–50 ms resume jitter |
+| Upstream timeout          | 10 s default (`wrangler.jsonc` sets 20 s; plan may lower)                                | `GATEWAY_TIMEOUT_MS` var                                                                                                             |
+| Response cap              | 8 MiB (plan may lower)                                                                   | `GATEWAY_MAX_BYTES` var                                                                                                              |
+| Allowed origin            | `*`                                                                                      | `GATEWAY_ORIGIN` var: comma-separated exact http(s) origins (unset/empty is `*`; invalid entries fail closed)                        |
 
 **Smooth buckets, fairness and concurrency.** Each bucket refills at its steady
 `rpm / 60 s` rate and has a small separate burst capacity (`min(burst, rpm)`).
@@ -528,7 +528,9 @@ stale served, in-flight),
 `byHost`, active `parkHorizons` with remaining ms/domains), `budgetRemaining`,
 `effectiveBudget`, plus the existing auth/policy/limiter fields. Refusal and
 upstream 429/park counters persist in the quota Durable Object and reset at UTC
-day rollover. **Tuning note:** only the daily limits protect the free plan. `USER_RPM` guards
+day rollover. **Tuning note:** only the daily limits protect the free plan. `DAILY_KEPT_FOR_OTHERS` is one pool
+for everyone else, in budget units: a request that has to reach the source costs up to three, and a refused
+one still costs one, so a share is room kept, not a promised number of pages. `USER_RPM` guards
 against a runaway client, and the host and image paces keep a source from blocking
 the gateway's shared address. Raise the image pace on nightly first and watch
 `upstream.rateLimited429` and the parks in `/health`. Do not raise `HOST_RPM` for

@@ -15,9 +15,9 @@
   },
   "vars": {
     // Non-secret, owner-tunable limits. The daily budget is the free Workers
-    // request allowance from docs/overhaul/10-web.md. USER_DAILY_BUDGET is what
-    // one user always gets. Past it they go on while DAILY_KEPT_FOR_OTHERS requests are left, because
-    // on most days one or two of the ~5 invited people read.
+    // request allowance from docs/overhaul/10-web.md. USER_DAILY_BUDGET is one
+    // user's share. Past it they go on while DAILY_KEPT_FOR_OTHERS is left, because on most days one
+    // or two of the 5 invited people read. Keep it at the share times the other people (4 today).
     // DAILY_BUDGET_RESERVE keeps room for revoke/health/operator checks.
     // USER_RPM/HOST_RPM are steady refill rates; USER_BURST/HOST_BURST are the
     // small independent burst capacities (fresh buckets never start at full rpm).
@@ -36,7 +36,7 @@
     "USER_RPM": "240",
     "USER_BURST": "60",
     "USER_DAILY_BUDGET": "10000",
-    "DAILY_KEPT_FOR_OTHERS": "20000",
+    "DAILY_KEPT_FOR_OTHERS": "40000",
     "HOST_RPM": "240",
     "HOST_BURST": "12",
     "IMAGE_RPM": "480",
@@ -75,8 +75,8 @@
         "GATEWAY_CHANNEL": "nightly",
         "USER_RPM": "1200",
         "USER_BURST": "240",
-        "USER_DAILY_BUDGET": "2000",
-        "DAILY_KEPT_FOR_OTHERS": "2000",
+        "USER_DAILY_BUDGET": "1000",
+        "DAILY_KEPT_FOR_OTHERS": "4000",
         "HOST_RPM": "240",
         "HOST_BURST": "12",
         "IMAGE_RPM": "2400",
