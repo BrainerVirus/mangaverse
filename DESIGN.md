@@ -775,10 +775,15 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   | Genres       | six flat `genre-tile` plates, two columns, one tone each | page        | 8px           | 44px        |
   | Finished     | wall: four columns, two rows of bare covers              | page        | 4px           | 28px        |
   | Any other    | the usual rail of covers, after the shaped ones          | page        | 12px          | 32px        |
-  - A shape shows a fixed number of titles and its full list holds the rest: "See all" on the news
-    and the wall (#895), and the heading itself (`type-shelf`, 44px target) on the chart. The rail alone loads
-    more in place. Its loading frame is the same box, and a short answer keeps the empty slots, so no
+  - A shape shows a fixed number of titles and its full list holds the rest: "See all" beside the
+    heading of every section but the genres. The rail alone loads more in place. Its loading frame is the same box, and a short answer keeps the empty slots, so no
     heading moves.
+  - **A full list has no dead end.** The next titles load two screens ahead. When the shop's list ends,
+    the shop's paged list goes on under "More from <shop>", without the titles already shown.
+  - **New chapters are grouped by when they came out** when the shop gives dates: Last hour, Today,
+    Yesterday, the weekday, Last week, the month, the year. A row of chips on glass jumps between them; it
+    stays under the floating title and follows the list. A card
+    then says the newest chapter and how long ago ("Ch. 241", "2 hr. ago") instead of the count.
   - Wider screens show more, by the room the page has. The loading frame and the loaded section hold
     the same places, and CSS hides the ones there is no room for:
 

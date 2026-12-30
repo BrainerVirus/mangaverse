@@ -17,9 +17,9 @@ import {
   DEFAULT_LIMITS,
   normalizeQuotaState,
   quotaAccountTag,
+  quotaAdmit,
   quotaCheckPark,
   quotaConsumeHost,
-  quotaConsumeUser,
   quotaCountInvocation,
   quotaParkEndpoint,
   quotaParkProvider,
@@ -28,6 +28,7 @@ import {
   quotaStatus,
   readNonNegativeInt,
   readPositiveInt,
+  type Admission,
   type HostConsumeInput,
   type HostConsumeResult,
   type InvocationDecision,
@@ -44,10 +45,13 @@ export interface QuotaEnv {
   readonly USER_BURST?: string;
   readonly HOST_RPM?: string;
   readonly HOST_BURST?: string;
+  readonly IMAGE_RPM?: string;
+  readonly IMAGE_BURST?: string;
   readonly HOST_USER_SHARE_PERCENT?: string;
   readonly HOST_CONCURRENCY?: string;
   readonly HOST_CONCURRENCY_LEASE_MS?: string;
   readonly USER_DAILY_BUDGET?: string;
+  readonly DAILY_KEPT_FOR_OTHERS?: string;
   readonly DAILY_BUDGET?: string;
   readonly DAILY_BUDGET_RESERVE?: string;
 }
@@ -64,10 +68,11 @@ export interface DurableObjectStateLike {
 type QuotaAction =
   | { readonly action: 'count'; readonly now: number }
   | {
-      readonly action: 'user';
+      readonly action: 'admit';
       readonly now: number;
       readonly userId: string;
       readonly holdMs?: number;
+      readonly host?: Omit<HostConsumeInput, 'userId' | 'now' | 'holdMs'>;
     }
   | {
       readonly action: 'host';
@@ -112,7 +117,7 @@ type QuotaAction =
 export type QuotaActionResult =
   | (InvocationDecision & { readonly action: 'count' })
   | (QuotaStatus & { readonly action: 'status'; readonly ok: true })
-  | ({ readonly action: 'user' } & ({ readonly ok: true } | QuotaRefusal))
+  | ({ readonly action: 'admit'; readonly ok: true } & Admission)
   | ({ readonly action: 'host' } & HostConsumeResult)
   | ({ readonly action: 'release' } & { readonly ok: true })
   | ({ readonly action: 'park_check' } & ({ readonly ok: true } | QuotaRefusal))
@@ -133,6 +138,8 @@ export function quotaConfigFromEnv(env: QuotaEnv): LimitConfig {
     userBurst: readPositiveInt(env.USER_BURST, DEFAULT_LIMITS.userBurst),
     hostRpm: readPositiveInt(env.HOST_RPM, DEFAULT_LIMITS.hostRpm),
     hostBurst: readPositiveInt(env.HOST_BURST, DEFAULT_LIMITS.hostBurst),
+    imageRpm: readPositiveInt(env.IMAGE_RPM, DEFAULT_LIMITS.imageRpm),
+    imageBurst: readPositiveInt(env.IMAGE_BURST, DEFAULT_LIMITS.imageBurst),
     hostUserSharePercent: Math.min(100, Math.max(1, rawSharePercent)),
     hostConcurrency: readPositiveInt(env.HOST_CONCURRENCY, DEFAULT_LIMITS.hostConcurrency),
     hostConcurrencyLeaseMs: readPositiveInt(
@@ -140,6 +147,7 @@ export function quotaConfigFromEnv(env: QuotaEnv): LimitConfig {
       DEFAULT_LIMITS.hostConcurrencyLeaseMs,
     ),
     userDaily: readPositiveInt(env.USER_DAILY_BUDGET, DEFAULT_LIMITS.userDaily),
+    dailyKeptForOthers: readNonNegativeInt(env.DAILY_KEPT_FOR_OTHERS, dailyBudget),
     dailyBudget,
     dailyReserve: readNonNegativeInt(env.DAILY_BUDGET_RESERVE, defaultReserve),
   };
@@ -164,35 +172,43 @@ function readHoldMs(value: unknown): { readonly holdMs?: number } {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? { holdMs: value } : {};
 }
 
+function parseHost(
+  value: unknown,
+): Omit<HostConsumeInput, 'userId' | 'now' | 'holdMs'> | undefined {
+  if (!isRecord(value)) return undefined;
+  const host = readString(value['host'], 253);
+  const endpoint = readString(value['endpoint'], 512);
+  const providerId =
+    value['providerId'] === undefined ? undefined : readString(value['providerId'], 128);
+  if (host === undefined || endpoint === undefined) return undefined;
+  if (value['providerId'] !== undefined && providerId === undefined) return undefined;
+  return {
+    host,
+    endpoint,
+    ...(providerId !== undefined ? { providerId } : {}),
+    ...(value['image'] === true ? { image: true } : {}),
+  };
+}
+
 function parseAction(value: unknown): QuotaAction | undefined {
   if (!isRecord(value)) return undefined;
   const action = value['action'];
   const now = readNow(value['now']);
   if (now === undefined) return undefined;
   if (action === 'count' || action === 'status') return { action, now };
-  if (action === 'user') {
+  if (action === 'admit') {
     const userId = readString(value['userId'], 128);
     if (userId === undefined) return undefined;
-    return { action, now, userId, ...readHoldMs(value['holdMs']) };
+    const base = { action, now, userId, ...readHoldMs(value['holdMs']) } as const;
+    if (value['host'] === undefined) return base;
+    const host = parseHost(value['host']);
+    return host === undefined ? undefined : { ...base, host };
   }
   if (action === 'host') {
-    const host = readString(value['host'], 253);
-    const endpoint = readString(value['endpoint'], 512);
+    const host = parseHost(value);
     const userId = readString(value['userId'], 128);
-    const providerId =
-      value['providerId'] === undefined ? undefined : readString(value['providerId'], 128);
-    if (host === undefined || endpoint === undefined || userId === undefined) return undefined;
-    if (value['providerId'] !== undefined && providerId === undefined) return undefined;
-    return {
-      action,
-      now,
-      host,
-      endpoint,
-      userId,
-      ...(providerId !== undefined ? { providerId } : {}),
-      ...readHoldMs(value['holdMs']),
-      ...(value['image'] === true ? { image: true } : {}),
-    };
+    if (host === undefined || userId === undefined) return undefined;
+    return { action, now, userId, ...host, ...readHoldMs(value['holdMs']) };
   }
   if (action === 'release') {
     const host = readString(value['host'], 253);
@@ -268,11 +284,8 @@ function applyAction(
   if (action.action === 'status') {
     return { action: 'status', ok: true, ...quotaStatus(state, config, action.now) };
   }
-  if (action.action === 'user') {
-    return {
-      action: 'user',
-      ...quotaConsumeUser(state, config, action.userId, action.now, action.holdMs),
-    };
+  if (action.action === 'admit') {
+    return { action: 'admit', ok: true, ...quotaAdmit(state, config, action, action.host) };
   }
   if (action.action === 'host') {
     const input: HostConsumeInput = {
@@ -391,6 +404,8 @@ export class QuotaDurableObject {
         ? { ...action, userId: await quotaAccountTag(state, action.userId, action.now) }
         : action,
     );
+    // The free plan counts requests to this object like Worker requests, so a follow-up spends too.
+    if (!['count', 'admit', 'status'].includes(action.action)) state.used += 1;
     await this.ctx.storage.put('quota', state);
     return Response.json(result, {
       headers: { 'cache-control': 'no-store' },

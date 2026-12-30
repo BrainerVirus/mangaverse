@@ -336,7 +336,7 @@ describe('Discover’s poster and shaped sections', () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Action' }));
     expect(onSeeAllSection.mock.lastCall?.[1]).toBe('genre-action');
-    fireEvent.click(screen.getByRole('button', { name: 'Most read' }));
+    fireEvent.click(screen.getByTestId('discover-section-popular-see-all'));
     expect(onSeeAllSection.mock.lastCall?.[1]).toBe('popular');
   });
 

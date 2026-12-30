@@ -441,6 +441,8 @@ Search must support:
 - Recent searches.
 - Saved searches.
 - Browse latest, popular, tag, provider.
+- Full lists without a dead end: every section opens a full list, and when a provider's own list ends, its paged list goes on below.
+- New chapters grouped by when they came out, from the last hour to the year, where the provider gives dates.
 - Recommendations and related manga where supported.
 
 Slow, broken, or limited providers must not break the full page.

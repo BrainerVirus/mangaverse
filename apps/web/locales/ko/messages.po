@@ -3415,6 +3415,12 @@ msgstr "탐색 불러오는 중"
 msgid "discover.loadMoreFailed"
 msgstr "더 불러오지 못했습니다"
 
+#. Heading over a shop's other titles, after a list that has ended.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.moreFromShop"
+msgstr "{providerName}의 다른 작품"
+
 #. Last row of the source list: opens the store of sources.
 #. Last row of the source list: opens the store of sources.
 #. js-lingui-explicit-id
@@ -3487,6 +3493,27 @@ msgstr "{providerName}에서 탐색을 불러오지 못했습니다"
 #: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.readFirst"
 msgstr "1화 읽기"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.hour"
+msgstr "최근 1시간"
+
+#. Names a row of times (Last hour, Today, Yesterday…) that jump down the list.
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.jump"
+msgstr "시간으로 이동"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.lastWeek"
+msgstr "지난주"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.undated"
+msgstr "날짜 없음"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -7427,11 +7454,13 @@ msgstr "검색 닫기"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/search/components/ReleaseGroups.tsx
 msgid "history.day.today"
 msgstr "오늘"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/search/components/ReleaseGroups.tsx
 msgid "history.day.yesterday"
 msgstr "어제"
 
@@ -9529,6 +9558,12 @@ msgstr "즐겨찾기에서 제거됨"
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.latestChapter"
 msgstr "{chapter}화"
+
+#. Very short: the number of the newest chapter on a title card, e.g. Ch. 142.
+#. js-lingui-explicit-id
+#: app/components/manga/PosterNumbers.tsx
+msgid "mangaCard.latestChapterShort"
+msgstr "{latestChapter}화"
 
 #. Toggle button on a cover: pressed means the title is in the library.
 #. Toggle button on a cover: pressed means the title is in the library.

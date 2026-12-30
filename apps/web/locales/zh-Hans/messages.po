@@ -3415,6 +3415,12 @@ msgstr "正在加载发现"
 msgid "discover.loadMoreFailed"
 msgstr "无法加载更多"
 
+#. Heading over a shop's other titles, after a list that has ended.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.moreFromShop"
+msgstr "{providerName} 的更多作品"
+
 #. Last row of the source list: opens the store of sources.
 #. Last row of the source list: opens the store of sources.
 #. js-lingui-explicit-id
@@ -3487,6 +3493,27 @@ msgstr "{providerName} 无法加载发现"
 #: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.readFirst"
 msgstr "阅读第 1 话"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.hour"
+msgstr "最近一小时"
+
+#. Names a row of times (Last hour, Today, Yesterday…) that jump down the list.
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.jump"
+msgstr "跳转到时间"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.lastWeek"
+msgstr "上周"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.undated"
+msgstr "无日期"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -7427,11 +7454,13 @@ msgstr "关闭搜索"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/search/components/ReleaseGroups.tsx
 msgid "history.day.today"
 msgstr "今天"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/search/components/ReleaseGroups.tsx
 msgid "history.day.yesterday"
 msgstr "昨天"
 
@@ -9529,6 +9558,12 @@ msgstr "已从收藏中移除"
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.latestChapter"
 msgstr "第 {chapter} 话"
+
+#. Very short: the number of the newest chapter on a title card, e.g. Ch. 142.
+#. js-lingui-explicit-id
+#: app/components/manga/PosterNumbers.tsx
+msgid "mangaCard.latestChapterShort"
+msgstr "第 {latestChapter} 话"
 
 #. Toggle button on a cover: pressed means the title is in the library.
 #. Toggle button on a cover: pressed means the title is in the library.
