@@ -19,7 +19,7 @@ import { writeOnboardingCookie, type OnboardingCookie } from '../lib/onboarding-
 import { subscribeSyncSessionChanged } from '../lib/sync-session-signal.js';
 import { waitForSyncPassSettled } from '../lib/sync-pass-status.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
-import { LaunchSplash } from './LaunchSplash.js';
+import { LaunchSlowBar, LaunchSplash } from './LaunchSplash.js';
 
 /** The `redirect` search param kept by the landing across a sign-in round trip. */
 function redirectTargetOf(search: unknown): string | null {
@@ -407,7 +407,7 @@ function useGateRouting(
     if (decision.accountGate) {
       if (decision.isLandingRoute && !decision.launching && holdsLanding(decision)) {
         landingOnScreenRef.current = landing;
-      } else if (decision.pathname !== '/' && !leavingEntry) {
+      } else if (!isEntryPath(decision.pathname) && !leavingEntry) {
         landingOnScreenRef.current = undefined;
       }
       // A returning reader is about to land on Discover: fetch its code beside the database.
@@ -493,24 +493,41 @@ function holdsLanding(
   );
 }
 
-/** What the closed account gate paints: the landing on a web entry, the splash on a deep link. */
-function SignedOutEntry({
+/** The pages drawn outside the app shell: the landing and an invite link. */
+function isEntryPath(pathname: string | undefined): boolean {
+  return pathname === '/' || pathname === '/invite';
+}
+
+/**
+ * What stands before the app: the landing, or the splash where there is none. Every start goes
+ * through this one component, so the splash stays the same element, and its clock runs on, from
+ * the first frame until the next page can be drawn.
+ */
+function EntryScreen({
   landing,
-  launching,
+  launching = false,
+  leaving = false,
 }: {
   readonly landing: ReactNode;
-  readonly launching: boolean;
+  /**
+   * The session is unknown, and this browser's own hint picks the face: the stylesheet shows the
+   * splash to a returning reader and the landing to everyone else, from the prerendered first
+   * frame (`data-returning`, set by `public/theme-boot.js`).
+   */
+  readonly launching?: boolean;
+  /** Signed in, and the next page is on its way. */
+  readonly leaving?: boolean;
 }) {
-  if (landing === undefined) return <LaunchSplash />;
-  // Until the session is known, this browser's own hint picks the face: the stylesheet
-  // shows the splash to a returning reader and the landing to everyone else, from the
-  // prerendered first frame (`data-returning`, set by `public/theme-boot.js`).
+  const hasLanding = landing !== undefined;
   return (
     <>
-      <div className="contents" data-launch-landing={launching ? '' : undefined}>
-        {landing}
-      </div>
-      {launching ? <LaunchSplash returningOnly /> : null}
+      {launching || !hasLanding ? <LaunchSplash returningOnly={hasLanding} /> : null}
+      {hasLanding ? (
+        <div className="contents" data-launch-landing={launching ? '' : undefined}>
+          {landing}
+        </div>
+      ) : null}
+      {leaving && hasLanding ? <LaunchSlowBar /> : null}
     </>
   );
 }
@@ -525,22 +542,18 @@ export function OnboardingGate({
   // The address changes before the page it names has loaded. Until that page is ready the
   // entry is still the last one that arrived, and the shell around it would be empty.
   const leavingEntry = useRouterState({
-    select: (state) => state.resolvedLocation?.pathname === '/',
+    select: (state) => isEntryPath(state.resolvedLocation?.pathname),
   });
   const signedInHere = useGateRouting(decision, landing, leavingEntry);
 
   if (decision.accountGate) {
     if (holdsLanding(decision)) {
-      return <SignedOutEntry landing={landing} launching={decision.launching} />;
+      return <EntryScreen landing={landing} launching={decision.launching} />;
     }
-    if (decision.pathname !== '/' && !leavingEntry) return <>{children}</>;
-    // Signed in and coming from `/`: what is on screen stays until the next page can be drawn
+    if (!isEntryPath(decision.pathname) && !leavingEntry) return <>{children}</>;
+    // Signed in and coming from an entry: what is on screen stays until the next page can be drawn
     // whole. That is the splash at a start, and the landing for whoever just signed in on it.
-    return signedInHere.current === undefined ? (
-      <LaunchSplash />
-    ) : (
-      <SignedOutEntry landing={signedInHere.current} launching={false} />
-    );
+    return <EntryScreen landing={signedInHere.current} leaving />;
   }
 
   return decision.showWelcome ? (decision.offerLanding ? landing : fallback) : children;

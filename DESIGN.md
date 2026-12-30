@@ -1243,8 +1243,9 @@ eyes and the book never move. Only the head and the colours change.
   the theme's canvas and nothing else; from the tablet class up it shows the plain canvas. A returning
   reader never sees the landing page while the app starts. It has no animation or spinner, and
   stays until the first page can be drawn whole, so an empty shell never shows between them. Whoever
-  signs in on the landing keeps seeing it until then, without a splash between. Only a
-  start that takes over 8 seconds adds a quiet line and a Reload link at the bottom.
+  signs in on the landing or with an invite keeps seeing that page until then, without a splash
+  between. Only a wait of over 8 seconds, counted from the first frame, adds a quiet line and a
+  Reload link at the bottom; Reload keeps the address.
 - **Browser tab:** the icon keeps Sumi and takes the applied theme's light colours, one per theme.
   It changes only when a theme is applied, with no timer or animation. `theme-boot.js` restores it
   while the page loads. Safari may show a change only after a reload.

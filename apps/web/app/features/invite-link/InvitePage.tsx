@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation } from '@tanstack/react-router';
+import { Link, useRouterState } from '@tanstack/react-router';
 import { CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
 import {
   Alert,
@@ -236,7 +236,11 @@ function OpenInvite({
 }
 
 function Invite() {
-  const token = useLocation({ select: (location) => location.hash });
+  // The page stays while the next one loads, and by then the address is already that page's.
+  const token = useRouterState({
+    select: ({ location, resolvedLocation }) =>
+      (location.pathname === '/invite' ? location : (resolvedLocation ?? location)).hash,
+  });
   const invite = useQuery({
     queryKey: inviteLinkQueryKey(token),
     queryFn: () => readInviteLink(token),

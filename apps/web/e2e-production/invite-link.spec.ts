@@ -109,8 +109,27 @@ test('Given an invite link, When it is opened, Then nothing is used until the gu
   expect(new Set(invite.actions)).toEqual(new Set(['peek']));
 
   // An empty device has nothing to choose, so the guest goes straight to setup.
+  // The invite stays on screen while setup loads: no empty shell, and the used link is not "gone".
+  await page.evaluate((gone) => {
+    const seen = new Set<string>();
+    Object.assign(window, { inviteScreens: seen });
+    const sample = () => {
+      const heading = document.querySelector('h1')?.textContent;
+      if (heading === gone) seen.add('gone');
+      if (document.querySelector('[data-app-shell] output[aria-label="Loading page"]'))
+        seen.add('empty');
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  }, DEAD);
   await page.getByRole('button', { name: 'Come in' }).click();
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Get started', exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(() => [
+      ...(window as unknown as { inviteScreens: Set<string> }).inviteScreens,
+    ]),
+  ).toEqual([]);
   expect(invite.actions.filter((action) => action === 'redeem')).toHaveLength(1);
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(TOKEN);
   await finishOnboarding(page);

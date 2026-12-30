@@ -303,31 +303,35 @@ describe('OnboardingGate', () => {
       expect(container.textContent).toBe('App content');
     });
 
-    it('keeps the landing after a sign-in on it until the next page has loaded', () => {
-      pathname = '/';
-      arrivedAt = '/';
-      signedIn = false;
-      render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
-      expect(container.textContent).toBe('Public landing');
+    it.each(['/', '/invite'])(
+      'keeps %s after a sign-in on it until the next page has loaded',
+      (entry) => {
+        const slow = 'This is taking longer than usual.Reload';
+        pathname = entry;
+        arrivedAt = entry;
+        signedIn = false;
+        render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
+        expect(container.textContent).toBe('Public landing');
 
-      signedIn = true;
-      onboardingState = finishedState;
-      render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
-      expect(container.textContent).toBe('Public landing');
+        signedIn = true;
+        onboardingState = finishedState;
+        render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
+        expect(container.textContent).toBe(`Public landing${slow}`);
 
-      pathname = '/discover';
-      render(<OnboardingGate>App content</OnboardingGate>);
-      expect(container.textContent).toBe('Public landing');
+        pathname = '/discover';
+        render(<OnboardingGate>App content</OnboardingGate>);
+        expect(container.textContent).toBe(`Public landing${slow}`);
 
-      arrivedAt = '/discover';
-      render(<OnboardingGate>App content</OnboardingGate>);
-      expect(container.textContent).toBe('App content');
+        arrivedAt = '/discover';
+        render(<OnboardingGate>App content</OnboardingGate>);
+        expect(container.textContent).toBe('App content');
 
-      // The next visit to the entry is a start again.
-      pathname = '/';
-      render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
-      expect(container.textContent).toBe(SPLASH_TEXT);
-    });
+        // The next visit to the entry is a start again.
+        pathname = '/';
+        render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
+        expect(container.textContent).toBe(SPLASH_TEXT);
+      },
+    );
 
     it('fetches Discover beside the database for a returning reader only', () => {
       pathname = '/';
@@ -349,7 +353,29 @@ describe('OnboardingGate', () => {
       render(<OnboardingGate landing="Landing">App content</OnboardingGate>);
       const reload = container.querySelector('[data-launch-splash] [data-launch-slow] a');
       expect(reload?.textContent).toBe('Reload');
-      expect(reload?.getAttribute('href')).toBe('?');
+      // The same address: its search terms and shop are kept.
+      expect(reload?.getAttribute('href')).toBe('');
+    });
+
+    it('keeps one splash from the first frame to the next page, so its clock runs on', () => {
+      pathname = '/';
+      dbStatus = 'loading';
+      document.documentElement.dataset.returning = '';
+      const splash = () => container.querySelector('[data-launch-slow]');
+      render(<OnboardingGate landing="Landing">App content</OnboardingGate>);
+      const first = splash();
+      expect(first).not.toBeNull();
+
+      dbStatus = 'ready';
+      signedIn = true;
+      onboardingState = finishedState;
+      render(<OnboardingGate landing="Landing">App content</OnboardingGate>);
+      expect(splash()).toBe(first);
+
+      pathname = '/discover';
+      arrivedAt = '/';
+      render(<OnboardingGate>App content</OnboardingGate>);
+      expect(splash()).toBe(first);
     });
 
     it('hands a signed-in visitor back to the preserved destination', () => {

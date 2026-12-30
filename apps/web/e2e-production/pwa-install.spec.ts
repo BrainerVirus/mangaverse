@@ -213,7 +213,7 @@ async function recordLaunch(page: Page) {
 test('Given a signed-in reader, When the installed app starts, Then only the splash shows before Discover', async ({
   page,
   mockMangaDex: _mockMangaDex,
-}, testInfo) => {
+}) => {
   await signInOnLanding(page);
   await finishOnboarding(page);
   await expect(page).toHaveURL(/\/library/);
@@ -223,29 +223,49 @@ test('Given a signed-in reader, When the installed app starts, Then only the spl
   await expect(page).toHaveURL(/\/discover$/, { timeout: 30_000 });
   await expect(page.locator('[data-app-shell]')).toBeVisible({ timeout: 30_000 });
   expect(await screens()).toEqual(['splash', 'app:/discover']);
+});
 
-  // The splash itself: hold the app's scripts back so the prerendered frame stays up.
-  await page.route('**/assets/*.js', () => undefined);
-  await page.goto('/', { waitUntil: 'commit' });
-  await expect(page.locator('[data-launch-splash] [data-slot="brand-mark"]')).toBeVisible();
-  await expect(page.getByRole('heading')).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath('launch-splash.png') });
+test.describe('a start that hangs', () => {
+  // The worker could answer with saved scripts, and nothing would hang.
+  test.use({ serviceWorkers: 'block' });
 
-  // Scripts that never arrive must not leave the reader stuck: a reload is offered in time.
-  const reload = page.getByRole('link', { name: 'Reload' });
-  await expect(reload).toHaveCount(0);
-  await page.evaluate(() => {
-    for (const animation of document.getAnimations()) {
-      if ((animation as CSSAnimation).animationName === 'launch-slow') animation.finish();
-    }
+  test('Given scripts that never arrive, When 8 seconds pass, Then Reload is offered and keeps the address', async ({
+    page,
+    mockMangaDex: _mockMangaDex,
+  }, testInfo) => {
+    await signInOnLanding(page);
+    await finishOnboarding(page);
+    await expect(page).toHaveURL(/\/library/);
+
+    // Without scripts the prerendered frame stays up, on the entry and on a deep link.
+    const mark = page.locator('[data-launch-splash] [data-slot="brand-mark"]');
+    await page.route('**/assets/*.js', () => undefined);
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect(mark).toBeVisible();
+    await expect(page.getByRole('heading')).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('launch-splash.png') });
+    await page.goto('/search?q=frieren', { waitUntil: 'commit' });
+    await expect(mark).toBeVisible();
+    const reload = page.getByRole('link', { name: 'Reload' });
+    await expect(reload).toHaveCount(0);
+    // The stylesheet's own clock, moved to its end instead of waited for.
+    const delay = await page.evaluate(() => {
+      const clock = document
+        .getAnimations()
+        .find((animation) => (animation as CSSAnimation).animationName === 'launch-slow');
+      const wait = clock?.effect?.getTiming().delay;
+      clock?.finish();
+      return wait;
+    });
+    expect(delay).toBe(8000);
+    await expect(reload).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('launch-slow.png') });
+
+    await page.unroute('**/assets/*.js');
+    await reload.click();
+    await expect(page.locator('[data-app-shell]')).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/search\?q=frieren$/);
   });
-  await expect(reload).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('launch-slow.png') });
-  // Pressed while the scripts are still missing; the page it loads gets them.
-  await reload.click({ noWaitAfter: true });
-  await page.waitForURL('**/?', { waitUntil: 'commit' });
-  await page.unroute('**/assets/*.js');
-  await expect(page).toHaveURL(/\/discover$/, { timeout: 30_000 });
 });
 
 test('Given a first visit, When the site opens, Then the landing shows and never the splash', async ({
