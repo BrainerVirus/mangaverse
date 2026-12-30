@@ -4,6 +4,8 @@ import type { ReactNode, Ref } from 'react';
 interface StreetSceneProps {
   readonly farLayer?: Ref<SVGSVGElement>;
   readonly nearLayer?: Ref<SVGSVGElement>;
+  /** One line on the pavement, under the shops. */
+  readonly onPavement?: ReactNode;
   readonly children: ReactNode;
 }
 
@@ -30,12 +32,11 @@ export function Moon() {
 }
 
 /** The kerb is over the shops, so all of them stand on the same line. */
-export function Pavement() {
+export function Pavement({ children }: { readonly children?: ReactNode }) {
   return (
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 bottom-0 h-7 border-t-4 border-edge bg-surface"
-    />
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-7 border-t-4 border-edge bg-surface px-4 tablet:px-6 desktop:px-8">
+      {children}
+    </div>
   );
 }
 
@@ -44,7 +45,7 @@ export function Pavement() {
  * colours. On a phone it takes the height the rest of the page leaves (`data-page-fill`); wider,
  * its height is fixed.
  */
-export function StreetScene({ farLayer, nearLayer, children }: StreetSceneProps) {
+export function StreetScene({ farLayer, nearLayer, onPavement, children }: StreetSceneProps) {
   return (
     <div
       data-page-fill=""
@@ -70,7 +71,7 @@ export function StreetScene({ farLayer, nearLayer, children }: StreetSceneProps)
         </svg>
       </div>
       {children}
-      <Pavement />
+      <Pavement>{onPavement}</Pavement>
     </div>
   );
 }

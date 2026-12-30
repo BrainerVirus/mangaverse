@@ -32,7 +32,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- Small things answer when you touch them: hearts fill, changed numbers roll digit by digit, sliders follow the finger and settle on their step, and switches spring a little. Less motion turns all of it off.
+- On the store street, the sign with a language hangs over its first shop and stays in view while you walk past its shops, so it is never cut on a phone. Without a connection, a line on the pavement says so and covers no shop.
 - Settings are a quiet list now: only names and their answers, and a short line only where a choice has a cost. On phones the choices open from the bottom of the screen, here and in every other list of choices. On a computer the groups stand on soft panels in two columns, thin lines part the rows, and the list beside an open page is a small sidebar. Updates shows only in the desktop app, where it does something.
 - The basic settings were made again: the languages you read are tags, with yours one tap away and none meaning every language; the app's language lists each one in its own name; the space for covers and pages is a slider over real sizes that says what is in use and applies when it is let go; and reader settings open with a small page that shows each choice at once.
 - Every list of choices marks the chosen one with a check on the right, on phones and computers.
@@ -52,6 +52,7 @@ All notable changes to this project are documented here. The format follows
 - Aligned user-facing copy across all 10 locales (`en`, `es`, `de`, `fr`, `id`, `it`, `ja`, `ko`, `pt-BR`, `zh-Hans`) to use the **Shop / Shops** and **Store** metaphor consistently across navigation, Onboarding, Discover, Search, Library, Manga Detail, Migration, Settings, Store, shop details, empty states, and toasts, while keeping technical terms (`providerId`, `recipe`, `manifest`) in Developer mode, Diagnostics, and internals (#913).
 - The source store is now on for everyone on web and desktop, replacing the legacy Extensions screen in navigation, onboarding, and `/providers/add` links while keeping installed source settings pages reachable (#788).
 - Theme editor header actions now stack cleanly below the title and description on phones so the description keeps full readable width (#871).
+- Small things answer when you touch them: hearts fill, changed numbers roll digit by digit, sliders follow the finger and settle on their step, and switches spring a little. Less motion turns all of it off.
 - Cover grids on phones now use 8px outer margins matching their 8px gap, and holding an unsaved title now displays its synopsis in the peek sheet (#840).
 - Library shelves now show chapter counts on All saved covers, use lighter card/cover outlines, consistent shelf heading sizing and compact unread badges, and open a plain five-row held-title sheet (Continue reading, Download, Mark as read, Share, Remove from library) on phones (#840).
 - Failed cover recovery now preserves `storage-full` errors on web, stops retrying covers that hit full storage without fanning out, and keeps scheduling host recovery checks even if a retry rejects (#840).
@@ -69,6 +70,7 @@ All notable changes to this project are documented here. The format follows
 - Covers show the readers' score and how many chapters there are, when the source gives them (#776). On the web, MangaDex scores and new chapter numbers wait for a gateway policy update.
 - On phones, Discover opens with full-width covers you can swipe, each with its title, Open and a heart to save it, and the next section showing below (#771).
 - on phones, the title page opens with taller cover art behind the header, fading into the page, with Share and the menu on the art, a larger title, and a heart that shows whether the title is saved (#840).
+- Scrolling the theme editor with a finger over a slider no longer changes the colour. In the languages sheet, Tab stays inside it, and going back in the browser keeps the language just chosen.
 - a chapter is now one row, whatever languages it comes in: "Chapter 12" in your app's language, the languages it exists in and its age, newest first (#840).
 - each chapter row has a download button that shows whether it is saved, waiting, downloading or stopped. Hold a chapter, or right-click it, for its other actions. A chapter saved in any language opens from that copy and says it is offline (#840).
 - the chapter language list shows only the languages the title has, with their short codes, and a title in one language shows it as plain text (#786, #840).
@@ -86,7 +88,6 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- Scrolling the theme editor with a finger over a slider no longer changes the colour. In the languages sheet, Tab stays inside it, and going back in the browser keeps the language just chosen.
 - A shop that gives only the day of a chapter, without the hour, shows it under that day for every reader. It could land one day early west of Greenwich. A chapter called "Chapter 12 #3" counts as chapter 12.
 - The Motion and Transparency switches read as off while both were fully on.
 - The installed web app and `/` now open at Discover for a signed-in reader, with the logo on the theme's canvas on phones while it starts, instead of flashing the landing page and an empty page on the way to Library.

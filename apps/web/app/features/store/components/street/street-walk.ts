@@ -50,7 +50,7 @@ export function shopAt(layout: StreetLayout, scroll: number): number {
 /** The scroll position at which `shopAt` answers `index`. */
 export function scrollToShop(layout: StreetLayout, index: number): number {
   const { centers, view, max } = layout;
-  // A wide street starts at its first arch.
+  // A wide street starts at its first sign.
   if (max <= 0 || (index === 0 && !layout.snaps)) return 0;
   const inset = pickInset(layout);
   const center = centers[index] ?? 0;
