@@ -437,6 +437,21 @@ function PosterSourceStatusMeta({
   );
 }
 
+/** What the numbers of a poster's line say, and whether they say nothing. */
+function posterFacts(info: NonNullable<CardTextProps['numbers']>) {
+  const { communityScore, latestChapter, latestChapterAt } = info;
+  const fresh = latestChapter !== undefined || latestChapterAt !== undefined;
+  // In a new-chapters list the chapter and its time are the news, and there is room for no more.
+  const publication = fresh ? 'unknown' : (info.publication ?? 'unknown');
+  const chapterCount = publication === 'unknown' ? info.chapterCount : undefined;
+  const empty =
+    publication === 'unknown' &&
+    communityScore === undefined &&
+    chapterCount === undefined &&
+    !fresh;
+  return { publication, chapterCount, empty };
+}
+
 /**
  * One quiet line under a poster's title: rating (glyph + word), source, status, whether it is still
  * being written, then the numbers: the chapter count only when nobody says. Never wraps. The numbers
@@ -449,28 +464,19 @@ function PosterMeta({
   numbers: info = {},
 }: Pick<CardTextProps, 'rating' | 'sourceLabel' | 'statusLabel' | 'numbers'>) {
   const hasSourceOrStatus = sourceLabel !== undefined || statusLabel !== undefined;
-  const { communityScore, latestChapter, latestChapterAt } = info;
-  const fresh = latestChapter !== undefined || latestChapterAt !== undefined;
-  // In a new-chapters list the chapter and its time are the news, and there is room for no more.
-  const publication = fresh ? 'unknown' : (info.publication ?? 'unknown');
-  const chapterCount = publication === 'unknown' ? info.chapterCount : undefined;
+  const { publication, chapterCount, empty } = posterFacts(info);
   const numbers = (
     <>
       <TitleStatus status={publication} />
       <PosterNumbers
-        communityScore={communityScore}
+        communityScore={info.communityScore}
         chapterCount={chapterCount}
-        latestChapter={latestChapter}
-        latestChapterAt={latestChapterAt}
+        latestChapter={info.latestChapter}
+        latestChapterAt={info.latestChapterAt}
       />
     </>
   );
   if (rating === undefined && !hasSourceOrStatus) {
-    const empty =
-      publication === 'unknown' &&
-      communityScore === undefined &&
-      chapterCount === undefined &&
-      !fresh;
     if (empty && info.keepLine !== true) return null;
     // `min-h-lh`: the line is there before the score is, so the title stays put when it lands.
     return <span className="flex min-h-lh items-center gap-2 type-meta">{numbers}</span>;
