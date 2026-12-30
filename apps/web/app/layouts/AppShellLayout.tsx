@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { useLayoutStore, detectDeviceLayout } from '../stores/useLayoutStore.js';
 import { useSidebarToggleHotkey } from '../components/shell/use-sidebar-toggle-hotkey.js';
 import { DesktopSidebar } from '../components/shell/DesktopSidebar.js';
@@ -11,6 +11,7 @@ import {
   ConnectivityAnnouncer,
   ConnectivityChip,
 } from '../components/connectivity/ConnectivityChip.js';
+import { lazyExtra } from '../lib/lazy-extra.js';
 import { useLocalDbStatus } from '../providers/local-db-provider.js';
 
 // One stable element: the chip subscribes to connectivity itself, so the provider value never changes.
@@ -21,13 +22,13 @@ const CONNECTIVITY_CHIP = <ConnectivityChip />;
  * opens, keeping its sheet engine and Discover provider queries out of the
  * initial shell entry chunk.
  */
-const LazyHomeSourcePromptHost = lazy(() =>
+const LazyHomeSourcePromptHost = lazyExtra(() =>
   import('../components/HomeSourcePromptHost.js').then((module) => ({
     default: module.HomeSourcePromptHost,
   })),
 );
 
-const LazyDefaultCatalogShopsHost = lazy(() =>
+const LazyDefaultCatalogShopsHost = lazyExtra(() =>
   import('../components/DefaultCatalogShopsHost.js').then((module) => ({
     default: module.DefaultCatalogShopsHost,
   })),
