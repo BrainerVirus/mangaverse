@@ -1055,7 +1055,8 @@
 
   ::view-transition-group(cover-travel) {
     overflow: clip;
-    background: var(--cover-travel-image, none) var(--cover-travel-place, top / cover) no-repeat;
+    background: var(--cover-travel-image, none) no-repeat;
+    background-size: var(--cover-travel-fit, cover);
   }
 
   [data-cover-landing] [data-detail-cover] {

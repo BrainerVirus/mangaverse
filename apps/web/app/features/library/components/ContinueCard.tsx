@@ -1,8 +1,11 @@
 import { useLingui } from '@lingui/react/macro';
 import { Button, Card, Progress } from '@app/design-system';
+import { pressCover } from '@app/design-system/motion';
 import { Play } from 'lucide-react';
+import { useRef } from 'react';
 import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import { rememberOpenedTitle } from '@/lib/opened-title.js';
 import type { ChapterId, MangaId } from '@app/shared';
 import type { LibraryOverviewItem } from '../fetch-library-overview.js';
 import { TitlePress, type TitleAction } from './TitlePress.js';
@@ -43,6 +46,7 @@ function LocalizedContinueCard({
   onStart,
 }: ContinueCardProps) {
   const { t } = useLingui();
+  const cover = useRef<HTMLDivElement>(null);
   const starting = onStart !== undefined;
   const { manga, entry } = item.item;
   const chapter = item.lastReadChapter;
@@ -66,7 +70,11 @@ function LocalizedContinueCard({
   return (
     <Card quiet className="grow justify-center">
       <div className="group relative flex items-center gap-3.5 p-3.5 @min-[920px]:gap-5">
-        <div className="relative aspect-2/3 continue-cover shrink-0 overflow-hidden rounded-control border border-border bg-muted">
+        <div
+          ref={cover}
+          data-flip-id={manga.id}
+          className="relative aspect-2/3 continue-cover shrink-0 overflow-hidden rounded-control border border-border bg-muted"
+        >
           <CachedMangaCardCover manga={manga} className="size-full object-cover" />
           {starting || progressValue === undefined ? null : (
             <div className="absolute inset-x-0 bottom-0">
@@ -87,7 +95,11 @@ function LocalizedContinueCard({
           <TitlePress
             manga={manga}
             entry={entry}
-            onOpen={() => onOpenManga(manga.id)}
+            onOpen={() => {
+              pressCover(cover.current);
+              rememberOpenedTitle(manga);
+              onOpenManga(manga.id);
+            }}
             onAction={onCardAction}
             className="rounded-control after:absolute after:inset-0"
           >
@@ -117,6 +129,7 @@ function LocalizedContinueCard({
               }
               disabled={!starting && chapter === undefined}
               onClick={() => {
+                pressCover(cover.current);
                 if (starting) onStart(manga.id);
                 else if (chapter !== undefined) onResume?.(chapter.id);
               }}

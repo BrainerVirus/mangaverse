@@ -21,15 +21,19 @@ const FOLLOW = '[data-cover-morph-follow]';
 
 /** The cover's own image, painted by the group (globals.css) under the lifted snapshot. */
 const IMAGE_PROPERTY = '--cover-travel-image';
-/** How it fills the group: like a cover, or whole and centred like a page of the reader. */
-const PLACE_PROPERTY = '--cover-travel-place';
+/** How it fills the group: `cover`, or `contain` like a page of the reader. */
+const FIT_PROPERTY = '--cover-travel-fit';
 /** On the root while the title page's own cover waits for the travelling one (globals.css). */
 const WAITING = 'data-cover-landing';
 /** Where in the flight the snapshot has given way to that image. */
 const SHARP = 0.1;
-/** Where in the flight the real cover takes over; the travelling one fades from here on. */
-const HANDOVER = 0.5;
-const FOLLOW_DELAY_MS = 120;
+/**
+ * Where in the flight the real cover takes over and the travelling one starts to fade. `inkOut` is
+ * within half a percent of its end by then, so the two lie on each other.
+ */
+const HANDOVER = 2 / 3;
+/** How long a cover waits in its place for the list it came from to show its card again. */
+const LANDING_WAIT_MS = 200;
 /** A press that opened nothing must not lift its cover on a later, unrelated navigation. */
 const PRESS_LIFE_MS = 5_000;
 
@@ -42,14 +46,20 @@ interface Press {
 interface Origin {
   readonly element: HTMLElement;
   readonly kind: 'card' | 'hero' | 'reader';
-  /** The title; the reader does not name its own. */
+  /** The title; unknown for a reader that was opened by its address. */
   readonly id: string | null;
   readonly rect: DOMRect;
   /** Its cover's image, or nothing for the reader. */
   readonly image: string;
+  /** Its corners and crop, read while it is on the page. */
+  readonly look: Keyframe;
 }
 
 let press: Press | null = null;
+/** The title whose chapter is open, when its cover led there; the reader does not name it. */
+let reading: string | null = null;
+/** The page each title was opened from: only there is its card worth waiting for. */
+const openedFrom = new Map<string, string>();
 let flight = 0;
 /** What the running flight animates on the browser's own layers. */
 let layers: readonly Animation[] = [];
@@ -60,10 +70,11 @@ function clearLayers(): void {
   layers = [];
 }
 
-/** Remembers the pressed cover, so the navigation it starts can lift it. */
-export function pressCover(element: Element): void {
-  const id = element.getAttribute('data-flip-id');
-  if (id === null || id === '' || !(element instanceof HTMLElement)) return;
+/** Remembers the cover of a pressed card or row, so the navigation it starts can lift it. */
+export function pressCover(pressed: Element | null): void {
+  const element = pressed?.matches(CARD) === true ? pressed : pressed?.querySelector(CARD);
+  const id = element?.getAttribute('data-flip-id') ?? '';
+  if (id === '' || !(element instanceof HTMLElement)) return;
   press = { element, id, at: performance.now() };
 }
 
@@ -80,21 +91,43 @@ function onScreen(rect: DOMRect): boolean {
   return width > 0 && height > 0 && width * height >= (rect.width * rect.height) / 2;
 }
 
-function findOrigin(): Origin | null {
+function findOrigin(title: string | null): Origin | null {
   const pressed = press;
   press = null;
   const make = (element: HTMLElement, kind: Origin['kind'], id: string | null): Origin | null => {
-    const rect = element.getBoundingClientRect();
+    const rect = boxOf(element);
     if (kind !== 'reader' && (!hasPicture(element) || !onScreen(rect))) return null;
-    return { element, kind, id, rect, image: kind === 'reader' ? '' : imageOf(element) };
+    return {
+      element,
+      kind,
+      id,
+      rect,
+      image: kind === 'reader' ? '' : imageOf(element),
+      look: lookOf(element),
+    };
   };
   if (pressed?.element.isConnected === true && performance.now() - pressed.at < PRESS_LIFE_MS) {
     return make(pressed.element, 'card', pressed.id);
   }
   const reader = document.querySelector<HTMLElement>(READER);
-  if (reader !== null) return make(reader, 'reader', null);
+  if (reader !== null) return make(reader, 'reader', reading);
   const hero = document.querySelector<HTMLElement>(`${HERO}${CARD}`);
-  return hero === null ? null : make(hero, 'hero', hero.getAttribute('data-flip-id'));
+  if (hero !== null) return make(hero, 'hero', hero.getAttribute('data-flip-id'));
+  // Opened without a press on it, as Forward does.
+  const card = title === null ? null : nearestCard(title, new DOMRect(0, 0, 0, 0));
+  return card === null ? null : make(card, 'card', title);
+}
+
+function nearestCard(id: string, from: DOMRect): HTMLElement | null {
+  let nearest: HTMLElement | null = null;
+  let distance = Number.POSITIVE_INFINITY;
+  for (const card of document.querySelectorAll<HTMLElement>(`[data-flip-id="${CSS.escape(id)}"]`)) {
+    const rect = card.getBoundingClientRect();
+    if (!onScreen(rect)) continue;
+    const away = Math.hypot(rect.x - from.x, rect.y - from.y);
+    if (away < distance) [nearest, distance] = [card, away];
+  }
+  return nearest;
 }
 
 /** The same title on the new page: the reader, the title page, or the card nearest the origin. */
@@ -102,79 +135,155 @@ function findLanding(origin: Origin): HTMLElement | null {
   const reader = document.querySelector<HTMLElement>(READER);
   if (reader !== null) return origin.kind === 'reader' ? null : reader;
   const hero = document.querySelector<HTMLElement>(HERO);
-  if (hero !== null) {
-    const id = hero.getAttribute('data-flip-id');
-    // The reader closes onto its own title, and a pressed card opens its own.
-    const same = origin.id === null || id === origin.id || (id === null && origin.kind === 'card');
-    return same && onScreen(hero.getBoundingClientRect()) ? hero : null;
+  const id = hero?.getAttribute('data-flip-id') ?? null;
+  // The reader closes onto its own title, and a pressed card opens its own.
+  if (
+    hero !== null &&
+    (origin.id === null || id === origin.id || (id === null && origin.kind === 'card'))
+  ) {
+    return onScreen(boxOf(hero)) ? hero : null;
   }
-  if (origin.id === null) return null;
-  let nearest: HTMLElement | null = null;
-  let distance = Number.POSITIVE_INFINITY;
-  for (const card of document.querySelectorAll<HTMLElement>(
-    `[data-flip-id="${CSS.escape(origin.id)}"]`,
-  )) {
-    const rect = card.getBoundingClientRect();
-    if (!onScreen(rect)) continue;
-    const away = Math.hypot(rect.x - origin.rect.x, rect.y - origin.rect.y);
-    if (away < distance) [nearest, distance] = [card, away];
-  }
-  return nearest;
+  return origin.id === null ? null : nearestCard(origin.id, origin.rect);
 }
 
-const imageOf = (element: Element) => element.querySelector('img')?.currentSrc ?? '';
+/** Its largest loaded picture: the title page lays the source's own cover over the small one. */
+function imageOf(element: Element): string {
+  let best: HTMLImageElement | undefined;
+  for (const image of element.querySelectorAll('img')) {
+    if (image.complete && image.naturalWidth > (best?.naturalWidth ?? 0)) best = image;
+  }
+  return best?.currentSrc ?? '';
+}
+
+/** Where the picture is drawn; on phones the title page's box is taller than its art. */
+function boxOf(element: Element): DOMRect {
+  const art = element.matches(HERO) ? element.querySelector('img') : null;
+  return (art ?? element).getBoundingClientRect();
+}
 
 const isCard = (element: Element) => !element.matches(`${HERO}, ${READER}`);
-const corner = (element: Element) => (isCard(element) ? 'var(--radius-box)' : '0px');
 
-function fly(origin: Origin, landing: HTMLElement): void {
+/** Its corners, which the card around the cover may cut, and the part of the picture it shows. */
+function lookOf(element: Element): Keyframe {
+  const { width } = element.getBoundingClientRect();
+  let borderRadius = '0px';
+  let around: Element | null = element;
+  while (around !== null && Math.abs(around.getBoundingClientRect().width - width) < 4) {
+    const own = getComputedStyle(around).borderTopLeftRadius;
+    if (own !== '' && own !== '0px') {
+      borderRadius = own;
+      break;
+    }
+    around = around.parentElement;
+  }
+  const image = element.matches(READER) ? null : element.querySelector('img');
+  const backgroundPosition = image === null ? '' : getComputedStyle(image).objectPosition;
+  return { borderRadius, backgroundPosition: backgroundPosition || '50% 50%' };
+}
+
+/** Draws the flight with this image, once it can be drawn without a blank frame. */
+function carryImage(source: string, mine: number): void {
+  const image = new Image();
+  image.src = source;
+  image.decode().then(
+    () => {
+      if (mine === flight) {
+        document.documentElement.style.setProperty(IMAGE_PROPERTY, `url("${source}")`);
+      }
+    },
+    () => undefined,
+  );
+}
+
+/** The title page often shows a larger picture than the card did; the flight takes it over. */
+function sharpen(origin: Origin, landing: HTMLElement, mine: number): () => void {
+  if (origin.image === '' || !landing.matches(HERO)) return () => undefined;
+  const take = () => {
+    const source = imageOf(document.querySelector(HERO) ?? landing);
+    if (source !== '' && source !== origin.image) carryImage(source, mine);
+  };
+  if (hasPicture(landing)) take();
+  // `load` does not bubble, and the loading page's cover may be swapped for the loaded one's.
+  document.addEventListener('load', take, true);
+  return () => document.removeEventListener('load', take, true);
+}
+
+const lift = (pseudoElement: string, frames: Keyframe[], options?: KeyframeAnimationOptions) =>
+  document.documentElement.animate(frames, {
+    duration: DURATION.expressive,
+    fill: 'both',
+    pseudoElement,
+    ...options,
+  });
+
+/** Keyframes for the group, which the browser counts from the top of its own view: on phones
+    that includes the address bar. */
+function placer(origin: Origin): (rect: DOMRect, look: Keyframe) => Keyframe {
+  const start = new DOMMatrixReadOnly(getComputedStyle(document.documentElement, GROUP).transform);
+  const [shiftX, shiftY] = [start.m41 - origin.rect.x, start.m42 - origin.rect.y];
+  return (rect, look) => ({
+    transform: `translate(${rect.x + shiftX}px, ${rect.y + shiftY}px)`,
+    width: `${rect.width}px`,
+    height: `${rect.height}px`,
+    ...look,
+  });
+}
+
+function fly(origin: Origin, landing: HTMLElement, start: Keyframe, place: Placer): void {
   const root = document.documentElement;
+  const mine = flight;
   // A snapshot is only as sharp as the cover was large. The image itself carries the flight, once
   // it is known to be there; closing the reader, the snapshot is the page being read.
   const image = origin.image === '' ? null : origin.image;
   root.style.setProperty(IMAGE_PROPERTY, image === null ? 'none' : `url("${image}")`);
-  root.style.setProperty(
-    PLACE_PROPERTY,
-    landing.matches(READER) ? 'center / contain' : 'top / cover',
-  );
-  const to = landing.getBoundingClientRect();
-  // The browser counts from the top of its own view, which on phones includes the address bar.
-  const start = new DOMMatrixReadOnly(getComputedStyle(root, GROUP).transform);
-  const [shiftX, shiftY] = [start.m41 - origin.rect.x, start.m42 - origin.rect.y];
-  const place = (rect: DOMRect, element: Element): Keyframe => ({
-    transform: `translate(${rect.x + shiftX}px, ${rect.y + shiftY}px)`,
-    width: `${rect.width}px`,
-    height: `${rect.height}px`,
-    borderRadius: corner(element),
-  });
-  const lift = (pseudoElement: string, frames: Keyframe[], easing?: string) =>
-    root.animate(frames, {
-      duration: DURATION.expressive,
-      fill: 'both',
-      pseudoElement,
-      ...(easing === undefined ? {} : { easing }),
-    });
+  root.style.setProperty(FIT_PROPERTY, landing.matches(READER) ? 'contain' : 'cover');
+  let target = landing;
+  let to = boxOf(landing);
+  const move = lift(GROUP, [start, place(to, lookOf(landing))], { easing: CSS_EASING.inkOut });
+  const held = layers;
   layers = [
-    lift(GROUP, [place(origin.rect, origin.element), place(to, landing)], CSS_EASING.inkOut),
+    move,
     lift(GROUP, [{ opacity: 1 }, { opacity: 1, offset: HANDOVER }, { opacity: 0 }]),
     ...(image === null
       ? []
       : [lift(SNAPSHOT, [{ opacity: 1 }, { opacity: 0, offset: SHARP }, { opacity: 0 }])]),
   ];
-  if (landing.matches(READER)) return;
-  // The real cover waits for the lifted one, or there would be two of it.
+  for (const layer of held) layer.cancel();
+  const stopSharpening = sharpen(origin, landing, mine);
   const wait = DURATION.expressive * HANDOVER;
+  // The real cover waits for the lifted one, or there would be two of it.
   if (isCard(landing)) {
     landing.animate([{ opacity: 0 }, { opacity: 0 }], { duration: wait });
-  } else {
+  } else if (landing.matches(HERO)) {
     // The title page may swap its loading cover for the loaded one meanwhile; this hides either.
     root.setAttribute(WAITING, '');
-    const mine = flight;
     setTimeout(() => {
       if (mine === flight) root.removeAttribute(WAITING);
     }, wait);
   }
-  if (origin.kind !== 'card') return;
+  // The page may still be settling, or be scrolled: the flight ends where the cover is by then.
+  const until = performance.now() + DURATION.expressive;
+  const follow = () => {
+    if (mine !== flight || performance.now() >= until) {
+      stopSharpening();
+      return;
+    }
+    if (!target.isConnected) target = findLanding(origin) ?? target;
+    const now = boxOf(target);
+    const moved = Math.max(
+      Math.abs(now.x - to.x),
+      Math.abs(now.y - to.y),
+      Math.abs(now.width - to.width),
+    );
+    if (target.isConnected && moved > 0.5) {
+      to = now;
+      (move.effect as KeyframeEffect | null)?.setKeyframes([start, place(to, lookOf(target))]);
+    }
+    requestAnimationFrame(follow);
+  };
+  requestAnimationFrame(follow);
+  if (origin.kind !== 'card' || !landing.matches(HERO)) return;
+  // The title and buttons lie under the cover on phones, so they rise as it clears.
   for (const element of document.querySelectorAll(FOLLOW)) {
     element.animate(
       [
@@ -182,7 +291,7 @@ function fly(origin: Origin, landing: HTMLElement): void {
         { opacity: 1, transform: 'none' },
       ],
       {
-        delay: FOLLOW_DELAY_MS,
+        delay: wait,
         duration: DURATION.standard,
         easing: CSS_EASING.settle,
         fill: 'backwards',
@@ -191,14 +300,48 @@ function fly(origin: Origin, landing: HTMLElement): void {
   }
 }
 
+type Placer = ReturnType<typeof placer>;
+
+/**
+ * Holds the cover where it was until its card is back: a long list restores its scroll, and draws
+ * the cards there, only after the page has changed. A card that does not come fades the cover out.
+ */
+function holdFor(origin: Origin, start: Keyframe, place: Placer): void {
+  const mine = flight;
+  const root = document.documentElement;
+  root.style.setProperty(IMAGE_PROPERTY, 'none');
+  layers = [lift(GROUP, [start, start], { duration: LANDING_WAIT_MS + DURATION.quick })];
+  const until = performance.now() + LANDING_WAIT_MS;
+  const look = () => {
+    if (mine !== flight) return;
+    const landing = findLanding(origin);
+    if (landing !== null) fly(origin, landing, start, place);
+    else if (performance.now() < until) requestAnimationFrame(look);
+    else
+      layers = [
+        ...layers,
+        lift(GROUP, [{ opacity: 1 }, { opacity: 0 }], { duration: DURATION.quick }),
+      ];
+  };
+  requestAnimationFrame(look);
+}
+
+export interface CoverTravelRoute {
+  /** The addresses of the two pages. */
+  readonly from: string;
+  readonly to: string;
+  /** The title whose page opens, if one does. */
+  readonly title: string | null;
+  readonly toReader: boolean;
+}
+
 /**
  * Runs a page change with the cover travel around it. `commit` puts the new page on screen; it runs
  * exactly once, and the returned promise settles with it, never waiting for the flight.
- * `toReader` says whether the page that opens is the reader.
  */
 export function withCoverTravel(
   commit: () => Promise<void>,
-  { toReader }: { readonly toReader: boolean },
+  { from, to, title, toReader }: CoverTravelRoute,
 ): Promise<void> {
   if (
     typeof document === 'undefined' ||
@@ -206,9 +349,14 @@ export function withCoverTravel(
     getReducedMotionPreference()
   ) {
     press = null;
+    reading = null;
     return commit();
   }
-  const origin = findOrigin();
+  const origin = findOrigin(title);
+  if (origin?.kind !== 'reader') reading = toReader ? (origin?.id ?? null) : null;
+  if (origin?.kind === 'card' && origin.id !== null) {
+    openedFrom.set(origin.id, from);
+  }
   // From chapter to chapter nothing travels: the reader stays.
   if (origin === null || (origin.kind === 'reader' && toReader)) return commit();
 
@@ -226,8 +374,15 @@ export function withCoverTravel(
   });
   transition.ready.then(
     () => {
-      if (landing === null) transition.skipTransition();
-      else fly(origin, landing);
+      const awaited = origin.id !== null && openedFrom.get(origin.id) === to;
+      if (current !== flight || (landing === null && !awaited)) {
+        transition.skipTransition();
+        return;
+      }
+      const place = placer(origin);
+      const start = place(origin.rect, origin.look);
+      if (landing === null) holdFor(origin, start, place);
+      else fly(origin, landing, start, place);
     },
     // Skipped: a newer navigation, a hidden tab. The page is there either way.
     () => style.removeProperty('view-transition-name'),

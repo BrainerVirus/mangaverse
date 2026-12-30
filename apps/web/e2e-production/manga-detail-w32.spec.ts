@@ -283,7 +283,8 @@ test('Given a card on Discover, When its title, a chapter and Back twice follow,
   const read = page.getByRole('button', { name: /^(Start|Continue) reading/ }).first();
   await expect(read).toBeVisible({ timeout: 30_000 });
   await expect.poll(async () => (await flights()).length).toBe(1);
-  const onHero = await boxOf(hero);
+  // On phones the art ends above its box; the cover lands on the art.
+  const onHero = await boxOf(hero.locator('img').first());
   const onCard = await page.evaluate(() => (window as unknown as { __pressed: string }).__pressed);
   expect((await flights())[0]).toEqual({ from: onCard, to: onHero, shown: '1' });
 

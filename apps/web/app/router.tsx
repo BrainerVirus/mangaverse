@@ -59,7 +59,13 @@ export function getRouter(options: { platformDetectFn?: () => PlatformCapabiliti
     const from = router.stores.resolvedLocation.get()?.pathname;
     const to = router.latestLocation.pathname;
     if (from === undefined || from === to) return commit();
-    return withCoverTravel(commit, { toReader: to.startsWith('/reader/') });
+    const title = /^\/manga\/([^/]+)$/.exec(to)?.[1];
+    return withCoverTravel(commit, {
+      from,
+      to,
+      title: title === undefined ? null : decodeURIComponent(title),
+      toReader: to.startsWith('/reader/'),
+    });
   };
   return router;
 }

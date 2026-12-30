@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pressCover, withCoverTravel } from '../shell/cover-travel.js';
 import { setInAppReducedMotionPreference } from '../utils/reduced-motion-preference.js';
 
-const PAGE = { toReader: false };
+const PAGE = { from: '/library', to: '/manga/m-1', title: 'm-1', toReader: false };
+const BACK = { from: '/manga/m-1', to: '/library', title: null, toReader: false };
+const READER = { from: '/library', to: '/reader/c-1', title: null, toReader: true };
+
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 /** The API as the browser runs it: the page changes inside the callback, then it is ready. */
 const skipTransition = vi.fn<() => void>();
@@ -29,7 +33,9 @@ function cover(id: string, box: { x: number; y: number }, attributes = ''): HTML
   const image = element.querySelector('img')!;
   Object.defineProperty(image, 'complete', { value: true });
   Object.defineProperty(image, 'naturalWidth', { value: 100 });
-  element.getBoundingClientRect = () => new DOMRect(box.x, box.y, 100, 150);
+  for (const node of [element, image]) {
+    node.getBoundingClientRect = () => new DOMRect(box.x, box.y, 100, 150);
+  }
   return element;
 }
 
@@ -105,7 +111,7 @@ describe('cover travel', () => {
       cover('m-1', { x: 300, y: 400 });
       cover('m-1', { x: 20, y: 30 });
       cover('m-2', { x: 0, y: 0 });
-    }, PAGE);
+    }, BACK);
     await Promise.resolve();
     expect(flights()[0]?.[0][1]).toMatchObject({ transform: 'translate(20px, 30px)' });
   });
@@ -126,21 +132,95 @@ describe('cover travel', () => {
 
   it('only changes the page when the new one does not show that cover', async () => {
     const hero = cover('m-1', { x: 0, y: 0 }, 'data-detail-cover');
-    await withCoverTravel(async () => {
-      hero.remove();
-      cover('m-1', { x: 0, y: 5_000 });
-      cover('m-2', { x: 0, y: 0 });
-    }, PAGE);
+    await withCoverTravel(
+      async () => {
+        hero.remove();
+        cover('m-1', { x: 0, y: 5_000 });
+        cover('m-2', { x: 0, y: 0 });
+      },
+      { ...BACK, to: '/settings' },
+    );
     await Promise.resolve();
     expect(skipTransition).toHaveBeenCalledOnce();
     expect(flights()).toEqual([]);
+  });
+
+  it('waits for a long list to draw the card again, then lands on it', async () => {
+    const card = cover('m-1', { x: 0, y: 0 });
+    pressCover(card);
+    await withCoverTravel(async () => {
+      card.remove();
+      cover('m-1', { x: 0, y: 0 }, 'data-detail-cover');
+    }, PAGE);
+    await Promise.resolve();
+    animate.mockClear();
+
+    await withCoverTravel(async () => document.body.replaceChildren(), BACK);
+    await Promise.resolve();
+    expect(skipTransition).not.toHaveBeenCalled();
+    // Held where the title page showed it.
+    expect(flights()[0]?.[0][1]).toMatchObject({ transform: 'translate(0px, 0px)' });
+    cover('m-1', { x: 70, y: 90 });
+    await frame();
+    await frame();
+    expect(flights().at(-1)?.[0][1]).toMatchObject({ transform: 'translate(70px, 90px)' });
+  });
+
+  it('shows the same part of the picture at each end as the page does', async () => {
+    const card = cover('m-1', { x: 0, y: 0 });
+    card.querySelector('img')!.style.objectPosition = '50% 0%';
+    pressCover(card);
+    await withCoverTravel(async () => {
+      card.remove();
+      const hero = cover('m-1', { x: 40, y: 60 }, 'data-detail-cover');
+      hero.querySelector('img')!.style.objectPosition = '50% 25%';
+    }, PAGE);
+    await Promise.resolve();
+    const [from, to] = flights()[0]![0];
+    expect([from?.['backgroundPosition'], to?.['backgroundPosition']]).toEqual([
+      '50% 0%',
+      '50% 25%',
+    ]);
+  });
+
+  it('lifts the card of the title that opens when nothing was pressed, as Forward does', async () => {
+    const card = cover('m-1', { x: 10, y: 20 });
+    await withCoverTravel(async () => {
+      card.remove();
+      cover('m-1', { x: 40, y: 60 }, 'data-detail-cover');
+    }, PAGE);
+    await Promise.resolve();
+    // Counted from the lifted card.
+    expect(flights()[0]?.[0][1]).toMatchObject({ transform: 'translate(30px, 40px)' });
+  });
+
+  it('goes from the reader back to the row that opened it', async () => {
+    const row = document.createElement('li');
+    row.append(cover('m-1', { x: 5, y: 6 }));
+    document.body.append(row);
+    pressCover(row);
+    await withCoverTravel(async () => {
+      document.body.innerHTML = '<main data-reader-shell></main>';
+    }, READER);
+    await Promise.resolve();
+    animate.mockClear();
+    await withCoverTravel(
+      async () => {
+        document.body.replaceChildren();
+        cover('m-2', { x: 0, y: 0 });
+        cover('m-1', { x: 5, y: 6 });
+      },
+      { ...BACK, from: '/reader/c-1' },
+    );
+    await Promise.resolve();
+    expect(flights()[0]?.[0][1]).toMatchObject({ transform: 'translate(5px, 6px)' });
   });
 
   it('starts nothing from chapter to chapter, without a cover, or with reduced motion', async () => {
     const commit = vi.fn<() => Promise<void>>(async () => {});
     await withCoverTravel(commit, PAGE);
     document.body.insertAdjacentHTML('beforeend', '<main data-reader-shell></main>');
-    await withCoverTravel(commit, { toReader: true });
+    await withCoverTravel(commit, READER);
     document.body.replaceChildren();
     cover('m-1', { x: 0, y: 0 }, 'data-detail-cover');
     setInAppReducedMotionPreference(true);
