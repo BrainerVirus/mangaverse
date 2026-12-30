@@ -198,6 +198,27 @@ describe('recipe browse provider seam', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it('says which sections page by themselves and which have only one page', () => {
+    const operation = {
+      response: 'json',
+      request: { method: 'GET', url: 'https://api.example.com/chapters' },
+      language: { mode: 'none' },
+      items: 'json.data[]',
+      map: { mangaId: 'id', title: 'title' },
+    };
+    const paged = browseRecipe();
+    const sections = recipeDiscoverSections(paged);
+    // Latest declares a limit; popular sends as many titles as the site likes.
+    expect(sections.map((section) => section.ownPageSize)).toEqual([undefined, true]);
+    expect(sections.map((section) => section.onePage)).toEqual([undefined, undefined]);
+    const single = browseRecipe({
+      capabilities: ['browseLatest'],
+      sections: { latest: { operation: 'browseLatest' } },
+      operations: { browseLatest: operation },
+    });
+    expect(recipeDiscoverSections(single)).toMatchObject([{ ownPageSize: true, onePage: true }]);
+  });
+
   it('exposes extended browse operations, sections and genre tiles on RecipeProvider', async () => {
     const listOp = (sort: string) => ({
       response: 'json',

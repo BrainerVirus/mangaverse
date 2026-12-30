@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Discover's full lists no longer stop at the first page: every title a shop sends is shown, and when a shop's list ends its other titles continue under "More from" the shop. "Most read" has "See all" too.
+- New chapters are grouped by when they came out (last hour, today, yesterday, weekday, last week, month, year), with chips to jump between them, for shops whose recipe gives dates. Recipes can now declare `latestChapter` and `latestChapterAt`.
 - Promoted MangaSushi, Olympus Scanlation, and Flame Comics to the production gateway policy.
 - Drafted nightly gateway policy entries for MangaSushi, Olympus Scanlation, and Flame Comics.
 - declarative clientFilter search support with diacritic-insensitive token matching, relevance ranking, local pagination, and bounded in-memory TTL catalog caching for static-index v2 recipes (#951).
@@ -30,7 +32,8 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - On the store street, the sign with a language hangs over its first shop and stays in view while you walk past its shops, so it is never cut on a phone. Without a connection, a line on the pavement says so and covers no shop.
-- The web gateway asks its limiter once for a page and twice for a new cover instead of up to four times (one more on MangaDex). Pictures have their own pace on every source but MangaDex (`IMAGE_RPM`, `IMAGE_BURST`), also when a shop serves them from its own site, and no longer count toward how many requests a source gets at once. Nightly runs faster paces first, to be measured.
+- The web gateway's daily limit per account is flexible: past a share of 10,000 requests a reader goes on while 40,000 are left for the four others (`DAILY_KEPT_FOR_OTHERS`). One account may use 80% of a source's pace instead of half.
+- The web gateway asks its limiter once for most pages and twice for a new cover instead of up to four times (one more on MangaDex). Pictures have their own pace on every source but MangaDex (`IMAGE_RPM`, `IMAGE_BURST`), also when a shop serves them from its own site, and no longer count toward how many requests a source gets at once. Nightly runs faster paces first, to be measured.
 - History is a plain list made for touch: tap a row to go on reading, swipe left to delete, swipe right for the title page and hold for every action. Deleting and clearing a time range offer Undo, chapters read in a row share one line, and wide screens show the last seven days beside the list.
 - Place History in the primary navigation bar (Discover, Library, Search, History) and move Store into the mobile More sheet.
 - outbound recipe, provider, and gateway fetches now send a standard web-browser User-Agent and kind-appropriate Accept/Accept-Language headers while preserving gateway header-injection blocks and imageReferer rules (#943)

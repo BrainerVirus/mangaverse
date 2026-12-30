@@ -3406,6 +3406,12 @@ msgstr "Loading Discover"
 msgid "discover.loadMoreFailed"
 msgstr "Couldn’t load more"
 
+#. Heading over a shop's other titles, after a list that has ended.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.moreFromShop"
+msgstr "More from {providerName}"
+
 #. Last row of the source list: opens the store of sources.
 #. Last row of the source list: opens the store of sources.
 #. js-lingui-explicit-id
@@ -3478,6 +3484,27 @@ msgstr "{providerName} couldn’t load Discover"
 #: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.readFirst"
 msgstr "Read ch. 1"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.hour"
+msgstr "Last hour"
+
+#. Names a row of times (Last hour, Today, Yesterday…) that jump down the list.
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.jump"
+msgstr "Jump to a time"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.lastWeek"
+msgstr "Last week"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/ReleaseGroups.tsx
+msgid "discover.released.undated"
+msgstr "No date"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -7418,11 +7445,13 @@ msgstr "Close search"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/search/components/ReleaseGroups.tsx
 msgid "history.day.today"
 msgstr "Today"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ReadingHistoryPage.tsx
+#: app/features/search/components/ReleaseGroups.tsx
 msgid "history.day.yesterday"
 msgstr "Yesterday"
 
@@ -9520,6 +9549,12 @@ msgstr "Removed from favorites"
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.latestChapter"
 msgstr "Chapter {chapter}"
+
+#. Very short: the number of the newest chapter on a title card, e.g. Ch. 142.
+#. js-lingui-explicit-id
+#: app/components/manga/PosterNumbers.tsx
+msgid "mangaCard.latestChapterShort"
+msgstr "Ch. {latestChapter}"
 
 #. Toggle button on a cover: pressed means the title is in the library.
 #. Toggle button on a cover: pressed means the title is in the library.

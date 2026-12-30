@@ -1430,6 +1430,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       hostConcurrency: fallbackConfig.hostConcurrency,
       hostConcurrencyLeaseMs: fallbackConfig.hostConcurrencyLeaseMs,
       userDaily: fallbackConfig.userDaily,
+      dailyKeptForOthers: fallbackConfig.dailyKeptForOthers,
       dailyBudget: fallbackConfig.dailyBudget,
       dailyReserve: fallbackConfig.dailyReserve,
     };
