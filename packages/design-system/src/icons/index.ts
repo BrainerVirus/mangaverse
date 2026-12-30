@@ -3,7 +3,7 @@ import { createIcon } from './create-icon.js';
 export type { IconComponent, IconMotion, IconProps } from './create-icon.js';
 
 /*
- * The app's own icons (DESIGN.md §6). They share one hand: a 24px grid, a 2px line with round ends,
+ * The app's own icons (DESIGN.md §7.8). They share one hand: a 24px grid, a 2px line with round ends,
  * and one filled dab of ink on the part that means something.
  */
 

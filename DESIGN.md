@@ -1189,6 +1189,20 @@ eyes and the book never move. Only the head and the colours change.
   in-app `BrandLogo` keeps pupils and page lines at 24 and 32px. Icons that a platform crops
   (maskable, Apple touch) are opaque, square and inside the 80% safe circle.
 
+### 7.8. Icons
+
+- **Own set:** every icon comes from `@app/design-system/icons`. An icon library is not used, and an
+  `svg` drawn inside a feature is only for illustration.
+- **Hand:** a 24px grid, a line with round ends and one filled dab of ink (`ink`) on the part that
+  means something, such as the needle of Discover. The theme sets how thick the pen is
+  (`--icon-line`). An icon must read at 16px, so two strokes stay at least 3px apart.
+- **Move:** an icon moves once, for at most 700ms, when a mouse comes over its control or the control
+  is pressed. The move says what the control does: the bin opens its lid, the arrow leans its way.
+  `installIconPlay` starts it for every icon of the page, so a feature adds nothing. Icons outside a
+  control, on a disabled one or with reduced motion stay still, and none moves by itself.
+- **Name:** an icon is decorative; its control carries the label. Give `aria-label` to an icon that
+  stands alone.
+
 ## 8. Source registry and proof
 
 The [shadcn source registry](registry.json) points to the actual, vendored component files in

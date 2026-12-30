@@ -1,5 +1,5 @@
 /*
- * The app's own icons (DESIGN.md §6). A theme sets how thick the pen is and how its lines end; the
+ * The app's own icons (DESIGN.md §7.8). A theme sets how thick the pen is and how its lines end; the
  * moves play once, while `installIconPlay` marks the icon with `data-playing`.
  */
 @layer components {
