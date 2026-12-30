@@ -8046,6 +8046,16 @@ msgid "landing.startLocal"
 msgstr "Start reading locally"
 
 #. js-lingui-explicit-id
+#: app/components/LaunchSplash.tsx
+msgid "launch.reload"
+msgstr "Reload"
+
+#. js-lingui-explicit-id
+#: app/components/LaunchSplash.tsx
+msgid "launch.slow"
+msgstr "This is taking longer than usual."
+
+#. js-lingui-explicit-id
 #: app/layouts/AppLayout.tsx
 msgid "layout.skipToContent"
 msgstr "Skip to content"

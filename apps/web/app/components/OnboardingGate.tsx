@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import {
   fetchOnboardingState,
   isOnboardingFinished,
@@ -19,7 +19,7 @@ import { writeOnboardingCookie, type OnboardingCookie } from '../lib/onboarding-
 import { subscribeSyncSessionChanged } from '../lib/sync-session-signal.js';
 import { waitForSyncPassSettled } from '../lib/sync-pass-status.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
-import { LaunchSplash } from './LaunchSplash.js';
+import { LaunchSlowBar, LaunchSplash } from './LaunchSplash.js';
 
 /** The `redirect` search param kept by the landing across a sign-in round trip. */
 function redirectTargetOf(search: unknown): string | null {
@@ -53,6 +53,8 @@ interface GateDecision {
    * invite link never waits: it is for whoever opened it, and hidden it could not take focus.
    */
   readonly launching: boolean;
+  /** Neither the database nor the probe has said whether anyone is signed in. */
+  readonly undecided: boolean;
   readonly showWelcome: boolean;
   readonly signedIn: boolean;
 }
@@ -79,6 +81,7 @@ interface GateInputs {
 function decideGate(input: GateInputs): GateDecision {
   const signedIn = input.session?.signedIn === true;
   const blocked = input.dbError || (input.session === undefined ? input.probeFresh : !signedIn);
+  const undecided = input.session === undefined && !blocked;
   // Before the database answers, the cookie decides the first paint. After it
   // answers, the database is authoritative and a mismatch is corrected in place.
   const firstPaint = input.dbAnswered ? !input.dbFinished : input.initialCookie !== 'done';
@@ -97,7 +100,8 @@ function decideGate(input: GateInputs): GateDecision {
     pathname: input.pathname,
     probeFresh: input.probeFresh,
     redirectTarget: input.redirectTarget,
-    launching: input.pathname === '/' && input.session === undefined && !blocked,
+    launching: input.pathname === '/' && undecided,
+    undecided,
     showWelcome: !input.isOnboardingRoute && firstPaint,
     signedIn,
   };
@@ -334,9 +338,17 @@ function useGateDecision(landing: ReactNode, initialCookie: OnboardingCookie | n
   });
 }
 
-/** Runs the gate's one routing effect for both modes. */
-function useGateRouting(decision: GateDecision): void {
+/**
+ * Runs the gate's one routing effect for both modes. Answers the landing a signed-out visitor has
+ * on screen, until the page after it has loaded.
+ */
+function useGateRouting(
+  decision: GateDecision,
+  landing: ReactNode,
+  leavingEntry: boolean,
+): Readonly<RefObject<ReactNode>> {
   const navigate = useNavigate();
+  const router = useRouter();
   const queryClient = useQueryClient();
 
   // Where the probe redirect below sent us away from, if anywhere. The probe
@@ -356,6 +368,8 @@ function useGateRouting(decision: GateDecision): void {
   // One hand-off per visit to `/`: a re-render before the navigation commits must
   // not start a second one.
   const leftLandingRef = useRef(false);
+
+  const landingOnScreenRef = useRef<ReactNode>(undefined);
 
   // The last committed session, so a transition to signed-out can checkpoint
   // where this account was before the gate navigates away (spec §S6).
@@ -395,6 +409,18 @@ function useGateRouting(decision: GateDecision): void {
     });
 
     if (decision.accountGate) {
+      // Only a visitor known to be signed out keeps the entry: a reader who was signed in all along
+      // must not be left with an invite they could use up.
+      if (decision.isLandingRoute && !decision.undecided && holdsLanding(decision)) {
+        landingOnScreenRef.current = landing;
+      } else if (!isEntryPath(decision.pathname) && !leavingEntry) {
+        landingOnScreenRef.current = undefined;
+      }
+      // A returning reader is about to land on Discover: fetch its code beside the database.
+      if (decision.launching && 'returning' in document.documentElement.dataset) {
+        // A failed fetch is asked for again, and reported, by the navigation itself.
+        router.loadRouteChunk(router.routesByPath['/discover'])?.catch(() => undefined);
+      }
       routeAccountGate({
         accountId: decision.accountId,
         lastAccountId: decision.lastAccountId,
@@ -437,6 +463,9 @@ function useGateRouting(decision: GateDecision): void {
     decision.isLandingRoute,
     decision.isOnboardingRoute,
     decision.keyNeeded,
+    decision.launching,
+    landing,
+    leavingEntry,
     decision.onboardingCheckPending,
     decision.lastAccountId,
     decision.offerLanding,
@@ -444,29 +473,68 @@ function useGateRouting(decision: GateDecision): void {
     decision.probeFresh,
     decision.redirectTarget,
     decision.signedIn,
+    decision.undecided,
     navigate,
     queryClient,
+    router,
   ]);
+
+  return landingOnScreenRef;
 }
 
-/** What the closed account gate paints: the landing on a web entry, the splash on a deep link. */
-function SignedOutEntry({
+/**
+ * Signed-in visitors get the app; everyone else gets the landing (the entry) or the launch splash
+ * (a deep link, until the redirect to the landing runs). While the account's first remote
+ * completion check is pending, it stays so neither setup nor app content flashes.
+ */
+function holdsLanding(
+  decision: Pick<
+    GateDecision,
+    'signedIn' | 'isLandingRoute' | 'keyNeeded' | 'onboardingCheckPending'
+  >,
+): boolean {
+  return (
+    !decision.signedIn ||
+    (decision.isLandingRoute && decision.keyNeeded) ||
+    decision.onboardingCheckPending
+  );
+}
+
+/** The pages drawn outside the app shell: the landing and an invite link. */
+function isEntryPath(pathname: string | undefined): boolean {
+  return pathname === '/' || pathname === '/invite';
+}
+
+/**
+ * What stands before the app: the landing, or the splash where there is none. Every start goes
+ * through this one component, so the splash stays the same element, and its clock runs on, from
+ * the first frame until the next page can be drawn.
+ */
+function EntryScreen({
   landing,
-  launching,
+  launching = false,
+  leaving = false,
 }: {
   readonly landing: ReactNode;
-  readonly launching: boolean;
+  /**
+   * The session is unknown, and this browser's own hint picks the face: the stylesheet shows the
+   * splash to a returning reader and the landing to everyone else, from the prerendered first
+   * frame (`data-returning`, set by `public/theme-boot.js`).
+   */
+  readonly launching?: boolean;
+  /** Signed in, and the next page is on its way. */
+  readonly leaving?: boolean;
 }) {
-  if (landing === undefined) return <LaunchSplash />;
-  // Until the session is known, this browser's own hint picks the face: the stylesheet
-  // shows the splash to a returning reader and the landing to everyone else, from the
-  // prerendered first frame (`data-returning`, set by `public/theme-boot.js`).
+  const hasLanding = landing !== undefined;
   return (
     <>
-      <div className="contents" data-launch-landing={launching ? '' : undefined}>
-        {landing}
-      </div>
-      {launching ? <LaunchSplash returningOnly /> : null}
+      {launching || !hasLanding ? <LaunchSplash returningOnly={hasLanding} /> : null}
+      {hasLanding ? (
+        <div className="contents" data-launch-landing={launching ? '' : undefined}>
+          {landing}
+        </div>
+      ) : null}
+      {leaving && hasLanding ? <LaunchSlowBar /> : null}
     </>
   );
 }
@@ -478,22 +546,21 @@ export function OnboardingGate({
   landing,
 }: OnboardingGateProps) {
   const decision = useGateDecision(landing, initialCookie);
-  useGateRouting(decision);
+  // The address changes before the page it names has loaded. Until that page is ready the
+  // entry is still the last one that arrived, and the shell around it would be empty.
+  const leavingEntry = useRouterState({
+    select: (state) => isEntryPath(state.resolvedLocation?.pathname),
+  });
+  const signedInHere = useGateRouting(decision, landing, leavingEntry);
 
   if (decision.accountGate) {
-    // Signed-in visitors get the app; everyone else gets the landing (the entry) or
-    // the launch splash (a deep link, until the redirect to the landing runs).
-    // While the account's first remote completion check is pending, keep the landing
-    // (web entry) or the splash so neither setup nor app content flashes.
-    const holdsLanding =
-      !decision.signedIn ||
-      (decision.isLandingRoute && decision.keyNeeded) ||
-      decision.onboardingCheckPending;
-    if (holdsLanding) {
-      return <SignedOutEntry landing={landing} launching={decision.launching} />;
+    if (holdsLanding(decision)) {
+      return <EntryScreen landing={landing} launching={decision.launching} />;
     }
-    // Signed in on `/`: the hand-off to Discover is on its way, so nothing else paints.
-    return decision.pathname === '/' ? <LaunchSplash /> : <>{children}</>;
+    if (!isEntryPath(decision.pathname) && !leavingEntry) return <>{children}</>;
+    // Signed in and coming from an entry: what is on screen stays until the next page can be drawn
+    // whole. That is the splash at a start, and the landing for whoever just signed in on it.
+    return <EntryScreen landing={signedInHere.current} leaving />;
   }
 
   return decision.showWelcome ? (decision.offerLanding ? landing : fallback) : children;

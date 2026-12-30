@@ -3,7 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   createMemoryHistory,
   createRootRoute,
@@ -246,5 +246,28 @@ describe('LandingPage hosted account gate', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.retry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('LandingPage after a sign-in on it', () => {
+  it('stays whole when the address moves on to the next page', async () => {
+    mocks.gateRequired = true;
+    // The gate draws the landing outside the routes, as here.
+    const rootRoute = createRootRoute({ component: LandingPage });
+    const routes = ['/', '/discover'].map((path) =>
+      createRoute({ getParentRoute: () => rootRoute, path }),
+    );
+    const router = createRouter({
+      routeTree: rootRoute.addChildren(routes),
+      history: createMemoryHistory({ initialEntries: ['/?redirect=/discover'] }),
+    });
+    render(<RouterProvider router={router} />);
+    const gate = await screen.findByTestId('sign-in-gate');
+
+    await act(() => router.navigate({ to: '/discover' }));
+
+    expect(router.state.location.pathname).toBe('/discover');
+    expect(screen.getByTestId('sign-in-gate')).toBe(gate);
+    expect(screen.getByRole('heading', { level: 1 })).toBeVisible();
   });
 });

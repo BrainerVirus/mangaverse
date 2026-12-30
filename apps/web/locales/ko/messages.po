@@ -8046,6 +8046,16 @@ msgid "landing.startLocal"
 msgstr "로컬에서 읽기 시작"
 
 #. js-lingui-explicit-id
+#: app/components/LaunchSplash.tsx
+msgid "launch.reload"
+msgstr "새로고침"
+
+#. js-lingui-explicit-id
+#: app/components/LaunchSplash.tsx
+msgid "launch.slow"
+msgstr "평소보다 오래 걸리고 있어요."
+
+#. js-lingui-explicit-id
 #: app/layouts/AppLayout.tsx
 msgid "layout.skipToContent"
 msgstr "본문으로 건너뛰기"
