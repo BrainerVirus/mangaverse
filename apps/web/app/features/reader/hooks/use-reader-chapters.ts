@@ -1,81 +1,94 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LocalDataHandle } from '@/data/local-data-handle';
-import { chaptersInLanguages, libraryQueryKeys } from '@/features/library';
-import {
-  chapterLanguageOptions,
-  runChapterLanguageAction,
-} from '@/queries/manga-detail-route-helpers.js';
+import { libraryQueryKeys } from '@/features/library';
+import { runChapterLanguageAction } from '@/queries/manga-detail-route-helpers.js';
 import { hydrateProviderChaptersForMapping } from '@/queries/provider-query-options.js';
 import { readerQueryKeys, type ReaderPageData } from '@app/reader/core';
-import type { ContentSelection } from '@app/shared';
-import { fetchReaderChapters } from '../data/fetch-reader-page.js';
+import { fetchReaderChapters, type ReaderChapterList } from '../data/fetch-reader-page.js';
 
 /** The open chapter's siblings and the title's language, read when the picker opens. */
 export function useReaderChapters({
   db,
   data,
   open,
-  online,
 }: {
   readonly db: LocalDataHandle | null;
   readonly data: ReaderPageData;
   readonly open: boolean;
-  readonly online: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const { mangaId, providerId, chapterId } = data;
-  const listKey = readerQueryKeys.chapterList(mangaId, providerId);
-  const list = useQuery({
-    queryKey: listKey,
+  const { mangaId, providerId } = data;
+  return useQuery({
+    queryKey: readerQueryKeys.chapterList(mangaId, providerId),
     queryFn: () => fetchReaderChapters(db!, { mangaId, providerId }),
     enabled: open && db !== null,
     // The list opens on what is saved now: a download or another tab may have changed it.
     staleTime: 0,
     meta: { feedback: { surface: 'inline' } },
   });
-  const canFetch = online && list.data?.canFetch === true;
+}
 
-  const language = useMutation({
-    meta: { feedback: { surface: 'inline' } },
-    mutationFn: async (next: ContentSelection | undefined) => {
-      if (db === null || list.data === undefined) return { loadFailed: false };
-      await runChapterLanguageAction(db, mangaId, next);
-      const { mapping, saved } = list.data;
-      const isSaved =
-        next === undefined ||
-        (next.kind === 'only' && chaptersInLanguages(saved, next.tags).length > 0);
-      if (isSaved || !canFetch || mapping === undefined) return { loadFailed: false };
-      // The choice is saved either way; a source that will not answer is a separate failure.
-      return hydrateProviderChaptersForMapping(db, mangaId, mapping).then(
-        () => ({ loadFailed: false }),
-        () => ({ loadFailed: true }),
-      );
-    },
-    onSettled: async () => {
+/**
+ * Brings a language with no saved chapters from the source once its face is in front. It stores
+ * chapters only: the title keeps the language it had. `language` is undefined when there is
+ * nothing to ask for.
+ */
+export function useLanguageChapters({
+  db,
+  data,
+  mapping,
+  language,
+}: {
+  readonly db: LocalDataHandle | null;
+  readonly data: ReaderPageData;
+  readonly mapping: ReaderChapterList['mapping'];
+  readonly language: string | undefined;
+}) {
+  const queryClient = useQueryClient();
+  const listKey = readerQueryKeys.chapterList(data.mangaId, data.providerId);
+  return useQuery({
+    queryKey: [...listKey, 'language', language ?? null],
+    queryFn: async () => {
+      // Turning away does not stop the request, and turning back finds it again.
+      await hydrateProviderChaptersForMapping(db!, data.mangaId, mapping!, undefined, {
+        kind: 'only',
+        tags: [language!],
+      });
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: listKey }),
-        // Next and Previous follow the title's language.
-        queryClient.invalidateQueries({ queryKey: readerQueryKeys.chapter(chapterId) }),
+        // Exact: this query's own key starts with the list's.
+        queryClient.invalidateQueries({ queryKey: listKey, exact: true }),
+        queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all, refetchType: 'none' }),
+      ]);
+      return true;
+    },
+    enabled: language !== undefined && db !== null && mapping !== undefined,
+    staleTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    meta: { feedback: { surface: 'inline' }, providerNetwork: true },
+  });
+}
+
+/** Makes a language the title's own, so Next and Previous follow a chapter opened in it. */
+export function useChooseChapterLanguage({
+  db,
+  data,
+}: {
+  readonly db: LocalDataHandle | null;
+  readonly data: ReaderPageData;
+}) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { feedback: { surface: 'inline' } },
+    mutationFn: async (language: string) => {
+      await runChapterLanguageAction(db, data.mangaId, { kind: 'only', tags: [language] });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: readerQueryKeys.chapterList(data.mangaId, data.providerId),
+          exact: true,
+        }),
         queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all, refetchType: 'none' }),
       ]);
     },
   });
-
-  return {
-    list: list.data,
-    isError: list.isError,
-    options: chapterLanguageOptions({
-      chapters: list.data?.saved ?? [],
-      mappingId: undefined,
-      available: list.data?.mapping?.availableLanguages,
-      canFetch,
-    }),
-    language: {
-      title: language.isPending ? language.variables : list.data?.title,
-      isPending: language.isPending,
-      saveFailed: language.isError,
-      loadFailed: language.data?.loadFailed === true,
-      choose: language.mutate,
-    },
-  };
 }

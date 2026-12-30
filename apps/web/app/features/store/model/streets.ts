@@ -130,7 +130,7 @@ export function selectOthers(
   return undefined;
 }
 
-/** One arch on the street: a language, or one type of a language with many shops. */
+/** One sign on the street: a language, or one type of a language with many shops. */
 export interface StorePlace {
   /** Stable between visits, so the last one can be remembered. */
   readonly key: string;

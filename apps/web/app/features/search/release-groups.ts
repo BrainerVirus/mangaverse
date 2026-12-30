@@ -1,5 +1,5 @@
 import type { MangaIdentity } from '@app/shared';
-import { releasedAt } from '@/i18n/time-ago';
+import { isDayAlone, releasedAt } from '@/i18n/time-ago';
 
 const HOUR = 3_600_000;
 
@@ -25,7 +25,7 @@ function dayStart(at: number, daysBack = 0): number {
 function spanOf(released: string | undefined, now: number): ReleaseSpan {
   const at = releasedAt(released, now);
   if (at === undefined) return { kind: 'undated' };
-  if (at > now - HOUR) return { kind: 'hour' };
+  if (at > now - HOUR && !isDayAlone(released)) return { kind: 'hour' };
   if (at >= dayStart(now)) return { kind: 'today' };
   if (at >= dayStart(now, 1)) return { kind: 'yesterday' };
   if (at >= dayStart(now, 6)) return { kind: 'weekday', at: dayStart(at) };

@@ -1292,6 +1292,26 @@ msgid "chapters.emptyUnread"
 msgstr "No hay capítulos sin leer."
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.empty"
+msgstr "Esta tienda no tiene capítulos en {name}."
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.failed"
+msgstr "No se pudieron cargar los capítulos en {name}."
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.loading"
+msgstr "Cargando los capítulos en {name}…"
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.offline"
+msgstr "Estás sin conexión. Conéctate para cargar los capítulos en {name}."
+
+#. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.filter.all"
 msgstr "Todos"
@@ -1313,7 +1333,6 @@ msgstr "Filtrar capítulos"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.all"
 msgstr "Todos los idiomas"
 
@@ -1325,13 +1344,11 @@ msgstr "Todos"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.count"
 msgstr "{count, plural, one {# capítulo} other {# capítulos}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.description"
 msgstr "Solo para este título. Tu ajuste general no cambia."
 
@@ -1341,13 +1358,7 @@ msgid "chapters.language.empty"
 msgstr "Esta tienda no tiene capítulos en este idioma. Elige otro arriba."
 
 #. js-lingui-explicit-id
-#: app/features/reader/components/ReaderChapterPicker.tsx
-msgid "chapters.language.fromSource"
-msgstr "Cargar desde la tienda"
-
-#. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.offline"
 msgstr "Estás sin conexión: solo aparecen los idiomas guardados."
 
@@ -1359,13 +1370,12 @@ msgstr "No se pudo guardar el idioma de los capítulos."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.settings"
 msgstr "Igual que en mis ajustes"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
+#: app/features/reader/components/ChapterDrum.tsx
 msgid "chapters.language.title"
 msgstr "Idioma de los capítulos"
 
@@ -1503,7 +1513,6 @@ msgstr "Ordenar capítulos"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/reader/components/ChapterWheel.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "Capítulos"
 
@@ -11438,14 +11447,9 @@ msgstr "Cap. {number}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/components/ReaderChapterPicker.tsx
-msgid "reader.chapters.noneInLanguage"
-msgstr "No hay capítulos guardados en este idioma."
-
-#. js-lingui-explicit-id
-#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
-msgid "reader.chrome.chaptersAndLanguage"
-msgstr "Capítulos e idioma"
+msgid "reader.chrome.chapters"
+msgstr "Capítulos"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -14414,6 +14418,7 @@ msgstr "No se pudo copiar"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/library/components/MangaRelatedTitles.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
@@ -15677,7 +15682,9 @@ msgid "store.street.waiting"
 msgstr "{count, plural, one {# aviso} other {# avisos}}"
 
 #. A source is drawn as a shop on a street.
+#. A source is drawn as a shop on a street.
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.summary.shops"
 msgstr "{count, plural, one {# tienda} other {# tiendas}}"
@@ -15782,7 +15789,6 @@ msgid "store.view.list"
 msgstr "Lista"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.view.street"
 msgstr "Calle"

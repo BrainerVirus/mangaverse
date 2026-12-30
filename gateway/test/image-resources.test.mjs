@@ -180,7 +180,10 @@ test("pictures waiting their turn stop when the source answers 429 meanwhile", a
   });
   // Two go out at once, whichever come first; the others hold a later turn until the source has
   // said stop.
-  while (answered < 2 || answered + waiting.length < 8) await new Promise(setImmediate);
+  const giveUp = Date.now() + 2_000;
+  while (Date.now() < giveUp && (answered < 2 || answered + waiting.length < 8)) {
+    await new Promise(setImmediate);
+  }
   assert.equal(waiting.length, 6);
   for (const wake of waiting) wake();
   const responses = await Promise.all(pages);

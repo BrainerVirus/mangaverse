@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The reader's chapter sheet turns between your content languages as a 3D drum: swipe it on a phone, or pick a language by name. A chapter opened in another language keeps Next and Previous in it.
 - Discover's full lists no longer stop at the first page: every title a shop sends is shown, and when a shop's list ends its other titles continue under "More from" the shop. "Most read" has "See all" too.
 - New chapters are grouped by when they came out (last hour, today, yesterday, weekday, last week, month, year), with chips to jump between them, for shops whose recipe gives dates. Recipes can now declare `latestChapter` and `latestChapterAt`.
 - Promoted MangaSushi, Olympus Scanlation, and Flame Comics to the production gateway policy.
@@ -31,7 +32,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- The web app's start goes straight from the splash to a complete Discover, with no empty page in between, and a start that hangs offers a reload after a few seconds instead of staying on the splash.
+- On the store street, the sign with a language hangs over its first shop and stays in view while you walk past its shops, so it is never cut on a phone. Without a connection, a line on the pavement says so and covers no shop.
 - Settings are a quiet list now: only names and their answers, and a short line only where a choice has a cost. On phones the choices open from the bottom of the screen, here and in every other list of choices. On a computer the groups stand on soft panels in two columns, thin lines part the rows, and the list beside an open page is a small sidebar. Updates shows only in the desktop app, where it does something.
 - The basic settings were made again: the languages you read are tags, with yours one tap away and none meaning every language; the app's language lists each one in its own name; the space for covers and pages is a slider over real sizes that says what is in use and applies when it is let go; and reader settings open with a small page that shows each choice at once.
 - Every list of choices marks the chosen one with a check on the right, on phones and computers.
@@ -57,6 +58,7 @@ All notable changes to this project are documented here. The format follows
 - the daily source health check in recipe repositories now tests each web-enabled source through the nightly web gateway (search, details, chapters, pages and one page image), reporting gateway refusals separately from upstream outages while keeping gateway credentials isolated to the check step (#899).
 - raised the app version to `0.2.2` and drafted the nightly gateway policy for Asura Scans `1.1.0` alongside `1.0.0`, so builds that support multi-path recipes can update without breaking `0.2.1` clients (#894).
 - the web app now downloads a third less JavaScript on the first visit, keeping route code, database procedures, migrations and recipe runtime off the initial bundle (#777).
+- The web app's start goes straight from the splash to a complete Discover, with no empty page in between, and a start that hangs offers a reload after a few seconds instead of staying on the splash.
 - Every screen now uses the whole window: settings, storage, backup and diagnostics put their cards in columns, Discover and the library show more titles in a row, setup, empty and error pages stand side by side, and the reader's bottom bar is as wide as the top one. On very large screens the content stops at 2400px and stays centred. Phones stay as they were (#840).
 - A title page looks the same at every size: the cover is art behind the title, Back, Share and the menu sit on it, and wide windows list chapters in two to four columns. Favorite is in the title's menu, and your reading progress is in its About tab (#840).
 - Discover offers twelve MangaDex genres on wide windows, up from six (#840).
@@ -85,6 +87,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A shop that gives only the day of a chapter, without the hour, shows it under that day for every reader. It could land one day early west of Greenwich. A chapter called "Chapter 12 #3" counts as chapter 12.
 - The Motion and Transparency switches read as off while both were fully on.
 - The installed web app and `/` now open at Discover for a signed-in reader, with the logo on the theme's canvas on phones while it starts, instead of flashing the landing page and an empty page on the way to Library.
 - Automatic version bump for manual production web promotions (X.Y.(Z+1)-web.YYYYMMDD.<run>) and per-build /sw.js stamping so installed PWAs detect updates on every deploy.

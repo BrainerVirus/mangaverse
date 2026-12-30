@@ -560,12 +560,19 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
 
 - **The street gives way, the dock never does.** From 600px the scene has a fixed height. On a phone it
   is the page's `data-page-fill` part: it takes the height the header, the notices, the dock and the
-  bottom bar leave, and shops, arches, lamps and roofs scale with it (`cqh`) at one ratio. So every
+  bottom bar leave, and shops, lamps and roofs scale with it (`cqh`) at one ratio. So every
   button of the dock and the street chips are over the bottom bar without scrolling.
 
 - **The reader moves it.** The street is a native horizontal scroller, never pinned or tied to the page
   scroll. On a phone it stops at one shop in the middle, with its neighbours peeking in; from 600px it
   scrolls freely.
+- **The sign walks along.** Each street, or each type of a long one, has a sign with its name and its
+  number of shops. It hangs over the first shop, stays at the left edge while its shops pass, and the end
+  of its street takes it away as the next sign arrives. So the first shop stands in the middle of a phone
+  with its sign in full view. A sign is never wider than what is left of a phone's screen with its first
+  or last shop in the middle (`street-place-sign`): it drops the number first, then the language of a
+  type. It takes no height, so on a very short street it hangs before the roof and every shop still
+  stands on the pavement. It is `position: sticky`: only the browser moves it.
 - **One tab stop.** Every shop is a button with its full name, in a list named after its street. Arrows,
   Home and End walk with the focus, Enter opens the details, Space takes a quick look.
 - **The dock says and does everything.** Under the street, the shop the reader is at has its name with
@@ -576,8 +583,9 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   (`DialogContent surface="none"`): the shop lifted off the street beside its menu, with no panel around
   them. Hiding a source is there alone, never for one the reader has, and comes with an undo and a
   button at the end of the list that brings all of them back.
-- **No connection floats over the sky.** The notice is placed on the scene, so it moves nothing when it
-  comes or goes.
+- **No connection is written on the pavement.** One line under the shops, so it moves nothing when it
+  comes or goes and hides no sign and no shop. On a phone the crossed-out Wi-Fi icon stands for "No
+  connection" (a screen reader still says it).
 - **Only what is near is drawn.** The visible shops and three on each side have their drawing. The others
   keep their button, name and exact box with `ShopPlaceholder still`.
 - **Motion.** Only the far roofs (`createParallaxLayer`), the selected shop (`street-shop`) and the roof
@@ -1100,13 +1108,29 @@ looping animation or ScrollTrigger to the reading surface.
   the title bar with a plain title control (series over `Ch. N · p / total · Source`), a flat view
   toggle (Single / Double / Strip, borderless icon buttons whose pressed item is a brighter stage
   plate fill with `aria-pressed`, never a trough or morphing highlight), a hairline, then settings,
-  chapters (opens the chapter and language sheet, never an exit), more and fullscreen. A separate bottom plate sits at the bottom edge (safe
+  chapters (a list icon; opens the chapter sheet, never an exit), more and fullscreen. A separate bottom plate sits at the bottom edge (safe
   inset kept), as wide as the top one from the desktop class, with previous and next chapter/page steps around the page slider and its end counters.
   The bottom plate bleeds 4px past its row so hover and pressed fills never touch its rounded edge;
   the top plate starts 12px from the stage top and stands 6px clear of its controls on all four
   sides, its title is 15/600, and the divider
   between the view toggle and actions is white at 18%. The stage between them stays clear and the
   toolbar passes pointers through it. No gradient band sits under the plates.
+- **Chapter sheet:** titled Chapters, it holds the chapter wheel; the title's language chips stay on
+  the title page. When the title has, or can load, chapters in more than one of the reader's content
+  languages, each language is a solid wheel on one drum that turns around its vertical axis: the
+  rows lie on the curved tread and two plain discs close the sides, with no text. Above it one
+  segmented rail names the languages (equal columns, 44px tabs, the row scrolls sideways): a white
+  pill follows the same progress as the turn, and a name takes the pill's ink where the pill covers
+  it. Tabs answer taps, clicks and Left / Right; on touch a sideways drag turns the drum 1:1, gives
+  at both ends and settles at the finger's speed. The axis locks after 10px, so a vertical drag only
+  scrolls chapters and a sideways one only turns. Right-to-left mirrors the drum and the rail. Only
+  transform and opacity move per frame, and the 3D solid exists only while turning: at rest the live
+  wheel shows. Reduced motion changes sides with no solid and no travel. Rows never name their
+  language. One language means no rail and no gesture. A language opens at the number being read, or
+  the closest. Turning saves nothing; opening a chapter from a language outside those in effect sets
+  the title's chapter language, so Next and Previous stay in it. A language with no saved chapters
+  loads when turned to, with loading, failure with Retry and offline states in place that keep the
+  sheet's height.
 - Visible controls outrank tap zones. Reuse the reader's gesture thresholds and safe insets; never
   move tap zones, chrome insets or the zoom layer during a page transition. Keep width/original pages
   reachable from the top/leading edge without clipping and base strip geometry on real image dimensions.
