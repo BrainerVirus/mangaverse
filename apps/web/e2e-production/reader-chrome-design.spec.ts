@@ -124,7 +124,7 @@ test('Given a phone, Then the chrome is one thumb deck on an inset stage plate',
   expect(box.y).toBeGreaterThan(844 - 220);
   expect(844 - (box.y + box.height)).toBeLessThanOrEqual(16);
 
-  for (const name of ['Settings', 'Chapters and language', 'Previous chapter', 'Next chapter']) {
+  for (const name of ['Settings', 'Chapters', 'Previous chapter', 'Next chapter']) {
     await expect(toolbar.getByRole('button', { name, exact: true })).toHaveCount(1);
     await expect(toolbar.getByRole('button', { name, exact: true })).toBeVisible();
   }
@@ -340,11 +340,11 @@ test('Given Spanish, When the reader opens, Then the chrome, shortcuts help and 
 
   // Switch the app language through the settings UI, then open a chapter.
   await page.goto('/settings/app');
-  const locale = page.getByRole('combobox', { name: 'Locale' });
+  const locale = page.getByRole('combobox', { name: 'Language', exact: true });
   await expect(locale).toBeVisible({ timeout: 30_000 });
   await locale.click();
   await page.getByRole('option', { name: 'Spanish' }).click();
-  await expect(page.getByRole('combobox', { name: 'Idioma de la aplicación' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Idioma', exact: true })).toBeVisible();
 
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
   await page.getByRole('button', { name: /Capítulo 1 · The Summoner/ }).click();

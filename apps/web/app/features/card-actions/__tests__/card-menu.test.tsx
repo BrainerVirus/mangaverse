@@ -155,13 +155,13 @@ describe('buildCardMenuItems', () => {
     const entries = actionEntries(makeEntry({ status: 'completed' }));
     const current = item(entries, 'status:completed') as {
       label?: string;
-      icon?: unknown;
+      checked?: boolean;
     };
-    const other = item(entries, 'status:reading') as { label?: string; icon?: unknown };
+    const other = item(entries, 'status:reading') as { label?: string; checked?: boolean };
     expect(current.label).toBe('Status: Completed (current)');
-    expect(current.icon).toBeDefined();
+    expect(current.checked).toBe(true);
     expect(other.label).toBe('Status: Reading');
-    expect(other.icon).toBeUndefined();
+    expect(other.checked).toBe(false);
   });
 
   it('Given no unread chapters, Then Download next unread is present and disabled', () => {
@@ -202,8 +202,10 @@ describe('MangaCard overflow menu interactions', () => {
 
     expect(screen.getByRole('menu')).toBeVisible();
     expect(onClick).not.toHaveBeenCalled();
-    expect(screen.getByRole('menuitem', { name: 'Status: Reading (current)' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Status: Completed' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('menuitemradio', { name: 'Status: Reading (current)' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('menuitemradio', { name: 'Status: Completed' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('menuitem', { name: 'Quick look' }));
     expect(onAction).toHaveBeenCalledWith(CARD_ACTION.quickLook);

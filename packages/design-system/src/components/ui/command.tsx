@@ -385,7 +385,10 @@ const CommandList = React.forwardRef<HTMLDivElement, CommandPartProps>(
   ({ className, ...props }, ref) => (
     <BehaviorCommandList
       ref={ref}
-      className={cn('scroll-fade-y max-h-80 overflow-y-auto p-2', className)}
+      className={cn(
+        'scroll-fade-overlay-y scroll-fade-inset-2 max-h-80 overflow-y-auto p-2',
+        className,
+      )}
       {...props}
     />
   ),

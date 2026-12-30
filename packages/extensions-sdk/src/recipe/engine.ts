@@ -878,6 +878,62 @@ function altTitlesFrom(mapper: ItemMapper): AppResult<readonly string[]> {
   return ok(out);
 }
 
+/** The number after a chapter word, or else after `#`: both beat any other number in the text. */
+const NAMED_CHAPTER =
+  /\b(?:ch(?:ap(?:ter|itre)?)?|cap(?:[ií]tulo)?|ep(?:isode)?)[.:#\s_-]*(\d[\d,.]*)/i;
+const HASH_NUMBER = /#\s*(\d[\d,.]*)/;
+/** What counts something else than chapters. */
+const OTHER_NUMBER = /\b(?:vol(?:ume)?|season|temporada|tomo|part|s)[.\s_-]*\d+/gi;
+const NUMBER = /\d[\d,.]*/g;
+const CHAPTER_TEXT_LENGTH = 200;
+/** `12`, `12.5`, `1,234`: no source counts past five digits. */
+const CHAPTER_NUMBER = /^(?:\d{1,5}|\d{1,2},\d{3})(?:\.\d{1,3})?$/;
+
+/**
+ * The chapter's number in what the site writes: "#241", "Vol. 2 Ch. 12.5", "chapter-8". Nothing when
+ * the text holds no number, or several and no word that says which one is the chapter.
+ */
+function chapterNumberIn(value: unknown): string | undefined {
+  const text = templateText(value)?.trim();
+  // No chapter is called by a page of text, and the patterns below get slow on one.
+  if (text === undefined || text.startsWith('-') || text.length > CHAPTER_TEXT_LENGTH)
+    return undefined;
+  const others = text.replaceAll(OTHER_NUMBER, ' ').match(NUMBER) ?? [];
+  const found =
+    NAMED_CHAPTER.exec(text)?.[1] ??
+    HASH_NUMBER.exec(text)?.[1] ??
+    (others.length === 1 ? others[0] : undefined);
+  const written = found?.replace(/[.,]+$/, '');
+  if (written === undefined || !CHAPTER_NUMBER.test(written)) return undefined;
+  const number = Number(written.replace(',', ''));
+  return number === 0 ? undefined : String(number);
+}
+
+const ISO_DATE =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s?(Z|[+-]\d{2}:?\d{2})?)?$/i;
+
+/**
+ * An ISO instant, the ISO day of a site that writes no time, or nothing: a date nobody can read
+ * must not cost the title its place. Only ISO dates count, because the browser's own reading makes
+ * a year up for "Dec 28" and turns "05/12/2026" into May. A site that writes no zone is read as UTC, a few hours off at most.
+ */
+function instantIn(value: unknown): string | undefined {
+  const text = templateText(value)?.trim() ?? '';
+  const parts = ISO_DATE.exec(text);
+  if (parts === null) return undefined;
+  const [, year, month, day, hour, minute = '00', second = '00', zone = 'Z'] = parts;
+  const date = `${year}-${month}-${day}`;
+  const midnight = new Date(`${date}T00:00:00Z`);
+  // `2026-02-31` would quietly become the third of March.
+  if (Number.isNaN(midnight.getTime()) || !midnight.toISOString().startsWith(date))
+    return undefined;
+  // A day alone is that day wherever it is read, not midnight in one zone.
+  if (hour === undefined) return date;
+  const offset = zone.toUpperCase().replace(/^([+-]\d{2})(\d{2})$/, '$1:$2');
+  const at = Date.parse(`${date}T${hour}:${minute}:${second}${offset}`);
+  return Number.isNaN(at) ? undefined : new Date(at).toISOString();
+}
+
 function normalizeSearchItem(
   mapper: ItemMapper,
   index: number,
@@ -898,6 +954,12 @@ function normalizeSearchItem(
   if (!count.ok) return count;
   const communityScore = positiveNumber(score.value, scoreScale);
   const chapterCount = positiveNumber(count.value, Number.MAX_SAFE_INTEGER);
+  const newest = mapper.scalar('latestChapter');
+  if (!newest.ok) return newest;
+  const newestAt = mapper.scalar('latestChapterAt');
+  if (!newestAt.ok) return newestAt;
+  const latestChapter = chapterNumberIn(newest.value);
+  const latestChapterAt = instantIn(newestAt.value);
   return ok({
     providerMangaId: toProviderMangaId(mangaId.value),
     title: title.value,
@@ -905,6 +967,8 @@ function normalizeSearchItem(
     ...(coverUrl.value !== undefined ? { coverUrl: coverUrl.value } : {}),
     ...(communityScore !== undefined ? { communityScore: (communityScore / scoreScale) * 10 } : {}),
     ...(chapterCount !== undefined && Number.isInteger(chapterCount) ? { chapterCount } : {}),
+    ...(latestChapter !== undefined ? { latestChapter } : {}),
+    ...(latestChapterAt !== undefined ? { latestChapterAt } : {}),
   });
 }
 

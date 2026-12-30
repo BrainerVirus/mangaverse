@@ -189,6 +189,77 @@ export interface ProviderSectionPage {
   readonly offset: number;
 }
 
+/** Where a list goes on: an offset in the section, or in the shop's other titles after its end. */
+export type ProviderSectionPosition = number | { readonly rest: number };
+
+/** The sections with a shop's most titles, in the order they are worth going on with. */
+const REST_SECTIONS = ['popular', 'latest', 'recent', 'top-rated', 'finished'] as const;
+
+/** The section whose titles follow when `sectionId` has no more: one that has pages of its own. */
+export function restSectionOf(binding: ProviderAppBinding, sectionId: string): string | undefined {
+  return REST_SECTIONS.find(
+    (id) =>
+      id !== sectionId &&
+      binding.sections.some((section) => section.id === id && section.onePage !== true),
+  );
+}
+
+/**
+ * The next place to load from, or nothing at the real end. A site with no more titles often sends
+ * its last page again, so a page that brings nothing new ends the list it belongs to.
+ */
+export function nextSectionPosition(
+  binding: ProviderAppBinding,
+  sectionId: string,
+  pages: readonly ProviderSectionPage[],
+  positions: readonly ProviderSectionPosition[],
+): ProviderSectionPosition | undefined {
+  const last = pages.at(-1);
+  const position = positions.at(-1);
+  if (last === undefined || position === undefined) return undefined;
+  const inRest = typeof position !== 'number';
+  const seen = new Set(
+    pages
+      .slice(0, -1)
+      .filter((_, index) => (typeof positions[index] !== 'number') === inRest)
+      .flatMap((page) => page.results.map((manga) => manga.id)),
+  );
+  const goesOn = last.hasMore && last.results.some((manga) => !seen.has(manga.id));
+  const next = last.offset + PROVIDER_SECTION_PAGE_SIZE;
+  if (inRest) return goesOn ? { rest: next } : undefined;
+  if (goesOn) return next;
+  const empty = pages.every((page) => page.results.length === 0);
+  return empty || restSectionOf(binding, sectionId) === undefined ? undefined : { rest: 0 };
+}
+
+/** Each title once. */
+export function uniqueTitles(results: readonly MangaIdentity[]) {
+  const seen = new Set<string>();
+  return results.filter(({ id }) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
+/** The section's own titles, and the shop's other ones without those: each title once. */
+export function splitSectionPages(
+  data:
+    | {
+        readonly pages: readonly ProviderSectionPage[];
+        readonly pageParams: readonly unknown[];
+      }
+    | undefined,
+) {
+  const titles = (inRest: boolean) =>
+    (data?.pages ?? [])
+      .filter((_, index) => (typeof data?.pageParams[index] !== 'number') === inRest)
+      .flatMap((page) => page.results);
+  const results = uniqueTitles(titles(false));
+  const own = new Set(results.map((manga) => manga.id));
+  return { results, rest: uniqueTitles(titles(true)).filter((manga) => !own.has(manga.id)) };
+}
+
 export async function fetchProviderSectionPage(
   db: AppDrizzleDb,
   binding: ProviderAppBinding,

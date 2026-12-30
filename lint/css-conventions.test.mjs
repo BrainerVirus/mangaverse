@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, it } from "node:test";
 
-import { findTransitionAllViolations } from "./css-conventions.mjs";
+import { findFadeMaskViolations, findTransitionAllViolations } from "./css-conventions.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const roots = [];
@@ -157,5 +157,45 @@ describe("transition-property: all", () => {
 
   it("passes the real tree", () => {
     assert.deepEqual(findTransitionAllViolations(ROOT), []);
+  });
+});
+
+describe("fades made with a mask", () => {
+  it("fails a list that dissolves into its surface, also inside @supports and through a variable", () => {
+    const root = fixture({
+      "packages/design-system/src/styles/red.css": [
+        "@utility scroll-fade-y {",
+        "  @supports (animation-timeline: scroll()) {",
+        "    mask-image: linear-gradient(to bottom, transparent, #000 2rem);",
+        "  }",
+        "}",
+        '[data-slot="list"] { -webkit-mask: var(--fade); }',
+      ].join("\n"),
+    });
+
+    assert.deepEqual(
+      findFadeMaskViolations(root).map((finding) => finding.location),
+      [
+        "packages/design-system/src/styles/red.css:3",
+        "packages/design-system/src/styles/red.css:6",
+      ],
+    );
+  });
+
+  it("passes the named art, icon masks and comments", () => {
+    const root = fixture({
+      "apps/web/app/green.css": [
+        "@utility peek-art { mask-image: var(--peek-fade); }",
+        '[data-slot="status-page-texture"] { mask-image: linear-gradient(#000, transparent); }',
+        ".icon { mask-image: url(icon.svg); }",
+        "/* .list { mask-image: linear-gradient(#000, transparent); } */",
+      ].join("\n"),
+    });
+
+    assert.deepEqual(findFadeMaskViolations(root), []);
+  });
+
+  it("passes the real tree", () => {
+    assert.deepEqual(findFadeMaskViolations(ROOT), []);
   });
 });

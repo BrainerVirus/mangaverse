@@ -152,11 +152,12 @@ function LocalizedSyncStatusPanel({
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={onDelete}>
+      {/* Rare and hard to take back, so they do not compete with syncing. */}
+      <div className="-mx-3 flex flex-wrap gap-x-1">
+        <Button variant="ghost" size="sm" onClick={onDelete}>
           {t({ id: 'sync.delete', message: `Delete my sync data…` })}
         </Button>
-        <Button variant="outline" onClick={onRemove}>
+        <Button variant="ghost" size="sm" onClick={onRemove}>
           {t({ id: 'sync.removeDialog', message: `Remove local data…` })}
         </Button>
       </div>

@@ -360,7 +360,7 @@ test('Given a phone viewport, When the library and a title are opened, Then sect
   await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
   // A phone gets the coarse-pointer sheet of rows; a fine pointer gets the menu.
   await page
-    .getByRole('menuitem', { name: 'Completed' })
+    .getByRole('menuitemradio', { name: 'Completed' })
     .or(page.locator('[data-slot="action-menu-row"]').filter({ hasText: /^Completed$/ }))
     .click();
   await waitForPingQuiet(page);

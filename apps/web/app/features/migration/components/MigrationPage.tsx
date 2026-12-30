@@ -846,13 +846,7 @@ function HistorySection({
   const seenBatchIds = new Set<string>();
   const undoneBatchSet = new Set(undoneBatchIds);
   return (
-    <SettingsSection
-      title={t({ id: 'migration.history.title', message: 'Recent migrations' })}
-      description={t({
-        id: 'migration.history.description',
-        message: 'Applied migrations recorded in the local database.',
-      })}
-    >
+    <SettingsSection title={t({ id: 'migration.history.title', message: 'Recent migrations' })}>
       {history.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {t({ id: 'migration.history.empty', message: 'No migrations recorded yet.' })}
@@ -1715,7 +1709,7 @@ function LoadedMigrationPage(props: MigrationPageProps) {
       <section aria-label={pageLabel} className="flex flex-col gap-6">
         <PageHeader {...header} />
         {props.handoffError === undefined ? <MigrationStepper step={props.step} /> : null}
-        <PageColumns gap="loose">
+        <PageColumns>
           <PageColumn>
             {props.handoffError !== undefined ? (
               <HandoffErrorNotice

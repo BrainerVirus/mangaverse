@@ -85,7 +85,7 @@ async function serveLanguages(page: Page, held?: string, counts = CHAPTERS, decl
 
 /** The app reads Spanish and English; the title has both saved. */
 async function openMixedTitle(page: Page) {
-  await setAppContentLanguages(page, ['Spanish', 'English']);
+  await setAppContentLanguages(page, ['English', 'Spanish']);
   await switchToSpanish(page);
   await waitForPingQuiet(page);
   await page.goto(MANGA_PATH);
@@ -377,7 +377,7 @@ test.describe('320px notice', () => {
     async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
       // Only French exists, and the app reads Spanish and English.
       await serveLanguages(page, undefined, { fr: 3 });
-      await setAppContentLanguages(page, ['Spanish', 'English']);
+      await setAppContentLanguages(page, ['English', 'Spanish']);
       await switchToSpanish(page);
       await waitForPingQuiet(page);
       await page.goto(MANGA_PATH);
@@ -556,7 +556,7 @@ test.describe('a title already being read in Spanish (#891)', () => {
     { tag: '@webkit' },
     async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
       await serveLanguages(page, undefined, { es: 320, en: 260 });
-      await setAppContentLanguages(page, ['Spanish', 'English']);
+      await setAppContentLanguages(page, ['English', 'Spanish']);
       await waitForPingQuiet(page);
       await page.goto(MANGA_PATH);
       const listed = page.getByRole('list', { name: 'Chapters' }).locator(':scope > li');

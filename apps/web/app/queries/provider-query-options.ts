@@ -387,11 +387,13 @@ export async function ensureProviderChaptersForMapping(
   mangaId: MangaId,
   mapping: MangaProviderMapping,
   signal?: AbortSignal,
+  /** Asks for these languages in place of the title's own choice, which is left as it is. */
+  languages?: ContentSelection,
 ): Promise<number> {
   const binding = getProviderBinding(String(mapping.providerId));
   if (binding === null) return 0;
 
-  const title = (await getMangaIdentity(db, mangaId))?.chapterSelection;
+  const title = languages ?? (await getMangaIdentity(db, mangaId))?.chapterSelection;
   const context = await providerContext(db, binding.providerId, signal, false, undefined, title);
   if (context === null || context.provider.getChapters === undefined) return 0;
   if (!hasProviderCapability(context.provider.manifest, 'metadata.chapters')) return 0;
@@ -457,8 +459,9 @@ export async function hydrateProviderChaptersForMapping(
   mangaId: MangaId,
   mapping: MangaProviderMapping,
   signal?: AbortSignal,
+  languages?: ContentSelection,
 ): Promise<number> {
-  const written = await ensureProviderChaptersForMapping(db, mangaId, mapping, signal);
+  const written = await ensureProviderChaptersForMapping(db, mangaId, mapping, signal, languages);
   // A hydration started for the previous mapping must not repaint its badge
   // after the user has switched away.
   if (signal?.aborted !== true && (await isActiveMapping(db, mangaId, mapping.id))) {

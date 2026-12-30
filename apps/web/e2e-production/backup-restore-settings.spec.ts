@@ -66,7 +66,8 @@ test('Given a backup exported before a settings edit, When restored, Then app se
   await waitForPingQuiet(page);
   await reloadDurable(page);
   await expect(page.getByRole('switch', { name: 'Explicit content' })).toBeChecked();
-  await expect(page.getByRole('switch', { name: 'Motion' })).toBeChecked();
+  // Motion is on by default, so the click turned it off.
+  await expect(page.getByRole('switch', { name: 'Motion' })).not.toBeChecked();
 });
 
 test('Given a chosen language list, When it is committed, Then the list persists across a reload', async ({
@@ -75,9 +76,9 @@ test('Given a chosen language list, When it is committed, Then the list persists
 }) => {
   await page.goto('/settings/app');
 
-  // The fresh default is `all` (no narrowing), so the chip field only renders once the
-  // scope is switched to Only these languages, which seeds the list with `en`.
-  await page.getByRole('radio', { name: /Only these languages/ }).click();
+  // The fresh default is every language, so the list starts empty; English is one tap away.
+  await expect(page.getByText('You see titles in every language.')).toBeVisible();
+  await page.getByRole('button', { name: 'Add English' }).click();
   await expect(page.getByRole('button', { name: 'Remove English' })).toBeVisible();
 
   const beforeCommit = await currentPing(page);
@@ -91,5 +92,5 @@ test('Given a chosen language list, When it is committed, Then the list persists
   await reloadDurable(page);
   await expect(page.getByRole('button', { name: 'Remove English' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove Japanese' })).toBeVisible();
-  await expect(page.getByText('2 of 32 selected')).toBeVisible();
+  await expect(page.getByText('You see only titles in these languages.')).toBeVisible();
 });

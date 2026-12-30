@@ -1,8 +1,9 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
 
 import {
   E2E_ACCOUNT_EMAIL,
   finishOnboarding,
+  grayscalePng,
   openOnboarding,
   routeAuthBroker,
   settledBox,
@@ -10,6 +11,7 @@ import {
   test,
   waitForPingQuiet,
 } from './helpers.js';
+import { gatewayTarget } from './mangadex-route.js';
 import { canonicalText, createPublisherKey, signedBundle } from './signed-recipe.js';
 
 // #902 (round chevron back on sub-pages) and #903 (home source + one-time guide + open wisp).
@@ -48,7 +50,13 @@ function secondDiscoverRecipe(id: string, name: string) {
         language: { mode: 'none' },
         pagination: { mode: 'page', pageParam: 'page' },
         items: 'json.data[]',
-        map: { mangaId: 'id', title: 'title', coverUrl: 'cover' },
+        map: {
+          mangaId: 'id',
+          title: 'title',
+          coverUrl: 'cover',
+          latestChapter: 'chapter',
+          latestChapterAt: 'at',
+        },
       },
       search: {
         response: 'json',
@@ -64,7 +72,22 @@ function secondDiscoverRecipe(id: string, name: string) {
   };
 }
 
-async function openFixtureStoreWithDiscoverSource(page: Page) {
+interface KumoTitle {
+  readonly id: string;
+  readonly title: string;
+  readonly cover: string;
+  readonly chapter?: string;
+  readonly at?: string;
+}
+
+const KUMO = 'https://kumo-discover.example.org';
+const COVER = `${KUMO}/cover.png`;
+const KUMO_BLADE: readonly KumoTitle[] = [{ id: 'kumo-1', title: 'Kumo Blade', cover: COVER }];
+
+async function openFixtureStoreWithDiscoverSource(
+  page: Page,
+  titles: readonly KumoTitle[] = KUMO_BLADE,
+) {
   const catalogKey = await createPublisherKey('mangaverse', 'mangaverse-catalog-nightly-v1');
   const family = await createPublisherKey('family');
   const kumo = secondDiscoverRecipe('kumo-discover', 'Kumo Discover');
@@ -141,20 +164,25 @@ async function openFixtureStoreWithDiscoverSource(page: Page) {
     }),
   );
 
-  await page.route('https://kumo-discover.example.org/**', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify({
-        data: [
-          {
-            id: 'kumo-1',
-            title: 'Kumo Blade',
-            cover: 'https://uploads.mangadex.org/covers/mock-1/cover.jpg',
-          },
-        ],
-      }),
-    }),
+  // A signed-in reader's shop answers through the gateway, whose address does not name the shop.
+  const target = (request: Request) => gatewayTarget(request) || request.url();
+  await page.route(
+    (address) => address.hostname === 'gateway.e2e.test' || address.origin === KUMO,
+    (route) => {
+      const asked = new URL(target(route.request()));
+      if (route.request().method() === 'OPTIONS' || asked.origin !== KUMO) return route.fallback();
+      const headers = { 'access-control-allow-origin': '*' };
+      if (asked.pathname === '/cover.png') {
+        return route.fulfill({ headers, contentType: 'image/png', body: grayscalePng(200, 300) });
+      }
+      // One page of titles, then none.
+      const data = (asked.searchParams.get('page') ?? '1') === '1' ? titles : [];
+      return route.fulfill({
+        headers,
+        contentType: 'application/json',
+        body: JSON.stringify({ data }),
+      });
+    },
   );
 
   await page.route('**/rest/v1/rpc/get_catalog', async (route) => {
@@ -208,6 +236,20 @@ async function openFixtureStoreWithDiscoverSource(page: Page) {
       }),
     });
   });
+}
+
+async function installKumo(page: Page) {
+  await page.goto('/extensions?view=list');
+  await expect(page.getByTestId('store-page')).toHaveAttribute('data-store-state', 'open', {
+    timeout: 30_000,
+  });
+
+  await page.getByRole('link', { name: /^Kumo Discover/ }).click();
+  const details = page.getByTestId('source-details');
+  await details.getByRole('button', { name: 'Install Kumo Discover' }).click();
+  const review = page.getByTestId('source-review');
+  await expect(review.getByRole('button', { name: 'Install' })).toBeEnabled({ timeout: 20_000 });
+  await review.getByRole('button', { name: 'Install' }).click();
 }
 
 for (const { name, viewport } of [
@@ -300,17 +342,7 @@ test('Given a second Discover source is installed, Then the one-time guide runs 
 }) => {
   await openFixtureStoreWithDiscoverSource(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/extensions?view=list');
-  await expect(page.getByTestId('store-page')).toHaveAttribute('data-store-state', 'open', {
-    timeout: 30_000,
-  });
-
-  await page.getByRole('link', { name: /^Kumo Discover/ }).click();
-  const details = page.getByTestId('source-details');
-  await details.getByRole('button', { name: 'Install Kumo Discover' }).click();
-  const review = page.getByTestId('source-review');
-  await expect(review.getByRole('button', { name: 'Install' })).toBeEnabled({ timeout: 20_000 });
-  await review.getByRole('button', { name: 'Install' }).click();
+  await installKumo(page);
 
   const sheet = page.getByTestId('home-source-sheet');
   await expect(sheet).toBeVisible({ timeout: 20_000 });
@@ -355,4 +387,71 @@ test('Given a second Discover source is installed, Then the one-time guide runs 
   await page.goto('/library');
   await page.goto('/discover');
   await expect(pill).toHaveAccessibleName('Shop: Kumo Discover', { timeout: 30_000 });
+});
+
+test('Given a shop that dates its chapters, Then the new-chapters list is grouped by time, and its row of times stays in reach, follows the list and jumps', async ({
+  page,
+  noServiceWorker,
+  mockMangaDex,
+}, testInfo) => {
+  const now = Date.now();
+  const hoursAgo = [0.2, 0.5, 49, 73, 97, 24 * 9, 24 * 45, 24 * 400];
+  const titles = hoursAgo.flatMap((hours, group) =>
+    Array.from({ length: 6 }, (_, index) => ({
+      id: `kumo-${group}-${index}`,
+      title: `Kumo ${group} ${index}`,
+      cover: COVER,
+      chapter: String(240 - group * 6 - index),
+      at: new Date(now - hours * 3_600_000).toISOString(),
+    })),
+  );
+  await openFixtureStoreWithDiscoverSource(page, titles);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installKumo(page);
+  await page.getByTestId('home-source-sheet').getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByTestId('home-source-sheet')).toHaveCount(0);
+  await waitForPingQuiet(page);
+
+  await page.goto('/discover?provider=kumo-discover');
+  await page.getByTestId('discover-section-latest-see-all').click();
+  const list = page.getByTestId('discover-expanded-section');
+  await expect(list.getByRole('heading', { level: 2, name: 'Last hour' })).toBeVisible({
+    timeout: 30_000,
+  });
+  const times = list.getByRole('radiogroup', { name: 'Jump to a time' });
+  await expect(times.getByRole('radio', { name: 'Last hour' })).toBeChecked();
+  await page.screenshot({ path: testInfo.outputPath('phone-top.png') });
+
+  // The row follows the reader down the list and never leaves the screen.
+  const main = page.locator('main');
+  const lastWeek = list.getByRole('heading', { level: 2, name: 'Last week' });
+  await expect
+    .poll(async () => {
+      await main.evaluate((node) => node.scrollBy(0, 300));
+      return times.getByRole('radio', { name: 'Last hour' }).isChecked();
+    })
+    .toBe(false);
+  // Going down brings older chapters, and each new time joins the row.
+  await expect
+    .poll(async () => {
+      await main.evaluate((node) => node.scrollBy(0, 600));
+      return times.getByRole('radio', { name: 'Last week' }).count();
+    })
+    .toBe(1);
+  await expect(times).toBeInViewport({ ratio: 1 });
+
+  // A press brings the time under the row, not behind it.
+  await times.getByRole('radio', { name: 'Last week' }).click();
+  await expect(times.getByRole('radio', { name: 'Last week' })).toBeChecked();
+  const heading = await settledBox(lastWeek);
+  const row = await settledBox(times);
+  expect(heading.y).toBeGreaterThanOrEqual(row.y + row.height);
+  expect(heading.y).toBeLessThan(row.y + row.height + 40);
+  await expect(times.getByRole('radio', { name: 'Last week' })).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath('phone-jump.png') });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await settledBox(times);
+  await page.screenshot({ path: testInfo.outputPath('desktop.png') });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
 });

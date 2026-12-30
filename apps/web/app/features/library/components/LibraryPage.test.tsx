@@ -915,7 +915,7 @@ describe('LibraryPage branch coverage', () => {
     expect(screen.getByRole('menuitem', { name: 'Quick look' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Remove favorite' })).toBeInTheDocument();
     expect(
-      screen.getByRole('menuitem', { name: 'Status: Completed (current)' }),
+      screen.getByRole('menuitemradio', { name: 'Status: Completed (current)' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Categories' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Download next unread' })).toBeEnabled();

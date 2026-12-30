@@ -305,7 +305,7 @@ function LocalizedThemeEditorPage({
           </Alert>
         )}
 
-        <PageColumns gap="loose">
+        <PageColumns>
           <PageColumn sticky>
             <EditorSection
               title={t({ id: 'theme.editor.name.title', message: 'Name' })}

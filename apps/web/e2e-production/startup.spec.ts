@@ -296,7 +296,7 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
   await finishOnboarding(page);
   await expect(page).toHaveURL(/\/library$/);
   await goToSettings(page);
-  await page.getByRole('button', { name: /^App, Locale/ }).click();
+  await page.getByRole('button', { name: /^App, / }).click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   expect(paths).toContain('/auth/v1/otp');
   expect(paths).toContain('/api/auth/verify');
