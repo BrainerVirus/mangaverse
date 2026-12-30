@@ -162,6 +162,18 @@ test('Given a long grid of new titles on a slow, flaky network, When the reader 
         })
         .map((image) => image.dataset['coverUrl'] ?? ''),
     );
+  /** Whether cards fill the screen, with no placeholder of a list page that is still on its way. */
+  const cardsFillScreen = () =>
+    list.evaluate((element) => {
+      const boxes = [...element.querySelectorAll('[data-manga-cover]')]
+        .map((cover) => cover.getBoundingClientRect())
+        .filter((box) => box.bottom > 0 && box.top < innerHeight);
+      return (
+        boxes.length > 0 &&
+        Math.min(...boxes.map((box) => box.top)) < 100 &&
+        Math.max(...boxes.map((box) => box.bottom)) > innerHeight - 100
+      );
+    });
   let askedAfterStops = 0;
   for (const direction of [1, -1, 1]) {
     for (let fling = 0; fling < 15; fling += 1) {
@@ -170,7 +182,9 @@ test('Given a long grid of new titles on a slow, flaky network, When the reader 
       // oxlint-disable-next-line eslint/no-await-in-loop -- the pause between two flings
       await page.waitForTimeout(60);
     }
+    // Before the next list page is there, nothing on screen has a cover to ask for.
     // oxlint-disable-next-line eslint/no-await-in-loop -- the reader stops here before the next run
+    await expect.poll(cardsFillScreen, { timeout: SETTLE_MS, intervals: [10] }).toBe(true);
     const askedBefore = asked.size;
     // oxlint-disable-next-line eslint/no-await-in-loop -- the reader stops here before the next run
     await expect.poll(covers, { timeout: SETTLE_MS, intervals: [50] }).toBe(true);

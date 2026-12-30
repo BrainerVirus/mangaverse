@@ -15,7 +15,11 @@ import {
   COVER_CACHE_KIND,
 } from './constants.js';
 import { withBlobWrite } from './blob-writes.js';
-import { scheduleByteFetch, type ByteFetchPriority } from './byte-fetch-scheduler.js';
+import {
+  expectByteFetch,
+  scheduleByteFetch,
+  type ByteFetchPriority,
+} from './byte-fetch-scheduler.js';
 import { isPlaceholderImage, PLACEHOLDER_IMAGE_FAILURE } from './placeholder-images.js';
 import { touchCacheEntryThrottled } from './touch-throttle.js';
 import {
@@ -582,6 +586,7 @@ export async function resolveCoverObjectUrlOutcome(
   const controller = new AbortController();
   const callers = new Set<() => boolean>();
   const onScreen = () => [...callers].some((shown) => shown());
+  const noFetchNeeded = expectByteFetch(input.remoteUrl, onScreen);
   const resolutionPromise = (async (): Promise<CoverCacheLookupOutcome> => {
     // Shown a moment ago and still being saved: wait for that instead of downloading it again.
     await coverSaves.get(buildCoverBlobKey(String(input.providerId), String(input.mangaId)));
@@ -623,6 +628,7 @@ export async function resolveCoverObjectUrlOutcome(
     const capabilities = await capabilitiesPromise;
     return showThenSaveCover({ ...input, imageCapabilities: capabilities }, remote);
   })().finally(() => {
+    noFetchNeeded();
     const entries = inFlight.get(fetchKey);
     if (entries === undefined) return;
     entries.delete(entry);

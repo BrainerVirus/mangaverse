@@ -17,7 +17,8 @@ import type { AppError, AppResult } from '@app/shared';
  *
  * Foreground work (the visible page or card) is dispatched before queued background prefetch
  * work, first come first served within a class. A cover asked for before its card is on screen
- * says so with `onScreen` and lets the ones on screen go first. Covers also opt in to
+ * says so with `onScreen` and lets the ones on screen go first, those still looking in the cache
+ * included (`expectByteFetch`). Covers also opt in to
  * `newestFirst`: after a fast scroll the ones asked for last are nearest, so they go before the
  * ones passed. The store-level in-flight dedupe still runs before this gate, so duplicate requests
  * share one call.
@@ -85,6 +86,8 @@ interface HostState {
   screenful: number;
   screenfulStartedAt: number;
   queue: ScheduleEntry<unknown>[];
+  /** Calls that may come in a moment, by their `onScreen`. */
+  expected: Set<() => boolean>;
   timer: ReturnType<typeof setTimeout> | undefined;
   timerAt: number | undefined;
 }
@@ -243,10 +246,17 @@ function goesBefore(entry: ScheduleEntry<unknown>, other: ScheduleEntry<unknown>
   return entry.screenful > other.screenful;
 }
 
+/** Whether a call must leave the free places to ones on screen that are about to ask. */
+function yieldsToExpected(host: HostState): (entry: ScheduleEntry<unknown>) => boolean {
+  const expecting = [...host.expected].some((onScreen) => onScreen());
+  return (entry) => expecting && entry.onScreen?.() === false;
+}
+
 function pickNextEntry(host: HostState, now: number): ScheduleEntry<unknown> | undefined {
+  const yields = yieldsToExpected(host);
   let index = -1;
   for (const [at, entry] of host.queue.entries()) {
-    if (entry.notBefore > now) continue;
+    if (entry.notBefore > now || yields(entry)) continue;
     const best = host.queue[index];
     if (best === undefined || goesBefore(entry, best)) index = at;
   }
@@ -256,8 +266,11 @@ function pickNextEntry(host: HostState, now: number): ScheduleEntry<unknown> | u
 }
 
 function earliestNotBefore(host: HostState): number | undefined {
+  const yields = yieldsToExpected(host);
   let earliest: number | undefined;
   for (const entry of host.queue) {
+    // The expected call wakes the host, whether it comes or not.
+    if (yields(entry)) continue;
     if (earliest === undefined || entry.notBefore < earliest) earliest = entry.notBefore;
   }
   return earliest;
@@ -443,6 +456,7 @@ function hostStateFor(hostName: string): HostState {
       screenful: 0,
       screenfulStartedAt: 0,
       queue: [],
+      expected: new Set(),
       timer: undefined,
       timerAt: undefined,
     };
@@ -474,6 +488,20 @@ export interface ScheduleByteFetchInput<T> {
    */
   readonly maxParkWaitMs?: number;
   readonly run: () => Promise<AppResult<T>>;
+}
+
+/**
+ * Announces a call that first looks in the cache. While it is on screen, the ones off screen leave
+ * the free places to it. The announcement ends when a call with the same `onScreen` joins the line,
+ * or with the returned function when none is needed.
+ */
+export function expectByteFetch(url: string, onScreen: () => boolean): () => void {
+  const hostName = hostOf(url);
+  const host = hostStateFor(hostName);
+  host.expected.add(onScreen);
+  return () => {
+    if (host.expected.delete(onScreen)) pumpHost(hostName, host);
+  };
 }
 
 /**
@@ -524,6 +552,7 @@ export function scheduleByteFetch<T>(input: ScheduleByteFetchInput<T>): Promise<
       entry.cleanup = () => signal.removeEventListener('abort', onAbort);
     }
     host.queue.push(entry as ScheduleEntry<unknown>);
+    if (input.onScreen !== undefined) host.expected.delete(input.onScreen);
     pumpHost(hostName, host);
   });
 }

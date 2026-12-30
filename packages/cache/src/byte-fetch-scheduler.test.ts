@@ -3,6 +3,7 @@ import { err, ok, type AppResult } from '@app/shared';
 
 import {
   configureByteFetchScheduler,
+  expectByteFetch,
   rateLimitRetryAfterMs,
   resetByteFetchScheduler,
   scheduleByteFetch,
@@ -89,6 +90,50 @@ describe('byte fetch scheduler', () => {
     await vi.advanceTimersByTimeAsync(0);
     await Promise.all(calls);
     expect(started).toEqual(['busy', 'arriving', 'seen', 'below-2', 'below-1']);
+  });
+
+  it('Given a cover on screen still looking in the cache, Then the ones off screen leave the free places to it', async () => {
+    configureByteFetchScheduler({ maxConcurrentPerHost: 2, minSpacingMs: 0 });
+    const url = (name: string) => `https://images.test/${name}.jpg`;
+    const started: string[] = [];
+    const ask = (name: string, onScreen: () => boolean) =>
+      scheduleByteFetch({
+        url: url(name),
+        priority: 'foreground',
+        newestFirst: true,
+        onScreen,
+        run: () => {
+          started.push(name);
+          return Promise.resolve(ok(name));
+        },
+      });
+    const seen = () => true;
+    const cached = () => true;
+    const endSeen = expectByteFetch(url('seen'), seen);
+    const endCached = expectByteFetch(url('cached'), cached);
+    const calls = [ask('passed', () => false)];
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(started).toEqual([]);
+
+    calls.push(ask('seen', seen));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(started).toEqual(['seen']);
+    // The other was in the cache after all, so nothing on screen needs the place any more.
+    endCached();
+    await Promise.all(calls);
+    expect(started).toEqual(['seen', 'passed']);
+    endSeen();
+  });
+
+  it('Given an expected cover that is itself off screen, Then nobody waits for it', async () => {
+    configureByteFetchScheduler({ minSpacingMs: 0 });
+    expectByteFetch('https://images.test/below.jpg', () => false);
+    const result = await scheduleByteFetch({
+      url: 'https://images.test/passed.jpg',
+      onScreen: () => false,
+      run: () => Promise.resolve(ok('passed')),
+    });
+    expect(result).toEqual(ok('passed'));
   });
 
   it('Given same-host work, Then it starts one call per 25ms up to six concurrent', async () => {
