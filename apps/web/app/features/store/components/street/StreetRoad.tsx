@@ -1,4 +1,5 @@
 import { Card, CardContent, cn } from '@app/design-system';
+import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { useMemo, type KeyboardEvent, type Ref } from 'react';
 
@@ -47,7 +48,6 @@ export function StreetRoad({
 }: StreetRoadProps) {
   const { t } = useLingui();
   const names = usePlaceNames();
-  const sign = t({ id: 'store.view.street', message: 'Street' });
   const longPress = useMemo(() => createLongPress(), []);
   const onKey = (event: KeyboardEvent, source: StoreSource) => {
     if (isQuickLookToggleKey(event)) {
@@ -71,19 +71,27 @@ export function StreetRoad({
       )}
     >
       {/* Room for the first and the last shop to stand in the middle of a phone. */}
-      <span aria-hidden="true" className="w-1/3 shrink-0 tablet:hidden" />
+      <span aria-hidden="true" className="w-1/2 shrink-0 tablet:hidden" />
       {places.map((place) => {
         const street = names.street(place.language);
-        const kind = place.kind === null ? null : names.kind(place.kind);
+        const name = place.kind === null ? street : `${street} · ${names.kind(place.kind)}`;
+        const count = place.sources.length;
         return (
-          <div key={place.key} className="flex shrink-0 items-end">
-            <Arch
-              title={kind ?? street}
-              small={kind === null ? (place.language === null ? null : sign) : street}
+          <div key={place.key} className="flex h-full shrink-0 flex-col not-first-of-type:ml-6">
+            <PlaceSign
+              name={place.kind === null ? street : names.kind(place.kind)}
+              street={place.kind === null ? null : street}
+              count={t({
+                id: 'store.summary.shops',
+                comment: 'A source is drawn as a shop on a street.',
+                message: plural(count, { one: '# shop', other: '# shops' }),
+              })}
             />
+            {/* The card over a hovered roof goes before the signs. Not `relative`: the walk reads where
+                each shop is from the street. */}
             <ul
-              aria-label={kind === null ? street : `${street} · ${kind}`}
-              className="flex shrink-0 items-end"
+              aria-label={name}
+              className="mt-auto flex shrink-0 items-end desktop:focus-within:z-20 desktop:hover:z-20"
             >
               {place.sources.map((source, offset) => {
                 const index = place.first + offset;
@@ -192,14 +200,39 @@ function ShopSign({ source }: { readonly source: StoreSource }) {
   );
 }
 
-/** The gate of a street, or of one type in a long street. The list has the same name. */
-function Arch({ title, small }: { readonly title: string; readonly small: string | null }) {
+/**
+ * The sign of a street, or of one type in a long street. It hangs over the first shop and stays at
+ * the left edge while its shops pass; the end of the street takes it away and the next sign comes.
+ * Only the browser moves it. The list has the full name.
+ *
+ * It takes no height, so on a very short street it hangs before the roof and the shops stay on the
+ * pavement. What does not fit in its one line goes to a second one that is cut off: first the
+ * number, then the language of a type.
+ */
+function PlaceSign({
+  name,
+  street,
+  count,
+}: {
+  readonly name: string;
+  readonly street: string | null;
+  readonly count: string;
+}) {
   return (
-    <div aria-hidden="true" className="relative mx-2 street-arch-height max-w-44 min-w-30 shrink-0">
-      <span className="absolute inset-x-3 inset-y-0 border-x-6 border-edge" />
-      <span className="edge relative flex flex-col rounded-control bg-primary px-2 py-2 text-center text-primary-foreground">
-        {small === null ? null : <span className="type-micro truncate">{small}</span>}
-        <span className="type-heading line-clamp-2">{title}</span>
+    <div
+      aria-hidden="true"
+      data-testid="street-place-sign"
+      className="pointer-events-none sticky left-4 z-10 -mb-14.5 flex street-place-sign flex-col self-start tablet:left-6"
+    >
+      <span className="mx-auto h-4 w-3/5 border-x-3 border-edge" />
+      <span className="edge flex rounded-control bg-primary px-2.5 py-1.5 text-primary-foreground tablet:px-3.5">
+        <span className="flex h-6 min-w-0 flex-wrap items-baseline justify-center gap-x-2 overflow-hidden">
+          <span className="max-w-full truncate type-heading">{name}</span>
+          {street === null ? null : (
+            <span className="max-w-full truncate type-label">{street}</span>
+          )}
+          <span className="max-w-full truncate type-meta">{count}</span>
+        </span>
       </span>
     </div>
   );

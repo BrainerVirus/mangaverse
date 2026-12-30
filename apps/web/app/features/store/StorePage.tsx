@@ -179,32 +179,48 @@ const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 /** What the reader is looking at without a connection, and from when. */
 function OfflineNotice({
   store: { online, fetchedAt, readAt, catalog },
-}: Pick<StorePartProps, 'store'>) {
+  onPavement = false,
+}: Pick<StorePartProps, 'store'> & {
+  /** One line on the street's pavement, without a panel. */
+  readonly onPavement?: boolean;
+}) {
   const { t, i18n } = useLingui();
   if (online || fetchedAt === null || catalog === null) return null;
   const saved = new Date(fetchedAt);
   const format = formatters(i18n.locale);
   const time = format.time.format(saved);
   const day = format.day.format(saved);
+  const title = t({ id: 'store.saved.title', message: 'No connection.' });
+  const text = isSameDay(saved, new Date(readAt))
+    ? t({
+        id: 'store.saved.today',
+        comment: '{time} is a time of day such as "9:40".',
+        message: `You see the list saved today at ${time}.`,
+      })
+    : t({
+        id: 'store.saved.day',
+        comment: '{day} is a short date such as "Dec 24".',
+        message: `You see the list saved on ${day}.`,
+      });
+  if (onPavement) {
+    return (
+      <output
+        className="flex h-full items-center gap-1.5 type-meta leading-none"
+        data-testid="store-offline"
+      >
+        <WifiOff aria-hidden="true" className="size-3.5 shrink-0" />
+        {/* The icon says it where a line has no room for both. */}
+        <strong className="shrink-0 font-semibold max-tablet:sr-only">{title}</strong>
+        <span>{text}</span>
+      </output>
+    );
+  }
   return (
     <output className="block" data-testid="store-offline">
       <Alert density="compact">
         <WifiOff aria-hidden="true" />
         <AlertDescription>
-          <strong className="font-semibold">
-            {t({ id: 'store.saved.title', message: 'No connection.' })}
-          </strong>{' '}
-          {isSameDay(saved, new Date(readAt))
-            ? t({
-                id: 'store.saved.today',
-                comment: '{time} is a time of day such as "9:40".',
-                message: `You see the list saved today at ${time}.`,
-              })
-            : t({
-                id: 'store.saved.day',
-                comment: '{day} is a short date such as "Dec 24".',
-                message: `You see the list saved on ${day}.`,
-              })}
+          <strong className="font-semibold">{title}</strong> {text}
         </AlertDescription>
       </Alert>
     </output>
@@ -404,7 +420,7 @@ function StoreStreet({
         isBusy={work.isBusy}
         openId={sourceId}
         covered={isCovered}
-        notice={<OfflineNotice store={store} />}
+        notice={<OfflineNotice store={store} onPavement />}
         startShop={streetPlace.getState().shopId}
         startStreet={store.lastStreet}
         onArrive={(shopId, street) => {
