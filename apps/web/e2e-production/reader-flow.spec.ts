@@ -136,7 +136,10 @@ test('Given a cached chapter, When the network is gone and the reader is reopene
     ),
   ).toBe('failed');
 
-  await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
+  // Not by its text alone: the back pill says it too during its short intro.
+  await expect(page.getByTestId('reader-hidden-page-count')).toHaveText('1 / 37', {
+    timeout: 30_000,
+  });
   const image = page.getByTestId('reader-surface').locator('img').first();
   await expect(image).toBeVisible({ timeout: 20_000 });
   await expect

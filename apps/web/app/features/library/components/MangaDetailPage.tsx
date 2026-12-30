@@ -40,7 +40,6 @@ import {
   getReducedMotionPreference,
   labelArrive,
   togglePop,
-  useCoverMorph,
   useSkeletonReveal,
 } from '@app/design-system/motion';
 import {
@@ -135,6 +134,8 @@ export interface MangaDetailPageProps {
   mangaId: MangaId;
   data: MangaDetailData | null | undefined;
   isLoading: boolean;
+  /** The title as its card knew it: its cover and name stand in while the page loads. */
+  opening?: MangaIdentity | undefined;
   /** The local read failed. */
   isError: boolean;
   /** Re-runs the local read after `isError`. */
@@ -1177,7 +1178,7 @@ function DetailLargeCover({ manga, url }: { readonly manga: MangaIdentity; reado
 
 /**
  * The cover as the header's art, or the theme's texture when the title has none. It carries the
- * card's `data-flip-id` for the morph (m7).
+ * card's `data-flip-id`, so the cover travels between them.
  */
 function MangaDetailCover({
   view,
@@ -2164,9 +2165,6 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
   const { manga } = view.data;
   const isLibraryPending = props.isLibraryActionPending ?? false;
 
-  // The cover morph (m7): plays the press captured on the card into the hero cover.
-  const morphRef = useCoverMorph<HTMLElement>(String(manga.id));
-
   const selectProvider = async (mappingId: ProviderMappingId): Promise<void> => {
     if (props.onSelectProvider === undefined) return;
     setViewedMappingId(mappingId);
@@ -2227,7 +2225,6 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
 
   return (
     <section
-      ref={morphRef}
       aria-label={t({ id: 'detail.label', message: 'Manga details' })}
       className={cn('flex flex-col gap-4', continueChapter !== undefined && 'pb-24')}
     >
@@ -2287,13 +2284,22 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
   );
 }
 
+const ignoreNode = () => undefined;
+
 /**
  * The hero's own boxes before there is a title, on the loaded hero's grid: Back above, the art, the
  * title block and the actions in the same cells, then the synopsis, the tab bar and the chapter
  * rows. Back is a real button in both states, so it never moves when the title arrives.
  */
-function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefined }) {
+function MangaDetailLoading({
+  onBack,
+  opening,
+}: {
+  readonly onBack: (() => void) | undefined;
+  readonly opening: MangaIdentity | undefined;
+}) {
   const { t } = useLingui();
+  const openingCover = opening === undefined ? undefined : getMangaCoverUrl(opening);
   return (
     <section
       aria-label={t({ id: 'detail.label', message: 'Manga details' })}
@@ -2304,16 +2310,35 @@ function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefi
       <div data-detail-header className={HERO_GRID}>
         <div data-page-header className={HERO_TITLE}>
           <DetailTitleFade />
-          <div className="type-detail-title">
-            <Skeleton className="h-lh w-56 max-w-full" />
-          </div>
+          {opening === undefined ? (
+            <div className="type-detail-title">
+              <Skeleton className="h-lh w-56 max-w-full" />
+            </div>
+          ) : (
+            <DetailTitle title={opening.canonicalTitle} setNode={ignoreNode} />
+          )}
           <div className="type-detail-facts">
             <Skeleton className="h-lh w-32" />
           </div>
         </div>
         <div className={HERO_COVER}>
-          <div data-detail-cover="" className={cn(HERO_COVER_BOX, 'bg-muted')}>
-            <Skeleton className="size-full" />
+          <div
+            data-detail-cover=""
+            {...(openingCover === undefined ? {} : { 'data-flip-id': opening?.id })}
+            className={cn(HERO_COVER_BOX, 'bg-muted')}
+          >
+            {opening === undefined || openingCover === undefined ? (
+              <Skeleton className="size-full" />
+            ) : (
+              <CachedCoverImage
+                providerId={getDefaultProviderId(opening)}
+                mangaId={opening.id}
+                remoteUrl={openingCover}
+                alt=""
+                className={HERO_COVER_IMAGE}
+                formatFailureFallback="initial"
+              />
+            )}
           </div>
           <DetailArtFade />
         </div>
@@ -2418,11 +2443,11 @@ function MangaDetailPageContent(props: MangaDetailPageProps) {
   const { t } = useLingui();
   const { data } = props;
   // Every branch keeps the same container, so the content fades in where the skeleton was.
-  const revealRef = useSkeletonReveal(props.isLoading);
+  const revealRef = useSkeletonReveal(props.isLoading && props.opening === undefined);
   if (props.isLoading) {
     return (
       <PageContainer ref={revealRef}>
-        <MangaDetailLoading onBack={props.onBack} />
+        <MangaDetailLoading onBack={props.onBack} opening={props.opening} />
       </PageContainer>
     );
   }
