@@ -15608,7 +15608,7 @@ msgstr "C’est pourquoi nous vous demandons avant de mettre à jour."
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
 msgid "store.saved.day"
-msgstr "Vous voyez la liste enregistrée le {day}."
+msgstr "Liste enregistrée le {day}."
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -15619,7 +15619,7 @@ msgstr "Hors connexion."
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
 msgid "store.saved.today"
-msgstr "Vous voyez la liste enregistrée aujourd’hui à {time}."
+msgstr "Liste enregistrée aujourd’hui à {time}."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx

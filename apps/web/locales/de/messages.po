@@ -15792,7 +15792,7 @@ msgstr "Straße der Läden"
 #. js-lingui-explicit-id
 #: app/features/store/components/use-place-names.ts
 msgid "store.street.more"
-msgstr "Weitere Sprachen"
+msgstr "Mehr Sprachen"
 
 #. Short button after "Spanish" and "English": all the other languages.
 #. js-lingui-explicit-id

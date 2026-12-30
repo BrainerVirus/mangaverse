@@ -15608,7 +15608,7 @@ msgstr "Karena itu kami bertanya sebelum memperbarui."
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
 msgid "store.saved.day"
-msgstr "Anda melihat daftar yang disimpan pada {day}."
+msgstr "Daftar yang disimpan pada {day}."
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -15619,7 +15619,7 @@ msgstr "Tidak ada koneksi."
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
 msgid "store.saved.today"
-msgstr "Anda melihat daftar yang disimpan hari ini pukul {time}."
+msgstr "Daftar yang disimpan hari ini pukul {time}."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx

@@ -35,7 +35,7 @@ export interface StreetViewProps {
   readonly openId: string | undefined;
   /** The open details lie over the right side of the street and its dock. */
   readonly covered?: boolean;
-  /** Floats over the pavement, so it moves nothing when it comes or goes and hides no sign. */
+  /** Stands on the pavement, so it moves nothing when it comes or goes and hides no sign or shop. */
   readonly notice?: ReactNode;
   /** Where the reader was: a shop from this session, else the street of the last visit. */
   readonly startShop: string | null;
@@ -95,7 +95,11 @@ export function StreetView({
       className={STREET}
       data-testid="store-street"
     >
-      <StreetScene farLayer={farLayer} nearLayer={nearLayer}>
+      <StreetScene
+        farLayer={farLayer}
+        nearLayer={nearLayer}
+        onPavement={<div className={cn('h-full', covered && 'pr-115')}>{notice}</div>}
+      >
         <StreetRoad
           ref={road}
           places={places}
@@ -111,14 +115,6 @@ export function StreetView({
           onOpen={onOpen}
           onQuickLook={onQuickLook}
         />
-        <div
-          className={cn(
-            'pointer-events-none absolute inset-x-4 bottom-1 tablet:inset-x-6 desktop:inset-x-8',
-            covered && 'pr-115',
-          )}
-        >
-          {notice}
-        </div>
       </StreetScene>
       <div className={COUNTER}>
         <StreetDock

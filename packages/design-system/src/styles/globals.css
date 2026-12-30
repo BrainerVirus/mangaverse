@@ -1801,14 +1801,20 @@
 /* A shop, a lamp and the far roofs fit the height of the street (a size container), so on
    a short phone they get smaller at the same ratio and the dock under them always shows. */
 @utility street-shop-width {
-  /* The room for the hanging sign over the roofs. A very short street has none: the sign then
-     hangs in front of the roof instead of making the shop tiny. */
-  --street-sign-room: clamp(0rem, 100cqh - 14rem, 3.5rem);
-
-  width: min(16.875rem, (100cqh - 2.75rem - var(--street-sign-room)) * 350 / 440);
+  width: var(--street-shop);
 
   @media (width >= 68.75rem) {
     width: 20rem;
+  }
+}
+
+/* A sign starts at its first shop and ends at its last one. With either of them in the middle of a
+   phone, this is the widest that is not cut at the edge of the screen. */
+@utility street-place-sign {
+  max-width: min(17.5rem, 50cqw + var(--street-shop) / 2 - 0.5rem);
+
+  @media (width >= 37.5rem) {
+    max-width: 17.5rem;
   }
 }
 
@@ -3315,6 +3321,11 @@
   /* The stagger law: 30ms a step, at most 8 items step (CSS twin of `STAGGER`). */
   --motion-stagger-step: 30ms;
   --motion-stagger-cap: 8;
+  /* The store's street: the room for the hanging signs over the roofs, and the width of a shop.
+     Both are read inside the scene, a size container. */
+  --street-sign-room: clamp(0rem, 100cqh - 11.5rem, 3.5rem);
+  --street-shop: min(16.875rem, (100cqh - 2.75rem - var(--street-sign-room)) * 350 / 440);
+
   /* The ink stamp (m1): a solid control travels 2px into its offset; a ghost control scales. */
   --press-depth: 2px;
   --press-scale: 0.96;
