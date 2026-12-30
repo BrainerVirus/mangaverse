@@ -1044,6 +1044,31 @@
     -webkit-text-size-adjust: 100%;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     overscroll-behavior: none;
+    /* A view transition lifts one cover (motion/shell/cover-travel.ts), never the page. */
+    view-transition-name: none;
+  }
+
+  /* The page under a travelling cover answers presses from its first frame. */
+  ::view-transition {
+    pointer-events: none;
+  }
+
+  ::view-transition-group(cover-travel) {
+    overflow: clip;
+    background: var(--cover-travel-image, none) no-repeat;
+    background-size: var(--cover-travel-fit, cover);
+  }
+
+  [data-cover-landing] [data-detail-cover] {
+    opacity: 0;
+  }
+
+  ::view-transition-old(cover-travel) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    animation: none;
   }
 
   body {

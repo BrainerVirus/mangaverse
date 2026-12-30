@@ -4,6 +4,7 @@ import { useLingui } from '@lingui/react/macro';
 import { useId, useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { BookOpen, Info, ListChecks, Trash2 } from 'lucide-react';
 import { type ActionMenuEntry, Button, Checkbox, cn } from '@app/design-system';
+import { pressCover } from '@app/design-system/motion';
 import { CachedCoverImage } from '@/components/manga/CachedCoverImage.js';
 import { CoverInitial } from '@/components/manga/CoverInitial.js';
 import { OverflowMenu } from '@/components/manga/manga-card.js';
@@ -53,15 +54,17 @@ function RowCover({ item }: { readonly item: ReadingHistoryListItem }) {
     return <CoverInitial title={item.mangaTitle} className={COVER} />;
   }
   return (
-    <CachedCoverImage
-      providerId={item.providerId}
-      mangaId={item.mangaId}
-      remoteUrl={item.coverImageUrl}
-      alt={item.mangaTitle}
-      decorative
-      userProvided={item.customCover === true}
-      className={cn(COVER, 'object-cover')}
-    />
+    <span data-flip-id={item.mangaId} className="flex shrink-0 rounded-control">
+      <CachedCoverImage
+        providerId={item.providerId}
+        mangaId={item.mangaId}
+        remoteUrl={item.coverImageUrl}
+        alt={item.mangaTitle}
+        decorative
+        userProvided={item.customCover === true}
+        className={cn(COVER, 'object-cover')}
+      />
+    </span>
   );
 }
 
@@ -88,7 +91,7 @@ function RowTray({
   onDismiss,
 }: {
   readonly onOpenManga: () => void;
-  readonly onDismiss: (event: MouseEvent<HTMLButtonElement>) => void;
+  readonly onDismiss: () => void;
 }) {
   const { t } = useLingui();
   const action =
@@ -292,10 +295,20 @@ function PressableContent(props: HistoryRowProps & { readonly children: ReactNod
  * and a hold or right-click lists every action, so no gesture is the only way.
  */
 export function HistoryRow(props: HistoryRowProps) {
-  const { run, selecting, onOpenManga, onDismiss } = props;
+  const { run, selecting, onDismiss } = props;
   const Content = selecting ? SelectableContent : PressableContent;
+  const row = useRef<HTMLLIElement>(null);
+  const onResume = (item: ReadingHistoryListItem) => {
+    pressCover(row.current);
+    props.onResume(item);
+  };
+  const onOpenManga = (item: ReadingHistoryListItem) => {
+    pressCover(row.current);
+    props.onOpenManga(item);
+  };
   return (
     <li
+      ref={row}
       data-history-part
       data-history-entry={run.id}
       data-swipe-row
@@ -304,9 +317,8 @@ export function HistoryRow(props: HistoryRowProps) {
       {selecting ? null : (
         <RowTray
           onOpenManga={() => onOpenManga(run.items[0])}
-          onDismiss={(event) => {
-            const row = event.currentTarget.closest('li');
-            if (row !== null) onDismiss(row);
+          onDismiss={() => {
+            if (row.current !== null) onDismiss(row.current);
           }}
         />
       )}
@@ -315,7 +327,7 @@ export function HistoryRow(props: HistoryRowProps) {
         data-swipe-face
         className="swipe-face relative flex bg-background pe-4 tablet:bg-card pointer-fine:hover:bg-muted tablet:rounded-control tablet:pe-3 has-[[data-history-open]:focus-visible]:ring-2 has-[[data-history-open]:focus-visible]:ring-ring has-[[data-history-open]:focus-visible]:ring-inset"
       >
-        <Content {...props}>
+        <Content {...props} onResume={onResume} onOpenManga={onOpenManga}>
           <RowText run={run} timeZone={props.timeZone} locale={props.locale} />
         </Content>
       </div>

@@ -114,6 +114,7 @@ import {
 } from '../queries/manga-detail-route-helpers.js';
 import { saveFeedback } from '../lib/feedback.js';
 import { readerSessionState } from '../lib/navigation-history.js';
+import { openedTitle } from '../lib/opened-title.js';
 import { failureMessage } from '../lib/app-feedback.js';
 import { useCommunityScores } from '../queries/source-numbers.js';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
@@ -766,6 +767,7 @@ function useMangaDetailRouteElement() {
       <MangaDetailPage
         mangaId={mangaId}
         data={detailOrNull(normalizedData)}
+        opening={openedTitle(mangaId)}
         isLoading={isPageLoading(dbStatus, localDetailQuery.isLoading) || awaitingFirstDetail}
         isError={isPageError(dbStatus, localDetailQuery.isError)}
         {...loadRetry}

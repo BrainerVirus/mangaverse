@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A cover now travels: from its card, a History row or Continue reading to the title page or the reader, and back to its place. Buttons answer while it moves; with reduced motion, or in a browser without view transitions, the page just changes.
+- A title opens with its cover and name at once, while the rest is still loading.
 - The reader's chapter sheet turns between your content languages as a 3D drum: swipe it on a phone, or pick a language by name. A chapter opened in another language keeps Next and Previous in it.
 - Discover's full lists no longer stop at the first page: every title a shop sends is shown, and when a shop's list ends its other titles continue under "More from" the shop. "Most read" has "See all" too.
 - New chapters are grouped by when they came out (last hour, today, yesterday, weekday, last week, month, year), with chips to jump between them, for shops whose recipe gives dates. Recipes can now declare `latestChapter` and `latestChapterAt`.
