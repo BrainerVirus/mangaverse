@@ -8,7 +8,9 @@ import { i18n } from '@/i18n/runtime';
 import { localizeSettingsNav } from '../nav-sections.js';
 import { SettingsIndexPage } from './SettingsIndexPage.js';
 
-const SETTINGS_NAV_SECTIONS = localizeSettingsNav((descriptor) => i18n._(descriptor));
+const SETTINGS_NAV_SECTIONS = localizeSettingsNav((descriptor) => i18n._(descriptor), {
+  desktop: true,
+});
 
 describe('SettingsIndexPage', () => {
   // The shell owns the main landmark, so the page is a named section.
@@ -29,10 +31,21 @@ describe('SettingsIndexPage', () => {
     }
     for (const list of screen.getAllByRole('list')) {
       expect(list.querySelectorAll('li > button svg').length).toBeGreaterThanOrEqual(2);
-      expect(list.querySelector('li')?.textContent).toMatch(
-        /preferences|shops|sources|backup|usage|setup|tools|themes|health|providers/i,
-      );
     }
+  });
+
+  it('says the answer in force, and nothing for a row that only leads somewhere', () => {
+    const [general] = SETTINGS_NAV_SECTIONS;
+    const [app, reader] = general!.items;
+    const sections = [{ title: 'General', items: [{ ...app!, value: 'English' }, reader!] }];
+    const { rerender } = render(<SettingsIndexPage sections={sections} onNavigate={() => {}} />);
+
+    expect(screen.getByRole('button', { name: 'App, English' })).toHaveTextContent('English');
+    expect(screen.getByRole('button', { name: 'Reader' })).toBeVisible();
+
+    // Beside an open page the index is names; its accessible name keeps the answer.
+    rerender(<SettingsIndexPage sections={sections} detail={<p>Page</p>} onNavigate={() => {}} />);
+    expect(screen.getByRole('button', { name: 'App, English' })).not.toHaveTextContent('English');
   });
 
   it('navigates to the exact route of the clicked row', async () => {

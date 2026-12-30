@@ -349,7 +349,7 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
     window. `PageContainer variant="read"` takes `columns`, the number the page has at its widest: `1` (the
     default) keeps the compact 704px of a page with a few rows, one card or an empty list (Advanced, an
     empty Updates, Activity, Smart shelves, a failed page); `2` stops at 800px a column (Backup, Migration,
-    Theme, the theme editor); `3` uses the whole page (Storage, Diagnostics, app and reader settings, Updates
+    Theme, the theme editor, app and reader settings); `3` uses the whole page (Storage, Diagnostics, Updates
     with chapters in it). The page keeps the start edge of every other page and the far side stays blank. A
     loading frame gives the same number as its page. A list or a message inside a wide page stops at
     `max-w-compact` (a title's sources, `EmptyNote`).
@@ -424,6 +424,26 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - Cards are content, not layout. Compose `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`
   and `CardFooter` as needed; never nest `Card` or `SettingsSection`. Separate sections with a
   heading and space. A preview frame is flat and borderless and contains at most one sample card.
+- **Settings are a quiet list of names and answers.** A `SettingsSection` is a heading over its rows
+  on the page itself on a phone: no fill, border or shadow, and 32px between groups. From the tablet
+  class up each group stands on a soft surface without an outline (`surface-wide`), a hairline parts two
+  rows (`row-rules`), and the groups fill two columns where they fit (`PageColumns snug`), so a wide page
+  is neither blank nor boxed in. A row is 52px:
+  the name at inline-start and the answer at inline-end (a switch, or the value and a chevron from
+  `SelectTrigger variant="quiet"`). The name must say what the setting is, so its description is for
+  screen readers only (`hideDescription`); obscure reader options under Advanced keep it in sight. A
+  line shows under a row only as a `note`: what the choice in force costs ("Screens change at once,
+  without movement."). A switch reads as what you get: Motion and Transparency are on by default.
+  The hub shows an answer only where there is one (theme, language, reading mode, storage), and
+  beside an open page it is a sidebar: names alone in 40px rows (44px for a finger) without
+  chevrons, held in view, with one line between it and the page. A row that does nothing on this
+  device is left out (Updates shows only in the desktop app).
+- **A list of choices suits the device.** `Select` opens a small popup on a pointer device and a
+  bottom sheet with 52px rows on a small touch screen, dragged down or tapped away to close. The chosen
+  row has its check at inline-end, here and in every menu and combobox. The same holds for every
+  popup the design system ships (Select, Combobox, Menu, Popover, `md`+ Dialog): the sheet is the
+  default, not a prop a caller can forget, and `phone-popups.test.tsx` fails for one without it.
+  A combobox's typing field moves into the sheet. Do not build a second sheet for one.
 - One resting outline per grouping; don't stack a border and ring. Use `DividedList` or plain
   `ListRow` inside settings, and plain/muted rows rather than outlined rows inside cards. Stateful
   warning rows are distinct. Use the row's tones and paddings instead of restyling it.
@@ -468,7 +488,7 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   it peeks and never toggles. _Favorite_ is a star. A list or compact row stacks the same heart
   above its menu button in a column the title never enters; with no art behind it, it has no disc and
   wears `progress-fill`, which clears 3:1 on `card` in every theme.
-- **History is a plain list a finger works.** Rows lie on the canvas with no frame, fill or gap;
+- **History is a plain list a finger works.** Rows have no frame, fill or gap of their own;
   chapters of one title read one after another share a row ("Chapters 140–142"). A tap goes on
   reading. On touch, `createSwipeRows` moves the row 1:1: left uncovers a 92px _Delete_ that stays
   after a short swipe and runs past 45% of the row or on a flick, right past 76px opens the title
@@ -592,7 +612,12 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   top-end (44px on a coarse pointer) and dismisses on Escape or an outside press.
 - Below 600px, `md` and larger dialogs present as a bottom drawer _(additive, not yet shipped)_:
   full width, up to 92svh, a drag handle and a sticky footer above the safe inset; drag-down
-  dismisses. `sm` dialogs and alertdialogs stay centred. Sheets always have a title and description and an explicitly scrolling body.
+  dismisses. `sm` dialogs and alertdialogs stay centred. A side
+  `Sheet` does the same: `side` defaults to `auto`, a panel at the right that is a bottom sheet below
+  600px. Name `side="right"` only for a panel that fills the phone (the shop details). Sheets always have a title and description and an explicitly scrolling body.
+- **A sheet for several choices has its own way out.** It stays open after a choice, so a `multiple`
+  Combobox shows a Done button beside its search field, in view at every height of the sheet. When a
+  sheet closes, the focus goes back to the field that opened it.
 - **A sheet never carries a popover.** On phones (below 600px, §6) a menu reached from a bottom sheet
   is a second page of that same sheet: it replaces the sheet's content under a 44px back arrow and
   its own title, pins that row (`layout="fixed"` + `SheetBody`) and scrolls the rest. The in-sheet
@@ -865,8 +890,12 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   25%, 24% at 58%, transparent at 100%), never the page background. The page column's
   `data-app-nav-offset` padding-bottom clears the phone bottom bar, so the sticky bottom overlay
   clamps above the bar without reserving its height again; both opacity ramps stay scroll-linked
-  and vanish at their edges. `scroll-fade-y` remains a mask (list fades unchanged), and
-  `data-no-bottom-fade` still hides the bottom overlay on sticky-footer pages such as onboarding.
+  and vanish at their edges. `data-no-bottom-fade` hides the bottom overlay on sticky-footer pages
+  such as onboarding. Every fading list in a popup, sheet or dialog (Select, Combobox, Command, the
+  reader's diagnostics) uses the same utility; a list with padding adds `scroll-fade-inset-N` so
+  the shadow reaches its edges. A vertical scroller is never faded with a mask: its content would
+  dissolve into the surface, a white smear on a light popup. `ui-conventions/no-vertical-fade-mask`
+  and `lint/css-conventions.mjs` fail on it.
 - **Stage tokens** are fixed, never the theme's: `--radius-stage-sheet` (20px inset side sheet),
   `--radius-stage-sheet-top` (22px phone sheet top), `--radius-stage-plate` (24px plates),
   `--radius-stage-tile` (12px sheet tiles) and `--radius-stage-key` (7px keycaps);
@@ -981,9 +1010,12 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   `RadioCard`s), over a live bounded preview of a 404 page with a 44px Replay animation button; the
   choices persist as nullable `status_style` and `status_animation` columns (migration 0018), travel
   in backups and sync, and an unknown stored value reads as the default. Style and concept names are
-  proper nouns and stay untranslated. Content languages in Settings → App use the shared `ContentLanguagesPicker`
-  (the same All / Only choices and chip combobox as setup), never a free-text field; its All / Only
-  choices sit flat inside the Content settings card (no nested card edge or elevation). A
+  proper nouns and stay untranslated. Setup picks content languages with `ContentLanguagesPicker` (All / Only
+  choices and a chip combobox). Settings → App has one field instead (`ContentLanguagesField`): the
+  languages are tags, no tag means every language, and the likely ones are one tap away. The app's
+  language lists each one in its own name (`LanguageSelect`), the space for covers and pages is a slider over real
+  sizes with what is in use under it (`CoverSpaceField`), and Reader settings open with a small live
+  page (`ReaderPreview`) that shows every choice and what Auto comes to on this screen. A
   `SettingRow` keeps its switch or other control inline at inline-end beside the label from phones
   up, wrapping under only when a wider control cannot fit, and its rows keep 44px targets. The
   phone More sheet is one divided list of bottom-sheet rows with straight hairlines (the row's square

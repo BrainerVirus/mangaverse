@@ -155,6 +155,14 @@ it('loads each added locale catalog and writes the resolved tag to document.lang
   }
 });
 
+/**
+ * An option is its letter, the language's own name, then its name in the app's language: reads that
+ * last name where it is the expected one, and the whole text where it is not.
+ */
+function localizedNames(options: readonly string[], names: readonly string[]) {
+  return options.map((text, index) => (text.endsWith(names[index]!) ? names[index] : text));
+}
+
 it('lists every supported locale in the picker with labels localized to the active catalog', async () => {
   await activateLocale('fr');
   const noop = vi.fn<() => void>();
@@ -172,7 +180,7 @@ it('lists every supported locale in the picker with labels localized to the acti
   expect(trigger).toHaveTextContent('Français');
   await user.click(trigger!);
   const optionNames = (await screen.findAllByRole('option')).map((option) => option.textContent);
-  expect(optionNames).toEqual([
+  const expected = [
     'Langue par défaut du système',
     'Anglais',
     'Espagnol',
@@ -184,7 +192,8 @@ it('lists every supported locale in the picker with labels localized to the acti
     'Japonais',
     'Chinois simplifié',
     'Coréen',
-  ]);
+  ];
+  expect(localizedNames(optionNames, expected)).toEqual(expected);
 });
 
 it('lists the batch-2 locales in the picker with labels localized to each new catalog', async () => {
@@ -268,7 +277,7 @@ it('lists the batch-2 locales in the picker with labels localized to each new ca
     );
     await user.click(document.getElementById('locale')!);
     const rendered = (await screen.findAllByRole('option')).map((option) => option.textContent);
-    expect(rendered).toEqual([...optionNames]);
+    expect(localizedNames(rendered, optionNames)).toEqual([...optionNames]);
     cleanup();
   }
 });
@@ -421,10 +430,10 @@ it('switches pilot messages in place while retaining a pending code and its erro
   const field = screen.getByLabelText('One-time code');
   fireEvent.change(field, { target: { value: '123' } });
   expect(screen.getByText('2 changes waiting')).toBeVisible();
-  const trigger = screen.getByRole('combobox', { name: 'Locale' });
+  const trigger = screen.getByRole('combobox', { name: 'Language' });
   expect(trigger).toHaveTextContent('ar (using English)');
   await user.click(trigger);
-  await user.click(await screen.findByRole('option', { name: 'Spanish' }));
+  await user.click(await screen.findByRole('option', { name: /Spanish/ }));
   expect(await screen.findByLabelText('Código de un solo uso')).toBe(field);
   expect(field).toHaveValue('123');
   expect(screen.getByRole('alert')).toHaveTextContent('ha caducado');
@@ -466,7 +475,7 @@ it('localizes the onboarding language step and switches it in place', async () =
   expect(screen.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
   const trigger = screen.getByRole('combobox', { name: 'App language' });
   await user.click(trigger);
-  await user.click(await screen.findByRole('option', { name: 'Spanish' }));
+  await user.click(await screen.findByRole('option', { name: /Spanish/ }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Idiomas' })).toBeVisible();
   expect(screen.getByText('Mostrar contenido para adultos')).toBeVisible();
 });

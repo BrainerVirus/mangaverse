@@ -20,7 +20,6 @@ const ROUTES = [
   { path: '/settings', heading: 'Settings' },
   { path: '/settings/app', heading: 'App settings' },
   { path: '/settings/reader', heading: 'Reader settings' },
-  { path: '/settings/updates', heading: 'Updates' },
   { path: '/theme', heading: 'Theme' },
   { path: '/advanced/theme', heading: 'Theme editor' },
   { path: '/advanced/migration', heading: 'Migration' },

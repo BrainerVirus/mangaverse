@@ -164,8 +164,10 @@ for (const route of SHELL_ROUTES) {
     gate.release();
     const heading = page.getByRole('heading', { level: 1, name: route.heading });
     await expect(heading).toBeVisible({ timeout: 30_000 });
-    // The first card under the header: the real section now that the gate handed over.
-    const firstCard = page.locator(`section[aria-label="${route.section}"] .rounded-box`).first();
+    // The first group under the header: the real section now that the gate handed over.
+    const firstCard = page
+      .locator(`section[aria-label="${route.section}"] [data-settings-section]`)
+      .first();
     await expect(firstCard).toBeVisible({ timeout: 30_000 });
     const header = await boxOf(heading);
     const first = await boxOf(firstCard);

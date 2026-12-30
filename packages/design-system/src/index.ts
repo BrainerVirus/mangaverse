@@ -1,5 +1,6 @@
 // @app/design-system
 export { cn } from './lib/cn.js';
+export { moveThroughRadios } from './lib/move-through-radios.js';
 export { DISPLAY_FONT_IDS, DISPLAY_FONT_SOURCES, loadDisplayFont } from './fonts/display-fonts.js';
 export type { DisplayFontId } from './fonts/display-fonts.js';
 export { detectApplePlatform } from './lib/keyboard-shortcut.js';

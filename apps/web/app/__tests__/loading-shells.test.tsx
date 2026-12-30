@@ -44,7 +44,6 @@ describe('settings-style pages while their data loads', () => {
       <AppSettingsPage settings={undefined} isLoading isError={false} onChange={noop} />,
     );
     expect(screen.getByRole('heading', { level: 1, name: 'App settings' })).toBeInTheDocument();
-    expect(screen.getByText(/Global preferences for content/)).toBeInTheDocument();
     expect(loading.container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
     const during = shellOf(loading.container);
     cleanup();
@@ -168,7 +167,6 @@ describe('settings-style pages while their data loads', () => {
     );
 
     expect(screen.getByRole('heading', { level: 1, name: 'Theme' })).toBeInTheDocument();
-    expect(screen.getByText(/Choose a visual preset/)).toBeInTheDocument();
   });
 
   it('Theme editor keeps its heading and Cancel live (it only navigates); Duplicate and Save wait for the draft', () => {

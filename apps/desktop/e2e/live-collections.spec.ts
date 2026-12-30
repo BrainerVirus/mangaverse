@@ -234,6 +234,13 @@ async function hostPid(app: ElectronApplication): Promise<number | undefined> {
   );
 }
 
+/** The reading mode's row in Settings: its choice, and what other titles use once it differs. */
+function readingModeRow(page: Page) {
+  return page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('combobox', { name: 'Reading mode', exact: true }) });
+}
+
 function storedReaderSettings(userDataDir: string, id: string): unknown {
   const [row] = query<{ settings_json?: unknown }>(
     userDataDir,
@@ -306,9 +313,8 @@ test('two windows patch reader settings without lost edits, reset independently,
   await second.getByRole('button', { name: 'Reset title settings' }).click();
   await expect.poll(() => storedReaderSettings(userDataDir, titleId)).toBeUndefined();
   await first.reload();
-  await expect(first.getByRole('group', { name: 'Reading mode values' })).toContainText(
-    'Title override: Inherits global',
-  );
+  await expect(readingModeRow(first)).toContainText('Auto');
+  await expect(readingModeRow(first)).not.toContainText('Other titles');
   expect(storedReaderSettings(userDataDir, 'global')).toBeUndefined();
   await app.close();
 });
@@ -341,15 +347,8 @@ test('two windows: settings survive close/reopen and apply to the next chapter',
   // global default are both effective there, so neither lived only in the closed renderer.
   await second.close();
   const reopened = await openOwnedWindow(app, titleUrl(secondChapter));
-  await expect(reopened.getByRole('group', { name: 'Reading mode values' })).toContainText(
-    'Title override: Right to left',
-  );
-  await expect(reopened.getByRole('group', { name: 'Reading mode values' })).toContainText(
-    'Effective: Right to left',
-  );
-  await expect(reopened.getByRole('group', { name: 'Preload ahead values' })).toContainText(
-    'Effective: 7 pages',
-  );
+  await expect(readingModeRow(reopened)).toContainText('Right to left');
+  await expect(readingModeRow(reopened)).toContainText('Other titles: Auto');
   await expect(reopened.getByRole('slider', { name: 'Preload ahead' })).toHaveValue('7');
   expect(storedReaderSettings(directory, 'global')).toMatchObject({ preloadAhead: 7 });
   expect(storedReaderSettings(directory, `title:${titleId}`)).toEqual({ readingMode: 'rtl' });
@@ -357,9 +356,8 @@ test('two windows: settings survive close/reopen and apply to the next chapter',
   // Resetting the title keeps the global default, and the next chapter falls back to it.
   await reopened.getByRole('button', { name: 'Reset title settings' }).click();
   await expect.poll(() => storedReaderSettings(directory, `title:${titleId}`)).toBeUndefined();
-  await expect(reopened.getByRole('group', { name: 'Reading mode values' })).toContainText(
-    'Title override: Inherits global',
-  );
+  await expect(readingModeRow(reopened)).toContainText('Auto');
+  await expect(readingModeRow(reopened)).not.toContainText('Other titles');
   expect(storedReaderSettings(directory, 'global')).toMatchObject({ preloadAhead: 7 });
   await app.close();
 });

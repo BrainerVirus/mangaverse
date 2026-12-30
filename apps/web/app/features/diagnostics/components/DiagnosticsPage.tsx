@@ -86,13 +86,7 @@ function CapabilityGrid({ capabilities }: { capabilities: PlatformCapabilities }
 function PlatformSection({ report }: { report: DiagnosticsReport }) {
   const { t } = useLingui();
   return (
-    <SettingsSection
-      title={t({ id: 'diagnostics.platform.title', message: 'Platform' })}
-      description={t({
-        id: 'diagnostics.platform.description',
-        message: 'Environment snapshot from the active platform adapter.',
-      })}
-    >
+    <SettingsSection title={t({ id: 'diagnostics.platform.title', message: 'Platform' })}>
       <dl className="divide-y divide-border">
         {report.platformSnapshot.platform !== undefined ? (
           <InfoRow
@@ -138,13 +132,7 @@ function StorageSection({ report }: { report: DiagnosticsReport }) {
       ? t({ id: 'diagnostics.storage.unknownSize', message: 'unknown' })
       : formatStorageBytes(value);
   return (
-    <SettingsSection
-      title={t({ id: 'diagnostics.storage.title', message: 'Storage' })}
-      description={t({
-        id: 'diagnostics.storage.description',
-        message: 'Browser or desktop storage estimates when available.',
-      })}
-    >
+    <SettingsSection title={t({ id: 'diagnostics.storage.title', message: 'Storage' })}>
       {report.storageEstimate === null ? (
         <p className="text-sm text-muted-foreground">
           {t({
@@ -175,13 +163,9 @@ function StorageSection({ report }: { report: DiagnosticsReport }) {
 function LocalDatabaseSection({ report }: { report: DiagnosticsReport }) {
   const { t } = useLingui();
   const title = t({ id: 'diagnostics.database.title', message: 'Local database' });
-  const description = t({
-    id: 'diagnostics.database.description',
-    message: 'Counts from your on-device SQLite library.',
-  });
   if (!report.localDatabaseReady || report.localData === null) {
     return (
-      <SettingsSection title={title} description={description}>
+      <SettingsSection title={title}>
         <Alert variant="destructive">
           <AlertTitle>
             {t({ id: 'diagnostics.database.unavailableTitle', message: 'Database unavailable' })}
@@ -199,7 +183,7 @@ function LocalDatabaseSection({ report }: { report: DiagnosticsReport }) {
 
   const localData = report.localData;
   return (
-    <SettingsSection title={title} description={description}>
+    <SettingsSection title={title}>
       <dl className="divide-y divide-border">
         <InfoRow
           label={t({ id: 'diagnostics.database.libraryEntries', message: 'Library entries' })}
@@ -389,15 +373,9 @@ function LocalizedDiagnosticsPage({
         }
       />
 
-      <PageColumns gap="loose">
+      <PageColumns>
         <PageColumn>
-          <SettingsSection
-            title={t({ id: 'diagnostics.about.title', message: 'About' })}
-            description={t({
-              id: 'diagnostics.about.description',
-              message: 'Application identity and build information.',
-            })}
-          >
+          <SettingsSection title={t({ id: 'diagnostics.about.title', message: 'About' })}>
             <dl className="divide-y divide-border">
               <InfoRow
                 label={t({ id: 'diagnostics.about.app', message: 'App' })}
@@ -423,10 +401,6 @@ function LocalizedDiagnosticsPage({
         <PageColumn>
           <SettingsSection
             title={t({ id: 'diagnostics.capabilities.title', message: 'Capabilities' })}
-            description={t({
-              id: 'diagnostics.capabilities.description',
-              message: 'Features available on this device and runtime.',
-            })}
           >
             <CapabilityGrid capabilities={capabilities} />
           </SettingsSection>

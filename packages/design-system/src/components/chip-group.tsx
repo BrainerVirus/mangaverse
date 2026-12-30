@@ -107,13 +107,13 @@ function ChipBody({
 }) {
   return (
     <>
-      {GLYPH_OF[state]}
       <span>{children}</span>
       {count === undefined ? null : (
         <span className={cn('tabular-nums', state === 'off' ? 'text-muted-foreground' : undefined)}>
           {count}
         </span>
       )}
+      {GLYPH_OF[state]}
     </>
   );
 }

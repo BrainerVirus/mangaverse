@@ -162,6 +162,26 @@ export function A() {
   );
 }
 `,
+    "packages/reader/src/fade-list.tsx": `export function A() {
+  return (
+    <div>
+      <ol className="max-h-40 overflow-y-auto mask-b-from-80%" />
+      <ol className={cn('overflow-y-auto', 'mask-y-from-90%')} />
+      <ol className="overflow-y-auto mask-[linear-gradient(to_bottom,#000,transparent)]" />
+    </div>
+  );
+}
+`,
+    "apps/web/app/fade-ok.tsx": `export function A() {
+  return (
+    <div>
+      <ol className="scroll-fade-overlay-y overflow-y-auto" />
+      <div aria-hidden className="pointer-events-none mask-b-from-30%" />
+      <div className="overflow-x-auto mask-r-from-90%" />
+    </div>
+  );
+}
+`,
     "packages/reader/src/stage.tsx": `export function A() {
   return <div className="h-2 bg-white/25 backdrop-blur-sm" />;
 }
@@ -378,6 +398,7 @@ export const sizes = { sm: \`h-9 \${base} border-[var(--border)]\` } as const;
         ...BASELINE_CONFIG.rules,
         "ui-conventions/no-nested-card": "error",
         "ui-conventions/no-hand-rolled-glass": "error",
+        "ui-conventions/no-vertical-fade-mask": "error",
         "ui-conventions/no-border-ring-doubling": "error",
         "ui-conventions/no-list-row-overrides": "error",
         "ui-conventions/no-outlined-row-in-card": "error",
@@ -411,6 +432,14 @@ export const sizes = { sm: \`h-9 \${base} border-[var(--border)]\` } as const;
   it("no-hand-rolled-glass leaves the reader stage and solid fills alone", () => {
     assert.deepEqual(at("packages/reader/src/stage.tsx", "no-hand-rolled-glass"), []);
     assert.deepEqual(at("apps/web/app/solid.tsx", "no-hand-rolled-glass"), []);
+  });
+
+  it("no-vertical-fade-mask fails a list that dissolves into its surface", () => {
+    assert.deepEqual(at("packages/reader/src/fade-list.tsx", "no-vertical-fade-mask"), [4, 5, 6]);
+  });
+
+  it("no-vertical-fade-mask passes the shared shadow, decorative art and sideways rows", () => {
+    assert.deepEqual(at("apps/web/app/fade-ok.tsx", "no-vertical-fade-mask"), []);
   });
 
   it("no-border-ring-doubling fails a resting border with a resting ring or outline", () => {

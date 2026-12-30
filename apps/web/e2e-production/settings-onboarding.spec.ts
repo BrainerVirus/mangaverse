@@ -5,6 +5,7 @@ import {
   currentPing,
   finishOnboarding,
   openOnboarding,
+  settledBox,
   signInOnLanding,
   test,
   waitForNewPing,
@@ -50,9 +51,15 @@ test('Given the phone languages step, When Only these languages is chosen and a 
 
   await field.click();
   await field.fill('Japanese');
+  const sheet = page.locator('[data-presentation="sheet"]');
+  await expect(page.getByRole('option', { name: /Japanese/ })).toBeVisible();
+  await settledBox(sheet);
   await page.getByRole('option', { name: /Japanese/ }).click();
   await expect(page.locator('[data-slot="combobox-chip"]')).toHaveCount(2);
   await expect(field).toBeFocused();
+  // The sheet stays for another language until Done.
+  await sheet.getByRole('button', { name: 'Done' }).tap();
+  await expect(sheet).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Continue', exact: true }).tap();
   await expect(page.getByRole('heading', { level: 1, name: 'Shops' })).toBeVisible();
