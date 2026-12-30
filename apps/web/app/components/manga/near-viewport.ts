@@ -4,6 +4,12 @@
  */
 const NEAR: IntersectionObserverInit = { rootMargin: '100% 0px', scrollMargin: '0px 400px' };
 
+/**
+ * How long a cover that is only near waits. The ones on screen first look in the cache, and without
+ * this head start the ones around them would take every free place in line meanwhile.
+ */
+const NEAR_WAITS_MS = 80;
+
 interface Watch {
   readonly near: IntersectionObserver;
   readonly shown: IntersectionObserver;
@@ -28,15 +34,25 @@ function watchOf(root: Element | null): Watch {
   // Made first, so it reports first: a cover asked for because it is near already knows its place.
   const shown = new IntersectionObserver(
     (entries) => {
-      for (const entry of entries) onScreen.set(entry.target, entry.isIntersecting);
+      for (const { target, isIntersecting } of entries) {
+        onScreen.set(target, isIntersecting);
+        if (isIntersecting) waiting.get(target)?.();
+      }
     },
     { root },
   );
   const near = new IntersectionObserver(
     (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) waiting.get(entry.target)?.();
+      const around: Element[] = [];
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        if (isOnScreen(target)) waiting.get(target)?.();
+        else around.push(target);
       }
+      if (around.length === 0) return;
+      setTimeout(() => {
+        for (const target of around) waiting.get(target)?.();
+      }, NEAR_WAITS_MS);
     },
     { ...NEAR, root },
   );
@@ -46,7 +62,7 @@ function watchOf(root: Element | null): Watch {
 }
 
 /**
- * Calls `onNear` once, when the element is on screen or about to be, and tells `isOnScreen` about
+ * Calls `onNear` once, when the element is on screen or, a moment later, about to be, and tells `isOnScreen` about
  * it until it is let go. The shell scrolls inside `main`, and a margin around the viewport does not
  * reach through it, so `main` is the root. All cards of a page share the observers.
  */

@@ -48,6 +48,11 @@ class MockIntersectionObserver {
   }
 }
 
+/** The one that fetches a cover before its card is on screen; another one knows what is on it. */
+function nearObserver(): MockIntersectionObserver | undefined {
+  return MockIntersectionObserver.instances.find(({ rootMargin }) => rootMargin !== '0px');
+}
+
 function installIntersectionObserver(): typeof MockIntersectionObserver {
   MockIntersectionObserver.instances = [];
   vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
@@ -296,7 +301,7 @@ describe('CachedCoverImage', () => {
       await Promise.resolve();
     });
 
-    const observer = observers.instances[0];
+    const observer = nearObserver();
     expect(observer).toBeDefined();
     expect(observer?.rootMargin).toBe('100% 0px');
     expect(fetchBytes).not.toHaveBeenCalled();
@@ -357,7 +362,7 @@ describe('CachedCoverImage', () => {
   });
 
   it('Given an offscreen card that unmounts before intersecting, Then the observer disconnects and nothing is fetched', async () => {
-    const observers = installIntersectionObserver();
+    installIntersectionObserver();
     const container = document.createElement('div');
     const root = createRoot(container);
     const { db, adapter, fetchBytes } = await createImageCacheFixture();
@@ -378,7 +383,7 @@ describe('CachedCoverImage', () => {
       await Promise.resolve();
     });
 
-    const observer = observers.instances[0];
+    const observer = nearObserver();
     expect(observer?.observe).toHaveBeenCalledTimes(1);
     await act(async () => {
       root.unmount();

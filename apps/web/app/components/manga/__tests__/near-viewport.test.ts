@@ -62,6 +62,33 @@ describe('whenNearViewport', () => {
     expect(FakeObserver.all).toHaveLength(4);
   });
 
+  it('lets the cards on screen go first, and one that left meanwhile not at all', () => {
+    vi.useFakeTimers();
+    const [seen, below, gone, arriving] = [0, 1, 2, 3].map(() => document.createElement('div'));
+    const asked: string[] = [];
+    const others = [
+      whenNearViewport(seen!, () => asked.push('seen')),
+      whenNearViewport(below!, () => asked.push('below')),
+      whenNearViewport(arriving!, () => asked.push('arriving')),
+    ];
+    const leave = whenNearViewport(gone!, () => asked.push('gone'));
+    const [shown, near] = FakeObserver.all as [FakeObserver, FakeObserver];
+    for (const card of [below!, gone!, arriving!]) {
+      shown.show(card, false);
+      near.show(card);
+    }
+    shown.show(seen!);
+    near.show(seen!);
+    expect(asked).toEqual(['seen']);
+    shown.show(arriving!);
+    expect(asked).toEqual(['seen', 'arriving']);
+    leave();
+    vi.runAllTimers();
+    vi.useRealTimers();
+    expect(asked).toEqual(['seen', 'arriving', 'below']);
+    for (const stop of others) stop();
+  });
+
   it('knows whether a card is on screen until it is let go, also after it came near', () => {
     const card = document.createElement('div');
     const leave = whenNearViewport(card, () => undefined);
