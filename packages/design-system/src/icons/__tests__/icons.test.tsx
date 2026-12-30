@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import * as icons from '../index.js';
 import { installIconPlay, setInAppReducedMotionPreference } from '../../motion/index.js';
 
-const styles = readFileSync(new URL('../../styles/icons.css', import.meta.url), 'utf8');
+const styles = readFileSync('src/styles/icons.css', 'utf8');
 const all = Object.entries(icons);
 const { Heart, Trash2, X, Check, Plus } = icons;
 
