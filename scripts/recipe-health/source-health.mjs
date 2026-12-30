@@ -6,7 +6,7 @@
  *   node scripts/source-health.mjs report <results.json> <state.json> [--dry-run]
  *
  * `check` runs scripts/recipe-test.mjs on every recipe (through the web gateway by default in the
- * workflow, checking search, details, chapters, pages and one page image) and keeps only operation
+ * workflow, checking search, details, chapters, pages, one page image and one cover) and keeps only operation
  * names, HTTP statuses, error codes and field names. `report` keeps one GitHub issue per broken
  * source. They are separate so that the part that talks to the gateway and sites never has the
  * GitHub token, and the part that writes issues never has the gateway sign-in secret.

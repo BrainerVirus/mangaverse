@@ -3,6 +3,7 @@ import { err, ok, type AppResult } from '@app/shared';
 
 import {
   configureByteFetchScheduler,
+  expectByteFetch,
   rateLimitRetryAfterMs,
   resetByteFetchScheduler,
   scheduleByteFetch,
@@ -40,6 +41,99 @@ describe('byte fetch scheduler', () => {
   afterEach(() => {
     resetByteFetchScheduler();
     vi.useRealTimers();
+  });
+
+  it('Given a fast scroll, Then the covers of the last screen go first, top to bottom, after the pages', async () => {
+    configureByteFetchScheduler({ maxConcurrentPerHost: 1, minSpacingMs: 0 });
+    const started: string[] = [];
+    const first = deferred<AppResult<string>>();
+    const ask = (name: string, newestFirst = true) =>
+      scheduleByteFetch({
+        url: `https://images.test/${name}.jpg`,
+        priority: 'foreground',
+        newestFirst,
+        run: () => {
+          started.push(name);
+          return started.length === 1 ? first.promise : Promise.resolve(ok(name));
+        },
+      });
+    const calls = [ask('busy'), ask('passed-1'), ask('passed-2')];
+    await vi.advanceTimersByTimeAsync(400);
+    calls.push(ask('seen-1'), ask('seen-2'), ask('page', false));
+    first.resolve(ok('busy'));
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.all(calls);
+    expect(started).toEqual(['busy', 'page', 'seen-1', 'seen-2', 'passed-1', 'passed-2']);
+  });
+
+  it('Given covers asked for before they are on screen, Then the ones on screen go first, as they are when a place frees up', async () => {
+    configureByteFetchScheduler({ maxConcurrentPerHost: 1, minSpacingMs: 0 });
+    const started: string[] = [];
+    const onScreen = new Set(['seen']);
+    const first = deferred<AppResult<string>>();
+    const ask = (name: string) =>
+      scheduleByteFetch({
+        url: `https://images.test/${name}.jpg`,
+        priority: 'foreground',
+        newestFirst: true,
+        onScreen: () => onScreen.has(name),
+        run: () => {
+          started.push(name);
+          return started.length === 1 ? first.promise : Promise.resolve(ok(name));
+        },
+      });
+    const calls = [ask('busy'), ask('seen'), ask('below-1')];
+    await vi.advanceTimersByTimeAsync(400);
+    calls.push(ask('below-2'), ask('arriving'));
+    onScreen.add('arriving');
+    first.resolve(ok('busy'));
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.all(calls);
+    expect(started).toEqual(['busy', 'arriving', 'seen', 'below-2', 'below-1']);
+  });
+
+  it('Given a cover on screen still looking in the cache, Then the ones off screen leave the free places to it', async () => {
+    configureByteFetchScheduler({ maxConcurrentPerHost: 2, minSpacingMs: 0 });
+    const url = (name: string) => `https://images.test/${name}.jpg`;
+    const started: string[] = [];
+    const ask = (name: string, onScreen: () => boolean) =>
+      scheduleByteFetch({
+        url: url(name),
+        priority: 'foreground',
+        newestFirst: true,
+        onScreen,
+        run: () => {
+          started.push(name);
+          return Promise.resolve(ok(name));
+        },
+      });
+    const seen = () => true;
+    const cached = () => true;
+    const endSeen = expectByteFetch(url('seen'), seen);
+    const endCached = expectByteFetch(url('cached'), cached);
+    const calls = [ask('passed', () => false)];
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(started).toEqual([]);
+
+    calls.push(ask('seen', seen));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(started).toEqual(['seen']);
+    // The other was in the cache after all, so nothing on screen needs the place any more.
+    endCached();
+    await Promise.all(calls);
+    expect(started).toEqual(['seen', 'passed']);
+    endSeen();
+  });
+
+  it('Given an expected cover that is itself off screen, Then nobody waits for it', async () => {
+    configureByteFetchScheduler({ minSpacingMs: 0 });
+    expectByteFetch('https://images.test/below.jpg', () => false);
+    const result = await scheduleByteFetch({
+      url: 'https://images.test/passed.jpg',
+      onScreen: () => false,
+      run: () => Promise.resolve(ok('passed')),
+    });
+    expect(result).toEqual(ok('passed'));
   });
 
   it('Given same-host work, Then it starts one call per 25ms up to six concurrent', async () => {
@@ -432,6 +526,40 @@ describe('byte fetch scheduler', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(await call).toEqual(ok('cover-bytes'));
     expect(attempts).toBe(2);
+  });
+
+  it('Given a host that is down, Then each later call asks once until something loads again', async () => {
+    const down = {
+      code: 'network.http-status',
+      message: 'Image request failed with HTTP 503.',
+      retryable: true,
+      details: { status: 503 },
+    } as const;
+    let up = false;
+    let asked = 0;
+    const cover = (name: string) =>
+      scheduleByteFetch({
+        url: `https://covers.test/${name}.jpg`,
+        maxParkWaitMs: 60_000,
+        run: async () => {
+          asked += 1;
+          return up ? ok(name) : err(down);
+        },
+      });
+    const askedBy = async (name: string) => {
+      asked = 0;
+      const call = cover(name);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await call;
+      return asked;
+    };
+    expect(await askedBy('first')).toBe(3);
+    expect(await askedBy('second')).toBe(1);
+
+    up = true;
+    expect(await askedBy('back')).toBe(1);
+    up = false;
+    expect(await askedBy('dropped')).toBe(3);
   });
 
   it('Given repeated consecutive 429 parks on one host, Then spacing widens to avoid thundering-herd retries', async () => {

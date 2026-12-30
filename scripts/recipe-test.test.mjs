@@ -418,7 +418,7 @@ test("--gateway asks the web gateway for each address and keeps the token out of
   assert.equal(pinned[0].get("digest"), digest);
 });
 
-test("--image --gateway runs search, detail, chapters, pages and downloads one page image", async (t) => {
+test("--image --gateway runs search, detail, chapters, pages and downloads one page and one cover", async (t) => {
   process.env.MANGAVERSE_GATEWAY_TOKEN = "secret-token";
   t.after(() => delete process.env.MANGAVERSE_GATEWAY_TOKEN);
   const operations = [];
@@ -427,19 +427,24 @@ test("--image --gateway runs search, detail, chapters, pages and downloads one p
     fetchImpl: async (_url, init) => {
       const op = init.body.get("operation");
       operations.push(op);
-      if (op === "page") {
+      if (op === "page" || op === "cover") {
         return new Response(samplePng(), { headers: { "content-type": "image/png" } });
       }
       return new Response(catalog, { headers: { "content-type": "text/html" } });
     },
   });
   assert.equal(code, 0, output);
-  assert.deepEqual(operations, ["search", "detail", "chapters", "pages", "page"]);
+  assert.deepEqual(operations, ["search", "detail", "chapters", "pages", "page", "cover"]);
   const report = JSON.parse(output);
   assert.equal(report.via, "gateway");
   assert.equal(report.outcome, "pass");
-  assert.equal(report.checks.length, 1);
-  assert.equal(report.checks[0].status, "ok");
+  assert.deepEqual(
+    report.checks.map(({ name, status }) => [name, status]),
+    [
+      ["pages", "ok"],
+      ["covers", "ok"],
+    ],
+  );
 
   const denied = await command(argv, {
     fetchImpl: async (_url, init) =>

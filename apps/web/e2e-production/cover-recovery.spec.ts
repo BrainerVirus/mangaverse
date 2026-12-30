@@ -59,9 +59,10 @@ for (const engine of ['chromium', 'webkit'] as const) {
       await shoot(page, `${engine}-covers-failed`);
 
       // The host is checked with a few covers, not with every one that failed.
-      const asked = gateway.imageTimes.length;
+      const asked = [...gateway.imageUrls];
       await page.waitForTimeout(12_000);
-      expect(gateway.imageTimes.length - asked).toBeLessThanOrEqual(6);
+      const again = gateway.imageUrls.slice(asked.length).filter((url) => asked.includes(url));
+      expect(again.length, again.join('\n')).toBeLessThanOrEqual(6);
 
       gateway.image = () => 'ok';
       await expect.poll(() => covers(page).count(), { timeout: 40_000 }).toBeGreaterThan(2);

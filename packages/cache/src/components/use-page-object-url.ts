@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { ChapterId, MangaId, ProviderId } from '@app/shared';
 
-import type { PageCacheFailure } from '../image-codec.js';
-import { resolvePageObjectUrlOutcome } from '../page-cache-store.js';
+import { waitForCoverRecovery } from '../cover-recovery.js';
+import { isImageFormatFailureCode, type PageCacheFailure } from '../image-codec.js';
+import { resolvePageObjectUrlOutcome, type PageCacheStoreResult } from '../page-cache-store.js';
 import {
   acquirePageObjectUrlOutcome,
   releasePageObjectUrl,
@@ -139,12 +140,66 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
     };
     window.addEventListener('online', recoverOnline);
 
-    // A remembered failure waits for an explicit Retry (or the online event), so a
-    // page that scrolls out of view and remounts cannot silently re-fetch.
-    if (failedPages.has(requestKey)) {
+    const pageInput: RegistryPageObjectUrlInput = {
+      db: context.db,
+      adapter: context.adapter,
+      providerId: input.providerId,
+      mangaId: input.mangaId,
+      chapterId: input.chapterId,
+      pageIndex: input.pageIndex,
+      remoteUrl: input.remoteUrl,
+      retention: input.retention,
+      maxDisplayEdge: input.maxDisplayEdge,
+      ...(context.refreshPageLocator !== undefined
+        ? { refreshPageLocator: context.refreshPageLocator }
+        : {}),
+    };
+    let release: (() => void) | undefined;
+    let stopWaiting: (() => void) | undefined;
+
+    const show = (result: PageCacheStoreResult, giveBack: () => void) => {
+      release = giveBack;
+      forgetPageFailure(requestKey);
+      setFailure(undefined);
+      loadRef.current.fromCache = result.fromCache;
+      loadRef.current.byteSize = result.byteSize;
+      setSrc(result.objectUrl);
+    };
+
+    /**
+     * A page that failed comes back by itself, on the thin schedule its host shares with the
+     * covers. Retry stays there for a reader who does not want to wait.
+     */
+    const recoverLater = (reason: PageCacheFailure) => {
+      if (isImageFormatFailureCode(reason.code) || reason.gone === true) return;
+      if (reason.code === 'storage-full') return;
+      stopWaiting = waitForCoverRecovery({
+        remoteUrl: input.remoteUrl,
+        retryAfterMs: reason.retryAfterMs,
+        retry: async () => {
+          const outcome = await acquirePageObjectUrlOutcome(pageInput);
+          if (outcome.kind !== 'resolved') {
+            const reply = outcome.kind === 'failed' ? outcome.failure : undefined;
+            // A site that says a page is gone is answering, and need not be asked again.
+            return { answered: reply?.gone === true, retryAfterMs: reply?.retryAfterMs };
+          }
+          if (cancelled) void releasePageObjectUrl(pageInput);
+          else show(outcome.result, () => void releasePageObjectUrl(pageInput));
+          return { answered: true };
+        },
+      });
+    };
+
+    // A remembered failure waits for its host, an explicit Retry or the online event, so a
+    // page that scrolls out of view and remounts cannot re-fetch on every pass.
+    const remembered = failedPages.get(requestKey);
+    if (remembered !== undefined) {
+      if (!cachedOnly) recoverLater(remembered);
       return () => {
         cancelled = true;
+        stopWaiting?.();
         window.removeEventListener('online', recoverOnline);
+        release?.();
       };
     }
 
@@ -159,23 +214,8 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
     // normal mount shares the page's registered URL with the decode pool and
     // with any other holder, and releases its reference on unmount.
     const isRetry = !cachedOnly && attempt > 0 && navigator.onLine;
-    let release: (() => void) | undefined;
 
     void (async () => {
-      const pageInput: RegistryPageObjectUrlInput = {
-        db: context.db,
-        adapter: context.adapter,
-        providerId: input.providerId,
-        mangaId: input.mangaId,
-        chapterId: input.chapterId,
-        pageIndex: input.pageIndex,
-        remoteUrl: input.remoteUrl,
-        retention: input.retention,
-        maxDisplayEdge: input.maxDisplayEdge,
-        ...(context.refreshPageLocator !== undefined
-          ? { refreshPageLocator: context.refreshPageLocator }
-          : {}),
-      };
       const outcome = isRetry
         ? await resolvePageObjectUrlOutcome({ ...pageInput, refresh: true })
         : await acquirePageObjectUrlOutcome(pageInput, { cachedOnly });
@@ -203,23 +243,15 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
         setFailure(nextFailure);
         setSrc(undefined);
         emitFailure();
+        recoverLater(nextFailure);
         return;
       }
 
       const result = outcome.result;
-      release = isRetry
-        ? () => {
-            void context.adapter.blobStorage.revokeObjectUrl(result.objectUrl);
-          }
-        : () => {
-            void releasePageObjectUrl(pageInput);
-          };
-
-      forgetPageFailure(requestKey);
-      setFailure(undefined);
-      loadRef.current.fromCache = result.fromCache;
-      loadRef.current.byteSize = result.byteSize;
-      setSrc(result.objectUrl);
+      show(result, () => {
+        if (isRetry) void context.adapter.blobStorage.revokeObjectUrl(result.objectUrl);
+        else void releasePageObjectUrl(pageInput);
+      });
     })().catch(() => {
       if (cancelled) return;
       if (cachedOnly) setSrc(undefined);
@@ -228,11 +260,13 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
         setFailure(GENERIC_PAGE_FAILURE);
         setSrc(undefined);
         emitFailure();
+        recoverLater(GENERIC_PAGE_FAILURE);
       }
     });
 
     return () => {
       cancelled = true;
+      stopWaiting?.();
       window.removeEventListener('online', recoverOnline);
       release?.();
       release = undefined;

@@ -8,7 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
-  runRecipePageImageCheck,
+  runRecipeImageCheck,
   runRecipeParity,
   type RecipeParityImageRequest,
 } from './recipe-parity.js';
@@ -274,18 +274,18 @@ describe('runRecipeParity', () => {
   });
 });
 
-describe('runRecipePageImageCheck', () => {
+describe('runRecipeImageCheck', () => {
   const parsed = () => {
     const result = validateRecipeDocument(document());
     if (!result.ok) throw new Error(result.error.message);
     return result.value;
   };
 
-  it('runs search, detail, chapters, pages and downloads one page image', async () => {
+  it('runs search, detail, chapters, pages and downloads one page image and one cover', async () => {
     const bodies = site();
     const requests: string[] = [];
     const images: RecipeParityImageRequest[] = [];
-    const report = await runRecipePageImageCheck(parsed(), {
+    const report = await runRecipeImageCheck(parsed(), {
       userAgent: 'MangaVerse/test',
       paceMs: 0,
       send: async ({ url, operation: name }) => {
@@ -304,8 +304,7 @@ describe('runRecipePageImageCheck', () => {
     });
     expect(report.outcome).toBe('pass');
     expect(requests).toEqual(['search', 'detail', 'chapters', 'pages']);
-    expect(images).toHaveLength(1);
-    expect(images[0]?.kind).toBe('page');
+    expect(images.map(({ kind }) => kind)).toEqual(['page', 'cover']);
     expect(images[0]?.url).toBe('https://img.example.com/p1.png');
     expect(images[0]?.headers).toEqual({
       'user-agent': 'MangaVerse/test',
@@ -313,7 +312,63 @@ describe('runRecipePageImageCheck', () => {
       'accept-language': WEB_TRAFFIC_ACCEPT_LANGUAGE,
       referer: 'https://api.example.com/',
     });
-    expect(report.checks).toMatchObject([{ name: 'pages', status: 'ok' }]);
+    expect(report.checks).toMatchObject([
+      { name: 'pages', status: 'ok' },
+      { name: 'covers', status: 'ok' },
+    ]);
+  });
+
+  it('fails when covers do not download, but not for one title whose cover is gone', async () => {
+    const bodies = site();
+    const run = (coverStatus: (nth: number) => number) => {
+      let covers = 0;
+      return runRecipeImageCheck(parsed(), {
+        userAgent: 'MangaVerse/test',
+        paceMs: 0,
+        send: async ({ url }) =>
+          ok({
+            status: 200,
+            headers: {},
+            bodyText: JSON.stringify(bodies[url.replace(API, '')] ?? {}),
+          }),
+        fetchImage: async ({ kind }) => {
+          if (kind === 'cover') covers += 1;
+          const status = kind === 'cover' ? coverStatus(covers) : 200;
+          return ok({ status, body: png(800, 1_200, 1) });
+        },
+      });
+    };
+    const refused = await run(() => 403);
+    expect(refused.outcome).toBe('recipe-problem');
+    expect(refused.checks).toMatchObject([
+      { name: 'pages', status: 'ok' },
+      { name: 'covers', status: 'failed', httpStatus: 403 },
+    ]);
+    expect((await run((nth) => (nth === 1 ? 404 : 200))).outcome).toBe('pass');
+    expect((await run(() => 503)).outcome).toBe('site-unreachable');
+  });
+
+  it('fails a recipe that reads covers when no title has one, and takes the one of the detail page', async () => {
+    const run = (bodies: Record<string, unknown>) =>
+      runRecipeImageCheck(parsed(), {
+        userAgent: 'MangaVerse/test',
+        paceMs: 0,
+        send: async ({ url }) =>
+          ok({
+            status: 200,
+            headers: {},
+            bodyText: JSON.stringify(bodies[url.replace(API, '')] ?? {}),
+          }),
+        fetchImage: async () => ok({ status: 200, body: png(800, 1_200, 1) }),
+      });
+    const bare = { ...site(), '/search?q=one': { data: [{ id: 'm1', title: 'T1' }] } };
+    const none = await run(bare);
+    expect(none.outcome).toBe('recipe-problem');
+    expect(none.checks.at(-1)).toMatchObject({
+      name: 'covers',
+      status: 'failed',
+      code: 'recipe-parity.no-covers',
+    });
   });
 
   it('classifies gateway policy refusals as recipe-problem and upstream failures as site-unreachable', async () => {
@@ -327,7 +382,7 @@ describe('runRecipePageImageCheck', () => {
       });
     };
 
-    const refused = await runRecipePageImageCheck(parsed(), {
+    const refused = await runRecipeImageCheck(parsed(), {
       userAgent: 'MangaVerse/test',
       paceMs: 0,
       send: okSend,
@@ -344,7 +399,7 @@ describe('runRecipePageImageCheck', () => {
       { name: 'pages', status: 'failed', code: 'gateway.plan_denied' },
     ]);
 
-    const unreachable = await runRecipePageImageCheck(parsed(), {
+    const unreachable = await runRecipeImageCheck(parsed(), {
       userAgent: 'MangaVerse/test',
       paceMs: 0,
       send: okSend,
@@ -361,7 +416,7 @@ describe('runRecipePageImageCheck', () => {
       { name: 'pages', status: 'failed', code: 'gateway.upstream_timeout' },
     ]);
 
-    const opRefused = await runRecipePageImageCheck(parsed(), {
+    const opRefused = await runRecipeImageCheck(parsed(), {
       userAgent: 'MangaVerse/test',
       paceMs: 0,
       send: async () =>
@@ -376,7 +431,7 @@ describe('runRecipePageImageCheck', () => {
     expect(opRefused.outcome).toBe('recipe-problem');
     expect(opRefused.checks).toEqual([]);
 
-    const opUpstream = await runRecipePageImageCheck(parsed(), {
+    const opUpstream = await runRecipeImageCheck(parsed(), {
       userAgent: 'MangaVerse/test',
       paceMs: 0,
       send: async () =>

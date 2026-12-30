@@ -96,8 +96,8 @@ manual `workflow_dispatch` (never on pull requests, so a site outage cannot bloc
 
 - **Path tested.** Every web-enabled recipe runs through `gateway-nightly.mangaverse.moe` by default
   using the bundled `scripts/recipe-test.mjs --image --gateway`: `search`, `detail`, `chapters`,
-  `pages` and one `page` image (~5 gateway requests per source per day, well within nightly's
-  10,000 daily request budget).
+  `pages`, one `page` image and one `cover` (~6 gateway requests per source per day, well within
+  nightly's 10,000 daily request budget).
 - **Issues.** Two consecutive failed runs open one assigned issue in the recipe repository naming
   the source, operation, error code or HTTP status, and workflow run URL; gateway policy refusals
   are distinguished from upstream site outages. Repeat failures update the same issue without

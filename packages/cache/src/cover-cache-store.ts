@@ -15,7 +15,11 @@ import {
   COVER_CACHE_KIND,
 } from './constants.js';
 import { withBlobWrite } from './blob-writes.js';
-import { scheduleByteFetch, type ByteFetchPriority } from './byte-fetch-scheduler.js';
+import {
+  expectByteFetch,
+  scheduleByteFetch,
+  type ByteFetchPriority,
+} from './byte-fetch-scheduler.js';
 import { isPlaceholderImage, PLACEHOLDER_IMAGE_FAILURE } from './placeholder-images.js';
 import { touchCacheEntryThrottled } from './touch-throttle.js';
 import {
@@ -49,6 +53,13 @@ export interface CoverCacheLookupInput {
    * hero covers) set `false` so they never retry ahead of small covers.
    */
   readonly retryOnRateLimit?: boolean;
+  /**
+   * Aborted when nobody needs the cover any more. A download still in line is dropped once every
+   * caller has left; one that has started finishes and warms the cache.
+   */
+  readonly signal?: AbortSignal;
+  /** Whether the card is on screen now, not only near it: those covers go first. */
+  readonly onScreen?: () => boolean;
 }
 
 export interface CoverCacheStoreResult {
@@ -76,6 +87,31 @@ interface InFlightCoverResolution {
   readonly promise: Promise<CoverCacheLookupOutcome>;
   readonly priority: ByteFetchPriority;
   readonly retryOnRateLimit: boolean;
+  readonly controller: AbortController;
+  /** Every caller still waiting, as a question: is its card on screen now? */
+  readonly callers: Set<() => boolean>;
+}
+
+/**
+ * Waits for a shared resolution and counts this caller in it. The last one to leave takes the
+ * download out of the line; a caller that joined just then asks again instead of failing with it.
+ */
+async function joinResolution(
+  entry: InFlightCoverResolution,
+  input: CoverCacheLookupInput,
+): Promise<CoverCacheLookupOutcome> {
+  const { signal } = input;
+  const caller = () => input.onScreen?.() ?? true;
+  entry.callers.add(caller);
+  const leave = () => {
+    entry.callers.delete(caller);
+    if (entry.callers.size === 0) entry.controller.abort();
+  };
+  if (signal?.aborted === true) leave();
+  else signal?.addEventListener('abort', leave, { once: true });
+  const outcome = await entry.promise.finally(() => signal?.removeEventListener('abort', leave));
+  const dropped = outcome.kind === 'failed' && entry.controller.signal.aborted;
+  return dropped && signal?.aborted !== true ? resolveCoverObjectUrlOutcome(input) : outcome;
 }
 
 const inFlightResolutions = new WeakMap<
@@ -293,57 +329,81 @@ export async function getCachedCoverObjectUrl(
   return outcome.kind === 'resolved' ? outcome.result : undefined;
 }
 
-async function storeCoverInCacheOutcome(
-  input: CoverCacheLookupInput & {
-    readonly data: ArrayBuffer;
-    readonly mimeType: string;
-  },
-): Promise<CoverCacheLookupOutcome> {
+interface DownloadedCover {
+  readonly data: ArrayBuffer;
+  readonly mimeType: string;
+}
+
+/** The downloaded cover as an image this device can show, before anything is stored. */
+async function displayDownloadedCover(
+  input: CoverCacheLookupInput,
+  cover: DownloadedCover,
+): Promise<{ readonly outcome: CoverCacheLookupOutcome; readonly mimeType: string }> {
+  const refused = (failure: CoverCacheFailure) => ({
+    outcome: { kind: 'failed', failure } as const,
+    mimeType: cover.mimeType,
+  });
+  if (await isPlaceholderImage(cover.data)) return refused(PLACEHOLDER_IMAGE_FAILURE);
+  const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
+  const gated = gateCachedImageBytes(cover.data, cover.mimeType, capabilities);
+  if (!gated.ok) return refused(gated.failure);
+  const objectUrl = await createObjectUrlFromBlob(input.adapter, cover.data, gated.mimeType);
+  if (objectUrl === undefined) {
+    return refused({ code: 'storage', message: 'The cover could not be displayed.' });
+  }
+  return {
+    outcome: { kind: 'resolved', result: { objectUrl, fromCache: false } },
+    mimeType: gated.mimeType,
+  };
+}
+
+async function saveDownloadedCover(
+  input: CoverCacheLookupInput,
+  { data, mimeType }: DownloadedCover,
+): Promise<CoverCacheFailure | undefined> {
   const providerId = String(input.providerId);
   const mangaId = String(input.mangaId);
   const blobKey = buildCoverBlobKey(providerId, mangaId);
-  const entryId = buildCoverCacheEntryId(providerId, mangaId);
-  if (await isPlaceholderImage(input.data)) {
-    return { kind: 'failed', failure: PLACEHOLDER_IMAGE_FAILURE };
-  }
-  const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
-  const gated = gateCachedImageBytes(input.data, input.mimeType, capabilities);
-  if (!gated.ok) {
-    return { kind: 'failed', failure: gated.failure };
-  }
-  const mimeType = gated.mimeType;
-
   const putError = await withBlobWrite(blobKey, async () => {
-    const put = await input.adapter.blobStorage.put(blobKey, input.data, mimeType);
+    const put = await input.adapter.blobStorage.put(blobKey, data, mimeType);
     if (!put.ok) return put.error;
     await upsertCacheEntry(input.db, {
-      id: entryId,
+      id: buildCoverCacheEntryId(providerId, mangaId),
       providerId,
       mangaId,
       cacheKind: COVER_CACHE_KIND,
       sourceUrl: input.remoteUrl,
       mimeType,
-      byteSize: input.data.byteLength,
+      byteSize: data.byteLength,
       blobKey,
     });
     return undefined;
   });
-  if (putError !== undefined) {
-    return {
-      kind: 'failed',
-      failure: imageCacheFailureFromError(putError, 'storage'),
-    };
-  }
+  return putError === undefined ? undefined : imageCacheFailureFromError(putError, 'storage');
+}
 
-  const objectUrl = await createObjectUrlFromBlob(input.adapter, input.data, mimeType);
-  if (objectUrl === undefined) {
-    return {
-      kind: 'failed',
-      failure: { code: 'storage', message: 'The cover could not be displayed.' },
-    };
-  }
+/** Covers on screen whose save is still running, by blob key. */
+const coverSaves = new Map<string, Promise<unknown>>();
 
-  return { kind: 'resolved', result: { objectUrl, fromCache: false } };
+/**
+ * Shows a downloaded cover at once and saves it behind it, so a cover never waits for the disk. A
+ * save that fails (a full device) costs a download next time, not the cover on screen now.
+ */
+async function showThenSaveCover(
+  input: CoverCacheLookupInput,
+  cover: DownloadedCover,
+): Promise<CoverCacheLookupOutcome> {
+  const { outcome, mimeType } = await displayDownloadedCover(input, cover);
+  if (outcome.kind === 'resolved') {
+    const blobKey = buildCoverBlobKey(String(input.providerId), String(input.mangaId));
+    const save = saveDownloadedCover(input, { data: cover.data, mimeType })
+      .catch(() => undefined)
+      .finally(() => {
+        if (coverSaves.get(blobKey) === save) coverSaves.delete(blobKey);
+      });
+    coverSaves.set(blobKey, save);
+  }
+  return outcome;
 }
 
 export async function storeCoverInCache(
@@ -352,8 +412,12 @@ export async function storeCoverInCache(
     readonly mimeType: string;
   },
 ): Promise<CoverCacheStoreResult | undefined> {
-  const outcome = await storeCoverInCacheOutcome(input);
-  return outcome.kind === 'resolved' ? outcome.result : undefined;
+  const { outcome, mimeType } = await displayDownloadedCover(input, input);
+  if (outcome.kind !== 'resolved') return undefined;
+  const failure = await saveDownloadedCover(input, { data: input.data, mimeType });
+  if (failure === undefined) return outcome.result;
+  void input.adapter.blobStorage.revokeObjectUrl(outcome.result.objectUrl);
+  return undefined;
 }
 
 /**
@@ -405,6 +469,9 @@ async function storeCoverInMain(
     const result = await scheduleByteFetch({
       url: input.remoteUrl,
       priority: input.priority ?? 'foreground',
+      newestFirst: true,
+      onScreen: input.onScreen,
+      signal: input.signal,
       ...(input.retryOnRateLimit === false ? {} : { maxParkWaitMs: COVER_PARK_WAIT_MS }),
       run: runFetch,
     });
@@ -449,6 +516,8 @@ async function fetchRemoteCover(
   referer: string | undefined,
   priority: ByteFetchPriority,
   retryOnRateLimit: boolean,
+  signal: AbortSignal,
+  onScreen: () => boolean,
 ): Promise<
   | { readonly kind: 'fetched'; readonly data: ArrayBuffer; readonly mimeType: string }
   | { readonly kind: 'failed'; readonly failure: CoverCacheFailure }
@@ -471,6 +540,9 @@ async function fetchRemoteCover(
   const result = await scheduleByteFetch({
     url: remoteUrl,
     priority,
+    newestFirst: true,
+    onScreen,
+    signal,
     ...(retryOnRateLimit ? { maxParkWaitMs: COVER_PARK_WAIT_MS } : {}),
     run: () =>
       adapter.network.fetchBytes(
@@ -506,12 +578,18 @@ export async function resolveCoverObjectUrlOutcome(
   if (activeEntries !== undefined) {
     const compatible = selectCompatibleInFlight(activeEntries, priority, retryOnRateLimit);
     if (compatible !== undefined) {
-      return compatible.promise;
+      return joinResolution(compatible, input);
     }
   }
 
   let entry!: InFlightCoverResolution;
+  const controller = new AbortController();
+  const callers = new Set<() => boolean>();
+  const onScreen = () => [...callers].some((shown) => shown());
+  const noFetchNeeded = expectByteFetch(input.remoteUrl, onScreen);
   const resolutionPromise = (async (): Promise<CoverCacheLookupOutcome> => {
+    // Shown a moment ago and still being saved: wait for that instead of downloading it again.
+    await coverSaves.get(buildCoverBlobKey(String(input.providerId), String(input.mangaId)));
     const cached = await getCachedCoverObjectUrlOutcome(input);
     if (cached.kind !== 'miss') {
       return cached;
@@ -527,7 +605,11 @@ export async function resolveCoverObjectUrlOutcome(
         ? input.adapter.providerNetwork.fetchAndStoreUserInitiated !== undefined
         : input.adapter.providerNetwork.fetchAndStore !== undefined;
     if (canStoreInMain) {
-      return storeCoverInMain(input, await capabilitiesPromise, referer);
+      return storeCoverInMain(
+        { ...input, signal: controller.signal, onScreen },
+        await capabilitiesPromise,
+        referer,
+      );
     }
     const remote = await fetchRemoteCover(
       input.adapter,
@@ -537,13 +619,16 @@ export async function resolveCoverObjectUrlOutcome(
       referer,
       priority,
       retryOnRateLimit,
+      controller.signal,
+      onScreen,
     );
     if (remote.kind === 'failed') {
       return remote;
     }
     const capabilities = await capabilitiesPromise;
-    return storeCoverInCacheOutcome({ ...input, imageCapabilities: capabilities, ...remote });
+    return showThenSaveCover({ ...input, imageCapabilities: capabilities }, remote);
   })().finally(() => {
+    noFetchNeeded();
     const entries = inFlight.get(fetchKey);
     if (entries === undefined) return;
     entries.delete(entry);
@@ -552,13 +637,13 @@ export async function resolveCoverObjectUrlOutcome(
     }
   });
 
-  entry = { promise: resolutionPromise, priority, retryOnRateLimit };
+  entry = { promise: resolutionPromise, priority, retryOnRateLimit, controller, callers };
   if (activeEntries === undefined) {
     activeEntries = new Set();
     inFlight.set(fetchKey, activeEntries);
   }
   activeEntries.add(entry);
-  return resolutionPromise;
+  return joinResolution(entry, input);
 }
 
 export async function resolveCoverObjectUrl(

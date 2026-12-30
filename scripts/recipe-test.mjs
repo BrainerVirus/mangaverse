@@ -36,7 +36,7 @@ import {
 import { WEB_TRAFFIC_USER_AGENT } from "../packages/shared/dist/index.js";
 import { fetchThroughGateway } from "../packages/platform/dist/gateway.js";
 import {
-  runRecipePageImageCheck,
+  runRecipeImageCheck,
   runRecipeParity,
 } from "../packages/extensions-sdk/dist/recipe-parity.js";
 import {
@@ -68,7 +68,7 @@ const USAGE = `Usage: ${COMMAND} <file> [options]
                              (${RECIPE_OPERATIONS.join(", ")})
   --record <dir>             Save the responses of a run that passes
   --replay <dir>             Use saved responses instead of the network
-  --image                    Also download and check one page image
+  --image                    Also download and check one page image and one cover
   --parity                   Also check that it works like the built-in source
   --gateway <url>            Ask through the web gateway; "nightly" is the nightly one.
                              Needs a sign-in token in ${GATEWAY_TOKEN}
@@ -584,7 +584,7 @@ export async function main(
           onCheck: (check) => say(checkLine(check)),
         })
       : command.image
-        ? await runRecipePageImageCheck(recipe, {
+        ? await runRecipeImageCheck(recipe, {
             ...options,
             fetchImage: source.fetchImage,
             onCheck: (check) => say(checkLine(check)),
