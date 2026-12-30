@@ -162,8 +162,12 @@ function useComboboxSheet() {
   const onClosed = () => {
     const target = back.current;
     back.current = null;
-    if (target === 'input') controller.focus();
-    if (target === 'chevron') chevron.current?.focus({ preventScroll: true });
+    // After the engine's own return: with less motion the sheet is gone at once, so this runs first
+    // and the engine would then move the focus to the page's next control.
+    queueMicrotask(() => {
+      if (target === 'input') controller.focus();
+      if (target === 'chevron') chevron.current?.focus({ preventScroll: true });
+    });
   };
   return { chevron, content, controller, onClose, onClosed };
 }

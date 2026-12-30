@@ -67,8 +67,8 @@ describe('Switch', () => {
     const pressed = 'group-[:active:not(:disabled,[aria-disabled=true],[data-disabled])]';
     expect(thumb).toHaveClass(
       'transition-transform',
-      'duration-micro',
-      'ease-ink-out',
+      'duration-standard',
+      'ease-stamp',
       `motion-safe:${pressed}:scale-x-90`,
       `motion-safe:${pressed}:duration-press`,
       `motion-safe:${pressed}:ease-linear`,

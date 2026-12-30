@@ -281,7 +281,7 @@ Each animated property on an element has one owner: CSS, GSAP or the UI SDK pres
 
 Reuse the shipped [durations](packages/design-system/src/motion/tokens/duration.ts):
 instant 0ms, micro 90ms, quick 140ms, standard 220ms, expressive 360ms and cinematic 520ms, plus
-`press` 60ms for press-in _(additive, not yet shipped)_. Micro covers press release and toggles;
+`press` 60ms for press-in _(additive, not yet shipped)_. Micro covers press release and toggles, except the switch, which slides over standard;
 quick covers hover, tooltip and menu entry, route settle and number swaps; standard covers dialog,
 sheet and popover entry, indicators, reflow and step changes; expressive covers the shared cover
 morph and a drawer settling after a throw; cinematic is for once-per-lifetime moments only. Exits

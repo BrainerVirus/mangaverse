@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { test } from './helpers.js';
+import { settledBox, test } from './helpers.js';
 
 /**
  * DESIGN.md §7.3, the quiet settings list: names and answers, and choices that suit the device.
@@ -222,7 +222,10 @@ test.describe('on a phone', () => {
     await page.goto('/settings');
     await page.getByRole('button', { name: /^App/ }).first().tap();
     await expect(page).toHaveURL(/settings\/app/);
-    await page.getByRole('button', { name: 'Show languages' }).tap();
+    const chevron = page.getByRole('button', { name: 'Show languages' });
+    await settledBox(chevron);
+    await chevron.tap();
+    await settledBox(page.locator('[data-presentation="sheet"]'));
     await page
       .getByRole('option', { name: /Spanish/ })
       .first()
@@ -263,12 +266,12 @@ test.describe('on a phone', () => {
     quickOnboarding,
   }) => {
     await page.goto('/advanced/theme');
-    const slider = page.getByRole('slider', { name: 'Accent lightness' }).first();
+    const slider = page.getByRole('slider', { name: 'Accent fill lightness' }).first();
     await expect(slider).toBeVisible({ timeout: 30_000 });
     await slider.evaluate((element) => element.scrollIntoView({ block: 'center' }));
     const colour = () =>
       page
-        .getByRole('slider', { name: /^Accent (lightness|chroma|hue)$/ })
+        .getByRole('slider', { name: /^Accent fill (lightness|chroma|hue)$/ })
         .evaluateAll((all) => all.map((input) => (input as HTMLInputElement).value));
     const before = await colour();
     const track = (await page
