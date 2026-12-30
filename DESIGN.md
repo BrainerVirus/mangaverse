@@ -1100,13 +1100,29 @@ looping animation or ScrollTrigger to the reading surface.
   the title bar with a plain title control (series over `Ch. N · p / total · Source`), a flat view
   toggle (Single / Double / Strip, borderless icon buttons whose pressed item is a brighter stage
   plate fill with `aria-pressed`, never a trough or morphing highlight), a hairline, then settings,
-  chapters (opens the chapter and language sheet, never an exit), more and fullscreen. A separate bottom plate sits at the bottom edge (safe
+  chapters (a list icon; opens the chapter sheet, never an exit), more and fullscreen. A separate bottom plate sits at the bottom edge (safe
   inset kept), as wide as the top one from the desktop class, with previous and next chapter/page steps around the page slider and its end counters.
   The bottom plate bleeds 4px past its row so hover and pressed fills never touch its rounded edge;
   the top plate starts 12px from the stage top and stands 6px clear of its controls on all four
   sides, its title is 15/600, and the divider
   between the view toggle and actions is white at 18%. The stage between them stays clear and the
   toolbar passes pointers through it. No gradient band sits under the plates.
+- **Chapter sheet:** titled Chapters, it holds the chapter wheel; the title's language chips stay on
+  the title page. When the title has, or can load, chapters in more than one of the reader's content
+  languages, each language is a solid wheel on one drum that turns around its vertical axis: the
+  rows lie on the curved tread and two plain discs close the sides, with no text. Above it one
+  segmented rail names the languages (equal columns, 44px tabs, the row scrolls sideways): a white
+  pill follows the same progress as the turn, and a name takes the pill's ink where the pill covers
+  it. Tabs answer taps, clicks and Left / Right; on touch a sideways drag turns the drum 1:1, gives
+  at both ends and settles at the finger's speed. The axis locks after 10px, so a vertical drag only
+  scrolls chapters and a sideways one only turns. Right-to-left mirrors the drum and the rail. Only
+  transform and opacity move per frame, and the 3D solid exists only while turning: at rest the live
+  wheel shows. Reduced motion changes sides with no solid and no travel. Rows never name their
+  language. One language means no rail and no gesture. A language opens at the number being read, or
+  the closest. Turning saves nothing; opening a chapter from a language outside those in effect sets
+  the title's chapter language, so Next and Previous stay in it. A language with no saved chapters
+  loads when turned to, with loading, failure with Retry and offline states in place that keep the
+  sheet's height.
 - Visible controls outrank tap zones. Reuse the reader's gesture thresholds and safe insets; never
   move tap zones, chrome insets or the zoom layer during a page transition. Keep width/original pages
   reachable from the top/leading edge without clipping and base strip geometry on real image dimensions.

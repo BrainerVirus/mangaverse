@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { test } from './helpers.js';
 import { seedShelves } from './library-seed.js';
@@ -148,23 +148,31 @@ test.describe('with a mouse and a keyboard', () => {
 
     const face = entry.locator('[data-swipe-face]');
     const open = entry.locator('[data-history-open]');
-    const left = async (target: Locator) => (await target.boundingBox())!.x;
-    const right = async (target: Locator) => {
-      const box = (await target.boundingBox())!;
-      return box.x + box.width;
-    };
-    const heading = page.locator('h2[data-history-part]').first();
-    const cover = open.locator(':scope > :first-child');
     const lastAction = entry.getByRole('button', { name: /^Delete Seed Title 003/ });
     const style = (name: string) =>
       face.evaluate((node, key) => getComputedStyle(node).getPropertyValue(key), name);
 
-    expect(Math.abs((await left(cover)) - (await left(heading)))).toBeLessThanOrEqual(1);
-    expect((await left(cover)) - (await left(face))).toBe(12);
-    expect((await right(face)) - (await right(lastAction))).toBe(12);
-    // Nothing cuts the surface at the sides.
-    expect(await left(entry)).toBe(await left(face));
-    expect(await right(entry)).toBe(await right(face));
+    // Read in one go: a cover that arrives replaces its placeholder, and a node that has just left
+    // the page measures zero.
+    const edges = () =>
+      entry.evaluate((node) => {
+        const box = (element: Element | null | undefined) => {
+          const { left = Number.NaN, right = Number.NaN } = element?.getBoundingClientRect() ?? {};
+          return { left, right };
+        };
+        const surface = box(node.querySelector('[data-swipe-face]'));
+        const cover = box(node.querySelector('[data-history-open]')?.firstElementChild);
+        const heading = box(document.querySelector('h2[data-history-part]'));
+        const last = box(node.querySelector('button[aria-label^="Delete Seed Title 003"]'));
+        return {
+          coverOnPageEdge: Math.abs(cover.left - heading.left) <= 1,
+          before: cover.left - surface.left,
+          after: surface.right - last.right,
+          // Nothing cuts the surface at the sides.
+          cut: [box(node).left - surface.left, box(node).right - surface.right],
+        };
+      });
+    await expect.poll(edges).toEqual({ coverOnPageEdge: true, before: 12, after: 12, cut: [0, 0] });
 
     const resting = await style('background-color');
     await entry.hover();

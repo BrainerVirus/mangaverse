@@ -399,7 +399,7 @@ describe('ReaderChrome', () => {
     expect(screen.getByTestId('reader-deck-title')).toHaveTextContent('KuroCh. 63 · ES');
     const controls = [...container.querySelectorAll('[data-reader-chrome-row] button')];
     expect(controls.map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Chapters and language',
+      'Chapters',
       'Settings',
       'Close reader',
       'Previous chapter',
@@ -433,7 +433,7 @@ describe('ReaderChrome', () => {
     expect(screen.getByTestId('reader-deck-language')).toHaveTextContent('es');
     const controls = [...container.querySelectorAll('[data-reader-chrome-row] button')];
     expect(controls.map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Chapters and language',
+      'Chapters',
       'Settings',
       'Previous chapter',
       'Next chapter',
@@ -586,7 +586,7 @@ describe('ReaderChrome', () => {
 
     await user.click(screen.getByRole('button', { name: 'Previous chapter' }));
     await user.click(screen.getByRole('button', { name: 'Next chapter' }));
-    await user.click(screen.getByRole('button', { name: 'Chapters and language' }));
+    await user.click(screen.getByRole('button', { name: 'Chapters' }));
     expect(onOpenChapters).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Close reader' }));
@@ -600,7 +600,7 @@ describe('ReaderChrome', () => {
 
     expect(screen.getByRole('button', { name: 'Previous chapter' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Next chapter' })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: 'Chapters and language' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Chapters' })).toBeNull();
   });
 
   it('Given configured shortcuts, When the chrome renders, Then page and chapter buttons carry aria-keyshortcuts', () => {
