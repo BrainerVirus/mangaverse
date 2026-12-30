@@ -390,3 +390,19 @@ for (const [path, title] of [
     }
   });
 }
+
+test('Given a background part whose file never arrives, Then the page stays and the file is asked for again', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  let asked = 0;
+  await page.route(/\/assets\/DefaultCatalogShopsHost-[^/]+\.js$/, (route) => {
+    asked += 1;
+    return route.abort();
+  });
+  await page.goto('/settings');
+  await expect.poll(() => asked, { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toHaveCount(0);
+});
