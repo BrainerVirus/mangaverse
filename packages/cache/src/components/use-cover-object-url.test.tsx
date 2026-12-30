@@ -435,13 +435,13 @@ describe('useCoverObjectUrl', () => {
     await view.unmount();
   });
 
-  it('Given an image format this device cannot show, Then it is never fetched again', async () => {
+  it.each([
+    ['an image format this device cannot show', { code: 'unsupported-format', message: 'no' }],
+    ['a cover the shop no longer has', { code: 'network', message: 'HTTP 404', gone: true }],
+  ])('Given %s, Then it is never fetched again', async (_, failure) => {
     vi.useFakeTimers();
     mocks.resolve.mockReset();
-    mocks.resolve.mockResolvedValue({
-      kind: 'failed',
-      failure: { code: 'unsupported-format', message: 'no' },
-    });
+    mocks.resolve.mockResolvedValue({ kind: 'failed', failure });
     const { adapter } = createAdapter();
     const view = mount(
       <CoverCacheProvider db={{ id: 'db' } as never} adapter={adapter} cacheLimitBytes={4096}>
@@ -451,6 +451,28 @@ describe('useCoverObjectUrl', () => {
     await view.mountInitial();
     await act(() => vi.advanceTimersByTimeAsync(60 * 60_000));
     expect(mocks.resolve).toHaveBeenCalledTimes(1);
+    await view.unmount();
+    vi.useRealTimers();
+  });
+
+  it('Given a cover that failed and then turns out to be gone, Then it is not asked for again', async () => {
+    vi.useFakeTimers();
+    mocks.resolve.mockReset();
+    mocks.resolve
+      .mockResolvedValueOnce({ kind: 'failed', failure: { code: 'network', message: 'offline' } })
+      .mockResolvedValue({
+        kind: 'failed',
+        failure: { code: 'network', message: 'HTTP 404', gone: true },
+      });
+    const { adapter } = createAdapter();
+    const view = mount(
+      <CoverCacheProvider db={{ id: 'db' } as never} adapter={adapter} cacheLimitBytes={4096}>
+        <Probe remoteUrl="https://gone.test/cover.jpg" />
+      </CoverCacheProvider>,
+    );
+    await view.mountInitial();
+    await act(() => vi.advanceTimersByTimeAsync(60 * 60_000));
+    expect(mocks.resolve).toHaveBeenCalledTimes(2);
     await view.unmount();
     vi.useRealTimers();
   });

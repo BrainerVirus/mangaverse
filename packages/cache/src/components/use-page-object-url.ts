@@ -171,16 +171,17 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
      * covers. Retry stays there for a reader who does not want to wait.
      */
     const recoverLater = (reason: PageCacheFailure) => {
-      if (isImageFormatFailureCode(reason.code) || reason.code === 'storage-full') return;
+      if (isImageFormatFailureCode(reason.code) || reason.gone === true) return;
+      if (reason.code === 'storage-full') return;
       stopWaiting = waitForCoverRecovery({
         remoteUrl: input.remoteUrl,
         retryAfterMs: reason.retryAfterMs,
         retry: async () => {
           const outcome = await acquirePageObjectUrlOutcome(pageInput);
           if (outcome.kind !== 'resolved') {
-            const retryAfterMs =
-              outcome.kind === 'failed' ? outcome.failure.retryAfterMs : undefined;
-            return { answered: false, retryAfterMs };
+            const reply = outcome.kind === 'failed' ? outcome.failure : undefined;
+            // A site that says a page is gone is answering, and need not be asked again.
+            return { answered: reply?.gone === true, retryAfterMs: reply?.retryAfterMs };
           }
           if (cancelled) void releasePageObjectUrl(pageInput);
           else show(outcome.result, () => void releasePageObjectUrl(pageInput));

@@ -67,9 +67,14 @@ function isRateLimitedFailure(failure: CoverCacheFailure): boolean {
   return failure.rateLimited === true || failure.retryAfterMs !== undefined;
 }
 
-/** Trying again cannot help an image this device cannot show, full storage, or an opt-out 429. */
+/** The site answered for good: this device cannot show the image, or the site has none. */
+function isFinalAnswer(failure: CoverCacheFailure): boolean {
+  return isImageFormatFailureCode(failure.code) || failure.gone === true;
+}
+
+/** Trying again cannot help after a final answer, with full storage, or on an opt-out 429. */
 function mayRecover(failure: CoverCacheFailure, retryOnRateLimit: boolean): boolean {
-  if (isImageFormatFailureCode(failure.code) || failure.code === 'storage-full') return false;
+  if (isFinalAnswer(failure) || failure.code === 'storage-full') return false;
   if (!retryOnRateLimit && isRateLimitedFailure(failure)) return false;
   return true;
 }
@@ -214,7 +219,7 @@ export function useCoverObjectUrl({
           stopWaiting = undefined;
         }
         return {
-          answered: isImageFormatFailureCode(failure.code),
+          answered: isFinalAnswer(failure),
           ...(giveUp ? { giveUp: true } : {}),
           retryAfterMs,
         };
