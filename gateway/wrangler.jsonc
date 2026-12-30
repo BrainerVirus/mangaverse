@@ -16,13 +16,16 @@
   "vars": {
     // Non-secret, owner-tunable limits. The daily budget is the free Workers
     // request allowance from docs/overhaul/10-web.md. USER_DAILY_BUDGET is one
-    // user's share: 100000 / ~10 invite-only users; lower it as the user count grows.
+    // user's share. Past it they go on while DAILY_KEPT_FOR_OTHERS is left, because on most days one
+    // or two of the 5 invited people read. Keep it at the share times the other people (4 today).
     // DAILY_BUDGET_RESERVE keeps room for revoke/health/operator checks.
     // USER_RPM/HOST_RPM are steady refill rates; USER_BURST/HOST_BURST are the
     // small independent burst capacities (fresh buckets never start at full rpm).
-    // A host that serves only images (not MangaDex) gets twice HOST_RPM and four times HOST_BURST.
+    // IMAGE_RPM/IMAGE_BURST pace covers and pages per host, apart from its metadata (not MangaDex,
+    // which keeps HOST_RPM). Production has the numbers image-only hosts had before; nightly measures
+    // the faster ones first.
     // HOST_USER_SHARE_PERCENT caps one account's share of a shared host bucket.
-    // HOST_CONCURRENCY caps in-flight upstream requests per host via expiring
+    // HOST_CONCURRENCY caps in-flight metadata requests per host via expiring
     // Durable Object leases. QUOTA_HOLD_MS holds a burst through a short account/host
     // wait instead of answering 429 (0 refuses at once). METADATA_CACHE_TTL_MS is the W6 metadata cache TTL
     // (search/browseLatest/browsePopular/detail/chapters; cover resources use a
@@ -33,9 +36,12 @@
     "USER_RPM": "240",
     "USER_BURST": "60",
     "USER_DAILY_BUDGET": "10000",
+    "DAILY_KEPT_FOR_OTHERS": "40000",
     "HOST_RPM": "240",
     "HOST_BURST": "12",
-    "HOST_USER_SHARE_PERCENT": "50",
+    "IMAGE_RPM": "480",
+    "IMAGE_BURST": "48",
+    "HOST_USER_SHARE_PERCENT": "80",
     "HOST_CONCURRENCY": "8",
     "HOST_CONCURRENCY_LEASE_MS": "25000",
     "QUOTA_HOLD_MS": "5000",
@@ -67,12 +73,15 @@
       "workers_dev": false,
       "vars": {
         "GATEWAY_CHANNEL": "nightly",
-        "USER_RPM": "240",
-        "USER_BURST": "60",
-        "USER_DAILY_BUDGET": "5000",
+        "USER_RPM": "1200",
+        "USER_BURST": "240",
+        "USER_DAILY_BUDGET": "1000",
+        "DAILY_KEPT_FOR_OTHERS": "4000",
         "HOST_RPM": "240",
         "HOST_BURST": "12",
-        "HOST_USER_SHARE_PERCENT": "50",
+        "IMAGE_RPM": "2400",
+        "IMAGE_BURST": "200",
+        "HOST_USER_SHARE_PERCENT": "80",
         "HOST_CONCURRENCY": "8",
         "HOST_CONCURRENCY_LEASE_MS": "25000",
         "QUOTA_HOLD_MS": "5000",

@@ -31,6 +31,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The web gateway's daily limit per account is flexible: past a share of 10,000 requests a reader goes on while 40,000 are left for the four others (`DAILY_KEPT_FOR_OTHERS`). One account may use 80% of a source's pace instead of half.
+- The web gateway asks its limiter once for most pages and twice for a new cover instead of up to four times (one more on MangaDex). Pictures have their own pace on every source but MangaDex (`IMAGE_RPM`, `IMAGE_BURST`), also when a shop serves them from its own site, and no longer count toward how many requests a source gets at once. Nightly runs faster paces first, to be measured.
 - History is a plain list made for touch: tap a row to go on reading, swipe left to delete, swipe right for the title page and hold for every action. Deleting and clearing a time range offer Undo, chapters read in a row share one line, and wide screens show the last seven days beside the list.
 - Place History in the primary navigation bar (Discover, Library, Search, History) and move Store into the mobile More sheet.
 - outbound recipe, provider, and gateway fetches now send a standard web-browser User-Agent and kind-appropriate Accept/Accept-Language headers while preserving gateway header-injection blocks and imageReferer rules (#943)
