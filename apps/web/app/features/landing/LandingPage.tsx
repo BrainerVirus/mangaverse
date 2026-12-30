@@ -1,7 +1,7 @@
 import { lazy, Suspense, useRef } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { useGSAP } from '@gsap/react';
-import { getRouteApi, Link } from '@tanstack/react-router';
+import { Link, useSearch } from '@tanstack/react-router';
 import { Cloud, CloudOff, Lock } from 'lucide-react';
 import { landingRise, useReducedMotion } from '@app/design-system/motion';
 import { AmbientBackdrop, Badge, Card, buttonSizes, buttonVariants, cn } from '@app/design-system';
@@ -17,7 +17,6 @@ import { LocaleScope } from '../../i18n/LocaleScope.js';
 import { LandingCoverStrip } from './LandingCovers.js';
 import { SignInSkeleton } from '../sync/components/SignInSkeleton.js';
 
-const indexRoute = getRouteApi('/');
 const SignInGate = lazy(() =>
   import('../sync/components/SignInGate.js').then((module) => ({
     default: module.SignInGate,
@@ -95,10 +94,12 @@ export function LandingPage() {
 
 function LocalizedLandingPage() {
   const { t } = useLingui();
-  const signingIn = indexRoute.useSearch({ select: (search) => search.signIn === true });
+  // Not strictly of `/`: after a sign-in the landing stays while the next page loads, and by then
+  // the address is already that page's.
+  const signingIn = useSearch({ strict: false, select: (search) => search.signIn === true });
   // Kept across the sign-in toggle: the gate hands this back after verification,
   // so a visitor sent here from a deep link returns to it.
-  const redirect = indexRoute.useSearch({ select: (search) => search.redirect });
+  const redirect = useSearch({ strict: false, select: (search) => search.redirect });
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
   const retryDb = useLocalDbRetry();

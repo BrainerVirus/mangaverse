@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import {
   fetchOnboardingState,
   isOnboardingFinished,
@@ -334,8 +334,15 @@ function useGateDecision(landing: ReactNode, initialCookie: OnboardingCookie | n
   });
 }
 
-/** Runs the gate's one routing effect for both modes. */
-function useGateRouting(decision: GateDecision): void {
+/**
+ * Runs the gate's one routing effect for both modes. Answers the landing a signed-out visitor has
+ * on screen, until the page after it has loaded.
+ */
+function useGateRouting(
+  decision: GateDecision,
+  landing: ReactNode,
+  leavingEntry: boolean,
+): Readonly<RefObject<ReactNode>> {
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -357,6 +364,8 @@ function useGateRouting(decision: GateDecision): void {
   // One hand-off per visit to `/`: a re-render before the navigation commits must
   // not start a second one.
   const leftLandingRef = useRef(false);
+
+  const landingOnScreenRef = useRef<ReactNode>(undefined);
 
   // The last committed session, so a transition to signed-out can checkpoint
   // where this account was before the gate navigates away (spec §S6).
@@ -396,6 +405,11 @@ function useGateRouting(decision: GateDecision): void {
     });
 
     if (decision.accountGate) {
+      if (decision.isLandingRoute && !decision.launching && holdsLanding(decision)) {
+        landingOnScreenRef.current = landing;
+      } else if (decision.pathname !== '/' && !leavingEntry) {
+        landingOnScreenRef.current = undefined;
+      }
       // A returning reader is about to land on Discover: fetch its code beside the database.
       if (decision.launching && 'returning' in document.documentElement.dataset) {
         // A failed fetch is asked for again, and reported, by the navigation itself.
@@ -444,6 +458,8 @@ function useGateRouting(decision: GateDecision): void {
     decision.isOnboardingRoute,
     decision.keyNeeded,
     decision.launching,
+    landing,
+    leavingEntry,
     decision.onboardingCheckPending,
     decision.lastAccountId,
     decision.offerLanding,
@@ -455,6 +471,26 @@ function useGateRouting(decision: GateDecision): void {
     queryClient,
     router,
   ]);
+
+  return landingOnScreenRef;
+}
+
+/**
+ * Signed-in visitors get the app; everyone else gets the landing (the entry) or the launch splash
+ * (a deep link, until the redirect to the landing runs). While the account's first remote
+ * completion check is pending, it stays so neither setup nor app content flashes.
+ */
+function holdsLanding(
+  decision: Pick<
+    GateDecision,
+    'signedIn' | 'isLandingRoute' | 'keyNeeded' | 'onboardingCheckPending'
+  >,
+): boolean {
+  return (
+    !decision.signedIn ||
+    (decision.isLandingRoute && decision.keyNeeded) ||
+    decision.onboardingCheckPending
+  );
 }
 
 /** What the closed account gate paints: the landing on a web entry, the splash on a deep link. */
@@ -486,27 +522,25 @@ export function OnboardingGate({
   landing,
 }: OnboardingGateProps) {
   const decision = useGateDecision(landing, initialCookie);
-  useGateRouting(decision);
   // The address changes before the page it names has loaded. Until that page is ready the
   // entry is still the last one that arrived, and the shell around it would be empty.
   const leavingEntry = useRouterState({
     select: (state) => state.resolvedLocation?.pathname === '/',
   });
+  const signedInHere = useGateRouting(decision, landing, leavingEntry);
 
   if (decision.accountGate) {
-    // Signed-in visitors get the app; everyone else gets the landing (the entry) or
-    // the launch splash (a deep link, until the redirect to the landing runs).
-    // While the account's first remote completion check is pending, keep the landing
-    // (web entry) or the splash so neither setup nor app content flashes.
-    const holdsLanding =
-      !decision.signedIn ||
-      (decision.isLandingRoute && decision.keyNeeded) ||
-      decision.onboardingCheckPending;
-    if (holdsLanding) {
+    if (holdsLanding(decision)) {
       return <SignedOutEntry landing={landing} launching={decision.launching} />;
     }
-    // Signed in and coming from `/`: the splash stays until the next page can be drawn whole.
-    return decision.pathname === '/' || leavingEntry ? <LaunchSplash /> : <>{children}</>;
+    if (decision.pathname !== '/' && !leavingEntry) return <>{children}</>;
+    // Signed in and coming from `/`: what is on screen stays until the next page can be drawn
+    // whole. That is the splash at a start, and the landing for whoever just signed in on it.
+    return signedInHere.current === undefined ? (
+      <LaunchSplash />
+    ) : (
+      <SignedOutEntry landing={signedInHere.current} launching={false} />
+    );
   }
 
   return decision.showWelcome ? (decision.offerLanding ? landing : fallback) : children;
