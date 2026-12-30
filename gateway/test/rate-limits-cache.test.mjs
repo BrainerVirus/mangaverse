@@ -67,10 +67,12 @@ const HIGH_LIMITS = {
 
 test("limiter config defaults and env overrides stay in bounds", () => {
   const defaults = quotaConfigFromEnv({});
-  assert.equal(defaults.userRpm, 240);
-  assert.equal(defaults.userBurst, 30);
+  assert.equal(defaults.userRpm, 1200);
+  assert.equal(defaults.userBurst, 240);
   assert.equal(defaults.hostRpm, 240);
   assert.equal(defaults.hostBurst, 12);
+  assert.equal(defaults.imageRpm, 2400);
+  assert.equal(defaults.imageBurst, 200);
   assert.equal(defaults.hostUserSharePercent, 50);
   assert.equal(defaults.hostConcurrency, 8);
   assert.equal(defaults.hostConcurrencyLeaseMs, 15_000);
@@ -79,6 +81,8 @@ test("limiter config defaults and env overrides stay in bounds", () => {
     USER_BURST: "4",
     HOST_RPM: "90",
     HOST_BURST: "3",
+    IMAGE_RPM: "600",
+    IMAGE_BURST: "50",
     HOST_USER_SHARE_PERCENT: "250",
     HOST_CONCURRENCY: "2",
     HOST_CONCURRENCY_LEASE_MS: "8000",
@@ -87,6 +91,8 @@ test("limiter config defaults and env overrides stay in bounds", () => {
   assert.equal(custom.userBurst, 4);
   assert.equal(custom.hostRpm, 90);
   assert.equal(custom.hostBurst, 3);
+  assert.equal(custom.imageRpm, 600);
+  assert.equal(custom.imageBurst, 50);
   assert.equal(custom.hostUserSharePercent, 100);
   assert.equal(custom.hostConcurrency, 2);
   assert.equal(custom.hostConcurrencyLeaseMs, 8000);
@@ -138,6 +144,7 @@ test("a fresh user bucket starts at the bounded user burst, never full rpm", asy
   const harness = await createHarness({
     env: {
       USER_RPM: "240",
+      USER_BURST: "30",
       HOST_RPM: "1000",
       HOST_BURST: "100",
       HOST_CONCURRENCY: "100",
@@ -149,7 +156,7 @@ test("a fresh user bucket starts at the bounded user burst, never full rpm", asy
   const send = () => harness.gateway.handle(metaRequest(SEARCH, harness.token, "search"));
   const statuses = [];
   for (let index = 0; index < 31; index += 1) statuses.push((await send()).status);
-  // Default USER_BURST is 30 (not the 240 rpm capacity).
+  // The burst, not the 240 rpm capacity.
   assert.deepEqual(statuses, [...Array(30).fill(200), 429]);
   const limited = await send();
   const body = await limited.json();
@@ -893,7 +900,7 @@ test("/health reports persisted refusal counts and limiter config while remainin
     HOST_BURST: "4",
     HOST_CONCURRENCY: "4",
     USER_DAILY_BUDGET: "50",
-    DAILY_BUDGET: "3",
+    DAILY_BUDGET: "5",
     DAILY_BUDGET_RESERVE: "0",
     METADATA_CACHE_TTL_MS: "45000",
   };
@@ -929,7 +936,7 @@ test("/health reports persisted refusal counts and limiter config while remainin
   assert.equal(body.limits.hostConcurrency, 4);
   assert.equal(body.limits.hostConcurrencyLeaseMs, 15000);
   assert.equal(body.limits.userDaily, 50);
-  assert.equal(body.limits.dailyBudget, 3);
+  assert.equal(body.limits.dailyBudget, 5);
   assert.equal(body.limits.dailyReserve, 0);
   assert.equal(body.limits.metadataCacheTtlMs, 45000);
   assert.equal(body.cache.ttlMs, 45000);
@@ -937,8 +944,9 @@ test("/health reports persisted refusal counts and limiter config while remainin
   assert.equal(body.upstream.rateLimited429, 0);
   assert.equal(body.upstream.parks, 0);
   assert.ok(Array.isArray(body.upstream.parkHorizons));
+  // Two requests, plus the first one's host lease and its release.
   assert.equal(body.budgetRemaining, 1);
-  assert.equal(body.effectiveBudget, 3);
+  assert.equal(body.effectiveBudget, 5);
 
   quota.restart();
   const restarted = await harness.gateway.handle(healthRequest("summary-health"));
@@ -1164,19 +1172,19 @@ test("cache hits skip host/park DO RPCs and keep serving cached metadata during 
     },
   });
 
-  // Miss performs count, user, host, release (no redundant park_check). The policy is read
+  // Miss performs admit, host, release (no redundant park_check). The policy is read
   // once a minute per isolate.
   const first = await harness.gateway.handle(metaRequest(SEARCH, harness.token, "search"));
   assert.equal(first.status, 200);
   assert.equal(first.headers.get("cache-control"), "private, max-age=60");
-  assert.deepEqual(actions, ["count", "policy_read", "user", "host", "release"]);
+  assert.deepEqual(actions, ["policy_read", "admit", "host", "release"]);
 
-  // Cache hit performs only count and user — zero host/park/release DO RPCs.
+  // Cache hit performs only the admission — zero host/park/release DO RPCs.
   actions.length = 0;
   const hit = await harness.gateway.handle(metaRequest(SEARCH, harness.token, "search"));
   assert.equal(hit.status, 200);
   assert.equal(hit.headers.get("cache-control"), "private, max-age=60");
-  assert.deepEqual(actions, ["count", "user"]);
+  assert.deepEqual(actions, ["admit"]);
 
   // Park the provider via an uncached pages call; cached SEARCH still serves with 0 upstream calls,
   // while an uncached DETAIL misses and refuses with 429 endpoint_parked.
