@@ -78,6 +78,8 @@ async function openSpanishReader(page: Page) {
 async function pinReaderChrome(page: Page) {
   await page.goto('/settings/reader');
   await page.getByRole('combobox', { name: 'Reader chrome', exact: true }).click();
+  // On a phone the list is a sheet that slides in by scrolling: a press that scrolls it stops it.
+  await settledBox(page.locator('[data-presentation]'));
   await page.getByRole('option', { name: 'Always visible', exact: true }).click();
   await waitForPingQuiet(page);
 }

@@ -75,7 +75,10 @@ modes (never `full-feed`).
 
 A v2 list may also map `communityScore` (the source's readers' score; state its range with
 `"scoreScale": 5 | 10 | 100` on the operation, 10 when left out) and `chapterCount` (how many
-chapters the source holds, not the newest chapter's number). Cards show both. A missing, zero or
+chapters the source holds, not the newest chapter's number), and `latestChapter` with
+`latestChapterAt` (the newest chapter's number and when it came out). The number is the one after a
+chapter word or `#`, or the only one in the text; the date must be ISO 8601 (`date-iso` turns Unix
+time into it), and without a zone it is read as UTC. Cards show them, and the full new-chapters list groups its titles by that date. A missing, zero or
 unreadable value leaves the number out and keeps the title. An app older than these fields refuses
 the document, so raise the recipe's minimum version with them.
 

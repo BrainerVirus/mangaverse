@@ -1567,7 +1567,120 @@
 }
 
 @utility select-popup-max {
+  max-width: calc(100vw - 1rem);
   max-height: min(24rem, var(--available-height, 24rem));
+}
+
+/* DESIGN.md §7.4 — the same options on a small touch screen: a bottom sheet with 52px rows at the
+   thumb. The engine owns `translate` (the drag), so the popup's own entry keyframes come off. */
+@utility select-sheet {
+  &[data-presentation="sheet"] {
+    --sheet-backdrop: rgb(0 0 0 / 0.55);
+
+    width: 100%;
+    max-width: 100%;
+    max-height: min(86svh, var(--available-height, 86svh));
+    padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+    border-width: 0;
+    border-radius: 1.375rem 1.375rem 0 0;
+    animation: none;
+
+    /* The small handle every bottom sheet has. */
+    &:not([data-surface])::before {
+      content: "";
+      display: block;
+      flex: none;
+      width: 2.25rem;
+      height: 0.25rem;
+      margin: 0 auto 0.5rem;
+      border-radius: 9999px;
+      background-color: color-mix(in srgb, var(--edge) 60%, transparent);
+    }
+
+    /* The list owns the inset, so its scroll shadow runs from side to side of the sheet. */
+    &:has(> [role="listbox"]) {
+      padding-inline: 0;
+      padding-bottom: 0;
+    }
+
+    & > [role="listbox"] {
+      --scroll-fade-inset: 0.5rem;
+      --scroll-fade-inset-end: calc(0.5rem + env(safe-area-inset-bottom));
+
+      padding: 0.5rem 0.5rem var(--scroll-fade-inset-end);
+    }
+
+    & :is([role="option"], [role^="menuitem"]) {
+      min-height: 3.25rem;
+      font-size: 1rem;
+    }
+
+    /* The typing field a combobox brings along: a field here too, whatever it was on the page. */
+    & [data-slot="combobox-input"] {
+      display: block;
+      flex: none;
+      width: calc(100% - 2rem);
+      height: 2.75rem;
+      margin: 0.25rem 1rem;
+      padding-inline: 0.75rem;
+      border: var(--edge-width) solid var(--edge);
+      border-radius: var(--radius-control);
+      background-color: var(--surface);
+      font-size: 1rem;
+
+      &:focus {
+        box-shadow: 0 0 0 2px var(--ring);
+      }
+    }
+
+    /* Several choices: the way out stands beside the field, in view at every height of the sheet. */
+    &:has(> [data-slot="combobox-done"]) [data-slot="combobox-input"] {
+      width: calc(100% - 7rem);
+      margin-inline-end: 6rem;
+    }
+
+    /* A tall list opens half way up, with its own end under the screen: the shadow stands at the
+       screen's edge there and goes as the sheet rises. */
+    &::after {
+      --drawer-expand: inherit;
+
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      top: calc(50dvh - 1.5rem);
+      height: 1.5rem;
+      background: linear-gradient(to top, var(--scroll-fade-bottom-color), transparent);
+      opacity: calc(1 - var(--drawer-expand));
+      pointer-events: none;
+    }
+  }
+}
+
+/* The engine springs its touch sheet whatever the motion setting says. An important declaration
+   outranks a script's animation, so with reduced motion the sheet is just there, then gone. */
+[data-driver="scroll-snap"] {
+  @variant motion-reduce {
+    translate: none !important;
+
+    &[data-closed] {
+      visibility: hidden !important;
+    }
+  }
+}
+
+/* Only the sheet has it: a dropdown closes when the page is pressed. */
+@utility select-sheet-done {
+  display: none;
+
+  [data-presentation="sheet"] > & {
+    display: inline-flex;
+    position: absolute;
+    inset-inline-end: 0.75rem;
+    top: 1.5rem;
+    z-index: 1;
+    width: 5rem;
+    min-height: 2.75rem;
+  }
 }
 
 @utility popover-scroll-max {
@@ -2064,6 +2177,17 @@
     & > :nth-child(2):not(:last-child) {
       grid-row: auto;
     }
+  }
+}
+
+/* Two columns as soon as each holds a name and its answer (320px): rows need far less room than cards. */
+@utility page-columns-snug {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+
+  @container (width >= 42rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -3053,73 +3177,19 @@
   justify-content: safe center;
 }
 
-/* Scroll-edge fades (DESIGN.md "Scroll edges"). A scroller that has hidden content above or
-   below fades that edge out, and the fade is gone once the edge is reached, so the fade itself
-   says "there is more". It is driven by the scroll position with a scroll timeline, so there is
-   no script, no listener and nothing to keep in sync: the top fade grows over the first
-   `--scroll-fade-size` of scrolling and the bottom fade shrinks over the last one. A scroller
-   that does not overflow has an inactive timeline and shows no fade. The mask also fades the
-   element's own background and border, so use it on a scroller with no chrome of its own (a
-   page column, a list inside a surface), not on the surface itself. Engines without scroll
-   timelines (the `@supports` gate) simply show no fade. */
-@property --scroll-fade-top {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
+/* Scroll edges (DESIGN.md "Scroll fades"). A vertical scroller with hidden content above or below
+   shows a dark shadow on that edge, and the shadow is gone once the edge is reached. There is one
+   recipe, for the page column and for every list in a popup, a sheet or a dialog: two sticky
+   overlays above the content (z-index 1) and below sticky chrome (z-index 10 and up), whose
+   opacity follows the scroll position with a scroll timeline, so there is no script. A scroller
+   that does not overflow, and an engine without scroll timelines, shows nothing. Both edges are
+   neutral black in both modes (Option A): 24px with a four-stop eased falloff. The page column
+   already reserves the phone bottom bar with `data-app-nav-offset` padding-bottom, so the bottom
+   overlay clamps above the bar without reserving its height a second time.
 
-@property --scroll-fade-bottom {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes scroll-fade-top {
-  from {
-    --scroll-fade-top: 0px;
-  }
-  to {
-    --scroll-fade-top: var(--scroll-fade-size, 2rem);
-  }
-}
-
-@keyframes scroll-fade-bottom {
-  from {
-    --scroll-fade-bottom: var(--scroll-fade-size, 2rem);
-  }
-  to {
-    --scroll-fade-bottom: 0px;
-  }
-}
-
-@utility scroll-fade-y {
-  @supports (animation-timeline: scroll()) {
-    animation:
-      scroll-fade-top linear both,
-      scroll-fade-bottom linear both;
-    animation-timeline: scroll(self block), scroll(self block);
-    animation-range:
-      0 var(--scroll-fade-size, 2rem),
-      calc(100% - var(--scroll-fade-size, 2rem)) 100%;
-    mask-image: linear-gradient(
-      to bottom,
-      transparent 0,
-      #000 var(--scroll-fade-top),
-      #000 calc(100% - var(--scroll-fade-bottom)),
-      transparent 100%
-    );
-  }
-}
-
-/* The page-column form of the same fade. A mask fades everything under it, including sticky
-   chrome (the notices pinned to the top of the column, the onboarding footer), so the page
-   column draws the fade as two sticky overlays: they sit above the content (z-index 1) and
-   below any sticky chrome (z-index 10 and up), and their opacity follows the same scroll
-   position. The overlays are transparent when the column does not overflow. Both edges are
-   neutral black cast shadows in both modes (Option A): a 24px fade with a four-stop eased
-   falloff, symmetric top and bottom on every screen class. The page column already reserves
-   the phone bottom bar with `data-app-nav-offset` padding-bottom, so the sticky bottom
-   overlay clamps above the bar without reserving the bar height a second time. */
+   Never fade a scroller with a mask: its content dissolves into the surface behind it, which
+   reads as a white smear on a light popup. `lint/css-conventions.mjs` and
+   `ui-conventions/no-vertical-fade-mask` fail on it. */
 @keyframes scroll-fade-overlay-in {
   from {
     opacity: 0;
@@ -3154,8 +3224,9 @@
       animation-timeline: scroll(nearest block);
     }
     &::before {
-      top: 0;
+      top: calc(var(--scroll-fade-inset, 0px) * -1);
       height: var(--fade);
+      margin-inline: calc(var(--scroll-fade-inset, 0px) * -1);
       margin-bottom: calc(var(--fade) * -1);
       background: linear-gradient(
         to bottom,
@@ -3180,8 +3251,9 @@
       display: none;
     }
     &::after {
-      bottom: 0;
+      bottom: calc(var(--scroll-fade-inset-end, var(--scroll-fade-inset, 0px)) * -1);
       height: var(--fade);
+      margin-inline: calc(var(--scroll-fade-inset, 0px) * -1);
       margin-top: calc(var(--fade) * -1);
       background: linear-gradient(
         to top,
@@ -3194,6 +3266,12 @@
       animation-range: calc(100% - var(--fade)) 100%;
     }
   }
+}
+
+/* A list with its own padding names it here (`p-1` goes with `scroll-fade-inset-1`), so the shadow
+   reaches the list's edges on all four sides instead of stopping at the padding. */
+@utility scroll-fade-inset-* {
+  --scroll-fade-inset: calc(var(--spacing) * --value(integer));
 }
 
 /* The clamped text box (ExpandableText): its height and bottom fade come from custom

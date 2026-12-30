@@ -1510,7 +1510,9 @@ describe('SearchPage branch coverage', () => {
 
     await user.click(screen.getByRole('button', { name: 'More actions for Local Berserk' }));
     expect(screen.getByRole('menuitem', { name: 'Favorite' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Status: Reading (current)' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('menuitemradio', { name: 'Status: Reading (current)' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Categories' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Download next unread' })).toBeEnabled();
     expect(screen.getByRole('menuitem', { name: 'Remove from library' })).toBeInTheDocument();

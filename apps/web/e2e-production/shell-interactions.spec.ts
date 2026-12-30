@@ -74,7 +74,7 @@ test('Given single-key shortcuts are suspended from App settings, When shell and
   });
   const toggle = page.getByRole('switch', { name: 'Suspend single-key shortcuts' });
   await expect(toggle).not.toBeChecked();
-  await expect(page.getByRole('heading', { name: 'Accessibility', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This device', level: 2 })).toBeVisible();
   const beforeOn = await currentPing(page);
   await toggle.click();
   await expect(toggle).toBeChecked();

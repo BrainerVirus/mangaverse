@@ -84,6 +84,6 @@ describe('ProviderDetailPage while the provider loads', () => {
 
     expect(screen.getByRole('button', { name: 'Back to extensions' })).toBeEnabled();
     expect(screen.getByRole('region', { name: 'Provider details' })).toBeInTheDocument();
-    expect(container.querySelectorAll('.rounded-box.border').length).toBeGreaterThanOrEqual(3);
+    expect(container.querySelectorAll('[data-section-skeleton]').length).toBeGreaterThanOrEqual(3);
   });
 });

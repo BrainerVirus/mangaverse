@@ -2,8 +2,6 @@ import { useLingui } from '@lingui/react/macro';
 import type { PlatformUpdateState } from '@app/platform';
 import {
   Button,
-  Card,
-  CardContent,
   LoadingState,
   PageColumn,
   PageColumns,
@@ -21,9 +19,8 @@ import {
 } from '../describe-update.js';
 
 export interface UpdatesPageProps {
-  /** `null` while main has not answered yet, or in a build with no desktop bridge. */
+  /** `null` while main has not answered yet. */
   readonly state: PlatformUpdateState | null;
-  readonly isDesktop: boolean;
   onCheck: () => void;
   onInstall: () => void;
 }
@@ -45,34 +42,13 @@ export function UpdatesPage(props: UpdatesPageProps) {
   );
 }
 
-function LocalizedUpdatesPage({ state, isDesktop, onCheck, onInstall }: UpdatesPageProps) {
+function LocalizedUpdatesPage({ state, onCheck, onInstall }: UpdatesPageProps) {
   const { t, i18n } = useLingui();
   const title = t({ id: 'settings.nav.updates', message: 'Updates' });
   const descriptionText = t({
     id: 'updates.description',
     message: 'Keep MangaVerse current. Updates download in the background.',
   });
-
-  if (!isDesktop) {
-    return (
-      <PageContainer variant="read">
-        <section aria-label={title} className="flex flex-col gap-6">
-          <PageHeader title={title} description={descriptionText} />
-          <Card>
-            <CardContent className="p-4">
-              <p className="text-sm text-muted-foreground">
-                {t({
-                  id: 'updates.webNote',
-                  message:
-                    'Updates are handled by the desktop app. In a browser you always run the current version.',
-                })}
-              </p>
-            </CardContent>
-          </Card>
-        </section>
-      </PageContainer>
-    );
-  }
 
   if (state === null) {
     return (
@@ -111,7 +87,7 @@ function LocalizedUpdatesPage({ state, isDesktop, onCheck, onInstall }: UpdatesP
           }
         />
 
-        <PageColumns gap="loose">
+        <PageColumns>
           <PageColumn>
             <SettingsSection title={t({ id: 'library.statusLabel', message: 'Status' })}>
               <output className="block text-sm font-medium text-foreground">

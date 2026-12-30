@@ -1,5 +1,10 @@
 /* oxlint-disable shadcn/no-inline-styles -- the custom swatch previews the saved colour, a runtime CSS value that cannot be a static class. */
 import { useId, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import {
+  READER_BACKGROUND_SWATCHES,
+  readerBackgroundSwatch,
+  type ReaderBackgroundSwatch,
+} from '../core/background-swatches.js';
 import { withLabelDefaults } from '../ui/label-defaults.js';
 import {
   ArrowDown,
@@ -33,6 +38,7 @@ import {
   SheetTitle,
   Slider,
   cn,
+  moveThroughRadios,
   useStateReducer,
 } from '@app/design-system';
 import { fadeIn, fadeOut, useGsapContext, useReducedMotion } from '@app/design-system/motion';
@@ -59,7 +65,6 @@ export type ReaderSettingsChangeHandler = (
 ) => void;
 
 /** The background swatches, darkest first; `custom` is any other colour. */
-export type ReaderBackgroundSwatch = 'black' | 'stage' | 'graphite' | 'paper' | 'white';
 
 export interface ReaderSettingsSheetLabels {
   readonly close: string;
@@ -255,24 +260,6 @@ const FIT_ICONS: Readonly<Record<ReaderSettings['fitMode'], typeof Sparkles>> = 
   original: Scan,
 };
 
-/**
- * The swatch colours. They match the `data-reader-swatch` fills in the design-system stylesheet,
- * so the tiles paint from static CSS while the saved value stays the hex string.
- */
-const READER_BACKGROUND_SWATCHES: readonly (readonly [ReaderBackgroundSwatch, string])[] = [
-  ['black', '#000000'],
-  ['stage', '#0c0b0a'],
-  ['graphite', '#2a2a2c'],
-  ['paper', '#efe9dd'],
-  ['white', '#ffffff'],
-];
-
-/** The swatch a saved colour matches, or `custom`. */
-export function readerBackgroundSwatch(color: string): ReaderBackgroundSwatch | 'custom' {
-  const normalized = color.trim().toLowerCase();
-  return READER_BACKGROUND_SWATCHES.find(([, hex]) => hex === normalized)?.[0] ?? 'custom';
-}
-
 /** A labelled stage tile row: the label names the radio group it sits over. */
 function SegmentRow<T extends string>({
   label,
@@ -353,6 +340,8 @@ function BackgroundSwatches({
     <div
       role="radiogroup"
       aria-label={label}
+      tabIndex={-1}
+      onKeyDown={moveThroughRadios}
       className="grid grid-cols-6 gap-1.5"
       data-testid="reader-background-swatches"
     >
@@ -363,6 +352,7 @@ function BackgroundSwatches({
             name={name}
             value={hex}
             checked={checked === swatch}
+            tabIndex={checked === 'custom' ? -1 : undefined}
             onChange={() => onChange(hex)}
             className="peer sr-only"
           />
@@ -376,6 +366,7 @@ function BackgroundSwatches({
           type="color"
           role="radio"
           aria-checked={checked === 'custom'}
+          tabIndex={checked === 'custom' ? 0 : -1}
           aria-label={copy.backgrounds.custom}
           value={value}
           onChange={(event) => onChange(event.target.value)}
@@ -908,11 +899,11 @@ export function ReaderDiagnosticsPanel({
           </dl>
           {diagnostics.events.length > 0 ? (
             <ol
-              className="scroll-fade-y max-h-40 flex flex-col gap-1 overflow-y-auto text-xs"
+              className="scroll-fade-overlay-y max-h-40 overflow-y-auto text-xs"
               aria-label={copy.recentEvents}
             >
               {diagnostics.events.slice(0, 6).map((event) => (
-                <li key={event.id} className="flex justify-between gap-2">
+                <li key={event.id} className="flex justify-between gap-2 py-0.5">
                   <span>
                     {event.kind === 'page'
                       ? copy.pageEvent(

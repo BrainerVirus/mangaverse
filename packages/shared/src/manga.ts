@@ -104,6 +104,10 @@ export interface MangaIdentity {
   readonly communityScore?: number;
   /** How many chapters the source holds, when a list gave it. */
   readonly chapterCount?: number;
+  /** The newest chapter's number, when a list gave it. */
+  readonly latestChapter?: string;
+  /** When the newest chapter came out (ISO instant), when a list gave it. */
+  readonly latestChapterAt?: string;
   /** True when this identity was merged from multiple provider results. */
   readonly merged: boolean;
   /** IDs of identities absorbed into this one (for unmerge). */
