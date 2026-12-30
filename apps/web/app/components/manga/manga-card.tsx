@@ -190,12 +190,18 @@ function hasOfflineBadge(offline: OfflineSummary | undefined): offline is Offlin
   return offline !== undefined && (offline.state === 'complete' || offline.state === 'partial');
 }
 
-/** Content rating in the meta row as `caution` (DESIGN.md §7.3): glyph + word, never colour alone. */
-function RatingBadge({ rating }: { rating: CardRating }) {
+/** Content rating as `caution` (DESIGN.md §7.3): glyph + word, or a small cover's glyph alone. */
+function RatingBadge({
+  rating,
+  size = 'meta',
+}: {
+  readonly rating: CardRating;
+  readonly size?: 'meta' | 'glyph';
+}) {
   const icon = rating.explicit ? <ShieldAlert aria-hidden="true" /> : <EyeOff aria-hidden="true" />;
   return (
-    <Badge as="span" variant="caution" size="meta" icon={icon}>
-      {rating.label}
+    <Badge as="span" variant="caution" size={size} icon={icon}>
+      {size === 'glyph' ? <span className="sr-only">{rating.label}</span> : rating.label}
     </Badge>
   );
 }
@@ -493,6 +499,8 @@ function PosterText({
   const { t } = useLingui();
   const count = unreadCount ?? 0;
   const rail = density === 'rail';
+  // A small cover has no room for the words, in any language: they are still spoken.
+  const badge = rail ? 'glyph' : 'meta';
   return (
     <>
       <span aria-hidden="true" className="poster-fade absolute inset-0" />
@@ -513,8 +521,8 @@ function PosterText({
         ) : null}
         {hasOfflineBadge(offline) || rating !== undefined ? (
           <span className="order-first flex flex-wrap gap-1">
-            <OfflineBadge summary={offline} size="meta" />
-            {rating === undefined ? null : <RatingBadge rating={rating} />}
+            <OfflineBadge summary={offline} size={badge} onArt />
+            {rating === undefined ? null : <RatingBadge rating={rating} size={badge} />}
           </span>
         ) : null}
       </span>

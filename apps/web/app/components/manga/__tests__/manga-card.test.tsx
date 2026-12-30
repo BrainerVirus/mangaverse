@@ -87,7 +87,10 @@ describe('MangaCard offline badge', () => {
         />,
       );
 
-      const offline = screen.getByText('3/4 offline');
+      const offline = screen.getByLabelText('3 of 4 chapters offline');
+      expect(offline).toHaveTextContent('3/4 offline');
+      // Solid over the art: the soft fill is see-through, and dark ink on the dark fade is lost.
+      expect(offline).toHaveClass('bg-secondary');
       expect(offline).toHaveAttribute('aria-label', '3 of 4 chapters offline');
       expect(offline.closest('[data-poster-text]')).not.toBeNull();
       expect(screen.getByText('2 unread').closest('.pointer-events-none')).toHaveClass(

@@ -15,6 +15,7 @@ import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 test.describe.configure({ timeout: 180_000 });
 
 const SHOTS = process.env.TITLE_INFO_SHOTS_DIR;
+const SECOND_ID = 'e2e10001-0000-4000-8000-000000000000';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const STATUSES = ['ongoing', 'completed', 'hiatus', 'cancelled', 'ongoing', 'completed'] as const;
 
@@ -169,5 +170,57 @@ test.describe('on the narrowest phone', () => {
         expect(await cutWords(page), `${path} in ${locale}`).toEqual([]);
       }
     }
+  });
+
+  test('Given saved titles with every badge, Then the wall keeps them inside each cover and clear of the heart', async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    await serve(page);
+    await routeMangaDex(page, 'detail', (route, target) => {
+      const [, , id, list] = new URL(target).pathname.split('/');
+      if (list !== undefined)
+        return id === SECOND_ID
+          ? route.fulfill(json({ result: 'ok', data: [], total: 0, limit: 100, offset: 0 }))
+          : route.fallback();
+      const detail = JSON.parse(readFileSync(`${fixturesDir}/detail.json`, 'utf8'));
+      const title = { en: `Lantern ${id?.slice(0, 4)} The Long Chronicle of the Summoner` };
+      const attributes = { ...detail.data.attributes, title, contentRating: 'suggestive' };
+      return route.fulfill(json({ ...detail, data: { ...detail.data, id, attributes } }));
+    });
+    for (const id of [`dev-md-${SECOND_ID}`, MANGADEX_APP_MANGA_ID]) {
+      await page.goto(`/manga/${id}`);
+      await page.getByRole('button', { name: 'Add to library' }).click({ timeout: 30_000 });
+      await expect(page.getByText('In library', { exact: true })).toBeVisible();
+      await waitForPingQuiet(page);
+    }
+    await page.getByRole('button', { name: 'Download chapter 43', exact: true }).click();
+    await expect(page.locator('[data-detail-header]').getByText('1/4 offline')).toBeVisible({
+      timeout: 60_000,
+    });
+    await waitForPingQuiet(page);
+
+    await page.goto('/library');
+    const wall = page.locator('[data-library-card]');
+    await expect(wall).toHaveCount(2, { timeout: 30_000 });
+    await expect(wall.getByText('1/4 offline')).toHaveCount(1);
+    await expect(wall.getByText('Suggestive')).toHaveCount(2);
+    await shot(page, 'narrow-wall');
+    expect(await cutWords(page)).toEqual([]);
+    const faults = await wall.evaluateAll((cards) =>
+      cards.flatMap((card) => {
+        const cover = card.querySelector('[data-manga-cover]')!.getBoundingClientRect();
+        const heart = card.querySelector('[data-library-heart]')!.getBoundingClientRect();
+        const badges = [...card.querySelectorAll('[data-poster-text] > .order-first > *')];
+        return badges.flatMap((badge) => {
+          const box = badge.getBoundingClientRect();
+          const inside = box.left >= cover.left && box.right <= cover.right && box.top >= cover.top;
+          const clear = box.top >= heart.bottom || box.right <= heart.left;
+          return inside && clear ? [] : [`${badge.textContent} inside ${inside} clear ${clear}`];
+        });
+      }),
+    );
+    expect(faults).toEqual([]);
   });
 });

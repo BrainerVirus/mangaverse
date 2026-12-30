@@ -1975,8 +1975,8 @@
   background-image: linear-gradient(
     to top,
     var(--poster-ink) 0 18%,
-    color-mix(in srgb, var(--poster-ink) 78%, transparent) 38%,
-    transparent 60%
+    color-mix(in srgb, var(--poster-ink) 78%, transparent) max(38%, 5rem),
+    transparent max(60%, 7.5rem)
   );
 }
 

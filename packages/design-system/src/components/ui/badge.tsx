@@ -4,7 +4,8 @@ import { cn } from '@design-system/lib/cn.js';
 interface BadgeBaseProps extends React.HTMLAttributes<HTMLElement> {
   /** `span` for phrasing contexts such as inside a `<button>`; styles are identical. */
   as?: 'div' | 'span';
-  size?: 'default' | 'meta';
+  /** `glyph` is the icon alone, for a cover too small for a word: pass the word as `sr-only`. */
+  size?: 'default' | 'meta' | 'glyph';
 }
 
 interface StampBadgeProps extends BadgeBaseProps {
@@ -48,8 +49,9 @@ const Badge = React.forwardRef<HTMLElement, BadgeProps>(
       {
         ref,
         className: cn(
-          'inline-flex items-center rounded-badge border-(length:--edge-width) border-edge px-2.5 py-0.5 transition-colors',
-          size === 'meta' ? 'type-meta' : 'text-xs font-semibold',
+          'inline-flex items-center rounded-badge border-(length:--edge-width) border-edge py-0.5 transition-colors',
+          size === 'glyph' ? 'px-1' : 'px-2.5',
+          size === 'default' ? 'text-xs font-semibold' : 'type-meta',
           icon !== undefined && 'gap-1.5 [&>svg]:size-3.5 [&>svg]:shrink-0',
           {
             'bg-primary text-primary-foreground': variant === 'default',

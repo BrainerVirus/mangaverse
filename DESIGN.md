@@ -477,7 +477,8 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   (`cover-grid-wall`: 3 columns on phones, then 120px covers 12px apart, at most 8, then 10 from
   1400px of page and 14 from 2000px). A wall poster
   keeps the unread count, offline mark, heart, title and content rating; its source, reading status
-  and progress are left out. List and compact stay framed rows.
+  and progress are left out. On a cover this small the offline and rating badges are their glyph alone
+  (`size="glyph"`), the words still spoken, and the fade is never shorter than its text. List and compact stay framed rows.
 - **A source's own numbers sit in the last of those lines** (`PosterNumbers`): the readers' score
   as a star with one decimal, 0 to 10, then the chapter count. A missing number leaves nothing behind. When a
   source sends scores after its lists, the line is held open from the start and the numbers come last
