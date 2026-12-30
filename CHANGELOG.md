@@ -36,6 +36,7 @@ All notable changes to this project are documented here. The format follows
 - On phones the library filters, a title's preview and a shop's error details open from the bottom of the screen too, not from the side.
 - The edge of a scrolling list is the same dark shadow as the page's; it no longer fades to white.
 - App settings put the language, space for covers and shortcuts together under "This device", and the reader settings of one title show only what differs from your other titles.
+- The web gateway asks its limiter once for a page and twice for a new cover instead of up to four times (one more on MangaDex). Pictures have their own pace on every source but MangaDex (`IMAGE_RPM`, `IMAGE_BURST`), also when a shop serves them from its own site, and no longer count toward how many requests a source gets at once. Nightly runs faster paces first, to be measured.
 - History is a plain list made for touch: tap a row to go on reading, swipe left to delete, swipe right for the title page and hold for every action. Deleting and clearing a time range offer Undo, chapters read in a row share one line, and wide screens show the last seven days beside the list.
 - Place History in the primary navigation bar (Discover, Library, Search, History) and move Store into the mobile More sheet.
 - outbound recipe, provider, and gateway fetches now send a standard web-browser User-Agent and kind-appropriate Accept/Accept-Language headers while preserving gateway header-injection blocks and imageReferer rules (#943)

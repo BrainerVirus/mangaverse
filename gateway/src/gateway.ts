@@ -37,8 +37,10 @@ import {
   parseRetryAfter,
   readNonNegativeInt,
   readPositiveInt,
+  type Admission,
   type HostConsumeResult,
   type InvocationDecision,
+  type QuotaGrant,
   type QuotaRefusal,
 } from './limits.ts';
 import {
@@ -179,24 +181,29 @@ interface RequestContext {
   readonly hold: HoldBurst;
 }
 
-type HoldBurst = <T extends { readonly ok: true } | QuotaRefusal>(
-  ask: (holdMs: number) => Promise<T>,
-) => Promise<T>;
+type HoldBurst = (
+  ask: (holdMs: number) => Promise<HostConsumeResult>,
+  first?: HostConsumeResult,
+) => Promise<HostConsumeResult>;
 
 /**
- * Holds a request through a short account/host rate wait instead of refusing it, so a
+ * Holds a request through a short host rate wait instead of refusing it, so a
  * page's opening burst is smoothed rather than answered 429. Upstream parks and the
- * daily limits are never held: waiting cannot clear those.
+ * daily limits are never held: waiting cannot clear those. `first` is an answer the caller has.
  */
 function createBurstHold(maxHoldMs: number, sleep: (ms: number) => Promise<void>): HoldBurst {
-  return async (ask) => {
+  return async (ask, first) => {
     let remaining = maxHoldMs;
+    let given = first;
     for (;;) {
       const budget = remaining >= MIN_HOLD_STEP_MS ? remaining : 0;
-      const decision = await ask(budget);
-      if (decision.ok || (decision.kind !== 'user_rate' && decision.kind !== 'host_rate')) {
+      const decision = given ?? (await ask(budget));
+      given = undefined;
+      if (decision.ok) {
+        if (decision.waitMs > 0) await sleep(decision.waitMs);
         return decision;
       }
+      if (decision.kind !== 'host_rate') return decision;
       if (decision.retryAfterMs > budget) return decision;
       const wait = Math.max(MIN_HOLD_STEP_MS, decision.retryAfterMs);
       await sleep(wait);
@@ -220,19 +227,26 @@ interface QuotaStatusSnapshot {
   readonly upstream?: Record<string, unknown>;
 }
 
+interface HostRequest {
+  readonly host: string;
+  readonly endpoint: string;
+  readonly providerId: string;
+  readonly image: boolean;
+}
+
 interface QuotaClient {
   readonly policyStore: PolicyStore;
   countInvocation(): Promise<InvocationDecision>;
-  consumeUser(userId: string, holdMs: number): Promise<{ readonly ok: true } | QuotaRefusal>;
-  consumeHost(
+  /** Counts the request, admits the account and, with `host`, takes the host, in one call. */
+  admit(userId: string, holdMs: number, host?: HostRequest): Promise<Admission>;
+  consumeHost(userId: string, holdMs: number, host: HostRequest): Promise<HostConsumeResult>;
+  releaseHost(host: string, leaseId: string): Promise<void>;
+  /** Whether the source is parked, without taking a turn. */
+  checkPark(
     host: string,
     endpoint: string,
-    userId: string,
     providerId: string,
-    holdMs: number,
-    image: boolean,
-  ): Promise<HostConsumeResult>;
-  releaseHost(host: string, leaseId: string): Promise<void>;
+  ): Promise<{ readonly ok: true } | (QuotaRefusal & { readonly kind: 'endpoint_parked' })>;
   parkProvider(
     providerId: string,
     domains: readonly string[],
@@ -246,6 +260,56 @@ interface QuotaClient {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readInvocation(body: unknown): InvocationDecision {
+  if (
+    !isRecord(body) ||
+    body['ok'] !== true ||
+    typeof body['budgetSpent'] !== 'boolean' ||
+    typeof body['budgetRemaining'] !== 'number' ||
+    typeof body['retryAfterMs'] !== 'number'
+  ) {
+    throw new LimiterUnavailableError('quota_count_shape');
+  }
+  return {
+    ok: true,
+    budgetSpent: body['budgetSpent'],
+    budgetRemaining: body['budgetRemaining'],
+    retryAfterMs: body['retryAfterMs'],
+  };
+}
+
+function readUserDecision(body: unknown): QuotaGrant | QuotaRefusal {
+  if (isRecord(body)) {
+    const { ok, waitMs, kind, retryAfterMs } = body;
+    if (ok === true && typeof waitMs === 'number') return { ok, waitMs };
+    if (
+      ok === false &&
+      (kind === 'user_rate' || kind === 'user_daily') &&
+      typeof retryAfterMs === 'number'
+    ) {
+      return { ok, kind, retryAfterMs };
+    }
+  }
+  throw new LimiterUnavailableError('quota_user_shape');
+}
+
+function readHostDecision(body: unknown): HostConsumeResult {
+  if (isRecord(body)) {
+    const { ok, waitMs, leaseId, kind, retryAfterMs } = body;
+    if (ok === true && typeof waitMs === 'number') {
+      return { ok, waitMs, ...(typeof leaseId === 'string' ? { leaseId } : {}) };
+    }
+    if (
+      ok === false &&
+      (kind === 'host_rate' || kind === 'endpoint_parked') &&
+      typeof retryAfterMs === 'number'
+    ) {
+      return { ok, kind, retryAfterMs };
+    }
+  }
+  throw new LimiterUnavailableError('quota_host_shape');
 }
 
 function createQuotaClient(ctx: {
@@ -311,63 +375,36 @@ function createQuotaClient(ctx: {
       },
     },
     async countInvocation() {
-      const body = await call({ action: 'count' });
-      if (
-        body['ok'] !== true ||
-        typeof body['budgetSpent'] !== 'boolean' ||
-        typeof body['budgetRemaining'] !== 'number' ||
-        typeof body['retryAfterMs'] !== 'number'
-      ) {
-        throw new LimiterUnavailableError('quota_count_shape');
-      }
-      return {
-        ok: true,
-        budgetSpent: body['budgetSpent'],
-        budgetRemaining: body['budgetRemaining'],
-        retryAfterMs: body['retryAfterMs'],
-      };
+      return readInvocation(await call({ action: 'count' }));
     },
-    async consumeUser(userId, holdMs) {
-      const body = await call({ action: 'user', userId, holdMs });
-      if (body['ok'] === true) return { ok: true };
-      if (
-        body['ok'] === false &&
-        (body['kind'] === 'user_rate' || body['kind'] === 'user_daily') &&
-        typeof body['retryAfterMs'] === 'number'
-      ) {
-        return {
-          ok: false,
-          kind: body['kind'],
-          retryAfterMs: body['retryAfterMs'],
-        };
-      }
-      throw new LimiterUnavailableError('quota_user_shape');
-    },
-    async consumeHost(host, endpoint, userId, providerId, holdMs, image) {
+    async admit(userId, holdMs, host) {
       const body = await call({
-        action: 'host',
+        action: 'admit',
+        userId,
+        holdMs,
+        ...(host !== undefined ? { host } : {}),
+      });
+      const invocation = readInvocation(body['invocation']);
+      if (invocation.budgetSpent) return { invocation };
+      const user = readUserDecision(body['user']);
+      if (!user.ok || host === undefined) return { invocation, user };
+      return { invocation, user, host: readHostDecision(body['host']) };
+    },
+    async consumeHost(userId, holdMs, host) {
+      return readHostDecision(await call({ action: 'host', userId, holdMs, ...host }));
+    },
+    async checkPark(host, endpoint, providerId) {
+      const { ok, kind, retryAfterMs } = await call({
+        action: 'park_check',
         host,
         endpoint,
-        userId,
         providerId,
-        holdMs,
-        image,
       });
-      if (body['ok'] === true && typeof body['leaseId'] === 'string') {
-        return { ok: true, leaseId: body['leaseId'] };
+      if (ok === true) return { ok };
+      if (ok === false && kind === 'endpoint_parked' && typeof retryAfterMs === 'number') {
+        return { ok, kind, retryAfterMs };
       }
-      if (
-        body['ok'] === false &&
-        (body['kind'] === 'host_rate' || body['kind'] === 'endpoint_parked') &&
-        typeof body['retryAfterMs'] === 'number'
-      ) {
-        return {
-          ok: false,
-          kind: body['kind'],
-          retryAfterMs: body['retryAfterMs'],
-        };
-      }
-      throw new LimiterUnavailableError('quota_host_shape');
+      throw new LimiterUnavailableError('quota_park_shape');
     },
     async releaseHost(host, leaseId) {
       const body = await call({ action: 'release', host, leaseId });
@@ -856,7 +893,10 @@ interface FetchPlanContext {
   readonly timeoutMs: number;
   readonly maxBytes: number;
   readonly maxRedirects: number;
-  readonly invocation: InvocationDecision;
+  /** The first host's answer, when it came with the admission. */
+  readonly hostDecision?: HostConsumeResult | undefined;
+  /** Whether that answer is older than a wait for the account. */
+  readonly waited: boolean;
   readonly killState: KillSwitchState;
 }
 
@@ -919,6 +959,20 @@ function reviewedEndpoint(
     : host;
 }
 
+function hostRequest(
+  entry: CompiledPolicyEntry,
+  plan: CompiledOperationPlan,
+  target: URL,
+): HostRequest {
+  const host = normalizedHost(target);
+  return {
+    host,
+    endpoint: reviewedEndpoint(entry.document, plan, host, target.pathname),
+    providerId: entry.providerId,
+    image: hasImagePace(entry.document, plan.name, host, target.pathname),
+  };
+}
+
 type FetchFieldsResult =
   | { readonly ok: true; readonly params: URLSearchParams }
   | { readonly ok: false; readonly reason: 'body_too_large' | 'read_error' };
@@ -938,14 +992,32 @@ async function readFetchFields(request: Request): Promise<FetchFieldsResult> {
   }
 }
 
+/**
+ * The turn of a request that waited for it, or the refusal of a source that has asked everyone to
+ * stop meanwhile. Its lease goes back unless the request may go out.
+ */
+async function stillOpen(
+  quota: QuotaClient,
+  { host, endpoint, providerId }: HostRequest,
+  turn: HostConsumeResult & { readonly ok: true },
+): Promise<HostConsumeResult> {
+  let open = false;
+  try {
+    const park = await quota.checkPark(host, endpoint, providerId);
+    open = park.ok;
+    return park.ok ? turn : park;
+  } finally {
+    if (!open && turn.leaseId !== undefined) await leaseReleaser(quota, host, turn.leaseId)();
+  }
+}
+
 async function fetchUpstream(
   ctx: RequestContext,
   start: URL,
   planContext: FetchPlanContext,
 ): Promise<FetchOutcome> {
   const { killSwitch, quota, log } = ctx;
-  const { entry, plan, userId, timeoutMs, maxBytes, maxRedirects, invocation, killState } =
-    planContext;
+  const { entry, plan, userId, timeoutMs, maxBytes, maxRedirects, killState } = planContext;
   let target = start;
   let activeContentTypes: readonly string[] = plan.contentTypes;
 
@@ -955,39 +1027,16 @@ async function fetchUpstream(
     if (killSwitch.isHostDisabled(killState, host)) {
       return { kind: 'refused', response: json({ error: 'not_available' }, 404, ctx.cors) };
     }
-    if (hop === 0 && invocation.budgetSpent) {
-      try {
-        await quota.recordRefusal('gateway_quota', 'budget');
-      } catch {
-        // Counter persistence is best-effort; the stop still applies.
-      }
-      log?.({
-        event: 'budget_refused',
-        source: 'gateway_quota',
-        scope: 'budget',
-        provider: entry.providerId,
-        operation: plan.name,
-        host,
-        endpoint,
-        retryAfterMs: invocation.retryAfterMs,
-      });
-      return {
-        kind: 'refused',
-        response: budgetResponse(ctx.cors, invocation.retryAfterMs),
-      };
-    }
     let hostDecision: HostConsumeResult;
     try {
-      hostDecision = await ctx.hold((holdMs) =>
-        quota.consumeHost(
-          host,
-          endpoint,
-          userId,
-          entry.providerId,
-          holdMs,
-          hasImagePace(entry.document, plan.name, host),
-        ),
+      const request = hostRequest(entry, plan, target);
+      hostDecision = await ctx.hold(
+        (holdMs) => quota.consumeHost(userId, holdMs, request),
+        hop === 0 ? planContext.hostDecision : undefined,
       );
+      if (hostDecision.ok && (hostDecision.waitMs > 0 || (hop === 0 && planContext.waited))) {
+        hostDecision = await stillOpen(quota, request, hostDecision);
+      }
     } catch (error) {
       log?.({
         event: 'limiter_unavailable',
@@ -1027,7 +1076,8 @@ async function fetchUpstream(
         ),
       };
     }
-    const release = leaseReleaser(quota, host, hostDecision.leaseId);
+    const { leaseId } = hostDecision;
+    const release = leaseId === undefined ? undefined : leaseReleaser(quota, host, leaseId);
     let keepLease = false;
     try {
       let response: Response;
@@ -1245,9 +1295,16 @@ async function fetchUpstream(
       }
 
       keepLease = true;
-      return { kind: 'response', response, host, hops: hop + 1, maxBytes, release };
+      return {
+        kind: 'response',
+        response,
+        host,
+        hops: hop + 1,
+        maxBytes,
+        ...(release !== undefined ? { release } : {}),
+      };
     } finally {
-      if (!keepLease) await release();
+      if (!keepLease) await release?.();
     }
   }
 
@@ -1317,10 +1374,9 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     now,
     log,
   });
-  const hold = createBurstHold(
-    readNonNegativeInt(env.QUOTA_HOLD_MS, DEFAULT_QUOTA_HOLD_MS),
-    deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
-  );
+  const quotaHoldMs = readNonNegativeInt(env.QUOTA_HOLD_MS, DEFAULT_QUOTA_HOLD_MS);
+  const sleep = deps.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const hold = createBurstHold(quotaHoldMs, sleep);
   const cache = createMetadataCache({
     ttlMs: readNonNegativeInt(env.METADATA_CACHE_TTL_MS, DEFAULT_METADATA_CACHE_TTL_MS),
     maxStaleAgeMs: readNonNegativeInt(
@@ -1481,9 +1537,10 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     );
   }
 
+  /** `meter` tells the caller that the admission has counted this invocation. */
   async function handleFetch(
     request: Request,
-    invocation: InvocationDecision,
+    meter: { counted: boolean },
     cors: Readonly<Record<string, string>>,
   ): Promise<Response> {
     if (request.method !== 'GET' && request.method !== 'POST') {
@@ -1650,14 +1707,45 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     const targetHost = normalizedHost(targetUrl);
     const targetEndpoint = reviewedEndpoint(entry.document, plan, targetHost, targetUrl.pathname);
 
-    let userDecision: { readonly ok: true } | QuotaRefusal;
+    // Never cache POST responses in edge/isolate caches: Cache API rejects POST
+    // keys and POST payloads vary by body, so caching would risk cross-request leaks.
+    const cacheKind: CacheKind | undefined =
+      plan.method !== 'GET'
+        ? undefined
+        : cache.enabled && METADATA_CACHE_OPERATIONS.has(plan.name)
+          ? 'metadata'
+          : coverCache.enabled && isCoverCacheEligible(entry, plan, operationParam, targetUrl)
+            ? 'cover'
+            : undefined;
+
+    let admission: Admission;
     try {
-      userDecision = await hold((holdMs) => quota.consumeUser(userId, holdMs));
+      // A cached answer needs no host turn, so only a request that always goes out asks for it.
+      admission = await quota.admit(
+        userId,
+        quotaHoldMs,
+        cacheKind === undefined ? hostRequest(entry, plan, targetUrl) : undefined,
+      );
+      meter.counted = true;
     } catch (error) {
       return limiterRefusal(
-        error instanceof LimiterUnavailableError ? error.message : 'user',
+        error instanceof LimiterUnavailableError ? error.message : 'admit',
         cors,
       );
+    }
+    const { invocation, user: userDecision } = admission;
+    if (invocation.budgetSpent || userDecision === undefined) {
+      log?.({
+        event: 'budget_refused',
+        source: 'gateway_quota',
+        scope: 'budget',
+        provider: entry.providerId,
+        operation: plan.name,
+        host: targetHost,
+        endpoint: targetEndpoint,
+        retryAfterMs: invocation.retryAfterMs,
+      });
+      return budgetResponse(cors, invocation.retryAfterMs);
     }
     if (!userDecision.ok) {
       const scope = userDecision.kind;
@@ -1699,24 +1787,12 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       );
     }
 
-    if (invocation.budgetSpent) {
-      try {
-        await quota.recordRefusal('gateway_quota', 'budget');
-      } catch {
-        // Counter persistence is best-effort; the stop still applies.
-      }
-      log?.({
-        event: 'budget_refused',
-        source: 'gateway_quota',
-        scope: 'budget',
-        provider: entry.providerId,
-        operation: plan.name,
-        host: targetHost,
-        endpoint: targetEndpoint,
-        retryAfterMs: invocation.retryAfterMs,
-      });
-      return budgetResponse(cors, invocation.retryAfterMs);
-    }
+    const userWaitMs = userDecision.waitMs;
+    if (userWaitMs > 0) await sleep(userWaitMs);
+    const hostDecision =
+      admission.host?.ok === true
+        ? { ...admission.host, waitMs: Math.max(0, admission.host.waitMs - userWaitMs) }
+        : admission.host;
 
     const ctx: RequestContext = {
       env,
@@ -1743,20 +1819,10 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       timeoutMs: effectiveTimeout,
       maxBytes: effectiveMaxBytes,
       maxRedirects: effectiveMaxRedirects,
-      invocation,
+      hostDecision,
+      waited: userWaitMs > 0 && hostDecision !== undefined,
       killState,
     };
-
-    // Never cache POST responses in edge/isolate caches: Cache API rejects POST
-    // keys and POST payloads vary by body, so caching would risk cross-request leaks.
-    const cacheKind: CacheKind | undefined =
-      plan.method !== 'GET'
-        ? undefined
-        : cache.enabled && METADATA_CACHE_OPERATIONS.has(plan.name)
-          ? 'metadata'
-          : coverCache.enabled && isCoverCacheEligible(entry, plan, operationParam, targetUrl)
-            ? 'cover'
-            : undefined;
 
     if (cacheKind !== undefined) {
       const activeCache = cacheKind === 'cover' ? coverCache : cache;
@@ -1824,6 +1890,13 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     // Every non-preflight invocation, denials included, spends the
     // Workers daily allowance. The decision lives in the shared Durable Object;
     // a missing/failing limiter refuses closed instead of using isolate state.
+    // An admitted fetch is counted with its admission, so only a denied one asks here.
+    let denied: Response | undefined;
+    if (path === '/fetch') {
+      const meter = { counted: false };
+      denied = await handleFetch(request, meter, cors);
+      if (meter.counted) return denied;
+    }
     let invocation: InvocationDecision;
     try {
       invocation = await quota.countInvocation();
@@ -1834,8 +1907,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       );
     }
     if (path.startsWith('/registry/')) return handleRegistry(request, invocation, path, cors);
-    if (path === '/fetch') return handleFetch(request, invocation, cors);
-    return json({ error: 'not_found' }, 404, cors);
+    return denied ?? json({ error: 'not_found' }, 404, cors);
   }
 
   return { handle };
