@@ -32,6 +32,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- On the store street, the sign with a language hangs over its first shop and stays in view while you walk past its shops, so it is never cut on a phone. Without a connection, a line on the pavement says so and covers no shop.
 - Settings are a quiet list now: only names and their answers, and a short line only where a choice has a cost. On phones the choices open from the bottom of the screen, here and in every other list of choices. On a computer the groups stand on soft panels in two columns, thin lines part the rows, and the list beside an open page is a small sidebar. Updates shows only in the desktop app, where it does something.
 - The basic settings were made again: the languages you read are tags, with yours one tap away and none meaning every language; the app's language lists each one in its own name; the space for covers and pages is a slider over real sizes that says what is in use and applies when it is let go; and reader settings open with a small page that shows each choice at once.
 - Every list of choices marks the chosen one with a check on the right, on phones and computers.

@@ -65,7 +65,7 @@ export function createStreetWalker({
   let layout = measure(road);
   /** A phone's shops are as wide as the street's height allows. */
   let height = road.clientHeight;
-  /** An arch that comes, goes or gets another name moves the shops after it. */
+  /** A street that comes or goes moves the shops after it. */
   let length = road.scrollWidth;
   let index = start;
   /** The end of a walk under way; the shops passed on the way are not picked. */
