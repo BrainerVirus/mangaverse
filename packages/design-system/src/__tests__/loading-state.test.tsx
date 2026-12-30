@@ -60,12 +60,12 @@ describe('LoadingState', () => {
     expect(cells.every((name) => name.includes('cover-grid-row-cell'))).toBe(true);
   });
 
-  it('renders settings-style cards with the requested number of control rows', () => {
+  it('renders quiet settings groups with the requested number of control rows', () => {
     const { container } = render(<LoadingState type="sections" count={3} rows={2} />);
 
-    const cards = container.querySelectorAll('.rounded-box.border');
-    expect(cards).toHaveLength(3);
-    expect(cards[0]?.querySelectorAll('.h-11')).toHaveLength(2);
+    const groups = container.querySelectorAll('[data-section-skeleton]');
+    expect(groups).toHaveLength(3);
+    expect(groups[0]?.querySelectorAll('.h-13')).toHaveLength(2);
   });
 
   it('stops the skeleton pulse when reduced motion is requested', () => {

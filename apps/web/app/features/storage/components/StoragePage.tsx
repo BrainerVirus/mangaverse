@@ -471,15 +471,9 @@ function LocalizedStoragePage({
           onDismissActionStatus={onDismissActionStatus}
         />
 
-        <PageColumns gap="loose">
+        <PageColumns>
           <PageColumn>
-            <SettingsSection
-              title={t({ id: 'storage.browser.title', message: `Browser storage` })}
-              description={t({
-                id: 'storage.browser.description',
-                message: `Quota and usage reported by the active platform adapter.`,
-              })}
-            >
+            <SettingsSection title={t({ id: 'storage.browser.title', message: `Browser storage` })}>
               {summary.platformEstimate === null ? (
                 <p className="text-sm text-muted-foreground">
                   {t({
@@ -601,13 +595,7 @@ function LocalizedStoragePage({
               onRetryMissingPages={onRetryMissingPages}
             />
 
-            <SettingsSection
-              title={t({ id: 'storage.search.title', message: `Search data` })}
-              description={t({
-                id: 'storage.search.description',
-                message: `Recent queries and saved searches stored locally.`,
-              })}
-            >
+            <SettingsSection title={t({ id: 'storage.search.title', message: `Search data` })}>
               <dl className="divide-y divide-border">
                 <InfoRow
                   label={t({ id: 'storage.search.history', message: `Search history` })}

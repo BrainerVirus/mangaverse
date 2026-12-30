@@ -533,11 +533,6 @@ msgid "activity.turnOff"
 msgstr "Nonaktifkan ringkasan"
 
 #. js-lingui-explicit-id
-#: app/routes/advanced.lazy.tsx
-msgid "advanced.description"
-msgstr "Alat untuk menyesuaikan tema, pemecahan masalah, dan memindahkan judul antar toko."
-
-#. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.actionsAria"
 msgstr "Tindakan pemulihan"
@@ -684,11 +679,6 @@ msgstr "Membuat cadangan…"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
-msgid "backup.export.description"
-msgstr "Unduh salinan JSON berisi entri pustaka, kategori, progres bab, riwayat bacaan, riwayat migrasi, identitas manga, toko terpasang, dan pengaturan."
-
-#. js-lingui-explicit-id
-#: app/features/backup/components/BackupPage.tsx
 msgid "backup.export.title"
 msgstr "Ekspor cadangan"
 
@@ -706,11 +696,6 @@ msgstr "Pilih file cadangan"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.import.chosen"
 msgstr "File cadangan dipilih"
-
-#. js-lingui-explicit-id
-#: app/features/backup/components/BackupPage.tsx
-msgid "backup.import.description"
-msgstr "Pilih file cadangan MangaVerse. Aplikasi memvalidasi format, menampilkan isi cadangan, dan meninjau konflik sebelum mengganti data."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -1610,6 +1595,12 @@ msgstr "Coba VPN."
 #: app/features/reader/reader-labels.ts
 msgid "chrome.close"
 msgstr "Tutup"
+
+#. Button that closes a list where several things can be chosen.
+#. js-lingui-explicit-id
+#: app/components/chrome/combobox.tsx
+msgid "chrome.combobox.done"
+msgstr "Selesai"
 
 #. js-lingui-explicit-id
 #: app/components/chrome/combobox.tsx
@@ -2690,11 +2681,6 @@ msgid "developer.description"
 msgstr "Untuk yang menulis sumber. Membaca tetap sama, aktif atau tidak."
 
 #. js-lingui-explicit-id
-#: app/routes/advanced.lazy.tsx
-msgid "developer.hint"
-msgstr "Coba sebuah sumber dan lihat permintaannya"
-
-#. js-lingui-explicit-id
 #: app/features/developer/RequestLog.tsx
 msgid "developer.log.answer"
 msgstr "Awal jawaban"
@@ -2913,11 +2899,6 @@ msgstr "Aplikasi"
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.about.description"
-msgstr "Identitas aplikasi dan informasi build."
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.about.generated"
 msgstr "Dihasilkan"
 
@@ -2941,11 +2922,6 @@ msgstr "Versi"
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.capabilities.aria"
 msgstr "Kemampuan platform"
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.capabilities.description"
-msgstr "Fitur yang tersedia di perangkat dan runtime ini."
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
@@ -2976,11 +2952,6 @@ msgstr "Ekstensi rusak"
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.database.categories"
 msgstr "Kategori"
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.database.description"
-msgstr "Jumlah dari pustaka SQLite di perangkat."
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
@@ -3124,11 +3095,6 @@ msgstr "terkonfigurasi"
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.platform.description"
-msgstr "Snapshot lingkungan dari adaptor platform aktif."
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.platform.notConfigured"
 msgstr "belum dikonfigurasi"
 
@@ -3176,11 +3142,6 @@ msgstr "Berjalan"
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.service.title"
 msgstr "Layanan lokal"
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.storage.description"
-msgstr "Perkiraan penyimpanan browser atau desktop bila tersedia."
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
@@ -7708,7 +7669,6 @@ msgstr "Undanganmu tidak terbuka"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
-#: app/routes/advanced.lazy.tsx
 msgid "invites.description"
 msgstr "Undang orang melalui email dan kelola aksesnya."
 
@@ -10029,11 +9989,6 @@ msgstr "Riwayat migrasi"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
-msgid "migration.history.description"
-msgstr "Migrasi yang diterapkan tercatat di basis data lokal."
-
-#. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
 msgid "migration.history.empty"
 msgstr "Belum ada migrasi yang tercatat."
 
@@ -11780,31 +11735,37 @@ msgstr "Berlaku untuk"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.black"
 msgstr "Hitam"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.custom"
 msgstr "Kustom"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.graphite"
 msgstr "Grafit"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.paper"
 msgstr "Kertas"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.stage"
 msgstr "Panggung"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.white"
 msgstr "Putih"
 
@@ -12060,6 +12021,11 @@ msgid "readerSettings.chrome.hidden"
 msgstr "Tersembunyi"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx
+msgid "readerSettings.dataSaverNote"
+msgstr "Tidak ada yang dimuat lebih dulu, jadi tiap halaman bisa butuh sesaat."
+
+#. js-lingui-explicit-id
 #: app/routes/settings.reader.lazy.tsx
 msgid "readerSettings.dbNotReady"
 msgstr "Basis data lokal belum siap."
@@ -12079,20 +12045,11 @@ msgstr "Terbalik"
 msgid "readerSettings.downscale.auto"
 msgstr "Otomatis ({autoEdge}px sisi panjang)"
 
+#. Under a setting changed for one title: the value all other titles use.
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.effective"
-msgstr "Efektif:"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.globalHelp"
-msgstr "Mode baca, tata letak, gestur, dan preferensi tampilan bawaan."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.inherits"
-msgstr "Mewarisi global"
+msgid "readerSettings.elsewhere"
+msgstr "Judul lain: {elsewhere}"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
@@ -12112,21 +12069,6 @@ msgstr "{mode} ({source})"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.noteChapter"
-msgstr "Nilai efektif adalah untuk bab yang dibuka."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.noteGlobal"
-msgstr "Perubahan di sini memperbarui bawaan tanpa menyunting penggantian judul."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.noteNoChapter"
-msgstr "Buka Pengaturan lainnya dari bab untuk melihat bagaimana halamannya memengaruhi Otomatis."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.noteTitle"
 msgstr "Perubahan di sini hanya berlaku untuk judul ini."
 
@@ -12141,11 +12083,6 @@ msgid "readerSettings.on"
 msgstr "Nyala"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.override"
-msgstr "Penggantian judul:"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
 msgid "readerSettings.pages"
 msgstr "{value, plural, one {# halaman} other {# halaman}}"
@@ -12154,6 +12091,11 @@ msgstr "{value, plural, one {# halaman} other {# halaman}}"
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.perChapter"
 msgstr "Ditentukan per bab"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderPreview.tsx
+msgid "readerSettings.preview"
+msgstr "Pratinjau"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
@@ -12192,28 +12134,13 @@ msgstr "Lanjutan"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.advancedHelp"
-msgstr "Opsi rendering, gestur, dan diagnostik yang jarang digunakan."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.section.behavior"
 msgstr "Perilaku"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.behaviorHelp"
-msgstr "Kontrol pembaca, transisi, layar, dan layar penuh."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.section.display"
 msgstr "Tampilan"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.displayHelp"
-msgstr "Penyesuaian halaman, latar, lebar strip, dan nomor halaman."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -12223,28 +12150,13 @@ msgstr "Navigasi"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.navigationHelp"
-msgstr "Zona ketuk, roda gulir, dan pintasan keyboard."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.section.performance"
 msgstr "Performa"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.performanceHelp"
-msgstr "Pramuat, memori, dan penggunaan jaringan."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.section.reading"
 msgstr "Membaca"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.readingHelp"
-msgstr "Arah, tata letak halaman, dan perataan spread."
 
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
@@ -12677,11 +12589,6 @@ msgid "readerSettings.spread.offset"
 msgstr "Offset satu"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.storedGlobal"
-msgstr "Global tersimpan:"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
 msgid "readerSettings.stripAuto"
 msgstr "100% (otomatis)"
@@ -12707,11 +12614,6 @@ msgstr "Berbentuk L"
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.title"
 msgstr "Pengaturan pembaca"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.titleHelp"
-msgstr "Mode baca, tata letak, gestur, dan preferensi tampilan untuk judul ini."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
@@ -12742,11 +12644,6 @@ msgstr "Tidak digunakan di Halaman tunggal"
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.unusedStrip"
 msgstr "Tidak digunakan di Strip"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.values"
-msgstr "Nilai {label}"
 
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
@@ -13352,11 +13249,6 @@ msgid "searchGrid.label"
 msgstr "Hasil pencarian"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.accessibility"
-msgstr "Aksesibilitas"
-
-#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr "Semua pengaturan"
@@ -13371,9 +13263,15 @@ msgid "settings.appearance"
 msgstr "Tampilan"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.cacheHelp"
-msgstr "Sampul dan halaman pembaca disimpan secara lokal dan digunakan kembali pada kunjungan berikutnya. Unduhan tidak pernah dihapus otomatis, bahkan saat batas tercapai. Batas: {limit}"
+#: app/features/settings/components/CoverSpaceField.tsx
+msgid "settings.cacheOver"
+msgstr "{used} terpakai. Yang terlama dihapus untuk memberi ruang. Unduhan tetap ada."
+
+#. Under a slider that sets the most space saved covers and pages may take.
+#. js-lingui-explicit-id
+#: app/features/settings/components/CoverSpaceField.tsx
+msgid "settings.cacheUsed"
+msgstr "{used} terpakai"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13383,17 +13281,12 @@ msgstr "Konten"
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentLanguages"
-msgstr "Bahasa konten"
+msgstr "Bahasa yang kamu baca"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentLanguagesHelp"
-msgstr "Terjemahan bab mana yang ditampilkan. Toko dapat mengganti pilihan ini, dan filter pencarian hanya berlaku untuk pencarian tersebut."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.description"
-msgstr "Preferensi global untuk konten, performa, dan lokalisasi."
+msgid "settings.device"
+msgstr "Perangkat ini"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13417,12 +13310,11 @@ msgstr "Izinkan seri dewasa di hasil pencarian dan jelajahi."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.fullMotion"
-msgstr "Gerakan penuh"
+msgid "settings.explicitOnNote"
+msgstr "Sampul dapat menampilkan konten dewasa."
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
-#: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.fullTransparency"
 msgstr "Transparansi penuh"
 
@@ -13433,20 +13325,31 @@ msgstr "Transparansi penuh"
 msgid "settings.hub"
 msgstr "Pengaturan"
 
+#. Button that adds one language to the ones someone reads.
 #. js-lingui-explicit-id
-#: app/features/settings/components/SettingsIndexPage.tsx
-msgid "settings.hubHelp"
-msgstr "Kelola perilaku aplikasi, bawaan membaca, dan data."
+#: app/features/settings/components/ContentLanguagesField.tsx
+msgid "settings.languages.addOne"
+msgstr "Tambahkan {name}"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.invalidLimit"
-msgstr "Masukkan batas cache antara 50 dan 10.240 MiB."
+#: app/features/settings/components/ContentLanguagesField.tsx
+msgid "settings.languages.allHint"
+msgstr "Kamu melihat judul dalam semua bahasa. Tambahkan bahasamu untuk melihat yang itu saja."
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
+msgid "settings.languages.any"
+msgstr "Semua bahasa"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ContentLanguagesField.tsx
+msgid "settings.languages.onlyHint"
+msgstr "Kamu hanya melihat judul dalam bahasa ini."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.limit"
-msgstr "Batas cache lokal"
+msgstr "Ruang untuk sampul dan halaman"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13455,18 +13358,19 @@ msgstr "Tidak dapat memuat pengaturan aplikasi"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
+#: app/features/settings/components/LanguageSelect.tsx
 msgid "settings.locale"
 msgstr "Bahasa"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.localization"
-msgstr "Lokalisasi"
+msgid "settings.motion"
+msgstr "Gerakan"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.motion"
-msgstr "Gerakan"
+msgid "settings.motionOffNote"
+msgstr "Layar langsung berganti, tanpa gerakan."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -13477,11 +13381,6 @@ msgid "settings.nav.advanced"
 msgstr "Lanjutan"
 
 #. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.advancedHint"
-msgstr "Alat lanjutan dan diagnostik"
-
-#. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.app"
@@ -13489,18 +13388,8 @@ msgstr "Aplikasi"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
-msgid "settings.nav.appHint"
-msgstr "Preferensi konten, penyimpanan, dan bahasa"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
 msgid "settings.nav.backup"
 msgstr "Cadangan & pemulihan"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.backupHint"
-msgstr "Cadangan dan pemulihan lokal"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13516,23 +13405,8 @@ msgstr "Diagnostik"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
-msgid "settings.nav.diagnosticsHint"
-msgstr "Pemeriksaan kesehatan dan pemecahan masalah"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.extensionsHint"
-msgstr "Toko terpasang dan pengaturan toko"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
 msgid "settings.nav.general"
 msgstr "Umum"
-
-#. js-lingui-explicit-id
-#: app/routes/settings.lazy.tsx
-msgid "settings.nav.locale"
-msgstr "Bahasa · {locale}"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -13543,18 +13417,8 @@ msgstr "Migrasi"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
-msgid "settings.nav.migrationHint"
-msgstr "Pindahkan judul antar toko"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
 msgid "settings.nav.reader"
 msgstr "Pembaca"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.readerHint"
-msgstr "Berhalaman, kanan ke kiri"
 
 #. Accessible name of a settings hub row: its label, then its current value.
 #. js-lingui-explicit-id
@@ -13570,18 +13434,8 @@ msgstr "Rak pintar"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
-msgid "settings.nav.shelvesHint"
-msgstr "Rak perpustakaan berbasis aturan"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
 msgid "settings.nav.storage"
 msgstr "Penyimpanan"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.storageHint"
-msgstr "Penggunaan dan kontrol cache"
 
 #. Settings hub Storage row: local storage used and titles whose chapters are ready offline.
 #. js-lingui-explicit-id
@@ -13610,16 +13464,6 @@ msgid "settings.nav.themeEditor"
 msgstr "Editor tema"
 
 #. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.themeEditorHint"
-msgstr "Buat tema kustom"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.themeHint"
-msgstr "Hanko Pop · Terang"
-
-#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
 msgstr "{theme} · Terang"
@@ -13631,29 +13475,9 @@ msgid "settings.nav.updates"
 msgstr "Pembaruan"
 
 #. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.updatesHint"
-msgstr "Periksa pembaruan"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.reducedMotion"
-msgstr "Gerakan dikurangi"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.reducedTransparency"
-msgstr "Transparansi dikurangi"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.retry"
 msgstr "Pengaturan lokal gagal dimuat. Coba lagi sebentar lagi."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.saveError"
-msgstr "Tidak dapat menyimpan batas cache lokal. Periksa penyimpanan dan ubah nilainya atau blur field untuk mencoba lagi."
 
 #. js-lingui-explicit-id
 #: app/routes/settings.app.lazy.tsx
@@ -13678,7 +13502,6 @@ msgstr "Menonaktifkan pintasan yang memakai satu karakter, seperti /, ?, G lalu 
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.storage"
 msgstr "Penyimpanan"
 
@@ -13692,11 +13515,6 @@ msgstr "Pengaturan aplikasi"
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.transparency"
 msgstr "Transparansi"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.used"
-msgstr " · Digunakan: {used}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: progress.current
@@ -13837,6 +13655,7 @@ msgstr "Bahasa"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.add"
 msgstr "Tambahkan bahasa"
 
@@ -13862,28 +13681,33 @@ msgstr "Cocok dengan “{trimmedQuery}” · {matchesCount}"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.noMatches"
 msgstr "Tidak ada bahasa yang cocok"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.placeholder"
 msgstr "Tambahkan bahasa…"
 
 #. js-lingui-explicit-id
 #: app/components/chrome/combobox.tsx
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.remove"
 msgstr "Hapus {label}"
 
 #. js-lingui-explicit-id
 #: app/components/chrome/combobox.tsx
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.showOptions"
 msgstr "Tampilkan bahasa"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.unknown"
 msgstr "“{unknown}” bukan kode bahasa yang valid. Pilih dari daftar."
 
@@ -14751,11 +14575,6 @@ msgstr "Tindakan gagal"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
-msgid "storage.browser.description"
-msgstr "Kuota dan penggunaan yang dilaporkan oleh adaptor platform aktif."
-
-#. js-lingui-explicit-id
-#: app/features/storage/components/StoragePage.tsx
 msgid "storage.browser.title"
 msgstr "Penyimpanan browser"
 
@@ -15080,11 +14899,6 @@ msgstr "Tidak dapat mencoba lagi halaman yang hilang."
 #: app/routes/storage.lazy.tsx
 msgid "storage.retryMissingStarted"
 msgstr "Mencoba lagi halaman yang hilang."
-
-#. js-lingui-explicit-id
-#: app/features/storage/components/StoragePage.tsx
-msgid "storage.search.description"
-msgstr "Kueri terbaru dan pencarian tersimpan disimpan secara lokal."
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -16064,11 +15878,6 @@ msgstr "Sesi pada satu perangkat"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncDevicesPanel.tsx
-msgid "sync.devices.hint"
-msgstr "Mencabut sesi memblokirnya dari sinkronisasi dan layanan MangaVerse dengan masuk saat ini atau yang disegarkan. Ini tidak menghapus unduhan di perangkat itu, mencabut email, atau menghapus akun. Jika kotak masuk email disusupi, nonaktifkan akun."
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 msgid "sync.devices.loading"
 msgstr "Memuat perangkat yang masuk…"
 
@@ -16091,6 +15900,11 @@ msgstr "Cabut"
 #: app/features/sync/components/SyncDevicesPanel.tsx
 msgid "sync.devices.revoked"
 msgstr "Dicabut"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.revokeHint"
+msgstr "Mencabut mengeluarkan perangkat dari sinkronisasi; unduhan dan akunmu tetap ada. Jika seseorang masuk ke emailmu, nonaktifkan akunnya."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncDevicesPanel.tsx
@@ -16842,11 +16656,6 @@ msgstr "Hapus tema {name}"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
-msgid "theme.gallery.description"
-msgstr "Pilih preset visual atau salah satu tema kustom. Perubahan berlaku di seluruh aplikasi dan disimpan secara lokal."
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.duplicateLabel"
 msgstr "Duplikat tema {name}"
 
@@ -16904,11 +16713,6 @@ msgstr "Tidak dapat memperbarui tema"
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.yourThemes"
 msgstr "Tema sendiri"
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeCustomizationPage.tsx
-msgid "theme.gallery.yourThemes.description"
-msgstr "Tema kustom yang disimpan di perangkat ini."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
@@ -17318,11 +17122,6 @@ msgstr "Saat ini {followedName}"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemePetPicker.tsx
-msgid "theme.pet.description"
-msgstr "Maskot menemani Anda di halaman status, tampilan kosong, dan penyiapan. Maskot mengikuti tema Anda kecuali Anda memilih satu."
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemePetPicker.tsx
 msgid "theme.pet.title"
 msgstr "Maskot tema"
 
@@ -17618,11 +17417,6 @@ msgstr "Segel mendarat dengan penyok"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeStatusStylePicker.tsx
-msgid "theme.status.description"
-msgstr "Ilustrasi pada halaman galat seperti 404 dan pemulihan crash. Status kosong dan penyiapan selalu memakai maskot tema Anda."
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeStatusStylePicker.tsx
 msgid "theme.status.preview"
 msgstr "Pratinjau halaman 404. Gerakan tetap diam saat gerakan dikurangi dan berhenti di luar layar."
 
@@ -17830,11 +17624,6 @@ msgstr "{label}: memasang MangaVerse {0}"
 #: app/features/updates/describe-update.ts
 msgid "updates.titleBar.restartToUpdate"
 msgstr "Mulai ulang untuk memperbarui"
-
-#. js-lingui-explicit-id
-#: app/features/updates/components/UpdatesPage.tsx
-msgid "updates.webNote"
-msgstr "Pembaruan ditangani oleh aplikasi desktop. Di browser selalu menjalankan versi saat ini."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

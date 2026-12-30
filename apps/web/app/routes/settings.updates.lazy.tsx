@@ -1,12 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import { createLazyFileRoute } from '@tanstack/react-router';
+import { Navigate, createLazyFileRoute } from '@tanstack/react-router';
 import { UpdatesPage } from '@/features/updates';
 import {
   checkForUpdatesNow,
-  getServerUpdateBridgeSnapshot,
   getServerUpdateStateSnapshot,
-  hasUpdateBridgeSnapshot,
   getUpdateStateSnapshot,
+  hasUpdateBridgeSnapshot,
   installUpdateNow,
   subscribeUpdateBridge,
   subscribeUpdateState,
@@ -17,11 +16,11 @@ export const Route = createLazyFileRoute('/settings/updates')({
 });
 
 function SettingsUpdatesRoute() {
-  // The platform context's runtime is a web detection; the bridge is what a desktop window has.
-  const isDesktop = useSyncExternalStore(
+  const desktop = useSyncExternalStore(
     subscribeUpdateBridge,
     hasUpdateBridgeSnapshot,
-    getServerUpdateBridgeSnapshot,
+    // The server cannot tell; it draws the page and the browser moves on as it starts.
+    () => true,
   );
   const state = useSyncExternalStore(
     subscribeUpdateState,
@@ -29,10 +28,11 @@ function SettingsUpdatesRoute() {
     getServerUpdateStateSnapshot,
   );
 
+  // A browser always runs the current version, so there is nothing to see here.
+  if (!desktop) return <Navigate to="/settings" replace />;
   return (
     <UpdatesPage
       state={state}
-      isDesktop={isDesktop}
       onCheck={() => void checkForUpdatesNow()}
       onInstall={installUpdateNow}
     />

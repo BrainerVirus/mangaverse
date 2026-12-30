@@ -1,41 +1,29 @@
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { useLocaleOptions } from '@/i18n/options';
-import { useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   DividedList,
   DividedRow,
-  Input,
   Label,
   LoadingState,
   PageColumn,
   PageColumns,
   PageContainer,
   PageHeader,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   SettingsSection,
   SettingRow,
   type SaveState,
   Switch,
   useStateReducer,
 } from '@app/design-system';
-import { SaveStatus, Select } from '@/components/LocalizedChrome';
+import { SaveStatus } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
-import {
-  MAX_IMAGE_CACHE_LIMIT_BYTES,
-  MIN_IMAGE_CACHE_LIMIT_BYTES,
-  type AppSettings,
-  type ContentSelection,
-} from '@app/shared';
-import { bytesToMegabytes, formatCacheBytes, megabytesToBytes } from '@app/cache';
+import type { AppSettings } from '@app/shared';
 import type { PlatformDnsState } from '@app/platform';
-import { ContentLanguagesPicker } from '@/components/ContentLanguagesPicker';
-import { contentSelectionToDraft, type ContentLanguagesDraft } from '@/lib/content-languages.js';
+import { ContentLanguagesField } from './ContentLanguagesField.js';
+import { CoverSpaceField } from './CoverSpaceField.js';
 import { DnsSettingsSection } from './DnsSettingsSection.js';
+import { LanguageSelect } from './LanguageSelect.js';
 
 export interface AppSettingsPageProps {
   readonly settings: AppSettings | undefined;
@@ -63,6 +51,7 @@ function SettingToggleRow({
   id,
   label,
   description,
+  note,
   checked,
   disabled,
   onCheckedChange,
@@ -70,14 +59,23 @@ function SettingToggleRow({
 }: {
   id: string;
   label: string;
-  description: string;
+  /** For screen readers: the name alone is what the row shows. */
+  description?: string;
+  /** What the choice in force costs; it shows with that choice only. */
+  note?: string | undefined;
   checked: boolean;
   disabled?: boolean;
   onCheckedChange: (checked: boolean) => void;
   status?: ReactNode;
 }) {
   return (
-    <SettingRow label={label} description={description} status={status} as="li">
+    <SettingRow
+      label={label}
+      {...(description !== undefined ? { description, hideDescription: true } : {})}
+      note={note}
+      status={status}
+      as="li"
+    >
       <Switch
         id={id}
         checked={checked}
@@ -103,134 +101,6 @@ function ToggleSaveStatus({
       state={saveState}
       {...(saveState === 'error' && onRetry !== undefined ? { onRetry } : {})}
     />
-  );
-}
-
-const EDITOR_ID = 'content-languages';
-
-interface LanguagesDraftState {
-  /** The saved selection this draft was made against, as a stable key. */
-  readonly base: string;
-  /** The uncommitted edit, or null to show the saved selection. */
-  readonly draft: ContentLanguagesDraft | null;
-}
-
-/**
- * The shared content-language picker, drafted here: a chip or mode change edits the draft;
- * the picker commits on a mode switch, closing the combobox, or leaving the field, and an
- * empty `only` list never commits (it shows its inline error and the saved list stays).
- * The choice is one atomic value, `all` or this explicit list; a provider override or a
- * temporary search filter is applied on top, never written back here.
- */
-function ContentLanguagesField({
-  selection,
-  onChange,
-  onInteractionEnd,
-}: {
-  selection: ContentSelection;
-  onChange: (next: ContentSelection) => void;
-  onInteractionEnd: (() => void) | undefined;
-}) {
-  const saved = contentSelectionToDraft(selection);
-  const savedKey = saved.kind === 'all' ? 'all' : `only:${saved.tags.join(',')}`;
-  const [state, setState] = useStateReducer(
-    (_previous: LanguagesDraftState, next: LanguagesDraftState) => next,
-    { base: savedKey, draft: null },
-  );
-  if (state.base !== savedKey) setState({ base: savedKey, draft: null });
-  // The picker commits on close, chip blur and input blur in one gesture: send a value once.
-  const sentKey = useRef<string | null>(null);
-  const shown = state.base === savedKey && state.draft !== null ? state.draft : saved;
-
-  return (
-    <ContentLanguagesPicker
-      value={shown}
-      idPrefix={EDITOR_ID}
-      flat
-      onValueChange={(draft) => {
-        sentKey.current = null;
-        setState({ base: savedKey, draft });
-      }}
-      onCommit={(next) => {
-        const nextKey = next.kind === 'all' ? 'all' : `only:${next.tags.join(',')}`;
-        if (nextKey !== savedKey && nextKey !== sentKey.current) {
-          sentKey.current = nextKey;
-          onChange(next.kind === 'all' ? { kind: 'all' } : { kind: 'only', tags: next.tags });
-          onInteractionEnd?.();
-        }
-      }}
-    />
-  );
-}
-
-function CacheLimitField({
-  bytes,
-  onChange,
-  onInteractionEnd,
-  saveError,
-}: {
-  bytes: number;
-  onChange: (bytes: number) => void;
-  onInteractionEnd: (() => void) | undefined;
-  saveError: boolean;
-}) {
-  const { t } = useLingui();
-
-  const [draft, setDraft] = useStateReducer(
-    (_previous: string | null, next: string | null) => next,
-    null,
-  );
-  const value = draft ?? String(bytesToMegabytes(bytes));
-  const number = value.trim() === '' ? NaN : Number(value);
-  const nextBytes = megabytesToBytes(number);
-  const invalid =
-    !Number.isFinite(number) ||
-    nextBytes < MIN_IMAGE_CACHE_LIMIT_BYTES ||
-    nextBytes > MAX_IMAGE_CACHE_LIMIT_BYTES;
-  const message = invalid
-    ? t({ id: 'settings.invalidLimit', message: `Enter a cache limit between 50 and 10,240 MiB.` })
-    : saveError
-      ? t({
-          id: 'settings.saveError',
-          message: `Could not save the local cache limit. Check storage and change the value or blur the field to retry.`,
-        })
-      : null;
-  return (
-    <>
-      <Input
-        id="image-cache-limit"
-        type="number"
-        min={50}
-        max={10240}
-        step={50}
-        value={value}
-        aria-invalid={message !== null}
-        aria-describedby={message ? 'image-cache-limit-error' : undefined}
-        onBlur={() => {
-          if (!invalid && saveError) onChange(nextBytes);
-          onInteractionEnd?.();
-        }}
-        onChange={(event) => {
-          const next = event.target.value;
-          setDraft(next);
-          const parsed = next.trim() === '' ? NaN : Number(next);
-          const candidate = megabytesToBytes(parsed);
-          if (
-            !Number.isFinite(parsed) ||
-            candidate < MIN_IMAGE_CACHE_LIMIT_BYTES ||
-            candidate > MAX_IMAGE_CACHE_LIMIT_BYTES
-          ) {
-            return;
-          }
-          onChange(candidate);
-        }}
-      />
-      {message && (
-        <p id="image-cache-limit-error" className="text-sm text-destructive" role="alert">
-          {message}
-        </p>
-      )}
-    </>
   );
 }
 
@@ -261,28 +131,23 @@ function LocalizedAppSettingsPage({
   onRetrySave,
 }: AppSettingsPageProps) {
   const { t } = useLingui();
-  const localeOptions = useLocaleOptions(settings?.locale);
   const [lastEditedControl, setLastEditedControl] = useStateReducer(
     (_previous: string | null, next: string | null) => next,
     null,
   );
   const APP_SETTINGS_HEADER = {
     title: t({ id: 'settings.title', message: `App settings` }),
-    description: t({
-      id: 'settings.description',
-      message: `Global preferences for content, performance, and localization.`,
-    }),
   } as const;
 
   if (isLoading) {
     return (
-      <PageContainer variant="read" columns={3}>
+      <PageContainer variant="read" columns={2}>
         <section
           aria-label={t({ id: 'settings.title', message: `App settings` })}
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-8"
         >
           <PageHeader {...APP_SETTINGS_HEADER} />
-          <LoadingState type="sections" count={4} />
+          <LoadingState type="sections" count={4} paired />
         </section>
       </PageContainer>
     );
@@ -290,7 +155,7 @@ function LocalizedAppSettingsPage({
 
   if (isError || settings === undefined) {
     return (
-      <PageContainer variant="read">
+      <PageContainer variant="read" columns={2}>
         <section aria-label={t({ id: 'settings.title', message: `App settings` })}>
           <ErrorState
             title={t({ id: 'settings.loadError', message: `Could not load app settings` })}
@@ -305,8 +170,6 @@ function LocalizedAppSettingsPage({
     );
   }
 
-  const limit = formatCacheBytes(settings.imageCacheLimitBytes);
-  const used = cacheUsageBytes === undefined ? '' : formatCacheBytes(cacheUsageBytes);
   const update = (patch: Partial<AppSettings>) => {
     onChange({ ...settings, ...patch });
   };
@@ -329,85 +192,56 @@ function LocalizedAppSettingsPage({
   };
 
   return (
-    <PageContainer variant="read" columns={3}>
+    <PageContainer variant="read" columns={2}>
       <section
         aria-label={t({ id: 'settings.title', message: `App settings` })}
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-8"
       >
         <PageHeader {...APP_SETTINGS_HEADER} />
 
-        <PageColumns>
+        <PageColumns snug>
           <PageColumn>
             <SettingsSection title={t({ id: 'settings.appearance', message: `Appearance` })}>
-              <DividedList>
+              <DividedList rules="wide">
                 <SettingToggleRow
                   id="reduce-motion"
                   label={t({ id: 'settings.motion', message: `Motion` })}
-                  description={
+                  note={
                     settings.reduceMotion
-                      ? t({ id: 'settings.reducedMotion', message: `Reduced motion` })
-                      : t({ id: 'settings.fullMotion', message: `Full motion` })
+                      ? t({
+                          id: 'settings.motionOffNote',
+                          message: `Screens change at once, without movement.`,
+                        })
+                      : undefined
                   }
-                  checked={settings.reduceMotion}
-                  onCheckedChange={(reduceMotion) => commit('reduceMotion', { reduceMotion })}
+                  // The switch says what you get: on is full motion, whatever the stored flag is called.
+                  checked={!settings.reduceMotion}
+                  onCheckedChange={(motion) => commit('reduceMotion', { reduceMotion: !motion })}
                   status={statusFor('reduceMotion')}
                 />
                 <SettingToggleRow
                   id="reduce-transparency"
                   label={t({ id: 'settings.transparency', message: `Transparency` })}
-                  description={
-                    settings.reduceTransparency
-                      ? t({ id: 'settings.reducedTransparency', message: `Reduced transparency` })
-                      : t({ id: 'settings.fullTransparency', message: `Full transparency` })
-                  }
-                  checked={settings.reduceTransparency}
-                  onCheckedChange={(reduceTransparency) =>
-                    commit('reduceTransparency', { reduceTransparency })
+                  checked={!settings.reduceTransparency}
+                  onCheckedChange={(transparency) =>
+                    commit('reduceTransparency', { reduceTransparency: !transparency })
                   }
                   status={statusFor('reduceTransparency')}
                 />
               </DividedList>
             </SettingsSection>
 
-            <SettingsSection title={t({ id: 'settings.accessibility', message: `Accessibility` })}>
-              <DividedList>
-                <SettingToggleRow
-                  id="suspend-character-shortcuts"
-                  label={t({
-                    id: 'settings.singleKeyShortcuts',
-                    message: `Suspend single-key shortcuts`,
-                  })}
-                  description={t({
-                    id: 'settings.singleKeyShortcutsHelp',
-                    message: `Turn off shortcuts that use a single character, such as /, ?, G then L, and reader letter keys. Shortcuts with Ctrl or Command still work.`,
-                  })}
-                  checked={settings.suspendCharacterShortcuts}
-                  onCheckedChange={(suspendCharacterShortcuts) =>
-                    commit('suspendCharacterShortcuts', { suspendCharacterShortcuts })
-                  }
-                  status={statusFor('suspendCharacterShortcuts')}
-                />
-              </DividedList>
-            </SettingsSection>
-          </PageColumn>
-          <PageColumn>
             <SettingsSection title={t({ id: 'settings.content', message: `Content` })}>
-              <DividedList>
+              <DividedList rules="wide">
                 <DividedRow layout="form">
                   <Label id="content-languages-label">
-                    {t({ id: 'settings.contentLanguages', message: `Content languages` })}
+                    {t({ id: 'settings.contentLanguages', message: `Languages you read` })}
                   </Label>
                   <ContentLanguagesField
                     selection={settings.contentLanguages}
                     onChange={(contentLanguages) => update({ contentLanguages })}
                     onInteractionEnd={onInteractionEnd}
                   />
-                  <p className="text-sm text-muted-foreground">
-                    {t({
-                      id: 'settings.contentLanguagesHelp',
-                      message: `Which chapter translations to show. A shop can override this, and a search filter applies only to that search.`,
-                    })}
-                  </p>
                 </DividedRow>
 
                 <SettingToggleRow
@@ -417,6 +251,14 @@ function LocalizedAppSettingsPage({
                     id: 'settings.explicitHelp',
                     message: `Allow mature series in search and browse results.`,
                   })}
+                  note={
+                    settings.explicitContent
+                      ? t({
+                          id: 'settings.explicitOnNote',
+                          message: `Covers can show adult content.`,
+                        })
+                      : undefined
+                  }
                   checked={settings.explicitContent}
                   onCheckedChange={(explicitContent) =>
                     commit('explicitContent', { explicitContent })
@@ -438,43 +280,51 @@ function LocalizedAppSettingsPage({
                 />
               </DividedList>
             </SettingsSection>
-
-            {syncSection ?? null}
           </PageColumn>
           <PageColumn>
-            <SettingsSection title={t({ id: 'settings.storage', message: `Storage` })}>
-              <DividedList>
+            <SettingsSection title={t({ id: 'settings.device', message: `This device` })}>
+              <DividedList rules="wide">
                 <SettingRow
                   as="li"
-                  label={t({ id: 'settings.limit', message: `Local cache limit` })}
-                  description={
-                    t({
-                      id: 'settings.cacheHelp',
-                      message: `Covers and reader pages are stored locally and reused on later visits. Downloads are never removed automatically, even when the limit is reached. Limit: ${limit}`,
-                    }) +
-                    (cacheUsageBytes !== undefined
-                      ? t({ id: 'settings.used', message: ` · Used: ${used}` })
-                      : '')
-                  }
-                  status={
-                    <SaveStatus
-                      state={cacheSaveError ? 'error' : 'idle'}
-                      {...(cacheSaveError && onRetryCacheSave !== undefined
-                        ? { onRetry: () => onRetryCacheSave(settings) }
-                        : {})}
-                    />
-                  }
-                  invalid={cacheSaveError}
+                  label={t({ id: 'settings.locale', message: `Language` })}
+                  status={statusFor('locale')}
                 >
-                  <CacheLimitField
+                  <LanguageSelect
+                    value={settings.locale}
+                    onValueChange={(locale) => commit('locale', { locale })}
+                  />
+                </SettingRow>
+                <DividedRow layout="form">
+                  <CoverSpaceField
                     bytes={settings.imageCacheLimitBytes}
+                    usedBytes={cacheUsageBytes}
                     onChange={(imageCacheLimitBytes) =>
                       onChange({ ...settings, imageCacheLimitBytes }, 'cache')
                     }
                     onInteractionEnd={onInteractionEnd}
-                    saveError={cacheSaveError}
+                    onRetry={
+                      cacheSaveError && onRetryCacheSave !== undefined
+                        ? () => onRetryCacheSave(settings)
+                        : undefined
+                    }
                   />
-                </SettingRow>
+                </DividedRow>
+                <SettingToggleRow
+                  id="suspend-character-shortcuts"
+                  label={t({
+                    id: 'settings.singleKeyShortcuts',
+                    message: `Suspend single-key shortcuts`,
+                  })}
+                  description={t({
+                    id: 'settings.singleKeyShortcutsHelp',
+                    message: `Turn off shortcuts that use a single character, such as /, ?, G then L, and reader letter keys. Shortcuts with Ctrl or Command still work.`,
+                  })}
+                  checked={settings.suspendCharacterShortcuts}
+                  onCheckedChange={(suspendCharacterShortcuts) =>
+                    commit('suspendCharacterShortcuts', { suspendCharacterShortcuts })
+                  }
+                  status={statusFor('suspendCharacterShortcuts')}
+                />
               </DividedList>
             </SettingsSection>
 
@@ -503,36 +353,7 @@ function LocalizedAppSettingsPage({
               />
             ) : null}
 
-            <SettingsSection title={t({ id: 'settings.localization', message: `Localization` })}>
-              <DividedList>
-                <SettingRow
-                  as="li"
-                  label={t({ id: 'settings.locale', message: `Locale` })}
-                  status={statusFor('locale')}
-                >
-                  <Select
-                    value={settings.locale}
-                    onValueChange={(value) => commit('locale', { locale: value })}
-                  >
-                    <SelectTrigger
-                      id="locale"
-                      aria-label={t({ id: 'settings.locale', message: `Locale` })}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {localeOptions.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </SettingRow>
-              </DividedList>
-            </SettingsSection>
+            {syncSection ?? null}
           </PageColumn>
         </PageColumns>
       </section>

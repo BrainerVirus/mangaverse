@@ -69,7 +69,7 @@ interface ActionGroup {
   readonly actions: ActionMenuAction[];
 }
 
-type ActionMenuPresentation = 'auto' | 'menu' | 'sheet';
+type ActionMenuPresentation = 'auto' | 'sheet';
 
 interface ActionMenuProps {
   /** One list of actions for both presentations. */
@@ -94,7 +94,7 @@ interface ActionMenuProps {
   readonly hideDescription?: boolean | undefined;
   /**
    * `auto` (the default) shows a `Menu` on a fine pointer and a bottom `Sheet` on a coarse
-   * pointer or below 600px wide. `menu` and `sheet` force one presentation.
+   * pointer or below 600px wide. `sheet` forces the sheet; nothing forces a menu on a phone.
    */
   readonly presentation?: ActionMenuPresentation | undefined;
   /** Turns the sheet into a lifted preview: large art, then quick tiles, then the other rows. */

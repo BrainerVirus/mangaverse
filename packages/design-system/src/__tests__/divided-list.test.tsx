@@ -21,6 +21,16 @@ describe('DividedList', () => {
     expect(row.className).not.toMatch(/(^| )(bg-|border(?!-)|rounded)/);
   });
 
+  it('Given no rules, Then the rows stand without hairlines', () => {
+    render(
+      <DividedList rules="none" aria-label="Quiet">
+        <DividedRow>One</DividedRow>
+      </DividedList>,
+    );
+
+    expect(screen.getByRole('list', { name: 'Quiet' })).not.toHaveClass('divide-y');
+  });
+
   it('Given a stacked row, Then its lines stack instead of spreading to both ends', () => {
     render(
       <DividedList>
