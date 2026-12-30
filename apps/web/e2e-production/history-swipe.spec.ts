@@ -148,11 +148,10 @@ test.describe('with a mouse and a keyboard', () => {
 
     const face = entry.locator('[data-swipe-face]');
     const open = entry.locator('[data-history-open]');
-    const left = async (target: Locator) => (await target.boundingBox())!.x;
-    const right = async (target: Locator) => {
-      const box = (await target.boundingBox())!;
-      return box.x + box.width;
-    };
+    // Not `boundingBox`: it gives nothing for a row that is drawn again at that moment.
+    const left = (target: Locator) => target.evaluate((node) => node.getBoundingClientRect().left);
+    const right = (target: Locator) =>
+      target.evaluate((node) => node.getBoundingClientRect().right);
     const heading = page.locator('h2[data-history-part]').first();
     const cover = open.locator(':scope > :first-child');
     const lastAction = entry.getByRole('button', { name: /^Delete Seed Title 003/ });

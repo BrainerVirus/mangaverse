@@ -197,6 +197,14 @@ test.describe('desktop chapter wheel', () => {
     await expect
       .poll(async () => wheel.evaluate((el) => Math.round(el.scrollTop / 48)))
       .toBeGreaterThan(11);
+    // The wheel glides on to the nearest row, which the keys then start from.
+    await expect
+      .poll(async () => {
+        const before = await wheel.evaluate((el) => el.scrollTop);
+        await page.waitForTimeout(150);
+        return (await wheel.evaluate((el) => el.scrollTop)) === before && before % 48 === 0;
+      })
+      .toBe(true);
 
     // Keyboard stepping updates aria-selected and Enter opens that chapter.
     await wheel.focus();
