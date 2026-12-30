@@ -241,8 +241,10 @@ test('Given a signed-in reader, When the installed app starts, Then only the spl
   });
   await expect(reload).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('launch-slow.png') });
+  // Pressed while the scripts are still missing; the page it loads gets them.
+  await reload.click({ noWaitAfter: true });
+  await page.waitForURL('**/?', { waitUntil: 'commit' });
   await page.unroute('**/assets/*.js');
-  await reload.click();
   await expect(page).toHaveURL(/\/discover$/, { timeout: 30_000 });
 });
 
