@@ -40,8 +40,15 @@ export interface LimitConfig {
   readonly hostConcurrency: number;
   /** In-flight lease lifetime; a crashed request's lease expires at this bound. */
   readonly hostConcurrencyLeaseMs: number;
-  /** Requests one account may make per UTC day. */
+  /** Requests one account may make per UTC day before it needs room to spare. */
   readonly userDaily: number;
+  /**
+   * Past that share an account goes on while this many requests are left for all the others
+   * together, so set it to the share times the other accounts. It is one pool in budget units: a
+   * request that has to reach the source costs up to three, and a refused one still costs one.
+   * The whole budget, which is what an unset variable means, makes the share a hard limit.
+   */
+  readonly dailyKeptForOthers: number;
   /** Requests per UTC day before the gateway stops fetching. */
   readonly dailyBudget: number;
   /**
@@ -62,6 +69,7 @@ export const DEFAULT_LIMITS: LimitConfig = {
   hostConcurrency: 8,
   hostConcurrencyLeaseMs: 15_000,
   userDaily: 10_000,
+  dailyKeptForOthers: 100_000,
   dailyBudget: 100_000,
   dailyReserve: 5_000,
 };
@@ -181,6 +189,7 @@ export interface QuotaStatus {
     readonly hostConcurrency: number;
     readonly hostConcurrencyLeaseMs: number;
     readonly userDaily: number;
+    readonly dailyKeptForOthers: number;
     readonly dailyBudget: number;
     readonly dailyReserve: number;
   };
@@ -467,6 +476,7 @@ export function quotaStatus(state: QuotaState, config: LimitConfig, now: number)
       hostConcurrency: config.hostConcurrency,
       hostConcurrencyLeaseMs: config.hostConcurrencyLeaseMs,
       userDaily: config.userDaily,
+      dailyKeptForOthers: config.dailyKeptForOthers,
       dailyBudget: config.dailyBudget,
       dailyReserve: config.dailyReserve,
     },
@@ -608,7 +618,9 @@ export function quotaConsumeUser(
     state.userDays[userId] = { day: state.day, count: 1 };
     return { ok: true, waitMs: minute.waitMs };
   }
-  if (existing.count >= config.userDaily) {
+  // Most days one or two people read, so what nobody else needs is theirs to use.
+  const spare = quotaEffectiveBudget(config) - config.dailyKeptForOthers;
+  if (existing.count >= config.userDaily && state.used > spare) {
     recordRefusal(state, 'gateway_quota', 'user_daily');
     return { ok: false, kind: 'user_daily', retryAfterMs: msUntilUtcMidnight(now) };
   }
@@ -912,7 +924,7 @@ export function readPositiveInt(value: string | undefined, fallback: number): nu
 
 /** Reads a non-negative integer env value, falling back to `fallback`. */
 export function readNonNegativeInt(value: string | undefined, fallback: number): number {
-  if (value === undefined) return fallback;
+  if (value === undefined || value.trim() === '') return fallback;
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : fallback;
 }
