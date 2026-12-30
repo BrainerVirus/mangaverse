@@ -135,9 +135,10 @@ test('Given a title with offline chapters, Then cards, detail facts, storage sum
   await page.goto(ONE_TITLE_GRID);
   const card = page.locator('[data-library-card]').first();
   await expect(card).toBeVisible({ timeout: 20_000 });
-  const cardBadge = card.getByText('1/2 offline');
+  // A small cover shows the icon alone; the badge still says the whole count.
+  const cardBadge = card.getByLabel('1 of 2 chapters offline');
   await expect(cardBadge).toBeVisible();
-  await expect(cardBadge).toHaveAttribute('aria-label', '1 of 2 chapters offline');
+  await expect(cardBadge).toHaveText('1/2 offline');
 
   await page.goto('/storage');
   const ready = page.getByTestId('storage-ready-offline');
@@ -177,9 +178,9 @@ test('Given a title with offline chapters, Then cards, detail facts, storage sum
   await page.goto(ONE_TITLE_GRID);
   const completeCard = page.locator('[data-library-card]').first();
   await expect(completeCard).toBeVisible({ timeout: 20_000 });
-  const completeCardBadge = completeCard.getByText('Offline', { exact: true });
+  const completeCardBadge = completeCard.getByLabel('2 of 2 chapters offline');
   await expect(completeCardBadge).toBeVisible();
-  await expect(completeCardBadge).toHaveAttribute('aria-label', '2 of 2 chapters offline');
+  await expect(completeCardBadge).toHaveText('Offline');
   await page.goto(MANGA_PATH);
   const completeDetailBadge = page
     .locator('[data-detail-header]')
