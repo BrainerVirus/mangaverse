@@ -40,7 +40,6 @@ All notable changes to this project are documented here. The format follows
 - On phones the library filters, a title's preview and a shop's error details open from the bottom of the screen too, not from the side.
 - The edge of a scrolling list is the same dark shadow as the page's; it no longer fades to white.
 - App settings put the language, space for covers and shortcuts together under "This device", and the reader settings of one title show only what differs from your other titles.
-- The web gateway asks its limiter once for a page and twice for a new cover instead of up to four times (one more on MangaDex). Pictures have their own pace on every source but MangaDex (`IMAGE_RPM`, `IMAGE_BURST`), also when a shop serves them from its own site, and no longer count toward how many requests a source gets at once. Nightly runs faster paces first, to be measured.
 - The web gateway's daily limit per account is flexible: past a share of 10,000 requests a reader goes on while 40,000 are left for the four others (`DAILY_KEPT_FOR_OTHERS`). One account may use 80% of a source's pace instead of half.
 - The web gateway asks its limiter once for most pages and twice for a new cover instead of up to four times (one more on MangaDex). Pictures have their own pace on every source but MangaDex (`IMAGE_RPM`, `IMAGE_BURST`), also when a shop serves them from its own site, and no longer count toward how many requests a source gets at once. Nightly runs faster paces first, to be measured.
 - History is a plain list made for touch: tap a row to go on reading, swipe left to delete, swipe right for the title page and hold for every action. Deleting and clearing a time range offer Undo, chapters read in a row share one line, and wide screens show the last seven days beside the list.
@@ -88,6 +87,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - Scrolling the theme editor with a finger over a slider no longer changes the colour. In the languages sheet, Tab stays inside it, and going back in the browser keeps the language just chosen.
+- A shop that gives only the day of a chapter, without the hour, shows it under that day for every reader. It could land one day early west of Greenwich. A chapter called "Chapter 12 #3" counts as chapter 12.
 - The Motion and Transparency switches read as off while both were fully on.
 - The installed web app and `/` now open at Discover for a signed-in reader, with the logo on the theme's canvas on phones while it starts, instead of flashing the landing page and an empty page on the way to Library.
 - Automatic version bump for manual production web promotions (X.Y.(Z+1)-web.YYYYMMDD.<run>) and per-build /sw.js stamping so installed PWAs detect updates on every deploy.
