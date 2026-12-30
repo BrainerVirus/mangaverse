@@ -21,7 +21,6 @@ import {
   Field,
   FieldError,
   FieldLabel,
-  GlassSurface,
   Label,
   ListRow,
   SelectContent,
@@ -1435,7 +1434,7 @@ function SearchQueryRow({
   };
 
   const field = (
-    <div className={phone ? 'relative w-full' : 'relative min-w-0 flex-1'}>
+    <div className={phone ? 'relative w-full' : 'relative min-w-0 flex-1 basis-48'}>
       <Search
         aria-hidden="true"
         className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -1476,33 +1475,24 @@ function SearchQueryRow({
       <FiltersButton phone={phone} activeFilterCount={activeFilterCount} onClick={onOpenFilters} />
     );
 
-  // The glass bar itself is not the sticky wrapper, and the save dialog never sits inside
-  // it: a thick-glass dialog inside regular glass breaks the blur-nesting budget (§2.5).
-  // On a phone there is no glass: the bar is a solid strip of the canvas, edge to edge, so covers
-  // never show around or between the controls. Its margins take its padding back: nothing moves.
+  // The bar is a solid strip of the canvas, not a tray: a field with its own edge inside a glass box
+  // reads as three outlines. It reaches past the content on both sides, so covers never show around
+  // or between the controls, and its margins take its padding back: nothing moves.
   // Every control keeps its place in the tree in both layouts, so a rotation keeps the field's
   // focus and the save dialog's draft.
   return (
     <div
-      ref={phone ? measurePinnedBar : undefined}
-      data-no-top-fade={phone ? '' : undefined}
+      ref={measurePinnedBar}
+      data-no-top-fade=""
+      data-testid="search-bar"
       className={cn(
-        'sticky top-0 z-10 flex flex-wrap items-center gap-2',
-        phone && 'canvas-strip -mx-4 -my-2 gap-y-2.5 px-4 py-2',
+        'canvas-strip sticky top-0 z-10 -mx-4 -my-2 flex flex-wrap items-center gap-2 px-4 py-2',
+        phone && 'gap-y-2.5',
       )}
     >
-      {phone ? <AmbientBackdrop /> : null}
-      <GlassSurface
-        level="regular"
-        bare={phone}
-        data-testid="search-bar"
-        className="min-w-0 flex-1 basis-48"
-      >
-        <div className={phone ? 'contents' : 'flex items-center gap-2 p-2'}>
-          {field}
-          {filtersButton}
-        </div>
-      </GlassSurface>
+      <AmbientBackdrop />
+      {field}
+      {filtersButton}
       {phone || hasQuery ? (
         <SaveSearchDialog canSave={hasQuery} phone={phone} onSave={onSaveSearch} />
       ) : null}

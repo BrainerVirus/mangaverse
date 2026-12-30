@@ -17267,7 +17267,7 @@ msgstr "Gekiga"
 #. js-lingui-explicit-id
 #: app/features/theme/theme-preset-copy.ts
 msgid "theme.preset.hankoPop.description"
-msgstr "Rouge tampon, bords d’encre épais et ombres dures décalées."
+msgstr "Rouge tampon et jaune tournesol, bords d’encre et ombres dures décalées."
 
 #. js-lingui-explicit-id
 #: app/features/theme/theme-preset-copy.ts

@@ -12,9 +12,12 @@ import type { ChapterId } from '@app/shared';
 import { createPreloadPlan } from '../core/preload.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import { resolveScrollPreloadAhead } from '../core/scroll-layout.js';
+import { createPrefetchMemory, type PrefetchMemory } from './prefetch-memory.js';
 
 /** Run cache eviction once on chapter open and after every N newly fetched pages. */
 const EVICT_EVERY_FETCHED_PAGES = 10;
+/** The rest of the chapter comes a little slower, so the page being read always has a free slot. */
+const REST_CONCURRENCY = 2;
 /** Fraction through a chapter where the next chapter starts warming in the background. */
 const NEXT_CHAPTER_WARM_PROGRESS = 0.75;
 
@@ -29,7 +32,11 @@ function reportReaderLocksUnavailable(): void {
   console.warn('[reader] Web Locks unavailable; another tab may evict this open chapter.');
 }
 
-/** Warms the chapter's pages into the blob cache and marks them read. */
+/**
+ * Warms the chapter's pages into the blob cache and marks them read: the ones around the active
+ * page first, then the rest of the chapter, so a fast scroll lands on pages that are already here.
+ * Low-memory mode and data saver stay with the near pages.
+ */
 export function useChapterPrefetch(
   data: ReaderPageData | undefined,
   cacheContext: CoverCacheContextValue | null,
@@ -87,6 +94,7 @@ export function useChapterPrefetch(
     evictedOnce: boolean;
     fetchedSinceEvict: number;
   }>({ chapterKey: '', evictedOnce: false, fetchedSinceEvict: 0 });
+  const memoryRef = useRef<{ chapterKey: string; memory: PrefetchMemory } | undefined>(undefined);
   const warmedNextRef = useRef<string | undefined>(undefined);
 
   // The locks live as long as this chapter is open, not as long as one prefetch
@@ -125,47 +133,55 @@ export function useChapterPrefetch(
       }
     }
 
+    const chapterKey = `${providerId}\u0000${mangaId}\u0000${chapterId}`;
+    if (memoryRef.current?.chapterKey !== chapterKey) {
+      memoryRef.current = { chapterKey, memory: createPrefetchMemory() };
+    }
+    const { memory } = memoryRef.current;
     const controller = new AbortController();
     const startedAt = performance.now();
     // The active page is already loading through its mounted image, so the
     // sweep spends its first slots on the two neighbours and only then ahead.
     // Rebuilding the plan on every turn (the dependency below) is what makes a
     // turn cancel the previous plan instead of racing it.
-    const prefetchPages = createPreloadPlan(pages, activePageIndex, preloadCount, lowMemoryMode, {
-      includeActive: false,
-      preloadBehind,
-    }).items.map((item) => ({
-      pageIndex: item.pageIndex,
-      remoteUrl: item.url,
-    }));
-    if (prefetchPages.length === 0) return;
+    const plan = (ahead: number, behind: number) =>
+      createPreloadPlan(pages, activePageIndex, ahead, lowMemoryMode, {
+        includeActive: false,
+        preloadBehind: behind,
+      }).items.map((item) => ({ pageIndex: item.pageIndex, remoteUrl: item.url }));
+    const planned = plan(preloadCount, preloadBehind);
+    if (planned.length === 0) return;
+    const near = new Set(planned.map((page) => page.pageIndex));
+    const nearPages = planned.filter((page) => memory.mayAsk(page.pageIndex));
+    const restPages = lowMemoryMode
+      ? []
+      : plan(pages.length, pages.length).filter(
+          (page) => !near.has(page.pageIndex) && memory.mayAsk(page.pageIndex),
+        );
 
-    void prefetchChapterPages({
-      db: cacheContext.db,
-      adapter: cacheContext.adapter,
-      providerId,
-      mangaId,
-      chapterId,
-      pages: prefetchPages,
-      retention: 'read',
-      budgetBytes,
-      signal: controller.signal,
-      ...(cacheContext.refreshPageLocator !== undefined
-        ? { refreshPageLocator: cacheContext.refreshPageLocator }
-        : {}),
-    }).then(async (outcome) => {
-      // Unmounting cancels the sweep; the rows it already wrote are still a
-      // valid prefetch, but no cleanup may run against a route that is gone.
-      if (controller.signal.aborted) return;
-      const fetchedPages = outcome?.fetchedPages ?? 0;
-      onPrefetchMetricRef({
-        pages: (outcome?.cachedPages ?? 0) + fetchedPages + (outcome?.failedPages ?? 0),
-        failures: outcome?.failedPages ?? 0,
-        bytes: outcome?.downloadedBytes ?? 0,
-        durationMs: performance.now() - startedAt,
+    const sweep = (sweepPages: typeof nearPages, budget: number, concurrency?: number) =>
+      prefetchChapterPages({
+        db: cacheContext.db,
+        adapter: cacheContext.adapter,
+        providerId,
+        mangaId,
+        chapterId,
+        pages: sweepPages,
+        retention: 'read',
+        budgetBytes: budget,
+        signal: controller.signal,
+        // A page turn cancels what is still in line; what is on its way is this chapter's anyway.
+        keepStarted: true,
+        paused: memory.sourceDown,
+        onPage: (page, outcome) => memory.note(page.pageIndex, outcome),
+        ...(concurrency !== undefined ? { concurrency } : {}),
+        ...(cacheContext.refreshPageLocator !== undefined
+          ? { refreshPageLocator: cacheContext.refreshPageLocator }
+          : {}),
       });
 
-      const chapterKey = `${providerId}\u0000${mangaId}\u0000${chapterId}`;
+    /** Marks what a sweep brought as read, and keeps the cache under its limit. */
+    const settle = async (fetchedPages: number): Promise<void> => {
       if (evictionRef.current.chapterKey !== chapterKey) {
         evictionRef.current = { chapterKey, evictedOnce: false, fetchedSinceEvict: 0 };
       }
@@ -187,9 +203,32 @@ export function useChapterPrefetch(
           // The chapter being read stays cached even when it alone is over budget.
           protectChapter: { providerId, mangaId, chapterId },
         });
-        if (controller.signal.aborted) return;
       }
+    };
+
+    void sweep(nearPages, budgetBytes).then(async (outcome) => {
+      // Unmounting cancels the sweep; the rows it already wrote are still a
+      // valid prefetch, but no cleanup may run against a route that is gone.
+      if (controller.signal.aborted) return;
+      const fetchedPages = outcome?.fetchedPages ?? 0;
+      const downloadedBytes = outcome?.downloadedBytes ?? 0;
+      onPrefetchMetricRef({
+        pages: (outcome?.cachedPages ?? 0) + fetchedPages + (outcome?.failedPages ?? 0),
+        failures: outcome?.failedPages ?? 0,
+        bytes: downloadedBytes,
+        durationMs: performance.now() - startedAt,
+      });
+      await settle(fetchedPages);
+      if (controller.signal.aborted) return;
       onSweepCompleteRef();
+
+      // The rest of the chapter has one budget, however many turns it takes. A budget of 0 means no
+      // limit, so a spent one stops here instead of turning into it.
+      const budgetLeft = budgetBytes - Math.max(downloadedBytes, memory.downloadedBytes());
+      const budgetSpent = budgetBytes > 0 && budgetLeft <= 0;
+      if (restPages.length === 0 || budgetSpent || outcome?.rateLimited === true) return;
+      const rest = await sweep(restPages, budgetBytes > 0 ? budgetLeft : 0, REST_CONCURRENCY);
+      if (!controller.signal.aborted) await settle(rest?.fetchedPages ?? 0);
     });
 
     return () => {

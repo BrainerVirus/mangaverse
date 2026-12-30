@@ -38,7 +38,7 @@ describe('theme preset copy', () => {
       'Sigue la preferencia de claro u oscuro de tu dispositivo.',
     );
     expect(themePresetDescription('hanko-pop', i18n)).toBe(
-      'Sello rojo, bordes de tinta gruesos y sombras duras desplazadas.',
+      'Rojo sello y amarillo girasol, bordes de tinta y sombras duras desplazadas.',
     );
     expect(themeCopyName('Mínimo', i18n)).toBe('Mínimo (copia)');
   });

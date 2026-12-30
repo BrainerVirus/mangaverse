@@ -542,7 +542,7 @@ test("the bundled command runs alone and matches the exit codes", async () => {
           fetchImpl: async (_url, init) => {
             const op = init.body.get("operation");
             ops.push(op);
-            return op === "page"
+            return op === "page" || op === "cover"
               ? new Response(pngBytes, { headers: { "content-type": "image/png" } })
               : new Response(catalogHtml, { headers: { "content-type": "text/html" } });
           },
@@ -550,7 +550,7 @@ test("the bundled command runs alone and matches the exit codes", async () => {
       },
     );
     assert.equal(exitCode, 0);
-    assert.deepEqual(ops, ["search", "detail", "chapters", "pages", "page"]);
+    assert.deepEqual(ops, ["search", "detail", "chapters", "pages", "page", "cover"]);
     const parsed = JSON.parse(lines.join("\n"));
     assert.equal(parsed.via, "gateway");
     assert.equal(parsed.outcome, "pass");

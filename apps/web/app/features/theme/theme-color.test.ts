@@ -19,7 +19,7 @@ afterEach(() => {
 
 describe('installed-app theme colour', () => {
   it('follows the applied theme and leaves the static default tag alone', () => {
-    document.head.innerHTML = '<meta name="theme-color" content="#fff6e5">';
+    document.head.innerHTML = '<meta name="theme-color" content="#f7f4ed">';
 
     for (const settings of [
       { themeId: 'amoled-black', dark: true },
@@ -31,7 +31,7 @@ describe('installed-app theme colour', () => {
 
     const all = [...document.head.querySelectorAll('meta[name="theme-color"]')];
     expect(all).toHaveLength(2);
-    expect(all[1]?.getAttribute('content')).toBe('#fff6e5');
+    expect(all[1]?.getAttribute('content')).toBe('#f7f4ed');
   });
 
   it('reuses the tag the boot script painted from the saved theme', () => {

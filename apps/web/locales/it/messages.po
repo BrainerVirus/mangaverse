@@ -17267,7 +17267,7 @@ msgstr "Gekiga"
 #. js-lingui-explicit-id
 #: app/features/theme/theme-preset-copy.ts
 msgid "theme.preset.hankoPop.description"
-msgstr "Rosso timbro, bordi d’inchiostro spessi e ombre nette sfalsate."
+msgstr "Rosso timbro e giallo girasole, bordi d’inchiostro e ombre nette sfalsate."
 
 #. js-lingui-explicit-id
 #: app/features/theme/theme-preset-copy.ts

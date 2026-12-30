@@ -309,7 +309,7 @@ test('Given the phone shell, When it renders in light and dark, Then the tab bar
   expect(blurAmount(barDark.backdrop)).toBe(32);
   expect(alpha(barDark.tint)).toBeGreaterThan(0);
   expect(alpha(barDark.tint)).toBeLessThan(alpha(barLight.tint));
-  expect(barDark.fill, 'dark thick fill').toBe('rgb(33, 26, 22)');
+  expect(barDark.fill, 'dark thick fill').toBe('rgb(31, 27, 25)');
   await page.screenshot({ path: testInfo.outputPath('glass-shell-dark.png') });
 
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
@@ -318,7 +318,7 @@ test('Given the phone shell, When it renders in light and dark, Then the tab bar
   await page.waitForTimeout(450);
   await expect(moreDark.locator('[data-sheet-surface="solid"]')).toHaveCSS(
     'background-color',
-    'rgb(42, 34, 29)',
+    'rgb(42, 37, 34)',
   );
   await page.screenshot({ path: testInfo.outputPath('glass-more-sheet-dark.png') });
 });

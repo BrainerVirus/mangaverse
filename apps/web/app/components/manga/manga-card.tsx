@@ -13,17 +13,14 @@ import {
   type ActionMenuEntry,
   type ActionMenuPeek,
 } from '@app/design-system';
-import {
-  captureCoverFlip,
-  getReducedMotionPreference,
-  posterLift,
-} from '@app/design-system/motion';
+import { pressCover, getReducedMotionPreference, posterLift } from '@app/design-system/motion';
 import { Check, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import { buildCardMenuItems, CARD_ACTION } from '@/features/card-actions/card-menu.js';
 import { formatters } from '@/i18n/formatters.js';
 import { createLongPress } from '@/lib/long-press.js';
+import { rememberOpenedTitle } from '@/lib/opened-title.js';
 import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 import { LibraryHeart } from './LibraryHeart.js';
@@ -746,8 +743,7 @@ function CardPressArea({
     }
     pressButtonProps?.onKeyDown?.(event);
   };
-  // The cover morph (m7): capture this cover's Flip state on press, before the route
-  // commits, so the detail hero can land from here. Capture never blocks the press.
+  // The cover this press lifts, if it opens the title's page or a chapter.
   const handlePress = (event: React.MouseEvent<HTMLButtonElement>) => {
     const suppressedByScroll = tapGuard.shouldSuppressClick(event);
     const swallowedByHold = longPress.swallowsClick(event);
@@ -758,7 +754,8 @@ function CardPressArea({
       return;
     }
     const cover = event.currentTarget.querySelector('[data-flip-id]');
-    if (cover !== null) captureCoverFlip(cover);
+    if (cover !== null) pressCover(cover);
+    rememberOpenedTitle(manga);
     onClick?.();
   };
   const content = (

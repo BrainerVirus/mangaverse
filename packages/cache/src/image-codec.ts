@@ -36,6 +36,10 @@ export interface ImageCacheFailure {
    */
   readonly rateLimited?: boolean;
   readonly retryAfterMs?: number;
+  /** The source answered that it does not have this image (404 or 410). */
+  readonly gone?: boolean;
+  /** Nobody waited for the image any more, so it was never asked for. */
+  readonly cancelled?: boolean;
 }
 
 /** Existing name kept for page-cache consumers. */
@@ -100,7 +104,13 @@ export function imageCacheFailureFromError(
     if (error.code.startsWith('platform.') || error.code.startsWith('blob.')) {
       return { code: 'storage', message: error.message };
     }
-    return { code: fallback, message: error.message };
+    const status = Number(error.details?.status);
+    return {
+      code: fallback,
+      message: error.message,
+      ...(status === 404 || status === 410 ? { gone: true } : {}),
+      ...(error.code === 'network.cancelled' ? { cancelled: true } : {}),
+    };
   }
   return {
     code: fallback,

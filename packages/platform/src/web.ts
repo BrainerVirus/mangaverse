@@ -662,12 +662,14 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
             response.headers,
           );
           if (refusal !== undefined) return err(refusal);
-          if (response.status >= 500) {
+          // A missing image says so, or it would be asked for again and again.
+          const missing = response.status === 404 || response.status === 410;
+          if (missing || response.status >= 500) {
             return err(
               createAppError({
                 code: 'network.http-status',
                 message: `Image request failed with HTTP ${response.status}.`,
-                retryable: true,
+                retryable: !missing,
                 details: { status: response.status },
               }),
             );

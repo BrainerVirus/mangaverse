@@ -900,7 +900,7 @@ describe('ThemeProvider stored settings', () => {
             appearance: 'light',
             background: fallback['--background'],
             foreground: fallback['--foreground'],
-            edgeWidth: '3px',
+            edgeWidth: '2px',
           }),
         );
       });
@@ -946,7 +946,7 @@ describe('ThemeProvider stored settings', () => {
             appearance: 'light',
             background: fallback['--background'],
             foreground: fallback['--foreground'],
-            edgeWidth: '3px',
+            edgeWidth: '2px',
           }),
         );
       });
@@ -993,7 +993,7 @@ describe('ThemeProvider stored settings', () => {
       const html = document.documentElement;
       expect(html.classList.contains('light')).toBe(true);
       expect(html.dataset.texture).toBe('burst');
-      expect(html.style.getPropertyValue('--background')).toBe('#fff6e5');
+      expect(html.style.getPropertyValue('--background')).toBe('#f7f4ed');
       // DESIGN.md §7.6: the stage keeps the shell's calm canvas and no stage token is themed.
       expect(html.style.getPropertyValue('--reader-background')).toBe('#faf8f5');
       expect(html.style.getPropertyValue('--glass-stage')).toBe('');

@@ -101,11 +101,13 @@ export function networkErrorToAppError(error: unknown): AppError {
     const details = {
       ...(error.errno !== undefined ? { errno: error.errno } : {}),
       ...(error.address !== undefined ? { address: error.address } : {}),
+      ...(error.status !== undefined ? { status: error.status } : {}),
     };
     return createAppError({
       code: error.code,
       message: error.message,
-      retryable: !NON_RETRYABLE_NETWORK.has(error.code),
+      retryable:
+        !NON_RETRYABLE_NETWORK.has(error.code) && error.status !== 404 && error.status !== 410,
       ...(Object.keys(details).length > 0 ? { details } : {}),
     });
   }

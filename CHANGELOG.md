@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A cover now travels: from its card, a History row or Continue reading to the title page or the reader, and back to its place. Buttons answer while it moves; with reduced motion, or in a browser without view transitions, the page just changes.
+- A title opens with its cover and name at once, while the rest is still loading.
 - The reader's chapter sheet turns between your content languages as a 3D drum: swipe it on a phone, or pick a language by name. A chapter opened in another language keeps Next and Previous in it.
 - Discover's full lists no longer stop at the first page: every title a shop sends is shown, and when a shop's list ends its other titles continue under "More from" the shop. "Most read" has "See all" too.
 - New chapters are grouped by when they came out (last hour, today, yesterday, weekday, last week, month, year), with chips to jump between them, for shops whose recipe gives dates. Recipes can now declare `latestChapter` and `latestChapterAt`.
@@ -17,6 +19,12 @@ All notable changes to this project are documented here. The format follows
 - declarative clientFilter search support with diacritic-insensitive token matching, relevance ranking, local pagination, and bounded in-memory TTL catalog caching for static-index v2 recipes (#951).
 - compact sticky glass section header with Back button and truncated title while scrolling Discover expanded section lists (#949).
 - GPU-composited enter/exit animation for the bottom reader deck and mobile page timeline performance optimizations (#948).
+- Scrolling fast through a chapter no longer asks to retry pages: a page that came on screen while it was still waiting in the background line stayed at its end, and the next page turn could cancel it. Now it goes to the front.
+- The whole chapter loads quietly after the pages around you, so jumping ahead finds them ready. Data saver and low-memory mode load only what they did before.
+- Covers and pages show as soon as they arrive on the web instead of waiting to be saved, also when the device is full.
+- A cover that failed tries again after 2 seconds instead of 10.
+- A page that failed to load comes back by itself once its site answers again, and after a fast scroll the pages on screen load before the ones you passed.
+- Covers load a full screen ahead while you scroll, the ones on screen go first, and covers you scrolled past no longer hold up the line. Early loading did not work before, because the app scrolls inside its own area.
 - reviewed, strictly bounded POST operation support (empty, form, and JSON bodies plus XMLHttpRequest header) across the recipe SDK, web gateway plan compiler/Worker, platform transport, and recipe/policy CLI tools to unlock Madara shops such as MangaSushi (#950).
 - Automatic language-based installation of verified default official Store shops (`weebcentral`, `mangapill`, `mangagoku`, `asurascans` for English; `zonatmo`, `ikigai`, `apollcomics`, `olympus` for Spanish) through the signed-recipe verification path once signed in, online, and a verified catalog is saved on the device—respecting adult-content settings, platform and host-version compatibility, and never reinstalling shops the reader explicitly uninstalled—alongside audited language-ranked default Home shop selection in Discover (`resolveHomeProviderId`) that always preserves explicit user choices.
 - Extended recipe schema v2, web gateway policy plans, recipe provider runtime, and Discover integration to support optional `browseTrending`, `browseRecent`, `browseTopRated`, `browseFinished`, and `browseGenre` operations alongside `sections.{trending,recent,topRated,finished,genres}`, letting recipe-based shops offer the full Discover experience (Spotlight hero, rails, finished cover wall, and localized "Browse by genre" tiles) with strict genre parameter validation and backwards compatibility for existing recipes.
@@ -54,9 +62,11 @@ All notable changes to this project are documented here. The format follows
 - The source store is now on for everyone on web and desktop, replacing the legacy Extensions screen in navigation, onboarding, and `/providers/add` links while keeping installed source settings pages reachable (#788).
 - Theme editor header actions now stack cleanly below the title and description on phones so the description keeps full readable width (#871).
 - Cover grids on phones now use 8px outer margins matching their 8px gap, and holding an unsaved title now displays its synopsis in the peek sheet (#840).
+- Hanko Pop looks like a printed cover: stamp red and sunflower on neutral paper instead of cream on cream, lighter ink edges, and a deeper black at night. A focused text field shows one bold outline instead of three, the search field on computers has no second box around it, and the clear cross of a search field follows the theme.
 - Library shelves now show chapter counts on All saved covers, use lighter card/cover outlines, consistent shelf heading sizing and compact unread badges, and open a plain five-row held-title sheet (Continue reading, Download, Mark as read, Share, Remove from library) on phones (#840).
 - Failed cover recovery now preserves `storage-full` errors on web, stops retrying covers that hit full storage without fanning out, and keeps scheduling host recovery checks even if a retry rejects (#840).
 - the daily source health check in recipe repositories now tests each web-enabled source through the nightly web gateway (search, details, chapters, pages and one page image), reporting gateway refusals separately from upstream outages while keeping gateway credentials isolated to the check step (#899).
+- The daily shop check (`recipe:test --image`) downloads a cover too, so a shop whose chapters work but whose covers do not is reported.
 - raised the app version to `0.2.2` and drafted the nightly gateway policy for Asura Scans `1.1.0` alongside `1.0.0`, so builds that support multi-path recipes can update without breaking `0.2.1` clients (#894).
 - the web app now downloads a third less JavaScript on the first visit, keeping route code, database procedures, migrations and recipe runtime off the initial bundle (#777).
 - Every screen now uses the whole window: settings, storage, backup and diagnostics put their cards in columns, Discover and the library show more titles in a row, setup, empty and error pages stand side by side, and the reader's bottom bar is as wide as the top one. On very large screens the content stops at 2400px and stays centred. Phones stay as they were (#840).
@@ -89,6 +99,7 @@ All notable changes to this project are documented here. The format follows
 
 - A shop that gives only the day of a chapter, without the hour, shows it under that day for every reader. It could land one day early west of Greenwich. A chapter called "Chapter 12 #3" counts as chapter 12.
 - The Motion and Transparency switches read as off while both were fully on.
+- One lost request for a background part, such as the default-shops check or the command palette, no longer replaces the whole app with "Something went wrong". The part is asked for again, and the page stays.
 - The installed web app and `/` now open at Discover for a signed-in reader, with the logo on the theme's canvas on phones while it starts, instead of flashing the landing page and an empty page on the way to Library.
 - Automatic version bump for manual production web promotions (X.Y.(Z+1)-web.YYYYMMDD.<run>) and per-build /sw.js stamping so installed PWAs detect updates on every deploy.
 - Preserved release IDs during library update checks, forwarded POST requests in Developer Page recipe tests, refined Discover sticky header pointer/focus behavior, and hardened client-side search against standalone combining marks.

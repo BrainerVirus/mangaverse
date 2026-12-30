@@ -540,9 +540,12 @@ test('Given the field in use, When a rotation crosses 600px and back, Then it ke
   await expect(page.locator('[data-roving-index="0"]')).toBeVisible({ timeout: 30_000 });
   expect(await reserved()).toBeGreaterThan(100);
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(page.getByTestId('search-bar')).toHaveAttribute('data-glass-tier', 'regular');
+  await expect(page.getByRole('button', { name: 'Clear search' })).toHaveCount(0);
   await expect(field(page)).toBeFocused();
-  expect(await reserved()).toBe(0);
+  // One row now, so the bar is lower, and the page keeps exactly its height.
+  const bar = (await page.getByTestId('search-bar').boundingBox())!;
+  expect(bar.height).toBeLessThan(100);
+  expect(Math.abs((await reserved()) - bar.height)).toBeLessThanOrEqual(1);
   await page.keyboard.type('n');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('.canvas-strip')).toBeVisible();
@@ -553,7 +556,7 @@ test('Given the field in use, When a rotation crosses 600px and back, Then it ke
 test.describe('from the tablet class up', () => {
   test.use({ viewport: { width: 600, height: 900 } });
 
-  test('Given 600px, Then the glass bar keeps the field and Filters on one row', async ({
+  test('Given 600px, Then the bar keeps the field and Filters on one row', async ({
     page,
     quickOnboarding,
     mockMangaDex,

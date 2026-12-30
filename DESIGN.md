@@ -116,7 +116,7 @@ inherits its `basedOn` built-in's, else the legacy shape below, so its look does
 
 | Theme (`id`)                                   | box / control / btn / badge / glass               | Edge  | Texture    | Glass (thin / regular / thick)         | Elevation        |
 | ---------------------------------------------- | ------------------------------------------------- | ----- | ---------- | -------------------------------------- | ---------------- |
-| Hanko Pop (`hanko-pop`, default)               | 1.25rem / 0.875rem / 0.875rem / 9999px / 1.5rem   | 3px   | `burst`    | opaque                                 | hard ink offset  |
+| Hanko Pop (`hanko-pop`, default)               | 1.25rem / 0.875rem / 0.875rem / 9999px / 1.5rem   | 2px   | `burst`    | opaque                                 | hard ink offset  |
 | Sumi & Tone (`sumi-tone`)                      | 0.375rem / 0.25rem / 0.25rem / 0.1875rem / 0.5rem | 1.5px | `tone`     | opaque                                 | soft             |
 | Sumi Glass (`sumi-glass`)                      | 1.5rem / 0.875rem / 9999px / 9999px / 1.75rem     | 1px   | `tone`     | .72 / .86 / .92                        | soft             |
 | Gekiga (`gekiga`)                              | 1.125rem / 0.75rem / 9999px / 9999px / 1.375rem   | 2px   | `hatch`    | opaque                                 | hard ink offset  |
@@ -157,8 +157,13 @@ A test pins this table to the shipped presets. Rules every theme keeps:
 | Glass ink and edges            | `--foreground`, `--glass-muted-foreground`, `--glass-edge`, `--glass-plate`         |
 | Shell and stage                | `--sidebar-*`, `--wash-a` through `--wash-d`, `--reader-background`, `--stage-*`    |
 
+Hanko Pop prints in two inks. Stamp red marks what to press and what is chosen; sunflower
+(`#ffd23f`, an ochre `#4a3a10` in dark) fills the navigation rail in light and, paler, secondary
+buttons and quiet tracks, always under dark ink and never as text. Its page is a neutral paper (`#f7f4ed`), so a
+white card stands out without an outline.
+
 The default theme's `--primary` is stamp red `#c8261b` with `#fffaf0` ink in light and `#ff5a47`
-with `#16110e` ink in dark; Minimal's coral is `#ff5a3c` / `#ff7a5c` with `#1a0d09`. Every theme's
+with `#141110` ink in dark; Minimal's coral is `#ff5a3c` / `#ff7a5c` with `#1a0d09`. Every theme's
 primary pair clears 4.5:1 for normal text. `--primary-soft` is the theme's primary at `.12`–`.2`
 opacity. Do not use coral as standalone text or
 as a substitute for `--ring`. Do not make every subtle `--accent` hover fill coral or confuse
@@ -271,11 +276,12 @@ the shared skeleton animation is unchanged. Use GSAP through `@app/design-system
 coordinated sequences, route continuity and reader-safe imperative motion. CSS and GSAP must not
 drive the same property on the same element.
 
-| Engine                                                                  | Owns                                                                                                                                                                                                                                    | Rules                                                                                                                                                                                                          |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CSS / Tailwind, with UI SDK `data-starting-style` / `data-ending-style` | Every single-element state change (press, toggle, indicator, success check) and every popup presence: Dialog, Sheet, Select, Menu, Popover, Tooltip                                                                                     | One element, at most two named properties (never `transition-all`), no sequencing beyond `delay`; durations and easings come from the tokens' CSS twins.                                                       |
-| GSAP, only through `@app/design-system/motion`                          | Coordinated and measured motion: shared cover morph and bounded list/grid reflow (Flip), result-set reveal, route enter/exit, the palette, ActionBar _(additive, not yet shipped)_ choreography, phone drawer drag, the reader-safe set | Features call the module's helpers and hooks, never `gsap`. Plugins are registered once; the additions are Flip and CustomEase, with Draggable and InertiaPlugin loaded lazily _(additive, not yet shipped)_.  |
-| View Transitions, WAAPI, CSS `spring()`                                 | Nothing                                                                                                                                                                                                                                 | Unverified on the Electron and web targets. Adopting one needs a capability test with an instant fallback and an amendment to this section. Springs are expressed as cubic-bezier twins and CustomEase curves. |
+| Engine                                                                  | Owns                                                                                                                                                                                                             | Rules                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CSS / Tailwind, with UI SDK `data-starting-style` / `data-ending-style` | Every single-element state change (press, toggle, indicator, success check) and every popup presence: Dialog, Sheet, Select, Menu, Popover, Tooltip                                                              | One element, at most two named properties (never `transition-all`), no sequencing beyond `delay`; durations and easings come from the tokens' CSS twins.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| GSAP, only through `@app/design-system/motion`                          | Coordinated and measured motion: bounded list/grid reflow (Flip), result-set reveal, route enter/exit, the palette, ActionBar _(additive, not yet shipped)_ choreography, phone drawer drag, the reader-safe set | Features call the module's helpers and hooks, never `gsap`. Plugins are registered once; the additions are Flip and CustomEase, with Draggable and InertiaPlugin loaded lazily _(additive, not yet shipped)_.                                                                                                                                                                                                                                                                                                                                                                                             |
+| View Transitions, with WAAPI on their pseudo-elements                   | One thing: the cover that travels between a card, its title page and the reader, both ways (`withCoverTravel` in `@app/design-system/motion`, run by the router)                                                 | Only the outgoing cover is lifted, never the page or a control: whatever takes part in a view transition hears no press until it ends. The new page is live from its first frame. 360ms `inkOut`, carrying the cover's own image, and the title page's larger one as soon as it is there, always cropped as the page crops it. It follows its target until it lands; the real cover shows from two thirds on, when the two lie on each other. Back to a scrolled list, it waits up to 200ms for its card. No API, reduced motion, or a cover the new page does not show on screen: the page just changes. |
+| CSS `spring()`                                                          | Nothing                                                                                                                                                                                                          | Springs are expressed as cubic-bezier twins and CustomEase curves.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 Each animated property on an element has one owner: CSS, GSAP or the UI SDK presence lifecycle.
 
@@ -283,8 +289,8 @@ Reuse the shipped [durations](packages/design-system/src/motion/tokens/duration.
 instant 0ms, micro 90ms, quick 140ms, standard 220ms, expressive 360ms and cinematic 520ms, plus
 `press` 60ms for press-in _(additive, not yet shipped)_. Micro covers press release and toggles;
 quick covers hover, tooltip and menu entry, route settle and number swaps; standard covers dialog,
-sheet and popover entry, indicators, reflow and step changes; expressive covers the shared cover
-morph and a drawer settling after a throw; cinematic is for once-per-lifetime moments only. Exits
+sheet and popover entry, indicators, reflow and step changes; expressive covers the cover
+travel and a drawer settling after a throw; cinematic is for once-per-lifetime moments only. Exits
 run about 0.65× their entry (a standard 220ms entry exits in 140ms). Use shared
 [easings](packages/design-system/src/motion/tokens/easing.ts): `standardOut` for exits,
 `standardInOut` for state changes, and `emphasizedOut` (`expo.out`) for settling. Make feedback
@@ -295,7 +301,7 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
 
 | Token        | GSAP                                                      | CSS twin                           | Use                                         |
 | ------------ | --------------------------------------------------------- | ---------------------------------- | ------------------------------------------- |
-| `settle`     | `expo.out` (= `emphasizedOut`)                            | `cubic-bezier(0.16, 1, 0.3, 1)`    | Arrivals, morph landing, sheet entry        |
+| `settle`     | `expo.out` (= `emphasizedOut`)                            | `cubic-bezier(0.16, 1, 0.3, 1)`    | Arrivals, sheet entry                       |
 | `inkOut`     | `power3.out`                                              | `cubic-bezier(0.22, 1, 0.36, 1)`   | Indicators, hover, route settle             |
 | `decisive`   | `power2.in`                                               | `cubic-bezier(0.55, 0, 1, 0.45)`   | Exits                                       |
 | `stamp`      | CustomEase `M0,0 C0.3,1.4 0.6,1 1,1` (about 6% overshoot) | `cubic-bezier(0.34, 1.4, 0.64, 1)` | Small tokens only: badge, check, count chip |
@@ -310,7 +316,7 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   count chips may overshoot by up to 6%. **Stagger:** 30ms per item, at most 8 animated items (the
   rest arrive with the eighth), 300ms total, and only for a new result set, never on scroll or
   virtual recycling. **Travel:** 1–2px or scale .98 for micro feedback, 8px or scale .96–.98 for
-  presence and routes, nothing beyond 24px except the cover morph and drawers.
+  presence and routes, nothing beyond 24px except the cover travel and drawers.
 - **Budget:** at most 12 elements animate at once, with one focal motion plus one companion (such
   as a scrim) per viewport, and no more than 4ms of motion work per frame on the low-end profile.
   Flip batches every read before any write; no layout reads or React/Zustand writes per frame.
@@ -374,9 +380,10 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   clear button, and Filters and Save search sit on a row below it. That row is always there (Save
   search is disabled until there is a query) and the page title keeps room for the result count
   (`PageHeader countReserve`), so nothing moves while typing or when results arrive. At large text
-  the actions wrap to further rows and their labels wrap rather than clip. From 600px the field and
-  Filters share one glass bar. The phone bar stays pinned on a solid, edge-to-edge strip of the canvas
-  (`canvas-strip`, §2.3), the controls below keep its height as scroll margin so focus never stops under it, and
+  the actions wrap to further rows and their labels wrap rather than clip. From 600px the field,
+  Filters and Save search share one row. At every width the bar stays pinned on a solid strip of the canvas
+  (`canvas-strip`, §2.3) that reaches past the content, never in a glass box: a field with its own edge
+  inside one reads as three outlines. The controls below keep its height as scroll margin so focus never stops under it, and
   the phone title has no description line.
 - **Tablets:** an 84px compact rail (icon over a `type-micro` label) and no bottom bar. Its expand
   control opens the full navigation as an overlay sheet that never pushes content. Split views
@@ -750,7 +757,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   same in every theme), the letter in the theme's display face at 44% of the cover's width. Where the
   title fades over the art, `cover-initial-rise-*` lifts the letter clear of the fade. It is
   not an error: no icon, no words. When the images work again the cover fades in over the card.
-  `@app/cache` checks a failed host with at most three covers, after 10 seconds and then less and
+  `@app/cache` checks a failed host with at most three covers, after 2 seconds and then less and
   less often (every 5 minutes at the slowest), on coming back online or to the app, and never before
   the time a rate limit names; the rest follow once one loads. A title that has no cover at all
   keeps the `texture-cover` placeholder, and an image this device cannot show keeps its message.

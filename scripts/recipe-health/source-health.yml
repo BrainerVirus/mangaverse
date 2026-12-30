@@ -1,7 +1,7 @@
 # Generated from MangaVerse scripts/recipe-health. Change it there, not here.
 #
 # Tests every recipe through the web gateway once a day (search, details, chapters, pages and one
-# page image) and keeps one issue per broken source. Never runs on pull requests so a site outage
+# page image and one cover) and keeps one issue per broken source. Never runs on pull requests so a site outage
 # cannot block PR CI.
 #
 # Required Actions secret for gateway checks (available only to the check step):
