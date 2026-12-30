@@ -77,6 +77,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A shop that gives only the day of a chapter, without the hour, shows it under that day for every reader. It could land one day early west of Greenwich. A chapter called "Chapter 12 #3" counts as chapter 12.
 - The installed web app and `/` now open at Discover for a signed-in reader, with the logo on the theme's canvas on phones while it starts, instead of flashing the landing page and an empty page on the way to Library.
 - Automatic version bump for manual production web promotions (X.Y.(Z+1)-web.YYYYMMDD.<run>) and per-build /sw.js stamping so installed PWAs detect updates on every deploy.
 - Preserved release IDs during library update checks, forwarded POST requests in Developer Page recipe tests, refined Discover sticky header pointer/focus behavior, and hardened client-side search against standalone combining marks.
