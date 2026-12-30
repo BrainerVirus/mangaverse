@@ -1,16 +1,42 @@
 # App overhaul - handoff
 
-Current state updated 2026-12-19 for the redesign and v0.1.0 preview; milestone history below. Delete this file when its contents stop being current.
+Current state updated 2026-12-30; milestone history below. Update the next section after each batch of work lands. Delete this file when its contents stop being current.
 
-## Current state (2026-12-19, v0.1.0 preview)
+## Current state (2026-12-30)
 
-The redesign and design-QA pass have landed on `main` and the desktop version is **0.1.0** (first public preview; unsigned installers are published by the Release workflow from tag `v0.1.0`, see [`docs/release.md`](../release.md)). The 1.0.0 maturity target stays future work.
+The desktop version is **0.2.2**. A nightly is published daily, for desktop and web; the web goes to production by hand or on a release tag. Everything runs on free plans. Details of each change are in `CHANGELOG.md`.
 
-- **Shipped redesign:** theme display fonts and seven theme pets; Ink Spine navigation; Focused Flow onboarding (required setup, no skip); Hero + Action Card landing and focused sign-in gate; Canvas Hero + Sticky Cover manga detail; Split Plates reader with stage settings sheet; status pages with Sumi & the Theme Pets, Broken Koma and Hanko-kun Seal plus three animation concepts; settings appearance/color-mode, pet override, status-style/animation and shared content-language pickers; quiet offline UX; exact-geometry Discover loading with reserved section skeletons; typography/CLS durability and font preload; owner-requested design QA pass covering reader sheet/controls, onboarding, landing/sign-in, Discover, shell/settings/status/detail.
-- **Fix batch (`feat/redesign-fixes-integration`, pending merge):** mobile shell overflow/window-scroll leak and landscape tablet rail/palette containment; touch Discover horizontal rails with infinite skeleton pages, dedupe and one-result rows; MangaDex Spanish (`es` + `es-419`) and curated webtoon rails; reader Split Plates top padding/anchors, custom background swatch preview and wrapping Spanish mode labels; per-account synced onboarding completion with guest transfer and offline fallback; localized Discover section titles, install-preview labels, `/advanced`, theme presets/duplicate names and skip link; cosmetic content-blocker detection notice; 24px 20%/40% scroll-edge cast shadows; Diagnostics scroll-strip tabs and Quick Look clipping; entry-bundle barrel/display-font/sign-in-skeleton/gateway single-flight performance fixes; Settings → Sync signed-in spacing; two-channel web CI and exact multi-origin gateway allowlist. Details in `CHANGELOG.md` `[Unreleased]`.
-- **Hosted web:** production is live at <https://mangaverse-web.vercel.app> on Vercel (project `mangaverse-web`). The shell, security headers, SPA rewrites, 404 for `/_serverFn/*` and `/api/auth/*` broker were verified live on 2026-12-19; see [`docs/vercel-deploy.md`](../vercel-deploy.md). The web shell opts out of browser auto-translation (`notranslate`). **Two-channel release CI/config is in place:** `vercel.json` sets `git.deploymentEnabled.main = false` so pushes to `main` no longer auto-deploy production (PR/branch previews stay); `.github/workflows/nightly.yml` gains the `web-nightly` job deploying main HEAD to the separate `mangaverse-web-nightly` project (`https://mangaverse-web-nightly.vercel.app`, project `prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69`, Production env values set) via the pinned prebuilt Vercel CLI flow with green-CI gating and probes; `.github/workflows/web-release.yml` deploys production only on release tags (`v*`, excluding nightly) or manual `workflow_dispatch` promotion; `scripts/check-vercel-config.mjs` guards the config keys, workflows and `scripts/probe-vercel-web.sh`. The repository variables (`VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_WEB`, `VERCEL_PROJECT_ID_WEB_NIGHTLY`, `WEB_PROD_URL`, `WEB_NIGHTLY_URL`, `GATEWAY_URL`) are set, and the Cloudflare gateway Worker was redeployed 2026-12-20 with exact multi-origin `GATEWAY_ORIGIN` allowlisting both production and nightly (CORS preflight verified for both, unlisted refused; `/registry/mangadex/1` 200, `/health` 401). Still owner-gated: add the scoped `VERCEL_TOKEN` Actions secret, confirm `main` pushes create no Production deploy after merge, and run the first `Nightly` (with `force`) and `Web release` dispatches; full checklist in [`docs/vercel-deploy.md`](../vercel-deploy.md).
-- **Verification:** every redesign slice, the QA pass and the release bump have non-author verdicts and green CI; main CI runs E2E shards, Electron smoke, Storybook and cross-platform checks.
-- **Still owner-gated:** real recipe sources (#217/#218), web channel setup (scoped `VERCEL_TOKEN` secret, confirm `main` auto-deploy is off, first Nightly/Web release runs), Vercel custom domain/Resend sender, gateway legal/public review, code signing/packaged Windows/Linux install proof, and the road to 1.0.0.
+**A second redesign is under way**, chosen by the owner on 2026-12-29 from a book of working options:
+
+| Part                                                                       | State                                                  |
+| -------------------------------------------------------------------------- | ------------------------------------------------------ |
+| History as a swipe list with undo                                          | Landed (#972)                                          |
+| Settings as a quiet list, with a control made for each choice              | Landed (#973)                                          |
+| A signed-in start goes to Discover, never through the landing page         | Landed (#971); splash and hang handling in review #982 |
+| Changing chapter language inside the reader's chapter sheet, on a 3D wheel | Landed (#975)                                          |
+| Shop lists that keep loading, and new chapters grouped by time             | Landed (#977); day-only dates in review (#985)         |
+| Titles that say their status, pace, audience and tags                      | In review (#974)                                       |
+| Covers that travel into the title page and the reader, and back            | In review (#979)                                       |
+| A store street whose language sign travels with the reader                 | In review (#980)                                       |
+| Hanko Pop in two inks on neutral paper                                     | In review (#984)                                       |
+| Small touches: hearts that fill, numbers that roll, sliders that settle    | Built, no pull request yet                             |
+| The app's own animated icons in place of `lucide-react`                    | Set drawn; the swap waits for the pull requests above  |
+
+**Speed.** The owner wants covers and pages there before they are noticed, with at least 50 improvements. Landed: a separate, faster pace for pictures (#978) and a daily limit that lets one reader use what the others leave (#981). In review: faster covers and grids (#976). Both gateway changes run on nightly; production still has the older gateway until they are measured there with a signed-in reader.
+
+**Recipes.** The web gateway serves 13 shops, MangaDex included (`gateway/policy.json`). The engine reads chapter dates since #977, but no recipe sends them yet: a recipe that does needs an app at least that new, so it waits for a release.
+
+**Decisions by the owner that bind later work**
+
+- Phones use the web app only: no native app, no server at the reader's home, no paid developer accounts.
+- The gateway limits exist to stay inside the free plan, not to slow readers down. Expect about five readers, one or two at a time.
+- A shop that blocks or slows us gets a recipe fix first; if that fails, say that it does not work on the web.
+- Each page is designed for the device: gestures on phones, and desktop pages that use their width. A setting shows only where it applies.
+- The mark of a chosen option stands at the row's end. No popup is wider than the screen, and no pale fade lies over a dark or coloured surface.
+
+**Next:** land the pull requests above, swap the icons in, finish the speed list, check it all live on nightly, then deploy the gateway to production.
+
+**Still owner-gated:** production's own domain and email sender (#862), gateway legal and public review, code signing, installs proven on Windows and Linux, and the road to 1.0.0.
 
 ## Where things are
 
