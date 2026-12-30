@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - Titles say more about themselves. Covers show whether a title is ongoing, completed or on hiatus; the title page names the author, how often a new chapter comes out, the year it started, its score and its followers; About adds the audience, the last chapter, the time you have left at your own reading speed, and genres that open more titles like it. Search has chips for ongoing, completed and hiatus titles. Only what the shop provides is shown.
+- The reader's chapter sheet turns between your content languages as a 3D drum: swipe it on a phone, or pick a language by name. A chapter opened in another language keeps Next and Previous in it.
 - Discover's full lists no longer stop at the first page: every title a shop sends is shown, and when a shop's list ends its other titles continue under "More from" the shop. "Most read" has "See all" too.
 - New chapters are grouped by when they came out (last hour, today, yesterday, weekday, last week, month, year), with chips to jump between them, for shops whose recipe gives dates. Recipes can now declare `latestChapter` and `latestChapterAt`.
 - Promoted MangaSushi, Olympus Scanlation, and Flame Comics to the production gateway policy.

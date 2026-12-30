@@ -90,20 +90,20 @@ function resolveSourceChapters(input: {
 
 export interface ReaderChapterList {
   readonly readIds: ReadonlySet<ChapterId>;
-  /** The chapters in the title's language, in reading order. */
-  readonly chapters: readonly Chapter[];
   /** Every chapter this source has saved, in any language. */
   readonly saved: readonly Chapter[];
   readonly mapping: MangaProviderMapping | undefined;
   /** The title's own language choice; absent while it follows the settings. */
   readonly title: ContentSelection | undefined;
-  /** The languages in effect, wherever they come from. */
-  readonly selection: ContentSelection;
+  /** What the settings choose for this source: its own setting, else the app's. */
+  readonly settings: ContentSelection;
+  /** The filter Next and Previous use: `undefined` is every language. */
+  readonly languages: readonly string[] | undefined;
   /** The source is on and can list chapters, so an unsaved language can be asked for. */
   readonly canFetch: boolean;
 }
 
-/** What the reader's chapter picker lists: the open chapter's source, in the title's languages. */
+/** What the reader's chapter picker lists: every saved chapter of the open chapter's source. */
 export async function fetchReaderChapters(
   db: LocalDataHandle,
   input: { readonly mangaId: MangaId; readonly providerId: string },
@@ -117,7 +117,7 @@ export async function fetchReaderChapters(
     listChapterReadStatesForManga(db, input.mangaId),
   ]);
   const title = identity?.chapterSelection;
-  const { sourceChapters, sourceExtension, resolution, eligibleChapters } = resolveSourceChapters({
+  const { sourceChapters, sourceExtension, resolution } = resolveSourceChapters({
     chapters,
     providerId: input.providerId,
     installed,
@@ -126,16 +126,14 @@ export async function fetchReaderChapters(
     title,
   });
   return {
-    chapters: [...eligibleChapters].sort(
-      (left, right) => left.index - right.index || left.id.localeCompare(right.id),
-    ),
     saved: sourceChapters,
     readIds: readChapterIdsInAnyRelease(chapters, readStates),
     mapping: identity?.providerMappings.find(
       (mapping) => String(mapping.providerId) === input.providerId,
     ),
     title,
-    selection: resolution.selection,
+    settings: resolveContentSelection({ app: appSettings.contentLanguages, override }).selection,
+    languages: resolution.languages,
     canFetch:
       sourceExtension?.enabled === true &&
       sourceExtension.manifest.capabilities['metadata.chapters'] === true,

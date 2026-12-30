@@ -90,8 +90,8 @@ async function openChapterSheet(page: Page) {
   if (!(await toolbar.isVisible())) {
     await showReaderControls(page);
   }
-  await toolbar.getByRole('button', { name: 'Chapters and language' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Chapters and language' });
+  await toolbar.getByRole('button', { name: 'Chapters' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Chapters' });
   await expect(sheet).toBeVisible();
   return sheet;
 }
