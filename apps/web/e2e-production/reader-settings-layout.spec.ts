@@ -32,7 +32,7 @@ test('Given a phone width, the reader deck has 44px targets and one settings she
   const controls = [
     toolbar.getByRole('button', { name: 'Previous chapter' }),
     toolbar.getByRole('button', { name: 'Settings', exact: true }),
-    toolbar.getByRole('button', { name: 'Chapters and language' }),
+    toolbar.getByRole('button', { name: 'Chapters' }),
     exitPill,
     toolbar.getByRole('button', { name: 'Next chapter' }),
     toolbar.getByRole('button', { name: 'Page 1', exact: true }),

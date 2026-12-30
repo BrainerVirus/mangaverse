@@ -34,6 +34,7 @@
         "e2e-production/discover-same-location.spec.ts",
         "e2e-production/mobile-hydration.spec.ts",
         "e2e-production/onboarding-redesign.spec.ts",
+        "e2e-production/reader-language-drum.spec.ts",
         "e2e-production/reader-settings-layout.spec.ts",
         "e2e-production/settings-round2.spec.ts",
         "e2e-production/settings-quiet.spec.ts",

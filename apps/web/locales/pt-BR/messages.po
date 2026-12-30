@@ -1292,6 +1292,26 @@ msgid "chapters.emptyUnread"
 msgstr "Nenhum capítulo não lido."
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.empty"
+msgstr "Esta loja não tem capítulos em {name}."
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.failed"
+msgstr "Não foi possível carregar os capítulos em {name}."
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.loading"
+msgstr "Carregando os capítulos em {name}…"
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.offline"
+msgstr "Você está sem conexão. Conecte-se para carregar os capítulos em {name}."
+
+#. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.filter.all"
 msgstr "Todos"
@@ -1313,7 +1333,6 @@ msgstr "Filtrar capítulos"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.all"
 msgstr "Todos os idiomas"
 
@@ -1325,13 +1344,11 @@ msgstr "Todos"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.count"
 msgstr "{count, plural, one {# capítulo} other {# capítulos}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.description"
 msgstr "Só para este título. Sua configuração geral não muda."
 
@@ -1341,13 +1358,7 @@ msgid "chapters.language.empty"
 msgstr "Esta loja não tem capítulos neste idioma. Escolha outro acima."
 
 #. js-lingui-explicit-id
-#: app/features/reader/components/ReaderChapterPicker.tsx
-msgid "chapters.language.fromSource"
-msgstr "Carregar da loja"
-
-#. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.offline"
 msgstr "Você está sem conexão: só aparecem os idiomas salvos."
 
@@ -1359,13 +1370,12 @@ msgstr "Não foi possível salvar o idioma dos capítulos."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.settings"
 msgstr "Igual às minhas configurações"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
+#: app/features/reader/components/ChapterDrum.tsx
 msgid "chapters.language.title"
 msgstr "Idioma dos capítulos"
 
@@ -1503,7 +1513,6 @@ msgstr "Classificar capítulos"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/reader/components/ChapterWheel.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "Capítulos"
 
@@ -11428,14 +11437,9 @@ msgstr "Cap. {number}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/components/ReaderChapterPicker.tsx
-msgid "reader.chapters.noneInLanguage"
-msgstr "Nenhum capítulo salvo neste idioma."
-
-#. js-lingui-explicit-id
-#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
-msgid "reader.chrome.chaptersAndLanguage"
-msgstr "Capítulos e idioma"
+msgid "reader.chrome.chapters"
+msgstr "Capítulos"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -14404,6 +14408,7 @@ msgstr "Não foi possível copiar"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/library/components/MangaRelatedTitles.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx

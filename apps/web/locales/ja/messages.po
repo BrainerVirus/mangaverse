@@ -1292,6 +1292,26 @@ msgid "chapters.emptyUnread"
 msgstr "未読のチャプターはありません。"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.empty"
+msgstr "このお店には{name}のチャプターがありません。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.failed"
+msgstr "{name}のチャプターを読み込めませんでした。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.loading"
+msgstr "{name}のチャプターを読み込んでいます…"
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "chapters.face.offline"
+msgstr "オフラインです。{name}のチャプターを読み込むには接続してください。"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.filter.all"
 msgstr "すべて"
@@ -1313,7 +1333,6 @@ msgstr "チャプターをフィルター"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.all"
 msgstr "すべての言語"
 
@@ -1325,13 +1344,11 @@ msgstr "すべて"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.count"
 msgstr "{count, plural, one {# チャプター} other {# チャプター}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.description"
 msgstr "この作品だけに適用されます。全体の設定は変わりません。"
 
@@ -1341,13 +1358,7 @@ msgid "chapters.language.empty"
 msgstr "このお店にはこの言語のチャプターがありません。上から別の言語を選んでください。"
 
 #. js-lingui-explicit-id
-#: app/features/reader/components/ReaderChapterPicker.tsx
-msgid "chapters.language.fromSource"
-msgstr "お店から読み込む"
-
-#. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.offline"
 msgstr "オフラインのため、保存済みの言語だけを表示しています。"
 
@@ -1359,13 +1370,12 @@ msgstr "チャプターの言語を保存できませんでした。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.settings"
 msgstr "設定と同じ"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
+#: app/features/reader/components/ChapterDrum.tsx
 msgid "chapters.language.title"
 msgstr "チャプターの言語"
 
@@ -1503,7 +1513,6 @@ msgstr "チャプターを並び替え"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/reader/components/ChapterWheel.tsx
-#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "チャプター"
 
@@ -11428,14 +11437,9 @@ msgstr "チャプター {number}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/components/ReaderChapterPicker.tsx
-msgid "reader.chapters.noneInLanguage"
-msgstr "この言語で保存されたチャプターはありません。"
-
-#. js-lingui-explicit-id
-#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
-msgid "reader.chrome.chaptersAndLanguage"
-msgstr "チャプターと言語"
+msgid "reader.chrome.chapters"
+msgstr "チャプター"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -14404,6 +14408,7 @@ msgstr "コピーできませんでした"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/library/components/MangaRelatedTitles.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
