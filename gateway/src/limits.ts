@@ -21,6 +21,9 @@
  * to an isolate-local counter that would overshoot.
  */
 
+/** The longest wait a request may be granted together with an in-flight lease. */
+export const LEASE_WAIT_MS = 1_000;
+
 export interface LimitConfig {
   /** Steady requests per minute one account may make. */
   readonly userRpm: number;
@@ -45,7 +48,8 @@ export interface LimitConfig {
   /**
    * Past that share an account goes on while this many requests are left for all the others
    * together, so set it to the share times the other accounts. It is one pool in budget units: a
-   * request that has to reach the source costs up to three, and a refused one still costs one.
+   * request that has to reach the source costs one to three, more when it waits for a place, and a
+   * refused one still costs one.
    * The whole budget, which is what an unset variable means, makes the share a hard limit.
    */
   readonly dailyKeptForOthers: number;
@@ -781,7 +785,7 @@ export function quotaConsumeHost(
       bucket: `${host}\u0000image`,
       rpm: config.imageRpm,
       burst: config.imageBurst,
-      // Without a lease to run out, a short wait can be granted instead of asked for again.
+      // Without a lease to take, any wait can be granted instead of asked for again.
       grantMs: holdMs,
     });
   }
@@ -802,15 +806,17 @@ export function quotaConsumeHost(
     bucket: host,
     rpm: config.hostRpm,
     burst: config.hostBurst,
-    grantMs: 0,
+    // A short wait is granted, not asked for again: each call spends the daily budget. A longer
+    // one is not, or waiting requests would take every lease.
+    grantMs: Math.min(holdMs, LEASE_WAIT_MS),
   });
   if (!taken.ok) return taken;
 
   state.leaseSeq += 1;
   const leaseId = `lease-${state.leaseSeq}`;
-  leases[leaseId] = now + Math.max(1_000, config.hostConcurrencyLeaseMs);
+  leases[leaseId] = now + taken.waitMs + Math.max(1_000, config.hostConcurrencyLeaseMs);
   state.hostInFlight[host] = leases;
-  return { ok: true, waitMs: 0, leaseId };
+  return { ok: true, waitMs: taken.waitMs, leaseId };
 }
 
 /** Releases one in-flight lease; safe if called twice or after expiry. */
