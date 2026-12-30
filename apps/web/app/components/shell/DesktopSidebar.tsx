@@ -222,12 +222,12 @@ function LocalizedDesktopSidebar() {
                   className="mt-3 mb-1 flex items-center gap-2.5 px-2.5 type-micro font-bold uppercase text-muted-foreground"
                 >
                   <span>{i18n._(group.label)}</span>
-                  <span aria-hidden="true" className="h-px flex-1 bg-sidebar-border" />
+                  <span aria-hidden="true" className="h-px flex-1 bg-sidebar-foreground/25" />
                 </p>
               ) : groupIndex > 0 ? (
                 <span
                   aria-hidden="true"
-                  className="mx-auto my-1.5 block h-px w-9 bg-sidebar-border"
+                  className="mx-auto my-1.5 block h-px w-9 bg-sidebar-foreground/25"
                 />
               ) : null}
               <ul

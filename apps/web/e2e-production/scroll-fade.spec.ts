@@ -120,6 +120,7 @@ test('Given the onboarding page with its sticky footer, Then the bottom fade is 
 
 interface OverlayReadout {
   topToken: string;
+  topDisplay: string;
   bottomToken: string;
   topBg: string;
   bottomBg: string;
@@ -144,6 +145,7 @@ async function readScrollFades(page: Page) {
     return {
       topToken: root.getPropertyValue('--scroll-fade-top-color').trim(),
       bottomToken: root.getPropertyValue('--scroll-fade-bottom-color').trim(),
+      topDisplay: before.display,
       topBg: before.backgroundImage,
       bottomBg: after.backgroundImage,
       topOpacity: Number.parseFloat(before.opacity),
@@ -265,7 +267,7 @@ test('Given tablet and desktop scrollers, Then the overlays are 24px black shado
     { width: 1440, height: 520 },
   ] as const) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+    await page.goto('/settings/reader');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 40_000 });
     const overflow = await page.evaluate(() => {
       const main = document.querySelector('main')!;
@@ -273,6 +275,7 @@ test('Given tablet and desktop scrollers, Then the overlays are 24px black shado
     });
     expect(overflow, `${viewport.width}px main overflows`).toBeGreaterThan(50);
     const readout = await readScrollFades(page);
+    expect(readout.topDisplay).toBe('block');
     expect(readout.topHeight).toBe(24);
     expect(readout.bottomHeight).toBe(24);
     expect(readout.topBg).not.toContain(readout.bodyBg);
