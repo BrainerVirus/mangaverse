@@ -653,9 +653,9 @@
   --font-eyebrow: var(--font-family-sans);
   /* DESIGN.md §3 — the first paint is the default theme, Hanko Pop (`hanko-pop`); the theme
      layer repaints every role below and the geometry/material set on the root after hydration. */
-  --background: #fff6e5;
+  --background: #f7f4ed;
   --foreground: #121010;
-  --muted: #f1e2c6;
+  --muted: #fdebae;
   --muted-foreground: #4d463f;
   --surface: #ffffff;
   --surface-raised: #ffffff;
@@ -663,8 +663,8 @@
   --popover-foreground: #121010;
   --card: #ffffff;
   --card-foreground: #121010;
-  --border: #ecdcbc;
-  --input: #ecdcbc;
+  --border: #e4dccb;
+  --input: #e4dccb;
   --primary: #c8261b;
   --primary-foreground: #fffaf0;
   --primary-soft: rgb(200 38 27 / 0.12);
@@ -672,10 +672,10 @@
      derives it per theme); Hanko Pop's primary already clears it. */
   --progress-fill: #c8261b;
   /* The same colour as text: 4.5:1 on a popover and on `--muted` (derived per theme too). */
-  --accent-text: #c42117;
-  --secondary: #d6c9b0;
+  --accent-text: #c8261b;
+  --secondary: #ffe48a;
   --secondary-foreground: #121010;
-  --accent: #f1e2c6;
+  --accent: #fdebae;
   --accent-foreground: #121010;
   --destructive: #c81e1e;
   --destructive-glass: #b91c1c;
@@ -686,14 +686,14 @@
   --warning-glass: #b45309;
   --ring: #121010;
   --reader-background: #faf8f5;
-  --sidebar: #ffe7c2;
+  --sidebar: #ffd23f;
   --sidebar-foreground: #121010;
-  --sidebar-border: #ecdcbc;
-  --sidebar-accent: #bbb09a;
+  --sidebar-border: #dba91f;
+  --sidebar-accent: #ffc21a;
   --sidebar-accent-foreground: #121010;
   /* §2.6 — the theme's control edge: boundary colour (3:1) and width. */
   --edge: #121010;
-  --edge-width: 3px;
+  --edge-width: 2px;
   /* The logo's own tile (DESIGN.md §7.7); the theme layer repaints these per theme. */
   --brand-tile: #c8261b;
   --brand-ink: #121010;
@@ -945,53 +945,53 @@
   --font-wordmark-case: none;
   --font-display-scale: 1;
   --font-eyebrow: var(--font-family-sans);
-  --background: #16110e;
-  --foreground: #fff3e0;
-  --muted: #2d251f;
-  --muted-foreground: #c9bca8;
-  --surface: #211a16;
-  --surface-raised: #2a221d;
-  --popover: #211a16;
-  --popover-foreground: #fff3e0;
-  --card: #211a16;
-  --card-foreground: #fff3e0;
-  --border: #3b322b;
-  --input: #3b322b;
+  --background: #141110;
+  --foreground: #fff6e8;
+  --muted: #2c2623;
+  --muted-foreground: #c6baa9;
+  --surface: #1f1b19;
+  --surface-raised: #2a2522;
+  --popover: #1f1b19;
+  --popover-foreground: #fff6e8;
+  --card: #1f1b19;
+  --card-foreground: #fff6e8;
+  --border: #3a332e;
+  --input: #3a332e;
   --primary: #ff5a47;
-  --primary-foreground: #16110e;
+  --primary-foreground: #141110;
   --primary-soft: rgb(255 90 71 / 0.18);
   --progress-fill: #ff5a47;
   --accent-text: #ff5a47;
-  --secondary: #463e36;
-  --secondary-foreground: #fff3e0;
-  --accent: #2d251f;
-  --accent-foreground: #fff3e0;
+  --secondary: #4a3a10;
+  --secondary-foreground: #fff6e8;
+  --accent: #2c2623;
+  --accent-foreground: #fff6e8;
   --destructive: #f87171;
   --destructive-glass: #f87171;
-  --destructive-foreground: #16110e;
+  --destructive-foreground: #141110;
   --success: #4ade80;
   --success-glass: #4ade80;
   --warning: #fbbf24;
   --warning-glass: #fbbf24;
-  --ring: #a39886;
+  --ring: #a99d8b;
   --reader-background: #0c0b0a;
-  --sidebar: #0d0a08;
-  --sidebar-foreground: #fff3e0;
-  --sidebar-border: #3b322b;
-  --sidebar-accent: #5f564d;
-  --sidebar-accent-foreground: #fff3e0;
+  --sidebar: #0c0a09;
+  --sidebar-foreground: #fff6e8;
+  --sidebar-border: #3a332e;
+  --sidebar-accent: #3d3110;
+  --sidebar-accent-foreground: #fff6e8;
   /* §2.6 — the theme's control edge: boundary colour (3:1) and width. */
-  --edge: #a39886;
-  --edge-width: 3px;
+  --edge: #a99d8b;
+  --edge-width: 2px;
   --brand-tile: #ff5a47;
-  --brand-ink: #16110e;
-  --brand-paper: #fff3e0;
+  --brand-ink: #141110;
+  --brand-paper: #fff6e8;
   --scroll-fade-top-color: rgb(0 0 0 / 0.4);
   --scroll-fade-bottom-color: rgb(0 0 0 / 0.4);
 
-  --glass-thin: rgb(33 26 22 / 1);
-  --glass-regular: rgb(33 26 22 / 1);
-  --glass-thick: rgb(33 26 22 / 1);
+  --glass-thin: rgb(31 27 25 / 1);
+  --glass-regular: rgb(31 27 25 / 1);
+  --glass-thick: rgb(31 27 25 / 1);
   --glass-edge: rgb(255 255 255 / 0.08);
   --glass-specular: rgb(255 255 255 / 0.1);
   --glass-inner: inset 0 -1px 0 rgb(0 0 0 / 0.45);
@@ -1014,7 +1014,7 @@
   --glass-depth-caustic-thin: rgb(126 146 255 / 0.06);
   --glass-depth-caustic-regular: rgb(126 146 255 / 0.09);
   --glass-depth-caustic-thick: rgb(126 146 255 / 0.12);
-  --glass-muted-foreground: #c9bca8;
+  --glass-muted-foreground: #c6baa9;
   --wash-a: #5a2b3f;
   --wash-b: #2a2f7a;
   --wash-c: #1d4a52;
@@ -1513,6 +1513,34 @@
   background-image: none;
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
+}
+
+/* The browser's own clear button on a search field, drawn in the theme's ink: Chrome's is a fixed
+   blue cross. */
+@layer base {
+  input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 1rem;
+    height: 1rem;
+    margin-inline-start: 0.5rem;
+    cursor: pointer;
+    background:
+      linear-gradient(
+          45deg,
+          transparent calc(50% - 1px),
+          currentColor calc(50% - 1px) calc(50% + 1px),
+          transparent calc(50% + 1px)
+        )
+        center / 0.75rem 0.75rem no-repeat,
+      linear-gradient(
+          -45deg,
+          transparent calc(50% - 1px),
+          currentColor calc(50% - 1px) calc(50% + 1px),
+          transparent calc(50% + 1px)
+        )
+        center / 0.75rem 0.75rem no-repeat;
+  }
 }
 
 @utility edge {
@@ -4103,7 +4131,7 @@
 }
 
 [data-theme-swatch="hanko-pop"] {
-  --swatch-bg: #fff6e5;
+  --swatch-bg: #f7f4ed;
   --swatch-primary: #c8261b;
   --swatch-fg: #121010;
   --swatch-edge: #121010;

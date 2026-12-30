@@ -332,14 +332,14 @@ test.describe('touch targets', () => {
 
     // The track's inside is a fixed 40x20 (`box-content`, constant thumb travel) and the
     // theme's edge sits outside it, so the drawn size is 40 + 2 x edge by 20 + 2 x edge, read
-    // from the computed border widths. This run paints the default theme, Hanko Pop, whose 3px
-    // edge measures 46x26 (20 + 3 + 3 tall).
+    // from the computed border widths. This run paints the default theme, Hanko Pop, whose 2px
+    // edge measures 44x24 (20 + 2 + 2 tall).
     expect(sizes.inner.width).toBeCloseTo(40, 0);
     expect(sizes.inner.height).toBeCloseTo(20, 0);
     expect(sizes.toggle.width).toBeCloseTo(sizes.inner.width + sizes.border.x, 0);
     expect(sizes.toggle.height).toBeCloseTo(sizes.inner.height + sizes.border.y, 0);
-    expect(sizes.toggle.height).toBeCloseTo(26, 0);
-    expect(sizes.toggle.width).toBeCloseTo(46, 0);
+    expect(sizes.toggle.height).toBeCloseTo(24, 0);
+    expect(sizes.toggle.width).toBeCloseTo(44, 0);
     // The coarse hit layer (48x44) clears 44px and covers the whole drawn track on both axes.
     expect(sizes.hit.width).toBeGreaterThanOrEqual(Math.max(44, sizes.toggle.width));
     expect(sizes.hit.height).toBeGreaterThanOrEqual(Math.max(44, sizes.toggle.height));

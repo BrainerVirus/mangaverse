@@ -19,7 +19,7 @@ function chapterRow(page: Page) {
   return page.locator('ol[aria-label="Chapters"] > li').filter({ hasText: CHAPTER_BUTTON });
 }
 const PAINT_KEY = 'mangaverse.theme.paint';
-const DEFAULT_CANVAS = { dark: false, background: '#fff6e5', foreground: '#121010' };
+const DEFAULT_CANVAS = { dark: false, background: '#f7f4ed', foreground: '#121010' };
 
 interface StartupFrame {
   at: number;

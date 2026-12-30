@@ -17164,7 +17164,7 @@ msgstr "Gekiga"
 #. js-lingui-explicit-id
 #: app/features/theme/theme-preset-copy.ts
 msgid "theme.preset.hankoPop.description"
-msgstr "Selo vermelho, bordas de tinta grossas e sombras rígidas deslocadas."
+msgstr "Vermelho carimbo e amarelo girassol, bordas de tinta e sombras rígidas deslocadas."
 
 #. js-lingui-explicit-id
 #: app/features/theme/theme-preset-copy.ts

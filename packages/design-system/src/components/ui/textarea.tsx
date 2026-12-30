@@ -38,7 +38,7 @@ function Textarea({
       {...props}
       {...(autoResize !== undefined ? { autoResize } : {})}
       className={cn(
-        'flex max-h-60 w-full rounded-control edge bg-surface px-3 py-2 ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+        'flex max-h-60 w-full rounded-control edge bg-surface px-3 py-2 placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
         mono
           ? 'min-h-48 type-code max-md:text-base pointer-coarse:text-base'
           : 'min-h-20 text-base md:pointer-fine:text-sm',

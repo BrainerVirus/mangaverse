@@ -5,13 +5,14 @@ import { cn } from '@design-system/lib/cn.js';
 
 /**
  * The text field box (DESIGN.md §7.4): 40px on a fine pointer and at least 44px on a coarse one,
- * the theme's edge on the raised surface, the shared focus ring, and 16px text (`text-base`) on
+ * the theme's edge on the raised surface, a focus ring that thickens that edge (no gap: an edge,
+ * a gap and a ring read as three outlines), and 16px text (`text-base`) on
  * mobile viewports and coarse pointers (`14px` on `md:pointer-fine`) so iOS Safari never
  * auto-zooms on focus. The radius is the caller's (`rounded-control`, or `rounded-badge` for the
  * pill search field).
  */
 export const INPUT_FIELD =
-  'flex h-10 w-full edge bg-surface px-3 py-2 text-base md:pointer-fine:text-sm pointer-coarse:min-h-11 ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
+  'flex h-10 w-full edge bg-surface px-3 py-2 text-base md:pointer-fine:text-sm pointer-coarse:min-h-11 file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
 
 /**
  * Popup presence (owner control-performance contract, DESIGN.md §5/§7.4): a fade plus a

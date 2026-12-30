@@ -116,7 +116,7 @@ inherits its `basedOn` built-in's, else the legacy shape below, so its look does
 
 | Theme (`id`)                                   | box / control / btn / badge / glass               | Edge  | Texture    | Glass (thin / regular / thick)         | Elevation        |
 | ---------------------------------------------- | ------------------------------------------------- | ----- | ---------- | -------------------------------------- | ---------------- |
-| Hanko Pop (`hanko-pop`, default)               | 1.25rem / 0.875rem / 0.875rem / 9999px / 1.5rem   | 3px   | `burst`    | opaque                                 | hard ink offset  |
+| Hanko Pop (`hanko-pop`, default)               | 1.25rem / 0.875rem / 0.875rem / 9999px / 1.5rem   | 2px   | `burst`    | opaque                                 | hard ink offset  |
 | Sumi & Tone (`sumi-tone`)                      | 0.375rem / 0.25rem / 0.25rem / 0.1875rem / 0.5rem | 1.5px | `tone`     | opaque                                 | soft             |
 | Sumi Glass (`sumi-glass`)                      | 1.5rem / 0.875rem / 9999px / 9999px / 1.75rem     | 1px   | `tone`     | .72 / .86 / .92                        | soft             |
 | Gekiga (`gekiga`)                              | 1.125rem / 0.75rem / 9999px / 9999px / 1.375rem   | 2px   | `hatch`    | opaque                                 | hard ink offset  |
@@ -157,8 +157,13 @@ A test pins this table to the shipped presets. Rules every theme keeps:
 | Glass ink and edges            | `--foreground`, `--glass-muted-foreground`, `--glass-edge`, `--glass-plate`         |
 | Shell and stage                | `--sidebar-*`, `--wash-a` through `--wash-d`, `--reader-background`, `--stage-*`    |
 
+Hanko Pop prints in two inks. Stamp red marks what to press and what is chosen; sunflower
+(`#ffd23f`, an ochre `#4a3a10` in dark) fills the navigation rail in light and, paler, secondary
+buttons and quiet tracks, always under dark ink and never as text. Its page is a neutral paper (`#f7f4ed`), so a
+white card stands out without an outline.
+
 The default theme's `--primary` is stamp red `#c8261b` with `#fffaf0` ink in light and `#ff5a47`
-with `#16110e` ink in dark; Minimal's coral is `#ff5a3c` / `#ff7a5c` with `#1a0d09`. Every theme's
+with `#141110` ink in dark; Minimal's coral is `#ff5a3c` / `#ff7a5c` with `#1a0d09`. Every theme's
 primary pair clears 4.5:1 for normal text. `--primary-soft` is the theme's primary at `.12`–`.2`
 opacity. Do not use coral as standalone text or
 as a substitute for `--ring`. Do not make every subtle `--accent` hover fill coral or confuse
@@ -375,9 +380,10 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   clear button, and Filters and Save search sit on a row below it. That row is always there (Save
   search is disabled until there is a query) and the page title keeps room for the result count
   (`PageHeader countReserve`), so nothing moves while typing or when results arrive. At large text
-  the actions wrap to further rows and their labels wrap rather than clip. From 600px the field and
-  Filters share one glass bar. The phone bar stays pinned on a solid, edge-to-edge strip of the canvas
-  (`canvas-strip`, §2.3), the controls below keep its height as scroll margin so focus never stops under it, and
+  the actions wrap to further rows and their labels wrap rather than clip. From 600px the field,
+  Filters and Save search share one row. At every width the bar stays pinned on a solid strip of the canvas
+  (`canvas-strip`, §2.3) that reaches past the content, never in a glass box: a field with its own edge
+  inside one reads as three outlines. The controls below keep its height as scroll margin so focus never stops under it, and
   the phone title has no description line.
 - **Tablets:** an 84px compact rail (icon over a `type-micro` label) and no bottom bar. Its expand
   control opens the full navigation as an overlay sheet that never pushes content. Split views

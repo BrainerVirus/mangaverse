@@ -129,6 +129,12 @@ interface BoardTokens {
   readonly track: string;
   readonly accent: string;
   readonly onAccent: string;
+  /** A second ink: the secondary buttons, the rail's hover and its dividers. Derived without one. */
+  readonly second?: {
+    readonly fill: string;
+    readonly railHover: string;
+    readonly railRule: string;
+  };
   readonly primarySoft: string;
   readonly glass: ThemeMaterial['glass'];
   readonly elevation: ThemeMaterial['elevation'];
@@ -186,6 +192,13 @@ function boardOverrides(tokens: BoardTokens, dark: boolean): ThemeOverrides {
     '--success-glass': tokens.status.successGlass,
     '--warning-glass': tokens.status.warningGlass,
     '--destructive-foreground': dark ? tokens.bg : '#ffffff',
+    ...(tokens.second === undefined
+      ? {}
+      : {
+          '--secondary': tokens.second.fill,
+          '--sidebar-accent': tokens.second.railHover,
+          '--sidebar-border': tokens.second.railRule,
+        }),
   };
 }
 
@@ -367,7 +380,7 @@ const SOFT_DARK: ThemeMaterial['elevation'] = [
 const HANKO_POP = mangaTheme({
   id: 'hanko-pop',
   name: 'Hanko Pop',
-  description: 'Stamp red, heavy ink edges and hard offset shadows.',
+  description: 'Stamp red and sunflower, ink edges and hard offset shadows.',
   geometry: {
     radius: {
       box: '1.25rem',
@@ -376,43 +389,45 @@ const HANKO_POP = mangaTheme({
       badge: '9999px',
       glass: '1.5rem',
     },
-    edgeWidth: '3px',
+    edgeWidth: '2px',
     texture: 'burst',
   },
   light: {
-    canvas: '#ffe7c2',
-    bg: '#fff6e5',
+    canvas: '#ffd23f',
+    bg: '#f7f4ed',
     surface: '#ffffff',
     surfaceRaised: '#ffffff',
     ink: '#121010',
     muted: '#4d463f',
     edge: '#121010',
-    rule: '#ecdcbc',
-    track: '#f1e2c6',
+    rule: '#e4dccb',
+    track: '#fdebae',
     accent: '#c8261b',
     onAccent: '#fffaf0',
+    second: { fill: '#ffe48a', railHover: '#ffc21a', railRule: '#dba91f' },
     primarySoft: 'rgb(200 38 27 / 0.12)',
     glass: { tint: '#ffffff', ...OPAQUE },
     elevation: hardOffset('#121010'),
     status: STATUS_LIGHT,
   },
-  // Designed for this slice: warm night paper, the stamp lifted to #ff5a47 so ink-dark
-  // text sits on it, and a warm grey edge instead of a 3px bright outline.
+  // Night ink rather than brown paper: the stamp lifted to #ff5a47 so ink-dark text sits on it,
+  // a warm grey edge instead of a bright outline, and the sunflower sunk to a deep ochre.
   dark: {
-    canvas: '#0d0a08',
-    bg: '#16110e',
-    surface: '#211a16',
-    surfaceRaised: '#2a221d',
-    ink: '#fff3e0',
-    muted: '#c9bca8',
+    canvas: '#0c0a09',
+    bg: '#141110',
+    surface: '#1f1b19',
+    surfaceRaised: '#2a2522',
+    ink: '#fff6e8',
+    muted: '#c6baa9',
     // Lifted from #94897a so focus also clears 3:1 over the stylesheet's dark wash stops.
-    edge: '#a39886',
-    rule: '#3b322b',
-    track: '#2d251f',
+    edge: '#a99d8b',
+    rule: '#3a332e',
+    track: '#2c2623',
     accent: '#ff5a47',
-    onAccent: '#16110e',
+    onAccent: '#141110',
+    second: { fill: '#4a3a10', railHover: '#3d3110', railRule: '#3a332e' },
     primarySoft: 'rgb(255 90 71 / 0.18)',
-    glass: { tint: '#211a16', ...OPAQUE },
+    glass: { tint: '#1f1b19', ...OPAQUE },
     elevation: hardOffset('#000000'),
     status: STATUS_DARK,
   },

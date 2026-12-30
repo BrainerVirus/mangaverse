@@ -17,7 +17,7 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
         // The icon keeps its own gutter and every following block is padded past
         // it: the old absolutely positioned icon had no padding, so it overlapped
         // the title on narrow alerts.
-        // The frame takes the theme's edge weight (DESIGN.md §2.6: 3px in Hanko Pop, 1.5px in
+        // The frame takes the theme's edge weight (DESIGN.md §2.6: 2px in Hanko Pop, 1.5px in
         // Sumi, 1px in the soft themes); its colour stays the variant's.
         'relative w-full rounded-box border-(length:--edge-width) text-foreground',
         '[&>svg]:absolute [&>svg]:size-4',

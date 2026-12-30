@@ -39,8 +39,8 @@ describe('Switch', () => {
     // The inside is drawn 40x20 for every pointer; the theme's edge sits outside it.
     expect(control).toHaveClass('box-content', 'h-5', 'w-10');
     // Coarse: an invisible `after` layer against the 40x20 padding box: 4px across (48 wide,
-    // covering the theme edge outside the box up to 4px; Hanko Pop's 3px track is 46 wide) and
-    // 12px down (44 tall). 2px across left a dead rim on the Hanko track (44 < 46); the old
+    // covering a theme edge of up to 4px outside the box) and
+    // 12px down (44 tall). 2px across left a dead rim on a 3px edge (44 < 46); the old
     // 10px vertical inset measured 40px tall.
     expect(control).toHaveClass(
       'relative',
