@@ -233,10 +233,34 @@ describe('createDrum', () => {
     expect(label.textContent).toBe('Row of face 1');
     expect(label.style.transform).toBe('');
     // Only strips and discs stand in 3D: rows are painted on a strip, never a plane of their own.
-    for (const node of wheels[1]!.children) {
-      expect(node.matches('[data-drum-strip], [data-drum-cap]')).toBe(true);
-    }
+    // The discs have a scene of their own, or the browser slices them along the strips' planes.
+    const scenes = [...wheels[1]!.querySelectorAll('[data-drum-spinner]')];
+    expect(
+      scenes.map((spinner) =>
+        [...spinner.firstElementChild!.children].map((node) =>
+          node.matches('[data-drum-strip]') ? 'strip' : node.matches('[data-drum-cap]') && 'cap',
+        ),
+      ),
+    ).toEqual([expect.arrayContaining(['strip']), ['cap', 'cap']]);
+    expect(scenes[0]!.querySelector('[data-drum-cap]')).toBeNull();
     expect(container.hasAttribute('data-drum-turning')).toBe(true);
+  });
+
+  it('Given a second turn before the first ends, Then the wheel it goes to joins and the one it left stays', () => {
+    const { container, drum } = setup();
+    const wheels = () =>
+      [...scene(container)!.querySelectorAll<HTMLElement>('[data-drum-wheel]')].map(
+        (wheel) => wheel.dataset['drumWheel'],
+      );
+    // The caller only mounts the faces beside the chosen one.
+    const [first, , last] = container.querySelectorAll('[data-drum-face]');
+    last!.remove();
+    drum.show(1);
+    expect(wheels()).toEqual(['0', '1']);
+    first!.remove();
+    container.append(last!);
+    drum.show(2);
+    expect(wheels()).toEqual(['0', '1', '2']);
   });
 
   it('Given the finger holds a whole face, Then only the wheel in front is painted', () => {

@@ -2,8 +2,11 @@
  * The solid the drum turns: one wheel per face, each a real cylinder lying on its side (a tread of
  * rows around a horizontal axle, closed by two plain discs), and the wheels set around one vertical
  * axis like the horses of a carousel. It exists only while the drum turns, as a copy of what the
- * faces show: the live wheels scroll, and a scrolling box flattens 3D. Turning moves one element,
- * so only `transform` changes per frame.
+ * faces show: the live wheels scroll, and a scrolling box flattens 3D. Only `transform` moves it.
+ *
+ * Surfaces that share a 3D scene are cut along each other's planes, which shows as a sliced side.
+ * So each wheel's tread and its two sides are scenes of their own: the sides may lie on top, since
+ * no two surfaces of a cylinder that face the reader ever overlap. The nearest wheel is on top.
  *
  * The only surfaces in 3D are tread strips and discs; rows, band and note are painted on a strip.
  * A plane of their own would be cut along every other plane, which shows as seams.
@@ -110,8 +113,14 @@ export function drumRingsOpacity(away: number): number {
   return Math.min(1, Math.max(0, (Math.abs(away) - 0.1) * 8));
 }
 
-/** The closed, plain body of a wheel: the tread strips and the two discs. */
-function wheelBody(wheel: HTMLElement, width: number, height: number, radius: number): Tread {
+/** The closed, plain body of a wheel: strips on `wheel` and the two discs on `sides`. */
+function wheelBody(
+  wheel: HTMLElement,
+  sides: HTMLElement,
+  width: number,
+  height: number,
+  radius: number,
+): Tread {
   const count = Math.max(MIN_STRIPS, Math.round((2 * Math.PI * radius) / STRIP_PX));
   const strip = 2 * radius * Math.tan(Math.PI / count) + 1;
   const strips = Array.from({ length: count }, (_, at) => {
@@ -144,8 +153,8 @@ function wheelBody(wheel: HTMLElement, width: number, height: number, radius: nu
     const rings = element('absolute inset-0 rounded-full border-2 border-stage-foreground/25');
     rings.dataset['drumRings'] = '';
     rings.append(element('absolute inset-3 rounded-full border border-stage-foreground/10'));
-    cap.append(element('absolute inset-0 rounded-full bg-stage-tile'), rings);
-    wheel.append(cap);
+    cap.append(element('absolute inset-0 rounded-full bg-stage-foreground/15'), rings);
+    sides.append(cap);
   }
   return { strips, height: strip };
 }
@@ -198,7 +207,15 @@ function wheelSurface(
   }
 }
 
+interface WheelScene {
+  readonly view: HTMLElement;
+  readonly spinners: readonly HTMLElement[];
+  readonly rings: readonly HTMLElement[];
+}
+
 export interface DrumSolid {
+  /** Adds the wheels of faces it does not have yet: a turn can go on past the ones it began with. */
+  readonly include: (faces: readonly HTMLElement[]) => void;
   readonly turnTo: (position: number) => void;
   readonly remove: () => void;
 }
@@ -221,35 +238,51 @@ export function buildDrumSolid(
     top: `${box.top - base.top}px`,
     width: `${box.width}px`,
     height: `${box.height}px`,
-    perspective: `${PERSPECTIVE_PX}px`,
   });
   scene.dataset['drumScene'] = '';
   scene.setAttribute('aria-hidden', 'true');
   scene.setAttribute('inert', '');
-  const spinner = element('absolute inset-0', { transformStyle: 'preserve-3d' });
-  spinner.dataset['drumSpinner'] = '';
-  const wheels = faces.map((face) => {
-    const index = Number(face.dataset['drumFace']);
-    const wheel = element('absolute inset-0', {
+  const wheels = new Map<number, WheelScene>();
+  const turning = (index: number) =>
+    element('absolute inset-0', {
       transformStyle: 'preserve-3d',
       transform: drumWheelTransform(index, geometry, rtl),
     });
-    wheel.dataset['drumWheel'] = String(index);
-    const body = wheelBody(wheel, box.width, box.height, radius);
-    wheelSurface(body, tread(face), face, radius);
-    spinner.append(wheel);
-    return { wheel, index, rings: [...wheel.querySelectorAll<HTMLElement>('[data-drum-rings]')] };
-  });
-  scene.append(spinner);
+  const include = (shown: readonly HTMLElement[]) => {
+    for (const face of shown) {
+      const index = Number(face.dataset['drumFace']);
+      if (wheels.has(index)) continue;
+      const view = element('absolute inset-0', { perspective: `${PERSPECTIVE_PX}px` });
+      view.dataset['drumWheel'] = String(index);
+      const [wheel, sides] = [turning(index), turning(index)];
+      const body = wheelBody(wheel, sides, box.width, box.height, radius);
+      wheelSurface(body, tread(face), face, radius);
+      const spinners = [wheel, sides].map((part) => {
+        const spinner = element('absolute inset-0', { transformStyle: 'preserve-3d' });
+        spinner.dataset['drumSpinner'] = '';
+        spinner.append(part);
+        return spinner;
+      });
+      view.append(...spinners);
+      scene.append(view);
+      const rings = [...sides.querySelectorAll<HTMLElement>('[data-drum-rings]')];
+      wheels.set(index, { view, spinners, rings });
+    }
+  };
+  include(faces);
   container.append(scene);
   container.dataset['drumTurning'] = '';
 
   return {
+    include,
     turnTo(position) {
-      spinner.style.transform = drumSpinnerTransform(position, geometry, rtl);
-      for (const { wheel, index, rings } of wheels) {
+      const turned = drumSpinnerTransform(position, geometry, rtl);
+      for (const [index, { view, spinners, rings }] of wheels) {
+        const away = Math.abs(index - position);
+        for (const spinner of spinners) spinner.style.transform = turned;
+        view.style.zIndex = away <= 0.5 ? '1' : '0';
         for (const ring of rings) ring.style.opacity = String(drumRingsOpacity(index - position));
-        wheel.style.visibility = Math.abs(index - position) < OUT_OF_SIGHT ? '' : 'hidden';
+        view.style.visibility = away < OUT_OF_SIGHT ? '' : 'hidden';
       }
     },
     remove() {

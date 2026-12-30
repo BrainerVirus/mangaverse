@@ -233,6 +233,7 @@ test.describe('on a phone', () => {
     expect(
       await solid(sheet)
         .locator('[data-drum-spinner]')
+        .first()
         .evaluate((el) => getComputedStyle(el).transform),
     ).toContain('matrix3d');
     // The pill stands where the finger has brought the turn.

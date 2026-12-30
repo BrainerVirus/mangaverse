@@ -300,7 +300,11 @@ describe('ReaderChapterPicker', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Could not load the chapters in English.',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    retry.focus();
+    fireEvent.click(retry);
+    // The button goes away as it loads; the keyboard keeps its place in the picker.
+    expect(frontFace()).toHaveFocus();
 
     expect(await screen.findByRole('button', { name: 'Open EN 3' })).toBeDefined();
   });

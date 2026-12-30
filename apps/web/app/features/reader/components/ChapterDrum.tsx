@@ -195,7 +195,7 @@ export function ChapterDrum({
               id={faceId(at)}
               role={turns ? 'tabpanel' : undefined}
               aria-labelledby={turns ? tabId(at) : undefined}
-              tabIndex={turns ? -1 : undefined}
+              tabIndex={-1}
               inert={at !== index}
               data-drum-face={at}
               data-language={language.tag}

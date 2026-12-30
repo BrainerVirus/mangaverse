@@ -242,7 +242,17 @@ function FaceNote({
           {message}
         </p>
         {state === 'failed' ? (
-          <button type="button" onClick={onRetry} className={READER_STAGE_OUTLINE_BUTTON_CLASS}>
+          <button
+            type="button"
+            onClick={(event) => {
+              // The button goes away while it loads; the wheel's own box takes the focus.
+              event.currentTarget
+                .closest<HTMLElement>('[data-drum-face]')
+                ?.focus({ preventScroll: true });
+              onRetry();
+            }}
+            className={READER_STAGE_OUTLINE_BUTTON_CLASS}
+          >
             {t({ id: 'state.error.retry', message: 'Retry' })}
           </button>
         ) : null}

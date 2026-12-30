@@ -156,7 +156,8 @@ export function createDrum(
   };
 
   const paint = () => {
-    solid ??= buildDrumSolid(container, faces(), rtl());
+    if (solid === null) solid = buildDrumSolid(container, faces(), rtl());
+    else solid.include(faces());
     solid.turnTo(state.position);
     paintRail();
   };
