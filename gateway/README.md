@@ -529,7 +529,7 @@ stale served, in-flight),
 `effectiveBudget`, plus the existing auth/policy/limiter fields. Refusal and
 upstream 429/park counters persist in the quota Durable Object and reset at UTC
 day rollover. **Tuning note:** only the daily limits protect the free plan. `DAILY_KEPT_FOR_OTHERS` is one pool
-for everyone else, in budget units: a request that has to reach the source costs up to three, and a refused
+for everyone else, in budget units: a request that has to reach the source costs three, more when it waits for a place, and a refused
 one still costs one, so a share is room kept, not a promised number of pages. `USER_RPM` guards
 against a runaway client, and the host and image paces keep a source from blocking
 the gateway's shared address. Raise the image pace on nightly first and watch
