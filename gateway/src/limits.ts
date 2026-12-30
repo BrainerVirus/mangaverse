@@ -9,7 +9,7 @@
  * Object rather than per isolate.
  *
  * Buckets use a steady refill rate (`rpm / 60 s`) with a small, separate burst
- * capacity (`USER_BURST` / `HOST_BURST`, defaults 30 / 12). A fresh bucket starts
+ * capacity (`USER_BURST` / `HOST_BURST`, defaults 240 / 12). A fresh bucket starts
  * at the burst capacity, never at the full per-minute rate, so a cold bucket
  * cannot fire a destructive burst at MangaDex. A single account also draws from
  * a per-host share bucket (`HOST_USER_SHARE_PERCENT`, default 50) so one heavy
@@ -30,7 +30,11 @@ export interface LimitConfig {
   readonly hostRpm: number;
   /** Small burst capacity for a fresh/refilled host bucket. */
   readonly hostBurst: number;
-  /** Percentage (1-100) of hostRpm one account may consume from a host bucket. */
+  /** Steady image requests per minute for a host, apart from `hostRpm` (not MangaDex). */
+  readonly imageRpm: number;
+  /** Image requests a fresh or refilled host bucket gives at once. */
+  readonly imageBurst: number;
+  /** Percentage (1-100) of hostRpm or imageRpm one account may consume from a host bucket. */
   readonly hostUserSharePercent: number;
   /** Concurrent upstream requests allowed in flight per host. */
   readonly hostConcurrency: number;
@@ -48,10 +52,12 @@ export interface LimitConfig {
 }
 
 export const DEFAULT_LIMITS: LimitConfig = {
-  userRpm: 240,
-  userBurst: 30,
+  userRpm: 1_200,
+  userBurst: 240,
   hostRpm: 240,
   hostBurst: 12,
+  imageRpm: 2_400,
+  imageBurst: 200,
   hostUserSharePercent: 50,
   hostConcurrency: 8,
   hostConcurrencyLeaseMs: 15_000,
@@ -124,7 +130,23 @@ export type QuotaRefusal =
       readonly retryAfterMs: number;
     };
 
-export type HostConsumeResult = { readonly ok: true; readonly leaseId: string } | QuotaRefusal;
+/** Granted: start after `waitMs`. */
+export interface QuotaGrant {
+  readonly ok: true;
+  readonly waitMs: number;
+}
+
+/** Images take no lease, so `leaseId` is absent and nothing has to be released. */
+export type HostConsumeResult = (QuotaGrant & { readonly leaseId?: string }) | QuotaRefusal;
+
+/** One request's whole answer: its Worker invocation, its account and, when asked, its host. */
+export interface Admission {
+  readonly invocation: InvocationDecision;
+  /** Absent when the daily budget is spent. */
+  readonly user?: QuotaGrant | QuotaRefusal;
+  /** Absent unless the caller named a host and the account was let in. */
+  readonly host?: HostConsumeResult;
+}
 
 export interface HostConsumeInput {
   readonly host: string;
@@ -134,7 +156,7 @@ export interface HostConsumeInput {
   readonly now: number;
   /** How long the caller will hold the request; a shorter wait is not a refusal. */
   readonly holdMs?: number;
-  /** Image bytes: their own, larger host bucket. */
+  /** Image bytes: their own, larger host bucket and no in-flight lease. */
   readonly image?: boolean;
 }
 
@@ -153,6 +175,8 @@ export interface QuotaStatus {
     readonly userBurst: number;
     readonly hostRpm: number;
     readonly hostBurst: number;
+    readonly imageRpm: number;
+    readonly imageBurst: number;
     readonly hostUserSharePercent: number;
     readonly hostConcurrency: number;
     readonly hostConcurrencyLeaseMs: number;
@@ -250,7 +274,7 @@ function bucketRecord(value: unknown): Record<string, BucketState> {
     const record = entry as Record<string, unknown>;
     const tokens = record['tokens'];
     const updatedAt = record['updatedAt'];
-    if (typeof tokens !== 'number' || !Number.isFinite(tokens) || tokens < 0) continue;
+    if (typeof tokens !== 'number' || !Number.isFinite(tokens)) continue;
     if (typeof updatedAt !== 'number' || !Number.isFinite(updatedAt)) continue;
     out[key] = { tokens, updatedAt };
   }
@@ -437,6 +461,8 @@ export function quotaStatus(state: QuotaState, config: LimitConfig, now: number)
       userBurst: config.userBurst,
       hostRpm: config.hostRpm,
       hostBurst: config.hostBurst,
+      imageRpm: config.imageRpm,
+      imageBurst: config.imageBurst,
       hostUserSharePercent: config.hostUserSharePercent,
       hostConcurrency: config.hostConcurrency,
       hostConcurrencyLeaseMs: config.hostConcurrencyLeaseMs,
@@ -477,14 +503,16 @@ export function quotaCountInvocation(
 
 interface BucketPreview {
   readonly ok: boolean;
-  readonly retryAfterMs: number;
+  /** Until the token exists: the caller's wait when granted, the retry time when refused. */
+  readonly waitMs: number;
   readonly next: BucketState;
 }
 
 /**
  * Steady refill (`rpm / 60 s`) with a separate small burst capacity. A fresh
  * bucket starts at `min(burst, rpm)` so it can never spend a full per-minute
- * allowance as an instantaneous burst.
+ * allowance as an instantaneous burst. A token that exists within `holdMs` is granted now and
+ * owed by the bucket (`tokens` goes below zero), so the caller waits once and never asks again.
  */
 function previewToken(
   buckets: Record<string, BucketState>,
@@ -492,6 +520,7 @@ function previewToken(
   rpm: number,
   burst: number,
   now: number,
+  holdMs = 0,
 ): BucketPreview {
   const capacity = Math.max(1, Math.min(Math.max(1, burst), Math.max(1, rpm)));
   const refillPerMs = Math.max(1, rpm) / 60_000;
@@ -499,14 +528,9 @@ function previewToken(
   const bucket = existing ?? { tokens: capacity, updatedAt: now };
   const elapsed = Math.max(0, now - bucket.updatedAt);
   const tokens = Math.min(capacity, bucket.tokens + elapsed * refillPerMs);
-  if (tokens >= 1) {
-    return { ok: true, retryAfterMs: 0, next: { tokens: tokens - 1, updatedAt: now } };
-  }
-  return {
-    ok: false,
-    retryAfterMs: Math.max(1, Math.ceil((1 - tokens) / refillPerMs)),
-    next: { tokens, updatedAt: now },
-  };
+  const waitMs = tokens >= 1 ? 0 : Math.max(1, Math.ceil((1 - tokens) / refillPerMs));
+  const ok = waitMs <= holdMs;
+  return { ok, waitMs, next: { tokens: ok ? tokens - 1 : tokens, updatedAt: now } };
 }
 
 function takeToken(
@@ -515,14 +539,11 @@ function takeToken(
   rpm: number,
   burst: number,
   now: number,
-): { readonly ok: true } | { readonly ok: false; readonly retryAfterMs: number } {
-  const preview = previewToken(buckets, key, rpm, burst, now);
-  if (preview.ok) {
-    buckets[key] = preview.next;
-    return { ok: true };
-  }
+  holdMs: number,
+): BucketPreview {
+  const preview = previewToken(buckets, key, rpm, burst, now, holdMs);
   buckets[key] = preview.next;
-  return { ok: false, retryAfterMs: preview.retryAfterMs };
+  return preview;
 }
 
 function pruneBuckets(buckets: Record<string, BucketState>, now: number): void {
@@ -538,7 +559,7 @@ function pruneBuckets(buckets: Record<string, BucketState>, now: number): void {
 /** Counts a rate refusal unless the caller holds the request through the wait. */
 function recordRateRefusal(
   state: QuotaState,
-  scope: 'user_rate' | 'host_rate',
+  scope: 'host_rate',
   retryAfterMs: number,
   holdMs: number,
 ): void {
@@ -573,25 +594,51 @@ export function quotaConsumeUser(
   userId: string,
   now: number,
   holdMs = 0,
-): { readonly ok: true } | QuotaRefusal {
+): QuotaGrant | QuotaRefusal {
   advanceDay(state, now);
-  const minute = takeToken(state.userBuckets, userId, config.userRpm, config.userBurst, now);
+  const { userRpm, userBurst } = config;
+  const minute = takeToken(state.userBuckets, userId, userRpm, userBurst, now, holdMs);
   pruneBuckets(state.userBuckets, now);
   if (!minute.ok) {
-    recordRateRefusal(state, 'user_rate', minute.retryAfterMs, holdMs);
-    return { ok: false, kind: 'user_rate', retryAfterMs: minute.retryAfterMs };
+    recordRefusal(state, 'gateway_quota', 'user_rate');
+    return { ok: false, kind: 'user_rate', retryAfterMs: minute.waitMs };
   }
   const existing = state.userDays[userId];
   if (existing === undefined || existing.day !== state.day) {
     state.userDays[userId] = { day: state.day, count: 1 };
-    return { ok: true };
+    return { ok: true, waitMs: minute.waitMs };
   }
   if (existing.count >= config.userDaily) {
     recordRefusal(state, 'gateway_quota', 'user_daily');
     return { ok: false, kind: 'user_daily', retryAfterMs: msUntilUtcMidnight(now) };
   }
   existing.count += 1;
-  return { ok: true };
+  return { ok: true, waitMs: minute.waitMs };
+}
+
+/**
+ * Counts, admits the account and takes the host in one Durable Object turn. Each was its own
+ * request to the object, and the free plan counts those too (100,000 a day for both gateways).
+ */
+export function quotaAdmit(
+  state: QuotaState,
+  config: LimitConfig,
+  input: { readonly userId: string; readonly now: number; readonly holdMs?: number },
+  host?: Omit<HostConsumeInput, 'userId' | 'now' | 'holdMs'>,
+): Admission {
+  const { userId, now, holdMs = 0 } = input;
+  const invocation = quotaCountInvocation(state, config, now);
+  if (invocation.budgetSpent) {
+    recordRefusal(state, 'gateway_quota', 'budget');
+    return { invocation };
+  }
+  const user = quotaConsumeUser(state, config, userId, now, holdMs);
+  if (!user.ok || host === undefined) return { invocation, user };
+  return {
+    invocation,
+    user,
+    host: quotaConsumeHost(state, config, { ...host, userId, now, holdMs }),
+  };
 }
 
 /** Matches an exact host or a `*.domain` wildcard (subdomains only). */
@@ -658,26 +705,73 @@ export function quotaCheckPark(
   return { ok: false, kind: 'endpoint_parked', retryAfterMs: parkedFor };
 }
 
-const IMAGE_RPM_FACTOR = 2;
-const IMAGE_BURST_FACTOR = 4;
+/** Takes one token from the host's bucket and the account's share of it, or from neither. */
+function takeHostTokens(
+  state: QuotaState,
+  config: LimitConfig,
+  { userId, now, holdMs = 0 }: HostConsumeInput,
+  pace: {
+    readonly bucket: string;
+    readonly rpm: number;
+    readonly burst: number;
+    readonly grantMs: number;
+  },
+): QuotaGrant | QuotaRefusal {
+  const { bucket, rpm, burst, grantMs } = pace;
+  const shareRpm = Math.max(1, Math.floor((Math.max(1, rpm) * config.hostUserSharePercent) / 100));
+  const shareBurst = Math.max(1, Math.min(burst, shareRpm));
+  const shareKey = `${bucket}\u0000${userId}`;
+  const share = previewToken(state.hostUserBuckets, shareKey, shareRpm, shareBurst, now, grantMs);
+  if (!share.ok) {
+    recordRateRefusal(state, 'host_rate', share.waitMs, holdMs);
+    state.hostUserBuckets[shareKey] = share.next;
+    return { ok: false, kind: 'host_rate', retryAfterMs: share.waitMs };
+  }
+
+  const whole = previewToken(state.hostBuckets, bucket, rpm, burst, now, grantMs);
+  if (!whole.ok) {
+    recordRateRefusal(state, 'host_rate', whole.waitMs, holdMs);
+    state.hostBuckets[bucket] = whole.next;
+    return { ok: false, kind: 'host_rate', retryAfterMs: whole.waitMs };
+  }
+
+  state.hostUserBuckets[shareKey] = share.next;
+  state.hostBuckets[bucket] = whole.next;
+  pruneBuckets(state.hostUserBuckets, now);
+  pruneBuckets(state.hostBuckets, now);
+  return { ok: true, waitMs: Math.max(share.waitMs, whole.waitMs) };
+}
 
 /**
  * One upstream host's minute bucket with a per-account share, gated by any
  * active endpoint/provider park and a bounded in-flight concurrency lease. The
  * token/share commit and lease registration happen in one serialized turn.
+ *
+ * Images skip the lease: their bucket already bounds them, and a lease costs a second Durable
+ * Object request per picture out of the free plan's 100,000 a day.
  */
 export function quotaConsumeHost(
   state: QuotaState,
   config: LimitConfig,
   input: HostConsumeInput,
 ): HostConsumeResult {
-  const { host, endpoint, userId, providerId, now, holdMs = 0 } = input;
+  const { host, endpoint, providerId, now, holdMs = 0 } = input;
   advanceDay(state, now);
 
   const parkedFor = parkRefusalMs(state, providerId, host, endpoint, now);
   if (parkedFor !== undefined) {
     recordRefusal(state, 'upstream_mangadex', 'endpoint_parked');
     return { ok: false, kind: 'endpoint_parked', retryAfterMs: parkedFor };
+  }
+
+  if (input.image === true) {
+    return takeHostTokens(state, config, input, {
+      bucket: `${host}\u0000image`,
+      rpm: config.imageRpm,
+      burst: config.imageBurst,
+      // Without a lease to run out, a short wait can be granted instead of asked for again.
+      grantMs: holdMs,
+    });
   }
 
   const leases = state.hostInFlight[host] ?? {};
@@ -692,41 +786,19 @@ export function quotaConsumeHost(
     return { ok: false, kind: 'host_rate', retryAfterMs };
   }
 
-  // One screen asks for dozens of images, as a browser does on the source's own site, so
-  // image bytes refill and burst apart from the metadata pace.
-  const bucket = input.image === true ? `${host}\u0000image` : host;
-  const hostRpm = config.hostRpm * (input.image === true ? IMAGE_RPM_FACTOR : 1);
-  const hostBurst = config.hostBurst * (input.image === true ? IMAGE_BURST_FACTOR : 1);
-  const shareRpm = Math.max(
-    1,
-    Math.floor((Math.max(1, hostRpm) * config.hostUserSharePercent) / 100),
-  );
-  const shareBurst = Math.max(1, Math.min(hostBurst, shareRpm));
-  const shareKey = `${bucket}\u0000${userId}`;
-  const sharePreview = previewToken(state.hostUserBuckets, shareKey, shareRpm, shareBurst, now);
-  if (!sharePreview.ok) {
-    recordRateRefusal(state, 'host_rate', sharePreview.retryAfterMs, holdMs);
-    state.hostUserBuckets[shareKey] = sharePreview.next;
-    return { ok: false, kind: 'host_rate', retryAfterMs: sharePreview.retryAfterMs };
-  }
-
-  const hostPreview = previewToken(state.hostBuckets, bucket, hostRpm, hostBurst, now);
-  if (!hostPreview.ok) {
-    recordRateRefusal(state, 'host_rate', hostPreview.retryAfterMs, holdMs);
-    state.hostBuckets[bucket] = hostPreview.next;
-    return { ok: false, kind: 'host_rate', retryAfterMs: hostPreview.retryAfterMs };
-  }
-
-  state.hostUserBuckets[shareKey] = sharePreview.next;
-  state.hostBuckets[bucket] = hostPreview.next;
-  pruneBuckets(state.hostUserBuckets, now);
-  pruneBuckets(state.hostBuckets, now);
+  const taken = takeHostTokens(state, config, input, {
+    bucket: host,
+    rpm: config.hostRpm,
+    burst: config.hostBurst,
+    grantMs: 0,
+  });
+  if (!taken.ok) return taken;
 
   state.leaseSeq += 1;
   const leaseId = `lease-${state.leaseSeq}`;
   leases[leaseId] = now + Math.max(1_000, config.hostConcurrencyLeaseMs);
   state.hostInFlight[host] = leases;
-  return { ok: true, leaseId };
+  return { ok: true, waitMs: 0, leaseId };
 }
 
 /** Releases one in-flight lease; safe if called twice or after expiry. */

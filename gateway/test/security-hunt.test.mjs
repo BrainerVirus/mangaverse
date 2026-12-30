@@ -533,9 +533,9 @@ test("GW-HTTP-14 an anonymous flood spends one shared daily unit per request, ne
   // The anonymous flood never touched the verified caller's per-`sub` minute bucket.
   assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 200);
   // #500 counts every fetch invocation, refusals included, against the shared
-  // Workers allowance: 5 anonymous 401s + 1 authenticated 200. Gated /health
-  // reads spend none of it.
-  assert.equal(before - (await budgetRemaining()), 6);
+  // Workers allowance: 5 anonymous 401s + 1 authenticated 200, whose host lease and
+  // release are two more Durable Object requests. Gated /health reads spend none of it.
+  assert.equal(before - (await budgetRemaining()), 8);
   // Only the authenticated request reached the provider.
   assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 1);
 });
