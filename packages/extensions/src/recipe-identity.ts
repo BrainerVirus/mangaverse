@@ -168,6 +168,8 @@ export function createRecipeIdentityMapping(
           ...(item.coverUrl !== undefined ? { coverImageUrl: item.coverUrl } : {}),
           ...(item.communityScore !== undefined ? { communityScore: item.communityScore } : {}),
           ...(item.chapterCount !== undefined ? { chapterCount: item.chapterCount } : {}),
+          ...(item.latestChapter !== undefined ? { latestChapter: item.latestChapter } : {}),
+          ...(item.latestChapterAt !== undefined ? { latestChapterAt: item.latestChapterAt } : {}),
         };
       }),
     toMangaDetailData: (providerMangaId, details, chapters) => {

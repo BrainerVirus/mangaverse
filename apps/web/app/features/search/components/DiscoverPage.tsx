@@ -40,6 +40,8 @@ import {
   DISCOVER_RAIL_PREFETCH_PX,
   DISCOVER_SECTION_PAGE_SIZE,
 } from '../discover-sizes.js';
+import { groupByRelease } from '../release-groups.js';
+import { ReleaseGroups } from './ReleaseGroups.js';
 import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel.js';
 import type { ProviderSessionFailure } from '../session-state.js';
 import { SignInPrompt } from './SignInPrompt.js';
@@ -61,7 +63,6 @@ import {
 import {
   DEFAULT_SECTION_IDS,
   discoverShape,
-  hasSeeAllButton,
   GENRES_ID,
   sectionOrder,
   sectionSpace,
@@ -142,6 +143,10 @@ export interface DiscoverPageFailure {
 export interface DiscoverExpandedSectionState {
   readonly title: string;
   readonly results: readonly MangaIdentity[];
+  /** The shop's other titles, once the section itself has no more. */
+  readonly rest?: readonly MangaIdentity[];
+  /** When a list ordered by release loaded: its titles are grouped by how long before they came out. */
+  readonly loadedAt?: number;
   readonly lateNumbers?: boolean;
   readonly isLoading: boolean;
   readonly isFetchingNextPage: boolean;
@@ -359,13 +364,8 @@ function DiscoverSectionHeading({
     return (
       <DiscoverShapedHeading
         sectionId={section.id}
-        onSeeAll={onSeeAll}
         // The text, not the button's padding, lines up with the rows under it.
-        action={
-          hasSeeAllButton(section.id) && seeAll !== null ? (
-            <div className="-me-2 flex shrink-0">{seeAll}</div>
-          ) : null
-        }
+        action={seeAll !== null ? <div className="-me-2 flex shrink-0">{seeAll}</div> : null}
       />
     );
   }
@@ -858,6 +858,11 @@ function ExpandedResults({
   const { t } = useLingui();
   const sentinelRef = useRef<HTMLDivElement>(null);
   const sectionTitle = state.title;
+  const gridName = t({
+    id: 'discover.sectionGrid',
+    comment: 'Accessible name of one section title grid.',
+    message: `${sectionTitle} titles`,
+  });
   const canLoadMore =
     state.hasNextPage &&
     !state.isFetchingNextPage &&
@@ -888,25 +893,24 @@ function ExpandedResults({
     );
   }
 
+  const grid = (titles: readonly MangaIdentity[], name: string) => (
+    <VirtualSearchGrid
+      results={titles}
+      onOpenManga={onOpenManga}
+      density="rail"
+      lateNumbers={state.lateNumbers === true}
+      roving
+      gridProps={{ role: 'grid', 'aria-label': name }}
+      {...(onResultAction === undefined ? {} : { onResultAction })}
+      {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+    />
+  );
+
   return (
     <>
-      <VirtualSearchGrid
-        results={state.results}
-        onOpenManga={onOpenManga}
-        density="rail"
-        lateNumbers={state.lateNumbers === true}
-        roving
-        gridProps={{
-          role: 'grid',
-          'aria-label': t({
-            id: 'discover.sectionGrid',
-            comment: 'Accessible name of one section title grid.',
-            message: `${sectionTitle} titles`,
-          }),
-        }}
-        {...(onResultAction === undefined ? {} : { onResultAction })}
-        {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
-      />
+      <ExpandedTitles state={state} gridName={gridName} providerName={providerName}>
+        {grid}
+      </ExpandedTitles>
       {state.isFetchingNextPage ? (
         <LoadingState type="grid" count={DISCOVER_SECTION_PAGE_SIZE} />
       ) : null}
@@ -920,6 +924,46 @@ function ExpandedResults({
         />
       ) : null}
       {canLoadMore ? <div ref={sentinelRef} aria-hidden className="h-px w-full" /> : null}
+    </>
+  );
+}
+
+/** The section's own titles, by the time they came out when known, then the shop's other titles. */
+function ExpandedTitles({
+  state: { results, loadedAt, rest = [] },
+  gridName,
+  providerName,
+  children,
+}: {
+  readonly state: DiscoverExpandedSectionState;
+  readonly gridName: string;
+  readonly providerName: string;
+  readonly children: (titles: readonly MangaIdentity[], name: string) => ReactNode;
+}) {
+  const { t } = useLingui();
+  const groups = loadedAt === undefined ? undefined : groupByRelease(results, loadedAt);
+  const restTitle = t({
+    id: 'discover.moreFromShop',
+    comment: "Heading over a shop's other titles, after a list that has ended.",
+    message: `More from ${providerName}`,
+  });
+  return (
+    <>
+      {groups === undefined ? (
+        children(results, gridName)
+      ) : (
+        <ReleaseGroups groups={groups} label={gridName}>
+          {children}
+        </ReleaseGroups>
+      )}
+      {rest.length === 0 ? null : (
+        <section aria-labelledby="discover-rest" className="flex flex-col gap-3 pt-6">
+          <h2 id="discover-rest" className="type-shelf">
+            {restTitle}
+          </h2>
+          {children(rest, restTitle)}
+        </section>
+      )}
     </>
   );
 }

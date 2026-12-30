@@ -4,6 +4,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MANGADEX_MANIFEST } from '@app/extensions/mangadex';
 import { recipeChecksum, toRecipeAppMangaId } from '@app/extensions';
+import { recipeDiscoverGenres, recipeDiscoverSections } from '@app/extensions/recipe-host';
 import { validateRecipeDocument } from '@app/extensions-sdk';
 import { applyBackupRestore, listInstalledExtensions } from '@app/db';
 import { createSqlJsHarness } from '@app/db/testing';
@@ -40,8 +41,6 @@ import {
   getBundledProviderManifest,
   getProviderBinding,
   listProviderBindings,
-  recipeGenreDefinitions,
-  recipeSectionDefinitions,
   registerInstalledRecipeProviders,
   resolveInstalledProvider,
   resolveInstalledProviderFrom,
@@ -163,12 +162,12 @@ async function browseRecipeEntry(sections?: Record<string, unknown>) {
   };
 }
 
-describe('recipeSectionDefinitions', () => {
+describe('recipeDiscoverSections', () => {
   it('derives Discover sections from explicit recipe section declarations', async () => {
     const entry = await browseRecipeEntry();
     const parsed = validateRecipeDocument(entry.manifest.recipe);
     if (!parsed.ok) throw new Error(parsed.error.message);
-    expect(recipeSectionDefinitions(parsed.value)).toEqual([
+    expect(recipeDiscoverSections(parsed.value)).toMatchObject([
       {
         id: 'latest',
         title: 'Latest updates',
@@ -183,8 +182,8 @@ describe('recipeSectionDefinitions', () => {
     const entry = await browseRecipeEntry({ latest: { operation: 'browseLatest' } });
     const parsed = validateRecipeDocument(entry.manifest.recipe);
     if (!parsed.ok) throw new Error(parsed.error.message);
-    expect(recipeSectionDefinitions(parsed.value).map((section) => section.id)).toEqual(['latest']);
-    expect(recipeSectionDefinitions(recipeEntryRecipe())).toEqual([]);
+    expect(recipeDiscoverSections(parsed.value).map((section) => section.id)).toEqual(['latest']);
+    expect(recipeDiscoverSections(recipeEntryRecipe())).toEqual([]);
   });
 
   it('registers recipe bindings with only the declared browse sections', async () => {
@@ -192,6 +191,8 @@ describe('recipeSectionDefinitions', () => {
     await registerInstalledRecipeProviders({} as never, [await browseRecipeEntry()]);
     const binding = getProviderBinding('browse-recipe');
     expect(binding?.sections.map((section) => section.id)).toEqual(['latest', 'popular']);
+    // The app must know the shop sets the page length, or it cuts every page at its own.
+    expect(binding?.sections.map((section) => section.ownPageSize)).toEqual([true, true]);
     expect(binding?.genres).toBeUndefined();
     const provider = binding?.createProvider();
     expect(typeof provider?.browseLatest).toBe('function');
@@ -262,7 +263,7 @@ describe('recipeSectionDefinitions', () => {
     };
     const parsed = validateRecipeDocument(fullDoc);
     if (!parsed.ok) throw new Error(parsed.error.message);
-    expect(recipeSectionDefinitions(parsed.value).map((section) => section.id)).toEqual([
+    expect(recipeDiscoverSections(parsed.value).map((section) => section.id)).toEqual([
       'latest',
       'trending',
       'popular',
@@ -270,7 +271,7 @@ describe('recipeSectionDefinitions', () => {
       'top-rated',
       'finished',
     ]);
-    expect(recipeGenreDefinitions(parsed.value)).toEqual([
+    expect(recipeDiscoverGenres(parsed.value)).toMatchObject([
       {
         id: 'genre-action',
         title: 'Action',

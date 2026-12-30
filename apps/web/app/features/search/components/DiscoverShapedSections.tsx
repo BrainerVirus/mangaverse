@@ -78,42 +78,21 @@ function emptySlots(
   ));
 }
 
-/**
- * A shaped section's heading. The news and the finished wall have a "See all" button; the other
- * headings open their full list themselves, on a target taller than the line of text.
- */
+/** A shaped section's heading, with room for its "See all" button until the list is there. */
 export function DiscoverShapedHeading({
   sectionId,
-  onSeeAll,
   action,
 }: {
   readonly sectionId: string;
-  readonly onSeeAll?: (() => void) | undefined;
   readonly action?: ReactNode;
 }) {
   const { i18n } = useLingui();
-  const tapGuard = useMemo(() => createTouchTapGuard<HTMLButtonElement>(), []);
   const descriptor = SHAPED_TITLES[sectionId];
-  const title = descriptor === undefined ? '' : i18n._(descriptor);
   const linked = hasSeeAllButton(sectionId);
   return (
     <div className={cn('flex items-center justify-between gap-2', linked && 'min-h-11')}>
       <h2 id={`discover-section-${sectionId}`} className="type-shelf min-w-0 wrap-anywhere">
-        {linked || onSeeAll === undefined ? (
-          title
-        ) : (
-          <button
-            type="button"
-            data-testid={`discover-section-${sectionId}-see-all`}
-            className="touch-manipulation relative min-h-0 cursor-pointer rounded-control text-start after:absolute after:-inset-x-1 after:-inset-y-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            {...tapGuard.handlers}
-            onClick={(event) => {
-              if (!tapGuard.shouldSuppressClick(event)) onSeeAll();
-            }}
-          >
-            {title}
-          </button>
-        )}
+        {descriptor === undefined ? '' : i18n._(descriptor)}
       </h2>
       {action ?? (linked ? <SeeAllPlaceholder /> : null)}
     </div>
