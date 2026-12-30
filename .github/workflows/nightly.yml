@@ -250,9 +250,18 @@ jobs:
   # same project set runs on every push). A red nightly here fails this workflow and
   # leaves the telemetry artifact; it never blocks a tag.
   cross-engine:
-    name: Cross-engine smoke (webkit, firefox)
+    name: Cross-engine smoke (${{ matrix.engine }})
     runs-on: ubuntu-24.04
+    # One job per engine, as in ci.yml: together they reached the 30-minute limit.
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: webkit
+            projects: --project=webkit-mobile
+          - engine: firefox
+            projects: --project=firefox --project=firefox-mobile
     # The tag must equal the resolved @playwright/test version in pnpm-lock.yaml; the CI
     # checks job asserts it for this file as well as ci.yml, so a bump cannot leave the
     # nightly on an older engine build.
@@ -291,14 +300,14 @@ jobs:
           set -euo pipefail
           pnpm --filter @app/web exec playwright test \
             --config playwright.production.config.ts \
-            --project=webkit-mobile --project=firefox --project=firefox-mobile
+            ${{ matrix.projects }}
       # Stage-2 comparison input: the same JSON reporter output a PR shard uploads, so
       # the cross-engine durations can be measured against the chromium ones.
       - name: Upload cross-engine telemetry
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nightly-cross-engine-telemetry
+          name: nightly-cross-engine-${{ matrix.engine }}-telemetry
           path: apps/web/test-results/e2e-results.json
           if-no-files-found: warn
           retention-days: 3
@@ -306,7 +315,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nightly-cross-engine-results
+          name: nightly-cross-engine-${{ matrix.engine }}-results
           path: apps/web/test-results
           retention-days: 3
 

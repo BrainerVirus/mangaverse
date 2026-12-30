@@ -609,16 +609,24 @@ jobs:
   # retries still come from playwright.production.config.ts, which applies the PR-only
   # retry on the labelled run because GITHUB_EVENT_NAME is still pull_request.
   e2e-cross-engine:
-    name: E2E cross-engine (webkit, firefox)
+    name: E2E cross-engine (${{ matrix.engine }})
     needs: [changes, build]
     if: >-
       needs.changes.outputs.code == 'true' &&
       (github.event_name == 'push' ||
        contains(github.event.pull_request.labels.*.name, 'e2e:full'))
     runs-on: ubuntu-24.04
-    # One job: ~20 min of tests (83 on 2026-12-24, one worker) plus ~1 min of container and
-    # install. 30 minutes leaves room for a cold install and the retry the PR label allows.
+    # One job per engine. As one job (one worker) it grew to 24-29 min and was cancelled at
+    # its 30-minute limit on 2026-12-30; the engines share nothing, so they run side by side.
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: webkit
+            projects: --project=webkit-mobile
+          - engine: firefox
+            projects: --project=firefox --project=firefox-mobile
     # Same pinned image and check as the shards: the checks job asserts ci.yml's tag
     # equals the resolved @playwright/test version, and this job reuses it.
     container:
@@ -651,7 +659,7 @@ jobs:
           name: web-output
           path: apps/web/.output
 
-      # --project selects the three cross-engine projects; each one's testMatch limits it
+      # --project selects this engine's projects; each one's testMatch limits it
       # to its cross-engine files, so no file arguments are involved and the committed
       # shard map (Chromium durations) is never used here.
       - name: Cross-engine smoke
@@ -662,14 +670,14 @@ jobs:
           set -euo pipefail
           pnpm --filter @app/web exec playwright test \
             --config playwright.production.config.ts \
-            --project=webkit-mobile --project=firefox --project=firefox-mobile
+            ${{ matrix.projects }}
 
       # Same JSON report as a shard, for the stage-2 cross-engine comparison.
       - name: Upload cross-engine telemetry
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-cross-engine-telemetry
+          name: e2e-cross-engine-${{ matrix.engine }}-telemetry
           path: apps/web/test-results/e2e-results.json
           if-no-files-found: warn
           retention-days: 3
@@ -678,7 +686,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-cross-engine-results
+          name: e2e-cross-engine-${{ matrix.engine }}-results
           path: apps/web/test-results
           retention-days: 3
 
