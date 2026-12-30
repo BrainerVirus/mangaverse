@@ -942,7 +942,10 @@ describe('web gateway routing', () => {
       providerId: 'mangadex',
       operation: 'cover',
     });
-    expect(cover404).toEqual({ ok: true, value: undefined });
+    expect(cover404).toMatchObject({
+      ok: false,
+      error: { code: 'network.http-status', retryable: false, details: { status: 404 } },
+    });
   });
 
   it('routes reviewed POST operations strictly through the gateway and refuses direct/untyped POST', async () => {

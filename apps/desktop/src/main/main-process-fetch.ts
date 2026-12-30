@@ -43,11 +43,18 @@ export class NetworkFetchError extends Error {
   readonly address: string | undefined;
   /** The Node `err.code` (`CERT_*`, `ECONNRESET`, …) so the log keeps the cause. */
   readonly errno: string | undefined;
+  /** What the server answered, so a missing image is not asked for again and again. */
+  readonly status: number | undefined;
 
   constructor(
     code: NetworkFailureCode,
     message: string,
-    options: { readonly url?: string; readonly address?: string; readonly errno?: string } = {},
+    options: {
+      readonly url?: string;
+      readonly address?: string;
+      readonly errno?: string;
+      readonly status?: number;
+    } = {},
   ) {
     super(message);
     this.name = 'NetworkFetchError';
@@ -55,6 +62,7 @@ export class NetworkFetchError extends Error {
     this.url = options.url;
     this.address = options.address;
     this.errno = options.errno;
+    this.status = options.status;
   }
 }
 
@@ -726,6 +734,7 @@ export async function fetchMainProcessBytes(
       `Network response was HTTP ${response.status}.`,
       {
         url: response.finalUrl,
+        status: response.status,
       },
     );
   }

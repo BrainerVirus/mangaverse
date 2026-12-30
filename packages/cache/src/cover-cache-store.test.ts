@@ -879,6 +879,29 @@ describe('cover cache store failure paths and concurrency', () => {
     expect(seen?.objectUrl).toMatch(/^blob:/);
   });
 
+  it('Given a cover on screen that was in the cache, When one off screen asks, Then it does not wait for the first', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    configureByteFetchScheduler({ minSpacingMs: 0 });
+    adapter.network.fetchBytes = async () => ok({ data: pngBytes(), mimeType: 'image/png' });
+    const ask = (name: string, onScreen: boolean) =>
+      resolveCoverObjectUrl({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: name,
+        remoteUrl: `https://uploads.mangadex.org/${name}.png`,
+        onScreen: () => onScreen,
+      });
+    await ask('seen', true);
+    await vi.waitFor(async () =>
+      expect(await ask('seen', true)).toMatchObject({ fromCache: true }),
+    );
+    const below = await ask('below', false);
+    resetByteFetchScheduler();
+    expect(below?.objectUrl).toMatch(/^blob:/);
+  });
+
   it('Given a cover that was just dropped from the line, When another card asks for it, Then it is asked for again', async () => {
     const { db } = await createSqlJsHarness();
     const adapter = createMockAdapter();

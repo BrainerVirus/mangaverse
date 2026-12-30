@@ -540,6 +540,19 @@ describe('useChapterPrefetch page-turn plans', () => {
     expect(swept[2]).toEqual({ pages: [], budget: 100 });
     expect(swept[3]?.budget).toBe(70);
     expect(swept[3]?.pages.filter((page) => page % 2 === 1)).toEqual([]);
+
+    // Each sweep keeps what is on its way over a page turn, and stops when the site is down.
+    const { keepStarted, paused, onPage } = mocks.prefetchChapterPages.mock.lastCall![0] as {
+      keepStarted?: boolean;
+      paused?: () => boolean;
+      onPage?: (page: { pageIndex: number }, outcome: unknown) => void;
+    };
+    expect(keepStarted).toBe(true);
+    expect(paused?.()).toBe(false);
+    for (const pageIndex of [2, 4, 6]) {
+      onPage?.({ pageIndex }, { status: 'failed', failure: { code: 'network', message: '' } });
+    }
+    expect(paused?.()).toBe(true);
     act(() => root.unmount());
   });
 

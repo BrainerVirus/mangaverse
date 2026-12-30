@@ -83,6 +83,9 @@ describe('whenNearViewport', () => {
     shown.show(arriving!);
     expect(asked).toEqual(['seen', 'arriving']);
     leave();
+    // The ones on screen look in the cache first, so the ones around them hold back a moment.
+    vi.advanceTimersByTime(50);
+    expect(asked).toEqual(['seen', 'arriving']);
     vi.runAllTimers();
     vi.useRealTimers();
     expect(asked).toEqual(['seen', 'arriving', 'below']);
