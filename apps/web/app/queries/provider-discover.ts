@@ -232,6 +232,34 @@ export function nextSectionPosition(
   return empty || restSectionOf(binding, sectionId) === undefined ? undefined : { rest: 0 };
 }
 
+/** Each title once. */
+export function uniqueTitles(results: readonly MangaIdentity[]) {
+  const seen = new Set<string>();
+  return results.filter(({ id }) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
+/** The section's own titles, and the shop's other ones without those: each title once. */
+export function splitSectionPages(
+  data:
+    | {
+        readonly pages: readonly ProviderSectionPage[];
+        readonly pageParams: readonly unknown[];
+      }
+    | undefined,
+) {
+  const titles = (inRest: boolean) =>
+    (data?.pages ?? [])
+      .filter((_, index) => (typeof data?.pageParams[index] !== 'number') === inRest)
+      .flatMap((page) => page.results);
+  const results = uniqueTitles(titles(false));
+  const own = new Set(results.map((manga) => manga.id));
+  return { results, rest: uniqueTitles(titles(true)).filter((manga) => !own.has(manga.id)) };
+}
+
 export async function fetchProviderSectionPage(
   db: AppDrizzleDb,
   binding: ProviderAppBinding,

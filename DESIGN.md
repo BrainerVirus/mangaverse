@@ -783,7 +783,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   - **New chapters are grouped by when they came out** when the shop gives dates: Last hour, Today,
     Yesterday, the weekday, Last week, the month, the year. A row of chips on glass jumps between them; it
     stays under the floating title and follows the list. A card
-    then says the newest chapter and how long ago ("Ch. 241 · 2 hr. ago") instead of the count.
+    then says the newest chapter and how long ago ("Ch. 241", "2 hr. ago") instead of the count.
   - Wider screens show more, by the room the page has. The loading frame and the loaded section hold
     the same places, and CSS hides the ones there is no room for:
 

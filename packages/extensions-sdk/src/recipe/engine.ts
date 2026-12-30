@@ -878,24 +878,50 @@ function altTitlesFrom(mapper: ItemMapper): AppResult<readonly string[]> {
   return ok(out);
 }
 
-const CHAPTER_NUMBER = /\d+(?:\.\d+)?/;
-const DATE_WITHOUT_ZONE = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?$/;
-
-/** The first number in what the site writes: "#241", "Chapter 12.5", "chapter-8". */
-function chapterNumberIn(value: unknown): string | undefined {
-  const text = templateText(value);
-  return text === undefined ? undefined : CHAPTER_NUMBER.exec(text)?.[0];
-}
+/** The number after a chapter word or `#`, which beats any other number in the text. */
+const NAMED_CHAPTER =
+  /(?:#|\bch(?:ap(?:ter|itre)?)?|\bcap(?:[ií]tulo)?|\bep(?:isode)?)[.:\s_-]*(\d[\d,.]*)/i;
+/** What counts something else than chapters. */
+const OTHER_NUMBER = /\b(?:vol(?:ume)?|season|temporada|tomo|part|s)[.\s_-]*\d+/gi;
+const NUMBER = /\d[\d,.]*/g;
+/** `12`, `12.5`, `1,234`: no source counts past five digits. */
+const CHAPTER_NUMBER = /^(?:\d{1,5}|\d{1,2},\d{3})(?:\.\d{1,3})?$/;
 
 /**
- * An ISO instant, or nothing: a date nobody can read must not cost the title its place. A site that
- * writes no zone is read as UTC, which is at most a few hours off.
+ * The chapter's number in what the site writes: "#241", "Vol. 2 Ch. 12.5", "chapter-8". Nothing when
+ * the text holds no number, or several and no word that says which one is the chapter.
+ */
+function chapterNumberIn(value: unknown): string | undefined {
+  const text = templateText(value)?.trim();
+  if (text === undefined || text.startsWith('-')) return undefined;
+  const others = text.replaceAll(OTHER_NUMBER, ' ').match(NUMBER) ?? [];
+  const found = NAMED_CHAPTER.exec(text)?.[1] ?? (others.length === 1 ? others[0] : undefined);
+  const written = found?.replace(/[.,]+$/, '');
+  if (written === undefined || !CHAPTER_NUMBER.test(written)) return undefined;
+  const number = Number(written.replace(',', ''));
+  return number === 0 ? undefined : String(number);
+}
+
+const ISO_DATE =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s?(Z|[+-]\d{2}:?\d{2})?)?$/i;
+
+/**
+ * An ISO instant, or nothing: a date nobody can read must not cost the title its place. Only ISO
+ * dates count, because the browser's own reading makes a year up for "Dec 28" and turns
+ * "05/12/2026" into May. A site that writes no zone is read as UTC, a few hours off at most.
  */
 function instantIn(value: unknown): string | undefined {
-  const text = templateText(value)?.trim();
-  if (text === undefined || text.length === 0) return undefined;
-  const local = DATE_WITHOUT_ZONE.exec(text);
-  const at = Date.parse(local === null ? text : `${local[1]}T${local[2] ?? '00:00'}Z`);
+  const text = templateText(value)?.trim() ?? '';
+  const parts = ISO_DATE.exec(text);
+  if (parts === null) return undefined;
+  const [, year, month, day, hour = '00', minute = '00', second = '00', zone = 'Z'] = parts;
+  const date = `${year}-${month}-${day}`;
+  const midnight = new Date(`${date}T00:00:00Z`);
+  // `2026-02-31` would quietly become the third of March.
+  if (Number.isNaN(midnight.getTime()) || !midnight.toISOString().startsWith(date))
+    return undefined;
+  const offset = zone.toUpperCase().replace(/^([+-]\d{2})(\d{2})$/, '$1:$2');
+  const at = Date.parse(`${date}T${hour}:${minute}:${second}${offset}`);
   return Number.isNaN(at) ? undefined : new Date(at).toISOString();
 }
 

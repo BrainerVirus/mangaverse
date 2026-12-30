@@ -9,7 +9,6 @@ import {
   useQueryClient,
   type QueryClient,
   type QueryKey,
-  type InfiniteData,
 } from '@tanstack/react-query';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
@@ -59,7 +58,8 @@ import {
   PROVIDER_SECTION_PAGE_SIZE,
   nextSectionPosition,
   restSectionOf,
-  type ProviderSectionPage,
+  splitSectionPages,
+  uniqueTitles,
   type ProviderSectionPosition,
 } from '../queries/provider-discover.js';
 import {
@@ -348,25 +348,6 @@ function shouldShowProviderHint(
 // The cursor belongs to the cached preview, not to the mounted route. A fresh first
 // page resets it, and overlapping provider pages still advance by the requested limit.
 type CachedPreview = DiscoverSection & { readonly nextOffset?: number };
-
-function splitSectionPages(data: InfiniteData<ProviderSectionPage, unknown> | undefined) {
-  const titles = (inRest: boolean) =>
-    (data?.pages ?? [])
-      .filter((_, index) => (typeof data?.pageParams[index] !== 'number') === inRest)
-      .flatMap((page) => page.results);
-  const results = uniqueTitles(titles(false));
-  const own = new Set(results.map((manga) => manga.id));
-  return { results, rest: uniqueTitles(titles(true)).filter((manga) => !own.has(manga.id)) };
-}
-
-function uniqueTitles(results: readonly MangaIdentity[]) {
-  const seen = new Set<string>();
-  return results.filter(({ id }) => {
-    if (seen.has(id)) return false;
-    seen.add(id);
-    return true;
-  });
-}
 
 type RailSectionLoadState = { readonly isFetching: boolean; readonly error: unknown };
 

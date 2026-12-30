@@ -4,6 +4,7 @@ import type { ProviderAppBinding } from '../../lib/provider-registry.js';
 import {
   nextSectionPosition,
   restSectionOf,
+  splitSectionPages,
   type ProviderSectionPage,
   type ProviderSectionPosition,
 } from '../provider-discover.js';
@@ -60,6 +61,27 @@ describe('where an opened section goes on', () => {
 
   it('Given a section with no titles at all, Then nothing follows it', () => {
     expect(next('latest', [page([], false)], [0])).toBeUndefined();
+  });
+
+  it('Given a section with pages that ends, Then another paged list follows, never the one that ended', () => {
+    const both = {
+      ...shop,
+      sections: [section('latest'), section('popular')],
+    } as unknown as ProviderAppBinding;
+    expect(restSectionOf(both, 'latest')).toBe('popular');
+    expect(restSectionOf(both, 'popular')).toBe('latest');
+    const alone = { ...shop, sections: [section('popular')] } as unknown as ProviderAppBinding;
+    expect(restSectionOf(alone, 'popular')).toBeUndefined();
+  });
+
+  it('Given the rest repeats titles, Then each title shows once, in the section when it was there', () => {
+    const { results, rest } = splitSectionPages({
+      pages: [page(['a', 'b'], true), page(['b', 'c'], false), page(['c', 'd', 'd'], false)],
+      pageParams: [0, 24, { rest: 0 }],
+    });
+    expect(results.map(({ id }) => id)).toEqual(['a', 'b', 'c']);
+    expect(rest.map(({ id }) => id)).toEqual(['d']);
+    expect(splitSectionPages(undefined)).toEqual({ results: [], rest: [] });
   });
 
   it('Given a shop with no paged list, Then it ends', () => {

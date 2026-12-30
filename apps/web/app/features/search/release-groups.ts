@@ -1,4 +1,5 @@
 import type { MangaIdentity } from '@app/shared';
+import { releasedAt } from '@/i18n/time-ago';
 
 const HOUR = 3_600_000;
 
@@ -14,18 +15,16 @@ export interface ReleaseGroup {
   readonly titles: readonly MangaIdentity[];
 }
 
+/** By calendar day, not by 24 hours: a day is 23 or 25 hours long when the clocks change. */
 function dayStart(at: number, daysBack = 0): number {
   const day = new Date(at);
-  day.setHours(0, 0, 0, 0);
-  // By calendar day, not by 24 hours: a day is 23 or 25 hours long when the clocks change.
-  day.setDate(day.getDate() - daysBack);
-  return day.getTime();
+  // In one step: where the clocks change at midnight, today can start at 1:00 and yesterday not.
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() - daysBack).getTime();
 }
 
 function spanOf(released: string | undefined, now: number): ReleaseSpan {
-  const at = released === undefined ? Number.NaN : Date.parse(released);
-  if (Number.isNaN(at)) return { kind: 'undated' };
-  // A site without a zone can be a few hours ahead: that is still "just now".
+  const at = releasedAt(released, now);
+  if (at === undefined) return { kind: 'undated' };
   if (at > now - HOUR) return { kind: 'hour' };
   if (at >= dayStart(now)) return { kind: 'today' };
   if (at >= dayStart(now, 1)) return { kind: 'yesterday' };
@@ -38,18 +37,37 @@ function spanOf(released: string | undefined, now: number): ReleaseSpan {
   return { kind: 'year', at: new Date(date.getFullYear(), 0, 1).getTime() };
 }
 
+/** Newest first; within a group the site's order stays. */
+function startOf(span: ReleaseSpan, now: number): number {
+  switch (span.kind) {
+    case 'hour':
+      return Number.POSITIVE_INFINITY;
+    case 'today':
+      return dayStart(now);
+    case 'yesterday':
+      return dayStart(now, 1);
+    case 'lastWeek':
+      return dayStart(now, 13);
+    case 'undated':
+      return Number.NEGATIVE_INFINITY;
+    default:
+      return span.at;
+  }
+}
+
 const keyOf = (span: ReleaseSpan) => ('at' in span ? `${span.kind}-${span.at}` : span.kind);
 
 /**
- * The titles of a new-chapters list under the time they came out. The site's order stays inside a
- * group, and a title out of order joins its group instead of opening the same one again. Nothing
- * when the shop gives no dates.
+ * The titles of a new-chapters list under the time they came out, newest time first. The site's
+ * order stays inside a group, and a title out of order joins its group instead of opening the same
+ * one again. Nothing when the shop gives no dates.
  */
 export function groupByRelease(
   titles: readonly MangaIdentity[],
   now: number,
 ): readonly ReleaseGroup[] | undefined {
-  if (!titles.some((manga) => manga.latestChapterAt !== undefined)) return undefined;
+  if (!titles.some((manga) => releasedAt(manga.latestChapterAt, now) !== undefined))
+    return undefined;
   const groups = new Map<string, { span: ReleaseSpan; titles: MangaIdentity[] }>();
   for (const manga of titles) {
     const span = spanOf(manga.latestChapterAt, now);
@@ -58,5 +76,7 @@ export function groupByRelease(
     if (group === undefined) groups.set(key, { span, titles: [manga] });
     else group.titles.push(manga);
   }
-  return [...groups].map(([key, group]) => ({ key, ...group }));
+  return [...groups]
+    .map(([key, group]) => ({ key, ...group }))
+    .sort((one, other) => startOf(other.span, now) - startOf(one.span, now) || 0);
 }

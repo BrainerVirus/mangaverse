@@ -68,7 +68,14 @@ export function ReleaseGroups({
                 onValueChange={jump}
               >
                 {groups.map((group) => (
-                  <Chip key={group.key} value={group.key}>
+                  <Chip
+                    key={group.key}
+                    value={group.key}
+                    // The row only reports a change; pressing the chosen time goes back to its start.
+                    onClick={() => {
+                      if (group.key === current) jump(group.key);
+                    }}
+                  >
                     {spanLabel(group.span, i18n)}
                   </Chip>
                 ))}

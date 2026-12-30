@@ -45,9 +45,45 @@ describe('a new-chapters list by time', () => {
         title('c', at(2026, 11, 29, 2)),
       ]),
     ).toEqual([
-      ['today', ['a', 'c']],
       ['hour', ['b']],
+      ['today', ['a', 'c']],
     ]);
+  });
+
+  it('goes newest first when the shop does not, and leaves out a date that is still days away', () => {
+    expect(
+      kinds([
+        title('old', at(2024, 4, 3)),
+        title('noon', at(2026, 11, 29, 12)),
+        title('soon', at(2027, 0, 5)),
+        title('older day', at(2026, 11, 25)),
+        title('newer day', at(2026, 11, 26)),
+      ]),
+    ).toEqual([
+      ['today', ['noon']],
+      ['weekday', ['newer day']],
+      ['weekday', ['older day']],
+      ['year', ['old']],
+      ['undated', ['soon']],
+    ]);
+  });
+
+  it('counts calendar days, also where the clocks change at midnight', () => {
+    const zone = process.env['TZ'];
+    // On 6 September 2026 the day starts at 1:00 in Santiago, and the one before at 0:00.
+    process.env['TZ'] = 'America/Santiago';
+    const now = new Date(2026, 8, 6, 12).getTime();
+    const spans = groupByRelease(
+      [
+        title('today', at(2026, 8, 6, 1, 10)),
+        title('yesterday', at(2026, 8, 5, 0, 20)),
+        title('before', at(2026, 8, 4, 23, 50)),
+      ],
+      now,
+    )?.map((group) => group.span.kind);
+    if (zone === undefined) delete process.env['TZ'];
+    else process.env['TZ'] = zone;
+    expect(spans).toEqual(['today', 'yesterday', 'weekday']);
   });
 
   it('says so for a title without a date, and gives no groups when no title has one', () => {

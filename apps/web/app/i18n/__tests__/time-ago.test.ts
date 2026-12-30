@@ -20,6 +20,7 @@ describe('timeAgo', () => {
   it('reads a time ahead of the clock as now, and says nothing for an unreadable one', () => {
     expect(timeAgo(before(-2 * HOUR), NOW)).toBe('now');
     expect(timeAgo('soon', NOW)).toBeUndefined();
+    expect(timeAgo(before(-3 * 24 * HOUR), NOW)).toBeUndefined();
     expect(timeAgo(undefined, NOW)).toBeUndefined();
   });
 });
