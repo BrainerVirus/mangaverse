@@ -4083,6 +4083,20 @@
   display: none;
 }
 
+/* A start that hangs offers a reload. Timed here, so it also works before any script runs. */
+[data-launch-slow] {
+  animation: launch-slow 1ms linear 8s both;
+}
+
+@keyframes launch-slow {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
 /* The logo tile's corner, in the mark's 64-unit square, follows the theme. */
 [data-slot="brand-mark"] .brand-tile {
   rx: var(--brand-radius);

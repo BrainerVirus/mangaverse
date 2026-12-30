@@ -8048,6 +8048,16 @@ msgid "landing.startLocal"
 msgstr "在本地开始阅读"
 
 #. js-lingui-explicit-id
+#: app/components/LaunchSplash.tsx
+msgid "launch.reload"
+msgstr "重新加载"
+
+#. js-lingui-explicit-id
+#: app/components/LaunchSplash.tsx
+msgid "launch.slow"
+msgstr "加载时间比平时长。"
+
+#. js-lingui-explicit-id
 #: app/layouts/AppLayout.tsx
 msgid "layout.skipToContent"
 msgstr "跳到内容"
@@ -8461,7 +8471,7 @@ msgid "library.paginator.capped"
 msgstr "此视图仅限前 {0} 部作品。"
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
 msgid "library.paginator.loading"
@@ -14638,7 +14648,7 @@ msgid "status.koma.notfound"
 msgstr "缺了一格、标着404的漫画页"
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "正在加载页面"

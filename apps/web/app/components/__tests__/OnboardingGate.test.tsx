@@ -34,6 +34,10 @@ let onboardingState: {
 };
 let pathname = '/library';
 let search: Record<string, unknown> = {};
+/** The last page that finished loading; the address can already name the next one. */
+let arrivedAt: string | undefined;
+const loadRouteChunk = vi.fn<(route: unknown) => Promise<void>>(async () => undefined);
+const router = { loadRouteChunk, routesByPath: { '/discover': 'discover route' } };
 let dbStatus: 'loading' | 'ready' | 'error' = 'ready';
 let probeData: boolean | undefined = true;
 let signedIn: boolean | undefined;
@@ -48,6 +52,9 @@ let syncConfigured = true;
 vi.mock('@tanstack/react-router', () => ({
   useLocation: () => ({ pathname, search }),
   useNavigate: () => navigate,
+  useRouter: () => router,
+  useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
+    select({ resolvedLocation: arrivedAt === undefined ? undefined : { pathname: arrivedAt } }),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
@@ -90,6 +97,9 @@ function OnboardingGate(props: Partial<ComponentProps<typeof ActualOnboardingGat
   return <ActualOnboardingGate initialCookie={null} fallback="Onboarding welcome" {...props} />;
 }
 
+/** Everything in the splash's markup; the stylesheet hides the last two for eight seconds. */
+const SPLASH_TEXT = 'Loading…This is taking longer than usual.Reload';
+
 const finishedState = {
   status: 'completed' as const,
   currentStep: 'provider' as const,
@@ -107,6 +117,9 @@ describe('OnboardingGate', () => {
 
   beforeEach(() => {
     navigate.mockReset();
+    loadRouteChunk.mockClear();
+    delete document.documentElement.dataset.returning;
+    arrivedAt = undefined;
     invalidateQueries.mockClear();
     setQueryData.mockClear();
     signal.listeners.clear();
@@ -187,7 +200,7 @@ describe('OnboardingGate', () => {
         </OnboardingGate>,
       );
 
-      expect(container.textContent).toBe('Loading…');
+      expect(container.textContent).toBe(SPLASH_TEXT);
       expect(navigate).not.toHaveBeenCalled();
     });
 
@@ -256,7 +269,7 @@ describe('OnboardingGate', () => {
         </OnboardingGate>,
       );
 
-      expect(container.textContent).toBe('Loading…');
+      expect(container.textContent).toBe(SPLASH_TEXT);
       expect(navigate).toHaveBeenCalledWith({
         to: '/',
         search: { signIn: true, redirect: '/library' },
@@ -270,8 +283,47 @@ describe('OnboardingGate', () => {
       onboardingState = finishedState;
       render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
 
-      expect(container.textContent).toBe('Loading…');
+      expect(container.textContent).toBe(SPLASH_TEXT);
       expect(navigate).toHaveBeenCalledWith({ to: '/discover', replace: true });
+    });
+
+    it('keeps the splash after the hand-off until the next page has loaded', () => {
+      signedIn = true;
+      onboardingState = finishedState;
+      pathname = '/discover';
+      arrivedAt = '/';
+
+      render(<OnboardingGate>App content</OnboardingGate>);
+      expect(container.querySelector('[data-launch-splash]')).not.toBeNull();
+      expect(container.textContent).not.toContain('App content');
+
+      arrivedAt = '/discover';
+      render(<OnboardingGate>App content</OnboardingGate>);
+      expect(container.querySelector('[data-launch-splash]')).toBeNull();
+      expect(container.textContent).toBe('App content');
+    });
+
+    it('fetches Discover beside the database for a returning reader only', () => {
+      pathname = '/';
+      dbStatus = 'loading';
+
+      render(<OnboardingGate landing="Landing">App content</OnboardingGate>);
+      expect(loadRouteChunk).not.toHaveBeenCalled();
+
+      act(() => root.unmount());
+      root = createRoot(container);
+      document.documentElement.dataset.returning = '';
+      render(<OnboardingGate landing="Landing">App content</OnboardingGate>);
+      expect(loadRouteChunk).toHaveBeenCalledWith('discover route');
+    });
+
+    it('offers a reload on the splash, as a link that works without scripts', () => {
+      pathname = '/';
+      signedIn = true;
+      render(<OnboardingGate landing="Landing">App content</OnboardingGate>);
+      const reload = container.querySelector('[data-launch-splash] [data-launch-slow] a');
+      expect(reload?.textContent).toBe('Reload');
+      expect(reload?.getAttribute('href')).toBe('?');
     });
 
     it('hands a signed-in visitor back to the preserved destination', () => {
@@ -348,7 +400,7 @@ describe('OnboardingGate', () => {
         </OnboardingGate>,
       );
 
-      expect(container.textContent).toBe('Loading…');
+      expect(container.textContent).toBe(SPLASH_TEXT);
       expect(navigate).toHaveBeenCalledWith({
         to: '/',
         search: { signIn: true, redirect: '/library' },
@@ -467,7 +519,7 @@ describe('OnboardingGate', () => {
         </OnboardingGate>,
       );
 
-      expect(container.textContent).toBe('Loading…');
+      expect(container.textContent).toBe(SPLASH_TEXT);
       expect(container.textContent).not.toContain('App content');
       expect(navigate).not.toHaveBeenCalled();
     });
@@ -490,7 +542,7 @@ describe('OnboardingGate', () => {
       onboardingCheckDone = true;
       render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
 
-      expect(container.textContent).toBe('Loading…');
+      expect(container.textContent).toBe(SPLASH_TEXT);
       expect(navigate).toHaveBeenCalledWith({ to: '/discover', replace: true });
     });
 

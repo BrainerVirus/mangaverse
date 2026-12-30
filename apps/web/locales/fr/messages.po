@@ -8048,6 +8048,16 @@ msgid "landing.startLocal"
 msgstr "Commencez à lire localement"
 
 #. js-lingui-explicit-id
+#: app/components/LaunchSplash.tsx
+msgid "launch.reload"
+msgstr "Recharger"
+
+#. js-lingui-explicit-id
+#: app/components/LaunchSplash.tsx
+msgid "launch.slow"
+msgstr "Cela prend plus de temps que d’habitude."
+
+#. js-lingui-explicit-id
 #: app/layouts/AppLayout.tsx
 msgid "layout.skipToContent"
 msgstr "Aller au contenu"
@@ -8461,7 +8471,7 @@ msgid "library.paginator.capped"
 msgstr "Cette vue est limitée aux premiers titres {0}."
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
 msgid "library.paginator.loading"
@@ -14638,7 +14648,7 @@ msgid "status.koma.notfound"
 msgstr "Une page de manga avec une case manquante, marquée 404"
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingGate.tsx
+#: app/components/LaunchSplash.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "Chargement de la page"

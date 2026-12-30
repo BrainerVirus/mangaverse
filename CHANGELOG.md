@@ -29,6 +29,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The web app's start goes straight from the splash to a complete Discover, with no empty page in between, and a start that hangs offers a reload after a few seconds instead of staying on the splash.
 - The web gateway asks its limiter once for a page and twice for a new cover instead of up to four times (one more on MangaDex). Pictures have their own pace on every source but MangaDex (`IMAGE_RPM`, `IMAGE_BURST`), also when a shop serves them from its own site, and no longer count toward how many requests a source gets at once. Nightly runs faster paces first, to be measured.
 - History is a plain list made for touch: tap a row to go on reading, swipe left to delete, swipe right for the title page and hold for every action. Deleting and clearing a time range offer Undo, chapters read in a row share one line, and wide screens show the last seven days beside the list.
 - Place History in the primary navigation bar (Discover, Library, Search, History) and move Store into the mobile More sheet.

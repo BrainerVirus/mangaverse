@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import {
@@ -337,6 +337,7 @@ function useGateDecision(landing: ReactNode, initialCookie: OnboardingCookie | n
 /** Runs the gate's one routing effect for both modes. */
 function useGateRouting(decision: GateDecision): void {
   const navigate = useNavigate();
+  const router = useRouter();
   const queryClient = useQueryClient();
 
   // Where the probe redirect below sent us away from, if anywhere. The probe
@@ -395,6 +396,11 @@ function useGateRouting(decision: GateDecision): void {
     });
 
     if (decision.accountGate) {
+      // A returning reader is about to land on Discover: fetch its code beside the database.
+      if (decision.launching && 'returning' in document.documentElement.dataset) {
+        // A failed fetch is asked for again, and reported, by the navigation itself.
+        router.loadRouteChunk(router.routesByPath['/discover'])?.catch(() => undefined);
+      }
       routeAccountGate({
         accountId: decision.accountId,
         lastAccountId: decision.lastAccountId,
@@ -437,6 +443,7 @@ function useGateRouting(decision: GateDecision): void {
     decision.isLandingRoute,
     decision.isOnboardingRoute,
     decision.keyNeeded,
+    decision.launching,
     decision.onboardingCheckPending,
     decision.lastAccountId,
     decision.offerLanding,
@@ -446,6 +453,7 @@ function useGateRouting(decision: GateDecision): void {
     decision.signedIn,
     navigate,
     queryClient,
+    router,
   ]);
 }
 
@@ -479,6 +487,11 @@ export function OnboardingGate({
 }: OnboardingGateProps) {
   const decision = useGateDecision(landing, initialCookie);
   useGateRouting(decision);
+  // The address changes before the page it names has loaded. Until that page is ready the
+  // entry is still the last one that arrived, and the shell around it would be empty.
+  const leavingEntry = useRouterState({
+    select: (state) => state.resolvedLocation?.pathname === '/',
+  });
 
   if (decision.accountGate) {
     // Signed-in visitors get the app; everyone else gets the landing (the entry) or
@@ -492,8 +505,8 @@ export function OnboardingGate({
     if (holdsLanding) {
       return <SignedOutEntry landing={landing} launching={decision.launching} />;
     }
-    // Signed in on `/`: the hand-off to Discover is on its way, so nothing else paints.
-    return decision.pathname === '/' ? <LaunchSplash /> : <>{children}</>;
+    // Signed in and coming from `/`: the splash stays until the next page can be drawn whole.
+    return decision.pathname === '/' || leavingEntry ? <LaunchSplash /> : <>{children}</>;
   }
 
   return decision.showWelcome ? (decision.offerLanding ? landing : fallback) : children;

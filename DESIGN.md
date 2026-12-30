@@ -1180,7 +1180,9 @@ eyes and the book never move. Only the head and the colours change.
   brand version. The logo is decorative; the name beside it keeps the theme's display face.
 - **Launch (web):** until the app knows who is reading, a phone shows the 96px `BrandLogo` centred on
   the theme's canvas and nothing else; from the tablet class up it shows the plain canvas. A returning
-  reader never sees the landing page while the app starts. It has no animation, text or spinner.
+  reader never sees the landing page while the app starts. It has no animation or spinner, and
+  stays until the first page can be drawn whole, so an empty shell never shows between them. Only a
+  start that takes over 8 seconds adds a quiet line and a Reload link at the bottom.
 - **Browser tab:** the icon keeps Sumi and takes the applied theme's light colours, one per theme.
   It changes only when a theme is applied, with no timer or animation. `theme-boot.js` restores it
   while the page loads. Safari may show a change only after a reload.
