@@ -52,7 +52,9 @@ for (const mobile of [false, true]) {
 
       // Settings → Reader: the global default persists across a reload.
       await page.goto('/settings/reader');
-      const color = page.getByLabel('Background color', { exact: true });
+      const color = page
+        .getByRole('radiogroup', { name: 'Background color' })
+        .getByRole('radio', { name: 'Custom' });
       await expect(color).toHaveValue('#000000', { timeout: 30_000 });
       await expect(page.getByText(HINT)).toBeVisible();
       await color.fill('#808080');

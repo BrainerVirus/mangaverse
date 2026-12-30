@@ -9,9 +9,11 @@ export interface NavListProps extends React.HTMLAttributes<HTMLUListElement> {
   /**
    * `card` (the default) wraps the list in one `Card`, its single resting outline. Use `none` where
    * a surface already exists, like a `Sheet`, a `SettingsSection` or another `Card`, so cards never
-   * nest (DESIGN.md §7.3).
+   * nest (DESIGN.md §7.3). `page` lays the rows on the page itself: no outline, hairlines from the
+   * tablet class up, and their text on the page's own edge. `sidebar` is the same list beside an open
+   * page, with `compact` rows and no hairlines.
    */
-  surface?: 'card' | 'none';
+  surface?: 'card' | 'page' | 'sidebar' | 'none';
 }
 
 /**
@@ -20,7 +22,18 @@ export interface NavListProps extends React.HTMLAttributes<HTMLUListElement> {
  * around it (a `nav` with `aria-label`) when it is a page's navigation.
  */
 export function NavList({ surface = 'card', className, ...props }: NavListProps) {
-  const list = <DividedList className={cn('p-1', className)} {...props} />;
+  const onPage = surface === 'page' || surface === 'sidebar';
+  const list = (
+    <DividedList
+      rules={onPage ? 'none' : 'hairline'}
+      className={cn(
+        onPage ? '-mx-3' : 'p-1',
+        surface === 'page' && 'row-rules row-rules-bleed',
+        className,
+      )}
+      {...props}
+    />
+  );
   return surface === 'card' ? <Card>{list}</Card> : list;
 }
 
@@ -29,12 +42,16 @@ export interface NavRowProps {
   title: React.ReactNode;
   /** A one-line summary of the current value ("Hanko Pop, dark"), not a paragraph. */
   value?: React.ReactNode;
+  /** `end` puts the value on the title's own line, before the chevron. */
+  valuePlacement?: 'below' | 'end';
   /** A decorative leading icon, hidden from screen readers. */
   icon?: React.ReactNode;
   /** Trailing content before the chevron, like a count `Badge`. */
   trailing?: React.ReactNode;
   /** Show the trailing chevron (default). Turn it off for rows that run an action in place. */
   chevron?: boolean;
+  /** 40px rows for a list beside its page, on a pointer device; a finger keeps 44px. */
+  compact?: boolean;
   /** The row is the page on screen: `aria-current="page"` plus the selected tint (split layouts). */
   current?: boolean;
   /** The destination for the default `<a>`. */
@@ -53,9 +70,11 @@ export interface NavRowProps {
 export function NavRow({
   title,
   value,
+  valuePlacement = 'below',
   icon,
   trailing,
   chevron = true,
+  compact = false,
   current = false,
   href,
   render,
@@ -70,7 +89,7 @@ export function NavRow({
       {icon !== undefined ? (
         <span
           aria-hidden="true"
-          className="flex size-8 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-5"
+          className="flex size-5 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-5"
         >
           {icon}
         </span>
@@ -79,10 +98,13 @@ export function NavRow({
         <span className="type-label truncate group-data-current/nav-row:font-semibold">
           {title}
         </span>
-        {value !== undefined ? (
+        {value !== undefined && valuePlacement === 'below' ? (
           <span className="type-meta truncate text-muted-foreground">{value}</span>
         ) : null}
       </span>
+      {value !== undefined && valuePlacement === 'end' ? (
+        <span className="type-body max-w-3/5 truncate text-end text-muted-foreground">{value}</span>
+      ) : null}
       {trailing}
       {chevron ? (
         <ChevronRight
@@ -94,7 +116,12 @@ export function NavRow({
   );
   return (
     <li>
-      <ListRow tone="nav" padding="none" asChild>
+      <ListRow
+        tone="nav"
+        padding="none"
+        className={compact ? 'min-h-10 py-1.5 pointer-coarse:min-h-11' : ''}
+        asChild
+      >
         {render === undefined ? (
           <a href={href} {...rowProps}>
             {content}

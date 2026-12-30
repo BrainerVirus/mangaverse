@@ -43,7 +43,10 @@ test('Given a 2400x3600 page, When display downscale is Auto then Off, Then the 
   expect(auto.width).toBe(Math.round((LARGE_WIDTH * 2048) / LARGE_HEIGHT));
 
   await page.goto('/settings/reader');
-  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+  await page
+    .locator('[data-settings-section]')
+    .getByRole('button', { name: 'Advanced', exact: true })
+    .click();
   await page.getByRole('combobox', { name: 'Display downscale', exact: true }).click();
   await page.getByRole('option', { name: 'Off', exact: true }).click();
   await waitForPingQuiet(page);

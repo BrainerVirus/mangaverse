@@ -591,6 +591,31 @@ const rules = {
   }),
 
   /**
+   * DESIGN.md "Scroll fades": the edge of a vertical scroller is the shared dark shadow. A mask
+   * dissolves the content into the surface instead, which is a white smear on a light popup.
+   */
+  "no-vertical-fade-mask": classRule({
+    check({ entries, tokens, report }) {
+      // Decorative art (never a scroller) may dissolve: it takes no pointer.
+      if (tokens.some(({ utility }) => utility === "pointer-events-none")) return;
+      for (const { node, tokens: own } of entries) {
+        for (const { utility } of own) {
+          const vertical =
+            /^mask-(?:t|b|y)-/.test(utility) ||
+            /^mask-linear-/.test(utility) ||
+            /^(?:mask-\[|\[(?:-webkit-)?mask(?:-image)?:).*gradient/.test(utility);
+          if (vertical) {
+            report(
+              node,
+              `"${utility}" dissolves content into its surface, which reads as a white smear at a scroll edge. Use scroll-fade-overlay-y, the shared dark edge shadow (DESIGN.md "Scroll fades").`,
+            );
+          }
+        }
+      }
+    },
+  }),
+
+  /**
    * docs/Design.md "Spacing": siblings are separated by `gap-*` on a flex or grid parent. Tailwind's
    * `space-x-*`/`space-y-*` write a margin on every child but the last (`> :not(:last-child)`), so
    * they skip inline children, double up with a child's own margin or a `gap`, and break when a

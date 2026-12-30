@@ -209,7 +209,7 @@ describe('ActionMenu', () => {
 
   it('Given a group of choices, When shown as a menu, Then it is a named radio group and choosing closes it', async () => {
     const user = userEvent.setup();
-    const { onAction } = renderActionMenu({ presentation: 'menu', items: CHOICES });
+    const { onAction } = renderActionMenu({ items: CHOICES });
     await user.click(screen.getByRole('button', { name: 'More actions for Solo Leveling' }));
 
     const sort = await screen.findByRole('group', { name: 'Sort' });

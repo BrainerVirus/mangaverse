@@ -533,11 +533,6 @@ msgid "activity.turnOff"
 msgstr "Turn off recap"
 
 #. js-lingui-explicit-id
-#: app/routes/advanced.lazy.tsx
-msgid "advanced.description"
-msgstr "Tools for customizing themes, troubleshooting, and moving titles between shops."
-
-#. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.actionsAria"
 msgstr "Restore actions"
@@ -684,11 +679,6 @@ msgstr "Creating backup…"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
-msgid "backup.export.description"
-msgstr "Download a JSON snapshot of library entries, categories, chapter progress, reading history, migration history, manga identities, installed shops, and settings."
-
-#. js-lingui-explicit-id
-#: app/features/backup/components/BackupPage.tsx
 msgid "backup.export.title"
 msgstr "Export backup"
 
@@ -706,11 +696,6 @@ msgstr "Choose backup file"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.import.chosen"
 msgstr "Chosen backup file"
-
-#. js-lingui-explicit-id
-#: app/features/backup/components/BackupPage.tsx
-msgid "backup.import.description"
-msgstr "Select a MangaVerse backup file. The app validates format, shows what the backup carries, and previews conflicts before replacing data."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -1619,6 +1604,12 @@ msgstr "Try a VPN."
 #: app/features/reader/reader-labels.ts
 msgid "chrome.close"
 msgstr "Close"
+
+#. Button that closes a list where several things can be chosen.
+#. js-lingui-explicit-id
+#: app/components/chrome/combobox.tsx
+msgid "chrome.combobox.done"
+msgstr "Done"
 
 #. js-lingui-explicit-id
 #: app/components/chrome/combobox.tsx
@@ -2699,11 +2690,6 @@ msgid "developer.description"
 msgstr "For people who write sources. Reading works the same with it on or off."
 
 #. js-lingui-explicit-id
-#: app/routes/advanced.lazy.tsx
-msgid "developer.hint"
-msgstr "Try a source and see what it asks for"
-
-#. js-lingui-explicit-id
 #: app/features/developer/RequestLog.tsx
 msgid "developer.log.answer"
 msgstr "Start of the answer"
@@ -2922,11 +2908,6 @@ msgstr "App"
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.about.description"
-msgstr "Application identity and build information."
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.about.generated"
 msgstr "Generated"
 
@@ -2950,11 +2931,6 @@ msgstr "Version"
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.capabilities.aria"
 msgstr "Platform capabilities"
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.capabilities.description"
-msgstr "Features available on this device and runtime."
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
@@ -2985,11 +2961,6 @@ msgstr "Broken extensions"
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.database.categories"
 msgstr "Categories"
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.database.description"
-msgstr "Counts from your on-device SQLite library."
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
@@ -3133,11 +3104,6 @@ msgstr "configured"
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.platform.description"
-msgstr "Environment snapshot from the active platform adapter."
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.platform.notConfigured"
 msgstr "not configured"
 
@@ -3185,11 +3151,6 @@ msgstr "Running"
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
 msgid "diagnostics.service.title"
 msgstr "Local service"
-
-#. js-lingui-explicit-id
-#: app/features/diagnostics/components/DiagnosticsPage.tsx
-msgid "diagnostics.storage.description"
-msgstr "Browser or desktop storage estimates when available."
 
 #. js-lingui-explicit-id
 #: app/features/diagnostics/components/DiagnosticsPage.tsx
@@ -7717,7 +7678,6 @@ msgstr "Your invite did not open"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
-#: app/routes/advanced.lazy.tsx
 msgid "invites.description"
 msgstr "Invite people by email and manage their access."
 
@@ -10038,11 +9998,6 @@ msgstr "Migration history"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
-msgid "migration.history.description"
-msgstr "Applied migrations recorded in the local database."
-
-#. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
 msgid "migration.history.empty"
 msgstr "No migrations recorded yet."
 
@@ -11784,31 +11739,37 @@ msgstr "Applies to"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.black"
 msgstr "Black"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.custom"
 msgstr "Custom"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.graphite"
 msgstr "Graphite"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.paper"
 msgstr "Paper"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.stage"
 msgstr "Stage"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+#: app/features/settings/components/ReaderBackgroundField.tsx
 msgid "reader.settings.background.white"
 msgstr "White"
 
@@ -12064,6 +12025,11 @@ msgid "readerSettings.chrome.hidden"
 msgstr "Hidden"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx
+msgid "readerSettings.dataSaverNote"
+msgstr "Nothing loads ahead, so each page can take a moment."
+
+#. js-lingui-explicit-id
 #: app/routes/settings.reader.lazy.tsx
 msgid "readerSettings.dbNotReady"
 msgstr "Local database is not ready."
@@ -12083,20 +12049,11 @@ msgstr "Inverted"
 msgid "readerSettings.downscale.auto"
 msgstr "Auto ({autoEdge}px long edge)"
 
+#. Under a setting changed for one title: the value all other titles use.
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.effective"
-msgstr "Effective:"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.globalHelp"
-msgstr "Default reading mode, layout, gestures, and display preferences."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.inherits"
-msgstr "Inherits global"
+msgid "readerSettings.elsewhere"
+msgstr "Other titles: {elsewhere}"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
@@ -12116,21 +12073,6 @@ msgstr "{mode} ({source})"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.noteChapter"
-msgstr "Effective values are for the chapter you opened."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.noteGlobal"
-msgstr "Changes here update defaults without editing title overrides."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.noteNoChapter"
-msgstr "Open More settings from a chapter to see how its pages affect Auto."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.noteTitle"
 msgstr "Changes here apply only to this title."
 
@@ -12145,11 +12087,6 @@ msgid "readerSettings.on"
 msgstr "On"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.override"
-msgstr "Title override:"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
 msgid "readerSettings.pages"
 msgstr "{value, plural, one {# page} other {# pages}}"
@@ -12158,6 +12095,11 @@ msgstr "{value, plural, one {# page} other {# pages}}"
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.perChapter"
 msgstr "Determined per chapter"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderPreview.tsx
+msgid "readerSettings.preview"
+msgstr "Preview"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
@@ -12196,28 +12138,13 @@ msgstr "Advanced"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.advancedHelp"
-msgstr "Less common rendering, gesture, and diagnostic options."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.section.behavior"
 msgstr "Behavior"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.behaviorHelp"
-msgstr "Reader controls, transitions, screen, and fullscreen."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.section.display"
 msgstr "Display"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.displayHelp"
-msgstr "Page fit, background, strip width, and page numbers."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -12227,28 +12154,13 @@ msgstr "Navigation"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.navigationHelp"
-msgstr "Tap zones, scroll wheel, and keyboard shortcuts."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.section.performance"
 msgstr "Performance"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.performanceHelp"
-msgstr "Preloading, memory, and network use."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.section.reading"
 msgstr "Reading"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.section.readingHelp"
-msgstr "Direction, page layout, and spread alignment."
 
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
@@ -12681,11 +12593,6 @@ msgid "readerSettings.spread.offset"
 msgstr "Offset by one"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.storedGlobal"
-msgstr "Stored global:"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
 msgid "readerSettings.stripAuto"
 msgstr "100% (auto)"
@@ -12711,11 +12618,6 @@ msgstr "L-shaped"
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.title"
 msgstr "Reader settings"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.titleHelp"
-msgstr "Reading mode, layout, gestures, and display preferences for this title."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
@@ -12746,11 +12648,6 @@ msgstr "Not used in Single page"
 #: app/features/settings/components/ReaderSettingsPage.tsx
 msgid "readerSettings.unusedStrip"
 msgstr "Not used in Strip"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/ReaderSettingsPage.tsx
-msgid "readerSettings.values"
-msgstr "{label} values"
 
 #. js-lingui-explicit-id
 #: app/features/settings/reader-vocabulary.ts
@@ -13356,11 +13253,6 @@ msgid "searchGrid.label"
 msgstr "Search results"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.accessibility"
-msgstr "Accessibility"
-
-#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr "All settings"
@@ -13375,9 +13267,15 @@ msgid "settings.appearance"
 msgstr "Appearance"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.cacheHelp"
-msgstr "Covers and reader pages are stored locally and reused on later visits. Downloads are never removed automatically, even when the limit is reached. Limit: {limit}"
+#: app/features/settings/components/CoverSpaceField.tsx
+msgid "settings.cacheOver"
+msgstr "{used} in use. The oldest go to make room. Downloads stay."
+
+#. Under a slider that sets the most space saved covers and pages may take.
+#. js-lingui-explicit-id
+#: app/features/settings/components/CoverSpaceField.tsx
+msgid "settings.cacheUsed"
+msgstr "{used} in use"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13387,17 +13285,12 @@ msgstr "Content"
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentLanguages"
-msgstr "Content languages"
+msgstr "Languages you read"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentLanguagesHelp"
-msgstr "Which chapter translations to show. A shop can override this, and a search filter applies only to that search."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.description"
-msgstr "Global preferences for content, performance, and localization."
+msgid "settings.device"
+msgstr "This device"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13421,12 +13314,11 @@ msgstr "Allow mature series in search and browse results."
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.fullMotion"
-msgstr "Full motion"
+msgid "settings.explicitOnNote"
+msgstr "Covers can show adult content."
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
-#: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.fullTransparency"
 msgstr "Full transparency"
 
@@ -13437,20 +13329,31 @@ msgstr "Full transparency"
 msgid "settings.hub"
 msgstr "Settings"
 
+#. Button that adds one language to the ones someone reads.
 #. js-lingui-explicit-id
-#: app/features/settings/components/SettingsIndexPage.tsx
-msgid "settings.hubHelp"
-msgstr "Manage app behavior, reading defaults, and data."
+#: app/features/settings/components/ContentLanguagesField.tsx
+msgid "settings.languages.addOne"
+msgstr "Add {name}"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.invalidLimit"
-msgstr "Enter a cache limit between 50 and 10,240 MiB."
+#: app/features/settings/components/ContentLanguagesField.tsx
+msgid "settings.languages.allHint"
+msgstr "You see titles in every language. Add yours to see only those."
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
+msgid "settings.languages.any"
+msgstr "Every language"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ContentLanguagesField.tsx
+msgid "settings.languages.onlyHint"
+msgstr "You see only titles in these languages."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/CoverSpaceField.tsx
 msgid "settings.limit"
-msgstr "Local cache limit"
+msgstr "Space for covers and pages"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -13459,18 +13362,19 @@ msgstr "Could not load app settings"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
+#: app/features/settings/components/LanguageSelect.tsx
 msgid "settings.locale"
-msgstr "Locale"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.localization"
-msgstr "Localization"
+msgstr "Language"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.motion"
 msgstr "Motion"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.motionOffNote"
+msgstr "Screens change at once, without movement."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -13481,11 +13385,6 @@ msgid "settings.nav.advanced"
 msgstr "Advanced"
 
 #. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.advancedHint"
-msgstr "Advanced tools and diagnostics"
-
-#. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.app"
@@ -13493,18 +13392,8 @@ msgstr "App"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
-msgid "settings.nav.appHint"
-msgstr "Content, storage, and language preferences"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
 msgid "settings.nav.backup"
 msgstr "Backup & restore"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.backupHint"
-msgstr "Local backup and restore"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -13520,23 +13409,8 @@ msgstr "Diagnostics"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
-msgid "settings.nav.diagnosticsHint"
-msgstr "Health checks and troubleshooting"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.extensionsHint"
-msgstr "Installed shops and shop settings"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
 msgid "settings.nav.general"
 msgstr "General"
-
-#. js-lingui-explicit-id
-#: app/routes/settings.lazy.tsx
-msgid "settings.nav.locale"
-msgstr "Locale · {locale}"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -13547,18 +13421,8 @@ msgstr "Migration"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
-msgid "settings.nav.migrationHint"
-msgstr "Move titles between shops"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
 msgid "settings.nav.reader"
 msgstr "Reader"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.readerHint"
-msgstr "Paged, right-to-left"
 
 #. Accessible name of a settings hub row: its label, then its current value.
 #. js-lingui-explicit-id
@@ -13574,18 +13438,8 @@ msgstr "Smart shelves"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
-msgid "settings.nav.shelvesHint"
-msgstr "Rule-based library shelves"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
 msgid "settings.nav.storage"
 msgstr "Storage"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.storageHint"
-msgstr "Usage and cache controls"
 
 #. Settings hub Storage row: local storage used and titles whose chapters are ready offline.
 #. js-lingui-explicit-id
@@ -13614,16 +13468,6 @@ msgid "settings.nav.themeEditor"
 msgstr "Theme editor"
 
 #. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.themeEditorHint"
-msgstr "Create custom themes"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.themeHint"
-msgstr "Hanko Pop · Light"
-
-#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
 msgstr "{theme} · Light"
@@ -13635,29 +13479,9 @@ msgid "settings.nav.updates"
 msgstr "Updates"
 
 #. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.updatesHint"
-msgstr "Check for updates"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.reducedMotion"
-msgstr "Reduced motion"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.reducedTransparency"
-msgstr "Reduced transparency"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.retry"
 msgstr "Local settings failed to load. Try again in a moment."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.saveError"
-msgstr "Could not save the local cache limit. Check storage and change the value or blur the field to retry."
 
 #. js-lingui-explicit-id
 #: app/routes/settings.app.lazy.tsx
@@ -13682,7 +13506,6 @@ msgstr "Turn off shortcuts that use a single character, such as /, ?, G then L, 
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.storage"
 msgstr "Storage"
 
@@ -13696,11 +13519,6 @@ msgstr "App settings"
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.transparency"
 msgstr "Transparency"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.used"
-msgstr " · Used: {used}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: progress.current
@@ -13841,6 +13659,7 @@ msgstr "Language"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.add"
 msgstr "Add a language"
 
@@ -13866,28 +13685,33 @@ msgstr "Matches for “{trimmedQuery}” · {matchesCount}"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.noMatches"
 msgstr "No languages match"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.placeholder"
 msgstr "Add a language…"
 
 #. js-lingui-explicit-id
 #: app/components/chrome/combobox.tsx
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.remove"
 msgstr "Remove {label}"
 
 #. js-lingui-explicit-id
 #: app/components/chrome/combobox.tsx
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.showOptions"
 msgstr "Show languages"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/features/settings/components/ContentLanguagesField.tsx
 msgid "setup.languages.unknown"
 msgstr "“{unknown}” isn't a valid language code. Pick one from the list."
 
@@ -14756,11 +14580,6 @@ msgstr "Action failed"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
-msgid "storage.browser.description"
-msgstr "Quota and usage reported by the active platform adapter."
-
-#. js-lingui-explicit-id
-#: app/features/storage/components/StoragePage.tsx
 msgid "storage.browser.title"
 msgstr "Browser storage"
 
@@ -15085,11 +14904,6 @@ msgstr "Could not retry missing pages."
 #: app/routes/storage.lazy.tsx
 msgid "storage.retryMissingStarted"
 msgstr "Retrying missing pages."
-
-#. js-lingui-explicit-id
-#: app/features/storage/components/StoragePage.tsx
-msgid "storage.search.description"
-msgstr "Recent queries and saved searches stored locally."
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -16069,11 +15883,6 @@ msgstr "Sessions on one device"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncDevicesPanel.tsx
-msgid "sync.devices.hint"
-msgstr "Revoking a session blocks it from MangaVerse sync and services with its current or a refreshed sign-in. It does not erase downloads on that device, revoke your email, or delete your account. If an email inbox is compromised, disable the account instead."
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncDevicesPanel.tsx
 msgid "sync.devices.loading"
 msgstr "Loading signed-in devices…"
 
@@ -16096,6 +15905,11 @@ msgstr "Revoke"
 #: app/features/sync/components/SyncDevicesPanel.tsx
 msgid "sync.devices.revoked"
 msgstr "Revoked"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.revokeHint"
+msgstr "Revoking signs a device out of sync; its downloads and your account stay. If someone got into your email, disable the account instead."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncDevicesPanel.tsx
@@ -16847,11 +16661,6 @@ msgstr "Delete {name} theme"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
-msgid "theme.gallery.description"
-msgstr "Choose a visual preset or one of your custom themes. Changes apply across the app and are saved locally."
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.duplicateLabel"
 msgstr "Duplicate {name} theme"
 
@@ -16909,11 +16718,6 @@ msgstr "Could not update themes"
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.yourThemes"
 msgstr "Your themes"
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeCustomizationPage.tsx
-msgid "theme.gallery.yourThemes.description"
-msgstr "Custom themes stored on this device."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
@@ -17323,11 +17127,6 @@ msgstr "Now {followedName}"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemePetPicker.tsx
-msgid "theme.pet.description"
-msgstr "The pet that keeps you company on status pages, empty states and in setup. It follows your theme unless you pick one."
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemePetPicker.tsx
 msgid "theme.pet.title"
 msgstr "Theme pet"
 
@@ -17623,11 +17422,6 @@ msgstr "The seal lands with a squash"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeStatusStylePicker.tsx
-msgid "theme.status.description"
-msgstr "The artwork on error pages such as 404 and crash recovery. Empty states and setup always keep your theme pet."
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeStatusStylePicker.tsx
 msgid "theme.status.preview"
 msgstr "Preview of a 404 page. Motion stays still with reduced motion and pauses off screen."
 
@@ -17835,11 +17629,6 @@ msgstr "{label}: installing MangaVerse {0}"
 #: app/features/updates/describe-update.ts
 msgid "updates.titleBar.restartToUpdate"
 msgstr "Restart to update"
-
-#. js-lingui-explicit-id
-#: app/features/updates/components/UpdatesPage.tsx
-msgid "updates.webNote"
-msgstr "Updates are handled by the desktop app. In a browser you always run the current version."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

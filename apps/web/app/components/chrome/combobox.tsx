@@ -82,6 +82,7 @@ export function ComboboxContent(props: ComponentProps<typeof BaseComboboxContent
 
 function LocalizedComboboxContent({
   emptyMessage,
+  doneLabel,
   ...props
 }: ComponentProps<typeof BaseComboboxContent>) {
   const { t } = useLingui();
@@ -89,6 +90,14 @@ function LocalizedComboboxContent({
     <BaseComboboxContent
       {...props}
       emptyMessage={emptyMessage ?? t({ id: 'chrome.combobox.noMatches', message: 'No matches' })}
+      doneLabel={
+        doneLabel ??
+        t({
+          id: 'chrome.combobox.done',
+          comment: 'Button that closes a list where several things can be chosen.',
+          message: 'Done',
+        })
+      }
     />
   );
 }

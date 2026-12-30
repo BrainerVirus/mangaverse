@@ -11,6 +11,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingRow,
   SettingsSection,
   useStateReducer,
 } from '@app/design-system';
@@ -118,10 +119,11 @@ function LocalizedDnsSettingsSection({
         className="flex flex-col gap-3"
       >
         <div className="grid gap-3">
-          <div className="grid gap-2">
-            <Label htmlFor="dns-resolver">
-              {t({ id: 'dns.resolver', message: `DNS resolver` })}
-            </Label>
+          <SettingRow
+            label={t({ id: 'dns.resolver', message: `DNS resolver` })}
+            // What the choice costs matters only once it is no longer the system's own.
+            note={draft.dnsResolver === 'system' ? undefined : i18n._(DNS_PRIVACY_NOTICE)}
+          >
             <Select
               value={draft.dnsResolver}
               disabled={saving}
@@ -129,10 +131,10 @@ function LocalizedDnsSettingsSection({
                 if (isDnsChoice(value)) update({ dnsResolver: value });
               }}
             >
-              <SelectTrigger id="dns-resolver" aria-describedby="dns-resolver-description">
+              <SelectTrigger id="dns-resolver" variant="quiet">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent align="end">
                 <SelectGroup>
                   {DNS_RESOLVERS.map((value) => (
                     <SelectItem key={value} value={value}>
@@ -142,10 +144,7 @@ function LocalizedDnsSettingsSection({
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <p id="dns-resolver-description" className="text-sm text-muted-foreground">
-              {i18n._(DNS_PRIVACY_NOTICE)}
-            </p>
-          </div>
+          </SettingRow>
           {custom ? (
             <div className="grid gap-2">
               <Label htmlFor="dns-custom-url">

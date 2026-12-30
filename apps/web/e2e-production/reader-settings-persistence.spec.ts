@@ -43,17 +43,14 @@ test('Auto explains decoded page shape; changing or resetting each scope preserv
       .getByRole('radio', { name: 'Single', exact: true }),
   ).toBeDisabled();
   await quick.getByRole('link', { name: 'More settings' }).click();
-  const mode = page.getByRole('group', { name: 'Reading mode values' });
-  await expect(mode).toContainText('Stored global: Auto');
-  await expect(mode).toContainText('Title override: Inherits global');
-  await expect(mode).toContainText('Effective: Strip (page shape)');
-  await expect(page.getByRole('group', { name: 'Page fit values' })).toContainText(
-    'Effective: Fit width',
-  );
+  const mode = page.locator('[data-reader-setting="readingMode"]');
+  await expect(mode).not.toContainText('Other titles');
+  await expect(mode).toContainText('Strip (page shape)');
+  await expect(page.locator('[data-reader-setting="fitMode"]')).toContainText('Fit width');
 
   await page.getByRole('combobox', { name: 'Reading mode', exact: true }).click();
   await page.getByRole('option', { name: 'Left to right', exact: true }).click();
-  await expect(mode).toContainText('Effective: Left to right (title override)');
+  await expect(mode.getByRole('combobox')).toContainText('Left to right');
   await waitForPingQuiet(page);
   await page.getByRole('link', { name: 'Back to chapter' }).click();
   await expect(page).toHaveURL(chapterUrl);
@@ -67,18 +64,17 @@ test('Auto explains decoded page shape; changing or resetting each scope preserv
   await expect(scoped.getByRole('radiogroup', { name: 'Page layout' })).toHaveCSS('opacity', '1');
   await scoped.getByRole('radio', { name: 'Right to left', exact: true }).click();
   await scoped.getByRole('link', { name: 'More settings' }).click();
-  await expect(mode).toContainText('Stored global: Right to left');
-  await expect(mode).toContainText('Title override: Left to right');
-  await expect(mode).toContainText('Effective: Left to right (title override)');
+  await expect(mode).toContainText('Other titles: Right to left');
+  await expect(mode.getByRole('combobox')).toContainText('Left to right');
   await page.screenshot({ path: testInfo.outputPath('reader-three-settings-layers.png') });
 
   await page.getByRole('button', { name: 'Reset title settings' }).click();
-  await expect(mode).toContainText('Title override: Inherits global');
-  await expect(mode).toContainText('Stored global: Right to left');
-  await expect(mode).toContainText('Effective: Strip (page shape)');
+  await expect(mode).not.toContainText('Other titles');
+  await expect(mode.getByRole('combobox')).toContainText('Right to left');
+  await expect(mode).toContainText('Strip (page shape)');
   await waitForPingQuiet(page);
   await page.reload();
-  await expect(mode).toContainText('Effective: Strip (page shape)');
+  await expect(mode).toContainText('Strip (page shape)');
 
   await page.goto('/settings/reader');
   const globalMode = page.getByRole('combobox', { name: 'Reading mode' });
@@ -121,12 +117,12 @@ test('Given title and global choices, When the quick panel resets the title, The
   await waitForPingQuiet(page);
 
   await quick.getByRole('link', { name: 'More settings' }).click();
-  const fit = page.getByRole('group', { name: 'Page fit values' });
-  await expect(fit).toContainText('Title override: Inherits global');
-  await expect(fit).toContainText('Stored global: Fit height');
+  const fit = page.locator('[data-reader-setting="fitMode"]');
+  await expect(fit).not.toContainText('Other titles');
+  await expect(fit.getByRole('combobox')).toContainText('Fit height');
   await page.reload();
-  await expect(fit).toContainText('Title override: Inherits global');
-  await expect(fit).toContainText('Stored global: Fit height');
+  await expect(fit).not.toContainText('Other titles');
+  await expect(fit.getByRole('combobox')).toContainText('Fit height');
 });
 
 test('Given a queued global choice, When the quick panel resets the title, Then the screen shows the new global value', async ({
@@ -163,7 +159,7 @@ test('Given a queued global choice, When the quick panel resets the title, Then 
   await expect(quick.getByRole('radio', { name: 'Fit height', checked: true })).toHaveCount(0);
 
   await quick.getByRole('link', { name: 'More settings' }).click();
-  const fit = page.getByRole('group', { name: 'Page fit values' });
-  await expect(fit).toContainText('Title override: Inherits global');
-  await expect(fit).toContainText('Stored global: Fit screen');
+  const fit = page.locator('[data-reader-setting="fitMode"]');
+  await expect(fit).not.toContainText('Other titles');
+  await expect(fit.getByRole('combobox')).toContainText('Fit screen');
 });

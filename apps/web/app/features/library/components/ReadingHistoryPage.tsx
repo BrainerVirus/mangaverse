@@ -477,7 +477,11 @@ function LocalizedReadingHistoryPage(props: ReadingHistoryPageProps) {
     // The bar with the pressed button goes away, so the keyboard moves to the first row that stays.
     const from = runs.findIndex((run) => selection.ids.has(run.id));
     const stays = (run: ReadingHistoryRun) => !selection.ids.has(run.id);
-    const survivor = runs.slice(from).find(stays) ?? runs.find(stays);
+    const previous = runs.slice(0, from).filter(stays).at(-1);
+    const next = runs.slice(from).find(stays);
+    // Two rows of one title that come together become one, and the first of them stays.
+    const merges = previous !== undefined && previous.items[0].mangaId === next?.items[0].mangaId;
+    const survivor = merges ? previous : (next ?? previous);
     flushSync(() => selection.stop());
     focusRow(pageRef.current, survivor, { preventScroll: true });
     reported(props.onDeleteEntries(selection.selected.flatMap((run) => run.rowIds)));

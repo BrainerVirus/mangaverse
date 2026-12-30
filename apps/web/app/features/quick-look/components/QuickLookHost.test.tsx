@@ -373,7 +373,7 @@ describe('QuickLookHost', () => {
     expect(
       within(dialog).getByText('Preview this title without leaving the grid.'),
     ).toBeInTheDocument();
-    expect(dialog).toHaveClass('max-w-md');
+    expect(dialog).toHaveClass('tablet:max-w-md');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(await within(dialog).findByTestId('quick-look-preview')).toBeInTheDocument();
     expect(await within(dialog).findByText('A. Author')).toBeInTheDocument();

@@ -1,26 +1,22 @@
 import { expect } from '@playwright/test';
 import { reloadDurable, test, waitForPingQuiet } from './helpers.js';
 
-test('cache limit retains invalid drafts and saves corrections', async ({
+test('Given the space for covers, When the slider moves, Then it steps through real sizes and stays saved', async ({
   page,
   quickOnboarding,
-}, testInfo) => {
+}) => {
   await page.goto('/settings/app');
-  const input = page.getByLabel('Local cache limit');
-  await expect(input).toHaveValue('500');
-  await input.fill('20');
-  await expect(page.getByText('Enter a cache limit between 50 and 10,240 MiB.')).toBeVisible();
-  await page.waitForTimeout(500);
-  await expect(input).toHaveValue('20');
-  await input.locator('..').screenshot({
-    path: process.env.CACHE_DRAFT_SCREENSHOT ?? testInfo.outputPath('cache-limit-invalid.png'),
-  });
-  await input.fill('');
-  await page.waitForTimeout(500);
-  await expect(input).toHaveValue('');
-  await input.fill('200');
-  await input.blur();
+  const space = page.getByRole('slider', { name: 'Space for covers and pages' });
+  await expect(space).toHaveAttribute('aria-valuetext', '500 MB', { timeout: 30_000 });
+  await expect(page.getByText(/ in use$/)).toBeVisible();
+  await space.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(space).toHaveAttribute('aria-valuetext', '250 MB');
+  await page.keyboard.press('End');
+  await expect(space).toHaveAttribute('aria-valuetext', '10 GB');
+  await page.keyboard.press('ArrowLeft');
+  await expect(space).toHaveAttribute('aria-valuetext', '5 GB');
   await waitForPingQuiet(page);
   await reloadDurable(page);
-  await expect(input).toHaveValue('200');
+  await expect(space).toHaveAttribute('aria-valuetext', '5 GB');
 });

@@ -37,6 +37,9 @@
         "e2e-production/reader-language-drum.spec.ts",
         "e2e-production/reader-settings-layout.spec.ts",
         "e2e-production/settings-round2.spec.ts",
+        "e2e-production/settings-quiet.spec.ts",
+        "e2e-production/list-pickers.spec.ts",
+        "e2e-production/phone-popups.spec.ts",
         "e2e-production/sheet-link-navigation.spec.ts"
       ]
     },

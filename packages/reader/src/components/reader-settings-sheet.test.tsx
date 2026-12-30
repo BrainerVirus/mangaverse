@@ -11,7 +11,8 @@ vi.mock('@app/design-system/motion', async () => ({
   useGsapContext: () => {},
 }));
 
-import { ReaderSettingsSheet, readerBackgroundSwatch } from './reader-settings-sheet.js';
+import { readerBackgroundSwatch } from '../core/background-swatches.js';
+import { ReaderSettingsSheet } from './reader-settings-sheet.js';
 
 afterEach(cleanup);
 

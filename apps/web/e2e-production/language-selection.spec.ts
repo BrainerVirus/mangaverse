@@ -127,7 +127,7 @@ test('Given the temporary search language filter, When it excludes a source or y
 
   // The overlay never wrote the saved content selection.
   await page.goto('/settings/app');
-  await expect(page.getByRole('radio', { name: /All languages/ })).toBeChecked({
+  await expect(page.getByText('You see titles in every language.', { exact: false })).toBeVisible({
     timeout: 30_000,
   });
 });
