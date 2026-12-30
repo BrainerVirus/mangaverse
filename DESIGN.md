@@ -906,7 +906,8 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   `data-app-nav-offset` padding-bottom clears the phone bottom bar, so the sticky bottom overlay
   clamps above the bar without reserving its height again; both opacity ramps stay scroll-linked
   and vanish at their edges. `data-no-bottom-fade` hides the bottom overlay on sticky-footer pages
-  such as onboarding. Every fading list in a popup, sheet or dialog (Select, Combobox, Command, the
+  such as onboarding, and `data-no-top-fade` the top one, at every width, where a solid bar is pinned
+  there. Every fading list in a popup, sheet or dialog (Select, Combobox, Command, the
   reader's diagnostics) uses the same utility; a list with padding adds `scroll-fade-inset-N` so
   the shadow reaches its edges. A vertical scroller is never faded with a mask: its content would
   dissolve into the surface, a white smear on a light popup. `ui-conventions/no-vertical-fade-mask`

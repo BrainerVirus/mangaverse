@@ -82,10 +82,15 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
       </main>
       <ConnectivityAnnouncer />
       {dbStatus === 'ready' ? (
-        <Suspense fallback={null}>
-          <LazyDefaultCatalogShopsHost />
-          <LazyHomeSourcePromptHost />
-        </Suspense>
+        // One boundary each: a part whose file is late must not hide the other.
+        <>
+          <Suspense fallback={null}>
+            <LazyDefaultCatalogShopsHost />
+          </Suspense>
+          <Suspense fallback={null}>
+            <LazyHomeSourcePromptHost />
+          </Suspense>
+        </>
       ) : null}
       <MobileBottomNav />
     </div>

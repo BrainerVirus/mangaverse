@@ -43,7 +43,8 @@ test('Given the main column overflows, Then each edge fades only while content i
   quickOnboarding,
   mockMangaDex,
 }) => {
-  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.goto('/settings/reader');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 40_000 });
 
   // The page column draws its fade as sticky overlays (::before is the top edge, ::after the
@@ -69,6 +70,23 @@ test('Given the main column overflows, Then each edge fades only while content i
   expect(middle.top).toBe(1);
   expect(middle.bottom).toBe(1);
   expect(await fadesAt('end')).toEqual({ top: 1, bottom: 0 });
+});
+
+test('Given Search with its pinned bar, Then no shadow stands beside it at any width', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.goto('/search?q=kuro');
+  await expect(page.getByTestId('search-bar')).toBeVisible({ timeout: 40_000 });
+  for (const width of [390, 834, 1440, 2560]) {
+    await page.setViewportSize({ width, height: 500 });
+    await expect
+      .poll(() =>
+        page.evaluate(() => getComputedStyle(document.querySelector('main')!, '::before').display),
+      )
+      .toBe('none');
+  }
 });
 
 test('Given the onboarding page with its sticky footer, Then the bottom fade is off and the top one still works', async ({

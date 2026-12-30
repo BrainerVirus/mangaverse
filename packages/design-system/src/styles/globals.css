@@ -3297,11 +3297,10 @@
       animation-name: scroll-fade-overlay-in;
       animation-range: 0 var(--fade);
     }
-    /* Likewise a phone page with its own solid bar at the top (`data-no-top-fade`). */
-    @media (width < 37.5rem) {
-      &:has([data-no-top-fade])::before {
-        display: none;
-      }
+    /* Likewise a page with its own solid bar at the top (`data-no-top-fade`), on every screen
+       class: past the bar's ends the shadow would stand in the page's margins like two tabs. */
+    &:has([data-no-top-fade])::before {
+      display: none;
     }
     /* A page whose own bottom chrome is sticky (a footer bar) marks it `data-no-bottom-fade`:
        the route outlet is a stacking context of its own, so chrome inside it cannot be raised

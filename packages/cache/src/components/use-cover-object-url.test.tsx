@@ -477,6 +477,35 @@ describe('useCoverObjectUrl', () => {
     vi.useRealTimers();
   });
 
+  it('Given covers that turn out to be gone, Then the shop counts as back and the others follow at once', async () => {
+    vi.useFakeTimers();
+    mocks.resolve.mockReset();
+    // The first check asks three; all three are gone.
+    const covers = [1, 2, 3, 4, 5].map((n) => `https://answers.test/${n}.jpg`);
+    const asked = new Map<string, number>();
+    mocks.resolve.mockImplementation(async (input) => {
+      const { remoteUrl } = input as { remoteUrl: string };
+      const times = (asked.get(remoteUrl) ?? 0) + 1;
+      asked.set(remoteUrl, times);
+      const gone = times > 1 && covers.indexOf(remoteUrl) < 3;
+      const failure = { code: 'network', message: 'no', ...(gone ? { gone } : {}) };
+      return { kind: 'failed', failure };
+    });
+    const { adapter } = createAdapter();
+    const view = mount(
+      <CoverCacheProvider db={{ id: 'db' } as never} adapter={adapter} cacheLimitBytes={4096}>
+        {covers.map((url) => (
+          <Probe key={url} mangaId={url} remoteUrl={url} />
+        ))}
+      </CoverCacheProvider>,
+    );
+    await view.mountInitial();
+    await act(() => vi.advanceTimersByTimeAsync(2_500));
+    expect(covers.map((url) => asked.get(url))).toEqual([2, 2, 2, 2, 2]);
+    await view.unmount();
+    vi.useRealTimers();
+  });
+
   it('Given a cover that fails on network and then hits storage-full during retry, Then it leaves the retry list', async () => {
     vi.useFakeTimers();
     mocks.resolve.mockReset();
