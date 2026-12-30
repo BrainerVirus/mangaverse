@@ -34,6 +34,8 @@ interface CoverObjectUrlInput {
    * covers) set `false` so they never starve small covers on the same host.
    */
   readonly retryOnRateLimit?: boolean;
+  /** Whether the card is on screen now, not only near it. Keep it the same function every render. */
+  readonly onScreen?: () => boolean;
 }
 
 interface CoverState {
@@ -110,6 +112,7 @@ export function useCoverObjectUrl({
   enabled = true,
   priority = 'foreground',
   retryOnRateLimit = true,
+  onScreen,
 }: CoverObjectUrlInput): {
   readonly src: string | undefined;
   /** The image replaced a visible placeholder, so it may fade in; a memory hit never does. */
@@ -182,6 +185,7 @@ export function useCoverObjectUrl({
         ...(userProvided ? { userProvided: true } : {}),
         ...(priority !== 'foreground' ? { priority } : {}),
         ...(!retryOnRateLimit ? { retryOnRateLimit: false } : {}),
+        ...(onScreen !== undefined ? { onScreen } : {}),
         signal: leaving.signal,
       }).catch(() => ({ kind: 'failed' as const, failure: GENERIC_COVER_FAILURE }));
 
@@ -241,6 +245,7 @@ export function useCoverObjectUrl({
     enabled,
     mangaId,
     memoryKey,
+    onScreen,
     priority,
     providerId,
     remoteUrl,

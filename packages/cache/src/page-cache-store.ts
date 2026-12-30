@@ -666,9 +666,11 @@ async function prefetchPageToCache(
     readonly retention?: CacheRetention;
     /** Downloads set this: an existing row whose blob is gone is fetched again. */
     readonly verifyCached?: boolean;
+    readonly keepStarted?: boolean;
   },
   signal?: AbortSignal,
 ): Promise<PrefetchPageOutcome> {
+  const dropped = () => signal?.aborted === true && input.keepStarted !== true;
   const providerId = String(input.providerId);
   const mangaId = String(input.mangaId);
   const chapterId = String(input.chapterId);
@@ -709,7 +711,7 @@ async function prefetchPageToCache(
       priority: 'background',
       ...(signal !== undefined ? { signal } : {}),
     });
-    if (signal?.aborted === true) {
+    if (dropped()) {
       return {
         status: 'failed',
         failure: { code: 'unknown', message: 'The download was cancelled.' },
@@ -730,7 +732,7 @@ async function prefetchPageToCache(
     priority: 'background',
     ...(signal !== undefined ? { signal } : {}),
   });
-  if (signal?.aborted === true) {
+  if (dropped()) {
     return {
       status: 'failed',
       failure: { code: 'unknown', message: 'The download was cancelled.' },
@@ -740,11 +742,10 @@ async function prefetchPageToCache(
     return { status: 'failed', failure: remote.failure };
   }
 
-  const write = await storePageBlob({
-    ...remoteInput,
-    data: remote.data,
-    mimeType: remote.mimeType,
-  });
+  const write = await trackPageSave(
+    pageBlobKey(input),
+    storePageBlob({ ...remoteInput, data: remote.data, mimeType: remote.mimeType }),
+  );
   return write.kind === 'failed'
     ? { status: 'failed', failure: write.failure }
     : { status: 'fetched', byteSize: write.byteSize };
@@ -824,8 +825,19 @@ async function resolvePageObjectUrlUncached(
   };
 }
 
-/** Pages on screen whose save is still running, by blob key. */
+/** Downloaded pages whose save is still running, by blob key. */
 const pageSaves = new Map<string, Promise<unknown>>();
+
+/** Lets whoever asks for the page meanwhile wait for its save instead of downloading it again. */
+function trackPageSave<T>(blobKey: string, save: Promise<T>): Promise<T> {
+  const settled = save
+    .catch(() => undefined)
+    .finally(() => {
+      if (pageSaves.get(blobKey) === settled) pageSaves.delete(blobKey);
+    });
+  pageSaves.set(blobKey, settled);
+  return save;
+}
 
 /**
  * Web: shows a downloaded page at once and saves it behind it, so a page never waits for the disk.
@@ -850,13 +862,9 @@ async function showThenSavePage(
       failure: { code: 'storage', message: 'The page could not be displayed.' },
     };
   }
-  const blobKey = pageBlobKey(input);
-  const save = savePageBlob(input, { data: page.data, mimeType })
-    .catch(() => undefined)
-    .finally(() => {
-      if (pageSaves.get(blobKey) === save) pageSaves.delete(blobKey);
-    });
-  pageSaves.set(blobKey, save);
+  void trackPageSave(pageBlobKey(input), savePageBlob(input, { data: page.data, mimeType })).catch(
+    () => undefined,
+  );
   return {
     kind: 'resolved',
     result: { objectUrl, fromCache: false, byteSize: page.data.byteLength },
@@ -1133,6 +1141,8 @@ export async function runPrefetchQueue(input: {
   /** Pages at a time, up to and by default `PREFETCH_CONCURRENCY`. */
   readonly concurrency?: number | undefined;
   readonly signal?: AbortSignal;
+  /** Asked before each page: true issues no more, as when the source stopped answering. */
+  readonly paused?: () => boolean;
   readonly resolvePage: (page: PrefetchPage) => Promise<PrefetchPageOutcome>;
   /** Called once per settled page, so a download can persist progress per page. */
   readonly onPage?: (page: PrefetchPage, outcome: PrefetchPageOutcome) => void | Promise<void>;
@@ -1147,6 +1157,7 @@ export async function runPrefetchQueue(input: {
   let retryAfterMs: number | undefined;
   const stopped = (): boolean =>
     rateLimited ||
+    input.paused?.() === true ||
     (input.budgetBytes > 0 && downloadedBytes >= input.budgetBytes) ||
     input.signal?.aborted === true;
 
@@ -1200,6 +1211,9 @@ export async function prefetchChapterPages(
     /** Downloads set this: a row whose blob is gone must be fetched again. */
     readonly verifyCachedBlobs?: boolean;
     readonly signal?: AbortSignal;
+    /** After an abort, still saves the pages whose download had started. */
+    readonly keepStarted?: boolean;
+    readonly paused?: () => boolean;
     readonly onPage?: (page: PrefetchPage, outcome: PrefetchPageOutcome) => void | Promise<void>;
   },
 ): Promise<PrefetchQueueOutcome> {
@@ -1222,6 +1236,7 @@ export async function prefetchChapterPages(
     budgetBytes: input.budgetBytes ?? 0,
     concurrency: input.concurrency,
     ...(input.signal !== undefined ? { signal: input.signal } : {}),
+    ...(input.paused !== undefined ? { paused: input.paused } : {}),
     ...(input.onPage !== undefined ? { onPage: input.onPage } : {}),
     resolvePage: (page) =>
       cachedIndexes.has(page.pageIndex)
@@ -1244,6 +1259,7 @@ export async function prefetchChapterPages(
                 : {}),
               ...(input.retention !== undefined ? { retention: input.retention } : {}),
               ...(input.verifyCachedBlobs === true ? { verifyCached: true } : {}),
+              ...(input.keepStarted === true ? { keepStarted: true } : {}),
             },
             input.signal,
           ),

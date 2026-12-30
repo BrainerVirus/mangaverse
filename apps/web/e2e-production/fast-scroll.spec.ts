@@ -133,7 +133,7 @@ test('Given a long grid of new titles on a slow, flaky network, When the reader 
       body: JSON.stringify({ ...base, data, offset, limit, total: 500 }),
     });
   });
-  await serveSlowImages(page, 'covers', pagePng(200, 300));
+  const asked = await serveSlowImages(page, 'covers', pagePng(200, 300));
   await page.goto('/discover');
   await page.getByTestId('discover-section-latest-see-all').click();
   const list = page.getByTestId('discover-expanded-section');
@@ -153,6 +153,16 @@ test('Given a long grid of new titles on a slow, flaky network, When the reader 
       });
       return onScreen.length > 0 && loaded.length === onScreen.length;
     });
+  const onScreenUrls = () =>
+    list.evaluate((element) =>
+      [...element.querySelectorAll<HTMLImageElement>('img[data-cover-url]')]
+        .filter((image) => {
+          const box = image.getBoundingClientRect();
+          return box.bottom > 0 && box.top < innerHeight;
+        })
+        .map((image) => image.dataset['coverUrl'] ?? ''),
+    );
+  let askedAfterStops = 0;
   for (const direction of [1, -1, 1]) {
     for (let fling = 0; fling < 15; fling += 1) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- flings follow each other; that is the test
@@ -161,8 +171,18 @@ test('Given a long grid of new titles on a slow, flaky network, When the reader 
       await page.waitForTimeout(60);
     }
     // oxlint-disable-next-line eslint/no-await-in-loop -- the reader stops here before the next run
+    const askedBefore = asked.size;
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the reader stops here before the next run
     await expect.poll(covers, { timeout: SETTLE_MS, intervals: [50] }).toBe(true);
+    // Once the list stands still, no cover off screen goes before one on screen.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- read before the next run
+    const shown = new Set(await onScreenUrls());
+    const after = [...asked.keys()].slice(askedBefore);
+    const lastShown = after.findLastIndex((url) => shown.has(url));
+    askedAfterStops += lastShown + 1;
+    expect(after.slice(0, lastShown + 1).filter((url) => !shown.has(url))).toEqual([]);
   }
+  expect(askedAfterStops).toBeGreaterThan(0);
   await page.screenshot({ path: testInfo.outputPath('grid-settled.png') });
   expect(await complaints()).toBe('');
 });

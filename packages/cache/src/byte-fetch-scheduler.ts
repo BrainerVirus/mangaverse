@@ -16,9 +16,11 @@ import type { AppError, AppResult } from '@app/shared';
  *   goes back in line for a bounded number of attempts
  *
  * Foreground work (the visible page or card) is dispatched before queued background prefetch
- * work, first come first served within a class. Covers opt in to `newestFirst`: after a fast
- * scroll the ones asked for last are the ones on screen, so they go before the ones passed. The store-level in-flight
- * dedupe still runs before this gate, so duplicate requests share one call.
+ * work, first come first served within a class. A cover asked for before its card is on screen
+ * says so with `onScreen` and lets the ones on screen go first. Covers also opt in to
+ * `newestFirst`: after a fast scroll the ones asked for last are nearest, so they go before the
+ * ones passed. The store-level in-flight dedupe still runs before this gate, so duplicate requests
+ * share one call.
  */
 export type ByteFetchPriority = 'foreground' | 'background';
 
@@ -65,6 +67,7 @@ interface ScheduleEntry<T> {
   readonly signal: AbortSignal | undefined;
   /** Later screenfuls have a higher number; a call that waits its turn has the highest. */
   readonly screenful: number;
+  readonly onScreen: (() => boolean) | undefined;
   attempts: number;
   notBefore: number;
   settled: boolean;
@@ -235,6 +238,8 @@ function isTransientByteError(error: AppError | undefined): boolean {
 
 function goesBefore(entry: ScheduleEntry<unknown>, other: ScheduleEntry<unknown>): boolean {
   if (entry.priority !== other.priority) return entry.priority === 'foreground';
+  const shown = entry.onScreen?.() ?? true;
+  if (shown !== (other.onScreen?.() ?? true)) return shown;
   return entry.screenful > other.screenful;
 }
 
@@ -460,6 +465,8 @@ export interface ScheduleByteFetchInput<T> {
   readonly priority?: ByteFetchPriority;
   /** Goes before older calls of its kind, and after the ones that wait their turn (pages). */
   readonly newestFirst?: boolean;
+  /** Asked each time a place frees up: false lets the calls of its kind that are on screen go first. */
+  readonly onScreen?: (() => boolean) | undefined;
   readonly signal?: AbortSignal | undefined;
   /**
    * Longest park this call waits out, whether queued behind it or refused itself. Without it a
@@ -495,6 +502,7 @@ export function scheduleByteFetch<T>(input: ScheduleByteFetchInput<T>): Promise<
       retryRefused: input.maxParkWaitMs !== undefined,
       signal: input.signal,
       screenful: screenfulFor(host, input.newestFirst === true, now),
+      onScreen: input.onScreen,
       attempts: 0,
       notBefore: 0,
       settled: false,

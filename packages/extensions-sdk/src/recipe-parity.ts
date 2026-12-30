@@ -287,6 +287,9 @@ async function checkImages(
   return { verdict: good(`Downloaded ${sizes.join(', ')}.`) };
 }
 
+const readsCovers = ({ operations }: Recipe): boolean =>
+  JSON.stringify([operations.search, operations.detail]).includes('"coverUrl"');
+
 /**
  * Runs search, details, chapters and pages, then downloads and checks one page and one cover.
  * Keeps daily health checks modest (~6 requests per source) while testing the full app path.
@@ -329,8 +332,15 @@ export async function runRecipeImageCheck(
 
   // Some sites have no covers in their lists, and any site has one title whose cover is gone.
   const referer = coverReferer(recipe);
-  const [first, second] = texts(rowsOf(test.operations[0]), 'coverUrl');
-  if (first === undefined) return { outcome: 'pass', test, checks };
+  const [first, second] = texts(test.operations.flatMap(rowsOf), 'coverUrl');
+  if (first === undefined) {
+    // A recipe that reads covers and finds none is broken, or the site changed.
+    if (!readsCovers(recipe)) return { outcome: 'pass', test, checks };
+    const verdict = bad('No title has a cover: check `coverUrl`.', {
+      code: 'recipe-parity.no-covers',
+    });
+    return { outcome: add('covers', { verdict }), test, checks };
+  }
   let cover = await checkImages('cover', [{ url: first, referer }], deps);
   if (cover.verdict.status === 'failed' && cover.unreachable !== true && second !== undefined) {
     cover = await checkImages('cover', [{ url: second, referer }], deps);

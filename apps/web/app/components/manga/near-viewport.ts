@@ -5,17 +5,34 @@
 const NEAR: IntersectionObserverInit = { rootMargin: '100% 0px', scrollMargin: '0px 400px' };
 
 interface Watch {
-  readonly observer: IntersectionObserver;
+  readonly near: IntersectionObserver;
+  readonly shown: IntersectionObserver;
   readonly waiting: Map<Element, () => void>;
+  readonly watched: Set<Element>;
 }
 
 const watches = new Map<Element | null, Watch>();
+
+/** Whether each watched element is on screen now. */
+const onScreen = new WeakMap<Element, boolean>();
+
+/** False only for an element that is watched and known to be off screen. */
+export function isOnScreen(node: Element | null): boolean {
+  return node === null || (onScreen.get(node) ?? true);
+}
 
 function watchOf(root: Element | null): Watch {
   const existing = watches.get(root);
   if (existing !== undefined) return existing;
   const waiting = new Map<Element, () => void>();
-  const observer = new IntersectionObserver(
+  // Made first, so it reports first: a cover asked for because it is near already knows its place.
+  const shown = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) onScreen.set(entry.target, entry.isIntersecting);
+    },
+    { root },
+  );
+  const near = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
         if (entry.isIntersecting) waiting.get(entry.target)?.();
@@ -23,30 +40,38 @@ function watchOf(root: Element | null): Watch {
     },
     { ...NEAR, root },
   );
-  const watch = { observer, waiting };
+  const watch = { near, shown, waiting, watched: new Set<Element>() };
   watches.set(root, watch);
   return watch;
 }
 
 /**
- * Calls `onNear` once, when the element is on screen or about to be. The shell scrolls inside
- * `main`, and a margin around the viewport does not reach through it, so `main` is the root. All
- * cards of a page share one observer.
+ * Calls `onNear` once, when the element is on screen or about to be, and tells `isOnScreen` about
+ * it until it is let go. The shell scrolls inside `main`, and a margin around the viewport does not
+ * reach through it, so `main` is the root. All cards of a page share the observers.
  */
 export function whenNearViewport(node: Element, onNear: () => void): () => void {
   const root = node.closest('main');
-  const { observer, waiting } = watchOf(root);
-  const stop = () => {
-    if (!waiting.delete(node)) return;
-    observer.unobserve(node);
-    if (waiting.size > 0) return;
-    observer.disconnect();
-    if (watches.get(root)?.waiting === waiting) watches.delete(root);
+  const watch = watchOf(root);
+  const { near, shown, waiting, watched } = watch;
+  const arrive = () => {
+    if (waiting.delete(node)) near.unobserve(node);
   };
   waiting.set(node, () => {
-    stop();
+    arrive();
     onNear();
   });
-  observer.observe(node);
-  return stop;
+  watched.add(node);
+  shown.observe(node);
+  near.observe(node);
+  return () => {
+    if (!watched.delete(node)) return;
+    arrive();
+    shown.unobserve(node);
+    onScreen.delete(node);
+    if (watched.size > 0) return;
+    near.disconnect();
+    shown.disconnect();
+    if (watches.get(root) === watch) watches.delete(root);
+  };
 }

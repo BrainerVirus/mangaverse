@@ -501,6 +501,48 @@ describe('useChapterPrefetch page-turn plans', () => {
     expect(await asked({ downloadedBytes: 0 }, { lowMemoryMode: true })).toHaveLength(1);
   });
 
+  it('Given pages that failed, When the reader turns, Then the next sweeps leave them out and the chapter has one budget', async () => {
+    mocks.prefetchChapterPages.mockReset();
+    const swept: { pages: number[]; budget: number }[] = [];
+    mocks.prefetchChapterPages.mockImplementation((async (input: {
+      pages: { pageIndex: number }[];
+      budgetBytes: number;
+      onPage: (page: { pageIndex: number }, outcome: unknown) => void;
+    }) => {
+      swept.push({
+        pages: input.pages.map((page) => page.pageIndex),
+        budget: input.budgetBytes,
+      });
+      let downloadedBytes = 0;
+      for (const page of input.pages) {
+        const gone = page.pageIndex % 2 === 1;
+        if (!gone) downloadedBytes += 10;
+        input.onPage(
+          page,
+          gone
+            ? { status: 'failed', failure: { code: 'network', message: '', gone: true } }
+            : { status: 'fetched', byteSize: 10 },
+        );
+      }
+      return { downloadedBytes, cachedPages: 0, fetchedPages: 0, failedPages: 0, failures: [] };
+    }) as never);
+    const data = buildData(8, { preloadAhead: 1, preloadBehind: 0, prefetchBudgetBytes: 100 });
+    const root = createRoot(document.createElement('div'));
+    await act(async () => root.render(<Probe data={data} context={context} activePageIndex={0} />));
+    await vi.waitFor(() => expect(swept).toHaveLength(2));
+    expect(swept).toEqual([
+      { pages: [1], budget: 100 },
+      { pages: [2, 3, 4, 5, 6, 7], budget: 100 },
+    ]);
+    await act(async () => root.render(<Probe data={data} context={context} activePageIndex={2} />));
+    await vi.waitFor(() => expect(swept).toHaveLength(4));
+    // Page 3 is gone, and 30 of the 100 bytes went to the first turn.
+    expect(swept[2]).toEqual({ pages: [], budget: 100 });
+    expect(swept[3]?.budget).toBe(70);
+    expect(swept[3]?.pages.filter((page) => page % 2 === 1)).toEqual([]);
+    act(() => root.unmount());
+  });
+
   it('Given a chapter with nextChapterId, When reaching the last 25%, Then onWarmNextChapter fires once and respects dataSaver', async () => {
     mocks.prefetchChapterPages.mockReset();
     mocks.prefetchChapterPages.mockResolvedValue(undefined);

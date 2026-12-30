@@ -11,7 +11,7 @@ import { getMangaCoverUrl, type MangaId, type MangaIdentity, type ProviderId } f
 import { useLingui } from '@lingui/react/macro';
 import { readerFormatFailureText } from '@/features/reader/reader-labels';
 import { CoverInitial } from './CoverInitial.js';
-import { whenNearViewport } from './near-viewport.js';
+import { isOnScreen, whenNearViewport } from './near-viewport.js';
 
 export interface CachedCoverImageProps {
   readonly providerId: ProviderId | string;
@@ -40,6 +40,7 @@ export interface CachedCoverImageProps {
 function useCoverInViewport(eager: boolean): {
   readonly containerRef: (node: HTMLElement | null) => void;
   readonly visible: boolean;
+  readonly onScreen: () => boolean;
 } {
   const [visible, reveal] = useReducer(
     (_current: boolean, intersecting: boolean) => intersecting,
@@ -53,13 +54,14 @@ function useCoverInViewport(eager: boolean): {
 
   // react-doctor-disable-next-line team-conventions/no-use-effect -- external boundary: an IntersectionObserver gates the cover byte fetch until the card is near the viewport
   useEffect(() => {
-    if (effectiveVisible) return;
+    if (eager) return;
     const node = nodeRef.current;
     if (node === null || typeof IntersectionObserver === 'undefined') return;
     return whenNearViewport(node, () => reveal(true));
-  }, [effectiveVisible]);
+  }, [eager]);
+  const onScreen = useCallback(() => isOnScreen(nodeRef.current), []);
 
-  return { containerRef, visible: effectiveVisible };
+  return { containerRef, visible: effectiveVisible, onScreen };
 }
 
 type CoverFailure = ReturnType<typeof useCoverObjectUrl>['failure'];
@@ -142,13 +144,14 @@ export function CachedCoverImage({
   const hotInMemory =
     cacheContext !== null &&
     hasCachedCoverMemoryUrl(cacheContext.adapter, providerId, mangaId, remoteUrl);
-  const { containerRef, visible } = useCoverInViewport(hotInMemory);
+  const { containerRef, visible, onScreen } = useCoverInViewport(hotInMemory);
   const { src, arrived, recovered, failed, failure, cacheReady } = useCoverObjectUrl({
     providerId,
     mangaId,
     remoteUrl,
     userProvided,
     enabled: visible,
+    onScreen,
   });
   const formatFailure = formatFailureFallback === 'initial' ? undefined : formatFailureOf(failure);
   // The placeholder is static: a pulse cut off mid-cycle when the cover resolves reads as an

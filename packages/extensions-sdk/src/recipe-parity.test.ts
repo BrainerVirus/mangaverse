@@ -348,6 +348,29 @@ describe('runRecipeImageCheck', () => {
     expect((await run(() => 503)).outcome).toBe('site-unreachable');
   });
 
+  it('fails a recipe that reads covers when no title has one, and takes the one of the detail page', async () => {
+    const run = (bodies: Record<string, unknown>) =>
+      runRecipeImageCheck(parsed(), {
+        userAgent: 'MangaVerse/test',
+        paceMs: 0,
+        send: async ({ url }) =>
+          ok({
+            status: 200,
+            headers: {},
+            bodyText: JSON.stringify(bodies[url.replace(API, '')] ?? {}),
+          }),
+        fetchImage: async () => ok({ status: 200, body: png(800, 1_200, 1) }),
+      });
+    const bare = { ...site(), '/search?q=one': { data: [{ id: 'm1', title: 'T1' }] } };
+    const none = await run(bare);
+    expect(none.outcome).toBe('recipe-problem');
+    expect(none.checks.at(-1)).toMatchObject({
+      name: 'covers',
+      status: 'failed',
+      code: 'recipe-parity.no-covers',
+    });
+  });
+
   it('classifies gateway policy refusals as recipe-problem and upstream failures as site-unreachable', async () => {
     const bodies = site();
     const okSend = async ({ url }: { readonly url: string }) => {

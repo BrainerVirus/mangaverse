@@ -65,6 +65,32 @@ describe('byte fetch scheduler', () => {
     expect(started).toEqual(['busy', 'page', 'seen-1', 'seen-2', 'passed-1', 'passed-2']);
   });
 
+  it('Given covers asked for before they are on screen, Then the ones on screen go first, as they are when a place frees up', async () => {
+    configureByteFetchScheduler({ maxConcurrentPerHost: 1, minSpacingMs: 0 });
+    const started: string[] = [];
+    const onScreen = new Set(['seen']);
+    const first = deferred<AppResult<string>>();
+    const ask = (name: string) =>
+      scheduleByteFetch({
+        url: `https://images.test/${name}.jpg`,
+        priority: 'foreground',
+        newestFirst: true,
+        onScreen: () => onScreen.has(name),
+        run: () => {
+          started.push(name);
+          return started.length === 1 ? first.promise : Promise.resolve(ok(name));
+        },
+      });
+    const calls = [ask('busy'), ask('seen'), ask('below-1')];
+    await vi.advanceTimersByTimeAsync(400);
+    calls.push(ask('below-2'), ask('arriving'));
+    onScreen.add('arriving');
+    first.resolve(ok('busy'));
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.all(calls);
+    expect(started).toEqual(['busy', 'arriving', 'seen', 'below-2', 'below-1']);
+  });
+
   it('Given same-host work, Then it starts one call per 25ms up to six concurrent', async () => {
     const started: string[] = [];
     const gates = new Map<string, () => void>();

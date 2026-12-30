@@ -12,6 +12,7 @@ import type { ChapterId } from '@app/shared';
 import { createPreloadPlan } from '../core/preload.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import { resolveScrollPreloadAhead } from '../core/scroll-layout.js';
+import { createPrefetchMemory, type PrefetchMemory } from './prefetch-memory.js';
 
 /** Run cache eviction once on chapter open and after every N newly fetched pages. */
 const EVICT_EVERY_FETCHED_PAGES = 10;
@@ -93,6 +94,7 @@ export function useChapterPrefetch(
     evictedOnce: boolean;
     fetchedSinceEvict: number;
   }>({ chapterKey: '', evictedOnce: false, fetchedSinceEvict: 0 });
+  const memoryRef = useRef<{ chapterKey: string; memory: PrefetchMemory } | undefined>(undefined);
   const warmedNextRef = useRef<string | undefined>(undefined);
 
   // The locks live as long as this chapter is open, not as long as one prefetch
@@ -131,6 +133,11 @@ export function useChapterPrefetch(
       }
     }
 
+    const chapterKey = `${providerId}\u0000${mangaId}\u0000${chapterId}`;
+    if (memoryRef.current?.chapterKey !== chapterKey) {
+      memoryRef.current = { chapterKey, memory: createPrefetchMemory() };
+    }
+    const { memory } = memoryRef.current;
     const controller = new AbortController();
     const startedAt = performance.now();
     // The active page is already loading through its mounted image, so the
@@ -142,12 +149,15 @@ export function useChapterPrefetch(
         includeActive: false,
         preloadBehind: behind,
       }).items.map((item) => ({ pageIndex: item.pageIndex, remoteUrl: item.url }));
-    const nearPages = plan(preloadCount, preloadBehind);
-    if (nearPages.length === 0) return;
-    const near = new Set(nearPages.map((page) => page.pageIndex));
+    const planned = plan(preloadCount, preloadBehind);
+    if (planned.length === 0) return;
+    const near = new Set(planned.map((page) => page.pageIndex));
+    const nearPages = planned.filter((page) => memory.mayAsk(page.pageIndex));
     const restPages = lowMemoryMode
       ? []
-      : plan(pages.length, pages.length).filter((page) => !near.has(page.pageIndex));
+      : plan(pages.length, pages.length).filter(
+          (page) => !near.has(page.pageIndex) && memory.mayAsk(page.pageIndex),
+        );
 
     const sweep = (sweepPages: typeof nearPages, budget: number, concurrency?: number) =>
       prefetchChapterPages({
@@ -160,6 +170,10 @@ export function useChapterPrefetch(
         retention: 'read',
         budgetBytes: budget,
         signal: controller.signal,
+        // A page turn cancels what is still in line; what is on its way is this chapter's anyway.
+        keepStarted: true,
+        paused: memory.sourceDown,
+        onPage: (page, outcome) => memory.note(page.pageIndex, outcome),
         ...(concurrency !== undefined ? { concurrency } : {}),
         ...(cacheContext.refreshPageLocator !== undefined
           ? { refreshPageLocator: cacheContext.refreshPageLocator }
@@ -168,7 +182,6 @@ export function useChapterPrefetch(
 
     /** Marks what a sweep brought as read, and keeps the cache under its limit. */
     const settle = async (fetchedPages: number): Promise<void> => {
-      const chapterKey = `${providerId}\u0000${mangaId}\u0000${chapterId}`;
       if (evictionRef.current.chapterKey !== chapterKey) {
         evictionRef.current = { chapterKey, evictedOnce: false, fetchedSinceEvict: 0 };
       }
@@ -209,14 +222,12 @@ export function useChapterPrefetch(
       if (controller.signal.aborted) return;
       onSweepCompleteRef();
 
-      // A budget of 0 means no limit, so a spent one stops here instead of turning into it.
-      const budgetSpent = budgetBytes > 0 && downloadedBytes >= budgetBytes;
+      // The rest of the chapter has one budget, however many turns it takes. A budget of 0 means no
+      // limit, so a spent one stops here instead of turning into it.
+      const budgetLeft = budgetBytes - Math.max(downloadedBytes, memory.downloadedBytes());
+      const budgetSpent = budgetBytes > 0 && budgetLeft <= 0;
       if (restPages.length === 0 || budgetSpent || outcome?.rateLimited === true) return;
-      const rest = await sweep(
-        restPages,
-        budgetBytes > 0 ? budgetBytes - downloadedBytes : 0,
-        REST_CONCURRENCY,
-      );
+      const rest = await sweep(restPages, budgetBytes > 0 ? budgetLeft : 0, REST_CONCURRENCY);
       if (!controller.signal.aborted) await settle(rest?.fetchedPages ?? 0);
     });
 

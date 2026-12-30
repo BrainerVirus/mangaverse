@@ -879,6 +879,77 @@ describe('cover cache store failure paths and concurrency', () => {
     expect(seen?.objectUrl).toMatch(/^blob:/);
   });
 
+  it('Given a cover that was just dropped from the line, When another card asks for it, Then it is asked for again', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    const asked: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    configureByteFetchScheduler({ maxConcurrentPerHost: 1, minSpacingMs: 0 });
+    adapter.network.fetchBytes = async (url) => {
+      asked.push(new URL(url).pathname);
+      await gate;
+      return ok({ data: pngBytes(), mimeType: 'image/png' });
+    };
+    const ask = (name: string, signal?: AbortSignal) =>
+      resolveCoverObjectUrl({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: name,
+        remoteUrl: `https://uploads.mangadex.org/${name}.png`,
+        ...(signal === undefined ? {} : { signal }),
+      });
+    const busy = ask('busy');
+    await vi.waitFor(() => expect(asked).toEqual(['/busy.png']));
+    const passed = new AbortController();
+    const left = ask('back', passed.signal);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The card leaves and another one takes its place before the drop has settled.
+    passed.abort();
+    const back = ask('back');
+    release();
+    await busy;
+    expect(await left).toBeUndefined();
+    expect((await back)?.objectUrl).toMatch(/^blob:/);
+    resetByteFetchScheduler();
+    expect(asked).toEqual(['/busy.png', '/back.png']);
+  });
+
+  it('Given a cover on screen that is still being saved, When it is asked for again, Then it is not downloaded twice', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    let downloads = 0;
+    adapter.network.fetchBytes = async () => {
+      downloads += 1;
+      return ok({ data: pngBytes(), mimeType: 'image/png' });
+    };
+    let finishSave!: () => void;
+    const saving = new Promise<void>((resolve) => {
+      finishSave = resolve;
+    });
+    const put = adapter.blobStorage.put.bind(adapter.blobStorage);
+    adapter.blobStorage.put = async (...args) => {
+      await saving;
+      return put(...args);
+    };
+    const input = {
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'saving',
+      remoteUrl: 'https://uploads.mangadex.org/saving.png',
+    };
+    expect((await resolveCoverObjectUrl(input))?.fromCache).toBe(false);
+    const again = resolveCoverObjectUrl(input);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    finishSave();
+    expect((await again)?.fromCache).toBe(true);
+    expect(downloads).toBe(1);
+  });
+
   it('Given two concurrent resolutions of a disk-cached cover, Then they coalesce into one blob read and one object URL', async () => {
     const { db } = await createSqlJsHarness();
     const adapter = createMockAdapter();

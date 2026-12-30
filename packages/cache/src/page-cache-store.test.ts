@@ -423,6 +423,95 @@ describe('page cache store', () => {
     expect(putCalls).toEqual([]);
     expect(await listCachedChapterPageIndexes(db, CHAPTER)).toEqual([]);
   });
+
+  it('Given a sweep that keeps what it started, When a turn aborts it, Then the page on its way is saved, the rest is not asked for, and the next sweep does not download it again', async () => {
+    const { db } = await createSqlJsHarness();
+    configureByteFetchScheduler({ minSpacingMs: 0, maxConcurrentPerHost: 1 });
+    const base = createPageAdapter();
+    const asked: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let finishSave!: () => void;
+    const saving = new Promise<void>((resolve) => {
+      finishSave = resolve;
+    });
+    const adapter: PlatformAdapter = {
+      ...base.adapter,
+      blobStorage: {
+        ...base.adapter.blobStorage,
+        put: async (...args) => {
+          await saving;
+          return base.adapter.blobStorage.put(...args);
+        },
+      },
+      network: {
+        fetchBytes: async (url) => {
+          asked.push(new URL(url).pathname);
+          await held;
+          return ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
+        },
+      },
+    };
+    const pages = [0, 1].map((pageIndex) => ({
+      pageIndex,
+      remoteUrl: `https://pages.test/${pageIndex}`,
+    }));
+    const turn = new AbortController();
+    const sweep = (signal?: AbortSignal) =>
+      prefetchChapterPages({
+        db,
+        adapter,
+        ...CHAPTER,
+        pages,
+        keepStarted: true,
+        ...(signal === undefined ? {} : { signal }),
+      });
+    const first = sweep(turn.signal);
+    await vi.waitFor(() => expect(asked).toEqual(['/0']));
+    turn.abort();
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const second = sweep();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    finishSave();
+    const outcome = await first;
+    expect(outcome).toMatchObject({ fetchedPages: 1, failedPages: 1 });
+    expect(await second).toMatchObject({ cachedPages: 1, fetchedPages: 1 });
+    expect(asked).toEqual(['/0', '/1']);
+    expect(await listCachedChapterPageIndexes(db, CHAPTER)).toEqual([0, 1]);
+    resetByteFetchScheduler();
+  });
+
+  it('Given a page on screen that is still being saved, When it is shown or swept again, Then it is not downloaded twice', async () => {
+    const { db } = await createSqlJsHarness();
+    const base = createPageAdapter();
+    let finishSave!: () => void;
+    const saving = new Promise<void>((resolve) => {
+      finishSave = resolve;
+    });
+    const adapter: PlatformAdapter = {
+      ...base.adapter,
+      blobStorage: {
+        ...base.adapter.blobStorage,
+        put: async (...args) => {
+          await saving;
+          return base.adapter.blobStorage.put(...args);
+        },
+      },
+    };
+    const page = { pageIndex: 0, remoteUrl: 'https://uploads.mangadex.org/saving.jpg' };
+    const input = { db, adapter, ...CHAPTER, ...page };
+    expect((await resolvePageObjectUrlOutcome(input)).kind).toBe('resolved');
+    const again = resolvePageObjectUrlOutcome(input);
+    const swept = prefetchChapterPages({ db, adapter, ...CHAPTER, pages: [page] });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    finishSave();
+    expect(await again).toMatchObject({ kind: 'resolved', result: { fromCache: true } });
+    expect(await swept).toMatchObject({ cachedPages: 1, fetchedPages: 0 });
+    expect(base.calls.fetch()).toBe(1);
+  });
 });
 
 /** Desktop's shape: the store keeps page bytes itself and serves them by URL. */
