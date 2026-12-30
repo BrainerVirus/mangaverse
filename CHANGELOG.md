@@ -31,6 +31,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Small things answer when you touch them: hearts fill, changed numbers roll digit by digit, sliders follow the finger and settle on their step, and switches spring a little. Less motion turns all of it off.
 - Settings are a quiet list now: only names and their answers, and a short line only where a choice has a cost. On phones the choices open from the bottom of the screen, here and in every other list of choices. On a computer the groups stand on soft panels in two columns, thin lines part the rows, and the list beside an open page is a small sidebar. Updates shows only in the desktop app, where it does something.
 - The basic settings were made again: the languages you read are tags, with yours one tap away and none meaning every language; the app's language lists each one in its own name; the space for covers and pages is a slider over real sizes that says what is in use and applies when it is let go; and reader settings open with a small page that shows each choice at once.
 - Every list of choices marks the chosen one with a check on the right, on phones and computers.
@@ -85,6 +86,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Scrolling the theme editor with a finger over a slider no longer changes the colour. In the languages sheet, Tab stays inside it, and going back in the browser keeps the language just chosen.
 - The Motion and Transparency switches read as off while both were fully on.
 - The installed web app and `/` now open at Discover for a signed-in reader, with the logo on the theme's canvas on phones while it starts, instead of flashing the landing page and an empty page on the way to Library.
 - Automatic version bump for manual production web promotions (X.Y.(Z+1)-web.YYYYMMDD.<run>) and per-build /sw.js stamping so installed PWAs detect updates on every deploy.

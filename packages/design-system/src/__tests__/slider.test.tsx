@@ -173,4 +173,27 @@ describe('Slider', () => {
     expect(slider).toHaveAttribute('aria-valuetext', '50px');
     expect(screen.getByText('50px')).toBeVisible();
   });
+
+  it('Given a press the browser takes to scroll, Then the handler from the press puts the value back', () => {
+    const undone: number[] = [];
+    const changed = vi.fn<(value: number) => void>();
+    const slider = (value: number) => (
+      <Slider
+        label="Hue"
+        value={value}
+        onValueChange={changed}
+        onValueCancel={() => undone.push(value)}
+      />
+    );
+    const { container, rerender } = render(slider(40));
+    const control = container.querySelector('[data-slot="slider-control"]')!;
+    const finger = { pointerId: 1, pointerType: 'touch', button: 0, isPrimary: true, clientX: 5 };
+    fireEvent.pointerDown(control, finger);
+    // The press moved the value before the browser knew it was a scroll.
+    rerender(slider(90));
+    changed.mockClear();
+    fireEvent.pointerCancel(control, finger);
+    expect(undone).toEqual([40]);
+    expect(changed).not.toHaveBeenCalled();
+  });
 });

@@ -324,6 +324,12 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   no travel, stagger, overshoot, parallax, scrub, drag inertia or looping decoration. Reduced
   transparency is independently respected; the in-app setting covers browsers without the media
   query. Full in-app settings cannot override OS reduction. Do not flash more than three times per second.
+- **Small touches**, each answering something the person did, never playing on arrival. A heart is
+  squeezed by the tap and fills from its middle (`HeartMark` with `togglePop`). A button whose words
+  change with the tap raises the new ones (`labelArrive`). A number that changes in place rolls only
+  the digits that differ (`RollingText`). A slider's thumb stays under the finger between two steps and
+  settles on its step when let go (`sliderFollow`, inside `Slider`); its value moves by steps all along.
+  A switch's thumb passes its end by a pixel and comes back (`ease-stamp`).
 - The reader stage never moves except through its page-layer turn; reader chrome follows §7.6.
 
 ## 6. Access, layout and platform

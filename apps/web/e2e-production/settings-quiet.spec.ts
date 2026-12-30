@@ -25,6 +25,16 @@ async function expectCheckAtEnd(list: Locator) {
   expect(gap).toBeLessThanOrEqual(16);
 }
 
+/** One finger on the glass, through the browser's own touch input, so it can scroll the page. */
+async function finger(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  return (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+    });
+}
+
 async function shot(page: Page, name: string) {
   if (!SHOTS) return;
   await page.waitForTimeout(500);
@@ -116,12 +126,7 @@ test.describe('on a phone', () => {
     const track = (await page
       .locator('#image-cache-limit [data-slot="slider-control"]')
       .boundingBox())!;
-    const cdp = await page.context().newCDPSession(page);
-    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
-      cdp.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
-      });
+    const touch = await finger(page);
     const scrolled = () =>
       page.evaluate(() => Math.max(...[...document.querySelectorAll('*')].map((e) => e.scrollTop)));
     const before = await scrolled();
@@ -202,8 +207,82 @@ test.describe('on a phone', () => {
     await expect(field).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(done).toBeFocused();
+    // Never to the page behind the sheet.
+    await page.keyboard.press('Tab');
+    await expect(field).toBeFocused();
+    await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('listbox')).toHaveCount(0);
+  });
+
+  test('Given a language chosen in the sheet, When the browser goes back with it still open, Then the choice is kept', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.goto('/settings');
+    await page.getByRole('button', { name: /^App/ }).first().tap();
+    await expect(page).toHaveURL(/settings\/app/);
+    await page.getByRole('button', { name: 'Show languages' }).tap();
+    await page
+      .getByRole('option', { name: /Spanish/ })
+      .first()
+      .tap();
+    await expect(page.getByRole('option', { name: /Spanish/ }).first()).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await page.goBack();
+    await expect(page).toHaveURL(/settings$/);
+    await page.goto('/settings/app');
+    await expect(page.getByRole('button', { name: 'Remove Spanish' })).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+
+  test('Given less motion, When the languages sheet is swiped away, Then the focus returns to its chevron', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/settings/app');
+    const chevron = page.getByRole('button', { name: 'Show languages' });
+    await chevron.tap();
+    const sheet = page.locator('[data-presentation="sheet"]');
+    const box = (await sheet.boundingBox())!;
+    const touch = await finger(page);
+    const x = box.x + box.width / 2;
+    await touch('touchStart', x, box.y + 10);
+    for (let step = 1; step <= 10; step += 1) await touch('touchMove', x, box.y + 10 + step * 40);
+    await touch('touchEnd', x, box.y + 410);
+    await expect(sheet).toHaveCount(0);
+    await expect(chevron).toBeFocused();
+  });
+
+  test('Given a colour of a theme, When a finger scrolls the page over its sliders, Then the colour stays', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.goto('/advanced/theme');
+    const slider = page.getByRole('slider', { name: 'Accent lightness' }).first();
+    await expect(slider).toBeVisible({ timeout: 30_000 });
+    await slider.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const colour = () =>
+      page
+        .getByRole('slider', { name: /^Accent (lightness|chroma|hue)$/ })
+        .evaluateAll((all) => all.map((input) => (input as HTMLInputElement).value));
+    const before = await colour();
+    const track = (await page
+      .locator('[data-slot="slider-control"]')
+      .filter({ has: slider })
+      .boundingBox())!;
+    const touch = await finger(page);
+    // At the dark end, where no chroma is left to keep.
+    const x = track.x + 4;
+    const y = track.y + track.height / 2;
+    await touch('touchStart', x, y);
+    for (let step = 1; step <= 10; step += 1) await touch('touchMove', x, y - step * 12);
+    await touch('touchEnd', x, y);
+    await expect.poll(colour).toEqual(before);
   });
 });
 

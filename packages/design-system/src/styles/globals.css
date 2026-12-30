@@ -1710,6 +1710,55 @@
 
 /* Shared range control track: a ring boundary keeps the secondary trough visible
    on both canvases. The SDK positions the fill and thumb. */
+/* One digit of a `RollingText`: the digit itself keeps the width and the baseline, unpainted, and a
+   reel of all ten stands over it, moved to the one to show. */
+@utility rolling-digit {
+  position: relative;
+  display: inline-block;
+  overflow: clip;
+  -webkit-text-fill-color: transparent;
+  &::before {
+    content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    white-space: pre;
+    text-align: center;
+    -webkit-text-fill-color: currentcolor;
+    transition: translate var(--transition-duration-expressive) var(--ease-settle);
+  }
+  &[data-digit="0"]::before {
+    translate: 0 0lh;
+  }
+  &[data-digit="1"]::before {
+    translate: 0 -1lh;
+  }
+  &[data-digit="2"]::before {
+    translate: 0 -2lh;
+  }
+  &[data-digit="3"]::before {
+    translate: 0 -3lh;
+  }
+  &[data-digit="4"]::before {
+    translate: 0 -4lh;
+  }
+  &[data-digit="5"]::before {
+    translate: 0 -5lh;
+  }
+  &[data-digit="6"]::before {
+    translate: 0 -6lh;
+  }
+  &[data-digit="7"]::before {
+    translate: 0 -7lh;
+  }
+  &[data-digit="8"]::before {
+    translate: 0 -8lh;
+  }
+  &[data-digit="9"]::before {
+    translate: 0 -9lh;
+  }
+}
+
 @utility slider-track {
   width: 100%;
   height: 0.375rem;
