@@ -172,11 +172,15 @@ test("pictures waiting their turn stop when the source answers 429 meanwhile", a
       return new Response("slow down", { status: 429, headers: { "retry-after": "30" } });
     },
   });
-  const pages = Array.from({ length: 8 }, (_, index) =>
-    asura(harness, PAGE.replace("001", `${index}`), "page"),
-  );
-  // Two go out at once; the others hold a later turn until the source has said stop.
-  await Promise.all(pages.slice(0, 2));
+  let answered = 0;
+  const pages = Array.from({ length: 8 }, async (_, index) => {
+    const response = await asura(harness, PAGE.replace("001", `${index}`), "page");
+    answered += 1;
+    return response;
+  });
+  // Two go out at once, whichever come first; the others hold a later turn until the source has
+  // said stop.
+  while (answered < 2 || answered + waiting.length < 8) await new Promise(setImmediate);
   assert.equal(waiting.length, 6);
   for (const wake of waiting) wake();
   const responses = await Promise.all(pages);
