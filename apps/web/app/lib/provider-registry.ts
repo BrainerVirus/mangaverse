@@ -24,7 +24,6 @@ import type {
   ProviderSearchResultItem,
   ProviderSectionDefinition,
 } from '@app/extensions-sdk/contract-types';
-import type { Recipe, RecipeOperationName } from '@app/extensions-sdk';
 import type { RequestGate } from '@app/extensions-sdk/request-gate';
 import { createRequestGate } from '@app/extensions-sdk/request-gate';
 import {
@@ -50,108 +49,6 @@ import { loadDeveloperMode } from './developer-mode.js';
 import { recordRecipeEvent, setRequestRecording } from './recipe-request-log.js';
 
 export type { ProviderSectionDefinition };
-
-const RECIPE_SECTION_SPECS: readonly {
-  readonly key: 'latest' | 'trending' | 'popular' | 'recent' | 'topRated' | 'finished';
-  readonly operation: RecipeOperationName;
-  readonly definition: ProviderSectionDefinition;
-}[] = [
-  {
-    key: 'latest',
-    operation: 'browseLatest',
-    definition: {
-      id: 'latest',
-      title: 'Latest updates',
-      capability: 'discovery.latest',
-      browse: 'browseLatest',
-    },
-  },
-  {
-    key: 'trending',
-    operation: 'browseTrending',
-    definition: {
-      id: 'trending',
-      title: 'Trending this month',
-      capability: 'discovery.browse',
-      browse: 'browseTrending',
-    },
-  },
-  {
-    key: 'popular',
-    operation: 'browsePopular',
-    definition: {
-      id: 'popular',
-      title: 'Popular',
-      capability: 'discovery.popular',
-      browse: 'browsePopular',
-    },
-  },
-  {
-    key: 'recent',
-    operation: 'browseRecent',
-    definition: {
-      id: 'recent',
-      title: 'Recently added',
-      capability: 'discovery.browse',
-      browse: 'browseRecent',
-    },
-  },
-  {
-    key: 'topRated',
-    operation: 'browseTopRated',
-    definition: {
-      id: 'top-rated',
-      title: 'Top rated',
-      capability: 'discovery.browse',
-      browse: 'browseTopRated',
-    },
-  },
-  {
-    key: 'finished',
-    operation: 'browseFinished',
-    definition: {
-      id: 'finished',
-      title: 'Finished: read in one go',
-      capability: 'discovery.browse',
-      browse: 'browseFinished',
-    },
-  },
-];
-
-/**
- * Discover sections a recipe declares, in fixed order. Each explicit section
- * declaration must reference its declared browse operation and capability; an
- * absent declaration is omitted (never guessed or mapped to a generic search).
- */
-export function recipeSectionDefinitions(recipe: Recipe): readonly ProviderSectionDefinition[] {
-  if (recipe.schemaVersion !== 2 || recipe.sections === undefined) return [];
-  const definitions: ProviderSectionDefinition[] = [];
-  for (const spec of RECIPE_SECTION_SPECS) {
-    if (recipe.sections[spec.key]?.operation !== spec.operation) continue;
-    if (recipe.operations[spec.operation] === undefined) continue;
-    if (!recipe.capabilities.includes(spec.operation)) continue;
-    definitions.push(spec.definition);
-  }
-  return definitions;
-}
-
-/**
- * Discover genre tiles a recipe explicitly declares under `sections.genres`.
- * Each tile references `browseGenre` and passes the source's genre param in `tagId`.
- */
-export function recipeGenreDefinitions(recipe: Recipe): readonly ProviderSectionDefinition[] {
-  if (recipe.schemaVersion !== 2 || recipe.sections?.genres === undefined) return [];
-  if (recipe.sections.genres.operation !== 'browseGenre') return [];
-  if (recipe.operations.browseGenre === undefined) return [];
-  if (!recipe.capabilities.includes('browseGenre')) return [];
-  return recipe.sections.genres.items.map((item) => ({
-    id: item.id,
-    title: item.title,
-    capability: 'discovery.browse',
-    browse: 'browseGenre',
-    tagId: item.genre,
-  }));
-}
 
 /**
  * What the app needs from a provider package: how its app ids relate to provider
@@ -425,8 +322,13 @@ export async function registerInstalledRecipeProviders(
   const [runtimeModule, reviewed] = await Promise.all([runtime, reviews, developerMode]);
   if (generation !== registrationGeneration) return;
   const host = recipeHost(runtimeModule);
-  const { createRecipeIdentityMapping, createRecipeProvider, markProviderUnavailable } =
-    runtimeModule;
+  const {
+    createRecipeIdentityMapping,
+    createRecipeProvider,
+    markProviderUnavailable,
+    recipeDiscoverGenres,
+    recipeDiscoverSections,
+  } = runtimeModule;
   const refused = new Map<string, RefusedIdentity>();
   for (const entry of installed) {
     const providerId = String(entry.manifest.id);
@@ -450,7 +352,7 @@ export async function registerInstalledRecipeProviders(
     const state = { manifest: JSON.stringify(manifest), checksum: digest, revision };
     recipeBindingStates.set(providerId, state);
     retained.push({ providerId, digest });
-    const genres = recipeGenreDefinitions(recipe);
+    const genres = recipeDiscoverGenres(recipe);
     recipeBindings.set(providerId, {
       providerId,
       createProvider: () =>
@@ -464,7 +366,7 @@ export async function registerInstalledRecipeProviders(
             void markProviderUnavailable(providerId, error, { db });
           },
         }),
-      sections: recipeSectionDefinitions(recipe),
+      sections: recipeDiscoverSections(recipe),
       ...(genres.length > 0 ? { genres } : {}),
       isAppMangaId: identity.isAppMangaId,
       parseAppMangaId: identity.parseAppMangaId,

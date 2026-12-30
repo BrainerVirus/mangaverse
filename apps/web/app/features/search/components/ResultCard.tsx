@@ -67,7 +67,8 @@ function LocalizedResultCard({
         publication: manga.status,
         communityScore: manga.communityScore ?? lateScore,
         chapterCount: manga.chapterCount,
-        latestChapter: news?.chapter,
+        latestChapter: news?.chapter ?? manga.latestChapter,
+        latestChapterAt: manga.latestChapterAt,
         newChapters: news?.newChapters,
         keepLine: lateNumbers,
       }}

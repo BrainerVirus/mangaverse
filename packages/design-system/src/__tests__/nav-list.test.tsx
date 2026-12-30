@@ -53,6 +53,19 @@ describe('NavList', () => {
     expect(list.parentElement).not.toHaveClass('rounded-box');
   });
 
+  it('lies on the page without a card or hairlines, the answer on the title line', () => {
+    render(
+      <NavList surface="page" aria-label="Settings">
+        <NavRow href="#reader" title="Reader" value="Right to left" valuePlacement="end" />
+      </NavList>,
+    );
+    const list = screen.getByRole('list', { name: 'Settings' });
+    expect(list).not.toHaveClass('divide-y');
+    expect(list.parentElement).not.toHaveClass('rounded-box');
+    const title = screen.getByText('Reader');
+    expect(title.parentElement).not.toContainElement(screen.getByText('Right to left'));
+  });
+
   it('marks only the current row aria-current="page" with its selected state', () => {
     render(
       <NavList aria-label="Settings">

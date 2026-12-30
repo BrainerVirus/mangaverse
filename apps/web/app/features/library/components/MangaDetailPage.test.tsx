@@ -891,7 +891,7 @@ describe('MangaDetailPage', () => {
     );
 
     openDetailMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Completed' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Completed' }));
 
     expect(onStatusChange).toHaveBeenCalledWith('completed');
   });

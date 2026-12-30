@@ -393,7 +393,10 @@ test('Given a 2400x3600 page, When display downscale is Auto then Off, Then main
   expect(storedFile.equals(large)).toBe(true);
 
   await page.goto('app://app/settings/reader');
-  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+  await page
+    .locator('[data-settings-section]')
+    .getByRole('button', { name: 'Advanced', exact: true })
+    .click();
   await page.getByRole('combobox', { name: 'Display downscale', exact: true }).click();
   await page.getByRole('option', { name: 'Off', exact: true }).click();
   await expect(

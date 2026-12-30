@@ -44,10 +44,18 @@ afterEach(() => {
 });
 
 describe('DnsSettingsSection status line', () => {
-  it('shows the privacy notice and no status before any state arrives', () => {
+  it('shows the privacy notice only for a resolver of someone else, before it is applied', async () => {
+    const user = userEvent.setup();
     renderSection();
 
+    expect(screen.queryByText(i18n._(DNS_PRIVACY_NOTICE))).toBeNull();
+    await chooseResolver(user, 'Cloudflare');
     expect(screen.getByText(i18n._(DNS_PRIVACY_NOTICE))).toBeVisible();
+  });
+
+  it('shows no status before any state arrives', () => {
+    renderSection();
+
     expect(applyButton()).toBeDisabled();
     expect(screen.queryByText(/Active DNS resolver/)).toBeNull();
   });

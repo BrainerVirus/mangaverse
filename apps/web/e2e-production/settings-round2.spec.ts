@@ -101,7 +101,6 @@ const settingsRows = [
   ['App', '/settings/app', 'App settings'],
   ['Reader', '/settings/reader', 'Reader settings'],
   ['Theme', '/theme', 'Theme'],
-  ['Updates', '/settings/updates', 'Updates'],
   ['Smart shelves', '/settings/shelves', 'Smart shelves'],
   ['Store', '/extensions', 'Store'],
   ['Backup & restore', '/backup', 'Backup & Restore'],
@@ -173,7 +172,7 @@ async function openSettings(page: Page) {
 
 async function openAppSettings(page: Page) {
   await openSettings(page);
-  await page.getByRole('button', { name: /^App, Locale/ }).tap();
+  await page.getByRole('button', { name: /^App, / }).tap();
   await expect(page.getByRole('heading', { name: 'App settings', level: 1 })).toBeVisible();
 }
 
@@ -190,7 +189,7 @@ test('Given Advanced on a phone, when each public tool opens and Back is used, t
   durableOnboarding,
 }, info) => {
   await openSettings(page);
-  await page.getByRole('button', { name: /^Advanced, Advanced tools/ }).tap();
+  await page.getByRole('button', { name: 'Advanced', exact: true }).tap();
   await auditRows(page, info, 'Advanced', '/advanced', 'link', settingsRows.slice(-3));
 });
 
@@ -231,12 +230,12 @@ test('Given App settings on a phone, when a switch is toggled and the More sheet
 }, info) => {
   await openAppSettings(page);
   const transparency = page.getByRole('switch', { name: 'Transparency' });
-  await expect(transparency).not.toBeChecked();
-  await transparency.tap();
   await expect(transparency).toBeChecked();
+  await transparency.tap();
+  await expect(transparency).not.toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('data-transparency', 'solid');
   await transparency.tap();
-  await expect(transparency).not.toBeChecked();
+  await expect(transparency).toBeChecked();
   await expect(page.locator('html')).not.toHaveAttribute('data-transparency');
 
   await page.getByRole('button', { name: 'Open navigation menu' }).tap();
@@ -259,7 +258,7 @@ test('Given an open Settings select, when Locale is dismissed, then the listbox 
   quickOnboarding,
 }, info) => {
   await openAppSettings(page);
-  const locale = page.getByRole('combobox', { name: 'Locale' });
+  const locale = page.getByRole('combobox', { name: 'Language', exact: true });
   const options = page.getByRole('listbox');
   await locale.tap();
   await expectSingleDismissal(page, info, 'Locale closes', '[role="listbox"]', options, () =>

@@ -531,8 +531,8 @@ test('Given a failed download in German, When the saved downloads land late, The
   const row = rows.filter({ hasText: 'The Summoner' });
   await expect(row.getByText('Download failed', { exact: true })).toBeVisible({ timeout: 60_000 });
   await page.goto('/settings/app');
-  await page.getByRole('combobox', { name: 'Locale' }).click();
-  await page.getByRole('option', { name: 'German', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Language', exact: true }).click();
+  await page.getByRole('option', { name: 'German' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await waitForPingQuiet(page);
 

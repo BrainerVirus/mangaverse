@@ -113,6 +113,10 @@ export interface MangaIdentity {
   readonly demographic?: MangaDemographic;
   /** The number of the last chapter there will ever be, once the source knows it. */
   readonly finalChapter?: string;
+  /** The newest chapter's number, when a list gave it. */
+  readonly latestChapter?: string;
+  /** When the newest chapter came out (ISO instant), when a list gave it. */
+  readonly latestChapterAt?: string;
   /** True when this identity was merged from multiple provider results. */
   readonly merged: boolean;
   /** IDs of identities absorbed into this one (for unmerge). */

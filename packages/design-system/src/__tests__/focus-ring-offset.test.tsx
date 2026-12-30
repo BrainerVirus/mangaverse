@@ -28,7 +28,7 @@ describe('focus-visible ring offset', () => {
         <RadioGroup aria-label="Mode" defaultValue="a">
           <Radio value="a" aria-label="Paged" />
         </RadioGroup>
-        <SettingsSection title="Reader">
+        <SettingsSection title="Reader" collapsed>
           <div>Body</div>
         </SettingsSection>
         <ThemeOption selected={false} label="Select Hanko theme" onSelect={vi.fn<() => void>()}>
@@ -51,8 +51,8 @@ describe('focus-visible ring offset', () => {
     }
     expect(controls[0]).toHaveClass('focus-visible:ring-offset-background');
     expect(controls[1]).toHaveClass('focus-visible:ring-offset-background');
-    // The section header sits on its card, so its gap is the card's fill.
-    expect(controls[4]).toHaveClass('focus-visible:ring-offset-card');
+    // A folded section's header sits on the page itself, so its gap is the page's fill.
+    expect(controls[4]).toHaveClass('focus-visible:ring-offset-background');
   });
 
   it('lets a consumer on another surface replace the Button offset colour', () => {

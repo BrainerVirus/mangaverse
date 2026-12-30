@@ -232,23 +232,11 @@ describe('/advanced route', () => {
   it('renders the Spanish advanced chrome and owner invites row from the catalog', async () => {
     await activateLocale('es');
     renderWithClient(<Advanced />);
-    await waitFor(() =>
-      expect(
-        mocks.captured.advancedRows.some((row) =>
-          row.startsWith('Invitaciones:Invita a personas por correo y gestiona su acceso.'),
-        ),
-      ).toBe(true),
-    );
+    await waitFor(() => expect(mocks.captured.advancedRows).toContain('Invitaciones'));
     expect(screen.getByRole('heading', { name: 'Avanzado' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Avanzado' })).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Herramientas para personalizar temas, solucionar problemas y mover títulos entre tiendas.',
-      ),
-    ).toBeInTheDocument();
-    expect(mocks.captured.advancedRows.some((row) => row.startsWith('Editor de temas:'))).toBe(
-      true,
-    );
+    // Names only: a tool has no answer to show.
+    expect(mocks.captured.advancedRows).toContain('Editor de temas');
     expect(screen.queryByText('Advanced')).toBeNull();
   });
 

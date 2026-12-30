@@ -36,6 +36,9 @@
         "e2e-production/onboarding-redesign.spec.ts",
         "e2e-production/reader-settings-layout.spec.ts",
         "e2e-production/settings-round2.spec.ts",
+        "e2e-production/settings-quiet.spec.ts",
+        "e2e-production/list-pickers.spec.ts",
+        "e2e-production/phone-popups.spec.ts",
         "e2e-production/sheet-link-navigation.spec.ts",
         "e2e-production/title-info.spec.ts"
       ]
@@ -100,6 +103,7 @@
       "estimatedSeconds": 551.69,
       "files": [
         "e2e-production/discover-source.spec.ts",
+        "e2e-production/discover-endless.spec.ts",
         "e2e-production/advanced-routes.spec.ts",
         "e2e-production/challenge-data.spec.ts",
         "e2e-production/challenge-loop.spec.ts",

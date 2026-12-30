@@ -96,19 +96,16 @@ describe('SettingsSection', () => {
     expect(document.getElementById(toggle.getAttribute('aria-controls')!)).toBe(controlled);
   });
 
-  it('Given a section open from the start, Then the toggle controls the body until it folds away', () => {
-    render(
+  it('Given a section that is not collapsible, Then it is a plain heading over its rows, with no surface of its own', () => {
+    const { container } = render(
       <SettingsSection title="Appearance">
         <div>Body</div>
       </SettingsSection>,
     );
-    const toggle = screen.getByRole('button', { name: 'Appearance' });
-    expect(document.getElementById(toggle.getAttribute('aria-controls')!)).toHaveTextContent(
-      'Body',
-    );
 
-    fireEvent.click(toggle);
-    expect(toggle).not.toHaveAttribute('aria-controls');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    const section = container.querySelector('section')!;
+    expect(section.className).not.toMatch(/\b(edge|border|bg-|shadow)/);
   });
 
   it('renders children correctly', () => {
@@ -139,37 +136,6 @@ describe('SettingsSection', () => {
     );
 
     expect(screen.queryByText(/description/i)).not.toBeInTheDocument();
-  });
-
-  it('applies danger styling when danger prop is true', () => {
-    const { container } = render(
-      <SettingsSection title="Danger Zone" danger>
-        <div>Content</div>
-      </SettingsSection>,
-    );
-
-    expect(container.querySelector('.border-destructive\\/40')).toBeTruthy();
-  });
-
-  it('does not apply danger styling when danger prop is false', () => {
-    const { container } = render(
-      <SettingsSection title="Normal Section" danger={false}>
-        <div>Content</div>
-      </SettingsSection>,
-    );
-
-    expect(container.querySelector('.border-destructive\\/40')).toBeNull();
-  });
-
-  it('has proper accessibility attributes', () => {
-    render(
-      <SettingsSection title="Accessible Section">
-        <div>Content</div>
-      </SettingsSection>,
-    );
-
-    const button = screen.getByRole('button');
-    expect(button).toHaveAttribute('aria-expanded');
   });
 
   it('applies danger text color to title when danger prop is true', () => {
@@ -231,24 +197,6 @@ describe('SettingsSection', () => {
     expect(container.querySelector('[data-open]')).toBeNull();
     expect(container.querySelector('.collapsible-grid')).toBeNull();
     expect(container.querySelector('[inert]')).toBeNull();
-  });
-
-  it('Given a section that is open from the start, When its header is pressed, Then the body folds and returns', () => {
-    render(
-      <SettingsSection title="Appearance">
-        <div>Body</div>
-      </SettingsSection>,
-    );
-    const toggle = screen.getByRole('button', { name: 'Appearance' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByText('Body')).not.toBeInTheDocument();
-
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('Body')).toBeInTheDocument();
   });
 
   it('children are visible by default when not collapsed', () => {

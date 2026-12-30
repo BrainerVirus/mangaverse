@@ -76,6 +76,32 @@ test("two isolates share one account's daily budget exactly (concurrent)", async
   assert.ok(Number(capped.headers.get("retry-after")) > 0);
 });
 
+test("past its share an account uses what the day has to spare, and the others keep theirs", async () => {
+  const { first } = await pair({
+    env: {
+      USER_RPM: "1000",
+      HOST_RPM: "1000",
+      USER_DAILY_BUDGET: "3",
+      DAILY_KEPT_FOR_OTHERS: "4",
+      DAILY_BUDGET: "12",
+      DAILY_BUDGET_RESERVE: "0",
+    },
+  });
+  const ask = async (token) => {
+    const response = await first.gateway.handle(targetRequest(MANGADEX, token));
+    return response.status === 200 ? 200 : (await response.json()).scope;
+  };
+  const reader = [];
+  for (let index = 0; index < 9; index += 1) reader.push(await ask(first.token));
+  // Eight of twelve, not three: the last four wait for the others.
+  assert.deepEqual(reader, [...Array(8).fill(200), "user_daily"]);
+  // The refused call was counted too, so three are left, and that is the other account's share.
+  assert.deepEqual(
+    [await ask(first.otherToken), await ask(first.otherToken), await ask(first.otherToken)],
+    [200, 200, 200],
+  );
+});
+
 test("the daily budget is shared across isolates and keeps the configured reserve", async () => {
   const { first, second } = await pair({
     env: {

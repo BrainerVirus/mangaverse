@@ -147,7 +147,8 @@ vi.mock('../../queries/discover-query-options.js', () => ({
   }),
 }));
 
-vi.mock('../../queries/provider-discover.js', () => ({
+vi.mock('../../queries/provider-discover.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   fetchProviderSectionPage: (...args: unknown[]) => mocks.sectionPageFn(...(args as never[])),
   getSectionTitle: () => mocks.sectionTitle,
   PROVIDER_SECTION_PAGE_SIZE: 2,
@@ -301,7 +302,7 @@ beforeEach(() => {
     hasMore: false,
   });
   mocks.sectionTitle = 'Section title';
-  mocks.binding = { providerId: 'prov-a' };
+  mocks.binding = { providerId: 'prov-a', sections: [] };
   mocks.backIfMarked = false;
   mocks.runSourceActionResult = false;
   mocks.libraryIds = ['lib-1'];
@@ -874,7 +875,7 @@ describe('/discover route callbacks and branches', () => {
     mocks.providersFn.mockResolvedValue(PROVIDERS);
     mocks.search = { provider: 'prov-a', section: 'latest' };
     mocks.sectionTitle = 'Latest';
-    mocks.binding = { providerId: 'prov-a' };
+    mocks.binding = { providerId: 'prov-a', sections: [] };
     mocks.sectionPageFn.mockRejectedValue(dnsError);
     renderRoute();
     await waitFor(() => expect(mocks.dnsCaptured?.resolver).toBe('cloudflare'));
@@ -917,7 +918,7 @@ describe('/discover route callbacks and branches', () => {
     mocks.providersFn.mockResolvedValue(PROVIDERS);
     mocks.search = { provider: 'prov-b', section: 'latest' };
     mocks.sectionTitle = null;
-    mocks.binding = { providerId: 'prov-b' };
+    mocks.binding = { providerId: 'prov-b', sections: [] };
     renderRoute();
     await waitFor(() => expect(mocks.captured?.data).toBeDefined());
     expect(mocks.captured?.expandedSectionState).toBeUndefined();
@@ -929,7 +930,7 @@ describe('/discover route callbacks and branches', () => {
     mocks.providersFn.mockResolvedValue(PROVIDERS);
     mocks.search = { provider: 'prov-b', section: 'latest' };
     mocks.sectionTitle = 'Latest B';
-    mocks.binding = { providerId: 'prov-b' };
+    mocks.binding = { providerId: 'prov-b', sections: [] };
     renderRoute();
     await waitFor(() =>
       expect(mocks.captured?.expandedSectionState).toMatchObject({
@@ -946,7 +947,7 @@ describe('/discover route callbacks and branches', () => {
     mocks.providersFn.mockResolvedValue(PROVIDERS);
     mocks.search = { provider: 'prov-a', section: 'latest' };
     mocks.sectionTitle = 'Latest';
-    mocks.binding = { providerId: 'prov-a' };
+    mocks.binding = { providerId: 'prov-a', sections: [] };
     mocks.sectionPageFn.mockRejectedValueOnce(
       Object.assign(new Error('expired'), { code: 'gateway.session_expired' }),
     );
@@ -958,7 +959,7 @@ describe('/discover route callbacks and branches', () => {
   it('pages the expanded section, retries the next page and keeps load-more guarded', async () => {
     mocks.search = { provider: 'prov-a', section: 'latest' };
     mocks.sectionTitle = 'Latest';
-    mocks.binding = { providerId: 'prov-a' };
+    mocks.binding = { providerId: 'prov-a', sections: [] };
     mocks.sectionPageFn
       .mockResolvedValueOnce({
         results: [{ id: 'one', canonicalTitle: 'One' }],
@@ -993,7 +994,7 @@ describe('/discover route callbacks and branches', () => {
     mocks.providersFn.mockResolvedValue(PROVIDERS);
     mocks.search = { provider: 'prov-a', section: 'latest' };
     mocks.sectionTitle = 'Latest';
-    mocks.binding = { providerId: 'prov-a' };
+    mocks.binding = { providerId: 'prov-a', sections: [] };
     mocks.sectionPageFn
       .mockResolvedValueOnce({
         results: [{ id: 'one', canonicalTitle: 'One' }],
@@ -1275,7 +1276,7 @@ describe('/discover route callbacks and branches', () => {
     // Expanding a genre tile fetches that genre section through fetchProviderSectionPage.
     mocks.search = { provider: 'recipe-shop', section: 'genre-action' };
     mocks.sectionTitle = 'Acción';
-    mocks.binding = { providerId: 'recipe-shop' };
+    mocks.binding = { providerId: 'recipe-shop', sections: [] };
     mocks.sectionPageFn.mockResolvedValueOnce({
       results: [{ id: 'r-action-1', canonicalTitle: 'Action Hit' }],
       offset: 0,

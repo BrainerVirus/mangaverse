@@ -147,7 +147,10 @@ test('source attribution, page transitions and diagnostics are visible in the re
   mockMangaDex,
 }, testInfo) => {
   await page.goto('/settings/reader');
-  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+  await page
+    .locator('[data-settings-section]')
+    .getByRole('button', { name: 'Advanced', exact: true })
+    .click();
   const diagnosticsSwitch = page.getByRole('switch', { name: 'Reader diagnostics', exact: true });
   await diagnosticsSwitch.click();
   await expect(diagnosticsSwitch).toHaveAttribute('aria-checked', 'true');
@@ -186,11 +189,17 @@ test('image smoothing and long-strip optimization change how pages render', asyn
   mockMangaDex,
 }, testInfo) => {
   await page.goto('/settings/reader');
-  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+  await page
+    .locator('[data-settings-section]')
+    .getByRole('button', { name: 'Advanced', exact: true })
+    .click();
   await page.getByRole('switch', { name: 'Image smoothing', exact: true }).click();
   await page.getByRole('combobox', { name: 'Reading mode', exact: true }).click();
   await page.getByRole('option', { name: 'Strip', exact: true }).click();
-  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+  await page
+    .locator('[data-settings-section]')
+    .getByRole('button', { name: 'Advanced', exact: true })
+    .click();
   await expect(page.getByRole('switch', { name: 'Long-strip optimization' })).toHaveAttribute(
     'aria-checked',
     'true',

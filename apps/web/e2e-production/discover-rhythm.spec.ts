@@ -351,7 +351,7 @@ test('Given a phone, a tablet and a desktop, Then the sections have the same nam
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true });
 
-  test('Given a heading that opens its list, Then it stays one line tall and answers a 44px touch', async ({
+  test('Given a section with a full list, Then its heading stays one line tall and See all answers a 44px touch', async ({
     page,
     quickOnboarding,
     mockMangaDex,
@@ -363,7 +363,9 @@ test.describe('on a touch screen', () => {
     await heading.scrollIntoViewIfNeeded();
     const box = await settledBox(heading);
     expect(box.height).toBe(24);
-    await page.touchscreen.tap(box.x + 20, box.y - 8);
+    const seeAll = await settledBox(page.getByTestId('discover-section-popular-see-all'));
+    expect(seeAll.height).toBeGreaterThanOrEqual(44);
+    await page.touchscreen.tap(seeAll.x + seeAll.width / 2, seeAll.y + 2);
     await expect(page).toHaveURL(/section=popular/);
   });
 });

@@ -46,6 +46,7 @@ interface BehaviorSelectProps {
   readonly children?: React.ReactNode;
 }
 
+/** The options open as a bottom sheet on a small touch screen; a caller cannot turn that off. */
 function BehaviorSelect({
   value,
   defaultValue,
@@ -64,6 +65,7 @@ function BehaviorSelect({
 }: BehaviorSelectProps) {
   return (
     <UiSdkSelect
+      presentation="auto"
       announcement={listAnnouncement(labels)}
       {...(value !== undefined ? { value } : {})}
       {...(defaultValue !== undefined ? { defaultValue } : {})}
@@ -215,17 +217,23 @@ interface BehaviorSelectItemProps extends Omit<
   readonly disabled?: boolean | undefined;
   /** Text the trigger shows and typeahead matches, when the children are not plain text. */
   readonly label?: string | undefined;
-  /** Shown before the text while this item is selected. */
+  /** A small picture before the text; decorative. */
+  readonly media?: React.ReactNode;
+  /** A second, quieter line under the text. */
+  readonly description?: React.ReactNode;
+  /** Shown at inline-end while this item is selected. */
   readonly indicator?: React.ReactNode;
   readonly indicatorClassName?: string | undefined;
   readonly ref?: React.Ref<HTMLDivElement> | undefined;
 }
 
-/** One option: the selected check, then its text. */
+/** One option: its text, and the check at inline-end while it is selected. */
 function BehaviorSelectItem({
   value,
   disabled,
   label,
+  media,
+  description,
   indicator,
   indicatorClassName,
   className,
@@ -245,7 +253,19 @@ function BehaviorSelectItem({
       <span className={indicatorClassName}>
         <UiSdkSelectItemIndicator>{indicator}</UiSdkSelectItemIndicator>
       </span>
-      <UiSdkSelectItemText>{children}</UiSdkSelectItemText>
+      {media === undefined ? null : (
+        <span aria-hidden className="me-3 shrink-0">
+          {media}
+        </span>
+      )}
+      {description === undefined ? (
+        <UiSdkSelectItemText>{children}</UiSdkSelectItemText>
+      ) : (
+        <span className="flex min-w-0 flex-col">
+          <UiSdkSelectItemText>{children}</UiSdkSelectItemText>{' '}
+          <span className="type-meta text-muted-foreground">{description}</span>
+        </span>
+      )}
     </UiSdkSelectItem>
   );
 }
@@ -307,21 +327,32 @@ function SelectValue(props: BehaviorSelectValueProps) {
 type SelectTriggerProps = Omit<BehaviorSelectTriggerProps, 'ref'> & {
   /** `sm` is the 36px toolbar trigger (44px on coarse pointers); `default` is 40px/44px. */
   size?: 'default' | 'sm';
+  /**
+   * `quiet` is a settings row's answer: the value and its chevron with no field around them, at
+   * inline-end of the row that names it.
+   */
+  variant?: 'field' | 'quiet';
 };
 
+const TRIGGER_FIELD =
+  'w-full justify-between edge bg-surface px-3 py-2 text-base md:pointer-fine:text-sm placeholder:text-muted-foreground ring-offset-background';
+const TRIGGER_QUIET =
+  'max-w-full justify-end gap-1 text-end type-body text-muted-foreground transition-colors hover:text-foreground aria-expanded:text-foreground ring-offset-background';
+
 const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(
-  ({ className, children, size = 'default', ...props }, ref) => (
+  ({ className, children, size = 'default', variant = 'field', ...props }, ref) => (
     <BehaviorSelectTrigger
       ref={ref}
       className={cn(
-        'flex w-full items-center justify-between rounded-control edge bg-surface px-3 py-2 text-base md:pointer-fine:text-sm pointer-coarse:min-h-11 ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
+        'flex items-center rounded-control pointer-coarse:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
+        variant === 'quiet' ? TRIGGER_QUIET : TRIGGER_FIELD,
         size === 'sm' ? 'h-9' : 'h-10',
         className,
       )}
       {...props}
     >
       {children}
-      <ChevronDown aria-hidden className="size-4 opacity-50" />
+      <ChevronDown aria-hidden className="size-4 shrink-0 opacity-50" />
     </BehaviorSelectTrigger>
   ),
 );
@@ -360,11 +391,13 @@ const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps>(
         'relative z-50 min-w-32 overflow-hidden rounded-control edge bg-popover text-popover-foreground shadow-lg',
         POPUP_PRESENCE,
         position === 'popper' && 'flex flex-col select-popup-max',
+        'select-sheet',
         className,
       )}
       listClassName={cn(
         'p-1',
-        position === 'popper' && 'select-list-min scroll-fade-y min-h-0 w-full overflow-y-auto',
+        position === 'popper' &&
+          'select-list-min scroll-fade-overlay-y scroll-fade-inset-1 min-h-0 w-full overflow-y-auto',
       )}
       {...props}
     >
@@ -381,10 +414,10 @@ const SelectItem = React.forwardRef<
   <BehaviorSelectItem
     ref={ref}
     className={cn(
-      'relative flex w-full cursor-default select-none items-center rounded-control py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50',
+      'relative flex w-full cursor-default select-none items-center rounded-control py-1.5 ps-2 pe-9 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50',
       className,
     )}
-    indicatorClassName="absolute left-2 flex size-3.5 items-center justify-center"
+    indicatorClassName="absolute end-2.5 flex size-4 items-center justify-center"
     indicator={<Check className="size-4" />}
     {...props}
   >

@@ -328,6 +328,8 @@ const SERIES_FACT_FIELDS = ['status', 'releaseYear', 'demographic'] as const;
 export const RECIPE_V2_MAP_FIELDS: readonly string[] = [
   'communityScore',
   'chapterCount',
+  'latestChapter',
+  'latestChapterAt',
   'altTitles',
   'description',
   'tags',
@@ -350,6 +352,8 @@ const BROWSE_OPTIONAL_FIELDS = [
   'chapterCount',
   'tags',
   ...SERIES_FACT_FIELDS,
+  'latestChapter',
+  'latestChapterAt',
 ] as const;
 const SEARCH_OPTIONAL_FIELDS = [...BROWSE_OPTIONAL_FIELDS, 'altTitles', 'description'] as const;
 

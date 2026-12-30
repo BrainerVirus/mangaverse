@@ -340,11 +340,11 @@ test('Given Spanish, When the reader opens, Then the chrome, shortcuts help and 
 
   // Switch the app language through the settings UI, then open a chapter.
   await page.goto('/settings/app');
-  const locale = page.getByRole('combobox', { name: 'Locale' });
+  const locale = page.getByRole('combobox', { name: 'Language', exact: true });
   await expect(locale).toBeVisible({ timeout: 30_000 });
   await locale.click();
   await page.getByRole('option', { name: 'Spanish' }).click();
-  await expect(page.getByRole('combobox', { name: 'Idioma de la aplicación' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Idioma', exact: true })).toBeVisible();
 
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
   await page.getByRole('button', { name: /Capítulo 1 · The Summoner/ }).click();

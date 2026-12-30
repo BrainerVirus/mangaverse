@@ -45,21 +45,19 @@ function AdvancedIndex() {
   const invites = useInviteList(transport);
   const { i18n, t } = useLingui();
   // Batch 1 of S18 localizes the settings nav entries only; this page's own copy is batch 5.
-  const advancedTools = localizeSettingsNav((descriptor) => i18n._(descriptor), ADVANCED_SECTIONS)
+  const advancedTools = localizeSettingsNav((descriptor) => i18n._(descriptor), {
+    sections: ADVANCED_SECTIONS,
+    desktop: true,
+  })
     .flatMap((section) => section.items)
     .filter((item) => item.to !== '/advanced');
   const invitesTool = {
     to: '/advanced/invites',
     label: t({ id: 'invites.title', message: 'Invites' }),
-    value: t({
-      id: 'invites.description',
-      message: 'Invite people by email and manage their access.',
-    }),
   } as const;
   const developerTool = {
     to: '/advanced/developer',
     label: t({ id: 'developer.title', message: 'Developer mode' }),
-    value: t({ id: 'developer.hint', message: 'Try a source and see what it asks for' }),
     icon: Code,
   } as const;
   const tools = [
@@ -72,20 +70,12 @@ function AdvancedIndex() {
   return (
     <PageContainer variant="read">
       <section aria-label={title} className="flex flex-col gap-4">
-        <PageHeader
-          title={title}
-          description={t({
-            id: 'advanced.description',
-            message:
-              'Tools for customizing themes, troubleshooting, and moving titles between shops.',
-          })}
-        />
-        <NavList>
+        <PageHeader title={title} />
+        <NavList surface="page">
           {tools.map((item) => (
             <NavRow
               key={item.to}
               title={item.label}
-              value={item.value}
               {...('icon' in item && item.icon !== undefined ? { icon: <item.icon /> } : {})}
               render={<Link to={item.to} />}
             />

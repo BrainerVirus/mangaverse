@@ -6,6 +6,7 @@ import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import { useLocaleOptions } from '@/i18n/options';
 import { activeLocale, subscribeLocale } from '@/i18n/runtime';
 import { useTheme } from '@/providers/theme-provider';
 import { createAppPlatformAdapter } from '@/features/diagnostics/index.js';
@@ -16,6 +17,11 @@ import {
 } from '@/features/storage/index.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { usePlatform } from '../providers/platform-provider.js';
+import {
+  getServerUpdateBridgeSnapshot,
+  hasUpdateBridgeSnapshot,
+  subscribeUpdateBridge,
+} from '../lib/update-state-store.js';
 import { readerSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { formatReaderSetting, localizeSettingsNav } from '@/features/settings';
 import { SettingsIndexPage } from '@/features/settings/components/SettingsIndexPage.js';
@@ -55,6 +61,7 @@ function LocalizedSettingsRoute() {
     activeLocale,
     () => 'en',
   );
+  const language = useLocaleOptions(locale).find((option) => option.value === locale)?.label;
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
   const dbReady = dbStatus === 'ready' && db !== null;
@@ -81,50 +88,57 @@ function LocalizedSettingsRoute() {
   });
   const readerMode = readerQuery.data?.settings.readingMode;
   const storageSummary = storageQuery.data;
-  const sections = localizeSettingsNav((descriptor) => i18n._(descriptor)).map((section) => ({
-    ...section,
-    items: section.items.map((item) => {
-      if (item.to === '/theme') {
-        const theme = isThemePresetId(themeSettings.themeId)
-          ? getThemePreset(themeSettings.themeId).name
-          : themeSettings.themeId;
-        return {
-          ...item,
-          value:
-            resolveThemeAppearance(themeSettings) === 'dark'
-              ? t({ id: 'settings.nav.themeDark', message: `${theme} · Dark` })
-              : t({ id: 'settings.nav.themeLight', message: `${theme} · Light` }),
-        };
-      }
-      if (item.to === '/settings/app') {
-        return { ...item, value: t({ id: 'settings.nav.locale', message: `Locale · ${locale}` }) };
-      }
-      if (item.to === '/settings/reader' && readerMode !== undefined) {
-        return { ...item, value: formatReaderSetting('readingMode', readerMode) };
-      }
-      if (item.to === '/storage' && storageSummary !== undefined) {
-        const size = formatStorageBytes(storageSummary.cacheTotalBytes);
-        return {
-          ...item,
-          value: (
-            i18n._ as unknown as (
-              descriptor: MessageDescriptor,
-              values: Record<string, unknown>,
-            ) => string
-          )(
-            msg({
-              id: 'settings.nav.storageSummary',
-              comment:
-                'Settings hub Storage row: local storage used and titles whose chapters are ready offline.',
-              message: '{size}, {count, plural, one {# offline title} other {# offline titles}}',
-            }),
-            { size, count: storageSummary.offline.readyTitles },
-          ),
-        };
-      }
-      return item;
+  const desktop = useSyncExternalStore(
+    subscribeUpdateBridge,
+    hasUpdateBridgeSnapshot,
+    getServerUpdateBridgeSnapshot,
+  );
+  const sections = localizeSettingsNav((descriptor) => i18n._(descriptor), { desktop }).map(
+    (section) => ({
+      ...section,
+      items: section.items.map((item) => {
+        if (item.to === '/theme') {
+          const theme = isThemePresetId(themeSettings.themeId)
+            ? getThemePreset(themeSettings.themeId).name
+            : themeSettings.themeId;
+          return {
+            ...item,
+            value:
+              resolveThemeAppearance(themeSettings) === 'dark'
+                ? t({ id: 'settings.nav.themeDark', message: `${theme} · Dark` })
+                : t({ id: 'settings.nav.themeLight', message: `${theme} · Light` }),
+          };
+        }
+        if (item.to === '/settings/app') {
+          return language === undefined ? item : { ...item, value: language };
+        }
+        if (item.to === '/settings/reader' && readerMode !== undefined) {
+          return { ...item, value: formatReaderSetting('readingMode', readerMode) };
+        }
+        if (item.to === '/storage' && storageSummary !== undefined) {
+          const size = formatStorageBytes(storageSummary.cacheTotalBytes);
+          return {
+            ...item,
+            value: (
+              i18n._ as unknown as (
+                descriptor: MessageDescriptor,
+                values: Record<string, unknown>,
+              ) => string
+            )(
+              msg({
+                id: 'settings.nav.storageSummary',
+                comment:
+                  'Settings hub Storage row: local storage used and titles whose chapters are ready offline.',
+                message: '{size}, {count, plural, one {# offline title} other {# offline titles}}',
+              }),
+              { size, count: storageSummary.offline.readyTitles },
+            ),
+          };
+        }
+        return item;
+      }),
     }),
-  }));
+  );
 
   if (childPathname !== undefined) {
     return (

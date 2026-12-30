@@ -83,9 +83,8 @@ test.describe('themed scrollbars', () => {
     page,
     quickOnboarding,
   }, testInfo) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    // The hub is a two-column wide layout that fits 900px by design (W3.6); App settings is
-    // the long settings surface, so it carries the scroll assertion from here.
+    await page.setViewportSize({ width: 1440, height: 600 });
+    // Settings pages fit a tall desktop window by design, so a low window makes this one scroll.
     await page.goto('/settings/app');
     await expect(page.getByRole('heading', { name: 'App settings' })).toBeVisible({
       timeout: 20_000,

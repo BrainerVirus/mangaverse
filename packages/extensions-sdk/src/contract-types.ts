@@ -48,6 +48,8 @@ export interface ProviderSectionDefinition {
   readonly tagId?: string;
   /** The source picks each page's length, so a page is never cut to the size asked for. */
   readonly ownPageSize?: true;
+  /** The source lists this section on one page only: there is no second one to ask for. */
+  readonly onePage?: true;
 }
 
 export type ProviderMethodName =
@@ -157,6 +159,10 @@ export interface ProviderSearchResultItem extends ProviderSeriesFacts {
   readonly communityScore?: number;
   /** How many chapters the source holds. Absent when unknown, never a guess from a number. */
   readonly chapterCount?: number;
+  /** The newest chapter's number, as the source writes it. */
+  readonly latestChapter?: string;
+  /** When the newest chapter came out, as an ISO instant. */
+  readonly latestChapterAt?: string;
 }
 
 export interface ProviderTag {

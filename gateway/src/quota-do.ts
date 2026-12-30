@@ -51,6 +51,7 @@ export interface QuotaEnv {
   readonly HOST_CONCURRENCY?: string;
   readonly HOST_CONCURRENCY_LEASE_MS?: string;
   readonly USER_DAILY_BUDGET?: string;
+  readonly DAILY_KEPT_FOR_OTHERS?: string;
   readonly DAILY_BUDGET?: string;
   readonly DAILY_BUDGET_RESERVE?: string;
 }
@@ -146,6 +147,7 @@ export function quotaConfigFromEnv(env: QuotaEnv): LimitConfig {
       DEFAULT_LIMITS.hostConcurrencyLeaseMs,
     ),
     userDaily: readPositiveInt(env.USER_DAILY_BUDGET, DEFAULT_LIMITS.userDaily),
+    dailyKeptForOthers: readNonNegativeInt(env.DAILY_KEPT_FOR_OTHERS, dailyBudget),
     dailyBudget,
     dailyReserve: readNonNegativeInt(env.DAILY_BUDGET_RESERVE, defaultReserve),
   };
