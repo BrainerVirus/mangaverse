@@ -45,7 +45,8 @@ export interface LimitConfig {
   /**
    * Past that share an account goes on while this many requests are left for all the others
    * together, so set it to the share times the other accounts. It is one pool in budget units: a
-   * request that has to reach the source costs up to three, and a refused one still costs one.
+   * request that has to reach the source costs one to three, and one more each time it asks again
+   * for a turn. A refused one costs what it asked.
    * The whole budget, which is what an unset variable means, makes the share a hard limit.
    */
   readonly dailyKeptForOthers: number;
@@ -781,7 +782,8 @@ export function quotaConsumeHost(
       bucket: `${host}\u0000image`,
       rpm: config.imageRpm,
       burst: config.imageBurst,
-      // Without a lease to run out, a short wait can be granted instead of asked for again.
+      // Without a lease, a short wait can be granted instead of asked for again. A turn with a lease
+      // is not: granting only the near ones let newer requests pass the ones already waiting.
       grantMs: holdMs,
     });
   }

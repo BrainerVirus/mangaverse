@@ -78,9 +78,11 @@ A v2 list may also map `communityScore` (the source's readers' score; state its 
 chapters the source holds, not the newest chapter's number), and `latestChapter` with
 `latestChapterAt` (the newest chapter's number and when it came out). The number is the one after a
 chapter word or `#`, or the only one in the text; the date must be ISO 8601 (`date-iso` turns Unix
-time into it), and without a zone it is read as UTC. Cards show them, and the full new-chapters list groups its titles by that date. A missing, zero or
-unreadable value leaves the number out and keeps the title. An app older than these fields refuses
-the document, so raise the recipe's minimum version with them.
+time into it), and a time without a zone is read as UTC. A date without a time stays that day for
+every reader, so give it as it is: `date-iso` would make it midnight UTC. Cards show them, and the
+full new-chapters list groups its titles by that date. A missing, zero or unreadable
+value leaves the number out and keeps the title. An app older than these fields refuses the
+document, so raise the recipe's minimum version with them.
 
 `ProviderChapter[]` is sorted by chapter number and deduplicated by stable release
 identity (`releaseId`, falling back to `chapterId`), never by number: equal numbers

@@ -423,7 +423,7 @@ describe('source numbers on a list (v2)', () => {
       ['241', '2026-12-29T08:30:00.000Z'],
       ['12.5', '2026-12-29T10:30:00.000Z'],
       [undefined, undefined],
-      ['7', '2026-12-29T00:00:00.000Z'],
+      ['7', '2026-12-29'],
       [undefined, undefined],
     ]);
   });
@@ -458,6 +458,10 @@ describe('source numbers on a list (v2)', () => {
       '#241': '241',
       'Vol. 2 Ch. 14': '14',
       'Season 2 - 40': '40',
+      '#1 pick - Chapter 40': '40',
+      'Vol #2 Ch. 14': '14',
+      'Chapter #15': '15',
+      [`Chapter 3${','.repeat(100_000)}`]: undefined,
       'S2 Episode 7.5': '7.5',
       'Capítulo 12': '12',
       'chapter-8': '8',
@@ -471,13 +475,13 @@ describe('source numbers on a list (v2)', () => {
     };
     expect(await read('chapter', Object.keys(chapters))).toEqual(Object.values(chapters));
     const dates = {
-      '2026-12-28': '2026-12-28T00:00:00.000Z',
+      '2026-12-28': '2026-12-28',
       // Without a zone it is UTC wherever the reader is, not the reader's own hour.
       '2026-12-28 08:30': '2026-12-28T08:30:00.000Z',
       '2026-12-28T08:30:15': '2026-12-28T08:30:15.000Z',
       '2026-12-28T08:30:15.250-03:00': '2026-12-28T11:30:15.000Z',
       '2026-12-28T08:30:15+0530': '2026-12-28T03:00:15.000Z',
-      '2024-02-29': '2024-02-29T00:00:00.000Z',
+      '2024-02-29': '2024-02-29',
       '2026-02-31': undefined,
       '2026-13-01': undefined,
       '2026-12-28T25:00': undefined,
