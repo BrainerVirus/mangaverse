@@ -5,6 +5,7 @@ import {
   finishOnboarding,
   openOnboarding,
   routeAuthBroker,
+  settledBox,
   signInOnLanding,
   test,
 } from './helpers.js';
@@ -1019,9 +1020,7 @@ test.describe('on a short phone', () => {
       expect(await boxOf(page, 'street-road')).toEqual(scene);
       expect(await hiddenByTheBar(page)).toEqual([]);
       // The whole note is read, on the narrowest phone too.
-      expect(
-        await notice.evaluate((note) => note.scrollHeight - note.clientHeight),
-      ).toBeLessThanOrEqual(1);
+      await expectNoticeInTheClear(page);
       await shot(page, `short-${size}-offline`);
       await page.context().setOffline(false);
       expect(await shifted()).toBeLessThan(0.02);
@@ -1180,7 +1179,138 @@ const centredShop = (page: Page) =>
     return gapOf(first!) < 3 ? name : `between shops, near ${name}`;
   });
 
-for (const [option, locale, arches] of [
+/** The offline line is in one piece, before everything else, and under the shops. */
+async function expectNoticeInTheClear(page: Page) {
+  const notice = page.getByTestId('store-offline');
+  await expect(notice).toBeVisible();
+  const faults = await notice.evaluate((note) => {
+    const text = note.querySelector('span')!;
+    const box = text.getBoundingClientRect();
+    const found: string[] = [];
+    if (box.left < 0 || box.right > innerWidth) found.push('cut at the side');
+    if (box.height > 18) found.push('more than one line');
+    const kerb = note.closest('[data-page-fill]')!.getBoundingClientRect().bottom - 28;
+    if (box.top < kerb || box.bottom > kerb + 28) found.push('off the pavement');
+    const pavement = note.parentElement!.parentElement!;
+    pavement.classList.remove('pointer-events-none');
+    const front = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    pavement.classList.add('pointer-events-none');
+    if (front !== text) found.push('something is before it');
+    return found;
+  });
+  expect(faults).toEqual([]);
+}
+
+/** Every sign and shop in view: signs inside the screen and before the shops, shops on the pavement. */
+const streetFaults = (page: Page) =>
+  page.getByTestId('street-road').evaluate((road) => {
+    const faults: string[] = [];
+    const view = road.getBoundingClientRect();
+    if (road.scrollHeight > road.clientHeight || road.scrollTop !== 0) faults.push('road moves up');
+    const middle = view.left + view.width / 2;
+    const stops = [...road.querySelectorAll('[data-stop]')];
+    for (const stop of stops) {
+      const { bottom } = stop.getBoundingClientRect();
+      // The kerb is 28px high and the shops reach just behind its line.
+      const sunk = Math.round(bottom - (view.bottom - 28));
+      if (sunk < 0 || sunk > 4) faults.push(`a shop is ${sunk}px under the pavement`);
+    }
+    const at = [...stops].sort((a, b) => {
+      const gap = (stop: Element) => {
+        const { left, width } = stop.getBoundingClientRect();
+        return Math.abs(left + width / 2 - middle);
+      };
+      return gap(a) - gap(b);
+    })[0]!;
+    const sign = at
+      .closest('ul')!
+      .parentElement!.querySelector('[data-testid="street-place-sign"]')!;
+    const box = sign.getBoundingClientRect();
+    if (view.width < 600 && (box.left < view.left || box.right > view.right))
+      faults.push(`"${sign.textContent}" is cut: ${box.left} to ${box.right} of ${view.width}`);
+    const name = sign.querySelector('.truncate')!;
+    if (name.scrollWidth > name.clientWidth) faults.push(`"${name.textContent}" is shortened`);
+    // The sign lets clicks through, so it is asked for the drawing order only.
+    const board = sign.lastElementChild as HTMLElement;
+    sign.classList.remove('pointer-events-none');
+    const { left, top, width, height } = board.getBoundingClientRect();
+    const front = document.elementFromPoint(left + width / 2, top + height - 4);
+    sign.classList.add('pointer-events-none');
+    if (front === null || !sign.contains(front)) faults.push('something is before the sign');
+    return faults;
+  });
+
+for (const [width, height] of [
+  [320, 568],
+  [320, 844],
+  [375, 553],
+  [390, 844],
+  [1440, 844],
+] as const) {
+  test(`Given a ${width}x${height} street, the sign of the shop the reader is at is always whole`, async ({
+    page,
+    noServiceWorker,
+  }) => {
+    await openFixtureStore(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('/extensions');
+    await isOpen(page);
+    await atShop(page, 'MangaDex');
+    const signs = page.getByTestId('street-place-sign');
+    await expect(signs.first()).toHaveText('English3 shops');
+    if (width < 600) await expect.poll(() => centredShop(page)).toBe('MangaDex');
+    await shot(page, `sign-first-${width}x${height}`);
+
+    const title = dock(page).getByRole('heading');
+    for (;;) {
+      const name = (await title.textContent())!;
+      // The street of the shop the dock names shows its whole sign, over the shops.
+      const place = shop(page, new RegExp(`^${name}`)).locator('xpath=ancestor::ul/..');
+      const sign = place.getByTestId('street-place-sign');
+      await settledBox(sign);
+      await expect(sign, name).toBeInViewport({ ratio: 1 });
+      if (width < 600) await expect.poll(() => streetFaults(page), name).toEqual([]);
+      await shot(page, `sign-${name.replaceAll(' ', '-')}-${width}x${height}`);
+      if (name === 'Volga Read') break;
+      await walkOn(page);
+      await expect(title).not.toHaveText(name);
+    }
+    await page.context().setOffline(true);
+    await expectNoticeInTheClear(page);
+    await shot(page, `sign-offline-${width}x${height}`);
+    await page.context().setOffline(false);
+  });
+}
+
+for (const [option, locale] of [
+  ['German', 'de'],
+  ['French', 'fr'],
+  ['Indonesian', 'id'],
+] as const) {
+  test(`Given ${option} on the smallest phone, no sign is cut and the offline line is whole`, async ({
+    page,
+    noServiceWorker,
+  }) => {
+    await openFixtureStore(page);
+    await speak(page, option, locale);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/extensions');
+    await isOpen(page);
+    const stops = await page.getByTestId('street-road').locator('[data-stop]').count();
+    for (let index = 0; index < stops; index += 1) {
+      await expect.poll(() => streetFaults(page), `shop ${index}`).toEqual([]);
+      await shot(page, `sign-${locale}-${index}-320x568`);
+      if (index < stops - 1) await walkOn(page);
+      await page.waitForTimeout(400);
+    }
+    await page.context().setOffline(true);
+    await expectNoticeInTheClear(page);
+    await shot(page, `sign-${locale}-offline-320x568`);
+    await page.context().setOffline(false);
+  });
+}
+
+for (const [option, locale, streets] of [
   ['German', 'de', 3],
   ['Japanese', 'ja', 3],
 ] as const) {
@@ -1191,12 +1321,12 @@ for (const [option, locale, arches] of [
     await openFixtureStore(page);
     await speak(page, option, locale);
     await page.setViewportSize({ width: 390, height: 664 });
-    // The reader's language arrives after the street is there, and can add an arch.
+    // The reader's language arrives after the street is there, and can add a street.
     await page.goto('/extensions');
     await isOpen(page);
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
     // Its own street, English and the rest.
-    await expect(page.getByTestId('street-road').getByRole('list')).toHaveCount(arches);
+    await expect(page.getByTestId('street-road').getByRole('list')).toHaveCount(streets);
     const title = dock(page).getByRole('heading');
     const seen: string[] = [];
     while (seen.length < 6) {

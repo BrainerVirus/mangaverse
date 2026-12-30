@@ -14,8 +14,8 @@ const NEAR_LAYER_RATE = 0.18;
 interface StreetWalkOptions {
   /** The shops in walking order. */
   readonly sourceIds: readonly string[];
-  /** The arches and the shop each stands before; other arches put the shops elsewhere. */
-  readonly arches: string;
+  /** The signs and the shop each hangs over; other signs put the shops elsewhere. */
+  readonly signs: string;
   /** The shop to start at. */
   readonly startId: string | null;
   /** The source whose details are open; the street stands at its shop. */
@@ -24,7 +24,7 @@ interface StreetWalkOptions {
 }
 
 /** The reader's place on the street, by source, so a new order keeps them at the same shop. */
-export function useStreetWalk({ sourceIds, arches, startId, openId, onArrive }: StreetWalkOptions) {
+export function useStreetWalk({ sourceIds, signs, startId, openId, onArrive }: StreetWalkOptions) {
   const road = useRef<HTMLDivElement>(null);
   const farLayer = useRef<SVGSVGElement>(null);
   const nearLayer = useRef<SVGSVGElement>(null);
@@ -71,7 +71,7 @@ export function useStreetWalk({ sourceIds, arches, startId, openId, onArrive }: 
     },
     {
       scope: road,
-      dependencies: [sourceIds.join('\n'), arches, reducedMotion],
+      dependencies: [sourceIds.join('\n'), signs, reducedMotion],
       revertOnUpdate: true,
     },
   );
