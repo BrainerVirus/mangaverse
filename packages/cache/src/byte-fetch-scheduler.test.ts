@@ -148,7 +148,7 @@ describe('byte fetch scheduler', () => {
     const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
     const calls = names.map((name) =>
       scheduleByteFetch({
-        url: `https://images.test/${name}.jpg`,
+        url: `https://uploads.mangadex.org/${name}.jpg`,
         priority: name === 'a' ? 'foreground' : 'background',
         run: run(name),
       }),
@@ -601,5 +601,90 @@ describe('byte fetch scheduler', () => {
     expect(starts).toHaveLength(4);
     thirdAttempt.resolve(ok('a'));
     expect(await Promise.all([a, b])).toEqual([ok('a'), ok('b')]);
+  });
+
+  it('Given default pacing, Then non-MangaDex hosts run 12 concurrent at 10ms while MangaDex stays at 6 and 25ms', async () => {
+    const startAll = async (host: string, total: number, spacingAdvanceMs: number) => {
+      const pending: ReturnType<typeof deferred<AppResult<string>>>[] = [];
+      let started = 0;
+      const calls = Array.from({ length: total }, (_, index) => {
+        const d = deferred<AppResult<string>>();
+        pending.push(d);
+        return scheduleByteFetch({
+          url: `https://${host}/${index}.jpg`,
+          run: () => {
+            started += 1;
+            return d.promise;
+          },
+        });
+      });
+      await vi.advanceTimersByTimeAsync(spacingAdvanceMs);
+      const count = started;
+      for (const d of pending) d.resolve(ok('done'));
+      await vi.advanceTimersByTimeAsync(1_000);
+      await Promise.all(calls);
+      return count;
+    };
+
+    // Non-MangaDex: 12 requests spaced 10ms apart all start within 110ms; 13th waits for a slot.
+    expect(await startAll('cdn.mangashop.test', 15, 110)).toBe(12);
+    // MangaDex hosts stay capped at 6 concurrent (and 25ms spacing -> 5*25 = 125ms).
+    expect(await startAll('uploads.mangadex.org', 10, 125)).toBe(6);
+    expect(await startAll('node.mangadex.network', 10, 125)).toBe(6);
+  });
+
+  it('Given a 429 on a non-MangaDex host, Then concurrency steps down to 6 until a request succeeds', async () => {
+    const short429 = {
+      code: 'platform.gateway-refused',
+      message: 'busy',
+      details: { status: 429, retryAfterMs: 1_000, gatewayError: 'rate_limited' },
+    } as const;
+    const hit = scheduleByteFetch({
+      url: 'https://shop-cdn.test/first.jpg',
+      run: async () => err(short429),
+    });
+    expect((await hit).ok).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    // While consecutiveParks > 0, concurrency is stepped down to 6 (and spacing to 25ms).
+    const firstWave: ReturnType<typeof deferred<AppResult<string>>>[] = [];
+    let activeFirst = 0;
+    const firstCalls = Array.from({ length: 10 }, (_, index) => {
+      const d = deferred<AppResult<string>>();
+      firstWave.push(d);
+      return scheduleByteFetch({
+        url: `https://shop-cdn.test/a-${index}.jpg`,
+        run: () => {
+          activeFirst += 1;
+          return d.promise;
+        },
+      });
+    });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(activeFirst).toBe(6);
+
+    for (const d of firstWave) d.resolve(ok('ok'));
+    await vi.advanceTimersByTimeAsync(1_000);
+    await Promise.all(firstCalls);
+
+    // Once a request succeeded, consecutiveParks resets and 12 concurrent resumes.
+    const secondWave: ReturnType<typeof deferred<AppResult<string>>>[] = [];
+    let activeSecond = 0;
+    const secondCalls = Array.from({ length: 15 }, (_, index) => {
+      const d = deferred<AppResult<string>>();
+      secondWave.push(d);
+      return scheduleByteFetch({
+        url: `https://shop-cdn.test/b-${index}.jpg`,
+        run: () => {
+          activeSecond += 1;
+          return d.promise;
+        },
+      });
+    });
+    await vi.advanceTimersByTimeAsync(150);
+    expect(activeSecond).toBe(12);
+    for (const d of secondWave) d.resolve(ok('ok'));
+    await vi.advanceTimersByTimeAsync(1_000);
+    await Promise.all(secondCalls);
   });
 });

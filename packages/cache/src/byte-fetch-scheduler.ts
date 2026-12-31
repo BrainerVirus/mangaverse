@@ -6,8 +6,9 @@ import type { AppError, AppResult } from '@app/shared';
  * so one cold screen or an open chapter cannot burst a host faster than the
  * provider tolerates:
  *
- * - at most `maxConcurrentPerHost` requests in flight per host (default 6)
- * - starts spaced at least `minSpacingMs` apart per host (default 25ms)
+ * - at most `maxConcurrentPerHost` requests in flight for tight hosts such as MangaDex
+ *   (default 6, 25ms spacing), and `maxConcurrentImageHost` for other image hosts
+ *   (default 12, 10ms spacing; steps down to `maxConcurrentPerHost` while rate-limited)
  * - short transient rate-limit parks (`<= 10s`) pause the host queue and resume
  *   automatically once the horizon passes
  * - a longer park (default 60s) fails queued and arriving calls fast until the horizon
@@ -27,15 +28,24 @@ export type ByteFetchPriority = 'foreground' | 'background';
 
 export interface ByteFetchSchedulerOptions {
   readonly maxConcurrentPerHost: number;
+  readonly maxConcurrentImageHost: number;
   readonly minSpacingMs: number;
+  readonly imageHostMinSpacingMs: number;
   readonly defaultParkMs: number;
 }
 
 export const DEFAULT_BYTE_FETCH_SCHEDULER_OPTIONS: ByteFetchSchedulerOptions = {
   maxConcurrentPerHost: 6,
+  maxConcurrentImageHost: 12,
   minSpacingMs: 25,
+  imageHostMinSpacingMs: 10,
   defaultParkMs: 60_000,
 };
+
+/** MangaDex stays on the tighter gateway host bucket; other shops use the separate image bucket. */
+function isTightHost(hostName: string): boolean {
+  return /(^|\.)mangadex\.(org|network)$/i.test(hostName);
+}
 
 /**
  * Parks up to this duration pause queued work and resume on a timer instead of
@@ -396,8 +406,18 @@ function runEntry<T>(hostName: string, host: HostState, entry: ScheduleEntry<T>)
   );
 }
 
-function effectiveSpacingMs(host: HostState): number {
-  const base = Math.max(0, options.minSpacingMs);
+function effectiveConcurrency(hostName: string, host: HostState): number {
+  if (isTightHost(hostName) || host.consecutiveParks > 0) {
+    return options.maxConcurrentPerHost;
+  }
+  return Math.max(options.maxConcurrentPerHost, options.maxConcurrentImageHost);
+}
+
+function effectiveSpacingMs(hostName: string, host: HostState): number {
+  const base =
+    isTightHost(hostName) || host.consecutiveParks > 0
+      ? Math.max(0, options.minSpacingMs)
+      : Math.max(0, options.imageHostMinSpacingMs);
   if (host.consecutiveParks >= 2) {
     return Math.max(base, REPEATED_PARK_SPACING_MS);
   }
@@ -419,9 +439,9 @@ function pumpHost(hostName: string, host: HostState): void {
   host.failFastPark = false;
 
   while (host.queue.length > 0) {
-    if (host.active >= options.maxConcurrentPerHost) return;
+    if (host.active >= effectiveConcurrency(hostName, host)) return;
     const current = nowMs();
-    const spacing = effectiveSpacingMs(host);
+    const spacing = effectiveSpacingMs(hostName, host);
     if (spacing > 0 && host.lastStartedAt !== undefined) {
       const nextStart = host.lastStartedAt + spacing;
       if (current < nextStart) {
@@ -562,9 +582,21 @@ export function configureByteFetchScheduler(overrides: Partial<ByteFetchSchedule
   const next = { ...options };
   if (overrides.maxConcurrentPerHost !== undefined) {
     next.maxConcurrentPerHost = Math.max(1, Math.floor(overrides.maxConcurrentPerHost));
+    if (overrides.maxConcurrentImageHost === undefined) {
+      next.maxConcurrentImageHost = next.maxConcurrentPerHost;
+    }
+  }
+  if (overrides.maxConcurrentImageHost !== undefined) {
+    next.maxConcurrentImageHost = Math.max(1, Math.floor(overrides.maxConcurrentImageHost));
   }
   if (overrides.minSpacingMs !== undefined) {
     next.minSpacingMs = Math.max(0, overrides.minSpacingMs);
+    if (overrides.imageHostMinSpacingMs === undefined) {
+      next.imageHostMinSpacingMs = next.minSpacingMs;
+    }
+  }
+  if (overrides.imageHostMinSpacingMs !== undefined) {
+    next.imageHostMinSpacingMs = Math.max(0, overrides.imageHostMinSpacingMs);
   }
   if (overrides.defaultParkMs !== undefined) {
     next.defaultParkMs = Math.max(1, overrides.defaultParkMs);

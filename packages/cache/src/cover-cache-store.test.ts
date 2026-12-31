@@ -1918,4 +1918,69 @@ describe('cover cache store image referer', () => {
       vi.useRealTimers();
     }
   });
+
+  it('Given a grid of concurrent cover lookups, Then they coalesce into one DB query and never serve stale data across ticks', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+
+    // Seed 4 cached covers across two providers; leave 4 uncached.
+    for (let i = 0; i < 4; i += 1) {
+      const providerId = i % 2 === 0 ? 'mangadex' : 'mangapill';
+      // oxlint-disable-next-line eslint/no-await-in-loop -- sequential test fixture seeding
+      await storeCoverInCache({
+        db,
+        adapter,
+        providerId,
+        mangaId: `manga-${i}`,
+        remoteUrl: `https://covers.test/${providerId}/manga-${i}.jpg`,
+        data: jpegBytes(),
+        mimeType: 'image/jpeg',
+      });
+    }
+
+    const selectSpy = vi.spyOn(db, 'select');
+    selectSpy.mockClear();
+
+    // 8 simultaneous lookups in one tick -> 1 single DB query (listCacheEntriesByKind).
+    const outcomes = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => {
+        const providerId = i % 2 === 0 ? 'mangadex' : 'mangapill';
+        return getCachedCoverObjectUrlOutcome({
+          db,
+          adapter,
+          providerId,
+          mangaId: `manga-${i}`,
+          remoteUrl: `https://covers.test/${providerId}/manga-${i}.jpg`,
+        });
+      }),
+    );
+
+    expect(selectSpy).toHaveBeenCalledTimes(1);
+    expect(outcomes.slice(0, 4).every((o) => o.kind === 'resolved' && o.result.fromCache)).toBe(
+      true,
+    );
+    expect(outcomes.slice(4).every((o) => o.kind === 'miss')).toBe(true);
+
+    // Storing a previously missing cover is visible on the very next tick (no cross-tick cache).
+    await storeCoverInCache({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'manga-4',
+      remoteUrl: 'https://covers.test/mangadex/manga-4.jpg',
+      data: jpegBytes(),
+      mimeType: 'image/jpeg',
+    });
+    selectSpy.mockClear();
+    const afterStore = await getCachedCoverObjectUrlOutcome({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'manga-4',
+      remoteUrl: 'https://covers.test/mangadex/manga-4.jpg',
+    });
+    expect(selectSpy).toHaveBeenCalledTimes(1);
+    expect(afterStore.kind).toBe('resolved');
+    selectSpy.mockRestore();
+  });
 });
