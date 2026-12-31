@@ -50,7 +50,7 @@ function LocalizedErrorState({
     copyFailed: t({ id: 'state.error.copyFailed', message: 'Couldn’t copy' }),
     ...labels,
   };
-  const hasActions = onRetry !== undefined || onBack !== undefined || extraActions !== undefined;
+  const hasActions = onRetry !== undefined || onBack !== undefined;
   return (
     <ThemedStatusPage
       scene="error"
@@ -78,7 +78,6 @@ function LocalizedErrorState({
                 {copy.retry}
               </Button>
             ) : null}
-            {extraActions}
             {onBack !== undefined ? (
               <Button size="lg" variant="outline" onClick={onBack}>
                 <ArrowLeft aria-hidden />
@@ -111,7 +110,11 @@ function LocalizedErrorState({
           </div>
         )
       }
-    />
+    >
+      {extraActions !== undefined ? (
+        <div className="flex justify-center">{extraActions}</div>
+      ) : null}
+    </ThemedStatusPage>
   );
 }
 

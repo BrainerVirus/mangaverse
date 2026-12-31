@@ -894,7 +894,6 @@ function ExpandedResults({
       density="rail"
       lateNumbers={state.lateNumbers === true}
       roving
-      alwaysVirtualize
       gridProps={{ role: 'grid', 'aria-label': name }}
       {...(onResultAction === undefined ? {} : { onResultAction })}
       {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
@@ -1411,33 +1410,32 @@ function DiscoverFailureSurface({
   if (failure === undefined) return null;
   const details = failure.details;
 
+  const checkConnection =
+    failure.kind === 'provider' &&
+    renderCheckConnection !== undefined &&
+    activeProviderId !== undefined &&
+    activeProviderName !== undefined
+      ? renderCheckConnection(activeProviderId, activeProviderName)
+      : undefined;
+
   return (
-    <div role="alert">
-      <ErrorState
-        title={failure.title}
-        message={failure.message}
-        {...(onRetry !== undefined ? { onRetry } : {})}
-        {...(hasExpandedSection ? { onBack: onBackFromSection } : {})}
-        {...(onCopyDetails !== undefined && details !== undefined
-          ? {
-              detailsAction: {
-                label: t({ id: 'discover.copyDetails', message: 'Copy details' }),
-                onClick: () => copy(details),
-                status,
-                fallbackText: details,
-              },
-            }
-          : {})}
-      />
-      {failure.kind === 'provider' &&
-      renderCheckConnection !== undefined &&
-      activeProviderId !== undefined &&
-      activeProviderName !== undefined ? (
-        <div className="mt-3 flex justify-center">
-          {renderCheckConnection(activeProviderId, activeProviderName)}
-        </div>
-      ) : null}
-    </div>
+    <ErrorState
+      title={failure.title}
+      message={failure.message}
+      {...(onRetry !== undefined ? { onRetry } : {})}
+      {...(hasExpandedSection ? { onBack: onBackFromSection } : {})}
+      {...(checkConnection !== undefined ? { extraActions: checkConnection } : {})}
+      {...(onCopyDetails !== undefined && details !== undefined
+        ? {
+            detailsAction: {
+              label: t({ id: 'discover.copyDetails', message: 'Copy details' }),
+              onClick: () => copy(details),
+              status,
+              fallbackText: details,
+            },
+          }
+        : {})}
+    />
   );
 }
 

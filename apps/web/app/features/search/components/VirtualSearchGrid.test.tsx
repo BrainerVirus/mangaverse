@@ -485,27 +485,46 @@ describe('VirtualSearchGrid', () => {
     }
   });
 
-  it('Given alwaysVirtualize on a 24-item first page, When page 2 grows past 48 items, Then it stays virtualized without swapping containers', () => {
+  it('Given a scrolled container, When results cross 48 items or a second virtualized grid mounts, Then scrollTo is never reset to 0', () => {
     const onOpenManga = vi.fn<(mangaId: string) => void>();
+    const scrollTo = vi.fn<(options?: ScrollToOptions | number, y?: number) => void>();
     const { rerender } = render(
-      <div style={{ width: 1200, height: VIEWPORT_HEIGHT, overflow: 'auto' }}>
-        <VirtualSearchGrid results={createResults(24)} onOpenManga={onOpenManga} alwaysVirtualize />
+      <div
+        data-testid="scroller"
+        style={{ width: 1200, height: VIEWPORT_HEIGHT, overflow: 'auto' }}
+      >
+        <VirtualSearchGrid results={createResults(24)} onOpenManga={onOpenManga} />
       </div>,
     );
 
-    const grid = screen.getByTestId('search-results-grid');
-    expect(grid).not.toHaveClass('cover-grid-browse');
-    const virtualContainerBefore = grid.firstElementChild;
-    expect(virtualContainerBefore).not.toBeNull();
+    const scroller = screen.getByTestId('scroller');
+    Object.defineProperty(scroller, 'scrollTop', { configurable: true, value: 1800 });
+    scroller.scrollTo = scrollTo as never;
 
+    // 1. First grid crosses 48 items while already scrolled to 1800px.
     rerender(
-      <div style={{ width: 1200, height: VIEWPORT_HEIGHT, overflow: 'auto' }}>
-        <VirtualSearchGrid results={createResults(60)} onOpenManga={onOpenManga} alwaysVirtualize />
+      <div
+        data-testid="scroller"
+        style={{ width: 1200, height: VIEWPORT_HEIGHT, overflow: 'auto' }}
+      >
+        <VirtualSearchGrid results={createResults(60)} onOpenManga={onOpenManga} />
       </div>,
     );
 
-    expect(screen.getByTestId('search-results-grid')).toBe(grid);
-    expect(screen.getByTestId('search-results-grid')).not.toHaveClass('cover-grid-browse');
-    expect(grid.firstElementChild).toBe(virtualContainerBefore);
+    // 2. A secondary virtualized grid ("More from shop") mounts while scrolled to 1800px.
+    rerender(
+      <div
+        data-testid="scroller"
+        style={{ width: 1200, height: VIEWPORT_HEIGHT, overflow: 'auto' }}
+      >
+        <VirtualSearchGrid results={createResults(60)} onOpenManga={onOpenManga} />
+        <VirtualSearchGrid results={createResults(60)} onOpenManga={onOpenManga} />
+      </div>,
+    );
+
+    for (const [arg] of scrollTo.mock.calls) {
+      const top = typeof arg === 'number' ? arg : arg?.top;
+      expect(top).not.toBe(0);
+    }
   });
 });

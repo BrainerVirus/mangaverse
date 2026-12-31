@@ -66,6 +66,7 @@ export function useChapterVirtualizer(rowCount: number): ChapterVirtualizer {
   const virtualizer = useVirtualizer({
     count: lineCount,
     getScrollElement: () => scrollParent,
+    initialOffset: () => scrollParent?.scrollTop ?? 0,
     estimateSize: () => CHAPTER_ROW_ESTIMATE_PX,
     overscan: 8,
     scrollMargin,

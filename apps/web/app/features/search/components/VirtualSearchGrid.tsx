@@ -48,11 +48,6 @@ export interface VirtualSearchGridProps {
    * mounting to the caller.
    */
   readonly reveal?: boolean;
-  /**
-   * Virtualize from the first page once measured instead of waiting for 48 items. Prevents an
-   * infinite-scroll list from swapping its DOM container and snapping scroll when page 2 arrives.
-   */
-  readonly alwaysVirtualize?: boolean;
 }
 
 export function VirtualSearchGrid(props: VirtualSearchGridProps) {
@@ -74,7 +69,6 @@ function LocalizedVirtualSearchGrid({
   gridProps,
   roving = false,
   reveal = false,
-  alwaysVirtualize = false,
 }: VirtualSearchGridProps) {
   const { t } = useLingui();
   const resultsLabel = t({ id: 'searchGrid.label', message: 'Search results' });
@@ -93,9 +87,7 @@ function LocalizedVirtualSearchGrid({
     [containerWidth, columnCount, rowGap],
   );
   const shouldVirtualize =
-    (alwaysVirtualize || results.length >= VIRTUALIZE_MIN_ITEMS) &&
-    scrollParent !== null &&
-    containerWidth > 0;
+    results.length >= VIRTUALIZE_MIN_ITEMS && scrollParent !== null && containerWidth > 0;
 
   // The roving hook's active index, mirrored into a ref the virtualizer reads while
   // windowing: useRovingGrid is called after the virtualizer (it needs its
@@ -121,6 +113,10 @@ function LocalizedVirtualSearchGrid({
   const virtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => scrollParent,
+    // Read the scroll parent's live offset when virtualization turns on (e.g. crossing 48 items
+    // on page 2 or mounting a secondary "More from shop" grid below an already-scrolled list);
+    // TanStack Virtual's default `initialOffset: 0` otherwise calls `scrollTo({ top: 0 })`.
+    initialOffset: () => scrollParent?.scrollTop ?? 0,
     estimateSize: () => estimateRowSize,
     // Key rows by column layout and row height so a layout change drops stale row measurements
     // instead of shrinking cached tall rows and dragging the restored scroll position upward.
