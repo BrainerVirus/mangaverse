@@ -1,30 +1,32 @@
 # App overhaul - handoff
 
-Current state updated 2026-12-30; milestone history below. Update the next section after each batch of work lands. Delete this file when its contents stop being current.
+Current state updated 2026-12-31; milestone history below. Update the next section after each batch of work lands. Delete this file when its contents stop being current.
 
-## Current state (2026-12-30)
+## Current state (2026-12-31)
 
 The desktop version is **0.2.2**. A nightly is published daily, for desktop and web; the web goes to production by hand or on a release tag. Everything runs on free plans. Details of each change are in `CHANGELOG.md`.
 
-**A second redesign is under way**, chosen by the owner on 2026-12-29 from a book of working options:
+**The second redesign pass has landed**, chosen by the owner on 2026-12-29 from a book of working options:
 
-| Part                                                                       | State                                                  |
-| -------------------------------------------------------------------------- | ------------------------------------------------------ |
-| History as a swipe list with undo                                          | Landed (#972)                                          |
-| Settings as a quiet list, with a control made for each choice              | Landed (#973)                                          |
-| A signed-in start goes to Discover, never through the landing page         | Landed (#971); splash and hang handling in review #982 |
-| Changing chapter language inside the reader's chapter sheet, on a 3D wheel | Landed (#975)                                          |
-| Shop lists that keep loading, and new chapters grouped by time             | Landed (#977); day-only dates in review (#985)         |
-| Titles that say their status, pace, audience and tags                      | In review (#974)                                       |
-| Covers that travel into the title page and the reader, and back            | In review (#979)                                       |
-| A store street whose language sign travels with the reader                 | In review (#980)                                       |
-| Hanko Pop in two inks on neutral paper                                     | In review (#984)                                       |
-| Small touches: hearts that fill, numbers that roll, sliders that settle    | Built, no pull request yet                             |
-| The app's own animated icons in place of `lucide-react`                    | Set drawn; the swap waits for the pull requests above  |
+| Part                                                                       | State                     |
+| -------------------------------------------------------------------------- | ------------------------- |
+| History as a swipe list with undo                                          | Landed (#972)             |
+| Settings as a quiet list, with a control made for each choice              | Landed (#973)             |
+| A signed-in start goes to Discover, never through the landing page         | Landed (#971, #982)       |
+| Changing chapter language inside the reader's chapter sheet, on a 3D wheel | Landed (#975)             |
+| Shop lists that keep loading, and new chapters grouped by time             | Landed (#977, #985)       |
+| Titles that say their status, pace, audience and tags                      | Landed (#974)             |
+| Covers that travel into the title page and the reader, and back            | Landed (#979)             |
+| A store street whose language sign travels with the reader                 | Landed (#980)             |
+| Hanko Pop in two inks on neutral paper                                     | Landed (#984, #990, #993) |
+| Small touches: hearts that fill, numbers that roll, sliders that settle    | Landed (#987, #993)       |
+| The app's own animated icons in place of `lucide-react`                    | Landed (#992)             |
 
-**Speed.** The owner wants covers and pages there before they are noticed, with at least 50 improvements. Landed: a separate, faster pace for pictures (#978) and a daily limit that lets one reader use what the others leave (#981). In review: faster covers and grids (#976). Both gateway changes run on nightly; production still has the older gateway until they are measured there with a signed-in reader.
+Also landed in this batch: isolated optional shell parts (#988), sharded E2E CI (#989), and follow-up polish (#990, #993).
 
-**Recipes.** The web gateway serves 13 shops, MangaDex included (`gateway/policy.json`). The engine reads chapter dates since #977, but no recipe sends them yet: a recipe that does needs an app at least that new, so it waits for a release.
+**Speed.** The owner wants covers and pages there before they are noticed, with at least 50 improvements. Landed: a separate, faster pace for pictures (#978), a daily limit that lets one reader use what the others leave (#981, docs #983), faster covers and grids (#976), and early next-chapter warming plus non-blocking cache touches (#991). Both gateway changes run on nightly; production still has the older gateway until verified live on nightly and deployed, after which per-host image concurrency can rise.
+
+**Recipes.** The web gateway serves 13 shops, MangaDex included (`gateway/policy.json`). Recipes already send chapter `publishedAt`; the engine reads list-entry `latestChapter` / `latestChapterAt` dates since #977 (day-only since #985), which no recipe sends yet because a recipe that does needs an app release that supports them.
 
 **Decisions by the owner that bind later work**
 
@@ -34,7 +36,7 @@ The desktop version is **0.2.2**. A nightly is published daily, for desktop and 
 - Each page is designed for the device: gestures on phones, and desktop pages that use their width. A setting shows only where it applies.
 - The mark of a chosen option stands at the row's end. No popup is wider than the screen, and no pale fade lies over a dark or coloured surface.
 
-**Next:** land the pull requests above, swap the icons in, finish the speed list, check it all live on nightly, then deploy the gateway to production.
+**Next:** finish the remaining speed-ups, check the batch live on nightly, deploy the gateway to production, and add list-entry dates (`latestChapterAt`) to the recipe repositories after an app release.
 
 **Still owner-gated:** production's own domain and email sender (#862), gateway legal and public review, code signing, installs proven on Windows and Linux, and the road to 1.0.0.
 
@@ -72,7 +74,7 @@ Milestones 3 and 4 followed:
 | ----------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 3 Providers             | #216, #219 | Landed: one injected provider transport with declared domains, a per-provider gate that waits and honours 429/`Retry-After`, web domain enforcement for API and page/cover bytes, install-preview domains, and a scheduled live check. |
 | 4 Local data, downloads | #220-#222  | Landed: paged SQL library with indexes and plan tests, local-first detail with a resumable refresh queue, explicit downloads with per-page resume, eviction protection and full-disk handling.                                         |
-| 3 Recipes               | #217, #218 | Owner-gated: two or three real sources must be chosen before the recipe format is frozen.                                                                                                                                              |
+| 3 Recipes               | #217, #218 | Landed: signed catalog and recipe runtime live; `gateway/policy.json` serves 13 shops (MangaDex included). Recipe list-entry dates (`latestChapterAt`) wait on an app release.                                                         |
 
 Milestone 5 (reader): A0-A3 are landed - #223 (priority loading, decode, virtualized strips, refs-based gestures), #224 (Auto mode, quick panel, settings) and #401 (budgets, long-strip stress and packaged open/turn/resume proof). Remaining reader work is the UI SDK expansion (B1 #403) and the kit/catalog (B2 #229), both under #398.
 
