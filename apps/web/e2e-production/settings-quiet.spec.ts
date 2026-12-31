@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { settledBox, test } from './helpers.js';
+import { MANGADEX_APP_MANGA_ID, settledBox, showReaderControls, test } from './helpers.js';
 
 /**
  * DESIGN.md §7.3, the quiet settings list: names and answers, and choices that suit the device.
@@ -200,6 +200,63 @@ test.describe('on a phone', () => {
     expect(Math.max(...seen)).toBeLessThan(end + 2);
     expect(Math.abs(seen.at(-1)! - size)).toBeLessThan(2);
     await expect(slider).toHaveAttribute('aria-valuetext', '2 GB');
+  });
+
+  test('Given the strip gap in the reader, When it was dragged once, Then its thumb still goes where a finger and a key put it', async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+    await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).tap();
+    await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await showReaderControls(page);
+    await page
+      .getByRole('toolbar', { name: 'Reader controls' })
+      .getByRole('button', { name: 'Settings', exact: true })
+      .tap();
+    const sheet = page.getByRole('dialog', { name: 'Reader settings' });
+    await sheet.getByRole('radio', { name: 'Strip', exact: true }).tap();
+    const gap = sheet.getByRole('slider', { name: 'Strip gap' });
+    await expect(gap).toBeVisible();
+    await gap.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const root = sheet
+      .locator('[data-slot="slider"]')
+      .filter({ has: page.getByRole('slider', { name: 'Strip gap' }) });
+    const track = await settledBox(root.locator('[data-slot="slider-track"]'));
+    const thumb = root.locator('[data-slot="slider-thumb"]');
+    /** How far the thumb is from where the slider's own value belongs. */
+    const astray = () =>
+      thumb.evaluate((element) => {
+        const input = element.querySelector('input')!;
+        const line = element.closest('[data-slot="slider-track"]')!.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        const size = (element as HTMLElement).offsetWidth;
+        const share = Number(input.value) / Number(input.max);
+        const wanted = line.left + size / 2 + share * (line.width - size);
+        return Math.abs(box.left + box.width / 2 - wanted);
+      });
+    const touch = await finger(page);
+    const line = track.y + track.height / 2;
+    const drag = async (from: number, to: number) => {
+      const at = (share: number) => track.x + track.width * share;
+      await touch('touchStart', at(from), line);
+      for (let step = 1; step <= 10; step += 1)
+        await touch('touchMove', at(from + ((to - from) * step) / 10), line);
+      await touch('touchEnd', at(to), line);
+    };
+    await drag(0.2, 0.7);
+    const first = Number(await gap.inputValue());
+    expect(first).toBeGreaterThan(0);
+    await expect.poll(astray).toBeLessThan(2);
+    await drag(0.7, 0.3);
+    await expect.poll(async () => Number(await gap.inputValue())).toBeLessThan(first);
+    await expect.poll(astray).toBeLessThan(2);
+    await gap.press('Home');
+    await expect(gap).toHaveValue('0');
+    await expect.poll(astray).toBeLessThan(2);
   });
 
   for (const [source, reduce] of [

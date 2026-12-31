@@ -127,4 +127,35 @@ describe('sliderFollow', () => {
     gsap.ticker.tick();
     expect(pushed(thumb)).toBeCloseTo(18);
   });
+
+  it('Given a sheet that keeps the release to itself, Then the thumb still settles and follows again', () => {
+    const { control, thumb } = slider(2);
+    for (const type of ['pointermove', 'pointerup'])
+      document.body.addEventListener(type, (event) => event.stopPropagation(), { once: true });
+    const inside = (type: string, clientX: number) =>
+      control.dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true }), { pointerId: 1, clientX }),
+      );
+    sliderFollow(control, { pointerId: 1, clientX: 110 });
+    inside('pointermove', 128);
+    inside('pointerup', 128);
+    settle(1);
+    expect(thumb.style.transform).toBe('');
+    sliderFollow(control, { pointerId: 2, clientX: 110 });
+    move('pointermove', 125, { pointerId: 2 });
+    gsap.ticker.tick();
+    expect(pushed(thumb)).toBeCloseTo(15);
+  });
+
+  it('Given a release that never came, When a first finger presses again, Then the slider is its own', () => {
+    const { control, thumb } = slider(2);
+    sliderFollow(control, { pointerId: 1, clientX: 110, isPrimary: true });
+    move('pointermove', 128);
+    gsap.ticker.tick();
+    sliderFollow(control, { pointerId: 2, clientX: 110, isPrimary: true });
+    expect(thumb.style.transform).toBe('');
+    move('pointermove', 90, { pointerId: 2 });
+    gsap.ticker.tick();
+    expect(pushed(thumb)).toBeCloseTo(-20);
+  });
 });

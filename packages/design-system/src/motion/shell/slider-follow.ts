@@ -25,7 +25,11 @@ const place = (share: number, track: number, thumb: number) => thumb / 2 + share
  */
 export function sliderFollow(
   control: HTMLElement,
-  { pointerId, clientX }: { readonly pointerId: number; readonly clientX: number },
+  {
+    pointerId,
+    clientX,
+    isPrimary = false,
+  }: { readonly pointerId: number; readonly clientX: number; readonly isPrimary?: boolean },
   { reducedMotion = false }: SliderFollowOptions = {},
 ): void {
   const thumb = control.querySelector<HTMLElement>('[data-slot="slider-thumb"]');
@@ -33,9 +37,10 @@ export function sliderFollow(
   const track = control.querySelector<HTMLElement>('[data-slot="slider-track"]');
   const input = control.querySelector<HTMLInputElement>('input[type="range"]');
   if (reducedMotion || thumb === null || fill === null || track === null || input === null) return;
-  // A second finger leaves the slider to the first; a new press ends the last one's settling.
+  // A second finger leaves the slider to the first; a new press ends the last one's settling. A
+  // press of a first finger says that the one before has left, also when nothing told so.
   const before = moving.get(thumb);
-  if (before?.held() === true) return;
+  if (before?.held() === true && !isPrimary) return;
   before?.stop();
 
   // Read once: the track does not move while a finger holds it.
@@ -87,9 +92,7 @@ export function sliderFollow(
   };
   const release = () => {
     gsap.ticker.remove(tick);
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onEnd);
-    window.removeEventListener('pointercancel', onEnd);
+    for (const [type, listener] of listeners) window.removeEventListener(type, listener, true);
   };
   const letGo = () => {
     release();
@@ -121,10 +124,20 @@ export function sliderFollow(
   const onEnd = (event: PointerEvent) => {
     if (event.pointerId === pointerId) letGo();
   };
-  moving.set(thumb, { held: () => true, stop: release });
+  // On the way down, because a sheet around the slider may keep the release to itself.
+  const listeners = [
+    ['pointermove', onMove],
+    ['pointerup', onEnd],
+    ['pointercancel', onEnd],
+  ] as const;
+  moving.set(thumb, {
+    held: () => true,
+    stop: () => {
+      release();
+      clear();
+    },
+  });
   // The ticker runs just before a frame is painted, after the slider has moved its thumb to a step.
   gsap.ticker.add(tick);
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onEnd);
-  window.addEventListener('pointercancel', onEnd);
+  for (const [type, listener] of listeners) window.addEventListener(type, listener, true);
 }
