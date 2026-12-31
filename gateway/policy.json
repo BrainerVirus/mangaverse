@@ -1,6 +1,6 @@
 {
   "policyVersion": 1,
-  "revision": 4,
+  "revision": 5,
   "minimumClientVersion": 2,
   "bundleKeys": ["mangaverse-gateway-official-v2"],
   "publisherKeys": [
@@ -3096,6 +3096,492 @@
         "limits": {
           "maxBytes": 8388608,
           "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "flamecomics",
+      "version": "1.1.0",
+      "revision": 2,
+      "digest": "ce61703215b2ed13b3752a3a2320f5334a0afb8fbdb857e7d7801cf8cf544ec4",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "flamecomics",
+        "name": "Flame Comics web gateway descriptor",
+        "version": "1.1.0",
+        "source": "https://flamecomics.xyz",
+        "domains": ["flamecomics.xyz", "cdn.flamecomics.xyz"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": false,
+          "suggestive": false,
+          "violence": true
+        },
+        "capabilities": [
+          "search",
+          "browseLatest",
+          "browsePopular",
+          "browseTrending",
+          "browseFinished",
+          "browseGenre",
+          "detail",
+          "chapters",
+          "pages"
+        ],
+        "operations": {
+          "search": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/api/series",
+              "headers": {
+                "accept": "application/json"
+              }
+            }
+          },
+          "detail": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/series/{mangaId}",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/api/series/chapter/list?series_id={mangaId}",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/series/{mangaId}/{chapterId}",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/"
+            }
+          },
+          "browsePopular": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/"
+            }
+          },
+          "browseTrending": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/"
+            }
+          },
+          "browseFinished": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/browse"
+            }
+          },
+          "browseGenre": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://flamecomics.xyz/genre/{genre}",
+              "params": {
+                "genre": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://cdn.flamecomics.xyz"],
+            "pathTemplates": ["/uploads/images/series/{*path}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": ["https://cdn.flamecomics.xyz"],
+            "pathTemplates": ["/uploads/images/series/{*path}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "dynastyscans",
+      "version": "1.1.0",
+      "revision": 2,
+      "digest": "7345db91ba2562365ad1fcf1b956c1c5b53b6b2d6fcc6e64c8364a6e8740cd26",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "dynastyscans",
+        "name": "Dynasty Scans web gateway descriptor",
+        "version": "1.1.0",
+        "source": "https://dynasty-scans.com",
+        "domains": ["dynasty-scans.com"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": true,
+          "suggestive": true,
+          "violence": false
+        },
+        "capabilities": [
+          "search",
+          "browseLatest",
+          "browsePopular",
+          "browseRecent",
+          "browseFinished",
+          "browseGenre",
+          "detail",
+          "chapters",
+          "pages"
+        ],
+        "operations": {
+          "search": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/search?q={query}&classes[]=Series&page={page}",
+              "params": {
+                "query": {
+                  "type": "string"
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "detail": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/series/{mangaId}.json",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/series/{mangaId}",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/chapters/{chapterId}.json",
+              "headers": {
+                "accept": "application/json"
+              },
+              "params": {
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "browseLatest": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/search?q=&classes[]=Series&sort=released_on&page={page}",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browsePopular": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/series?view=cover&page={page}",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseRecent": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/search?q=&classes[]=Series&sort=created_at&page={page}",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseFinished": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/search?q=&classes[]=Series&with[]=3668&sort=released_on&page={page}",
+              "params": {
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "browseGenre": {
+            "response": "html",
+            "contentTypes": ["text/html"],
+            "request": {
+              "method": "GET",
+              "url": "https://dynasty-scans.com/search?q=&classes[]=Series&with[]={genre}&sort=released_on&page={page}",
+              "params": {
+                "genre": {
+                  "type": "string",
+                  "maxLength": 12
+                },
+                "page": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://dynasty-scans.com"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": ["https://dynasty-scans.com"],
+            "pathTemplates": ["/{*path}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "mangadex",
+      "version": "0.1.3",
+      "revision": 2,
+      "digest": "4d1d3f9aa076eecff65158166453b52faf1a84c52b5cc5b48270244bbe99913d",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "mangadex",
+        "name": "MangaDex web gateway descriptor",
+        "version": "0.1.3",
+        "source": "https://mangadex.org",
+        "domains": ["api.mangadex.org", "uploads.mangadex.org", "*.mangadex.network"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": true,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": ["search", "detail", "chapters", "pages"],
+        "operations": {
+          "search": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "steps": [
+              {
+                "method": "GET",
+                "url": "https://api.mangadex.org/manga?limit={limit}&offset={offset}&title={title}&includes[]=cover_art&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic&availableTranslatedLanguage[]={language}&includedTags[]={includedTag}&excludedTags[]={excludedTag}&order[latestUploadedChapter]=desc&order[followedCount]=desc&order[createdAt]=desc&order[rating]=desc&createdAtSince={createdAtSince}",
+                "params": {
+                  "limit": {
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "type": "integer"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "language": {
+                    "type": "string"
+                  },
+                  "includedTag": {
+                    "type": "string"
+                  },
+                  "excludedTag": {
+                    "type": "string"
+                  },
+                  "createdAtSince": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "method": "GET",
+                "url": "https://api.mangadex.org/statistics/manga?manga[]={mangaId}",
+                "params": {
+                  "mangaId": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "method": "GET",
+                "url": "https://api.mangadex.org/chapter?limit={limit}&order[readableAt]=desc&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic",
+                "params": {
+                  "limit": {
+                    "type": "integer"
+                  }
+                }
+              }
+            ]
+          },
+          "detail": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.mangadex.org/manga/{mangaId}?includes[]=cover_art&includes[]=author&includes[]=artist",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.mangadex.org/manga/{mangaId}/feed?limit={limit}&offset={offset}&order[chapter]=asc&translatedLanguage[]={translatedLanguage}",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                },
+                "translatedLanguage": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.mangadex.org/at-home/server/{chapterId}",
+              "params": {
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://uploads.mangadex.org"],
+            "pathTemplates": ["/covers/{id}/{file}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": ["https://uploads.mangadex.org", "https://*.mangadex.network"],
+            "pathTemplates": ["/data/{hash}/{file}", "/data-saver/{hash}/{file}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "redirects": [
+          {
+            "from": "api.mangadex.org",
+            "to": "https://uploads.mangadex.org",
+            "pathTemplates": [
+              "/covers/{id}/{file}",
+              "/data/{hash}/{file}",
+              "/data-saver/{hash}/{file}"
+            ],
+            "contentTypes": ["image/*"]
+          }
+        ],
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 10000,
           "maxRedirects": 5
         }
       }
