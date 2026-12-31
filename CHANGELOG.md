@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-31
+
 ### Added
 
 - A cover now travels: from its card, a History row or Continue reading to the title page or the reader, and back to its place. Buttons answer while it moves; with reduced motion, or in a browser without view transitions, the page just changes.
