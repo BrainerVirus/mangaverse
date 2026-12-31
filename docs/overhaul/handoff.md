@@ -4,7 +4,7 @@ Current state updated 2026-12-31; milestone history below. Update the next secti
 
 ## Current state (2026-12-31)
 
-The desktop version is **0.2.2**. A nightly is published daily, for desktop and web; the web goes to production by hand or on a release tag. Everything runs on free plans. Details of each change are in `CHANGELOG.md`.
+The desktop version is **0.2.3**. A nightly is published daily, for desktop and web; the web goes to production by hand or on a release tag. Everything runs on free plans. Details of each change are in `CHANGELOG.md`.
 
 **The second redesign pass has landed**, chosen by the owner on 2026-12-29 from a book of working options:
 
