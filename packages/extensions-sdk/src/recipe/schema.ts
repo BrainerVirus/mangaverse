@@ -743,6 +743,17 @@ const jsonPathSelectionV2Schema = z
     }
   });
 
+const itemFilterSchema = z.union([
+  z.strictObject({
+    field: itemPathSchema,
+    equals: literalEqualsSchema,
+  }),
+  z.strictObject({
+    field: itemPathSchema,
+    exists: z.boolean(),
+  }),
+]);
+
 const jsonMapValueSchema = z.union([
   itemPathSchema,
   z.strictObject({ path: itemPathSchema, transform: transformSchemaV1.optional() }),
@@ -752,7 +763,16 @@ const jsonMapValueSchema = z.union([
 const jsonMapValueV2Schema = z.union([
   itemPathSchema,
   jsonPathSelectionV2Schema,
-  z.strictObject({ template: templateSchema, transform: transformSchemaV2.optional() }),
+  z.strictObject({
+    template: templateSchema,
+    values: z
+      .record(contextNameSchema, itemPathSchema)
+      .refine((value) => Object.keys(value).length <= RECIPE_LIMITS.contextEntries, {
+        message: `values has more than ${RECIPE_LIMITS.contextEntries} entries`,
+      })
+      .optional(),
+    transform: transformSchemaV2.optional(),
+  }),
 ]);
 
 const htmlMapValueSchema = z.strictObject({
@@ -858,6 +878,7 @@ const jsonOperationV2Schema = z.strictObject({
   response: z.literal('json'),
   ...operationV2BaseFields,
   items: jsonItemsSchema,
+  itemFilter: itemFilterSchema.optional(),
   context: z
     .record(contextNameSchema, rootPathSchema)
     .refine((value) => Object.keys(value).length <= RECIPE_LIMITS.contextEntries, {
@@ -867,12 +888,75 @@ const jsonOperationV2Schema = z.strictObject({
   map: z.record(z.string(), jsonMapValueV2Schema),
 });
 
-const htmlOperationV2Schema = z.strictObject({
-  response: z.literal('html'),
-  ...operationV2BaseFields,
-  items: selectorSchemaV2,
-  map: z.record(z.string(), htmlMapValueV2Schema),
-});
+const htmlOperationV2Schema = z
+  .strictObject({
+    response: z.literal('html'),
+    ...operationV2BaseFields,
+    /** CSS selector for an embedded JSON `<script>` element (for example `script#__NEXT_DATA__`). */
+    jsonScript: selectorSchemaV2.optional(),
+    items: z.union([selectorSchemaV2, jsonItemsSchema]),
+    itemFilter: itemFilterSchema.optional(),
+    context: z
+      .record(contextNameSchema, rootPathSchema)
+      .refine((value) => Object.keys(value).length <= RECIPE_LIMITS.contextEntries, {
+        message: `context has more than ${RECIPE_LIMITS.contextEntries} entries`,
+      })
+      .optional(),
+    map: z.record(z.string(), z.unknown()),
+  })
+  .superRefine((op, ctx) => {
+    if (op.jsonScript !== undefined) {
+      const parsedItems = jsonItemsSchema.safeParse(op.items);
+      if (!parsedItems.success) {
+        for (const issue of parsedItems.error.issues) {
+          ctx.addIssue({ code: 'custom', message: issue.message, path: ['items', ...issue.path] });
+        }
+      }
+      for (const [key, entry] of Object.entries(op.map)) {
+        const parsedEntry = jsonMapValueV2Schema.safeParse(entry);
+        if (!parsedEntry.success) {
+          const first = parsedEntry.error.issues[0];
+          ctx.addIssue({
+            code: 'custom',
+            message: first?.message ?? 'invalid json map entry',
+            path: ['map', key, ...(first?.path ?? [])],
+          });
+        }
+      }
+      return;
+    }
+    if (op.itemFilter !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'itemFilter on an HTML operation requires jsonScript',
+        path: ['itemFilter'],
+      });
+    }
+    if (op.context !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'context on an HTML operation requires jsonScript',
+        path: ['context'],
+      });
+    }
+    const parsedItems = selectorSchemaV2.safeParse(op.items);
+    if (!parsedItems.success) {
+      for (const issue of parsedItems.error.issues) {
+        ctx.addIssue({ code: 'custom', message: issue.message, path: ['items', ...issue.path] });
+      }
+    }
+    for (const [key, entry] of Object.entries(op.map)) {
+      const parsedEntry = htmlMapValueV2Schema.safeParse(entry);
+      if (!parsedEntry.success) {
+        const first = parsedEntry.error.issues[0];
+        ctx.addIssue({
+          code: 'custom',
+          message: first?.message ?? 'invalid html map entry',
+          path: ['map', key, ...(first?.path ?? [])],
+        });
+      }
+    }
+  });
 
 const operationV2Schema = z.discriminatedUnion('response', [
   jsonOperationV2Schema,
@@ -1094,21 +1178,28 @@ function checkMapOperation(
       addOperationIssue(ctx, operation, `required map field "${key}" is missing`, ['map', key]);
     }
   }
-  if (op.response === 'json') {
+  if (op.response === 'json' || ('jsonScript' in op && op.jsonScript !== undefined)) {
     const contextKeys = new Set(Object.keys(op.context ?? {}));
     for (const [key, entry] of Object.entries(op.map)) {
-      if (typeof entry === 'string' || !('template' in entry)) continue;
-      const parsed = parseTemplate(entry.template);
+      if (typeof entry !== 'object' || entry === null || !('template' in entry)) continue;
+      const templateEntry = entry as {
+        readonly template: string;
+        readonly values?: Readonly<Record<string, string>>;
+      };
+      const parsed = parseTemplate(templateEntry.template);
       if (!parsed.ok) {
         addOperationIssue(ctx, operation, parsed.reason, ['map', key, 'template']);
         continue;
       }
+      const valueKeys = new Set(
+        templateEntry.values !== undefined ? Object.keys(templateEntry.values) : [],
+      );
       for (const name of parsed.names) {
-        if (name !== 'item' && !contextKeys.has(name)) {
+        if (name !== 'item' && !contextKeys.has(name) && !valueKeys.has(name)) {
           addOperationIssue(
             ctx,
             operation,
-            `template placeholder {${name}} is not "item" or a declared context entry`,
+            `template placeholder {${name}} is not "item", a template value or a declared context entry`,
             ['map', key, 'template'],
           );
         }

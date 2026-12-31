@@ -172,8 +172,25 @@ interface JsonMapperContext {
 
 type JsonOperation = Extract<RecipeOperation, { response: 'json' }>;
 type HtmlOperation = Extract<RecipeOperation, { response: 'html' }>;
-type JsonOperationV2 = Extract<RecipeOperationV2, { response: 'json' }>;
-type HtmlOperationV2 = Extract<RecipeOperationV2, { response: 'html' }>;
+type JsonOperationV2 =
+  | Extract<RecipeOperationV2, { response: 'json' }>
+  | (Omit<Extract<RecipeOperationV2, { response: 'html' }>, 'jsonScript' | 'items' | 'map'> & {
+      jsonScript: string;
+      items: string | string[];
+      map: Record<string, RecipeMapEntryV2>;
+    });
+type HtmlOperationV2 = Omit<
+  Extract<RecipeOperationV2, { response: 'html' }>,
+  'jsonScript' | 'items' | 'map'
+> & {
+  jsonScript?: undefined;
+  items: string;
+  map: Record<string, RecipeHtmlMapEntryV2>;
+};
+
+function isJsonMappedOperation(op: RecipeOperation | RecipeOperationV2): boolean {
+  return op.response === 'json' || ('jsonScript' in op && op.jsonScript !== undefined);
+}
 
 interface ItemMapper {
   readonly scalar: (field: string) => AppResult<unknown>;
@@ -528,8 +545,18 @@ function resolveJsonEntry(
     return err(recipeError(RECIPE_ERROR_CODES.invalid, 'Map template is invalid.'));
   }
   const values: Record<string, string> = {};
+  const itemValues = 'values' in entry ? entry.values : undefined;
   for (const name of parsed.names) {
-    const source = name === 'item' ? item : context.contextValues[name];
+    let source: unknown;
+    if (itemValues !== undefined && Object.prototype.hasOwnProperty.call(itemValues, name)) {
+      const expr = itemValues[name];
+      if (expr === undefined) return ok([]);
+      const evaluated = evaluateItemPath(item, expr, 4);
+      if (!evaluated.ok) return evaluated;
+      source = evaluated.value[0];
+    } else {
+      source = name === 'item' ? item : context.contextValues[name];
+    }
     const text = templateText(source);
     if (text === undefined) return ok([]);
     values[name] = text;
@@ -1642,17 +1669,98 @@ function selectJsonPath(
   return ok(values);
 }
 
+function extractJsonPayload(
+  op: JsonOperation | JsonOperationV2,
+  bodyText: string,
+  now: () => number,
+  deadline: number,
+): AppResult<string> {
+  if (!('jsonScript' in op) || op.jsonScript === undefined) return ok(bodyText);
+  const parsedHtml = parseHtml(bodyText);
+  if (!parsedHtml.ok) {
+    return err(recipeError(RECIPE_ERROR_CODES.parseInvalid, 'Response is not parseable HTML.'));
+  }
+  if (now() > deadline) return timeLimited();
+  const parsedSelector = parseSelector(op.jsonScript, { extended: true });
+  if (!parsedSelector.ok) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.invalid,
+        `jsonScript selector is invalid: ${parsedSelector.reason}`,
+        {
+          selector: op.jsonScript,
+        },
+      ),
+    );
+  }
+  const selected = selectElements(parsedHtml.value, parsedSelector.groups, false, 1, {
+    extended: true,
+  });
+  if (selected.budgetExceeded) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.selectorLimit,
+        `Selector walk exceeded ${RECIPE_LIMITS.selectorNodes} elements.`,
+        { limit: RECIPE_LIMITS.selectorNodes },
+      ),
+    );
+  }
+  const element = selected.elements[0];
+  if (element === undefined) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.parseMissing,
+        `jsonScript selector "${op.jsonScript}" matched no element.`,
+        { selector: op.jsonScript },
+      ),
+    );
+  }
+  return ok(element.rawText ?? element.text);
+}
+
 function selectJsonItems(
   op: JsonOperation | JsonOperationV2,
   root: unknown,
   maxItems: number = RECIPE_LIMITS.items,
+  now?: () => number,
+  deadline?: number,
 ): AppResult<readonly unknown[]> {
+  const filter = 'itemFilter' in op ? op.itemFilter : undefined;
+  const rawLimit =
+    filter !== undefined
+      ? Math.min(Math.max(maxItems * 4, RECIPE_LIMITS.items * 4), RECIPE_LIMITS.catalogItems)
+      : maxItems;
   let selected: AppResult<readonly unknown[]> = ok([]);
   for (const path of typeof op.items === 'string' ? [op.items] : op.items) {
-    selected = selectJsonPath(path, root, maxItems);
+    selected = selectJsonPath(path, root, rawLimit);
     if (!selected.ok || selected.value.length > 0) break;
   }
-  return selected;
+  if (!selected.ok || filter === undefined) return selected;
+  const filtered: unknown[] = [];
+  for (const item of selected.value) {
+    if (now !== undefined && deadline !== undefined && now() > deadline) return timeLimited();
+    const candidate = evaluateItemPath(item, filter.field, RECIPE_LIMITS.items * 4);
+    if (!candidate.ok) return candidate;
+    const matched =
+      'equals' in filter
+        ? candidate.value.some((value) => value === filter.equals)
+        : filter.exists
+          ? candidate.value.some((value) => value !== undefined && value !== null)
+          : candidate.value.every((value) => value === undefined || value === null);
+    if (matched) {
+      filtered.push(item);
+      if (filtered.length > maxItems) {
+        return err(
+          recipeError(
+            RECIPE_ERROR_CODES.itemLimit,
+            `Operation selected more than ${maxItems} items after itemFilter.`,
+            { count: filtered.length, limit: maxItems },
+          ),
+        );
+      }
+    }
+  }
+  return ok(filtered);
 }
 
 function selectHtmlItems(
@@ -1841,7 +1949,7 @@ interface AppErrorLike {
 
 async function runJsonOperation(
   recipe: Recipe,
-  op: JsonOperation,
+  op: JsonOperation | JsonOperationV2,
   operation: RecipeOperationName,
   params: Readonly<Record<string, unknown>>,
   requestUrl: string,
@@ -1849,7 +1957,9 @@ async function runJsonOperation(
   now: () => number,
   deadline: number,
 ): Promise<AppResult<RecipeOperationResult>> {
-  const parsed = parseBoundedJson(bodyText, RECIPE_LIMITS.responseBytes);
+  const payload = extractJsonPayload(op, bodyText, now, deadline);
+  if (!payload.ok) return payload;
+  const parsed = parseBoundedJson(payload.value, RECIPE_LIMITS.responseBytes);
   if (!parsed.ok) {
     return err(
       recipeError(RECIPE_ERROR_CODES.parseInvalid, 'Response is not valid JSON.', {
@@ -1861,7 +1971,7 @@ async function runJsonOperation(
   const root = parsed.value;
   const contextValues = resolveContextValues(op, root);
   if (!contextValues.ok) return contextValues;
-  const selection = selectJsonItems(op, root, itemLimitForOperation(operation));
+  const selection = selectJsonItems(op, root, itemLimitForOperation(operation), now, deadline);
   if (!selection.ok) return selection;
   const items = selection.value;
   const context: JsonMapperContext = {
@@ -2237,7 +2347,9 @@ function parseJsonCatalogEntries(
   now: () => number,
   deadline: number,
 ): AppResult<readonly IndexedCatalogEntry[]> {
-  const parsed = parseBoundedJson(bodyText, RECIPE_LIMITS.responseBytes);
+  const payload = extractJsonPayload(op, bodyText, now, deadline);
+  if (!payload.ok) return payload;
+  const parsed = parseBoundedJson(payload.value, RECIPE_LIMITS.responseBytes);
   if (!parsed.ok) {
     return err(
       recipeError(RECIPE_ERROR_CODES.parseInvalid, 'Response is not valid JSON.', {
@@ -2249,7 +2361,7 @@ function parseJsonCatalogEntries(
   const root = parsed.value;
   const contextValues = resolveContextValues(op, root);
   if (!contextValues.ok) return contextValues;
-  const selection = selectJsonItems(op, root, RECIPE_LIMITS.catalogItems);
+  const selection = selectJsonItems(op, root, RECIPE_LIMITS.catalogItems, now, deadline);
   if (!selection.ok) return selection;
   const items = selection.value;
   const context: JsonMapperContext = {
@@ -2362,24 +2474,23 @@ async function runV2ClientFilteredSearch(
       );
     }
 
-    const parsedCatalog =
-      op.response === 'json'
-        ? parseJsonCatalogEntries(
-            recipe,
-            op,
-            requestUrl.value,
-            response.value.bodyText,
-            now,
-            budget.deadline,
-          )
-        : parseHtmlCatalogEntries(
-            recipe,
-            op,
-            requestUrl.value,
-            response.value.bodyText,
-            now,
-            budget.deadline,
-          );
+    const parsedCatalog = isJsonMappedOperation(op)
+      ? parseJsonCatalogEntries(
+          recipe,
+          op as JsonOperationV2,
+          requestUrl.value,
+          response.value.bodyText,
+          now,
+          budget.deadline,
+        )
+      : parseHtmlCatalogEntries(
+          recipe,
+          op as HtmlOperationV2,
+          requestUrl.value,
+          response.value.bodyText,
+          now,
+          budget.deadline,
+        );
     if (!parsedCatalog.ok) return parsedCatalog;
     entries = parsedCatalog.value;
     if (ttlMs > 0) {
@@ -2483,10 +2594,10 @@ async function runV2SingleOperation(
     );
   }
 
-  if (op.response === 'json') {
+  if (isJsonMappedOperation(op)) {
     return runJsonOperation(
       recipe,
-      op as unknown as JsonOperation,
+      op as JsonOperationV2,
       operation,
       prepared.value,
       requestUrl.value,
@@ -2781,10 +2892,10 @@ async function runV2SteppedSingleOperation(
       priorRoots.push(parsed.value);
       continue;
     }
-    if (op.response === 'json') {
+    if (isJsonMappedOperation(op)) {
       return runJsonOperation(
         recipe,
-        op as unknown as JsonOperation,
+        op as JsonOperationV2,
         operation,
         executed.value.params,
         executed.value.requestUrl,
@@ -2992,26 +3103,25 @@ async function runV2SteppedChapterFeed(
     if (finalStep.request.method === 'HEAD') {
       return ok({ items: sortAndDedupeChapters(collected), complete: true });
     }
-    const page =
-      op.response === 'json'
-        ? mapJsonChapterPage(
-            recipe,
-            op as JsonOperationV2,
-            prepared.value,
-            executed.value.requestUrl,
-            executed.value.bodyText,
-            now,
-            budget.deadline,
-          )
-        : mapHtmlChapterPage(
-            recipe,
-            op as HtmlOperationV2,
-            prepared.value,
-            executed.value.requestUrl,
-            executed.value.bodyText,
-            now,
-            budget.deadline,
-          );
+    const page = isJsonMappedOperation(op)
+      ? mapJsonChapterPage(
+          recipe,
+          op as JsonOperationV2,
+          prepared.value,
+          executed.value.requestUrl,
+          executed.value.bodyText,
+          now,
+          budget.deadline,
+        )
+      : mapHtmlChapterPage(
+          recipe,
+          op as HtmlOperationV2,
+          prepared.value,
+          executed.value.requestUrl,
+          executed.value.bodyText,
+          now,
+          budget.deadline,
+        );
     if (!page.ok) return page;
     rawRows += page.value.chapters.length;
     for (const chapter of page.value.chapters) {
@@ -3092,7 +3202,9 @@ function mapJsonChapterPage(
   now: () => number,
   deadline: number,
 ): AppResult<ChapterPage> {
-  const parsed = parseBoundedJson(bodyText, RECIPE_LIMITS.responseBytes);
+  const payload = extractJsonPayload(op, bodyText, now, deadline);
+  if (!payload.ok) return payload;
+  const parsed = parseBoundedJson(payload.value, RECIPE_LIMITS.responseBytes);
   if (!parsed.ok) {
     return err(
       recipeError(RECIPE_ERROR_CODES.parseInvalid, 'Response is not valid JSON.', {
@@ -3104,7 +3216,7 @@ function mapJsonChapterPage(
   const root = parsed.value;
   const contextValues = resolveContextValues(op, root);
   if (!contextValues.ok) return contextValues;
-  const selection = selectJsonItems(op, root, RECIPE_LIMITS.chaptersItems);
+  const selection = selectJsonItems(op, root, RECIPE_LIMITS.chaptersItems, now, deadline);
   if (!selection.ok) return selection;
   const context: JsonMapperContext = {
     domains: recipe.domains,
@@ -3359,26 +3471,25 @@ async function runV2ChapterFeed(
       );
     }
 
-    const page =
-      op.response === 'json'
-        ? mapJsonChapterPage(
-            recipe,
-            op as JsonOperationV2,
-            prepared.value,
-            requestUrl.value,
-            response.value.bodyText,
-            now,
-            budget.deadline,
-          )
-        : mapHtmlChapterPage(
-            recipe,
-            op as HtmlOperationV2,
-            prepared.value,
-            requestUrl.value,
-            response.value.bodyText,
-            now,
-            budget.deadline,
-          );
+    const page = isJsonMappedOperation(op)
+      ? mapJsonChapterPage(
+          recipe,
+          op as JsonOperationV2,
+          prepared.value,
+          requestUrl.value,
+          response.value.bodyText,
+          now,
+          budget.deadline,
+        )
+      : mapHtmlChapterPage(
+          recipe,
+          op as HtmlOperationV2,
+          prepared.value,
+          requestUrl.value,
+          response.value.bodyText,
+          now,
+          budget.deadline,
+        );
     if (!page.ok) return page;
     pages += 1;
     rawRows += page.value.chapters.length;

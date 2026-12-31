@@ -244,14 +244,14 @@ export function hasImagePace(
   );
 }
 
-/** Image hosts version their files as `?v=<stamp>`; refusing it refuses every page (#894). */
+/**
+ * Image hosts version their files as `?v=<stamp>` (#894) or a bare numeric
+ * asset timestamp such as `?<unix-seconds>` (Rails/Paperclip/CDN cache busters).
+ */
 function isCacheBuster(plan: string, name: string, values: readonly string[]): boolean {
-  return (
-    isResourcePlan(plan) &&
-    name === 'v' &&
-    values.length === 1 &&
-    /^[A-Za-z0-9._-]{1,64}$/.test(values[0] ?? '')
-  );
+  if (!isResourcePlan(plan) || values.length !== 1) return false;
+  if (name === 'v') return /^[A-Za-z0-9._-]{1,64}$/.test(values[0] ?? '');
+  return values[0] === '' && /^\d{1,16}$/.test(name);
 }
 
 export interface PlanCompileError {
@@ -1847,9 +1847,17 @@ function validateSinglePlanIntent(
     return denied('path', 'The request path is outside the reviewed plan.');
   }
   const names = [...url.searchParams.keys()];
+  let undeclaredCacheBusters = 0;
   for (const name of names) {
     const grant = plan.query.get(name);
-    if (grant === undefined && isCacheBuster(plan.name, name, queryValues(url, name))) continue;
+    if (
+      grant === undefined &&
+      undeclaredCacheBusters === 0 &&
+      isCacheBuster(plan.name, name, queryValues(url, name))
+    ) {
+      undeclaredCacheBusters += 1;
+      continue;
+    }
     if (grant === undefined) return denied('query', 'A query parameter is not declared.');
     const values = queryValues(url, name);
     if (

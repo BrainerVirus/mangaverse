@@ -419,7 +419,12 @@ export async function runRecipeParity(
     if (list.outcome === 'site-unreachable') return { outcome: 'site-unreachable', test, checks };
   }
 
-  const covers = texts(titles, 'coverUrl').slice(0, 2);
+  const coverRows = [
+    ...titles,
+    ...reports.slice(1).flatMap((report) => report.operations.flatMap(rowsOf)),
+    ...test.operations.flatMap(rowsOf),
+  ];
+  const covers = [...new Set(texts(coverRows, 'coverUrl'))].slice(0, 2);
   const coverResult = await checkImages(
     'cover',
     covers.map((url) => ({ url, referer: coverReferer(recipe) })),
