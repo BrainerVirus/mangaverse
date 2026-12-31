@@ -25,11 +25,11 @@
     {
       "providerId": "mangadex",
       "version": "0.1.3",
-      "revision": 2,
-      "digest": "4d1d3f9aa076eecff65158166453b52faf1a84c52b5cc5b48270244bbe99913d",
+      "revision": 1,
+      "digest": "fb7e79533a8645d616383733ccda205214e12fb4f6f18fb8cadf1c9b1253412b",
       "publisherId": "mangaverse",
-      "keyId": "mangaverse-gateway-official-v2",
-      "signature": "-aKD7LYmhyFrBzWaVDnJosggwVy9Uy4Qg1cUJ4bRceiQ8iW-3qbXGGMR17t65-AVog715t-slUZLb1I5rLy6Dg",
+      "keyId": "mangaverse-slice13-reference",
+      "signature": "ms8T5ZHvUiYN9dx0a_aUSF-TS6fxAlv_Zaz3ljkQDWoqohu1_9Yg3EvAo2vCZO44RFpan1A20hrUXlwsrLOgAg",
       "enabled": true,
       "document": {
         "schemaVersion": 2,
@@ -49,53 +49,33 @@
           "search": {
             "response": "json",
             "contentTypes": ["application/json"],
-            "steps": [
-              {
-                "method": "GET",
-                "url": "https://api.mangadex.org/manga?limit={limit}&offset={offset}&title={title}&includes[]=cover_art&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic&availableTranslatedLanguage[]={language}&includedTags[]={includedTag}&excludedTags[]={excludedTag}&order[latestUploadedChapter]=desc&order[followedCount]=desc&order[createdAt]=desc&order[rating]=desc&createdAtSince={createdAtSince}",
-                "params": {
-                  "limit": {
-                    "type": "integer"
-                  },
-                  "offset": {
-                    "type": "integer"
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "language": {
-                    "type": "string"
-                  },
-                  "includedTag": {
-                    "type": "string"
-                  },
-                  "excludedTag": {
-                    "type": "string"
-                  },
-                  "createdAtSince": {
-                    "type": "string"
-                  }
-                }
-              },
-              {
-                "method": "GET",
-                "url": "https://api.mangadex.org/statistics/manga?manga[]={mangaId}",
-                "params": {
-                  "mangaId": {
-                    "type": "string"
-                  }
-                }
-              },
-              {
-                "method": "GET",
-                "url": "https://api.mangadex.org/chapter?limit={limit}&order[readableAt]=desc&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic",
-                "params": {
-                  "limit": {
-                    "type": "integer"
-                  }
+            "request": {
+              "method": "GET",
+              "url": "https://api.mangadex.org/manga?limit={limit}&offset={offset}&title={title}&includes[]=cover_art&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic&availableTranslatedLanguage[]={language}&includedTags[]={includedTag}&excludedTags[]={excludedTag}&order[latestUploadedChapter]=desc&order[followedCount]=desc&order[createdAt]=desc&order[rating]=desc&createdAtSince={createdAtSince}",
+              "params": {
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "language": {
+                  "type": "string"
+                },
+                "includedTag": {
+                  "type": "string"
+                },
+                "excludedTag": {
+                  "type": "string"
+                },
+                "createdAtSince": {
+                  "type": "string"
                 }
               }
-            ]
+            }
           },
           "detail": {
             "response": "json",
@@ -3450,6 +3430,158 @@
         "limits": {
           "maxBytes": 8388608,
           "timeoutMs": 20000,
+          "maxRedirects": 5
+        }
+      }
+    },
+    {
+      "providerId": "mangadex",
+      "version": "0.1.3",
+      "revision": 2,
+      "digest": "4d1d3f9aa076eecff65158166453b52faf1a84c52b5cc5b48270244bbe99913d",
+      "enabled": true,
+      "document": {
+        "schemaVersion": 2,
+        "id": "mangadex",
+        "name": "MangaDex web gateway descriptor",
+        "version": "0.1.3",
+        "source": "https://mangadex.org",
+        "domains": ["api.mangadex.org", "uploads.mangadex.org", "*.mangadex.network"],
+        "languages": ["en"],
+        "contentFlags": {
+          "nsfw": true,
+          "suggestive": true,
+          "violence": true
+        },
+        "capabilities": ["search", "detail", "chapters", "pages"],
+        "operations": {
+          "search": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "steps": [
+              {
+                "method": "GET",
+                "url": "https://api.mangadex.org/manga?limit={limit}&offset={offset}&title={title}&includes[]=cover_art&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic&availableTranslatedLanguage[]={language}&includedTags[]={includedTag}&excludedTags[]={excludedTag}&order[latestUploadedChapter]=desc&order[followedCount]=desc&order[createdAt]=desc&order[rating]=desc&createdAtSince={createdAtSince}",
+                "params": {
+                  "limit": {
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "type": "integer"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "language": {
+                    "type": "string"
+                  },
+                  "includedTag": {
+                    "type": "string"
+                  },
+                  "excludedTag": {
+                    "type": "string"
+                  },
+                  "createdAtSince": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "method": "GET",
+                "url": "https://api.mangadex.org/statistics/manga?manga[]={mangaId}",
+                "params": {
+                  "mangaId": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "method": "GET",
+                "url": "https://api.mangadex.org/chapter?limit={limit}&order[readableAt]=desc&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic",
+                "params": {
+                  "limit": {
+                    "type": "integer"
+                  }
+                }
+              }
+            ]
+          },
+          "detail": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.mangadex.org/manga/{mangaId}?includes[]=cover_art&includes[]=author&includes[]=artist",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.mangadex.org/manga/{mangaId}/feed?limit={limit}&offset={offset}&order[chapter]=asc&translatedLanguage[]={translatedLanguage}",
+              "params": {
+                "mangaId": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                },
+                "translatedLanguage": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pages": {
+            "response": "json",
+            "contentTypes": ["application/json"],
+            "request": {
+              "method": "GET",
+              "url": "https://api.mangadex.org/at-home/server/{chapterId}",
+              "params": {
+                "chapterId": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "resources": {
+          "cover": {
+            "origins": ["https://uploads.mangadex.org"],
+            "pathTemplates": ["/covers/{id}/{file}"],
+            "contentTypes": ["image/*"]
+          },
+          "page": {
+            "origins": ["https://uploads.mangadex.org", "https://*.mangadex.network"],
+            "pathTemplates": ["/data/{hash}/{file}", "/data-saver/{hash}/{file}"],
+            "contentTypes": ["image/*"]
+          }
+        },
+        "redirects": [
+          {
+            "from": "api.mangadex.org",
+            "to": "https://uploads.mangadex.org",
+            "pathTemplates": [
+              "/covers/{id}/{file}",
+              "/data/{hash}/{file}",
+              "/data-saver/{hash}/{file}"
+            ],
+            "contentTypes": ["image/*"]
+          }
+        ],
+        "limits": {
+          "maxBytes": 8388608,
+          "timeoutMs": 10000,
           "maxRedirects": 5
         }
       }
