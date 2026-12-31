@@ -100,6 +100,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The update card at the bottom of the screen no longer hides the top scroll fade on tablets and computers, retrying a failed cover-cache size save resends the requested size, and slider holds stay isolated per pointer type.
 - A shop that gives only the day of a chapter, without the hour, shows it under that day for every reader. It could land one day early west of Greenwich. A chapter called "Chapter 12 #3" counts as chapter 12.
 - The Motion and Transparency switches read as off while both were fully on.
 - The shadow at the top of a scrolled page no longer stands beside a pinned search bar, Discover title or notice, and the lines between the sidebar's sections show in every theme.
