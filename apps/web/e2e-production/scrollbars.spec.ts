@@ -166,8 +166,10 @@ test.describe('themed scrollbars', () => {
     quickOnboarding,
   }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/settings');
-    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible({ timeout: 20_000 });
+    await page.goto('/settings/app');
+    await expect(page.getByRole('heading', { name: 'App settings' })).toBeVisible({
+      timeout: 20_000,
+    });
 
     const report = await readScrollReport(page);
     expect(report.mainScrolls || report.documentScrolls, 'settings is long enough to scroll').toBe(
