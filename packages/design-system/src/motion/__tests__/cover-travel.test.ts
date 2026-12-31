@@ -350,4 +350,42 @@ describe('cover travel', () => {
     expect(startViewTransition).toHaveBeenCalledOnce();
     expect(flights()[0]?.[0][1]).toMatchObject({ transform: 'translate(30px, 40px)' });
   });
+
+  it('suppresses startViewTransition inside a router popstate listener registered after installCoverTravel, and clears on same-pathname popstate', async () => {
+    const uninstall = installCoverTravel();
+    let handled: Promise<void> | undefined;
+    const hero = cover('m-1', { x: 0, y: 0 }, 'data-detail-cover');
+    const routerPopState = () => {
+      handled = withCoverTravel(async () => {
+        hero.remove();
+        cover('m-1', { x: 20, y: 30 });
+      }, BACK);
+    };
+    window.addEventListener('popstate', routerPopState);
+    try {
+      const pop = new PopStateEvent('popstate');
+      Object.defineProperty(pop, 'hasUAVisualTransition', { value: true });
+      window.dispatchEvent(pop);
+      await handled;
+      expect(startViewTransition).not.toHaveBeenCalled();
+      expect(consumeUaRouteTransition()).toBe(true);
+      expect(consumeUaRouteTransition()).toBe(false);
+
+      // Same-pathname popstate clears UA flags instead of leaving them armed for a later route.
+      const samePathPop = new PopStateEvent('popstate');
+      Object.defineProperty(samePathPop, 'hasUAVisualTransition', { value: true });
+      window.removeEventListener('popstate', routerPopState);
+      window.dispatchEvent(samePathPop);
+      await withCoverTravel(async () => {}, {
+        from: '/library',
+        to: '/library',
+        title: null,
+        toReader: false,
+      });
+      expect(consumeUaRouteTransition()).toBe(false);
+    } finally {
+      window.removeEventListener('popstate', routerPopState);
+      uninstall();
+    }
+  });
 });

@@ -37,11 +37,11 @@ const LANDING_WAIT_MS = 200;
 /** A press that opened nothing must not lift its cover on a later, unrelated navigation. */
 const PRESS_LIFE_MS = 5_000;
 /** Horizontal zone along each screen edge where iOS/Android swipe-back gestures begin. */
-const EDGE_SWIPE_ZONE_PX = 44;
+const EDGE_SWIPE_ZONE_PX = 32;
 /** Horizontal travel past which an edge touch counts as a swipe rather than a tap. */
 const EDGE_SWIPE_MIN_DX_PX = 24;
 /** How long an edge swipe / touchcancel remains attributable to an ensuing `popstate`. */
-const EDGE_SWIPE_LIFE_MS = 2_500;
+const EDGE_SWIPE_LIFE_MS = 1_200;
 /** How long a UA visual transition suppresses both view transitions and outlet enter tweens. */
 const UA_TRANSITION_LIFE_MS = 1_500;
 
@@ -106,11 +106,18 @@ function isRecentEdgeSwipe(now: number): boolean {
 }
 
 function consumeUaCoverTransition(): boolean {
-  if (uaVisualTransition === null) return false;
-  if (
-    uaVisualTransition.coverChecked ||
-    performance.now() - uaVisualTransition.at >= UA_TRANSITION_LIFE_MS
-  ) {
+  const now = performance.now();
+  if (uaVisualTransition === null) {
+    // Fallback if a router popstate listener ran before our own popstate listener:
+    // an active/recent edge-swipe cancellation still suppresses both cover and outlet enters.
+    if (isRecentEdgeSwipe(now)) {
+      edgeTouch = null;
+      uaVisualTransition = { at: now, coverChecked: true, outletChecked: false };
+      return true;
+    }
+    return false;
+  }
+  if (uaVisualTransition.coverChecked || now - uaVisualTransition.at >= UA_TRANSITION_LIFE_MS) {
     uaVisualTransition = null;
     return false;
   }
@@ -534,6 +541,10 @@ export function withCoverTravel(
   commit: () => Promise<void>,
   { from, to, title, toReader }: CoverTravelRoute,
 ): Promise<void> {
+  if (from === to) {
+    uaVisualTransition = null;
+    return commit();
+  }
   if (consumeUaCoverTransition()) {
     ++flight;
     clearLayers();

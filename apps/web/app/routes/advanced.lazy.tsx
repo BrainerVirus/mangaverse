@@ -48,9 +48,7 @@ function AdvancedIndex() {
   const advancedTools = localizeSettingsNav((descriptor) => i18n._(descriptor), {
     sections: ADVANCED_SECTIONS,
     desktop: true,
-  })
-    .flatMap((section) => section.items)
-    .filter((item) => item.to !== '/advanced');
+  }).flatMap((section) => section.items);
   const invitesTool = {
     to: '/advanced/invites',
     label: t({ id: 'invites.title', message: 'Invites' }),

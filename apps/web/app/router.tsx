@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { createRouter } from '@tanstack/react-router';
-import { withCoverTravel } from '@app/design-system/motion';
+import { installCoverTravel, withCoverTravel } from '@app/design-system/motion';
 import type { PlatformCapabilities } from '@app/platform';
 import { routeTree } from './routeTree.gen';
 import { NotFoundPage, RouteErrorPage } from './components/StatusPages.js';
@@ -38,6 +38,10 @@ function LocalizedRoutePending() {
 }
 
 export function getRouter(options: { platformDetectFn?: () => PlatformCapabilities } = {}) {
+  // Register before `createRouter` attaches TanStack History's `popstate` listener: on `window`
+  // (`AT_TARGET`), listeners run in registration order regardless of capture, so ours must run
+  // first to see `PopStateEvent.hasUAVisualTransition` before `startViewTransition` fires.
+  installCoverTravel();
   const router = createRouter({
     routeTree,
     context: {
@@ -58,7 +62,7 @@ export function getRouter(options: { platformDetectFn?: () => PlatformCapabiliti
   router.startViewTransition = (commit) => {
     const from = router.stores.resolvedLocation.get()?.pathname;
     const to = router.latestLocation.pathname;
-    if (from === undefined || from === to) return commit();
+    if (from === undefined) return commit();
     const title = /^\/manga\/([^/]+)$/.exec(to)?.[1];
     return withCoverTravel(commit, {
       from,
