@@ -48,6 +48,7 @@ function UpdatePromptCard({ isApplying }: { readonly isApplying: boolean }) {
     <section
       aria-label={title}
       data-testid="update-prompt"
+      data-notice-bottom=""
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col px-3 pb-3 tablet:px-6 tablet:pb-6"
     >
       <div

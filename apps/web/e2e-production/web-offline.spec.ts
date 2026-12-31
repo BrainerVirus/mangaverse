@@ -409,6 +409,12 @@ test('Given a new shell version, When dismissed or accepted from the shell, Then
   const banner = shell.getByText('A new version is ready');
   await expect(banner).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('A new version is ready')).toHaveCount(0);
+  // The card stands at the bottom, so the shadow under the top edge stays.
+  expect(
+    await shell.evaluate(
+      () => getComputedStyle(document.querySelector('main')!, '::before').display,
+    ),
+  ).not.toBe('none');
 
   const expectedWorker = new URL('/sw.js?update=e2e', shell.url()).href;
   const workerState = () =>

@@ -158,4 +158,19 @@ describe('sliderFollow', () => {
     gsap.ticker.tick();
     expect(pushed(thumb)).toBeCloseTo(-20);
   });
+
+  it('Given a finger on it, When a mouse is pressed too, Then the thumb stays with the finger', () => {
+    const { control, thumb } = slider(2);
+    const touch = { pointerId: 1, clientX: 110, isPrimary: true, pointerType: 'touch' };
+    sliderFollow(control, touch);
+    move('pointermove', 128);
+    sliderFollow(control, { pointerId: 9, clientX: 40, isPrimary: true, pointerType: 'mouse' });
+    move('pointermove', 60, { pointerId: 9, pointerType: 'mouse', buttons: 1 });
+    gsap.ticker.tick();
+    expect(pushed(thumb)).toBeCloseTo(18);
+    sliderFollow(control, { ...touch, pointerId: 2 });
+    move('pointermove', 90, { pointerId: 2 });
+    gsap.ticker.tick();
+    expect(pushed(thumb)).toBeCloseTo(-20);
+  });
 });

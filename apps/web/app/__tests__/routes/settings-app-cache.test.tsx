@@ -63,10 +63,10 @@ describe('space for covers', () => {
     expect((await findSpace()).getAttribute('aria-valuetext')).toBe('250 MB');
   });
 
-  it('offers a retry beside the slider when the size was not saved', async () => {
+  it('Given a size that was not saved, When Retry is pressed, Then that size is sent again', async () => {
     const durable = getDefaultAppSettings();
     mocks.fetch.mockResolvedValue({ settings: durable });
-    mocks.save.mockResolvedValue(
+    mocks.save.mockResolvedValueOnce(
       err(createAppError({ code: 'storage.error', message: 'storage unavailable' })),
     );
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -80,7 +80,13 @@ describe('space for covers', () => {
     fireEvent.keyUp(space, { key: 'ArrowRight' });
     const retry = await screen.findByRole('button', { name: 'Retry' });
     expect(durable.imageCacheLimitBytes).toBe(524288000);
+    // The saved size is read back after the failure; Retry must not send that one.
+    await waitFor(() => expect(mocks.fetch.mock.calls.length).toBeGreaterThan(1));
+    mocks.save.mockResolvedValueOnce(ok(undefined));
     fireEvent.click(retry);
     await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(2));
+    const sent = mocks.save.mock.calls.map(([, settings]) => settings.imageCacheLimitBytes);
+    expect(sent[0]).toBeGreaterThan(durable.imageCacheLimitBytes);
+    expect(sent[1]).toBe(sent[0]);
   });
 });

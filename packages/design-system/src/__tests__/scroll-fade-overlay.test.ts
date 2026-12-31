@@ -40,7 +40,7 @@ describe('scroll fade overlay (Option A Cast Shadow)', () => {
     expect(block).toContain('animation-range: 0 var(--fade);');
     expect(block).toContain('&:has([data-no-bottom-fade])::after');
     expect(block).toContain('&:has([data-no-top-fade])::before');
-    expect(block).toContain('&:has(> [data-app-notices] > *)::before');
+    expect(block).toContain('&:has(> [data-app-notices] > :not([data-notice-bottom]))::before');
     expect(block).toContain('display: none;');
     // The 4-stop eased falloff: full stop, 64% at 25%, 24% at 58%, transparent at 100%.
     expect(block).toContain(

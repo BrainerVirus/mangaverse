@@ -30,7 +30,6 @@ export interface AppSettingsPageProps {
   readonly isLoading: boolean;
   readonly isError: boolean;
   readonly onRetryLoad?: () => void;
-  readonly onRetryCacheSave?: (settings: AppSettings) => void;
   /** Save feedback for the instant (toggle/select) commits; absent renders no status. */
   readonly saveState?: SaveState;
   readonly onRetrySave?: () => void;
@@ -126,7 +125,6 @@ function LocalizedAppSettingsPage({
   dnsSaveError = false,
   syncSection,
   onRetryLoad,
-  onRetryCacheSave,
   saveState,
   onRetrySave,
 }: AppSettingsPageProps) {
@@ -302,11 +300,7 @@ function LocalizedAppSettingsPage({
                       onChange({ ...settings, imageCacheLimitBytes }, 'cache')
                     }
                     onInteractionEnd={onInteractionEnd}
-                    onRetry={
-                      cacheSaveError && onRetryCacheSave !== undefined
-                        ? () => onRetryCacheSave(settings)
-                        : undefined
-                    }
+                    onRetry={cacheSaveError ? onRetrySave : undefined}
                   />
                 </DividedRow>
                 <SettingToggleRow

@@ -3359,9 +3359,10 @@
     &:has([data-no-top-fade])::before {
       display: none;
     }
-    /* So does a notice, pinned to the top from the tablet class: its corners are round. */
+    /* So does a notice, pinned to the top from the tablet class: its corners are round. The
+       update card stands at the bottom of the screen (`data-notice-bottom`) and does not count. */
     @media (width >= 37.5rem) {
-      &:has(> [data-app-notices] > *)::before {
+      &:has(> [data-app-notices] > :not([data-notice-bottom]))::before {
         display: none;
       }
     }
