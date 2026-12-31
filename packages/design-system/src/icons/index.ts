@@ -13,6 +13,8 @@ const o = (x: number, y: number, r: number) =>
 /** The smallest dab: one touch of the pen. */
 const dot = (x: number, y: number) => `M${x} ${y}h.01`;
 const RING = o(12, 12, 9);
+const DASHES =
+  'M9.2 3.45a9 9 0 0 1 5.6 0M18.9 6.2a9 9 0 0 1 2.05 5.2M20.2 15.7a9 9 0 0 1-3.8 4.15M12.4 21a9 9 0 0 1-5.4-1.5M4 16.2a9 9 0 0 1-.9-5.5M4.9 6.5l.6-.7';
 const LENS = `${o(10.5, 10.5, 6.5)}M15.4 15.4 21 21`;
 const CLOUD = 'M7 18.5a4.6 4.6 0 0 1 .6-9.1A6 6 0 0 1 19 10.6a4 4 0 0 1-.6 7.9z';
 const SHIELD = 'M12 2.8 4.5 5.6v5.8c0 4.7 3.1 7.8 7.5 9.8 4.4-2 7.5-5.1 7.5-9.8V5.6z';
@@ -174,9 +176,23 @@ export const X = /* @__PURE__ */ createIcon('x', 'turn', ['a', 'M6 6l12 12M18 6 
 export const Plus = /* @__PURE__ */ createIcon('plus', 'turn', ['a', 'M12 4.5v15M4.5 12h15']);
 export const Minus = /* @__PURE__ */ createIcon('minus', null, 'M4.5 12h15');
 export const Circle = /* @__PURE__ */ createIcon('circle', null, RING);
-export const CircleDashed = /* @__PURE__ */ createIcon('circle-dashed', 'turn', [
+export const CircleDashed = /* @__PURE__ */ createIcon('circle-dashed', 'turn', ['a', DASHES]);
+export const CircleDotDashed = /* @__PURE__ */ createIcon(
+  'circle-dot-dashed',
+  'turn',
+  ['a', DASHES],
+  ['ink', o(12, 12, 2.2)],
+);
+export const CirclePause = /* @__PURE__ */ createIcon(
+  'circle-pause',
+  'hop',
+  RING,
+  ['a', 'M9.8 9v6'],
+  ['b', 'M14.2 9v6'],
+);
+export const CircleSlash = /* @__PURE__ */ createIcon('circle-slash', 'draw', RING, [
   'a',
-  'M9.2 3.45a9 9 0 0 1 5.6 0M18.9 6.2a9 9 0 0 1 2.05 5.2M20.2 15.7a9 9 0 0 1-3.8 4.15M12.4 21a9 9 0 0 1-5.4-1.5M4 16.2a9 9 0 0 1-.9-5.5M4.9 6.5l.6-.7',
+  'm5.7 5.7 12.6 12.6',
 ]);
 export const CircleAlert = /* @__PURE__ */ createIcon(
   'circle-alert',
