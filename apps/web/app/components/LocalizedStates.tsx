@@ -32,6 +32,38 @@ export function ErrorState(props: AppErrorStateProps) {
   );
 }
 
+function ErrorDetailsControl({
+  detailsAction,
+  copied,
+  copyFailed,
+}: {
+  readonly detailsAction: NonNullable<ErrorStateProps['detailsAction']>;
+  readonly copied: string;
+  readonly copyFailed: string;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Button variant="ghost" onClick={detailsAction.onClick}>
+          <Copy aria-hidden />
+          {detailsAction.label}
+        </Button>
+        {detailsAction.status === 'copied' ? (
+          <output className="type-meta text-muted-foreground">{copied}</output>
+        ) : null}
+        {detailsAction.status === 'failed' ? (
+          <output className="type-meta text-muted-foreground">{copyFailed}</output>
+        ) : null}
+      </div>
+      {detailsAction.status === 'failed' && detailsAction.fallbackText !== undefined ? (
+        <code className="type-body max-w-prose break-words text-muted-foreground">
+          {detailsAction.fallbackText}
+        </code>
+      ) : null}
+    </div>
+  );
+}
+
 function LocalizedErrorState({
   title,
   message,
@@ -89,25 +121,11 @@ function LocalizedErrorState({
       }
       tertiary={
         detailsAction === undefined ? undefined : (
-          <div className="flex flex-col items-center gap-2">
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <Button variant="ghost" onClick={detailsAction.onClick}>
-                <Copy aria-hidden />
-                {detailsAction.label}
-              </Button>
-              {detailsAction.status === 'copied' ? (
-                <output className="type-meta text-muted-foreground">{copy.copied}</output>
-              ) : null}
-              {detailsAction.status === 'failed' ? (
-                <output className="type-meta text-muted-foreground">{copy.copyFailed}</output>
-              ) : null}
-            </div>
-            {detailsAction.status === 'failed' && detailsAction.fallbackText !== undefined ? (
-              <code className="type-body max-w-prose break-words text-muted-foreground">
-                {detailsAction.fallbackText}
-              </code>
-            ) : null}
-          </div>
+          <ErrorDetailsControl
+            detailsAction={detailsAction}
+            copied={copy.copied}
+            copyFailed={copy.copyFailed}
+          />
         )
       }
     >
