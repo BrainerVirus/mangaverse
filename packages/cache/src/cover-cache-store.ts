@@ -21,7 +21,7 @@ import {
   type ByteFetchPriority,
 } from './byte-fetch-scheduler.js';
 import { isPlaceholderImage, PLACEHOLDER_IMAGE_FAILURE } from './placeholder-images.js';
-import { touchCacheEntryThrottled } from './touch-throttle.js';
+import { noteCacheUse } from './touch-throttle.js';
 import {
   gateCachedImageBytes,
   gateCachedImageMetadata,
@@ -286,7 +286,7 @@ export async function getCachedCoverObjectUrlOutcome(
   }
   if (storedUrl.kind === 'missing') return { kind: 'miss' };
   if (storedUrl.kind === 'resolved') {
-    await touchCacheEntryThrottled(input.db, entry.id);
+    noteCacheUse(input.db, entry.id);
     return { kind: 'resolved', result: { objectUrl: storedUrl.url, fromCache: true } };
   }
 
@@ -318,7 +318,7 @@ export async function getCachedCoverObjectUrlOutcome(
     };
   }
 
-  await touchCacheEntryThrottled(input.db, entry.id);
+  noteCacheUse(input.db, entry.id);
   return { kind: 'resolved', result: { objectUrl, fromCache: true } };
 }
 

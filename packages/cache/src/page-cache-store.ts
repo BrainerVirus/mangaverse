@@ -34,7 +34,7 @@ import { scheduleByteFetch, type ByteFetchPriority } from './byte-fetch-schedule
 import { deleteBlobKeys } from './blob-deletes.js';
 import { downscaleForDisplay } from './display-downscale.js';
 import { isPlaceholderImage, PLACEHOLDER_IMAGE_FAILURE } from './placeholder-images.js';
-import { touchCacheEntryThrottled } from './touch-throttle.js';
+import { noteCacheUse } from './touch-throttle.js';
 import {
   gateCachedImageBytes,
   gateCachedImageMetadata,
@@ -497,7 +497,7 @@ export async function getCachedPageObjectUrlOutcome(
     return { kind: 'miss' };
   }
   if (storedUrl.kind === 'resolved') {
-    await touchCacheEntryThrottled(input.db, entry.id);
+    noteCacheUse(input.db, entry.id);
     return {
       kind: 'resolved',
       result: {
@@ -534,7 +534,7 @@ export async function getCachedPageObjectUrlOutcome(
     return { kind: 'miss' };
   }
 
-  await touchCacheEntryThrottled(input.db, entry.id);
+  noteCacheUse(input.db, entry.id);
   return {
     kind: 'resolved',
     result: { objectUrl, fromCache: true, byteSize: blobResult.value.data.byteLength },

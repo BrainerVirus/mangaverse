@@ -57,6 +57,11 @@ type ReaderSettingsSave = {
   readonly revision: number;
 };
 
+/** Pages of the next chapter that load early: enough for a fast scroll past its start. */
+const NEXT_CHAPTER_FIRST_PAGES = 6;
+/** Fewer at a time than the open chapter takes, whose pages may still be loading. */
+const NEXT_CHAPTER_CONCURRENCY = 2;
+
 function ReaderRoute() {
   const { chapterId: chapterIdParam } = Route.useParams();
   return (
@@ -306,14 +311,16 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
         // its `gcTime: 0` and reopen the chapter at a stale page.
         const nextData = await ports.pageSource(nextChapterId);
         if (nextData === undefined || coverCache === null || nextData.settings.dataSaver) return;
-        const firstPages = nextData.chapter.pages.slice(0, 3).map((page) => ({
-          pageIndex: page.index,
-          remoteUrl: page.image.url,
-          ...(page.image.referer !== undefined ? { referer: page.image.referer } : {}),
-          ...(page.image.locatorExpiresAt !== undefined
-            ? { locatorExpiresAt: page.image.locatorExpiresAt }
-            : {}),
-        }));
+        const firstPages = nextData.chapter.pages
+          .slice(0, NEXT_CHAPTER_FIRST_PAGES)
+          .map((page) => ({
+            pageIndex: page.index,
+            remoteUrl: page.image.url,
+            ...(page.image.referer !== undefined ? { referer: page.image.referer } : {}),
+            ...(page.image.locatorExpiresAt !== undefined
+              ? { locatorExpiresAt: page.image.locatorExpiresAt }
+              : {}),
+          }));
         if (firstPages.length === 0) return;
         await prefetchChapterPages({
           db: coverCache.db,
@@ -324,6 +331,7 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
           pages: firstPages,
           retention: 'read',
           budgetBytes: nextData.settings.prefetchBudgetBytes,
+          concurrency: NEXT_CHAPTER_CONCURRENCY,
         });
       })().catch(() => {
         // Best-effort background warm-up: navigating to Chapter N+1 still runs

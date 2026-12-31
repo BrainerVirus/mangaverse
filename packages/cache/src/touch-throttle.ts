@@ -20,7 +20,7 @@ function touchedMapFor(db: AppDrizzleDb): Map<string, number> {
  * Throttles `touchCacheEntry` SQLite writes per database handle so repeated
  * cache hits within 5 minutes do not trigger redundant OPFS/SQLite flushes.
  */
-export async function touchCacheEntryThrottled(db: AppDrizzleDb, entryId: string): Promise<void> {
+async function touchCacheEntryThrottled(db: AppDrizzleDb, entryId: string): Promise<void> {
   const map = touchedMapFor(db);
   const now = Date.now();
   const previous = map.get(entryId);
@@ -42,4 +42,12 @@ export async function touchCacheEntryThrottled(db: AppDrizzleDb, entryId: string
     }
     throw error;
   });
+}
+
+/**
+ * Notes that an image was shown without making it wait: the time of its last use only orders
+ * eviction, so a write that is slow or fails costs nothing on screen.
+ */
+export function noteCacheUse(db: AppDrizzleDb, entryId: string): void {
+  void touchCacheEntryThrottled(db, entryId).catch(() => undefined);
 }

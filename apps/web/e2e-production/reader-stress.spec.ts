@@ -1,8 +1,15 @@
 import { expect } from '@playwright/test';
-import { MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
+import { readFileSync } from 'node:fs';
+import {
+  fixturesDir,
+  MANGADEX_APP_MANGA_ID,
+  showReaderControls,
+  test,
+  waitForPingQuiet,
+} from './helpers.js';
 import { pagePng } from './raster-page.js';
 import { READER_PAGE_COUNT, pageCounter, scrollStripToPage } from './reader-strip-helpers.js';
-import { routeMangaDexImages } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -96,4 +103,46 @@ test('Given a cached chapter, When turns fire without waiting for paint, Then th
   expect(await page.getByTestId('reader-surface').locator('img').count()).toBeLessThanOrEqual(4);
   expect(errors).toEqual([]);
   expect(await page.evaluate(() => 2 + 2)).toBe(4);
+});
+
+test('Given a chapter that is all here, When its site then stops answering, Then the next chapter still opens on its page', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const nextId = '11111111-1111-4111-8111-111111111111';
+  const feed = JSON.parse(readFileSync(`${fixturesDir}/feed.json`, 'utf8'));
+  const next = structuredClone(feed.data[0]);
+  next.id = nextId;
+  next.attributes.chapter = '2';
+  next.attributes.title = 'The next chapter';
+  feed.data = [feed.data[0], next];
+  feed.total = 2;
+  await routeMangaDex(page, 'feed', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(feed) }),
+  );
+  let served = 0;
+  await routeMangaDexImages(page, 'pages', (route) => {
+    served += 1;
+    return route.fulfill({ status: 200, contentType: 'image/png', body: pagePng(800, 1200) });
+  });
+
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await page.getByRole('button', { name: CHAPTER_BUTTON }).click({ force: true });
+  await expect(pageCounter(page)).toHaveText(`1 / ${READER_PAGE_COUNT}`, { timeout: 30_000 });
+  // Nothing is turned: the whole chapter arrives, then the first pages of the next one.
+  await expect.poll(() => served, { timeout: 60_000 }).toBe(READER_PAGE_COUNT + 6);
+  await waitForPingQuiet(page);
+
+  await routeMangaDexImages(page, 'pages', (route) => route.abort());
+  await routeMangaDex(page, 'pages', (route) => route.abort());
+  await showReaderControls(page);
+  await page.getByRole('button', { name: 'Next chapter', exact: true }).first().click();
+  await expect(page).toHaveURL(new RegExp(nextId));
+  const shown = page.getByTestId('reader-surface').locator('img').first();
+  await expect(shown).toBeVisible();
+  await expect
+    .poll(() => shown.evaluate((image) => (image as HTMLImageElement).naturalWidth))
+    .toBe(800);
 });
