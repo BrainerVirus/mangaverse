@@ -59,6 +59,8 @@ type ReaderSettingsSave = {
 
 /** Pages of the next chapter that load early: enough for a fast scroll past its start. */
 const NEXT_CHAPTER_FIRST_PAGES = 6;
+/** Fewer at a time than the open chapter takes, whose pages may still be loading. */
+const NEXT_CHAPTER_CONCURRENCY = 2;
 
 function ReaderRoute() {
   const { chapterId: chapterIdParam } = Route.useParams();
@@ -329,6 +331,7 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
           pages: firstPages,
           retention: 'read',
           budgetBytes: nextData.settings.prefetchBudgetBytes,
+          concurrency: NEXT_CHAPTER_CONCURRENCY,
         });
       })().catch(() => {
         // Best-effort background warm-up: navigating to Chapter N+1 still runs

@@ -590,7 +590,47 @@ describe('useChapterPrefetch page-turn plans', () => {
     expect(await warmed({ rateLimited: true })).toBe(0);
     expect(await warmed({ bytes: 100 }, { prefetchBudgetBytes: 100 })).toBe(0);
     expect(await warmed({}, { lowMemoryMode: true })).toBe(0);
+    // The last pages of the chapter used up what was left of the budget.
+    expect(await warmed({ bytes: 60 }, { prefetchBudgetBytes: 100 })).toBe(0);
   });
+
+  it.each([
+    ['next to the open one', 1],
+    ['further on', 7],
+  ])(
+    'Given a page %s that the site does not have, When the reader turns, Then the next chapter waits for the last 25%%',
+    async (_where, broken) => {
+      mocks.prefetchChapterPages.mockReset();
+      mocks.prefetchChapterPages.mockImplementation((async (input: {
+        pages: { pageIndex: number }[];
+        onPage: (page: { pageIndex: number }, outcome: unknown) => void;
+      }) => {
+        const failed = input.pages.filter((page) => page.pageIndex === broken);
+        const gone = { code: 'network', message: '', gone: true };
+        for (const page of failed) input.onPage(page, { status: 'failed', failure: gone });
+        return {
+          downloadedBytes: 0,
+          cachedPages: 0,
+          fetchedPages: input.pages.length - failed.length,
+          failedPages: failed.length,
+          failures: [],
+        };
+      }) as never);
+      const onWarmNextChapter = vi.fn<(id: ReaderPageData['chapterId']) => void>();
+      const nextChapterId = 'chapter-2' as ReaderPageData['chapterId'];
+      const data = { ...buildData(12, { preloadAhead: 2 }), nextChapterId };
+      const root = createRoot(document.createElement('div'));
+      const open = (activePageIndex: number) =>
+        act(async () =>
+          root.render(<Probe {...{ data, context, activePageIndex, onWarmNextChapter }} />),
+        );
+      for (const page of [0, 2, 4]) await open(page);
+      expect(onWarmNextChapter).not.toHaveBeenCalled();
+      await open(8);
+      expect(onWarmNextChapter).toHaveBeenCalledTimes(1);
+      act(() => root.unmount());
+    },
+  );
 
   it('Given a chapter with nextChapterId, When reaching the last 25%, Then onWarmNextChapter fires once and respects dataSaver', async () => {
     mocks.prefetchChapterPages.mockReset();

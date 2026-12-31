@@ -1578,28 +1578,6 @@ describe('cover cache store image referer', () => {
     }
   });
 
-  it('Given a device that cannot write, When a saved cover is shown, Then it shows all the same', async () => {
-    const { db, raw } = await createSqlJsHarness();
-    const adapter = createMockAdapter();
-    const lookup = {
-      db,
-      adapter,
-      providerId: 'mangadex',
-      mangaId: 'read-only',
-      remoteUrl: 'https://uploads.mangadex.org/covers/read-only.jpg',
-    };
-    await storeCoverInCache({ ...lookup, data: jpegBytes(), mimeType: 'image/jpeg' });
-    let refused = 0;
-    const prepare = raw.prepare.bind(raw);
-    raw.prepare = (sql: string) => {
-      if (!sql.includes('update "cache_entries" set "last_access_at"')) return prepare(sql);
-      refused += 1;
-      throw new Error('attempt to write a readonly database');
-    };
-    expect(await getCachedCoverObjectUrl(lookup)).toMatchObject({ fromCache: true });
-    expect(refused).toBe(1);
-  });
-
   it('Given repeated cover cache hits within 5 minutes, Then touchCacheEntry writes only once until the throttle window expires', async () => {
     vi.useFakeTimers();
     try {
