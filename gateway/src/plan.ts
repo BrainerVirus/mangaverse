@@ -244,14 +244,14 @@ export function hasImagePace(
   );
 }
 
-/** Image hosts version their files as `?v=<stamp>`; refusing it refuses every page (#894). */
+/**
+ * Image hosts version their files as `?v=<stamp>` (#894) or a bare numeric
+ * asset timestamp such as `?<unix-seconds>` (Rails/Paperclip/CDN cache busters).
+ */
 function isCacheBuster(plan: string, name: string, values: readonly string[]): boolean {
-  return (
-    isResourcePlan(plan) &&
-    name === 'v' &&
-    values.length === 1 &&
-    /^[A-Za-z0-9._-]{1,64}$/.test(values[0] ?? '')
-  );
+  if (!isResourcePlan(plan) || values.length !== 1) return false;
+  if (name === 'v') return /^[A-Za-z0-9._-]{1,64}$/.test(values[0] ?? '');
+  return values[0] === '' && /^\d{1,16}$/.test(name);
 }
 
 export interface PlanCompileError {

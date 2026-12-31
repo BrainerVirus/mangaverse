@@ -1169,3 +1169,65 @@ test("a static-index clientFilter search recipe compiles cleanly without {query}
   assert.equal(deniedQuery.status, 403);
   assert.equal(upstreamCalls(harness.calls, "api.static-shop.example").length, 1);
 });
+
+test("resource cover and page plans accept bare numeric cache-buster timestamps and refuse other queries", () => {
+  const doc = compiled({
+    schemaVersion: 2,
+    id: "timestamped-covers",
+    version: "1.0.0",
+    domains: ["cdn.example.test"],
+    operations: {
+      search: {
+        response: "html",
+        request: { method: "GET", url: "https://cdn.example.test/list" },
+      },
+    },
+    resources: {
+      cover: {
+        origins: ["https://cdn.example.test"],
+        pathTemplates: ["/{*path}"],
+        contentTypes: ["image/*"],
+      },
+      page: {
+        origins: ["https://cdn.example.test"],
+        pathTemplates: ["/{*path}"],
+        contentTypes: ["image/*"],
+      },
+    },
+  });
+  const cover = doc.resources.get("cover");
+  const page = doc.resources.get("page");
+  const search = doc.operations.get("search");
+  assert.ok(cover && page && search);
+
+  assert.equal(
+    validatePlanIntent(doc, cover, intent("https://cdn.example.test/covers/a.jpg?1359562508")).ok,
+    true,
+  );
+  assert.equal(
+    validatePlanIntent(doc, page, intent("https://cdn.example.test/pages/1.webp?1786358505")).ok,
+    true,
+  );
+  assert.equal(
+    validatePlanIntent(doc, cover, intent("https://cdn.example.test/covers/a.jpg?v=2026")).ok,
+    true,
+  );
+
+  // Refuse non-numeric bare queries, valued numeric params, overly long stamps, and metadata ops
+  for (const bad of [
+    "https://cdn.example.test/covers/a.jpg?token",
+    "https://cdn.example.test/covers/a.jpg?1359562508=1",
+    "https://cdn.example.test/covers/a.jpg?12345678901234567",
+  ]) {
+    const res = validatePlanIntent(doc, cover, intent(bad));
+    assert.equal(res.ok, false, `expected ${bad} to be denied`);
+    assert.equal(res.constraint, "query");
+  }
+  const metaNumeric = validatePlanIntent(
+    doc,
+    search,
+    intent("https://cdn.example.test/list?1359562508"),
+  );
+  assert.equal(metaNumeric.ok, false);
+  assert.equal(metaNumeric.constraint, "query");
+});

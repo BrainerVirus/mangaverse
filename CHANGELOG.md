@@ -7,8 +7,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- v2 recipes can now extract embedded JSON payloads from HTML pages (`jsonScript`), substitute per-item fields in JSON templates (`values`), and filter JSON item lists (`itemFilter`), unlocking direct CDN covers and full Discover sections on Next.js sources such as Flame Comics.
+- Drafted nightly gateway policy entries for Flame Comics 1.1.0 and Dynasty Scans 1.1.0.
+
 ### Fixed
 
+- Web gateway resource plans (`cover` and `page`) now accept bare numeric asset cache-buster timestamps (such as `?1359562508`), fixing cover loading on sites like Dynasty Scans.
 - Expanded Discover sections no longer snap scroll back when page 2 loads, Most read cards now have the library heart button, Discover poster cover fades stay above arriving cover art during swipes, and app error states render the crafted themed status scene instead of a raw red alert box.
 - Nested Settings pages (Backup, Storage, Theme, and Advanced tools) now show the Back button to Settings, Settings no longer repeats an Advanced row under the Advanced section, and mobile edge-swipe back no longer replays cover or route-enter animations after the swipe completes.
 
