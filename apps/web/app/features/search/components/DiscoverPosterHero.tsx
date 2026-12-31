@@ -2,10 +2,10 @@ import { useId, useMemo, useReducer, useRef, type ReactNode, type UIEvent } from
 import { useLingui } from '@lingui/react/macro';
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { getDefaultProviderId, largeCoverCacheId, useCoverObjectUrl } from '@app/cache';
-import { Button, cn, Skeleton } from '@app/design-system';
+import { Button, cn, HeartMark, Skeleton } from '@app/design-system';
 import { getReducedMotionPreference, togglePop } from '@app/design-system/motion';
 import { getMangaCoverUrl, type MangaId, type MangaIdentity } from '@app/shared';
-import { Heart, LoaderCircle, Play } from 'lucide-react';
+import { LoaderCircle, Play } from 'lucide-react';
 import { CoverInitial } from '@/components/manga/CoverInitial.js';
 import { TitleStatus } from '@/components/manga/TitleStatus.js';
 import { PosterNumbers } from '@/components/manga/PosterNumbers.js';
@@ -267,7 +267,7 @@ function PosterSlide({
                 });
               }}
             >
-              <Heart aria-hidden="true" className={cn(inLibrary && 'fill-current')} />
+              <HeartMark filled={inLibrary} />
             </Button>
           )}
         </div>

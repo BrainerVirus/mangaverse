@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router';
 import { useLingui } from '@lingui/react/macro';
 import {
@@ -51,6 +51,8 @@ function LocalizedActivityRoute() {
     // No stats read runs until the opt-in setting is on.
     enabled: dbReady && enabled,
     staleTime: 0,
+    // The last period's numbers stay until the new ones are read, so they roll to them.
+    placeholderData: keepPreviousData,
   });
 
   const saveMutation = useMutation({

@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { test } from './helpers.js';
+import { MANGADEX_APP_MANGA_ID, settledBox, showReaderControls, test } from './helpers.js';
 
 /**
  * DESIGN.md §7.3, the quiet settings list: names and answers, and choices that suit the device.
@@ -23,6 +23,16 @@ async function expectCheckAtEnd(list: Locator) {
     return element.getBoundingClientRect().right - Math.max(...ends);
   });
   expect(gap).toBeLessThanOrEqual(16);
+}
+
+/** One finger on the glass, through the browser's own touch input, so it can scroll the page. */
+async function finger(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  return (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+    });
 }
 
 async function shot(page: Page, name: string) {
@@ -116,12 +126,7 @@ test.describe('on a phone', () => {
     const track = (await page
       .locator('#image-cache-limit [data-slot="slider-control"]')
       .boundingBox())!;
-    const cdp = await page.context().newCDPSession(page);
-    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
-      cdp.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
-      });
+    const touch = await finger(page);
     const scrolled = () =>
       page.evaluate(() => Math.max(...[...document.querySelectorAll('*')].map((e) => e.scrollTop)));
     const before = await scrolled();
@@ -145,6 +150,113 @@ test.describe('on a phone', () => {
     await expect(slider).toHaveAttribute('aria-valuetext', '10 GB');
     await page.reload();
     await expect(slider).toHaveAttribute('aria-valuetext', '10 GB', { timeout: 30_000 });
+  });
+
+  test('Given the space slider, When a finger lets go between two sizes, Then the thumb goes from there to its size without a jerk', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.goto('/settings/app');
+    const slider = page.getByRole('slider', { name: 'Space for covers and pages' });
+    await expect(slider).toBeVisible({ timeout: 30_000 });
+    await slider.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const track = (await page
+      .locator('#image-cache-limit [data-slot="slider-track"]')
+      .boundingBox())!;
+    const thumb = page.locator('#image-cache-limit [data-slot="slider-thumb"]');
+    const centre = () =>
+      thumb.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return box.left + box.width / 2;
+      });
+    const touch = await finger(page);
+    const start = await centre();
+    const line = track.y + track.height / 2;
+    // Seven sizes, so six gaps: let go 0.35 of a gap past the fifth size.
+    const gap = (track.width - 20) / 6;
+    const size = track.x + 10 + gap * 4;
+    const end = size + gap * 0.35;
+    await touch('touchStart', start, line);
+    for (let step = 1; step <= 10; step += 1)
+      await touch('touchMove', start + ((end - start) * step) / 10, line);
+    // It stands under the finger, not on the size.
+    await expect.poll(async () => Math.abs((await centre()) - end)).toBeLessThan(2);
+    const painted = thumb.evaluate(
+      (element) =>
+        new Promise<number[]>((done) => {
+          const seen: number[] = [];
+          const look = () => {
+            const box = element.getBoundingClientRect();
+            seen.push(box.left + box.width / 2);
+            if (seen.length < 90) requestAnimationFrame(look);
+            else done(seen);
+          };
+          requestAnimationFrame(look);
+        }),
+    );
+    await touch('touchEnd', end, line);
+    const seen = await painted;
+    expect(Math.min(...seen)).toBeGreaterThan(size - 2);
+    expect(Math.max(...seen)).toBeLessThan(end + 2);
+    expect(Math.abs(seen.at(-1)! - size)).toBeLessThan(2);
+    await expect(slider).toHaveAttribute('aria-valuetext', '2 GB');
+  });
+
+  test('Given the strip gap in the reader, When it was dragged once, Then its thumb still goes where a finger and a key put it', async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+    await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).tap();
+    await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await showReaderControls(page);
+    await page
+      .getByRole('toolbar', { name: 'Reader controls' })
+      .getByRole('button', { name: 'Settings', exact: true })
+      .tap();
+    const sheet = page.getByRole('dialog', { name: 'Reader settings' });
+    await sheet.getByRole('radio', { name: 'Strip', exact: true }).tap();
+    const gap = sheet.getByRole('slider', { name: 'Strip gap' });
+    await expect(gap).toBeVisible();
+    await gap.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const root = sheet
+      .locator('[data-slot="slider"]')
+      .filter({ has: page.getByRole('slider', { name: 'Strip gap' }) });
+    const track = await settledBox(root.locator('[data-slot="slider-track"]'));
+    const thumb = root.locator('[data-slot="slider-thumb"]');
+    /** How far the thumb is from where the slider's own value belongs. */
+    const astray = () =>
+      thumb.evaluate((element) => {
+        const input = element.querySelector('input')!;
+        const line = element.closest('[data-slot="slider-track"]')!.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        const size = (element as HTMLElement).offsetWidth;
+        const share = Number(input.value) / Number(input.max);
+        const wanted = line.left + size / 2 + share * (line.width - size);
+        return Math.abs(box.left + box.width / 2 - wanted);
+      });
+    const touch = await finger(page);
+    const line = track.y + track.height / 2;
+    const drag = async (from: number, to: number) => {
+      const at = (share: number) => track.x + track.width * share;
+      await touch('touchStart', at(from), line);
+      for (let step = 1; step <= 10; step += 1)
+        await touch('touchMove', at(from + ((to - from) * step) / 10), line);
+      await touch('touchEnd', at(to), line);
+    };
+    await drag(0.2, 0.7);
+    const first = Number(await gap.inputValue());
+    expect(first).toBeGreaterThan(0);
+    await expect.poll(astray).toBeLessThan(2);
+    await drag(0.7, 0.3);
+    await expect.poll(async () => Number(await gap.inputValue())).toBeLessThan(first);
+    await expect.poll(astray).toBeLessThan(2);
+    await gap.press('Home');
+    await expect(gap).toHaveValue('0');
+    await expect.poll(astray).toBeLessThan(2);
   });
 
   for (const [source, reduce] of [
@@ -202,8 +314,86 @@ test.describe('on a phone', () => {
     await expect(field).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(done).toBeFocused();
+    // Never to the page behind the sheet.
+    await page.keyboard.press('Tab');
+    await expect(field).toBeFocused();
+    await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('listbox')).toHaveCount(0);
+  });
+
+  test('Given a language chosen in the sheet, When the browser goes back with it still open, Then the choice is kept', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.goto('/settings');
+    await page.getByRole('button', { name: /^App/ }).first().tap();
+    await expect(page).toHaveURL(/settings\/app/);
+    const chevron = page.getByRole('button', { name: 'Show languages' });
+    await settledBox(chevron);
+    await chevron.tap();
+    await settledBox(page.locator('[data-presentation="sheet"]'));
+    await page
+      .getByRole('option', { name: /Spanish/ })
+      .first()
+      .tap();
+    await expect(page.getByRole('option', { name: /Spanish/ }).first()).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await page.goBack();
+    await expect(page).toHaveURL(/settings$/);
+    await page.goto('/settings/app');
+    await expect(page.getByRole('button', { name: 'Remove Spanish' })).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+
+  test('Given less motion, When the languages sheet is swiped away, Then the focus returns to its chevron', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/settings/app');
+    const chevron = page.getByRole('button', { name: 'Show languages' });
+    await chevron.tap();
+    const sheet = page.locator('[data-presentation="sheet"]');
+    const box = (await sheet.boundingBox())!;
+    const touch = await finger(page);
+    const x = box.x + box.width / 2;
+    await touch('touchStart', x, box.y + 10);
+    for (let step = 1; step <= 10; step += 1) await touch('touchMove', x, box.y + 10 + step * 40);
+    await touch('touchEnd', x, box.y + 410);
+    await expect(sheet).toHaveCount(0);
+    await expect(chevron).toBeFocused();
+  });
+
+  test('Given a colour of a theme, When a finger scrolls the page over its sliders, Then the colour stays', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.goto('/advanced/theme');
+    const slider = page.getByRole('slider', { name: 'Accent fill lightness' }).first();
+    await expect(slider).toBeVisible({ timeout: 30_000 });
+    await slider.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const colour = () =>
+      page
+        .getByRole('slider', { name: /^Accent fill (lightness|chroma|hue)$/ })
+        .evaluateAll((all) => all.map((input) => (input as HTMLInputElement).value));
+    const before = await colour();
+    const track = (await page
+      .locator('[data-slot="slider-control"]')
+      .filter({ has: page.getByRole('slider', { name: 'Accent fill lightness' }) })
+      .first()
+      .boundingBox())!;
+    const touch = await finger(page);
+    // At the dark end, where no chroma is left to keep.
+    const x = track.x + 4;
+    const y = track.y + track.height / 2;
+    await touch('touchStart', x, y);
+    for (let step = 1; step <= 10; step += 1) await touch('touchMove', x, y - step * 12);
+    await touch('touchEnd', x, y);
+    await expect.poll(colour).toEqual(before);
   });
 });
 

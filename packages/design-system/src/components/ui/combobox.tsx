@@ -50,6 +50,7 @@ interface ComboboxContextValue {
   /** The popup, to know which form it had when it closed. */
   readonly content: React.RefObject<HTMLDivElement | null>;
   readonly close: () => void;
+  readonly focusInput: () => void;
 }
 
 const ComboboxContext = React.createContext<ComboboxContextValue>({
@@ -59,6 +60,7 @@ const ComboboxContext = React.createContext<ComboboxContextValue>({
   chevron: { current: null },
   content: { current: null },
   close: () => {},
+  focusInput: () => {},
 });
 
 /** Whether a `ComboboxInput` sits inside `ComboboxChips`, which then owns the field's box. */
@@ -160,8 +162,12 @@ function useComboboxSheet() {
   const onClosed = () => {
     const target = back.current;
     back.current = null;
-    if (target === 'input') controller.focus();
-    if (target === 'chevron') chevron.current?.focus({ preventScroll: true });
+    // After the engine's own return: with less motion the sheet is gone at once, so this runs first
+    // and the engine would then move the focus to the page's next control.
+    queueMicrotask(() => {
+      if (target === 'input') controller.focus();
+      if (target === 'chevron') chevron.current?.focus({ preventScroll: true });
+    });
   };
   return { chevron, content, controller, onClose, onClosed };
 }
@@ -306,6 +312,7 @@ function Combobox(props: ComboboxProps) {
       chevron,
       content,
       close: () => controller.close(),
+      focusInput: () => controller.focus(),
     }),
     [options, invalid, multiple, chevron, content, controller],
   );
@@ -507,7 +514,7 @@ const ComboboxContent = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
     },
     ref,
   ) => {
-    const { options, multiple, content, close } = React.use(ComboboxContext);
+    const { options, multiple, content, close, focusInput } = React.use(ComboboxContext);
     React.useImperativeHandle<HTMLDivElement | null, HTMLDivElement | null>(
       ref,
       () => content.current,
@@ -535,6 +542,12 @@ const ComboboxContent = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
             data-slot="combobox-done"
             className="select-sheet-done"
             onClick={close}
+            onKeyDown={(event) => {
+              if (event.key !== 'Tab') return;
+              // The field and Done are the sheet's only stops: the page is still behind it.
+              event.preventDefault();
+              focusInput();
+            }}
           >
             {doneLabel}
           </Button>

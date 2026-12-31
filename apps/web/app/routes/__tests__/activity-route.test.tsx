@@ -165,7 +165,7 @@ describe('/library/activity route', () => {
     expect(screen.getByText('Chapters read')).toBeInTheDocument();
     expect(screen.getByText('Series read')).toBeInTheDocument();
     expect(screen.getByText('New titles')).toBeInTheDocument();
-    expect(screen.getByText('3')).toBeInTheDocument();
+    expect(screen.getByText('3', { selector: '.sr-only' })).toBeInTheDocument();
     expect(settingsStore.readingRecapEnabled).toBe(true);
     const callsAfterEnable = mocks.getReadingRecap.mock.calls.length;
 
@@ -214,7 +214,7 @@ describe('/library/activity route', () => {
       mocks.db,
       expect.objectContaining({ period: 'month' }),
     );
-    expect(screen.getByText('8')).toBeInTheDocument();
+    expect(await screen.findByText('8', { selector: '.sr-only' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'History' }));
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library/history' });

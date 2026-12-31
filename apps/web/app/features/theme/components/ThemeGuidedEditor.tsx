@@ -68,6 +68,7 @@ interface GuidedSliderRowProps {
   readonly valueText?: string;
   readonly disabled: boolean;
   readonly onChange: (value: number) => void;
+  readonly onCancel: () => void;
 }
 
 function sliderRow({
@@ -82,6 +83,7 @@ function sliderRow({
   valueText,
   disabled,
   onChange,
+  onCancel,
 }: GuidedSliderRowProps): ReactElement {
   return (
     <Slider
@@ -96,6 +98,7 @@ function sliderRow({
       format={format}
       valueText={valueText ?? format(value)}
       onValueChange={onChange}
+      onValueCancel={onCancel}
     />
   );
 }
@@ -107,9 +110,18 @@ interface SeedControlProps {
   readonly appearance: ThemeAppearance;
   readonly disabled: boolean;
   readonly onChange: (patch: { l?: number; c?: number; h?: number }) => void;
+  readonly onCancel: () => void;
 }
 
-function seedControl({ seed, field, value, appearance, disabled, onChange }: SeedControlProps) {
+function seedControl({
+  seed,
+  field,
+  value,
+  appearance,
+  disabled,
+  onChange,
+  onCancel,
+}: SeedControlProps) {
   const oklch = readGuidedOklch(value);
   if (oklch === undefined) {
     return null;
@@ -144,6 +156,7 @@ function seedControl({ seed, field, value, appearance, disabled, onChange }: See
         format: (value) => value.toFixed(2),
         disabled,
         onChange: (lightness) => onChange({ l: lightness }),
+        onCancel,
       })}
       {sliderRow({
         id: `${base}-c`,
@@ -156,6 +169,7 @@ function seedControl({ seed, field, value, appearance, disabled, onChange }: See
         format: formatChroma,
         disabled,
         onChange: (chroma) => onChange({ c: chroma }),
+        onCancel,
       })}
       {sliderRow({
         id: `${base}-h`,
@@ -168,6 +182,7 @@ function seedControl({ seed, field, value, appearance, disabled, onChange }: See
         format: formatHue,
         disabled,
         onChange: (hue) => onChange({ h: hue }),
+        onCancel,
       })}
     </ListRow>
   );
@@ -328,6 +343,9 @@ export function GuidedAppearancePanel({
   const attention = pairs.filter((pair) => !pair.passes);
   const setSeed = (seed: ThemeSeedTokenName, patch: { l?: number; c?: number; h?: number }) =>
     onChange(setSeedChannel(draft, appearance, seed, patch));
+  // One channel moves the others when a colour leaves what a screen can show, so a press that turned
+  // out to be a scroll puts the whole theme back, not its one number.
+  const restore = () => onChange(draft);
   const contrast = textContrast.toFixed(1);
   const textStatusLabel = textStatus.label;
   const target = BODY_TEXT_TARGET;
@@ -355,6 +373,7 @@ export function GuidedAppearancePanel({
               appearance,
               disabled,
               onChange: (patch) => setSeed(field.name, patch),
+              onCancel: restore,
             }),
           )}
         </div>
@@ -380,6 +399,7 @@ export function GuidedAppearancePanel({
             format: formatHue,
             disabled,
             onChange: (hue) => setSeed('accent', { h: hue }),
+            onCancel: restore,
           })}
           {sliderRow({
             id: `guided-${appearance}-accent-c`,
@@ -391,6 +411,7 @@ export function GuidedAppearancePanel({
             format: formatChroma,
             disabled,
             onChange: (chroma) => setSeed('accent', { c: chroma }),
+            onCancel: restore,
           })}
           {sliderRow({
             id: `guided-${appearance}-warmth`,
@@ -402,6 +423,7 @@ export function GuidedAppearancePanel({
             format: formatWarmth,
             disabled,
             onChange: (value) => onChange(withSurfaceWarmth(draft, appearance, value)),
+            onCancel: restore,
           })}
         </div>
       </GuidedSection>
@@ -437,6 +459,7 @@ export function GuidedAppearancePanel({
             ),
             disabled,
             onChange: (ratio) => onChange(withTextContrast(draft, appearance, ratio)),
+            onCancel: restore,
           })}
           {attention.length === 0 ? (
             <p className="text-sm text-muted-foreground">

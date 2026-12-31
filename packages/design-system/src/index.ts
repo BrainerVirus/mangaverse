@@ -240,6 +240,8 @@ export type { SaveState, SaveStatusLabels, SaveStatusProps } from './components/
 export { NavList, NavRow } from './components/nav-list.js';
 export type { NavListProps, NavRowProps } from './components/nav-list.js';
 export { Fact, FactList } from './components/fact-list.js';
+export { HeartMark, type HeartMarkProps } from './components/heart-mark.js';
+export { RollingText, type RollingTextProps } from './components/rolling-text.js';
 export type { FactListProps, FactProps } from './components/fact-list.js';
 
 export { BrandMark } from './components/brand-mark.js';

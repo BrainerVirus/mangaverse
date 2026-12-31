@@ -29,12 +29,19 @@ import {
   TabsTrigger,
   cn,
   useStateReducer,
+  HeartMark,
+  RollingText,
 } from '@app/design-system';
 import { ExpandableText, TabsList, Select } from '@/components/LocalizedChrome';
 import { EmptyState } from '@/components/LocalizedStates';
 import { ThemedStatusPage } from '@/components/StatusPage.js';
 import { useGSAP } from '@gsap/react';
-import { useSkeletonReveal } from '@app/design-system/motion';
+import {
+  getReducedMotionPreference,
+  labelArrive,
+  togglePop,
+  useSkeletonReveal,
+} from '@app/design-system/motion';
 import {
   ArrowDownToLine,
   ArrowLeft,
@@ -42,7 +49,6 @@ import {
   ArrowUpToLine,
   ChevronLeft,
   ExternalLink,
-  Heart,
   Image,
   MoreHorizontal,
   Play,
@@ -399,7 +405,7 @@ function OfflineFact({ offline }: { readonly offline: OfflineSummary }) {
           </span>
         )}
         {shown ? (
-          <span className="col-start-1 row-start-1">{count(offline.offlineChapters)}</span>
+          <RollingText text={count(offline.offlineChapters)} className="col-start-1 row-start-1" />
         ) : null}
       </span>
     </DesignFact>
@@ -453,11 +459,13 @@ function ReadingFacts({ entry, unreadCount, chapters, readStates, offline }: Rea
       data-detail-facts=""
     >
       <DesignFact term={t({ id: 'detail.fact.unread', message: 'Unread' })}>
-        {t({
-          id: 'detail.chapterCount',
-          comment: 'Unread chapter count in the title progress facts.',
-          message: plural(unreadCount, { one: '# chapter', other: '# chapters' }),
-        })}
+        <RollingText
+          text={t({
+            id: 'detail.chapterCount',
+            comment: 'Unread chapter count in the title progress facts.',
+            message: plural(unreadCount, { one: '# chapter', other: '# chapters' }),
+          })}
+        />
       </DesignFact>
       {timeLeft === undefined ? null : (
         <DesignFact term={t({ id: 'detail.fact.timeLeft', message: 'Time left' })}>
@@ -2101,9 +2109,15 @@ function LibraryToggleAction({
       className={cn('h-12 min-w-0', iconOnly ? 'w-12 flex-none px-0' : 'flex-1 tablet:flex-none')}
       disabled={disabled}
       aria-pressed={saved ? true : undefined}
-      onClick={onPress}
+      onClick={(event) => {
+        const { firstElementChild: heart, lastElementChild: words } = event.currentTarget;
+        onPress();
+        const motion = { reducedMotion: getReducedMotionPreference() };
+        togglePop(heart, motion);
+        if (!iconOnly) labelArrive(words, motion);
+      }}
     >
-      <Heart aria-hidden className={cn('size-4', saved && 'fill-current')} />
+      <HeartMark filled={saved} className="size-4" />
       <span className={iconOnly ? 'sr-only' : undefined}>
         {saved
           ? t({ id: 'discover.inLibrary', message: 'In library' })

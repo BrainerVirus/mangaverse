@@ -108,7 +108,10 @@ describe('ActivityPage recap card', () => {
       'New titles',
     ]);
     const definitions = screen.getAllByRole('definition');
-    expect(definitions.map((definition) => definition.textContent)).toEqual(['3', '2', '1']);
+    // What a screen reader is given: the rolling digits beside it are only drawn.
+    expect(
+      definitions.map((definition) => definition.querySelector('.sr-only')?.textContent),
+    ).toEqual(['3', '2', '1']);
     expect(screen.getByText('Local only')).toBeInTheDocument();
     expect(screen.getByText('Reading recap')).toBeInTheDocument();
     expect(
