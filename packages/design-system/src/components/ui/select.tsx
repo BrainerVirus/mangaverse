@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from '../../icons/index.js';
 import { cn } from '@design-system/lib/cn.js';
 import {
   Select as UiSdkSelect,

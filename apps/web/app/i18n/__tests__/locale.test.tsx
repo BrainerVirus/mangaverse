@@ -591,8 +591,8 @@ it('keys the content-rating caution glyph by the stored rating under Spanish cop
   };
   const { container } = render(<MangaCard manga={manga} />);
   expect(screen.getByText('Explícito')).toBeVisible();
-  expect(container.querySelector('.lucide-shield-alert')).not.toBeNull();
-  expect(container.querySelector('.lucide-eye-off')).toBeNull();
+  expect(container.querySelector('.icon-shield-alert')).not.toBeNull();
+  expect(container.querySelector('.icon-eye-off')).toBeNull();
 });
 
 it('derives related-title copy from the stable kind under Spanish copy', async () => {
@@ -644,7 +644,7 @@ it('keeps the resume play glyph on a paused download under Spanish copy', async 
     screen.getByRole('button', { name: 'Descarga del capítulo 1: Descarga pausada' }),
   );
   const resume = await screen.findByRole('menuitem', { name: 'Reanudar' });
-  expect(resume.querySelector('.lucide-play')).not.toBeNull();
+  expect(resume.querySelector('.icon-play')).not.toBeNull();
 });
 
 it('renders the reader settings controls and shortcut actions from the Spanish catalog', async () => {

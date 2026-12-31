@@ -6,15 +6,15 @@ import {
   CircleDotDashed,
   CirclePause,
   CircleSlash,
-  type LucideIcon,
-} from 'lucide-react';
+  type IconComponent,
+} from '@app/design-system/icons';
 
 type KnownStatus = Exclude<MangaStatus, 'unknown'>;
 
 /** Each status has its own shape, so colour is never what tells them apart. */
 export const TITLE_STATUSES: Record<
   KnownStatus,
-  { readonly icon: LucideIcon; readonly label: MessageDescriptor }
+  { readonly icon: IconComponent; readonly label: MessageDescriptor }
 > = {
   ongoing: {
     icon: CircleDotDashed,

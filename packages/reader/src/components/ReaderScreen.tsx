@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { withLabelDefaults } from '../ui/label-defaults.js';
 import { EmptyState, ErrorState, GlassSurface, useStateReducer } from '@app/design-system';
-import { TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from '@app/design-system/icons';
 import { ReaderBackPill } from '../ui/reader-back-pill.js';
 import { READER_STAGE_FILLED_BUTTON_CLASS } from '../ui/stage-button.js';
 import { useReducedMotion } from '@app/design-system/motion';

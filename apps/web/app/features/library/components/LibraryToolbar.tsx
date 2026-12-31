@@ -39,7 +39,7 @@ import {
   useStateReducer,
 } from '@app/design-system';
 import { SheetContent, Select } from '@/components/LocalizedChrome';
-import { BookmarkPlus, Grid3x3, List, Pin, Rows3, Search, Tags, X } from 'lucide-react';
+import { BookmarkPlus, Grid3x3, List, Pin, Rows3, Search, Tags, X } from '@app/design-system/icons';
 import type { LibraryLayoutMode } from '@app/shared';
 import {
   DEFAULT_LIBRARY_VIEW_STATE,

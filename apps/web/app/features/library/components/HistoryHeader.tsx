@@ -1,6 +1,14 @@
 import { useLingui } from '@lingui/react/macro';
 import type { RefObject } from 'react';
-import { Activity, EyeOff, ListChecks, MoreHorizontal, Search, Trash2, X } from 'lucide-react';
+import {
+  Activity,
+  EyeOff,
+  ListChecks,
+  Ellipsis,
+  Search,
+  Trash2,
+  X,
+} from '@app/design-system/icons';
 import { ActionMenu, type ActionMenuEntry, Button, Input, PageHeader } from '@app/design-system';
 import type { ReadingHistoryClearPeriod } from '@app/shared';
 
@@ -91,7 +99,7 @@ function HistoryMenu({
           variant="ghost"
           aria-label={t({ id: 'history.moreActions', message: 'More history actions' })}
         >
-          <MoreHorizontal aria-hidden />
+          <Ellipsis aria-hidden />
         </Button>
       }
     />

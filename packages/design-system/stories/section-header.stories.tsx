@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from '../src/icons/index.js';
 import { SectionHeader, SectionHeaderSkeleton } from '../src/components/section-header.js';
 import { Button } from '../src/components/ui/button.js';
 

@@ -11,7 +11,7 @@ import {
 } from '@app/design-system';
 import type { ProviderUpdateCheck } from '@app/extensions';
 import { useLingui } from '@lingui/react/macro';
-import { ShieldCheck, TriangleAlert } from 'lucide-react';
+import { ShieldCheck, TriangleAlert } from '@app/design-system/icons';
 import type { ReactNode } from 'react';
 
 import { DialogContent } from '@/components/LocalizedChrome.js';

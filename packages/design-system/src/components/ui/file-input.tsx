@@ -11,7 +11,7 @@ import {
   type FileInputOptions,
   type FileRejection,
 } from '@ui-sdk/react/file-input';
-import { File as FileIcon, Upload, X } from 'lucide-react';
+import { File as FileIcon, Upload, X } from '../../icons/index.js';
 import { cn } from '@design-system/lib/cn.js';
 import { buttonVariants } from '@design-system/components/ui/button-variants.js';
 

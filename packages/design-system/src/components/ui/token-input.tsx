@@ -8,7 +8,7 @@ import {
   type TokenInputValue,
   type TokenInputValueChangeDetails,
 } from '@ui-sdk/react/token-input';
-import { X } from 'lucide-react';
+import { X } from '../../icons/index.js';
 import { cn } from '@design-system/lib/cn.js';
 
 interface TokenInputProps {

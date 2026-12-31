@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useLingui } from '@lingui/react/macro';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw } from '@app/design-system/icons';
 import { Button, RadioCard, RadioGroup, SettingsSection, ThemePet } from '@app/design-system';
 import {
   STATUS_ANIMATIONS,

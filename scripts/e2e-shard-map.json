@@ -217,7 +217,7 @@
     },
     {
       "shard": 14,
-      "estimatedSeconds": 513.27,
+      "estimatedSeconds": 528.27,
       "files": [
         "e2e-production/backup-restore-settings.spec.ts",
         "e2e-production/design-hydration.spec.ts",
@@ -228,7 +228,8 @@
         "e2e-production/navigation-history.spec.ts",
         "e2e-production/persistence.spec.ts",
         "e2e-production/reader-controls.spec.ts",
-        "e2e-production/reader-settings-persistence.spec.ts"
+        "e2e-production/reader-settings-persistence.spec.ts",
+        "e2e-production/own-icons.spec.ts"
       ]
     }
   ]

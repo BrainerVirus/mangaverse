@@ -56,12 +56,12 @@ describe('Checkbox', () => {
     rerender(<Checkbox aria-label="Chapter 1" checked />);
     expect(box).toHaveAttribute('aria-checked', 'true');
     expect(box).toHaveAttribute('data-checked');
-    expect(box.querySelector('[data-slot="checkbox-indicator"] svg')).toHaveClass('lucide-check');
+    expect(box.querySelector('[data-slot="checkbox-indicator"] svg')).toHaveClass('icon-check');
 
     rerender(<Checkbox aria-label="Chapter 1" checked="indeterminate" />);
     expect(box).toHaveAttribute('aria-checked', 'mixed');
     expect(box).toHaveAttribute('data-indeterminate');
-    expect(box.querySelector('[data-slot="checkbox-indicator"] svg')).toHaveClass('lucide-minus');
+    expect(box.querySelector('[data-slot="checkbox-indicator"] svg')).toHaveClass('icon-minus');
   });
 
   it('checks a mixed checkbox on press, then unchecks it', async () => {

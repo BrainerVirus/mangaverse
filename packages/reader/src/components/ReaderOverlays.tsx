@@ -23,7 +23,7 @@ import {
   ListChecks,
   Maximize2,
   X,
-} from 'lucide-react';
+} from '@app/design-system/icons';
 import { chapterNumberLabel, chapterNumberValue } from '../ui/reading-label.js';
 import {
   READER_STAGE_BUTTON_CLASS,

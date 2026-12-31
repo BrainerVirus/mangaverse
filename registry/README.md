@@ -40,6 +40,9 @@ missing, so a vendor update cannot land anonymously:
 - `dependencies` — declared in `packages/design-system/package.json` and sufficient for every
   third-party import in the item's files; `registryDependencies` name existing items.
 
+Icons: `components.json` keeps `iconLibrary: lucide` because the tool needs a value. After vendoring, replace each
+`lucide-react` import with the same name from `@app/design-system/icons` (`../icons` inside the package).
+
 ## What the recorded versions mean
 
 - **MangaVerse:** the commit in `meta.version` is the in-repo source snapshot used to record the

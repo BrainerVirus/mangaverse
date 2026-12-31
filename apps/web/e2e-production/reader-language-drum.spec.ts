@@ -206,8 +206,8 @@ test.describe('on a phone', () => {
     await saveTitle(page);
     await openReader(page, 'es-chapter-3');
     await showReaderControls(page);
-    await expect(chaptersButton(page).locator('svg.lucide-list')).toBeVisible();
-    await expect(page.locator('svg.lucide-languages')).toHaveCount(0);
+    await expect(chaptersButton(page).locator('svg.icon-list')).toBeVisible();
+    await expect(page.locator('svg.icon-languages')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('phone-bar.png') });
 
     const sheet = await openPicker(page);
@@ -437,8 +437,8 @@ test.describe('on a desktop', () => {
     await saveTitle(page);
     await openReader(page, 'es-chapter-13');
     await showReaderControls(page);
-    await expect(chaptersButton(page).locator('svg.lucide-list')).toBeVisible();
-    await expect(page.locator('svg.lucide-languages')).toHaveCount(0);
+    await expect(chaptersButton(page).locator('svg.icon-list')).toBeVisible();
+    await expect(page.locator('svg.icon-languages')).toHaveCount(0);
     const sheet = await openPicker(page);
     await expect(sheet.getByRole('tablist', { name: 'Chapter language' })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('desktop-spanish.png') });

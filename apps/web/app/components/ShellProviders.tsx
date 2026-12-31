@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useMatches, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useGSAP } from '@gsap/react';
 import { Toaster, useStateReducer } from '@app/design-system';
-import { registerGsapPlugins } from '@app/design-system/motion';
+import { installIconPlay, registerGsapPlugins } from '@app/design-system/motion';
 import type { PlatformCapabilities } from '@app/platform';
 import { isExtensionInstallProtocolUrl, parseMangaverseInstallLink } from '@app/platform';
 import { QueryProvider } from '../providers/query-provider.js';
@@ -157,6 +157,7 @@ function KeyboardShortcuts() {
 function MotionBoot() {
   useGSAP(() => {
     registerGsapPlugins();
+    return installIconPlay();
   }, []);
   return null;
 }

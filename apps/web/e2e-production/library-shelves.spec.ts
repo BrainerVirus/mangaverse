@@ -257,9 +257,9 @@ test.describe('on a small touch phone', () => {
 
       // The phone's check, without a pull, is at the end of the filter sheet.
       const sheet = page.getByRole('dialog');
-      const openSheet = () => page.locator('main button:has(svg.lucide-funnel)').tap();
+      const openSheet = () => page.locator('main button:has(svg.icon-funnel)').tap();
       await openSheet();
-      await sheet.locator('button:has(svg.lucide-rotate-cw)').tap();
+      await sheet.locator('button:has(svg.icon-rotate-cw)').tap();
       await expect(sheet).toHaveCount(0);
       await expect(page.locator('[data-sonner-toast]')).toBeVisible({ timeout: 60_000 });
       await waitForPingQuiet(page);

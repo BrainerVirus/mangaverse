@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { useLingui } from '@lingui/react/macro';
-import { CircleAlert } from 'lucide-react';
+import { CircleAlert } from '@app/design-system/icons';
 import { Alert, AlertDescription, Button } from '@app/design-system';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { LocaleScope } from '@/i18n/LocaleScope';

@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useLingui } from '@lingui/react/macro';
-import { AlertTriangle } from 'lucide-react';
+import { TriangleAlert } from '@app/design-system/icons';
 import { RadioCard, RadioGroup, cn, useStateReducer } from '@app/design-system';
 import {
   MAX_CONTENT_LANGUAGES,
@@ -221,7 +221,7 @@ export function ContentLanguagesPicker({
                 role="alert"
                 className="type-meta flex items-start gap-1.5 text-destructive"
               >
-                <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
                 <span>{errorMessage}</span>
               </p>
             )}

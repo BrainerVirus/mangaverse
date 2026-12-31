@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { CheckCheck, FolderPlus, Trash2, X } from 'lucide-react';
+import { CheckCheck, FolderPlus, Trash2, X } from '../src/icons/index.js';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { Button, useStateReducer } from '../src/index.js';
 import {

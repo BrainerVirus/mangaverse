@@ -10,8 +10,8 @@ import {
   type Ref,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { ChevronsLeft, ChevronsRight, List, X } from 'lucide-react';
-import { GearIcon, cn, useStateReducer } from '@app/design-system';
+import { ChevronsLeft, ChevronsRight, List, Settings, X } from '@app/design-system/icons';
+import { cn, useStateReducer } from '@app/design-system';
 import type { KeyboardShortcut } from '@app/shared';
 import type { ReaderChromeLabels } from './reader-chrome.js';
 import { chapterNumberLabel, type ChapterNumberLabel } from './reading-label.js';
@@ -193,7 +193,7 @@ export const ReaderPhoneDeck = memo(function ReaderPhoneDeck({
             onClick={onOpenSettings}
             ref={settingsButtonRef}
           >
-            <GearIcon className="size-5" />
+            <Settings className="size-5" />
           </StageIconButton>
           {!hideTitleControl && onClose ? (
             <StageIconButton label={copy.closeReader} onClick={onClose}>

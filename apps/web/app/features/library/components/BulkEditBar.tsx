@@ -25,7 +25,14 @@ import {
   SelectValue,
 } from '@app/design-system';
 import { DialogContent, Select } from '@/components/LocalizedChrome';
-import { ArrowRightLeft, Star, StarOff, ListChecks, MoreHorizontal, Tags } from 'lucide-react';
+import {
+  ArrowRightLeft,
+  Star,
+  StarOff,
+  ListChecks,
+  Ellipsis,
+  Tags,
+} from '@app/design-system/icons';
 import type { CategoryId, LibraryCategory, LibraryEntryId } from '@app/shared';
 
 import type { LibraryOrganizationAction } from '../types.js';
@@ -257,7 +264,7 @@ function LocalizedBulkEditBar({
                   message: 'More selection actions',
                 })}
               >
-                <MoreHorizontal aria-hidden className="size-4" />
+                <Ellipsis aria-hidden className="size-4" />
                 <span className="max-sm:sr-only">{t({ id: 'library.more', message: 'More' })}</span>
               </Button>
             }

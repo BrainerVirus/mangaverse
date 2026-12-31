@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ChevronDown, AlertTriangle } from 'lucide-react';
+import { ChevronDown, TriangleAlert } from '../icons/index.js';
 import { cn } from '../lib/cn.js';
 import { useStateReducer } from '../hooks/use-state-reducer.js';
 
@@ -27,7 +27,7 @@ function sectionReducer(state: SectionState, _toggle: 'toggle'): SectionState {
 function SectionTitle({ title, danger }: { readonly title: string; readonly danger: boolean }) {
   return (
     <span className="flex items-center gap-2">
-      {danger ? <AlertTriangle aria-hidden className="size-4 text-destructive" /> : null}
+      {danger ? <TriangleAlert aria-hidden className="size-4 text-destructive" /> : null}
       <span className={cn(danger && 'text-destructive')}>{title}</span>
     </span>
   );

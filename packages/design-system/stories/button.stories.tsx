@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { BookOpen, Download, Plus } from 'lucide-react';
+import { BookOpen, Download, Plus } from '../src/icons/index.js';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { Button, buttonSizes, buttonVariants } from '../src/index.js';
 import { setInAppReducedMotionPreference } from '../src/motion/index.js';

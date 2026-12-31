@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { BookOpen, Check } from 'lucide-react';
+import { BookOpen, Check } from '@app/design-system/icons';
 import {
   useId,
   useLayoutEffect,

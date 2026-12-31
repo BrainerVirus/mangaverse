@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Download, Palette, Puzzle, BookOpen, HardDrive } from 'lucide-react';
+import { Download, Palette, Puzzle, BookOpen, HardDrive } from '../src/icons/index.js';
 import { expect, userEvent, within } from 'storybook/test';
 import { NavList, NavRow } from '../src/components/nav-list.js';
 import { Badge } from '../src/components/ui/badge.js';

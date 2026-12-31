@@ -65,7 +65,6 @@
     "@tanstack/react-virtual": "^3.14.32",
     "@uiw/react-codemirror": "^4.25.14",
     "culori": "^4.0.2",
-    "lucide-react": "^1.89.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sql.js": "^1.17.0",

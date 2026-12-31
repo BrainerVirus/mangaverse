@@ -58,7 +58,7 @@ import {
   defaultPermissionDescription,
   defaultPermissionLabel,
 } from './provider-data-labels.js';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink } from '@app/design-system/icons';
 import { useId, useState, type ReactNode } from 'react';
 import { downloadJson } from '../download-json.js';
 import type { ProviderDetailData } from '../types.js';

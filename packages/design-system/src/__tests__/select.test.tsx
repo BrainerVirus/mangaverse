@@ -248,8 +248,8 @@ describe('Select', () => {
 
     const selected = screen.getByRole('option', { name: 'MangaDex' });
     const other = screen.getByRole('option', { name: 'ComicK' });
-    expect(selected.querySelector('svg.lucide-check')).not.toBeNull();
-    expect(other.querySelector('svg.lucide-check')).toBeNull();
+    expect(selected.querySelector('svg.icon-check')).not.toBeNull();
+    expect(other.querySelector('svg.icon-check')).toBeNull();
   });
 
   it('opens with ArrowUp and Enter too, and moves up with ArrowUp', async () => {

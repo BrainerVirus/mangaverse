@@ -1,7 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw } from '@app/design-system/icons';
 import { ResultCard } from '@/features/search/components/ResultCard.js';
 import { Button, EmptyNote, LoadingState, RELATED_GRID_CLASSES } from '@app/design-system';
 import { ThemedStatusPage } from '@/components/StatusPage.js';

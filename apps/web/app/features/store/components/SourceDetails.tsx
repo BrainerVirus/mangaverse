@@ -9,7 +9,7 @@ import {
   SheetTitle,
 } from '@app/design-system';
 import { useLingui } from '@lingui/react/macro';
-import { Store } from 'lucide-react';
+import { Store } from '@app/design-system/icons';
 
 import { SheetContent } from '@/components/LocalizedChrome.js';
 

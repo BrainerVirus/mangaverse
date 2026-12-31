@@ -13,7 +13,6 @@ export type { RovingGrid, RovingGridOptions } from './hooks/use-roving-grid.js';
 export { Button } from './components/ui/button.js';
 export { buttonVariants, buttonSizes } from './components/ui/button-variants.js';
 export { sheetRowClass } from './components/ui/control-classes.js';
-export { CloudIcon, CubeIcon, FunnelIcon, GearIcon, SparkIcon } from './components/sheet-icons.js';
 export {
   Card,
   CardHeader,

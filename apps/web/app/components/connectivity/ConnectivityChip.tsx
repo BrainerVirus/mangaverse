@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { CloudOff, RefreshCw } from 'lucide-react';
+import { CloudOff, RefreshCw } from '@app/design-system/icons';
 import { Badge } from '@app/design-system';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { useConnectivity } from '@/lib/use-connectivity.js';

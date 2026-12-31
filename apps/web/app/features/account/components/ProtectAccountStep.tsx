@@ -1,4 +1,4 @@
-import { CircleAlert, LoaderCircle, Shield } from 'lucide-react';
+import { CircleAlert, LoaderCircle, Shield } from '@app/design-system/icons';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, Button, useStateReducer } from '@app/design-system';

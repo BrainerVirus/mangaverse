@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, ChevronUp, Keyboard, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronUp, Keyboard, Search } from '@app/design-system/icons';
 import { Kbd, Tooltip, cn } from '@app/design-system';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';

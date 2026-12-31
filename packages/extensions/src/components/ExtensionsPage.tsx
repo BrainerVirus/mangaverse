@@ -32,7 +32,7 @@ import {
   LibraryBig,
   Link,
   Puzzle,
-} from 'lucide-react';
+} from '@app/design-system/icons';
 import type {
   ExtensionsPageData,
   InstalledProviderSummary,

@@ -134,3 +134,5 @@ export {
   type UpdatePillMotionOptions,
   type UpdatePillParts,
 } from './shell/update-pill.js';
+
+export { installIconPlay } from './shell/icon-play.js';

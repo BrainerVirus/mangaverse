@@ -2,7 +2,7 @@ import { lazy, Suspense, useRef } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { useGSAP } from '@gsap/react';
 import { Link, useSearch } from '@tanstack/react-router';
-import { Cloud, CloudOff, Lock } from 'lucide-react';
+import { Cloud, CloudOff, Lock } from '@app/design-system/icons';
 import { landingRise, useReducedMotion } from '@app/design-system/motion';
 import { AmbientBackdrop, Badge, Card, buttonSizes, buttonVariants, cn } from '@app/design-system';
 import { BrandLogo } from '../../components/BrandLogo.js';

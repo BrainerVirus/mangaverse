@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useGSAP } from '@gsap/react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft } from '@app/design-system/icons';
 import { Button, GlassSurface, PageHeader, useStateReducer } from '@app/design-system';
 import {
   stickyHeaderEnter,

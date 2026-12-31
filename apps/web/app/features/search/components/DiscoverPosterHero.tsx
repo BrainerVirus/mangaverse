@@ -5,7 +5,7 @@ import { getDefaultProviderId, largeCoverCacheId, useCoverObjectUrl } from '@app
 import { Button, cn, HeartMark, Skeleton } from '@app/design-system';
 import { getReducedMotionPreference, togglePop } from '@app/design-system/motion';
 import { getMangaCoverUrl, type MangaId, type MangaIdentity } from '@app/shared';
-import { LoaderCircle, Play } from 'lucide-react';
+import { LoaderCircle, Play } from '@app/design-system/icons';
 import { CoverInitial } from '@/components/manga/CoverInitial.js';
 import { TitleStatus } from '@/components/manga/TitleStatus.js';
 import { PosterNumbers } from '@/components/manga/PosterNumbers.js';

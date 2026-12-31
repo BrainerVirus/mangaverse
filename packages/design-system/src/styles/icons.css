@@ -1,0 +1,318 @@
+/*
+ * The app's own icons (DESIGN.md §7.8). A theme sets how thick the pen is and how its lines end; the
+ * moves play once, while `installIconPlay` marks the icon with `data-playing`.
+ */
+@layer components {
+  .icon {
+    stroke-width: var(--icon-line, 2);
+    stroke-linecap: var(--icon-end, round);
+    stroke-linejoin: var(--icon-end, round);
+  }
+
+  .icon :is(.icon-a, .icon-b, .icon-c) {
+    transform-origin: 12px 12px;
+  }
+
+  .icon-ink {
+    fill: currentColor;
+  }
+}
+
+:root[data-texture="burst"] {
+  --icon-line: 2.3;
+}
+
+:root[data-texture="hatch"] {
+  --icon-line: 2.2;
+}
+
+:root:is(
+  [data-texture="tone"],
+  [data-texture="sparkle"],
+  [data-texture="scanline"],
+  [data-texture="grid"]
+) {
+  --icon-line: 1.9;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .icon[data-playing] {
+    overflow: visible;
+
+    --icon-ease: var(--ease-ink-out);
+
+    &[data-icon-motion="needle"] .icon-a {
+      animation: icon-needle 700ms var(--icon-ease);
+    }
+
+    &[data-icon-motion="lean"] .icon-a {
+      transform-origin: 18px 20px;
+      animation: icon-lean 520ms var(--icon-ease);
+    }
+
+    &[data-icon-motion="look"] .icon-a {
+      animation: icon-look 600ms ease-in-out;
+    }
+
+    &[data-icon-motion="turn"] .icon-a {
+      animation: icon-turn 520ms var(--icon-ease);
+    }
+
+    &[data-icon-motion="turn-back"] .icon-a {
+      animation: icon-turn 600ms var(--icon-ease) reverse;
+    }
+
+    &[data-icon-motion="hop"] :is(.icon-a, .icon-b, .icon-c) {
+      animation: icon-hop 360ms var(--icon-ease);
+    }
+
+    &[data-icon-motion="sway"] :is(.icon-a, .icon-b, .icon-c) {
+      transform-origin: 12px 5px;
+      animation: icon-sway 600ms ease-in-out;
+    }
+
+    &:is([data-icon-motion="hop"], [data-icon-motion="sway"]) .icon-b {
+      animation-delay: 50ms;
+    }
+
+    &:is([data-icon-motion="hop"], [data-icon-motion="sway"]) .icon-c {
+      animation-delay: 100ms;
+    }
+
+    &:is([data-icon-motion="knobs"], [data-icon-motion="swap"]) .icon-a {
+      --icon-way: 1;
+
+      animation: icon-slide 520ms var(--icon-ease);
+    }
+
+    &:is([data-icon-motion="knobs"], [data-icon-motion="swap"]) .icon-b {
+      --icon-way: -1;
+
+      animation: icon-slide 520ms var(--icon-ease);
+    }
+
+    &[data-icon-motion="knobs"] {
+      --icon-far: 6px;
+    }
+
+    &[data-icon-motion="page"] .icon-a {
+      animation: icon-page 520ms ease-in-out;
+    }
+
+    &[data-icon-motion="beat"] .icon-a {
+      animation: icon-beat 360ms var(--ease-stamp);
+    }
+
+    &[data-icon-motion="grow"] .icon-a {
+      animation: icon-grow 420ms var(--icon-ease);
+    }
+
+    &[data-icon-motion="blink"] .icon-a {
+      animation: icon-blink 420ms ease-in-out;
+    }
+
+    &[data-icon-motion="lid"] .icon-a {
+      transform-origin: 4px 6.5px;
+      animation: icon-lid 420ms var(--icon-ease);
+    }
+
+    &[data-icon-motion="ring"] :is(.icon-a, .icon-b) {
+      transform-origin: 12px 4px;
+      animation: icon-ring 600ms ease-in-out;
+    }
+
+    &[data-icon-motion="ring"] .icon-b {
+      animation-delay: 60ms;
+    }
+
+    &[data-icon-motion="fan"] :is(.icon-a, .icon-b) {
+      animation: icon-fan 420ms var(--icon-ease);
+    }
+
+    &[data-icon-motion="drop"] .icon-a {
+      transform-origin: 12px 3px;
+      animation: icon-drop 420ms var(--ease-stamp);
+    }
+
+    &[data-icon-motion="write"] .icon-a {
+      animation: icon-write 600ms ease-in-out;
+    }
+
+    &:is([data-icon-motion="draw"], [data-icon-motion="write"]) .icon-b,
+    &[data-icon-motion="draw"] .icon-a {
+      stroke-dasharray: 60;
+      animation: icon-draw 420ms var(--icon-ease);
+    }
+
+    &:is([data-icon-motion="up"], [data-icon-motion="down"]) .icon-a {
+      animation: icon-nudge-y 420ms var(--icon-ease);
+    }
+
+    &:is([data-icon-motion="left"], [data-icon-motion="right"]) .icon-a {
+      animation: icon-nudge-x 420ms var(--icon-ease);
+    }
+
+    &:is([data-icon-motion="up"], [data-icon-motion="left"]) {
+      --icon-far: -3px;
+    }
+  }
+}
+
+:root[data-motion="reduce"] .icon :is(.icon-a, .icon-b, .icon-c) {
+  animation: none;
+}
+
+@keyframes icon-needle {
+  45% {
+    transform: rotate(235deg);
+  }
+
+  72% {
+    transform: rotate(165deg);
+  }
+
+  to {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes icon-lean {
+  40% {
+    transform: rotate(-15deg);
+  }
+
+  72% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes icon-look {
+  25% {
+    transform: translate(2px, -1px);
+  }
+
+  50% {
+    transform: translate(0, 2px);
+  }
+
+  75% {
+    transform: translate(-2px, 0);
+  }
+}
+
+@keyframes icon-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes icon-hop {
+  40% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes icon-sway {
+  25% {
+    transform: skewX(-11deg);
+  }
+
+  55% {
+    transform: skewX(7deg);
+  }
+
+  80% {
+    transform: skewX(-3deg);
+  }
+}
+
+@keyframes icon-slide {
+  45% {
+    transform: translateX(calc(var(--icon-way) * var(--icon-far, 3px)));
+  }
+}
+
+@keyframes icon-page {
+  to {
+    transform: scaleX(-1);
+  }
+}
+
+@keyframes icon-beat {
+  40% {
+    transform: scale(1.22);
+  }
+}
+
+@keyframes icon-grow {
+  45% {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes icon-blink {
+  45%,
+  55% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes icon-lid {
+  45% {
+    transform: rotate(-20deg);
+  }
+}
+
+@keyframes icon-ring {
+  20% {
+    transform: rotate(14deg);
+  }
+
+  45% {
+    transform: rotate(-11deg);
+  }
+
+  70% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes icon-fan {
+  0% {
+    transform: scaleX(0.2);
+  }
+}
+
+@keyframes icon-drop {
+  0% {
+    transform: scaleY(0.4);
+  }
+}
+
+@keyframes icon-write {
+  30% {
+    transform: translate(-2px, 1px);
+  }
+
+  60% {
+    transform: translate(3px, 0);
+  }
+}
+
+@keyframes icon-draw {
+  0% {
+    stroke-dashoffset: 60;
+  }
+}
+
+@keyframes icon-nudge-y {
+  45% {
+    transform: translateY(var(--icon-far, 3px));
+  }
+}
+
+@keyframes icon-nudge-x {
+  45% {
+    transform: translateX(var(--icon-far, 3px));
+  }
+}

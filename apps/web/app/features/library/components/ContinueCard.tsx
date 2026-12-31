@@ -1,7 +1,7 @@
 import { useLingui } from '@lingui/react/macro';
 import { Button, Card, Progress } from '@app/design-system';
 import { pressCover } from '@app/design-system/motion';
-import { Play } from 'lucide-react';
+import { Play } from '@app/design-system/icons';
 import { useRef } from 'react';
 import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
 import { LocaleScope } from '@/i18n/LocaleScope';

@@ -1,6 +1,6 @@
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { History, Sparkles, ShieldCheck } from 'lucide-react';
+import { History, Sparkles, ShieldCheck } from '@app/design-system/icons';
 import type { ReactNode } from 'react';
 import {
   Badge,

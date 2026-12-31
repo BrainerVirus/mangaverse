@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { Bookmark, BookmarkPlus, Pencil, Trash2, X } from 'lucide-react';
+import { Bookmark, BookmarkPlus, Pencil, Trash2, X } from '@app/design-system/icons';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Button,

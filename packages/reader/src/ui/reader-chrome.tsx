@@ -8,13 +8,13 @@ import {
   Columns2,
   List,
   Maximize2,
-  MoreHorizontal,
+  Ellipsis,
   RectangleVertical,
-  Rows3,
+  ScrollStrip,
   Settings,
   SkipBack,
   SkipForward,
-} from 'lucide-react';
+} from '@app/design-system/icons';
 import { cn, Separator, ToggleGroup, ToggleGroupItem, Tooltip } from '@app/design-system';
 import type { KeyboardShortcut } from '@app/shared';
 import {
@@ -159,7 +159,7 @@ const READER_VIEW_MODES: readonly ReaderChromeMode[] = ['single', 'double', 'scr
 const MODE_ICONS: Readonly<Record<ReaderChromeMode, typeof RectangleVertical>> = {
   single: RectangleVertical,
   double: Columns2,
-  scroll: Rows3,
+  scroll: ScrollStrip,
 };
 
 /** The view toggle's glyph for a mode: one page, a spread, or the vertical strip. */
@@ -498,7 +498,7 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
                   onClick={onOpenChapterActions}
                   ref={chapterActionsButtonRef}
                 >
-                  <MoreHorizontal className="size-5" />
+                  <Ellipsis className="size-5" />
                 </StageIconButton>
               ) : null}
               {onToggleFullscreen ? (

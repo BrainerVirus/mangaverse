@@ -14,7 +14,7 @@ import {
   Star,
   Tags,
   Trash2,
-} from 'lucide-react';
+} from '@app/design-system/icons';
 import type { LibraryEntry, LibraryStatus } from '@app/shared';
 import { LIBRARY_STATUS_ENTRIES } from '@/features/library/status-labels.js';
 

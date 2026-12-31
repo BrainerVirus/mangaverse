@@ -2,7 +2,7 @@ import { useRef, useSyncExternalStore } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { Button, GlassPanel } from '@app/design-system';
 import { landingRise, useGsapContext, useReducedMotion } from '@app/design-system/motion';
-import { Loader2, RefreshCw } from 'lucide-react';
+import { LoaderCircle, RefreshCw } from '@app/design-system/icons';
 import {
   applyUpdate,
   dismissUpdate,
@@ -62,7 +62,7 @@ function UpdatePromptCard({ isApplying }: { readonly isApplying: boolean }) {
               className="grid size-9 shrink-0 place-items-center rounded-control bg-primary text-primary-foreground shadow-sm"
             >
               {isApplying ? (
-                <Loader2 className="size-4 motion-safe:animate-spin" />
+                <LoaderCircle className="size-4 motion-safe:animate-spin" />
               ) : (
                 <RefreshCw className="size-4" />
               )}
@@ -89,7 +89,10 @@ function UpdatePromptCard({ isApplying }: { readonly isApplying: boolean }) {
                 >
                   {isApplying ? (
                     <>
-                      <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+                      <LoaderCircle
+                        className="size-3.5 motion-safe:animate-spin"
+                        aria-hidden="true"
+                      />
                       {t({ id: 'notices.update.applying', message: 'Updating…' })}
                     </>
                   ) : (

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
-import { AlertTriangle, Info } from 'lucide-react';
+import { TriangleAlert, Info } from '../src/icons/index.js';
 import { expect, within } from 'storybook/test';
 import { Alert, AlertDescription, AlertTitle } from '../src/index.js';
 import { keysOf } from './keys-of.js';
@@ -39,7 +39,7 @@ export const Variants: Story = {
     <div className="flex max-w-lg flex-col gap-4">
       {variants.map((variant) => (
         <Alert key={variant} {...args} variant={variant}>
-          <AlertTriangle aria-hidden />
+          <TriangleAlert aria-hidden />
           <AlertTitle>{variant} alert</AlertTitle>
           <AlertDescription>The title and the body sit past the icon gutter.</AlertDescription>
         </Alert>
@@ -67,7 +67,7 @@ export const States: Story = {
         <AlertDescription>A description alone, beside the icon.</AlertDescription>
       </Alert>
       <Alert variant="destructive">
-        <AlertTriangle aria-hidden />
+        <TriangleAlert aria-hidden />
         <AlertTitle>Restore failed</AlertTitle>
         <AlertDescription>
           <ul className="list-inside list-disc">
@@ -92,14 +92,14 @@ export const Compact: Story = {
     <div className="flex max-w-lg flex-col gap-4">
       {variants.map((variant) => (
         <Alert key={variant} {...args} variant={variant} density="compact">
-          <AlertTriangle aria-hidden />
+          <TriangleAlert aria-hidden />
           <AlertTitle>Couldn’t load Trending ({variant})</AlertTitle>
           <AlertDescription>The source didn’t answer in time.</AlertDescription>
         </Alert>
       ))}
       {variants.map((variant) => (
         <Alert key={`${variant}-default`} {...args} variant={variant}>
-          <AlertTriangle aria-hidden />
+          <TriangleAlert aria-hidden />
           <AlertTitle>Couldn’t load Trending ({variant}, default)</AlertTitle>
           <AlertDescription>The source didn’t answer in time.</AlertDescription>
         </Alert>
@@ -139,7 +139,7 @@ export const Overflow: Story = {
   render: (args) => (
     <div className="max-w-sm">
       <Alert {...args} variant="destructive">
-        <AlertTriangle aria-hidden />
+        <TriangleAlert aria-hidden />
         <AlertTitle>
           The source returned an unexpected response for every chapter request
         </AlertTitle>

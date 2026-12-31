@@ -27,7 +27,7 @@ import {
   type MangaIdentity,
   type MangaStatus,
 } from '@app/shared';
-import { Check, Download, Heart, Play } from 'lucide-react';
+import { Check, Download, Heart, Play } from '@app/design-system/icons';
 import type { ChapterDownloadState } from '@/features/downloads/types.js';
 import type { MangaDetailData } from '@/features/library/types.js';
 import { chaptersForMapping, chaptersInLanguages } from '@/features/library/chapter-list.js';

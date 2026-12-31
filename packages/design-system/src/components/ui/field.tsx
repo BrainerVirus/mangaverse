@@ -6,7 +6,7 @@ import {
   FieldError as UiSdkFieldError,
   FieldLabel as UiSdkFieldLabel,
 } from '@ui-sdk/react/field';
-import { CircleAlert } from 'lucide-react';
+import { CircleAlert } from '../../icons/index.js';
 import { cn } from '@design-system/lib/cn.js';
 
 type SdkFieldProps = React.ComponentProps<typeof UiSdkField>;

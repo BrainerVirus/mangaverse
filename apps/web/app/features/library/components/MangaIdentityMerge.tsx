@@ -29,7 +29,7 @@ import {
   type MangaId,
   type ProviderMappingId,
 } from '@app/shared';
-import { ArrowRightLeft } from 'lucide-react';
+import { ArrowRightLeft } from '@app/design-system/icons';
 import { actionFailureMessage } from '../../../lib/app-feedback.js';
 import type { DuplicateCandidate } from '../duplicate-candidates.js';
 import { localizeLibraryStatus } from '../status-labels.js';

@@ -14,7 +14,7 @@ import {
   type ActionMenuPeek,
 } from '@app/design-system';
 import { pressCover, getReducedMotionPreference, posterLift } from '@app/design-system/motion';
-import { Check, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
+import { Check, EyeOff, Ellipsis, ShieldAlert } from '@app/design-system/icons';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import { buildCardMenuItems, CARD_ACTION } from '@/features/card-actions/card-menu.js';
@@ -633,7 +633,7 @@ export function OverflowMenu({
             })}
             onClick={(event) => event.stopPropagation()}
           >
-            <MoreHorizontal aria-hidden="true" />
+            <Ellipsis aria-hidden="true" />
           </Button>
         }
       />

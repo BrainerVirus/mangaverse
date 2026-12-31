@@ -2,7 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
+import { CircleAlert, LoaderCircle, RefreshCw } from '@app/design-system/icons';
 import {
   Alert,
   AlertDescription,

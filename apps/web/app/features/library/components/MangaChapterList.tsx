@@ -25,7 +25,7 @@ import {
   Clock,
   Languages,
   LoaderCircle,
-  MoreHorizontal,
+  Ellipsis,
   Pause,
   Play,
   RefreshCw,
@@ -34,8 +34,8 @@ import {
   TriangleAlert,
   Undo2,
   X,
-  type LucideIcon,
-} from 'lucide-react';
+  type IconComponent,
+} from '@app/design-system/icons';
 import {
   Alert,
   AlertDescription,
@@ -214,7 +214,7 @@ interface DownloadPresentationCommand {
 
 interface DownloadPresentation {
   readonly label: string;
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
   readonly title: string;
   readonly commands: readonly DownloadPresentationCommand[];
 }
@@ -488,7 +488,7 @@ function ChapterActions({
             aria-describedby={`chapter-title-${chapter.id}`}
             onClick={(event) => event.stopPropagation()}
           >
-            <MoreHorizontal aria-hidden className="size-4" />
+            <Ellipsis aria-hidden className="size-4" />
           </Button>
         }
       />
@@ -1765,7 +1765,7 @@ function ChapterTools({
                 className="size-9"
                 aria-label={toolsLabel}
               >
-                <MoreHorizontal aria-hidden className="size-4" />
+                <Ellipsis aria-hidden className="size-4" />
               </Button>
             }
           />

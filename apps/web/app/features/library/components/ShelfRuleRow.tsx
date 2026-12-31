@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { Trash2 } from 'lucide-react';
+import { Trash2 } from '@app/design-system/icons';
 import {
   Button,
   Chip,

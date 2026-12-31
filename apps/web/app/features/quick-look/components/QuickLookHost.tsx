@@ -16,7 +16,7 @@ import { SheetContent } from '@/components/LocalizedChrome';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { ChapterId, LibraryStatus, MangaId } from '@app/shared';
 import { toLibraryEntryId } from '@app/shared';
-import { X } from 'lucide-react';
+import { X } from '@app/design-system/icons';
 import { fetchMangaDownloads, downloadsQueryKeys } from '@/features/downloads';
 import { localMangaDetailQueryOptions } from '@/queries/manga-detail-refresh.js';
 import {

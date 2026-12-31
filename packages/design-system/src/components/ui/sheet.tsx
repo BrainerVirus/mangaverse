@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ChevronLeft, X } from 'lucide-react';
+import { ChevronLeft, X } from '../../icons/index.js';
 import { cn } from '@design-system/lib/cn.js';
 import { useMediaQuery } from '@design-system/hooks/use-media-query.js';
 import { GlassPanel } from '../glass-panel.js';

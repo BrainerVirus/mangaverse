@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { withLabelDefaults } from './label-defaults.js';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft } from '@app/design-system/icons';
 import { cn, GlassSurface } from '@app/design-system';
 import {
   createReaderBackPillMotion,

@@ -1,4 +1,4 @@
-import { Heart } from 'lucide-react';
+import { Heart } from '../icons/index.js';
 import { cn } from '../lib/cn.js';
 
 export interface HeartMarkProps {

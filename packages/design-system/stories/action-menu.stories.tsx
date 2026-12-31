@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
-import { BookCheck, Download, Ellipsis, FolderInput, Share2, Trash2 } from 'lucide-react';
+import { BookCheck, Download, Ellipsis, FolderInput, Share2, Trash2 } from '../src/icons/index.js';
 import { Button } from '../src/index.js';
 import { ActionMenu, type ActionMenuEntry } from '../src/components/action-menu.js';
 import { setInAppReducedMotionPreference } from '../src/motion/index.js';

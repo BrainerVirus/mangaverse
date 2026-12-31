@@ -2,7 +2,7 @@ import { msg, plural } from '@lingui/core/macro';
 import type { I18n } from '@lingui/core';
 import { useLingui } from '@lingui/react/macro';
 import { useId, useRef } from 'react';
-import { BookOpen, RefreshCw, X } from 'lucide-react';
+import { BookOpen, RefreshCw, X } from '@app/design-system/icons';
 import {
   Badge,
   Button,

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, ChevronDown, House, Plus, Search } from 'lucide-react';
+import { Check, ChevronDown, House, Plus, Search } from '../icons/index.js';
 import {
   Dialog as UiSdkDialog,
   DialogBackdrop as UiSdkDialogBackdrop,

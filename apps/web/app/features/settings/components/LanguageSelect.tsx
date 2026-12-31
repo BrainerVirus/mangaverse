@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { Globe } from 'lucide-react';
+import { Globe } from '@app/design-system/icons';
 import {
   SelectContent,
   SelectGroup,
