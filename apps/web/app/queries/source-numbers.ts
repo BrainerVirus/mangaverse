@@ -35,13 +35,19 @@ async function numbersContext(
   };
 }
 
+/** Whether a title's own source sends its score after the list, so its card keeps a line for it. */
+export function hasLateNumbers(manga: MangaIdentity): boolean {
+  const providerId = getPrimaryProviderMapping(manga)?.providerId;
+  return providerId !== undefined && getProviderBinding(providerId)?.lateNumbers === true;
+}
+
 /** Titles by source, only for sources that score apart from their lists. */
 function titlesBySource(mangas: readonly MangaIdentity[]): ReadonlyMap<string, readonly MangaId[]> {
   const bySource = new Map<string, Set<MangaId>>();
   for (const manga of mangas) {
     const providerId = getPrimaryProviderMapping(manga)?.providerId;
     if (providerId === undefined || manga.communityScore !== undefined) continue;
-    if (getProviderBinding(providerId)?.lateNumbers !== true) continue;
+    if (!hasLateNumbers(manga)) continue;
     const ids = bySource.get(providerId) ?? new Set();
     bySource.set(providerId, ids.add(manga.id));
   }

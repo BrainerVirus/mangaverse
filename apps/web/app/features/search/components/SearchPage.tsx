@@ -52,6 +52,7 @@ import type { SavedSearchEntry } from '@/data/search-repository';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import { languageOptionsFor } from '@/lib/language-options.js';
 import type { ProviderFailure } from '@/lib/provider-failure.js';
+import { hasLateNumbers } from '@/queries/source-numbers.js';
 import type { ChapterId, ContentRating, LibraryEntry, MangaId, MangaIdentity } from '@app/shared';
 import { AlertTriangle, Bookmark, Minus, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import {
@@ -2096,6 +2097,7 @@ function ResultGrid({
         results={results}
         onOpenManga={onOpenManga}
         sourceLabels={sourceLabels}
+        lateNumbers={hasLateNumbers}
         roving
         reveal
         {...(onResultAction === undefined ? {} : { onResultAction })}

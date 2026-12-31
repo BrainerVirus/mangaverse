@@ -30,7 +30,7 @@ vi.mock('../../lib/provider-registry.js', () => ({
 vi.mock('@app/extensions', () => ({ loadProviderSettings: async () => ({}) }));
 
 import { useChapterNews, useCommunityScore, useFollowers } from '@/stores/useSourceNumbersStore.js';
-import { useChapterNewsOf, useCommunityNumbers } from '../source-numbers.js';
+import { hasLateNumbers, useChapterNewsOf, useCommunityNumbers } from '../source-numbers.js';
 
 const db = {} as AppDrizzleDb;
 
@@ -86,6 +86,12 @@ describe('numbers a source sends after its lists', () => {
     show([titleOf('plain', 'a')]);
     show([titleOf('late-2', 'a', 9)], true);
     expect(mocks.scores).not.toHaveBeenCalled();
+  });
+
+  it('knows which titles get their score after the list', () => {
+    expect(hasLateNumbers(titleOf('late-4', 'a'))).toBe(true);
+    expect(hasLateNumbers(titleOf('plain', 'a'))).toBe(false);
+    expect(hasLateNumbers({ ...titleOf('late-4', 'a'), providerMappings: [] })).toBe(false);
   });
 
   it('stays silent after a refusal and leaves the source alone', async () => {

@@ -44,6 +44,8 @@ async function serveTitles(page: Page, cover = 0xff): Promise<void> {
       ...first.attributes,
       altTitles: [],
       contentRating: 'safe',
+      // This one says nothing about itself, so only the line kept for its score holds its place.
+      ...(index === 3 ? { status: undefined } : {}),
       title: { en: index === 0 ? 'The Clockwork Academy’s Laziest Alchemist' : `Number ${index}` },
     },
   }));
@@ -104,7 +106,11 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: join(SHOTS, `${name}.png`) });
 }
 
-for (const path of ['/discover', '/discover?provider=mangadex&section=popular']) {
+for (const path of [
+  '/discover',
+  '/discover?provider=mangadex&section=popular',
+  '/search?q=number',
+]) {
   test(`Given scores that land late on ${path}, Then one request brings them all and nothing moves`, async ({
     page,
     quickOnboarding,
