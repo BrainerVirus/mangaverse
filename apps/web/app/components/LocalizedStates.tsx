@@ -5,13 +5,18 @@ import { useLingui } from '@lingui/react/macro';
 import {
   Button,
   EmptyState as BaseEmptyState,
-  ErrorState as BaseErrorState,
   type EmptyStateProps,
   type EmptyStateType,
   type ErrorStateProps,
 } from '@app/design-system';
+import { ArrowLeft, Copy, RefreshCw } from '@app/design-system/icons';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { ThemedStatusPage } from './StatusPage.js';
+
+export interface AppErrorStateProps extends ErrorStateProps {
+  /** Companion recovery action (e.g. Check connection) placed beside Retry inside the status scene. */
+  readonly extraActions?: ReactNode;
+}
 
 /**
  * The app's ErrorState and EmptyState. The design system keeps English
@@ -19,7 +24,7 @@ import { ThemedStatusPage } from './StatusPage.js';
  * surface renders these instead, so no built-in default reaches the page.
  * `localized-states.test.ts` fails a web file that imports the bare ones.
  */
-export function ErrorState(props: ErrorStateProps) {
+export function ErrorState(props: AppErrorStateProps) {
   return (
     <LocaleScope>
       <LocalizedErrorState {...props} />
@@ -27,19 +32,107 @@ export function ErrorState(props: ErrorStateProps) {
   );
 }
 
-function LocalizedErrorState({ labels, ...props }: ErrorStateProps) {
-  const { t } = useLingui();
+function ErrorDetailsControl({
+  detailsAction,
+  copied,
+  copyFailed,
+}: {
+  readonly detailsAction: NonNullable<ErrorStateProps['detailsAction']>;
+  readonly copied: string;
+  readonly copyFailed: string;
+}) {
   return (
-    <BaseErrorState
-      {...props}
-      labels={{
-        back: t({ id: 'state.error.back', message: 'Go Back' }),
-        retry: t({ id: 'state.error.retry', message: 'Retry' }),
-        copied: t({ id: 'state.error.copied', message: 'Copied' }),
-        copyFailed: t({ id: 'state.error.copyFailed', message: 'Couldn’t copy' }),
-        ...labels,
-      }}
-    />
+    <div className="flex flex-col items-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Button variant="ghost" onClick={detailsAction.onClick}>
+          <Copy aria-hidden />
+          {detailsAction.label}
+        </Button>
+        {detailsAction.status === 'copied' ? (
+          <output className="type-meta text-muted-foreground">{copied}</output>
+        ) : null}
+        {detailsAction.status === 'failed' ? (
+          <output className="type-meta text-muted-foreground">{copyFailed}</output>
+        ) : null}
+      </div>
+      {detailsAction.status === 'failed' && detailsAction.fallbackText !== undefined ? (
+        <code className="type-body max-w-prose break-words text-muted-foreground">
+          {detailsAction.fallbackText}
+        </code>
+      ) : null}
+    </div>
+  );
+}
+
+function LocalizedErrorState({
+  title,
+  message,
+  providerName,
+  onRetry,
+  onBack,
+  detailsAction,
+  extraActions,
+  labels,
+}: AppErrorStateProps) {
+  const { t } = useLingui();
+  const copy = {
+    back: t({ id: 'state.error.back', message: 'Go Back' }),
+    retry: t({ id: 'state.error.retry', message: 'Retry' }),
+    copied: t({ id: 'state.error.copied', message: 'Copied' }),
+    copyFailed: t({ id: 'state.error.copyFailed', message: 'Couldn’t copy' }),
+    ...labels,
+  };
+  const hasActions = onRetry !== undefined || onBack !== undefined;
+  return (
+    <ThemedStatusPage
+      scene="error"
+      size="compact"
+      headingLevel={2}
+      role="alert"
+      live={false}
+      title={title}
+      description={
+        providerName === undefined ? (
+          message
+        ) : (
+          <>
+            <span className="font-medium text-foreground">{providerName}: </span>
+            {message}
+          </>
+        )
+      }
+      actions={
+        hasActions ? (
+          <>
+            {onRetry !== undefined ? (
+              <Button size="lg" onClick={onRetry}>
+                <RefreshCw aria-hidden />
+                {copy.retry}
+              </Button>
+            ) : null}
+            {onBack !== undefined ? (
+              <Button size="lg" variant="outline" onClick={onBack}>
+                <ArrowLeft aria-hidden />
+                {copy.back}
+              </Button>
+            ) : null}
+          </>
+        ) : undefined
+      }
+      tertiary={
+        detailsAction === undefined ? undefined : (
+          <ErrorDetailsControl
+            detailsAction={detailsAction}
+            copied={copy.copied}
+            copyFailed={copy.copyFailed}
+          />
+        )
+      }
+    >
+      {extraActions !== undefined ? (
+        <div className="flex justify-center">{extraActions}</div>
+      ) : null}
+    </ThemedStatusPage>
   );
 }
 

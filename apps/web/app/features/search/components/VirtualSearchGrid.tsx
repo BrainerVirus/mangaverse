@@ -113,6 +113,10 @@ function LocalizedVirtualSearchGrid({
   const virtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => scrollParent,
+    // Read the scroll parent's live offset when virtualization turns on (e.g. crossing 48 items
+    // on page 2 or mounting a secondary "More from shop" grid below an already-scrolled list);
+    // TanStack Virtual's default `initialOffset: 0` otherwise calls `scrollTo({ top: 0 })`.
+    initialOffset: () => scrollParent?.scrollTop ?? 0,
     estimateSize: () => estimateRowSize,
     // Key rows by column layout and row height so a layout change drops stale row measurements
     // instead of shrinking cached tall rows and dragging the restored scroll position upward.

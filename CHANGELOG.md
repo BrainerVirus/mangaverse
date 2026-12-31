@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Expanded Discover sections no longer snap scroll back when page 2 loads, Most read cards now have the library heart button, Discover poster cover fades stay above arriving cover art during swipes, and app error states render the crafted themed status scene instead of a raw red alert box.
+
 ## [0.2.3] - 2026-12-31
 
 ### Added

@@ -689,7 +689,7 @@ function DiscoverAllSectionsFailure({
           message: `${summary} · Network: ${networkCause}`,
         });
   return (
-    <div role="alert" data-testid="discover-all-sections-error">
+    <div data-testid="discover-all-sections-error">
       <ErrorState
         title={t({
           id: 'discover.providerLoadFailed',
@@ -698,6 +698,9 @@ function DiscoverAllSectionsFailure({
         })}
         message={report}
         {...(onRetry !== undefined ? { onRetry } : {})}
+        {...(renderCheckConnection !== undefined
+          ? { extraActions: renderCheckConnection(provider.providerId, provider.providerName) }
+          : {})}
         {...(onCopyDetails !== undefined && details !== undefined
           ? {
               detailsAction: {
@@ -709,11 +712,6 @@ function DiscoverAllSectionsFailure({
             }
           : {})}
       />
-      {renderCheckConnection !== undefined ? (
-        <div className="mt-3 flex justify-center">
-          {renderCheckConnection(provider.providerId, provider.providerName)}
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -798,39 +796,35 @@ function ExpandedFailure({
   const sectionTitle = state.title;
 
   return (
-    <div role="alert">
-      <ErrorState
-        title={t({
-          id: 'discover.sectionLoadFailed',
-          comment: 'Section title followed by its load failure.',
-          message: `${sectionTitle} couldn’t load`,
-        })}
-        message={
-          state.error?.message ??
-          t({
-            id: 'discover.sectionLoadFallback',
-            message: 'This section could not load. Try again in a moment.',
-          })
-        }
-        onRetry={onRetry}
-        onBack={onBack}
-        {...(onCopyDetails !== undefined && details !== undefined
-          ? {
-              detailsAction: {
-                label: t({ id: 'discover.copyDetails', message: 'Copy details' }),
-                onClick: () => copy(details),
-                status,
-                fallbackText: details,
-              },
-            }
-          : {})}
-      />
-      {renderCheckConnection !== undefined ? (
-        <div className="mt-3 flex justify-center">
-          {renderCheckConnection(providerId, providerName)}
-        </div>
-      ) : null}
-    </div>
+    <ErrorState
+      title={t({
+        id: 'discover.sectionLoadFailed',
+        comment: 'Section title followed by its load failure.',
+        message: `${sectionTitle} couldn’t load`,
+      })}
+      message={
+        state.error?.message ??
+        t({
+          id: 'discover.sectionLoadFallback',
+          message: 'This section could not load. Try again in a moment.',
+        })
+      }
+      onRetry={onRetry}
+      onBack={onBack}
+      {...(renderCheckConnection !== undefined
+        ? { extraActions: renderCheckConnection(providerId, providerName) }
+        : {})}
+      {...(onCopyDetails !== undefined && details !== undefined
+        ? {
+            detailsAction: {
+              label: t({ id: 'discover.copyDetails', message: 'Copy details' }),
+              onClick: () => copy(details),
+              status,
+              fallbackText: details,
+            },
+          }
+        : {})}
+    />
   );
 }
 
@@ -1416,33 +1410,32 @@ function DiscoverFailureSurface({
   if (failure === undefined) return null;
   const details = failure.details;
 
+  const checkConnection =
+    failure.kind === 'provider' &&
+    renderCheckConnection !== undefined &&
+    activeProviderId !== undefined &&
+    activeProviderName !== undefined
+      ? renderCheckConnection(activeProviderId, activeProviderName)
+      : undefined;
+
   return (
-    <div role="alert">
-      <ErrorState
-        title={failure.title}
-        message={failure.message}
-        {...(onRetry !== undefined ? { onRetry } : {})}
-        {...(hasExpandedSection ? { onBack: onBackFromSection } : {})}
-        {...(onCopyDetails !== undefined && details !== undefined
-          ? {
-              detailsAction: {
-                label: t({ id: 'discover.copyDetails', message: 'Copy details' }),
-                onClick: () => copy(details),
-                status,
-                fallbackText: details,
-              },
-            }
-          : {})}
-      />
-      {failure.kind === 'provider' &&
-      renderCheckConnection !== undefined &&
-      activeProviderId !== undefined &&
-      activeProviderName !== undefined ? (
-        <div className="mt-3 flex justify-center">
-          {renderCheckConnection(activeProviderId, activeProviderName)}
-        </div>
-      ) : null}
-    </div>
+    <ErrorState
+      title={failure.title}
+      message={failure.message}
+      {...(onRetry !== undefined ? { onRetry } : {})}
+      {...(hasExpandedSection ? { onBack: onBackFromSection } : {})}
+      {...(checkConnection !== undefined ? { extraActions: checkConnection } : {})}
+      {...(onCopyDetails !== undefined && details !== undefined
+        ? {
+            detailsAction: {
+              label: t({ id: 'discover.copyDetails', message: 'Copy details' }),
+              onClick: () => copy(details),
+              status,
+              fallbackText: details,
+            },
+          }
+        : {})}
+    />
   );
 }
 

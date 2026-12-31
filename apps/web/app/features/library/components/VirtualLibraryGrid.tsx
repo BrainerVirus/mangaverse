@@ -257,6 +257,7 @@ function LocalizedVirtualLibraryGrid({
   const virtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => scrollParent,
+    initialOffset: () => scrollParent?.scrollTop ?? 0,
     estimateSize: () => estimateRowSize,
     gap: rowGap,
     overscan: 3,
