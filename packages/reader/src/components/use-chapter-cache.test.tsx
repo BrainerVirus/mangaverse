@@ -556,6 +556,42 @@ describe('useChapterPrefetch page-turn plans', () => {
     act(() => root.unmount());
   });
 
+  it('Given a chapter that is all here, When its first page is still open, Then the next one warms, except with missing pages, a rate limit, a spent budget or low memory', async () => {
+    const nextChapterId = 'chapter-2' as ReaderPageData['chapterId'];
+    /** How often the next chapter warmed, when each sweep brings all its pages but `missing`. */
+    const warmed = async (
+      { missing = 0, pages = 9, bytes = 10, ...outcome },
+      settings: Parameters<typeof buildData>[1] = {},
+    ) => {
+      mocks.prefetchChapterPages.mockReset();
+      mocks.prefetchChapterPages.mockImplementation((async (input: {
+        pages: readonly unknown[];
+      }) => ({
+        downloadedBytes: bytes,
+        cachedPages: 1,
+        fetchedPages: input.pages.length - 1 - missing,
+        failedPages: missing,
+        failures: [],
+        ...outcome,
+      })) as never);
+      const onWarmNextChapter = vi.fn<(id: ReaderPageData['chapterId']) => void>();
+      const root = createRoot(document.createElement('div'));
+      const data = { ...buildData(pages, { preloadAhead: 2, ...settings }), nextChapterId };
+      for (const activePageIndex of [0, 1]) {
+        await act(async () =>
+          root.render(<Probe {...{ data, context, activePageIndex, onWarmNextChapter }} />),
+        );
+      }
+      act(() => root.unmount());
+      return onWarmNextChapter.mock.calls.length;
+    };
+    expect(await warmed({})).toBe(1);
+    expect(await warmed({ missing: 1 })).toBe(0);
+    expect(await warmed({ rateLimited: true })).toBe(0);
+    expect(await warmed({ bytes: 100 }, { prefetchBudgetBytes: 100 })).toBe(0);
+    expect(await warmed({}, { lowMemoryMode: true })).toBe(0);
+  });
+
   it('Given a chapter with nextChapterId, When reaching the last 25%, Then onWarmNextChapter fires once and respects dataSaver', async () => {
     mocks.prefetchChapterPages.mockReset();
     mocks.prefetchChapterPages.mockResolvedValue(undefined);

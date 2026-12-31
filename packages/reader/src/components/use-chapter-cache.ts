@@ -18,7 +18,10 @@ import { createPrefetchMemory, type PrefetchMemory } from './prefetch-memory.js'
 const EVICT_EVERY_FETCHED_PAGES = 10;
 /** The rest of the chapter comes a little slower, so the page being read always has a free slot. */
 const REST_CONCURRENCY = 2;
-/** Fraction through a chapter where the next chapter starts warming in the background. */
+/**
+ * Fraction through a chapter where the next chapter starts warming in the background, when the pages
+ * of this one are not all here before that.
+ */
 const NEXT_CHAPTER_WARM_PROGRESS = 0.75;
 
 /**
@@ -49,7 +52,7 @@ export function useChapterPrefetch(
   }) => void,
   /** Fires after a sweep settles, so decode-ahead can warm newly cached pages. */
   onSweepComplete?: () => void,
-  /** Fires once when reading enters the last ~25% of the chapter so N+1 can warm. */
+  /** Fires once, when this chapter is all here or reading enters its last ~25%, so N+1 can warm. */
   onWarmNextChapter?: (nextChapterId: ChapterId) => void,
 ): void {
   // Depend on the chapter's page array, ids, and budget — not on `data`, which
@@ -121,16 +124,15 @@ export function useChapterPrefetch(
       return;
     }
 
-    if (
-      nextChapterId !== undefined &&
-      pages.length > 0 &&
-      (activePageIndex + 1) / pages.length >= NEXT_CHAPTER_WARM_PROGRESS
-    ) {
+    const warmNextChapter = () => {
+      if (nextChapterId === undefined) return;
       const warmKey = `${chapterId}\u0000${nextChapterId}`;
-      if (warmedNextRef.current !== warmKey) {
-        warmedNextRef.current = warmKey;
-        onWarmNextChapterRef(nextChapterId);
-      }
+      if (warmedNextRef.current === warmKey) return;
+      warmedNextRef.current = warmKey;
+      onWarmNextChapterRef(nextChapterId);
+    };
+    if (pages.length > 0 && (activePageIndex + 1) / pages.length >= NEXT_CHAPTER_WARM_PROGRESS) {
+      warmNextChapter();
     }
 
     const chapterKey = `${providerId}\u0000${mangaId}\u0000${chapterId}`;
@@ -226,9 +228,19 @@ export function useChapterPrefetch(
       // limit, so a spent one stops here instead of turning into it.
       const budgetLeft = budgetBytes - Math.max(downloadedBytes, memory.downloadedBytes());
       const budgetSpent = budgetBytes > 0 && budgetLeft <= 0;
-      if (restPages.length === 0 || budgetSpent || outcome?.rateLimited === true) return;
+      if (budgetSpent || outcome?.rateLimited === true) return;
+      if (restPages.length === 0) {
+        const nearHere = (outcome?.cachedPages ?? 0) + fetchedPages;
+        if (!lowMemoryMode && nearHere >= nearPages.length) warmNextChapter();
+        return;
+      }
       const rest = await sweep(restPages, budgetBytes > 0 ? budgetLeft : 0, REST_CONCURRENCY);
-      if (!controller.signal.aborted) await settle(rest?.fetchedPages ?? 0);
+      if (controller.signal.aborted) return;
+      await settle(rest?.fetchedPages ?? 0);
+      if (controller.signal.aborted) return;
+      // Nothing of this chapter is left to load, so the line is free for the next one.
+      const here = (rest?.cachedPages ?? 0) + (rest?.fetchedPages ?? 0);
+      if (here >= restPages.length) warmNextChapter();
     });
 
     return () => {

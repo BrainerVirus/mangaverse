@@ -57,6 +57,9 @@ type ReaderSettingsSave = {
   readonly revision: number;
 };
 
+/** Pages of the next chapter that load early: enough for a fast scroll past its start. */
+const NEXT_CHAPTER_FIRST_PAGES = 6;
+
 function ReaderRoute() {
   const { chapterId: chapterIdParam } = Route.useParams();
   return (
@@ -306,14 +309,16 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
         // its `gcTime: 0` and reopen the chapter at a stale page.
         const nextData = await ports.pageSource(nextChapterId);
         if (nextData === undefined || coverCache === null || nextData.settings.dataSaver) return;
-        const firstPages = nextData.chapter.pages.slice(0, 3).map((page) => ({
-          pageIndex: page.index,
-          remoteUrl: page.image.url,
-          ...(page.image.referer !== undefined ? { referer: page.image.referer } : {}),
-          ...(page.image.locatorExpiresAt !== undefined
-            ? { locatorExpiresAt: page.image.locatorExpiresAt }
-            : {}),
-        }));
+        const firstPages = nextData.chapter.pages
+          .slice(0, NEXT_CHAPTER_FIRST_PAGES)
+          .map((page) => ({
+            pageIndex: page.index,
+            remoteUrl: page.image.url,
+            ...(page.image.referer !== undefined ? { referer: page.image.referer } : {}),
+            ...(page.image.locatorExpiresAt !== undefined
+              ? { locatorExpiresAt: page.image.locatorExpiresAt }
+              : {}),
+          }));
         if (firstPages.length === 0) return;
         await prefetchChapterPages({
           db: coverCache.db,
