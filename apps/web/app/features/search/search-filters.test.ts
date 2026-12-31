@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import type { ContentRating, MangaIdentity } from '@app/shared';
+import type { ContentRating, MangaIdentity, MangaStatus } from '@app/shared';
 import {
   applySearchFilters,
   matchesSearchFilters,
@@ -16,6 +16,7 @@ function makeIdentity(
     tags?: readonly { id?: string; label: string }[];
     language?: string;
     contentRating?: ContentRating;
+    status?: MangaStatus;
     updatedAt?: string;
   } = {},
 ): MangaIdentity {
@@ -26,7 +27,7 @@ function makeIdentity(
     authors: [],
     artists: [],
     tags: options.tags ?? [],
-    status: 'ongoing',
+    status: options.status ?? 'ongoing',
     contentRating: options.contentRating ?? 'safe',
     ...(options.language !== undefined ? { language: options.language } : {}),
     ...(options.updatedAt !== undefined ? { updatedAt: options.updatedAt } : {}),
@@ -83,6 +84,16 @@ describe('matchesSearchFilters', () => {
 
     expect(matchesSearchFilters(suggestive, { contentRating: 'suggestive' })).toBe(true);
     expect(matchesSearchFilters(suggestive, { contentRating: 'safe' })).toBe(false);
+  });
+});
+
+describe('the publication status', () => {
+  it('keeps only titles known to have it, unlike the other filters', () => {
+    const titles = (['ongoing', 'completed', 'unknown'] as const).map((status) =>
+      makeIdentity(status, { status }),
+    );
+    const kept = applySearchFilters(titles, { status: 'completed' });
+    expect(kept.map((title) => title.canonicalTitle)).toEqual(['completed']);
   });
 });
 

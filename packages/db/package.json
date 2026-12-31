@@ -63,7 +63,8 @@
     "./migrations/0019_chapter_page_referer.sql": "./migrations/0019_chapter_page_referer.sql",
     "./migrations/0020_manga_chapter_selection.sql": "./migrations/0020_manga_chapter_selection.sql",
     "./migrations/0021_mapping_available_languages.sql": "./migrations/0021_mapping_available_languages.sql",
-    "./migrations/0022_reading_history_indexes.sql": "./migrations/0022_reading_history_indexes.sql"
+    "./migrations/0022_reading_history_indexes.sql": "./migrations/0022_reading_history_indexes.sql",
+    "./migrations/0023_manga_series_facts.sql": "./migrations/0023_manga_series_facts.sql"
   },
   "scripts": {
     "clean": "rm -rf dist",

@@ -462,7 +462,7 @@ for (const [device, width, height] of [
     await expect(async () => {
       // The grid recycles its rows, so the page is scrolled, not the last card in the DOM.
       await page.locator('main').evaluate((main) => (main.scrollTop = main.scrollHeight));
-      await expect(page.getByRole('button', { name: 'Rhythm 69', exact: true })).toBeVisible({
+      await expect(page.getByRole('button', { name: /^Rhythm 69\b/ })).toBeVisible({
         timeout: 500,
       });
     }).toPass({ timeout: 30_000 });

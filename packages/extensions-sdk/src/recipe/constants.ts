@@ -321,6 +321,9 @@ export const RECIPE_DEFAULT_TIMEOUT_MS = 15_000;
 /** Upper bound for a recipe-declared request timeout. */
 export const RECIPE_MAX_TIMEOUT_MS = 30_000;
 
+/** What a source says about the series itself, on a list or on the title's page. */
+const SERIES_FACT_FIELDS = ['status', 'releaseYear', 'demographic'] as const;
+
 /** Search-list fields added after v1 was frozen; only a v2 document may map them. */
 export const RECIPE_V2_MAP_FIELDS: readonly string[] = [
   'communityScore',
@@ -329,6 +332,15 @@ export const RECIPE_V2_MAP_FIELDS: readonly string[] = [
   'latestChapterAt',
   'altTitles',
   'description',
+  'tags',
+  ...SERIES_FACT_FIELDS,
+];
+
+/** The same for the `detail` operation. */
+export const RECIPE_V2_DETAIL_FIELDS: readonly string[] = [
+  ...SERIES_FACT_FIELDS,
+  'authors',
+  'artists',
 ];
 
 /** The scales a source may score titles on; the app always shows 0 to 10. */
@@ -338,6 +350,8 @@ const BROWSE_OPTIONAL_FIELDS = [
   'coverUrl',
   'communityScore',
   'chapterCount',
+  'tags',
+  ...SERIES_FACT_FIELDS,
   'latestChapter',
   'latestChapterAt',
 ] as const;
@@ -360,7 +374,15 @@ export const RECIPE_MAP_FIELDS: Readonly<
   browseGenre: { required: ['mangaId', 'title'], optional: BROWSE_OPTIONAL_FIELDS },
   detail: {
     required: ['mangaId', 'title'],
-    optional: ['description', 'coverUrl', 'contentRating', 'tags'],
+    optional: [
+      'description',
+      'coverUrl',
+      'contentRating',
+      'tags',
+      'authors',
+      'artists',
+      ...SERIES_FACT_FIELDS,
+    ],
   },
   chapters: {
     required: ['chapterId', 'title', 'index'],

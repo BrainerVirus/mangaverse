@@ -369,6 +369,8 @@ The library must support:
 - Unread chapter counts.
 - Last read chapter.
 - Last updated time.
+- Publication status, release pace, first year, audience, final chapter, score and followers, each only
+  when the source supplies it.
 - Cover management.
 - Duplicate/title matching across providers.
 - Unified manga identity model.

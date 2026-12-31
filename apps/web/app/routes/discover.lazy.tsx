@@ -74,7 +74,7 @@ import {
   transientRecoveryInterval,
   transientRetryDelay,
 } from '../queries/transient-retry.js';
-import { useChapterNewsOf, useCommunityScores } from '../queries/source-numbers.js';
+import { useChapterNewsOf, useCommunityNumbers } from '../queries/source-numbers.js';
 import { savedExpandedSection } from '../queries/saved-expanded-section.js';
 import { useHeldFailures } from '../queries/use-held-failures.js';
 import { loadedChaptersQueryOptions } from '../queries/loaded-chapters.js';
@@ -899,7 +899,7 @@ function useDiscoverFeed(
   const listsSettled = listing
     ? !expanded.fetching
     : sectionQueries.length > 0 && sectionQueries.every((query) => !query.isFetching);
-  const scoresSettled = useCommunityScores(db, posterTitles, providerEnabled && listsSettled);
+  const scoresSettled = useCommunityNumbers(db, posterTitles, providerEnabled && listsSettled);
   const latest = data?.providers
     .find((provider) => provider.providerId === activeProviderId)
     ?.sections.find((section) => section.id === 'latest');

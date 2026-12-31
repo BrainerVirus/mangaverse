@@ -21,6 +21,7 @@ import {
   RECIPE_LIMITS,
   RECIPE_MAP_FIELDS,
   RECIPE_SCORE_SCALES,
+  RECIPE_V2_DETAIL_FIELDS,
   RECIPE_V2_MAP_FIELDS,
   RECIPE_MAX_TIMEOUT_MS,
   RECIPE_OPERATIONS,
@@ -1669,8 +1670,13 @@ function checkRecipeOperations(
       checkLanguagePlan(ctx, name, operation as RecipeOperationV2);
       checkScoreScale(ctx, name, operation as RecipeOperationV2);
       checkClientFilter(ctx, name, operation as RecipeOperationV2);
-    } else if (isRecipeSearchShapedOperation(name)) {
-      for (const key of RECIPE_V2_MAP_FIELDS) {
+    } else {
+      const newer = isRecipeSearchShapedOperation(name)
+        ? RECIPE_V2_MAP_FIELDS
+        : name === 'detail'
+          ? RECIPE_V2_DETAIL_FIELDS
+          : [];
+      for (const key of newer) {
         if (key in operation.map) {
           addOperationIssue(ctx, name, `map field "${key}" needs schemaVersion 2`, ['map', key]);
         }

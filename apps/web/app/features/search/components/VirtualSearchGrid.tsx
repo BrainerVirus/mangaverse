@@ -34,8 +34,11 @@ export interface VirtualSearchGridProps {
   sourceLabels?: Readonly<Record<string, string>>;
   /** `rail` leaves the source off the cards, for a page that shows one source only. */
   readonly density?: 'grid' | 'rail';
-  /** The source sends scores after its lists, so a card with no other meta keeps the line. */
-  readonly lateNumbers?: boolean;
+  /**
+   * The source sends scores after its lists, so a card with no other meta keeps the line. A list of
+   * several sources says it for each title.
+   */
+  readonly lateNumbers?: boolean | ((manga: MangaIdentity) => boolean);
   readonly gridProps?: HTMLAttributes<HTMLElement>;
   /** One tab stop for the whole grid, arrow-key roving. Off keeps the plain tab walk. */
   readonly roving?: boolean;
@@ -199,7 +202,7 @@ function LocalizedVirtualSearchGrid({
         key={manga.id}
         manga={manga}
         density={density}
-        lateNumbers={lateNumbers}
+        lateNumbers={typeof lateNumbers === 'function' ? lateNumbers(manga) : lateNumbers}
         {...(sourceLabel === undefined ? {} : { sourceLabel })}
         {...(pressButtonProps === undefined ? {} : { pressButtonProps })}
         onOpen={() => onOpenManga(manga.id)}

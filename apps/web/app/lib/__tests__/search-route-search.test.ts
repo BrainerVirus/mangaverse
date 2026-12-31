@@ -16,6 +16,7 @@ describe('search route search params', () => {
         includedTags: ['action', 'comedy'],
         excludedTags: ['drama'],
         contentRating: 'safe',
+        status: 'completed',
         sort: 'title',
       },
     } as const;
@@ -28,6 +29,7 @@ describe('search route search params', () => {
       tags: ['action', 'comedy'],
       excludedTags: ['drama'],
       rating: 'safe',
+      status: 'completed',
       sort: 'title',
     });
     expect(searchViewStateFromRoute(parseSearchRouteSearch(search))).toEqual(viewState);

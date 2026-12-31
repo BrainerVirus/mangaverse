@@ -8,6 +8,9 @@ import {
   getPrimaryProviderMapping,
   humanizeProviderId,
   mangaStatusLabel,
+  parseMangaDemographic,
+  parseMangaStatus,
+  parseReleaseYear,
   providerDisplayName,
   toMangaId,
   toProviderId,
@@ -228,5 +231,42 @@ describe('mangaStatusLabel', () => {
 
   it('gives unknown no badge', () => {
     expect(mangaStatusLabel('unknown')).toBeUndefined();
+  });
+});
+
+describe('what a source says about a series', () => {
+  it.each([
+    ['Ongoing', 'ongoing'],
+    [' PUBLISHING ', 'ongoing'],
+    ['En curso', 'ongoing'],
+    ['Finalizado', 'completed'],
+    ['On Hold', 'hiatus'],
+    ['Season End', 'hiatus'],
+    ['Discontinued', 'cancelled'],
+    ['Coming soon', undefined],
+    ['', undefined],
+  ])('reads the status %j as %s', (word, status) => {
+    expect(parseMangaStatus(word)).toBe(status);
+  });
+
+  it.each([
+    [2018, 2018],
+    ['2018', 2018],
+    ['2018-04-02', 2018],
+    ['20184', undefined],
+    ['in 2018', undefined],
+    [0, undefined],
+    [null, undefined],
+  ])('reads the year %j as %s', (value, year) => {
+    expect(parseReleaseYear(value)).toBe(year);
+  });
+
+  it.each([
+    ['Shonen', 'shounen'],
+    ['shoujo', 'shoujo'],
+    ['Kids', undefined],
+    [null, undefined],
+  ])('reads the audience %j as %s', (value, demographic) => {
+    expect(parseMangaDemographic(value)).toBe(demographic);
   });
 });

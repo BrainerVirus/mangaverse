@@ -45,12 +45,14 @@ import {
   Combobox,
 } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
+import { titleStatusLabel } from '@/components/manga/title-status.js';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import type { SavedSearchEntry } from '@/data/search-repository';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import { languageOptionsFor } from '@/lib/language-options.js';
 import type { ProviderFailure } from '@/lib/provider-failure.js';
+import { hasLateNumbers } from '@/queries/source-numbers.js';
 import type { ChapterId, ContentRating, LibraryEntry, MangaId, MangaIdentity } from '@app/shared';
 import { AlertTriangle, Bookmark, Minus, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import {
@@ -66,13 +68,14 @@ import { deriveSearchContentNoMatch } from '../content-no-match.js';
 import { useMinWidth } from '@/features/library/hooks/use-min-width.js';
 import { useContainerWidth } from '../hooks/use-container-width.js';
 import type { ProviderSessionFailure } from '../session-state.js';
-import type {
-  SearchContentNoMatchState,
-  SearchFilters,
-  SearchLanguageScope,
-  SearchPageData,
-  SearchSort,
-  SearchViewState,
+import {
+  SEARCH_STATUSES,
+  type SearchContentNoMatchState,
+  type SearchFilters,
+  type SearchLanguageScope,
+  type SearchPageData,
+  type SearchSort,
+  type SearchViewState,
 } from '../types.js';
 import { SignInPrompt } from './SignInPrompt.js';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
@@ -204,6 +207,7 @@ function hasActiveFilters(filters: SearchFilters | undefined): boolean {
     filters.providerId !== undefined ||
     filters.language !== undefined ||
     filters.contentRating !== undefined ||
+    filters.status !== undefined ||
     (filters.includedTags?.length ?? 0) > 0 ||
     (filters.excludedTags?.length ?? 0) > 0 ||
     (filters.sort !== undefined && filters.sort !== 'relevance')
@@ -1002,6 +1006,43 @@ function SearchNoMatchNotice({
   );
 }
 
+/**
+ * Whether a title is finished is what decides most searches, so it is one tap above the results
+ * rather than a filter in the sheet. The row is there for every query: showing it only once a
+ * result has a status would push the grid down under the reader.
+ */
+function StatusFilter({
+  filters,
+  onChange,
+}: {
+  readonly filters: SearchFilters;
+  readonly onChange: (next: SearchFilters) => void;
+}) {
+  const { t, i18n } = useLingui();
+  return (
+    <ChipGroup
+      selection="single"
+      layout="scroll"
+      label={t({
+        id: 'search.statusFilter',
+        comment: 'Names the chips that filter search results by publication status.',
+        message: 'Publication status',
+      })}
+      all={{ label: t({ id: 'search.statusAll', message: 'All' }) }}
+      value={filters.status ?? null}
+      onValueChange={(value) =>
+        onChange({ ...filters, status: SEARCH_STATUSES.find((status) => status === value) })
+      }
+    >
+      {SEARCH_STATUSES.map((status) => (
+        <Chip key={status} value={status}>
+          {titleStatusLabel(status, i18n)}
+        </Chip>
+      ))}
+    </ChipGroup>
+  );
+}
+
 interface SettledSearchProps {
   readonly providers: readonly SearchProviderOption[];
   readonly filters: SearchFilters;
@@ -1132,6 +1173,7 @@ function SettledSearch({
         ) : null}
 
         <div className="flex min-w-0 flex-1 flex-col gap-4">
+          {hasQuery ? <StatusFilter filters={filters} onChange={setFilters} /> : null}
           <SearchResults
             hasQuery={hasQuery}
             results={data?.results ?? []}
@@ -2055,6 +2097,7 @@ function ResultGrid({
         results={results}
         onOpenManga={onOpenManga}
         sourceLabels={sourceLabels}
+        lateNumbers={hasLateNumbers}
         roving
         reveal
         {...(onResultAction === undefined ? {} : { onResultAction })}
@@ -2105,15 +2148,21 @@ function QueryEmptyState({
   const description =
     queryText === ''
       ? undefined
-      : narrowed
+      : viewState.filters?.status !== undefined
         ? t({
-            id: 'state.empty.noResults.widen',
-            message: 'Check the spelling, or widen the search to every shop.',
+            id: 'state.empty.noResults.status',
+            comment: 'Search found nothing with the chosen publication status. All is the chip.',
+            message: 'Not every shop says whether a title is finished. Choose All to see the rest.',
           })
-        : t({
-            id: 'state.empty.noResults.spelling',
-            message: 'Check the spelling, or try a different search.',
-          });
+        : narrowed
+          ? t({
+              id: 'state.empty.noResults.widen',
+              message: 'Check the spelling, or widen the search to every shop.',
+            })
+          : t({
+              id: 'state.empty.noResults.spelling',
+              message: 'Check the spelling, or try a different search.',
+            });
   const suggestion =
     suggestionQuery === undefined ? undefined : (
       <div className="flex flex-wrap items-center justify-center gap-2">

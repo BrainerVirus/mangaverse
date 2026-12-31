@@ -13,6 +13,7 @@ import {
   getMangaIdentities,
   getMangaIdentity,
   listMangaTagLabels,
+  markIdentityMerged,
   setDefaultProviderMapping,
   setMangaCoverOverride,
   setPreferredChapterSource,
@@ -436,6 +437,76 @@ describe('identity write validation and upsert', () => {
     expect(updated?.providerMappings[1]?.providerTitle).toBeUndefined();
     // An omitted optional field on update does not clear the stored value.
     expect(updated?.coverImageUrl).toBe('https://covers/1.jpg');
+  });
+
+  it('Given what a source says, When a title is saved again, Then names add up, people and tags follow the source, and silence keeps what was known', async () => {
+    const { db } = await createSqlJsHarness();
+    const mappingId = toProviderMappingId('map-facts');
+    const said: MangaIdentity = {
+      id: toMangaId('m-facts'),
+      canonicalTitle: 'Facts',
+      alternativeTitles: [{ value: 'Datos', locale: 'es' }, { value: 'Facts' }],
+      authors: [{ name: 'R. Aoba' }],
+      artists: [{ name: 'S. Mori' }],
+      tags: [
+        { id: 'action', label: 'Action' },
+        { id: 'sea', label: 'Sea' },
+      ],
+      status: 'hiatus',
+      contentRating: 'safe',
+      releaseYear: 2018,
+      demographic: 'seinen',
+      finalChapter: '88',
+      providerMappings: [
+        {
+          id: mappingId,
+          providerId: toProviderId('alpha'),
+          providerMangaId: toProviderMangaId('a-facts'),
+        },
+      ],
+      defaultProviderMappingId: mappingId,
+      merged: false,
+    };
+    await upsertMangaIdentity(db, said);
+    expect(await getMangaIdentity(db, said.id)).toMatchObject({
+      ...said,
+      alternativeTitles: [{ value: 'Datos', locale: 'es' }],
+    });
+
+    await upsertMangaIdentity(db, {
+      ...said,
+      alternativeTitles: [{ value: 'Datos' }, { value: 'Fakten' }],
+      authors: [{ name: 'New Hand' }],
+      tags: [{ id: 'sea', label: 'Sea' }],
+      status: 'completed',
+    });
+    const { releaseYear: _year, demographic: _audience, finalChapter: _final, ...silent } = said;
+    await upsertMangaIdentity(db, {
+      ...silent,
+      alternativeTitles: [],
+      authors: [],
+      artists: [],
+      tags: [],
+      status: 'unknown',
+    });
+    const saved = await getMangaIdentity(db, said.id);
+    expect(saved).toMatchObject({
+      authors: [{ name: 'New Hand' }],
+      artists: [{ name: 'S. Mori' }],
+      tags: [{ id: 'sea' }],
+      status: 'completed',
+      releaseYear: 2018,
+      demographic: 'seinen',
+      finalChapter: '88',
+    });
+    expect(saved?.alternativeTitles.map((title) => title.value)).toEqual(['Datos', 'Fakten']);
+
+    // Two sources share a merged title, so neither takes the other's people or tags away.
+    await markIdentityMerged(db, said.id, [toMangaId('m-other')]);
+    await upsertMangaIdentity(db, { ...said, tags: [{ id: 'school', label: 'School' }] });
+    const merged = await getMangaIdentity(db, said.id);
+    expect(new Set(merged?.tags.map((tag) => tag.id))).toEqual(new Set(['school', 'sea']));
+    expect(merged?.authors.map((author) => author.name)).toEqual(['New Hand', 'R. Aoba']);
   });
 
   it('inserts an identity without optional fields and updates an existing one without optional fields', async () => {

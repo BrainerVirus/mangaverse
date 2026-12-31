@@ -493,6 +493,41 @@ describe('source numbers on a list (v2)', () => {
     expect(await read('at', Object.keys(dates))).toEqual(Object.values(dates));
   });
 
+  it('reads what the list says about each series and leaves out words it does not know', async () => {
+    const fixture = JSON.parse(loadText('../fixtures/browse/popular.json')) as JsonObject;
+    const key = Object.keys(fixture).find((name) => Array.isArray(fixture[name]))!;
+    const row = (fixture[key] as JsonObject[])[0]!;
+    const idKey = Object.keys(row).find((name) => /id/i.test(name))!;
+    const rows = [
+      { state: 'Finished', since: '2015-03-01', audience: 'Shonen', genres: ['Action', 'Action'] },
+      { state: 'Soon', since: 'TBA', audience: 'Everyone', genres: [] },
+    ].map((facts, index) => ({ ...row, ...facts, [idKey]: `facts-${index}` }));
+    const stub = createStubRequest(() => ({ body: JSON.stringify({ ...fixture, [key]: rows }) }));
+    const result = await runRecipeOperation(
+      mapping({
+        status: 'state',
+        releaseYear: 'since',
+        demographic: 'audience',
+        tags: 'genres',
+      }),
+      'browsePopular',
+      { page: 1, limit: 20 },
+      { request: stub.request, contentSelection: { kind: 'all' } },
+    );
+    expect(result).toMatchObject({ ok: true });
+    if (!result.ok) return;
+    const { items } = result.value as unknown as { items: JsonObject[] };
+    expect(items[0]).toMatchObject({
+      status: 'completed',
+      releaseYear: 2015,
+      demographic: 'shounen',
+      tags: [{ id: 'action', label: 'Action' }],
+    });
+    for (const name of ['status', 'releaseYear', 'demographic', 'tags']) {
+      expect(items[1]).not.toHaveProperty(name);
+    }
+  });
+
   it('refuses a scale with no score, an unknown scale and v1 documents', () => {
     expect(invalidPath(mapping({}, 5))).toBe('operations.browsePopular.scoreScale');
     expect(invalidPath(mapping(numbers, 7))).toContain('operations.browsePopular');
@@ -500,6 +535,10 @@ describe('source numbers on a list (v2)', () => {
     const search = operationOf(v1, 'search');
     search['map'] = { ...(search['map'] as JsonObject), chapterCount: 'count' };
     expect(invalidPath(v1)).toBe('operations.search.map.chapterCount');
+    const v1Detail = loadJson('../fixtures/mangadex/v1.recipe.json') as JsonObject;
+    const detail = operationOf(v1Detail, 'detail');
+    detail['map'] = { ...(detail['map'] as JsonObject), status: 'status' };
+    expect(invalidPath(v1Detail)).toBe('operations.detail.map.status');
   });
 });
 

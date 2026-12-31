@@ -54,6 +54,7 @@ import {
   type ContentSelectionResolution,
   type MangaId,
   type MangaProviderMapping,
+  type MangaTag,
   type ProviderMappingId,
 } from '@app/shared';
 import { notify, useStateReducer } from '@app/design-system';
@@ -116,8 +117,9 @@ import { saveFeedback } from '../lib/feedback.js';
 import { readerSessionState } from '../lib/navigation-history.js';
 import { openedTitle } from '../lib/opened-title.js';
 import { failureMessage } from '../lib/app-feedback.js';
-import { useCommunityScores } from '../queries/source-numbers.js';
+import { useCommunityNumbers } from '../queries/source-numbers.js';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
+import { getProviderBinding } from '../lib/provider-registry.js';
 import { providerQueryScopeKey } from '../lib/provider-query-scope.js';
 import { useOnlineStatus } from '../lib/use-online-status.js';
 import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
@@ -490,13 +492,30 @@ function useTitleChapters({
   };
 }
 
+/** What the title's shop adds: late numbers, and the Discover page of a tag it has a genre for. */
+function shopExtras(mapping: MangaProviderMapping | undefined) {
+  const binding = mapping === undefined ? null : getProviderBinding(String(mapping.providerId));
+  const genres = new Map(
+    (binding?.genres ?? []).map((genre) => [genre.title.toLowerCase(), genre.id] as const),
+  );
+  return {
+    lateNumbers: binding?.lateNumbers === true,
+    sectionOf: (tag: MangaTag) => {
+      const section = genres.get(tag.label.toLowerCase());
+      return binding === null || section === undefined
+        ? undefined
+        : { provider: binding.providerId, section };
+    },
+  };
+}
+
 /** Behind the title's own refresh (`ready`): the score is an extra, silent when it cannot load. */
 function useTitleScore(
   db: ReturnType<typeof useLocalDb>,
   data: MangaDetailData | null | undefined,
   ready: boolean,
 ): void {
-  useCommunityScores(db, data ? [data.manga] : undefined, ready);
+  useCommunityNumbers(db, data ? [data.manga] : undefined, ready);
 }
 
 /** Route model + element; the component above only publishes the result. */
@@ -621,6 +640,7 @@ function useMangaDetailRouteElement() {
   }, [data, providerInfoQuery.data]);
 
   const activeMapping = resolveActiveMapping(normalizedData);
+  const shop = shopExtras(activeMapping);
   const activeProvider = providerInfoQuery.data?.find(
     (provider) => provider.id === activeMapping?.providerId,
   );
@@ -839,6 +859,12 @@ function useMangaDetailRouteElement() {
         onOpenReaderSettings={() =>
           void navigate({ to: '/settings/reader', search: { title: String(mangaId) } } as never)
         }
+        lateNumbers={shop.lateNumbers}
+        canOpenTag={(tag) => shop.sectionOf(tag) !== undefined}
+        onOpenTag={(tag) => {
+          const section = shop.sectionOf(tag);
+          if (section !== undefined) void navigate({ to: '/discover', search: section });
+        }}
         {...pickRelatedProps({
           canRecommend: providerCapability(activeProvider, 'metadata.recommendations'),
           canRelate: providerCapability(activeProvider, 'metadata.relatedTitles'),

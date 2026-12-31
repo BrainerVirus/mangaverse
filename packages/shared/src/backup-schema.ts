@@ -33,7 +33,7 @@ import {
   normalizeChapterLanguage,
   normalizeLanguageTag,
 } from './language-tags.js';
-import type { ContentRating, MangaStatus } from './manga.js';
+import { MANGA_DEMOGRAPHICS, type ContentRating, type MangaStatus } from './manga.js';
 import { isPlainObject } from './object.js';
 import type { ProviderManifest } from './provider.js';
 import { validateProviderManifest } from './provider.js';
@@ -193,6 +193,9 @@ const mangaIdentitySchema = z.object({
   chapterSelection: chapterSelectionSchema.exactOptional(),
   description: optionalText,
   coverImageUrl: optionalText,
+  releaseYear: z.number().int().exactOptional(),
+  demographic: z.enum(MANGA_DEMOGRAPHICS).exactOptional(),
+  finalChapter: optionalText,
   merged: z.boolean(),
   mergedFromIds: z.array(nonEmptyString).exactOptional(),
   userOverrides: userTitleOverrideSchema.exactOptional(),

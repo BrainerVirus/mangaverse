@@ -87,7 +87,10 @@ describe('MangaCard offline badge', () => {
         />,
       );
 
-      const offline = screen.getByText('3/4 offline');
+      const offline = screen.getByLabelText('3 of 4 chapters offline');
+      expect(offline).toHaveTextContent('3/4 offline');
+      // Solid over the art: the soft fill is see-through, and dark ink on the dark fade is lost.
+      expect(offline).toHaveClass('bg-secondary');
       expect(offline).toHaveAttribute('aria-label', '3 of 4 chapters offline');
       expect(offline.closest('[data-poster-text]')).not.toBeNull();
       expect(screen.getByText('2 unread').closest('.pointer-events-none')).toHaveClass(
@@ -508,6 +511,34 @@ describe('the source’s own numbers', () => {
     expect(one.querySelector('[data-community-score]')).toBeNull();
     expect(one.querySelector('[data-chapter-count]')).not.toBeNull();
     expect(poster({}).children).toHaveLength(1);
+  });
+
+  it('says whether the title is finished instead of the count, and nothing when nobody knows', () => {
+    const text = poster({ publication: 'completed', communityScore: 8.7, chapterCount: 142 });
+    expect(text.querySelector('[data-title-status="completed"]')).toHaveTextContent('Completed');
+    expect(text.querySelector('[data-community-score]')).not.toBeNull();
+    expect(text.querySelector('[data-chapter-count]')).toBeNull();
+    const unknown = poster({ publication: 'unknown', chapterCount: 142 });
+    expect(unknown.querySelector('[data-title-status]')).toBeNull();
+    expect(unknown.querySelector('[data-chapter-count]')).not.toBeNull();
+  });
+
+  it('gives the shop and the status a line each, and the rating a badge', () => {
+    render(
+      <MangaCard
+        manga={createMockManga({ contentRating: 'suggestive' })}
+        variant="grid"
+        sourceLabel="MangaDex"
+        numbers={{ publication: 'completed', communityScore: 8.7 }}
+      />,
+    );
+    const text = document.querySelector('[data-poster-text]')!;
+    expect([...text.children].map((line) => line.textContent)).toEqual([
+      'Test Manga',
+      'MangaDex',
+      'Completed8.7Rated 8.7 out of 10',
+      'Suggestive',
+    ]);
   });
 
   it('keeps an empty line for a score that may still land', () => {

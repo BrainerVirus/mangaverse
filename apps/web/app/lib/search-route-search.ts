@@ -1,7 +1,13 @@
 import type { ContentRating } from '@app/shared';
 import { z } from 'zod';
 
-import type { SearchFilters, SearchSort, SearchViewState } from '@/features/search/types.js';
+import {
+  SEARCH_STATUSES,
+  type SearchFilters,
+  type SearchSort,
+  type SearchStatus,
+  type SearchViewState,
+} from '@/features/search/types.js';
 
 const CONTENT_RATINGS = [
   'unknown',
@@ -24,6 +30,7 @@ export interface SearchRouteSearch {
   readonly tags?: readonly string[] | undefined;
   readonly excludedTags?: readonly string[] | undefined;
   readonly rating?: ContentRating | undefined;
+  readonly status?: SearchStatus | undefined;
   readonly sort?: SearchSort | undefined;
 }
 
@@ -34,6 +41,7 @@ const searchRouteSearchSchema = z.object({
   tags: z.array(z.string()).optional().catch(undefined),
   excludedTags: z.array(z.string()).optional().catch(undefined),
   rating: z.enum(CONTENT_RATINGS).optional().catch(undefined),
+  status: z.enum(SEARCH_STATUSES).optional().catch(undefined),
   sort: z.enum(SEARCH_SORTS).optional().catch(undefined),
 });
 
@@ -57,6 +65,7 @@ function filtersFromSearch(search: SearchRouteSearch): SearchFilters {
       ? { excludedTags: search.excludedTags }
       : {}),
     ...(search.rating !== undefined ? { contentRating: search.rating } : {}),
+    ...(search.status !== undefined ? { status: search.status } : {}),
     ...(search.sort !== undefined ? { sort: search.sort } : {}),
   };
 }
@@ -85,6 +94,7 @@ export function searchRouteSearchFromViewState(viewState: SearchViewState): Sear
       ? { excludedTags: [...filters.excludedTags] }
       : {}),
     ...(filters.contentRating !== undefined ? { rating: filters.contentRating } : {}),
+    ...(filters.status !== undefined ? { status: filters.status } : {}),
     ...(filters.sort !== undefined && filters.sort !== 'relevance' ? { sort: filters.sort } : {}),
   };
 }
