@@ -8,13 +8,13 @@ import {
   Columns2,
   List,
   Maximize2,
-  MoreHorizontal,
+  Ellipsis,
   RectangleVertical,
   Rows3,
   Settings,
   SkipBack,
   SkipForward,
-} from 'lucide-react';
+} from '@app/design-system/icons';
 import { cn, Separator, ToggleGroup, ToggleGroupItem, Tooltip } from '@app/design-system';
 import type { KeyboardShortcut } from '@app/shared';
 import {
@@ -498,7 +498,7 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
                   onClick={onOpenChapterActions}
                   ref={chapterActionsButtonRef}
                 >
-                  <MoreHorizontal className="size-5" />
+                  <Ellipsis className="size-5" />
                 </StageIconButton>
               ) : null}
               {onToggleFullscreen ? (

@@ -2,7 +2,7 @@ import { cn, Kbd, Skeleton } from '@app/design-system';
 import type { ContentSelection } from '@app/shared';
 import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { List } from 'lucide-react';
+import { List } from '@app/design-system/icons';
 import type { ReactNode } from 'react';
 
 import type { StoreActions } from '../../model/store-actions.js';

@@ -52,7 +52,15 @@ import { useCopyDetails } from '@/lib/copy-details.js';
 import { languageOptionsFor } from '@/lib/language-options.js';
 import type { ProviderFailure } from '@/lib/provider-failure.js';
 import type { ChapterId, ContentRating, LibraryEntry, MangaId, MangaIdentity } from '@app/shared';
-import { AlertTriangle, Bookmark, Minus, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
+import {
+  TriangleAlert,
+  Bookmark,
+  Minus,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  X,
+} from '@app/design-system/icons';
 import {
   useCallback,
   useMemo,
@@ -1952,7 +1960,7 @@ function ProviderUnavailable({
   return (
     <div role="alert">
       <ListRow tone="warning" padding="row" className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
+        <TriangleAlert aria-hidden className="size-4 shrink-0 text-warning" />
         <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
           <p className="type-label text-foreground">
             {t({ id: 'search.providerUnavailable', message: 'Shop search unavailable' })}

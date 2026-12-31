@@ -1,4 +1,4 @@
-import { CircleAlert } from 'lucide-react';
+import { CircleAlert } from '@app/design-system/icons';
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {

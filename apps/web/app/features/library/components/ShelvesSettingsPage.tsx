@@ -1,7 +1,7 @@
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { useDeferredValue, useRef } from 'react';
-import { Bookmark, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Bookmark, Pencil, Plus, Trash2 } from '@app/design-system/icons';
 import { useQuery } from '@tanstack/react-query';
 import {
   Button,

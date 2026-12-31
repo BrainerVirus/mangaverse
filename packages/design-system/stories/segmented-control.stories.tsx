@@ -1,7 +1,7 @@
 import * as React from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { Grid3x3, List, Rows3 } from 'lucide-react';
+import { Grid3x3, List, Rows3 } from '../src/icons/index.js';
 import { SegmentedControl } from '../src/index.js';
 import type { SegmentedControlProps } from '../src/index.js';
 import { setInAppReducedMotionPreference } from '../src/motion/index.js';

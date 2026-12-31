@@ -1,4 +1,4 @@
-import { Check, CircleAlert, LoaderCircle } from 'lucide-react';
+import { Check, CircleAlert, LoaderCircle } from '../icons/index.js';
 import { cn } from '../lib/cn.js';
 import { Button } from './ui/button.js';
 

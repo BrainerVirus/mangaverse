@@ -13,7 +13,7 @@ import {
   useStateReducer,
 } from '@app/design-system';
 import { SheetContent } from '@/components/LocalizedChrome';
-import { House, Share, SquarePlus } from 'lucide-react';
+import { House, Share, SquarePlus } from '@app/design-system/icons';
 import {
   dismissInstallGuidance,
   getInstallGuidance,

@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { Keyboard, Moon, PanelLeftOpen, Sun } from 'lucide-react';
+import { Keyboard, Moon, PanelLeftOpen, Sun } from '@app/design-system/icons';
 import { Sheet, SheetDescription, SheetHeader, SheetTitle, Tooltip, cn } from '@app/design-system';
 import { SheetContent } from '@/components/LocalizedChrome';
 import { LocaleScope } from '@/i18n/LocaleScope';

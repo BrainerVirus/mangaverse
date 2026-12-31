@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen } from '../icons/index.js';
 import { cn } from '../lib/cn.js';
 
 export interface CoverPlaceholderProps extends React.HTMLAttributes<HTMLDivElement> {

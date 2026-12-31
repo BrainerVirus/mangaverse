@@ -1,6 +1,6 @@
 import { useRef, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { useLingui } from '@lingui/react/macro';
-import { AlertTriangle, CloudOff, Search } from 'lucide-react';
+import { TriangleAlert, CloudOff, Search } from '@app/design-system/icons';
 import {
   Alert,
   AlertDescription,
@@ -454,7 +454,7 @@ function DiscoverSectionPreview({
           data-testid={`discover-section-${section.id}-error`}
           className="flex flex-wrap items-center gap-x-3 gap-y-2"
         >
-          <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
+          <TriangleAlert aria-hidden className="size-4 shrink-0 text-warning" />
           <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
             <p className="type-label break-words text-foreground">
               {t({
@@ -991,7 +991,7 @@ function LoadMoreFailure({
       data-testid="discover-section-load-more-error"
       className="flex flex-wrap items-center gap-x-3 gap-y-2"
     >
-      <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
+      <TriangleAlert aria-hidden className="size-4 shrink-0 text-warning" />
       <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
         <p className="type-label text-foreground">
           {t({ id: 'discover.loadMoreFailed', message: 'Couldn’t load more' })}

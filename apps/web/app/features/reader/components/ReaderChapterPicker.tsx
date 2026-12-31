@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from '@app/design-system/icons';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { SheetContent } from '@/components/LocalizedChrome';
 import { useChapterLanguageName } from '@/features/library';

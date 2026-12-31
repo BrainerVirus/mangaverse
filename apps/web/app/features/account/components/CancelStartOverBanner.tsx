@@ -1,4 +1,4 @@
-import { RotateCcw, ShieldAlert } from 'lucide-react';
+import { RotateCcw, ShieldAlert } from '@app/design-system/icons';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle, Button } from '@app/design-system';

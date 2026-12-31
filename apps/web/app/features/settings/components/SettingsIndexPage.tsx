@@ -6,7 +6,7 @@ import {
   PageContainer,
   PageHeader,
 } from '@app/design-system';
-import type { LucideIcon } from 'lucide-react';
+import type { IconComponent } from '@app/design-system/icons';
 import type { ReactNode } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
@@ -16,7 +16,7 @@ export interface SettingsNavItem {
   /** The answer in force, when the row stands for one. A row that only leads somewhere has none. */
   readonly value?: string;
   readonly to: string;
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
 }
 
 export interface SettingsIndexPageProps {

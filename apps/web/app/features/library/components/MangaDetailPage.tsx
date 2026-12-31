@@ -44,7 +44,7 @@ import {
   ExternalLink,
   Heart,
   Image,
-  MoreHorizontal,
+  Ellipsis,
   Play,
   RefreshCw,
   Settings,
@@ -52,7 +52,7 @@ import {
   SlidersHorizontal,
   Trash2,
   X,
-} from 'lucide-react';
+} from '@app/design-system/icons';
 import { CachedCoverImage } from '@/components/manga/CachedCoverImage.js';
 import { OfflineBadge } from '@/components/manga/OfflineBadge.js';
 import { getDefaultProviderId, largeCoverCacheId, useCoverObjectUrl } from '@app/cache';
@@ -1983,7 +1983,7 @@ function DetailOverflowMenu({
             message: `More actions for ${title}`,
           })}
         >
-          <MoreHorizontal aria-hidden />
+          <Ellipsis aria-hidden />
         </Button>
       }
     />

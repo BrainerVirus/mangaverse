@@ -19,7 +19,7 @@ import {
   Scan,
   Shrink,
   Sparkles,
-} from 'lucide-react';
+} from '@app/design-system/icons';
 import {
   Button,
   Kbd,

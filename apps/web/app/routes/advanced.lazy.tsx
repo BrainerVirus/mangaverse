@@ -1,4 +1,4 @@
-import { Code } from 'lucide-react';
+import { Code } from '@app/design-system/icons';
 import { useMemo } from 'react';
 import { createLazyFileRoute, Link, Outlet, useChildMatches } from '@tanstack/react-router';
 import { PageContainer, PageHeader, NavList, NavRow } from '@app/design-system';

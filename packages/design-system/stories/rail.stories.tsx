@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from '../src/icons/index.js';
 import {
   Button,
   Rail,

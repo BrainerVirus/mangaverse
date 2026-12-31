@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useLingui } from '@lingui/react/macro';
 import { Link, useBlocker, useRouterState } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, Menu } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Menu, SparkIcon } from '@app/design-system/icons';
 import {
   Sheet,
   SheetBody,
@@ -10,7 +10,6 @@ import {
   SheetTitle,
   SheetDescription,
   GlassSurface,
-  SparkIcon,
   cn,
   sheetRowClass,
   type SheetOpenChangeDetails,

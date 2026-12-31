@@ -1,6 +1,6 @@
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { ChevronDown, Globe, LoaderCircle, Undo2 } from 'lucide-react';
+import { ChevronDown, Globe, LoaderCircle, Undo2 } from '@app/design-system/icons';
 import { useRef, type ReactNode } from 'react';
 import {
   Button,

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
-import { EyeOff, ShieldAlert } from 'lucide-react';
+import { EyeOff, ShieldAlert } from '../src/icons/index.js';
 import { expect, within } from 'storybook/test';
 import { Badge } from '../src/index.js';
 import { keysOf } from './keys-of.js';

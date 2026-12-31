@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { useGSAP } from '@gsap/react';
 import { fadeIn } from '../motion/index.js';
 import { useReducedMotion } from '../motion/index.js';
-import { BookX, Database, Search, ChevronRight, Archive } from 'lucide-react';
+import { BookX, Database, Search, ChevronRight, Archive } from '../icons/index.js';
 import { cn } from '../lib/cn.js';
 import { StateFrame } from './state-frame.js';
 import { Button } from './ui/button.js';

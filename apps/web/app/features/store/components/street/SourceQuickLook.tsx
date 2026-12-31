@@ -8,7 +8,14 @@ import {
   sheetRowClass,
 } from '@app/design-system';
 import { useLingui } from '@lingui/react/macro';
-import { ArrowRight, Download, EyeOff, Info, Link2, type LucideIcon } from 'lucide-react';
+import {
+  ArrowRight,
+  Download,
+  EyeOff,
+  Info,
+  Link2,
+  type IconComponent,
+} from '@app/design-system/icons';
 import { useCallback } from 'react';
 
 import { DialogContent } from '@/components/LocalizedChrome.js';
@@ -162,7 +169,7 @@ function Item({
   disabled = false,
   onChoose,
 }: {
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
   readonly label: string;
   readonly disabled?: boolean;
   readonly onChoose: () => void;

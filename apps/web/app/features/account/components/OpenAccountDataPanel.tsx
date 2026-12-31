@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react';
 import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
-import { CircleAlert, KeyRound, Laptop, LoaderCircle } from 'lucide-react';
+import { CircleAlert, KeyRound, Laptop, LoaderCircle } from '@app/design-system/icons';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {

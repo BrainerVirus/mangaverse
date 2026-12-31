@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, Clock, Download, RotateCw } from 'lucide-react';
+import { Check, Clock, Download, RotateCw } from '@app/design-system/icons';
 import { cn } from '@app/design-system';
 import {
   createUpdatePillMotion,

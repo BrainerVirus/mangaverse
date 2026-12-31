@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode, RefObject } from 'react';
 import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { ArrowLeft, CircleAlert, LoaderCircle, Mail, RefreshCw } from 'lucide-react';
+import { ArrowLeft, CircleAlert, LoaderCircle, Mail, RefreshCw } from '@app/design-system/icons';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Alert,

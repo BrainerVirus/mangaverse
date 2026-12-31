@@ -1,6 +1,6 @@
 import { Badge } from '@app/design-system';
 import { useLingui } from '@lingui/react/macro';
-import { Check, Globe, Monitor, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { Check, Globe, Monitor, ShieldCheck, TriangleAlert } from '@app/design-system/icons';
 import type { ReactNode } from 'react';
 
 import type { StoreSource } from '../model/store-source.js';

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, Circle } from 'lucide-react';
+import { Check, Circle } from '../../icons/index.js';
 import { cn } from '@design-system/lib/cn.js';
 import { ariaKeyShortcut } from '@design-system/lib/keyboard-shortcut.js';
 import {

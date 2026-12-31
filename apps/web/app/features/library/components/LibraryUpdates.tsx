@@ -9,7 +9,7 @@ import {
   SheetTitle,
   Tooltip,
 } from '@app/design-system';
-import { ClipboardList, RotateCw, TriangleAlert } from 'lucide-react';
+import { ClipboardList, RotateCw, TriangleAlert } from '@app/design-system/icons';
 import { SheetContent } from '@/components/LocalizedChrome';
 import { checkedLabel, problemLabel, progressLabel } from '../update-labels.js';
 import {

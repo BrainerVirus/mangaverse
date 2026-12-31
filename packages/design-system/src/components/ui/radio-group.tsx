@@ -99,7 +99,7 @@ function Radio({
         <RadioIndicator
           className={tone === 'stage' ? stageCheckIndicatorClassName : checkIndicatorClassName}
         >
-          {/* lucide's `check` path, inline so the registry item keeps no icon dependency. */}
+          {/* The set's `Check`, inline so the registry item keeps no icon dependency. */}
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -110,7 +110,7 @@ function Radio({
             strokeLinejoin="round"
             className="size-3"
           >
-            <path d="M20 6 9 17l-5-5" />
+            <path d="m5 12.5 4.6 4.6L19.5 7" />
           </svg>
         </RadioIndicator>
       ) : (

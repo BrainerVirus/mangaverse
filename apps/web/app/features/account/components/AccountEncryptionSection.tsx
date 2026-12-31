@@ -6,7 +6,7 @@ import {
   RefreshCw,
   Shield,
   ShieldCheck,
-} from 'lucide-react';
+} from '@app/design-system/icons';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle, Button, useStateReducer } from '@app/design-system';

@@ -2,7 +2,7 @@ import { msg, plural } from '@lingui/core/macro';
 import type { I18n } from '@lingui/core';
 import { useLingui } from '@lingui/react/macro';
 import { useId, useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { BookOpen, Info, ListChecks, Trash2 } from 'lucide-react';
+import { BookOpen, Info, ListChecks, Trash2 } from '@app/design-system/icons';
 import { type ActionMenuEntry, Button, Checkbox, cn } from '@app/design-system';
 import { pressCover } from '@app/design-system/motion';
 import { CachedCoverImage } from '@/components/manga/CachedCoverImage.js';

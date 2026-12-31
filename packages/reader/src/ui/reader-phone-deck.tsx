@@ -10,8 +10,8 @@ import {
   type Ref,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { ChevronsLeft, ChevronsRight, List, X } from 'lucide-react';
-import { GearIcon, cn, useStateReducer } from '@app/design-system';
+import { ChevronsLeft, ChevronsRight, GearIcon, List, X } from '@app/design-system/icons';
+import { cn, useStateReducer } from '@app/design-system';
 import type { KeyboardShortcut } from '@app/shared';
 import type { ReaderChromeLabels } from './reader-chrome.js';
 import { chapterNumberLabel, type ChapterNumberLabel } from './reading-label.js';

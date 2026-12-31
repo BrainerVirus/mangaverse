@@ -3,7 +3,7 @@ import { useLingui } from '@lingui/react/macro';
 import { cn } from '@app/design-system';
 import { getReducedMotionPreference, togglePop } from '@app/design-system/motion';
 import type { MangaId } from '@app/shared';
-import { Heart } from 'lucide-react';
+import { Heart } from '@app/design-system/icons';
 import { createLongPress } from '@/lib/long-press.js';
 import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 import { useLibraryMembership } from '@/stores/useLibraryMembershipStore.js';

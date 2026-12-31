@@ -14,7 +14,14 @@ import { getDefaultAppSettings, resolveContentSelection } from '@app/shared';
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { Bell, Eye, RefreshCw, Search, Store as StoreIcon, WifiOff } from 'lucide-react';
+import {
+  Bell,
+  Eye,
+  RefreshCw,
+  Search,
+  Store as StoreIcon,
+  WifiOff,
+} from '@app/design-system/icons';
 import { useCallback } from 'react';
 
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';

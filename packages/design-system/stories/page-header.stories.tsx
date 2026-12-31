@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Plus } from 'lucide-react';
+import { Plus } from '../src/icons/index.js';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { Badge, Button, PageHeader } from '../src/index.js';
 

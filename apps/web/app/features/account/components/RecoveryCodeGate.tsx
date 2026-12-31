@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Copy, Download, ShieldCheck } from 'lucide-react';
+import { Check, CircleAlert, Copy, Download, ShieldCheck } from '@app/design-system/icons';
 import { useLingui } from '@lingui/react/macro';
 import {
   Alert,

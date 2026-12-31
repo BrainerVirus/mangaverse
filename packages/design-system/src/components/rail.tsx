@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from '../icons/index.js';
 import {
   ScrollArea as UiSdkScrollArea,
   ScrollAreaContent as UiSdkScrollAreaContent,

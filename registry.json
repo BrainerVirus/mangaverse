@@ -165,7 +165,7 @@
         },
         "provenance": "shadcn"
       },
-      "dependencies": ["@ui-sdk/react", "lucide-react"]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "control-classes",
@@ -290,7 +290,7 @@
           "type": "registry:ui"
         }
       ],
-      "dependencies": ["lucide-react", "@ui-sdk/react"],
+      "dependencies": ["@ui-sdk/react"],
       "registryDependencies": ["list-announcement"],
       "meta": {
         "version": "19b0f9f5",
@@ -345,7 +345,7 @@
           "type": "registry:ui"
         }
       ],
-      "dependencies": ["lucide-react", "@ui-sdk/react"],
+      "dependencies": ["@ui-sdk/react"],
       "registryDependencies": ["glass-panel", "button"],
       "meta": {
         "version": "19b0f9f5",
@@ -639,7 +639,7 @@
           "type": "registry:component"
         }
       ],
-      "dependencies": ["@ui-sdk/react", "lucide-react"],
+      "dependencies": ["@ui-sdk/react"],
       "registryDependencies": [],
       "meta": {
         "version": "b098467d",
@@ -660,31 +660,10 @@
           "type": "registry:component"
         }
       ],
-      "dependencies": ["lucide-react"],
       "registryDependencies": ["badge", "button"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/page-header.tsx",
-        "license": "MIT",
-        "licensePath": "License.md",
-        "provenance": "local"
-      }
-    },
-    {
-      "name": "sheet-icons",
-      "title": "Sheet Icons",
-      "description": "The phone sheets' own icons, with the paths of the approved mockups.",
-      "type": "registry:component",
-      "files": [
-        {
-          "path": "packages/design-system/src/components/sheet-icons.ts",
-          "type": "registry:component"
-        }
-      ],
-      "dependencies": ["lucide-react"],
-      "meta": {
-        "version": "a3ad1060",
-        "source": "https://github.com/BrainerVirus/mangaverse/blob/a3ad1060/packages/design-system/src/components/sheet-icons.ts",
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
@@ -739,7 +718,6 @@
           "type": "registry:component"
         }
       ],
-      "dependencies": ["lucide-react"],
       "registryDependencies": ["card"],
       "meta": {
         "version": "19b0f9f5",
@@ -779,7 +757,7 @@
           "type": "registry:component"
         }
       ],
-      "dependencies": ["@gsap/react", "lucide-react"],
+      "dependencies": ["@gsap/react"],
       "registryDependencies": ["state-frame", "button"],
       "meta": {
         "version": "19b0f9f5",
@@ -819,7 +797,6 @@
           "type": "registry:component"
         }
       ],
-      "dependencies": ["lucide-react"],
       "registryDependencies": ["alert", "state-frame", "button"],
       "meta": {
         "version": "19b0f9f5",
@@ -926,8 +903,7 @@
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
-      },
-      "dependencies": ["lucide-react"]
+      }
     },
     {
       "name": "appearance-option",
@@ -946,8 +922,7 @@
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
-      },
-      "dependencies": ["lucide-react"]
+      }
     },
     {
       "name": "theme-preview",
@@ -1049,7 +1024,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": ["@ui-sdk/react", "lucide-react"]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "checkbox",
@@ -1069,7 +1044,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": ["@ui-sdk/react", "lucide-react"]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "radio-group",
@@ -1129,7 +1104,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": ["@ui-sdk/react", "lucide-react"]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "progress",
@@ -1196,7 +1171,7 @@
         },
         "provenance": "shadcn"
       },
-      "dependencies": ["@ui-sdk/react", "lucide-react"]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "setting-row",
@@ -1234,8 +1209,7 @@
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
-      },
-      "dependencies": ["lucide-react"]
+      }
     },
     {
       "name": "nav-list",
@@ -1254,8 +1228,7 @@
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
-      },
-      "dependencies": ["lucide-react"]
+      }
     },
     {
       "name": "fact-list",
@@ -1313,7 +1286,7 @@
           "type": "registry:ui"
         }
       ],
-      "dependencies": ["lucide-react", "@ui-sdk/react"],
+      "dependencies": ["@ui-sdk/react"],
       "registryDependencies": ["kbd", "control-classes", "sdk-parts"],
       "meta": {
         "version": "01590ba6",
@@ -1342,7 +1315,6 @@
         }
       ],
       "registryDependencies": ["menu", "sheet", "separator", "divided-list"],
-      "dependencies": ["lucide-react"],
       "meta": {
         "version": "01590ba6",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/01590ba6/packages/design-system/src/components/action-menu.tsx",
@@ -1393,7 +1365,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": ["@ui-sdk/react", "lucide-react"]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "chip-group",
@@ -1414,7 +1386,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": ["@ui-sdk/react", "lucide-react"]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "section-header",
@@ -1447,7 +1419,7 @@
           "type": "registry:ui"
         }
       ],
-      "dependencies": ["lucide-react", "@ui-sdk/react"],
+      "dependencies": ["@ui-sdk/react"],
       "registryDependencies": ["control-classes", "sdk-parts", "list-announcement"],
       "meta": {
         "version": "48c60785",
@@ -1530,8 +1502,7 @@
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
-      },
-      "dependencies": ["lucide-react"]
+      }
     },
     {
       "name": "brand-mark",
@@ -1554,8 +1525,7 @@
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
-      },
-      "dependencies": []
+      }
     },
     {
       "name": "theme-pet",
@@ -1586,8 +1556,7 @@
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
-      },
-      "dependencies": []
+      }
     },
     {
       "name": "status-page",
@@ -1606,8 +1575,7 @@
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
-      },
-      "dependencies": []
+      }
     }
   ]
 }

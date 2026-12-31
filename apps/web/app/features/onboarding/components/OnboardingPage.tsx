@@ -1,5 +1,5 @@
 import { useCallback, useRef, type KeyboardEvent } from 'react';
-import { Sparkles, Store } from 'lucide-react';
+import { Sparkles, Store } from '@app/design-system/icons';
 import { useLingui } from '@lingui/react/macro';
 import {
   Alert,

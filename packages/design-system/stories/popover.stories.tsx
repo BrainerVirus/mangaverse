@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
-import { SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal } from '../src/icons/index.js';
 import { Button } from '../src/index.js';
 import {
   Popover,

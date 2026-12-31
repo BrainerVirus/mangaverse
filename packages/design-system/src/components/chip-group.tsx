@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, Minus, Plus } from 'lucide-react';
+import { Check, Minus, Plus } from '../icons/index.js';
 import {
   SegmentedControl as UiSdkSegmentedControl,
   SegmentedControlItem as UiSdkSegmentedControlItem,

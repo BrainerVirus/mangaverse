@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { CloudOff, Lock, Shapes } from 'lucide-react';
+import { CloudOff, Lock, Shapes } from '@app/design-system/icons';
 import { ThemePet } from '@app/design-system';
 import { resolveThemePet } from '@/features/theme';
 import type { ThemeSettings } from '@app/shared';

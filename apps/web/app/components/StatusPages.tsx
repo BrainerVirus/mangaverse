@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { Link, useNavigate, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
-import { BookOpen, ChevronRight, Compass, Copy, RefreshCw, Search } from 'lucide-react';
+import { BookOpen, ChevronRight, Compass, Copy, RefreshCw, Search } from '@app/design-system/icons';
 import { useMemo } from 'react';
 import { Button, Input, buttonSizes, buttonVariants, cn } from '@app/design-system';
 import { LocaleScope } from '@/i18n/LocaleScope';

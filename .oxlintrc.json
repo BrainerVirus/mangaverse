@@ -33,6 +33,9 @@
     "shadcn": {
       "ui": "@app/design-system",
       "componentImports": ["^@app/design-system(/|$)"],
+      // Icons are drawings, not components with a look of their own: colour, spin and fill come
+      // from where they stand, as they did when they came from a library.
+      "ignoreImports": ["^@app/design-system/icons$"],
       "note": "See DESIGN.md for the design rules and approved exceptions."
     }
   },

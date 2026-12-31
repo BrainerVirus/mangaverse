@@ -9,7 +9,7 @@ import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 import { ResultCard } from '@/features/search/components/ResultCard.js';
 import type { ChapterId, LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
 import { humanizeProviderId, providerDisplayName } from '@app/shared';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw } from '@app/design-system/icons';
 import type { LibraryOverviewData, LibraryOverviewItem } from '../fetch-library-overview.js';
 import type { LibraryUpdateItem, LibraryUpdateReport } from '../update-queue.js';
 import { checkedLabel, isProblem, summarize } from '../update-labels.js';

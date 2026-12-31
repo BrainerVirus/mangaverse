@@ -13,7 +13,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { useLingui } from '@lingui/react/macro';
-import { House } from 'lucide-react';
+import { House } from '@app/design-system/icons';
 import {
   dismissDiscoverHomeSourcePrompt,
   resolveHomeProviderId,

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft } from '../icons/index.js';
 import { Badge } from './ui/badge.js';
 import { buttonSizes, buttonVariants } from './ui/button-variants.js';
 import { cn } from '../lib/cn.js';

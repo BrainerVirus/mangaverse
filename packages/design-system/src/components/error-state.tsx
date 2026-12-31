@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, RefreshCw } from 'lucide-react';
+import { TriangleAlert, ArrowLeft, RefreshCw } from '../icons/index.js';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert.js';
 import { StateFrame } from './state-frame.js';
 import { Button } from './ui/button.js';
@@ -70,7 +70,7 @@ export function ErrorState({
           className="pointer-events-none absolute inset-0 -z-10 rounded-box bg-background"
         />
         <Alert variant="destructive" className="p-6">
-          <AlertTriangle />
+          <TriangleAlert />
           <AlertTitle>{title}</AlertTitle>
           <AlertDescription className="text-sm text-muted-foreground">
             {providerName && <span className="font-medium text-foreground">{providerName}: </span>}

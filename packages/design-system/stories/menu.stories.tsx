@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
-import { BookCheck, Download, Ellipsis, ExternalLink, Trash2 } from 'lucide-react';
+import { BookCheck, Download, Ellipsis, ExternalLink, Trash2 } from '../src/icons/index.js';
 import { Button } from '../src/index.js';
 import {
   Menu,

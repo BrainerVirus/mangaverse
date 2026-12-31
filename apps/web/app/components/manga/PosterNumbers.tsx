@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { Star } from 'lucide-react';
+import { Star } from '@app/design-system/icons';
 import { formatters } from '@/i18n/formatters.js';
 import { timeAgo } from '@/i18n/time-ago.js';
 

@@ -10,6 +10,8 @@ import { useShortcutsHelpStore } from '@/stores/useShortcutsHelpStore';
 import { useQuickLookStore } from '@/stores/useQuickLookStore';
 import { HotkeyManager } from '../../lib/hotkeys/index.js';
 
+const installIconPlay = vi.hoisted(() => vi.fn<() => () => void>(() => () => {}));
+
 const routerMock = vi.hoisted(() => ({
   pathname: '/library',
   navigate: vi.fn<(options: unknown) => void>(),
@@ -54,6 +56,7 @@ vi.mock('../../providers/local-db-provider.js', () => ({
 
 vi.mock('@app/design-system/motion', () => ({
   registerGsapPlugins: vi.fn<() => void>(),
+  installIconPlay,
   useReducedMotion: () => false,
   getReducedMotionPreference: () => false,
   setInAppReducedMotionPreference: vi.fn<(reduced: boolean) => void>(),
@@ -111,6 +114,17 @@ describe('ShellProviders', () => {
     container.remove();
     HotkeyManager.resetInstance();
     vi.unstubAllGlobals();
+  });
+
+  it('lets the icons of the whole page play their move', async () => {
+    await act(async () => {
+      root.render(
+        <ShellProviders hotkeyPlatform="mac" initialOnboardingCookie="done">
+          <main>Shelf</main>
+        </ShellProviders>,
+      );
+    });
+    expect(installIconPlay).toHaveBeenCalled();
   });
 
   it('routes cold and warm desktop handoffs to review without dropping the pin', async () => {

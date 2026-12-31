@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from '../icons/index.js';
 import { cn } from '../lib/cn.js';
 import { DividedList } from './divided-list.js';
 import { ListRow } from './list-row.js';

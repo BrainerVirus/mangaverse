@@ -5,7 +5,7 @@ import {
   CheckboxIndicator,
   type CheckedState,
 } from '@ui-sdk/react/checkbox';
-import { Check, Minus } from 'lucide-react';
+import { Check, Minus } from '../../icons/index.js';
 import { cn } from '@design-system/lib/cn.js';
 
 type UiSdkCheckboxProps = React.ComponentProps<typeof UiSdkCheckbox>;

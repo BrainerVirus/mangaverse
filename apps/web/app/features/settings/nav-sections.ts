@@ -11,17 +11,17 @@ import {
   Settings2,
   SlidersHorizontal,
   Store,
-} from 'lucide-react';
+} from '@app/design-system/icons';
 import { msg } from '@lingui/core/macro';
 import type { MessageDescriptor } from '@lingui/core';
-import type { LucideIcon } from 'lucide-react';
+import type { IconComponent } from '@app/design-system/icons';
 import { sourcesPlaceName } from '@/lib/sources-place.js';
 import type { SettingsNavItem } from './components/SettingsIndexPage.js';
 
 interface SettingsNavEntry {
   readonly label: MessageDescriptor;
   readonly to: string;
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
   /** Only in a window of the desktop app: a browser always runs the current version. */
   readonly desktopOnly?: true;
 }

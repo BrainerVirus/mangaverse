@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useLingui } from '@lingui/react/macro';
-import { Plus } from 'lucide-react';
+import { Plus } from '@app/design-system/icons';
 import { Button, useStateReducer } from '@app/design-system';
 import {
   MAX_CONTENT_LANGUAGES,

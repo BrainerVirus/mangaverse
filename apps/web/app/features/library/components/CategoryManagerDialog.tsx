@@ -16,7 +16,7 @@ import {
   ListRow,
 } from '@app/design-system';
 import { DialogContent } from '@/components/LocalizedChrome';
-import { ArrowDown, ArrowUp, Pencil, Pin, PinOff, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pencil, Pin, PinOff, Plus, Trash2 } from '@app/design-system/icons';
 import type { CategoryId, LibraryCategory } from '@app/shared';
 
 import { actionFailureMessage } from '../../../lib/app-feedback.js';

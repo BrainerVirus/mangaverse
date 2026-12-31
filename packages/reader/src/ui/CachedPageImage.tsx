@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { withLabelDefaults } from './label-defaults.js';
-import { TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from '@app/design-system/icons';
 import { cn, PanelSketch } from '@app/design-system';
 import type { ChapterId, MangaId, ProviderId } from '@app/shared';
 

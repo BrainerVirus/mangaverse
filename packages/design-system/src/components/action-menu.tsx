@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check } from 'lucide-react';
+import { Check } from '../icons/index.js';
 import { cn } from '../lib/cn.js';
 import { useMediaQuery } from '../hooks/use-media-query.js';
 import { useStateReducer } from '../hooks/use-state-reducer.js';
@@ -25,7 +25,7 @@ interface ActionMenuAction {
   /** Passed to `onAction`. */
   readonly value: string;
   readonly label: string;
-  /** A decorative leading icon (a lucide icon); it is hidden from screen readers. */
+  /** A decorative leading icon (`@app/design-system/icons`); it is hidden from screen readers. */
   readonly icon?: React.ReactNode;
   /** A shortcut hint (`mod+shift+k`), shown in the menu only: a touch sheet has no keyboard. */
   readonly shortcut?: string | undefined;

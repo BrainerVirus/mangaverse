@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, Monitor } from 'lucide-react';
+import { Check, Monitor } from '../icons/index.js';
 import { cn } from '../lib/cn.js';
 import type { ThemeDefinition } from './theme-preview.js';
 

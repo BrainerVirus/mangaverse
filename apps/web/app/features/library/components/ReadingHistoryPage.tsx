@@ -3,7 +3,7 @@ import type { I18n } from '@lingui/core';
 import { useLingui } from '@lingui/react/macro';
 import { useId, useRef, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { ListChecks, Trash2 } from 'lucide-react';
+import { ListChecks, Trash2 } from '@app/design-system/icons';
 import {
   ActionBar,
   ActionBarButton,

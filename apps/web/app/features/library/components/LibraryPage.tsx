@@ -18,10 +18,10 @@ import {
   History,
   Compass,
   Funnel,
-  MoreHorizontal,
+  Ellipsis,
   RefreshCw,
   Search,
-} from 'lucide-react';
+} from '@app/design-system/icons';
 import { ActionMenu, Button, PageContainer, PageHeader, useStateReducer } from '@app/design-system';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
@@ -293,7 +293,7 @@ function EmptyLibraryMenu({
             aria-label={label}
             className="shrink-0"
           >
-            <MoreHorizontal aria-hidden />
+            <Ellipsis aria-hidden />
           </Button>
         }
       />

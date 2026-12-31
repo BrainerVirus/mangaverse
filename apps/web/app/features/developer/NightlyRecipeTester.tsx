@@ -19,7 +19,7 @@ import type { RecipeOperationName } from '@app/extensions-sdk';
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
-import { CircleCheck, TriangleAlert } from 'lucide-react';
+import { CircleCheck, TriangleAlert } from '@app/design-system/icons';
 
 import { Select } from '@/components/LocalizedChrome.js';
 import { actionFailureMessage } from '@/lib/app-feedback.js';

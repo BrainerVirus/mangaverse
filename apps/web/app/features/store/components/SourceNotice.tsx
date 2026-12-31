@@ -1,5 +1,5 @@
 import { Alert, AlertDescription } from '@app/design-system';
-import { Monitor, TriangleAlert } from 'lucide-react';
+import { Monitor, TriangleAlert } from '@app/design-system/icons';
 
 import type { StoreSource } from '../model/store-source.js';
 import { useShopCopy } from './shop/use-shop-copy.js';

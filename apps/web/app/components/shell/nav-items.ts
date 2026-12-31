@@ -1,24 +1,26 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
-import { CloudIcon, FunnelIcon, SparkIcon } from '@app/design-system';
 import {
   ArrowRightLeft,
   BookOpen,
+  Cloud,
   Compass,
+  Funnel,
   History,
   Search,
   Settings,
+  SparkIcon,
   Store,
   Zap,
-  type LucideIcon,
-} from 'lucide-react';
+  type IconComponent,
+} from '@app/design-system/icons';
 
 import { sourcesPlaceName } from '@/lib/sources-place.js';
 
 export interface NavItem {
   readonly label: MessageDescriptor;
   readonly to: string;
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
   /** Shell shortcut Kbd tokens for this destination, shown in collapsed rail tooltips. */
   readonly shortcut?: readonly string[];
   /** Extra path prefixes that keep this item current, for pages reached through its hub. */
@@ -98,11 +100,11 @@ export const themeEditorItem: NavItem = {
 export const mobileMoreItems: readonly NavItem[] = [
   extensions,
   { ...settings, activeFor: ['/storage', '/theme'] },
-  { label: msg({ id: 'nav.backup', message: 'Backup' }), to: '/backup', icon: CloudIcon },
+  { label: msg({ id: 'nav.backup', message: 'Backup' }), to: '/backup', icon: Cloud },
   {
     label: msg({ id: 'settings.nav.advanced', message: 'Advanced' }),
     to: '/advanced',
-    icon: FunnelIcon,
+    icon: Funnel,
   },
   themeEditorItem,
   {

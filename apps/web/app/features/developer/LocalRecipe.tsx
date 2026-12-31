@@ -8,7 +8,7 @@ import {
 } from '@app/design-system';
 import { useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
-import { CircleCheck, TriangleAlert } from 'lucide-react';
+import { CircleCheck, TriangleAlert } from '@app/design-system/icons';
 
 import { FileInput } from '@/components/LocalizedChrome.js';
 import type { LocalDataHandle } from '@/data/local-data-handle';
