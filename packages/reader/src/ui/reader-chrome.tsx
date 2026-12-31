@@ -10,7 +10,7 @@ import {
   Maximize2,
   Ellipsis,
   RectangleVertical,
-  Rows3,
+  ScrollStrip,
   Settings,
   SkipBack,
   SkipForward,
@@ -159,7 +159,7 @@ const READER_VIEW_MODES: readonly ReaderChromeMode[] = ['single', 'double', 'scr
 const MODE_ICONS: Readonly<Record<ReaderChromeMode, typeof RectangleVertical>> = {
   single: RectangleVertical,
   double: Columns2,
-  scroll: Rows3,
+  scroll: ScrollStrip,
 };
 
 /** The view toggle's glyph for a mode: one page, a spread, or the vertical strip. */

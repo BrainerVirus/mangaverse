@@ -16,7 +16,11 @@ export function installIconPlay(root: Document = document): () => void {
   const ends = new Map<Element, ReturnType<typeof setTimeout>>();
 
   const play = (control: Element) => {
-    if (getReducedMotionPreference() || control.matches(':disabled, [aria-disabled="true"]'))
+    if (
+      getReducedMotionPreference() ||
+      root.documentElement?.dataset.motion === 'reduce' ||
+      control.matches(':disabled, [aria-disabled="true"]')
+    )
       return;
     const icons = [...control.querySelectorAll('svg[data-icon-motion]')].filter(
       (icon) => icon.closest(CONTROL) === control,

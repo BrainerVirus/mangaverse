@@ -109,5 +109,10 @@ describe('icons that move', () => {
     setInAppReducedMotionPreference(true);
     hover(plain!);
     expect(playing()).toBe(0);
+    setInAppReducedMotionPreference(false);
+    document.documentElement.dataset.motion = 'reduce';
+    hover(plain!);
+    expect(playing()).toBe(0);
+    delete document.documentElement.dataset.motion;
   });
 });

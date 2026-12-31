@@ -63,18 +63,20 @@ export const Menu = /* @__PURE__ */ createIcon(
 );
 export const Store = /* @__PURE__ */ createIcon(
   'store',
-  'sway',
-  'M2.5 5h19M5 20.5h14',
-  ['a', 'M5 5v11h4.7V5'],
-  ['b ink', 'M9.7 5v11h4.6V5'],
-  ['c', 'M14.3 5v11H19V5'],
+  'hop',
+  'M4.5 10v10.5h15V10',
+  ['a', 'M3 8.5 5 3h14l2 5.5a3 1.6 0 0 1-6 0 3 1.6 0 0 1-6 0 3 1.6 0 0 1-6 0z'],
+  ['ink', 'M10.5 20.5v-5h3v5z'],
 );
+/** Toothed gear for Settings across navigation and reader chrome. A ring with rays reads as a sun (#892). */
 export const Settings = /* @__PURE__ */ createIcon(
   'settings',
-  'knobs',
-  'M3 8h18M3 16h18',
-  ['a ink', o(8.5, 8, 2.6)],
-  ['b ink', o(15.5, 16, 2.6)],
+  'turn',
+  ['ink', o(12, 12, 2.4)],
+  [
+    'a',
+    'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z',
+  ],
 );
 export const Settings2 = /* @__PURE__ */ createIcon(
   'settings-2',
@@ -126,6 +128,12 @@ export const Star = /* @__PURE__ */ createIcon('star', 'beat', ['a', STAR]);
 export const StarOff = /* @__PURE__ */ createIcon('star-off', 'draw', STAR, ['a', 'M3.5 3 21 21']);
 export const Rows3 = /* @__PURE__ */ createIcon(
   'rows-3',
+  'hop',
+  'M3.5 3.5h17v17h-17zM3.5 9.2h17M3.5 14.8h17',
+  ['a ink', 'M3.5 3.5h17v5.7h-17z'],
+);
+export const ScrollStrip = /* @__PURE__ */ createIcon(
+  'scroll-strip',
   'up',
   'M6.5 2.5v19M17.5 2.5v19',
   ['a', 'M6.5 8h11M6.5 15.5h11'],
@@ -656,16 +664,6 @@ export const Funnel = /* @__PURE__ */ createIcon('funnel', 'drop', [
   'a',
   'M3 5h18l-7 8v6l-4 2v-8z',
 ]);
-/** The reader's settings gear: a toothed wheel. A ring with rays reads as a sun (#892). */
-export const GearIcon = /* @__PURE__ */ createIcon(
-  'gear',
-  'turn',
-  ['ink', o(12, 12, 2.4)],
-  [
-    'a',
-    'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z',
-  ],
-);
 export const Code = /* @__PURE__ */ createIcon(
   'code',
   'swap',
