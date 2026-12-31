@@ -172,7 +172,11 @@ function CoverArt({
     <div
       className={cn(
         'overflow-hidden bg-muted',
-        isRow(density) ? cn('relative shrink-0', ROW_COVER[density]) : 'absolute inset-0',
+        // Isolate poster art at z-0 so `image-arrive` opacity compositing on WebKit
+        // cannot paint transiently above `.poster-fade` and the title layer.
+        isRow(density)
+          ? cn('relative shrink-0', ROW_COVER[density])
+          : 'absolute inset-0 z-0 isolate',
       )}
       data-flip-id={manga.id}
       data-manga-cover
@@ -500,10 +504,10 @@ function PosterText({
   const badge = rail ? 'glyph' : 'meta';
   return (
     <>
-      <span aria-hidden="true" className="poster-fade absolute inset-0" />
+      <span aria-hidden="true" className="poster-fade absolute inset-0 z-10" />
       <span
         data-poster-text
-        className="absolute inset-x-0 bottom-0 flex min-w-0 flex-col gap-1 overflow-hidden p-2.5 text-stage-foreground"
+        className="absolute inset-x-0 bottom-0 z-10 flex min-w-0 flex-col gap-1 overflow-hidden p-2.5 text-stage-foreground"
       >
         <span data-manga-card-title className="line-clamp-2 type-label font-bold wrap-anywhere">
           {manga.canonicalTitle}
@@ -524,7 +528,7 @@ function PosterText({
         ) : null}
       </span>
       {count > 0 ? (
-        <span className="pointer-events-none absolute top-2 left-2 flex">
+        <span className="pointer-events-none absolute top-2 left-2 z-10 flex">
           {rail ? (
             // A small cover has room for the number only, clear of the heart.
             <span className="type-count rounded-badge bg-primary px-1.75 py-0.5 text-primary-foreground">
@@ -567,7 +571,7 @@ const ART_ONLY_MENU = cn('top-1.75 right-1.75', HIDDEN_ON_TOUCH);
 const MENU_PLACEMENT: Record<MenuPlacement, string> = {
   grid: POSTER_MENU,
   rail: POSTER_MENU,
-  cover: ART_ONLY_MENU,
+  cover: POSTER_MENU,
   tile: ART_ONLY_MENU,
   list: FRAMED_MENU,
   compact: FRAMED_MENU,
@@ -875,6 +879,7 @@ function CardHeart({
 const HEART_PLACEMENT: Partial<Record<Density, 'poster' | 'row'>> = {
   grid: 'poster',
   rail: 'poster',
+  cover: 'poster',
   list: 'row',
   compact: 'row',
 };

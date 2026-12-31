@@ -48,6 +48,11 @@ export interface VirtualSearchGridProps {
    * mounting to the caller.
    */
   readonly reveal?: boolean;
+  /**
+   * Virtualize from the first page once measured instead of waiting for 48 items. Prevents an
+   * infinite-scroll list from swapping its DOM container and snapping scroll when page 2 arrives.
+   */
+  readonly alwaysVirtualize?: boolean;
 }
 
 export function VirtualSearchGrid(props: VirtualSearchGridProps) {
@@ -69,6 +74,7 @@ function LocalizedVirtualSearchGrid({
   gridProps,
   roving = false,
   reveal = false,
+  alwaysVirtualize = false,
 }: VirtualSearchGridProps) {
   const { t } = useLingui();
   const resultsLabel = t({ id: 'searchGrid.label', message: 'Search results' });
@@ -87,7 +93,9 @@ function LocalizedVirtualSearchGrid({
     [containerWidth, columnCount, rowGap],
   );
   const shouldVirtualize =
-    results.length >= VIRTUALIZE_MIN_ITEMS && scrollParent !== null && containerWidth > 0;
+    (alwaysVirtualize || results.length >= VIRTUALIZE_MIN_ITEMS) &&
+    scrollParent !== null &&
+    containerWidth > 0;
 
   // The roving hook's active index, mirrored into a ref the virtualizer reads while
   // windowing: useRovingGrid is called after the virtualizer (it needs its

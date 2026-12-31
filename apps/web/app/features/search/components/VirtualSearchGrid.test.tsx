@@ -484,4 +484,28 @@ describe('VirtualSearchGrid', () => {
       globalThis.ResizeObserver = originalResizeObserver;
     }
   });
+
+  it('Given alwaysVirtualize on a 24-item first page, When page 2 grows past 48 items, Then it stays virtualized without swapping containers', () => {
+    const onOpenManga = vi.fn<(mangaId: string) => void>();
+    const { rerender } = render(
+      <div style={{ width: 1200, height: VIEWPORT_HEIGHT, overflow: 'auto' }}>
+        <VirtualSearchGrid results={createResults(24)} onOpenManga={onOpenManga} alwaysVirtualize />
+      </div>,
+    );
+
+    const grid = screen.getByTestId('search-results-grid');
+    expect(grid).not.toHaveClass('cover-grid-browse');
+    const virtualContainerBefore = grid.firstElementChild;
+    expect(virtualContainerBefore).not.toBeNull();
+
+    rerender(
+      <div style={{ width: 1200, height: VIEWPORT_HEIGHT, overflow: 'auto' }}>
+        <VirtualSearchGrid results={createResults(60)} onOpenManga={onOpenManga} alwaysVirtualize />
+      </div>,
+    );
+
+    expect(screen.getByTestId('search-results-grid')).toBe(grid);
+    expect(screen.getByTestId('search-results-grid')).not.toHaveClass('cover-grid-browse');
+    expect(grid.firstElementChild).toBe(virtualContainerBefore);
+  });
 });

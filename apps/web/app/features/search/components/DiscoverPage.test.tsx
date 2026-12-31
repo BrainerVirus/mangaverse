@@ -1691,15 +1691,37 @@ describe('DiscoverPage branch coverage', () => {
     expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
   });
 
-  it('Given online and every section failed, Then exactly one page-level ErrorState shows, not one per section', () => {
+  it('Given online and every section failed, Then exactly one page-level ErrorState shows in a crafted status scene with Check connection', () => {
     renderPage({
       data: pageData([
         { id: 'trending', title: 'Trending', status: 'error', results: [] },
         { id: 'latest', title: 'Latest', status: 'error', results: [] },
       ]),
+      renderCheckConnection: (_id, name) => <button type="button">Check {name}</button>,
     });
-    expect(screen.getAllByTestId('discover-all-sections-error')).toHaveLength(1);
+    const wrapper = screen.getByTestId('discover-all-sections-error');
+    const statusPage = wrapper.querySelector('[data-slot="status-page"]');
+    expect(statusPage).not.toBeNull();
+    expect(statusPage).toHaveAttribute('role', 'alert');
+    expect(within(wrapper).getByRole('button', { name: 'Check Provider' })).toBeInTheDocument();
     expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
     expect(screen.queryByTestId('discover-offline-note')).toBeNull();
+  });
+
+  it('Given Most read chart items, Then each item exposes a working library heart button', () => {
+    const onResultAction = vi.fn<(manga: MangaIdentity, action: string) => void>();
+    const title: MangaIdentity = {
+      ...MANGA,
+      id: toMangaId('most-read-1'),
+      canonicalTitle: 'Top Chart Title',
+    };
+    renderPage({
+      onResultAction,
+      data: pageData([{ id: 'popular', title: 'Popular', status: 'ok', results: [title] }]),
+    });
+    const chart = screen.getByRole('list', { name: 'Most read' });
+    const heart = within(chart).getByRole('button', { name: 'Save to library: Top Chart Title' });
+    fireEvent.click(heart);
+    expect(onResultAction).toHaveBeenCalledWith(title, 'add-to-library');
   });
 });

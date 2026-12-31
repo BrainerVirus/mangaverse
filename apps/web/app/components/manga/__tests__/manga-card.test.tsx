@@ -751,4 +751,23 @@ describe('MangaCard touch-scroll guard', () => {
 
     expect(onToggle).not.toHaveBeenCalled();
   });
+
+  it('Given a cover density card (Most read), Then the library heart toggles addToLibrary and poster cover art stays isolated behind the fade', () => {
+    const onAction = vi.fn<(action: string) => void>();
+    const { container, rerender } = render(
+      <MangaCard manga={createMockManga()} variant="cover" onAction={onAction} />,
+    );
+    const heart = container.querySelector<HTMLButtonElement>('[data-library-heart]');
+    expect(heart).not.toBeNull();
+    fireEvent.click(heart!);
+    expect(onAction).toHaveBeenCalledWith('add-to-library');
+
+    rerender(<MangaCard manga={createMockManga()} variant="rail" onAction={onAction} />);
+    const cover = container.querySelector('[data-manga-cover]');
+    const fade = container.querySelector('.poster-fade');
+    const text = container.querySelector('[data-poster-text]');
+    expect(cover).toHaveClass('z-0', 'isolate');
+    expect(fade).toHaveClass('z-10');
+    expect(text).toHaveClass('z-10');
+  });
 });
