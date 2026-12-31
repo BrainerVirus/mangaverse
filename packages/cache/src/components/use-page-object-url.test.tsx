@@ -664,6 +664,13 @@ describe('usePageObjectUrl cached only', () => {
       expect(mocks.acquire).toHaveBeenCalledTimes(before + 1);
       // Retry stays there for a reader who wants to look again.
       expect(container.querySelector('[data-testid="failed"]')?.textContent).toBe('true');
+      // Nor when it scrolls out of view and back.
+      await act(async () => root.render(null));
+      await act(async () =>
+        root.render(<Probe remoteUrl={`https://gone${before}.test/page.jpg`} />),
+      );
+      await act(async () => vi.advanceTimersByTimeAsync(60 * 60_000));
+      expect(mocks.acquire).toHaveBeenCalledTimes(before + 1);
       await act(async () => root.unmount());
       vi.useRealTimers();
     },

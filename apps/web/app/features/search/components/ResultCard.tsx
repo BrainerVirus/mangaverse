@@ -64,6 +64,7 @@ function LocalizedResultCard({
       manga={manga}
       variant={density}
       numbers={{
+        publication: manga.status,
         communityScore: manga.communityScore ?? lateScore,
         chapterCount: manga.chapterCount,
         latestChapter: news?.chapter ?? manga.latestChapter,

@@ -87,6 +87,8 @@ export function DiscoverExpandedSectionHeader({
       <div
         data-discover-sticky-header=""
         data-state={compact ? 'open' : 'closed'}
+        // The page's top shadow would stand in the margins beside the pill.
+        data-no-top-fade={compact ? '' : undefined}
         className="pointer-events-none sticky top-0 z-30 -mb-4 h-0"
       >
         <div

@@ -6,6 +6,7 @@ import {
   normalizeDeclaredLanguages,
   ok,
   parseContentSelection,
+  parseMangaDemographic,
   providerMappingKey,
   toMangaId,
   toProviderId,
@@ -116,6 +117,7 @@ function buildMangaIdentity(
       : undefined;
 
   const chapterSelection = parseContentSelection(row.chapterSelectionJson);
+  const demographic = parseMangaDemographic(row.demographic);
 
   return {
     id: toMangaId(row.id),
@@ -144,6 +146,9 @@ function buildMangaIdentity(
       ? { preferredChapterSourceId: toProviderMappingId(row.preferredChapterSourceId) }
       : {}),
     ...(chapterSelection !== undefined ? { chapterSelection } : {}),
+    ...(row.releaseYear === null ? {} : { releaseYear: row.releaseYear }),
+    ...(demographic !== undefined ? { demographic } : {}),
+    ...(row.finalChapter === null ? {} : { finalChapter: row.finalChapter }),
     ...(row.userOverridesJson !== null && row.userOverridesJson !== undefined
       ? { userOverrides: row.userOverridesJson as UserTitleOverride }
       : {}),
@@ -639,14 +644,76 @@ export async function listMangaIdentities(db: AppDrizzleDb): Promise<MangaIdenti
   );
 }
 
-/** Insert or update a manga identity and its provider mappings (metadata fields only). */
+/**
+ * Saves the names, people and tags a source gave. Other titles only ever gain, so a name the
+ * reader can search by never goes. People and tags follow the source, except on a merged title,
+ * where another source gave some of them. What the source left out stays as it is.
+ */
+function saveSourceRelations(tx: AppDrizzleDb, identity: MangaIdentity, merged: boolean): void {
+  const mangaId = identity.id;
+  const names = new Set([
+    identity.canonicalTitle,
+    ...tx
+      .select({ value: mangaTitles.value })
+      .from(mangaTitles)
+      .where(eq(mangaTitles.mangaId, mangaId))
+      .all()
+      .map((row) => row.value),
+  ]);
+  for (const { value, locale } of identity.alternativeTitles) {
+    if (names.has(value)) continue;
+    names.add(value);
+    tx.insert(mangaTitles)
+      .values({ id: newId(), mangaId, value, locale: locale ?? null })
+      .run();
+  }
+
+  for (const [kind, people] of [
+    ['author', identity.authors],
+    ['artist', identity.artists],
+  ] as const) {
+    if (people.length === 0) continue;
+    const ofKind = and(eq(mangaPeople.mangaId, mangaId), eq(mangaPeople.kind, kind));
+    if (!merged) tx.delete(mangaPeople).where(ofKind).run();
+    const known = new Set(
+      tx
+        .select({ name: mangaPeople.name })
+        .from(mangaPeople)
+        .where(ofKind)
+        .all()
+        .map((row) => row.name),
+    );
+    for (const { name, role } of people) {
+      if (known.has(name)) continue;
+      known.add(name);
+      tx.insert(mangaPeople)
+        .values({ id: newId(), mangaId, name, kind, role: role ?? null })
+        .run();
+    }
+  }
+
+  if (identity.tags.length === 0) return;
+  if (!merged) {
+    tx.delete(mangaTagMemberships).where(eq(mangaTagMemberships.mangaId, mangaId)).run();
+  }
+  for (const { id, label, namespace } of identity.tags) {
+    const tagId = id ?? label.toLowerCase();
+    tx.insert(mangaTags)
+      .values({ id: tagId, label, namespace: namespace ?? null })
+      .onConflictDoNothing()
+      .run();
+    tx.insert(mangaTagMemberships).values({ mangaId, tagId }).onConflictDoNothing().run();
+  }
+}
+
+/** Insert or update a manga identity, its provider mappings and what its source says about it. */
 export async function upsertMangaIdentity(
   db: AppDrizzleDb,
   identity: MangaIdentity,
 ): Promise<void> {
   const now = new Date().toISOString();
   const existing = db
-    .select({ id: mangaIdentities.id })
+    .select({ merged: mangaIdentities.merged })
     .from(mangaIdentities)
     .where(eq(mangaIdentities.id, identity.id))
     .get();
@@ -662,6 +729,9 @@ export async function upsertMangaIdentity(
       ...(identity.language !== undefined ? { language: identity.language } : {}),
       ...(identity.description !== undefined ? { description: identity.description } : {}),
       ...(identity.coverImageUrl !== undefined ? { coverImageUrl: identity.coverImageUrl } : {}),
+      ...(identity.releaseYear !== undefined ? { releaseYear: identity.releaseYear } : {}),
+      ...(identity.demographic !== undefined ? { demographic: identity.demographic } : {}),
+      ...(identity.finalChapter !== undefined ? { finalChapter: identity.finalChapter } : {}),
       createdAt: identity.createdAt ?? now,
       updatedAt: now,
     });
@@ -670,14 +740,19 @@ export async function upsertMangaIdentity(
       .update(mangaIdentities)
       .set({
         canonicalTitle: identity.canonicalTitle,
-        status: identity.status,
+        // A source that stopped saying does not take back what it said before.
+        ...(identity.status === 'unknown' ? {} : { status: identity.status }),
         contentRating: identity.contentRating,
         ...(identity.description !== undefined ? { description: identity.description } : {}),
         ...(identity.coverImageUrl !== undefined ? { coverImageUrl: identity.coverImageUrl } : {}),
+        ...(identity.releaseYear !== undefined ? { releaseYear: identity.releaseYear } : {}),
+        ...(identity.demographic !== undefined ? { demographic: identity.demographic } : {}),
+        ...(identity.finalChapter !== undefined ? { finalChapter: identity.finalChapter } : {}),
         updatedAt: now,
       })
       .where(eq(mangaIdentities.id, identity.id));
   }
+  withTransaction(db, (tx) => saveSourceRelations(tx, identity, existing?.merged === true));
 
   await Promise.all(
     identity.providerMappings.map(async (mapping) => {

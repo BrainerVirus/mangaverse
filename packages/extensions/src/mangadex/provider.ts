@@ -407,7 +407,7 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
       // upload in any language, and a filter here would leave its first titles without a chapter.
       return parseChapterNewsResponse(await requestJson(ctx, url, 'search'), '/chapter');
     },
-    getCommunityScores: async (ctx, mangaIds) => {
+    getCommunityNumbers: async (ctx, mangaIds) => {
       const params = new URLSearchParams();
       // Sorted, so the same page asks the same URL and a cache on the way can answer it.
       for (const id of [...new Set<string>(mangaIds.map(String))].sort())

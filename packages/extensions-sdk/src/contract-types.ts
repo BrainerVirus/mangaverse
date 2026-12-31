@@ -2,6 +2,8 @@ import type {
   ContentRating,
   ContentSelection,
   ContentSelectionResolution,
+  MangaDemographic,
+  MangaStatus,
   MangaTitle,
   ProviderCapabilityKey,
   ProviderManifest,
@@ -139,7 +141,16 @@ export interface ProviderSearchResult {
   readonly hasMore?: boolean;
 }
 
-export interface ProviderSearchResultItem {
+/** What a source says about a series itself, each only when it does. */
+export interface ProviderSeriesFacts {
+  readonly status?: MangaStatus;
+  /** The year the series started. */
+  readonly releaseYear?: number;
+  readonly demographic?: MangaDemographic;
+  readonly tags?: readonly ProviderTag[];
+}
+
+export interface ProviderSearchResultItem extends ProviderSeriesFacts {
   readonly providerMangaId: ProviderMangaId;
   readonly title: string;
   readonly description?: string;
@@ -159,13 +170,16 @@ export interface ProviderTag {
   readonly label: string;
 }
 
-export interface ProviderDetails {
+export interface ProviderDetails extends ProviderSeriesFacts {
   readonly providerMangaId: ProviderMangaId;
   readonly titles: readonly MangaTitle[];
   readonly description?: string;
   readonly coverUrl?: string;
   readonly contentRating?: ContentRating;
-  readonly tags?: readonly ProviderTag[];
+  readonly authors?: readonly string[];
+  readonly artists?: readonly string[];
+  /** The number of the last chapter there will ever be, once the source knows it. */
+  readonly finalChapter?: string;
   /** The languages this title has chapters in (canonical tags); absent when the source does not say. */
   readonly availableLanguages?: readonly string[];
 }
@@ -216,6 +230,14 @@ export interface ProviderChapterNews {
   readonly chapter: string;
   /** How many different chapters came out in the batch the source answered with. */
   readonly newChapters: number;
+}
+
+/** What a source's readers think of one title. */
+export interface ProviderCommunityNumbers {
+  /** 0 to 10; absent until someone votes. */
+  readonly score?: number;
+  /** How many readers follow it there. */
+  readonly followers?: number;
 }
 
 export interface ProviderDownloadInfo {
@@ -308,13 +330,13 @@ export interface ProviderContract {
     mangaId: ProviderMangaId,
   ) => Promise<ProviderSearchResult>;
   /**
-   * Readers' scores (0 to 10) for one page of titles, keyed by provider manga id, for a source
-   * whose lists do not carry them. One request; titles nobody has rated are left out.
+   * Readers' scores and followers for one page of titles, keyed by provider manga id, for a
+   * source whose lists do not carry them. One request; a title with neither is left out.
    */
-  readonly getCommunityScores?: (
+  readonly getCommunityNumbers?: (
     ctx: ProviderContext,
     mangaIds: readonly ProviderMangaId[],
-  ) => Promise<ReadonlyMap<string, number>>;
+  ) => Promise<ReadonlyMap<string, ProviderCommunityNumbers>>;
   /**
    * The newest chapters across the source, by provider manga id, for a source whose lists do not
    * carry them. One request; a title missing from the answer has no recent chapter to show.

@@ -9,7 +9,10 @@ export interface OfflineBadgeProps {
   readonly summary: OfflineSummary | undefined;
   /** `span` inside a card's button or inline metadata; a block otherwise. */
   readonly as?: 'div' | 'span';
-  readonly size?: 'default' | 'meta';
+  /** `glyph` draws the icon alone, for the smallest covers. */
+  readonly size?: 'default' | 'meta' | 'glyph';
+  /** Over a cover: a solid fill, because the soft one lets the art through and its ink is lost. */
+  readonly onArt?: boolean;
 }
 
 /**
@@ -26,7 +29,12 @@ export function OfflineBadge(props: OfflineBadgeProps) {
   );
 }
 
-function LocalizedOfflineBadge({ summary, as = 'span', size = 'default' }: OfflineBadgeProps) {
+function LocalizedOfflineBadge({
+  summary,
+  as = 'span',
+  size = 'default',
+  onArt = false,
+}: OfflineBadgeProps) {
   const { t } = useLingui();
   if (summary === undefined || summary.state === 'none' || summary.state === 'unavailable') {
     return null;
@@ -51,13 +59,13 @@ function LocalizedOfflineBadge({ summary, as = 'span', size = 'default' }: Offli
   return (
     <Badge
       as={as}
-      variant="soft"
+      variant={onArt ? 'secondary' : 'soft'}
       size={size}
       icon={<Download aria-hidden="true" />}
       title={accessibleLabel}
       aria-label={accessibleLabel}
     >
-      {label}
+      {size === 'glyph' ? <span className="sr-only">{label}</span> : label}
     </Badge>
   );
 }

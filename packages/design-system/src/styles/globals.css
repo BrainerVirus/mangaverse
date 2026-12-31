@@ -2029,8 +2029,8 @@
   background-image: linear-gradient(
     to top,
     var(--poster-ink) 0 18%,
-    color-mix(in srgb, var(--poster-ink) 78%, transparent) 38%,
-    transparent 60%
+    color-mix(in srgb, var(--poster-ink) 78%, transparent) max(38%, 5rem),
+    transparent max(60%, 7.5rem)
   );
 }
 
@@ -3298,9 +3298,14 @@
       animation-name: scroll-fade-overlay-in;
       animation-range: 0 var(--fade);
     }
-    /* Likewise a phone page with its own solid bar at the top (`data-no-top-fade`). */
-    @media (width < 37.5rem) {
-      &:has([data-no-top-fade])::before {
+    /* Likewise a page with its own solid bar at the top (`data-no-top-fade`), on every screen
+       class: past the bar's ends the shadow would stand in the page's margins like two tabs. */
+    &:has([data-no-top-fade])::before {
+      display: none;
+    }
+    /* So does a notice, pinned to the top from the tablet class: its corners are round. */
+    @media (width >= 37.5rem) {
+      &:has(> [data-app-notices] > *)::before {
         display: none;
       }
     }

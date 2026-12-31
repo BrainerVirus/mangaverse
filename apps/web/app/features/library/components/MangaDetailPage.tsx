@@ -1,4 +1,4 @@
-import type { I18n } from '@lingui/core';
+import type { I18n, MessageDescriptor } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { compareCategories } from '@/i18n/formatters';
@@ -71,10 +71,11 @@ import {
   type LibraryCategory,
   type LibraryEntry,
   type LibraryStatus,
+  type MangaDemographic,
   type MangaId,
   type MangaIdentity,
   type MangaProviderMapping,
-  type MangaStatus,
+  type MangaTag,
   type ProviderMappingId,
   type TrackingLink,
 } from '@app/shared';
@@ -84,14 +85,16 @@ import {
   readChapterIdsInAnyRelease,
 } from '../chapter-list.js';
 import { chapterLabel } from '../chapter-label.js';
-import { PosterNumbers } from '@/components/manga/PosterNumbers';
-import { useCommunityScore } from '@/stores/useSourceNumbersStore.js';
+import { TitleStatus } from '@/components/manga/TitleStatus.js';
+import { titleStatusLabel } from '@/components/manga/title-status.js';
+import { useCommunityScore, useFollowers } from '@/stores/useSourceNumbersStore.js';
 import {
   chapterRows,
   firstChapterRow,
   summarizeOfflineRows,
   type ChapterRow,
 } from '../chapter-rows.js';
+import { hasFinalChapter, minutesLeft, releasePace } from '../title-facts.js';
 import { shareTitle } from '@/lib/share-title.js';
 import { userFailureMessage } from '../failure-message.js';
 import { LIBRARY_STATUS_ENTRIES, localizeLibraryStatus } from '../status-labels.js';
@@ -173,6 +176,11 @@ export interface MangaDetailPageProps {
   onOpenMigration?: (providerId: string) => void;
   onOpenProviderSettings?: (providerId: string) => void;
   onOpenReaderSettings?: () => void;
+  /** The shop sends its readers' score and followers in a request of their own. */
+  lateNumbers?: boolean | undefined;
+  /** Opens a tag's genre in the title's shop, for the tags `canOpenTag` says it has. */
+  onOpenTag?: ((tag: MangaTag) => void) | undefined;
+  canOpenTag?: ((tag: MangaTag) => boolean) | undefined;
   recommendations?: MangaDetailRelatedState;
   relatedTitles?: MangaDetailRelatedState;
   onOpenRelatedManga?: (mangaId: MangaId) => void;
@@ -194,21 +202,13 @@ function formatDate(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : formatters().date.format(date);
 }
 
-/** Localized provider-status badge copy keyed by the stored enum, never its label text. */
-function mangaStatusDisplay(status: MangaStatus, i18n: I18n): string | undefined {
-  switch (status) {
-    case 'ongoing':
-      return i18n._(msg({ id: 'detail.status.ongoing', message: 'Ongoing' }));
-    case 'completed':
-      return i18n._(msg({ id: 'detail.status.completed', message: 'Completed' }));
-    case 'hiatus':
-      return i18n._(msg({ id: 'detail.status.hiatus', message: 'Hiatus' }));
-    case 'cancelled':
-      return i18n._(msg({ id: 'detail.status.cancelled', message: 'Cancelled' }));
-    default:
-      return undefined;
-  }
-}
+/** Localized audience copy keyed by the stored enum, never its label text. */
+const DEMOGRAPHIC_LABELS: Record<MangaDemographic, MessageDescriptor> = {
+  shounen: msg({ id: 'detail.demographic.shounen', message: 'Shounen' }),
+  shoujo: msg({ id: 'detail.demographic.shoujo', message: 'Shoujo' }),
+  seinen: msg({ id: 'detail.demographic.seinen', message: 'Seinen' }),
+  josei: msg({ id: 'detail.demographic.josei', message: 'Josei' }),
+};
 
 interface DetailRating {
   readonly label: string;
@@ -406,6 +406,28 @@ function OfflineFact({ offline }: { readonly offline: OfflineSummary }) {
   );
 }
 
+/** Rounded, because it is a guess from how fast this reader read before. */
+function timeLeftLabel(minutes: number, i18n: I18n): string {
+  if (minutes < 60) {
+    const rounded = Math.max(5, Math.round(minutes / 5) * 5);
+    return i18n._(
+      msg({
+        id: 'detail.timeLeft.minutes',
+        comment: 'How long the unread chapters take this reader, always 5 or more.',
+        message: plural(rounded, { one: 'About # minute', other: 'About # minutes' }),
+      }),
+    );
+  }
+  const hours = Math.round(minutes / 60);
+  return i18n._(
+    msg({
+      id: 'detail.timeLeft.hours',
+      comment: 'How long the unread chapters take this reader.',
+      message: plural(hours, { one: 'About # hour', other: 'About # hours' }),
+    }),
+  );
+}
+
 /**
  * Per-title progress facts as one inline FactList row (proposal §3.5 hero). The updated
  * stamp prefers the provider's release date and falls back to the row's `createdAt`: a
@@ -423,6 +445,7 @@ function ReadingFacts({ entry, unreadCount, chapters, readStates, offline }: Rea
       : undefined;
   const newest = latestChapter(chapters);
   const updatedAt = newest?.publishedAt ?? newest?.createdAt;
+  const timeLeft = minutesLeft(unreadCount, readStates);
 
   return (
     <FactList
@@ -436,6 +459,11 @@ function ReadingFacts({ entry, unreadCount, chapters, readStates, offline }: Rea
           message: plural(unreadCount, { one: '# chapter', other: '# chapters' }),
         })}
       </DesignFact>
+      {timeLeft === undefined ? null : (
+        <DesignFact term={t({ id: 'detail.fact.timeLeft', message: 'Time left' })}>
+          {timeLeftLabel(timeLeft, i18n)}
+        </DesignFact>
+      )}
       <DesignFact term={t({ id: 'detail.fact.lastRead', message: 'Last read' })}>
         {lastRead === undefined
           ? t({ id: 'detail.notStarted', message: 'Not started' })
@@ -706,37 +734,92 @@ function DetailSynopsis({ text }: { readonly text: string }) {
 }
 
 /**
- * The title and, under it, one line: the readers' score, the chapter count and the source. The
- * title's other facts are in the About tab.
+ * The title and, under it, one line that says who made it and whether it is finished: the author,
+ * the status and how often a chapter comes out. A title with no known author names its shop.
  */
 function MangaTitleBlock({
   manga,
   sourceName,
-  loadedChapters,
+  chapters,
   setTitleNode,
 }: {
   manga: MangaIdentity;
-  /** The chapters the page lists, for a source that gives no count of its own. */
-  loadedChapters: number;
+  chapters: readonly Chapter[];
   setTitleNode: (node: HTMLHeadingElement | null) => void;
   sourceName: string | undefined;
 }) {
-  const lateScore = useCommunityScore(manga.id);
+  const { t } = useLingui();
+  const pace = manga.status === 'ongoing' ? releasePace(chapters) : undefined;
   return (
     <div data-page-header data-detail-summary="" data-cover-morph-follow="" className={HERO_TITLE}>
       <DetailTitleFade />
       <DetailTitle title={manga.canonicalTitle} setNode={setTitleNode} />
-      {/* The numbers only when the source gave them; the line keeps its height either way. */}
-      <p className="flex min-h-lh items-center gap-2.5 type-detail-facts">
-        <PosterNumbers
-          communityScore={manga.communityScore ?? lateScore}
-          chapterCount={manga.chapterCount ?? (loadedChapters > 0 ? loadedChapters : undefined)}
-        />
-        <span data-detail-source="" className="min-h-lh min-w-0 flex-1 truncate">
-          {sourceName}
+      {/* One line high whatever is known: chapter dates can land after the title. */}
+      <p className="flex min-h-lh items-center gap-3 type-detail-facts">
+        <span data-detail-byline="" className="min-h-lh min-w-0 truncate">
+          {formatPeople(manga.authors) ?? sourceName}
         </span>
+        <TitleStatus status={manga.status} className="shrink-0" />
+        {pace === undefined ? null : (
+          <span data-detail-pace="" className="min-w-0 shrink-0 text-muted-foreground">
+            {t({
+              id: 'detail.pace',
+              comment: 'How often a new chapter comes out, after the title’s status. Short.',
+              message: plural(pace, { one: 'new every day', other: 'new every # days' }),
+            })}
+          </span>
+        )}
       </p>
     </div>
+  );
+}
+
+/**
+ * The title in numbers, only those its shop gives. The year comes first because it arrives with the
+ * title; the readers' numbers come from a request of their own and join at the end of the row.
+ */
+function DetailNumbers({
+  manga,
+  late,
+}: {
+  readonly manga: MangaIdentity;
+  /** The shop sends its readers' numbers later: the row is held, so they move nothing. */
+  readonly late: boolean;
+}) {
+  const { t } = useLingui();
+  const lateScore = useCommunityScore(manga.id);
+  const followers = useFollowers(manga.id);
+  const score = manga.communityScore ?? lateScore;
+  const { releaseYear } = manga;
+  const empty = releaseYear === undefined && score === undefined && followers === undefined;
+  if (empty && !late) return null;
+  const format = formatters();
+  return (
+    <FactList
+      data-detail-numbers=""
+      aria-label={t({ id: 'detail.numbersLabel', message: 'The title in numbers' })}
+      aria-hidden={empty || undefined}
+      className={cn('mt-3', empty && 'invisible')}
+    >
+      {empty ? (
+        <DesignFact term={t({ id: 'detail.fact.score', message: 'Score' })}>–</DesignFact>
+      ) : null}
+      {releaseYear === undefined ? null : (
+        <DesignFact term={t({ id: 'detail.fact.started', message: 'Started' })}>
+          {releaseYear}
+        </DesignFact>
+      )}
+      {score === undefined ? null : (
+        <DesignFact term={t({ id: 'detail.fact.score', message: 'Score' })}>
+          {format.score.format(score)}
+        </DesignFact>
+      )}
+      {followers === undefined ? null : (
+        <DesignFact term={t({ id: 'detail.fact.followers', message: 'Followers' })}>
+          {format.compact.format(followers)}
+        </DesignFact>
+      )}
+    </FactList>
   );
 }
 
@@ -960,16 +1043,47 @@ function MangaFactRows({
 }
 
 /** The title's own facts, which the header has no room for. */
-function TitleFacts({ manga }: { readonly manga: MangaIdentity }) {
+function TitleFacts({
+  manga,
+  chapters,
+}: {
+  readonly manga: MangaIdentity;
+  readonly chapters: readonly Chapter[];
+}) {
   const { t, i18n } = useLingui();
-  const status = mangaStatusDisplay(manga.status, i18n);
+  const status = manga.status === 'unknown' ? undefined : titleStatusLabel(manga.status, i18n);
+  const { demographic, finalChapter } = manga;
   const rating = detailRating(manga.contentRating, i18n);
   const alternativeTitles = manga.alternativeTitles.map((title) => title.value).join(' · ');
-  if (status === undefined && rating === undefined && alternativeTitles === '') return null;
+  if (
+    status === undefined &&
+    demographic === undefined &&
+    finalChapter === undefined &&
+    rating === undefined &&
+    alternativeTitles === ''
+  ) {
+    return null;
+  }
   return (
     <FactList aria-label={t({ id: 'detail.titleFactsLabel', message: 'About this title' })}>
       {status === undefined ? null : (
         <DesignFact term={t({ id: 'library.statusLabel', message: 'Status' })}>{status}</DesignFact>
+      )}
+      {finalChapter === undefined ? null : (
+        <DesignFact term={t({ id: 'detail.fact.finalChapter', message: 'Last chapter' })}>
+          {hasFinalChapter(finalChapter, chapters)
+            ? t({
+                id: 'detail.finalChapterHere',
+                comment: 'The number of a finished title’s last chapter, which its shop has.',
+                message: `${finalChapter}, and it is here`,
+              })
+            : finalChapter}
+        </DesignFact>
+      )}
+      {demographic === undefined ? null : (
+        <DesignFact term={t({ id: 'detail.fact.audience', message: 'Audience' })}>
+          {i18n._(DEMOGRAPHIC_LABELS[demographic])}
+        </DesignFact>
       )}
       {rating === undefined ? null : (
         <DesignFact term={t({ id: 'detail.fact.contentRating', message: 'Content rating' })}>
@@ -978,7 +1092,8 @@ function TitleFacts({ manga }: { readonly manga: MangaIdentity }) {
       )}
       {alternativeTitles === '' ? null : (
         <DesignFact term={t({ id: 'detail.fact.otherTitles', message: 'Other titles' })}>
-          {alternativeTitles}
+          {/* A title can have dozens; the run of them stays short enough to read. */}
+          <span className="block max-w-prose">{alternativeTitles}</span>
         </DesignFact>
       )}
     </FactList>
@@ -990,8 +1105,10 @@ function MangaFacts({
   manga,
   activeMapping,
   providerLabels,
+  chapters,
 }: {
   manga: MangaIdentity;
+  chapters: readonly Chapter[];
   activeMapping: MangaProviderMapping | undefined;
   providerLabels: Readonly<Record<string, string>> | undefined;
 }) {
@@ -1007,13 +1124,70 @@ function MangaFacts({
         artists={formatPeople(manga.artists)}
         sourceName={sourceName}
       />
-      <TitleFacts manga={manga} />
+      <TitleFacts manga={manga} chapters={chapters} />
+    </>
+  );
+}
+
+/** The tags: first those that open more titles like it in the same shop, then the rest as text. */
+function MangaTags({
+  tags,
+  onOpenTag,
+  canOpenTag,
+}: {
+  readonly tags: readonly MangaTag[];
+  readonly onOpenTag: ((tag: MangaTag) => void) | undefined;
+  readonly canOpenTag: ((tag: MangaTag) => boolean) | undefined;
+}) {
+  const { t } = useLingui();
+  const opens = (tag: MangaTag) => onOpenTag !== undefined && canOpenTag?.(tag) === true;
+  const open = tags.filter(opens);
+  const plain = tags.filter((tag) => !opens(tag));
+  return (
+    <>
+      {open.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {open.map((tag) => (
+            <Button
+              key={tag.id ?? tag.label}
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label={t({
+                id: 'detail.moreOfTag',
+                comment: 'A genre button on a title page; it opens that genre in the same shop.',
+                message: `More ${tag.label}`,
+              })}
+              onClick={() => onOpenTag?.(tag)}
+            >
+              {tag.label}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      {plain.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {plain.map((tag) => (
+            <Badge key={tag.id ?? tag.label} variant="soft">
+              {tag.label}
+            </Badge>
+          ))}
+        </div>
+      ) : null}
     </>
   );
 }
 
 /** The About tab's full synopsis and tags. */
-function MangaAbout({ manga }: { readonly manga: MangaIdentity }) {
+function MangaAbout({
+  manga,
+  onOpenTag,
+  canOpenTag,
+}: {
+  readonly manga: MangaIdentity;
+  readonly onOpenTag: ((tag: MangaTag) => void) | undefined;
+  readonly canOpenTag: ((tag: MangaTag) => boolean) | undefined;
+}) {
   const description =
     manga.description === undefined ? '' : toReadableDescription(manga.description);
   return (
@@ -1025,15 +1199,7 @@ function MangaAbout({ manga }: { readonly manga: MangaIdentity }) {
           </p>
         </ExpandableText>
       ) : null}
-      {manga.tags.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {manga.tags.map((tag) => (
-            <Badge key={tag.id ?? tag.label} variant="soft">
-              {tag.label}
-            </Badge>
-          ))}
-        </div>
-      ) : null}
+      <MangaTags tags={manga.tags} onOpenTag={onOpenTag} canOpenTag={canOpenTag} />
     </>
   );
 }
@@ -1529,11 +1695,12 @@ function AboutPanel({ props, view }: DetailHostProps) {
           manga={manga}
           activeMapping={view.activeMapping}
           providerLabels={props.providerLabels}
+          chapters={view.activeChapters}
         />
       </PageColumn>
       {hasAbout ? (
         <PageColumn>
-          <MangaAbout manga={manga} />
+          <MangaAbout manga={manga} onOpenTag={props.onOpenTag} canOpenTag={props.canOpenTag} />
         </PageColumn>
       ) : null}
       {entry === undefined ? null : (
@@ -2228,12 +2395,14 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
               ? undefined
               : providerDisplayName(view.activeMapping.providerId, props.providerLabels)
           }
-          loadedChapters={view.rows.length}
+          chapters={view.activeChapters}
         />
 
         <MangaDetailCover view={view} offline={view.offline} largeCoverUrl={props.largeCoverUrl} />
 
         <DetailPrimaryActions props={props} view={view} setHeroCtaNode={setHeroCtaNode} />
+
+        <DetailNumbers manga={manga} late={props.lateNumbers === true} />
 
         {description.length > 0 ? <DetailSynopsis text={description} /> : null}
 

@@ -765,7 +765,7 @@ test("the client's own request for the scores of 80 titles reaches MangaDex", as
     { length: 80 },
     (_, index) => `e2e0${String(index).padStart(4, "0")}-0000-4000-8000-000000000000`,
   );
-  await provider.getCommunityScores({ manifest: MANGADEX_MANIFEST, providerId: "mangadex" }, ids);
+  await provider.getCommunityNumbers({ manifest: MANGADEX_MANIFEST, providerId: "mangadex" }, ids);
   assert.equal(new URL(url).searchParams.getAll("manga[]").length, 80);
 
   const policy = await createPolicyArtifact([

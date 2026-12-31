@@ -2027,6 +2027,26 @@ msgstr "사용자 지정 커버"
 msgid "detail.dbNotReady"
 msgstr "로컬 데이터베이스가 준비되지 않았습니다."
 
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.demographic.josei"
+msgstr "조세이"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.demographic.seinen"
+msgstr "세이넨"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.demographic.shoujo"
+msgstr "쇼죠"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.demographic.shounen"
+msgstr "쇼넨"
+
 #. Accessible name of a button that cancels a chapter download; chapter number follows.
 #. Accessible name of the sticky download action that cancels a chapter download; chapter number follows.
 #. js-lingui-explicit-id
@@ -2091,6 +2111,11 @@ msgstr "아티스트"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.audience"
+msgstr "독자층"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.author"
 msgstr "작가"
@@ -2099,6 +2124,16 @@ msgstr "작가"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.fact.contentRating"
 msgstr "콘텐츠 등급"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.finalChapter"
+msgstr "마지막 화"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.followers"
+msgstr "팔로워"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2117,11 +2152,26 @@ msgid "detail.fact.otherTitles"
 msgstr "다른 제목"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.score"
+msgstr "평점"
+
+#. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
 msgstr "가게"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.started"
+msgstr "시작"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.timeLeft"
+msgstr "남은 시간"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2139,6 +2189,12 @@ msgstr "읽지 않음"
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.factsLabel"
 msgstr "만화 정보"
+
+#. The number of a finished title’s last chapter, which its shop has.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.finalChapterHere"
+msgstr "{finalChapter} (여기 있음)"
 
 #. Button over a shortened description that shows all of it.
 #. js-lingui-explicit-id
@@ -2394,10 +2450,28 @@ msgstr "이 작품에는 마이그레이션할 수 있는 연결된 가게가 �
 msgid "detail.moreActions"
 msgstr "{title} 추가 작업"
 
+#. A genre button on a title page; it opens that genre in the same shop.
+#. js-lingui-explicit-id
+#. placeholder {0}: tag.label
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.moreOfTag"
+msgstr "{0} 더 보기"
+
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.notStarted"
 msgstr "시작하지 않음"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.numbersLabel"
+msgstr "숫자로 보는 작품"
+
+#. How often a new chapter comes out, after the title’s status. Short.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.pace"
+msgstr "{pace, plural, one {매일 새 화} other {#일마다 새 화}}"
 
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
@@ -2562,25 +2636,25 @@ msgid "detail.startSticky"
 msgstr "읽기 시작 · 챕터 {0}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
+#: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.cancelled"
 msgstr "취소됨"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
+#: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.completed"
 msgstr "완결"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
+#: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.hiatus"
 msgstr "휴재"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
+#: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.ongoing"
 msgstr "연재 중"
@@ -2599,6 +2673,18 @@ msgstr "관련"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.tab.sources"
 msgstr "가게"
+
+#. How long the unread chapters take this reader.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.timeLeft.hours"
+msgstr "{hours, plural, one {약 #시간} other {약 #시간}}"
+
+#. How long the unread chapters take this reader, always 5 or more.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.timeLeft.minutes"
+msgstr "{rounded, plural, one {약 #분} other {약 #분}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -13254,6 +13340,17 @@ msgstr "작품"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
+msgid "search.statusAll"
+msgstr "전체"
+
+#. Names the chips that filter search results by publication status.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "search.statusFilter"
+msgstr "연재 상태"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
 msgid "search.title"
 msgstr "검색"
 
@@ -14359,6 +14456,12 @@ msgstr "“{queryText}”와 일치하는 항목이 없습니다"
 #: app/features/search/components/SearchPage.tsx
 msgid "state.empty.noResults.spelling"
 msgstr "철자를 확인하거나 다른 검색어로 시도해 보세요."
+
+#. Search found nothing with the chosen publication status. All is the chip.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.status"
+msgstr "작품의 완결 여부를 알려 주지 않는 상점도 있습니다. 나머지를 보려면 ‘전체’를 선택하세요."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx

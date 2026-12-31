@@ -73,7 +73,7 @@ export interface ProviderAppBinding {
     chapters: readonly ProviderChapter[],
   ) => MangaDetailData;
   /**
-   * Scores and new chapters come in their own requests (`getCommunityScores`, `getChapterNews`)
+   * Readers' numbers and new chapters come in their own requests (`getCommunityNumbers`, `getChapterNews`)
    * after the lists, so cards keep room for them.
    */
   readonly lateNumbers?: true;

@@ -7,6 +7,7 @@ import { getReducedMotionPreference, togglePop } from '@app/design-system/motion
 import { getMangaCoverUrl, type MangaId, type MangaIdentity } from '@app/shared';
 import { Heart, LoaderCircle, Play } from '@app/design-system/icons';
 import { CoverInitial } from '@/components/manga/CoverInitial.js';
+import { TitleStatus } from '@/components/manga/TitleStatus.js';
 import { PosterNumbers } from '@/components/manga/PosterNumbers.js';
 import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 import { CARD_ACTION } from '@/features/card-actions/card-menu.js';
@@ -199,7 +200,11 @@ function PosterSlide({
             </button>
           </h2>
           {/* Always one line high: a score can arrive after the title, and moves nothing. */}
-          <p data-poster-facts="" className="type-poster-meta h-lh truncate text-foreground">
+          <p
+            data-poster-facts=""
+            className="type-poster-meta flex h-lh items-center gap-2.5 overflow-hidden text-foreground"
+          >
+            <TitleStatus status={manga.status} />
             {manga.chapterCount === undefined && loadedChapters !== undefined ? (
               <LoadedPosterNumbers
                 communityScore={score}

@@ -114,7 +114,7 @@ describe('SearchPage', () => {
     const grid = screen.getByRole('region', { name: 'Search results' });
     const status = pageStatus();
     expect(grid).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Local Berserk/ })).toBeInTheDocument();
     expect(status).toHaveTextContent('Searching shops…');
     // Pending status renders below the results grid so toggling it during typing never shifts
     // cards above the fold or jumps WebKit's scrollTop (#897).
@@ -313,7 +313,7 @@ describe('SearchPage', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Local Berserk/ })).toBeInTheDocument();
     expect(pageStatus()).toHaveTextContent('Shop search unavailable');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(screen.queryByText('Could not load search')).toBeNull();
@@ -758,7 +758,7 @@ describe('SearchPage searching and session surfaces', () => {
     // Provider surfaces are replaced; the library search that needs no account stays.
     expect(screen.queryByRole('region', { name: 'Shops' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Search results' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Local Berserk/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(onSignIn).toHaveBeenCalledTimes(1);
   });
@@ -993,7 +993,7 @@ describe('SearchPage searching and session surfaces', () => {
     input.focus();
     fireEvent.keyDown(input, { key: 'ArrowDown' });
 
-    expect(screen.getByRole('button', { name: 'Local Berserk' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: /^Local Berserk/ })).toHaveFocus();
   });
 
   it('Given a provider-scoped empty search, When Search all sources is chosen, Then only the provider drops', async () => {
@@ -1451,7 +1451,7 @@ describe('SearchPage branch coverage', () => {
         onOpenManga={() => {}}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Local Berserk/ })).toBeInTheDocument();
   });
 
   it('Given a provider-only result, When its overflow menu opens, Then Add to library and Quick look reach onResultAction', async () => {
@@ -1595,6 +1595,22 @@ describe('SearchPage branch coverage', () => {
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Search all shops' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Clear search' })).toBeVisible();
+  });
+
+  it('Given a status nothing matches, Then the copy blames the status and not the spelling', () => {
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        providers={[{ providerId: 'prov-a', label: 'Provider A' }]}
+        viewState={{ query: 'berserk', filters: { status: 'completed' } }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+    expect(screen.getByText(/^Not every shop says whether a title is finished/)).toBeVisible();
+    expect(screen.queryByText(/^Check the spelling/)).toBeNull();
   });
 
   it('Given the search input, Then it keeps 16px text on mobile/coarse pointers to prevent iOS Safari auto-zoom', () => {

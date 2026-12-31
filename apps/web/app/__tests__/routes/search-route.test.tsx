@@ -133,7 +133,7 @@ function makeIdentity(title: string): MangaIdentity {
     authors: [],
     artists: [],
     tags: [],
-    status: 'ongoing',
+    status: 'unknown',
     contentRating: 'safe',
     providerMappings: [],
     defaultProviderMappingId: 'map-1' as MangaIdentity['defaultProviderMappingId'],

@@ -13,6 +13,8 @@ export type {
   ProviderSearchInput,
   ProviderSearchResult,
   ProviderSearchResultItem,
+  ProviderCommunityNumbers,
+  ProviderSeriesFacts,
   ProviderSectionDefinition,
   ProviderTag,
 } from './contract-types.js';

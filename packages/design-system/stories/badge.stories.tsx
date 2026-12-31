@@ -21,7 +21,7 @@ const VARIANTS: Record<BadgeVariant, true> = {
   success: true,
   caution: true,
 };
-const SIZES: Record<BadgeSize, true> = { default: true, meta: true };
+const SIZES: Record<BadgeSize, true> = { default: true, meta: true, glyph: true };
 const variants = keysOf(VARIANTS);
 const sizes = keysOf(SIZES);
 
@@ -42,7 +42,7 @@ type Story = StoryObj<typeof meta>;
 /** A publication status badge on a series card. */
 export const Default: Story = {};
 
-/** Every variant at both sizes. */
+/** Every variant at each size. `glyph` is meant for an icon alone; see `Caution`. */
 export const Variants: Story = {
   render: (args) => (
     <div className="flex flex-col gap-3">
@@ -113,6 +113,9 @@ export const Caution: Story = {
         <Badge size="meta">3 unread</Badge>
         <Badge size="meta" variant="caution" icon={<EyeOff aria-hidden="true" />}>
           Suggestive
+        </Badge>
+        <Badge size="glyph" variant="caution" icon={<EyeOff aria-hidden="true" />}>
+          <span className="sr-only">Suggestive</span>
         </Badge>
       </div>
     </div>

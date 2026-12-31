@@ -77,6 +77,11 @@ export const mangaIdentities = sqliteTable(
     chapterSelectionJson: text('chapter_selection_json', {
       mode: 'json',
     }).$type<ContentSelection | null>(),
+    /** The year the series started and its audience, as the source says; null when it has not. */
+    releaseYear: integer('release_year'),
+    demographic: text('demographic'),
+    /** The number of the last chapter there will ever be. */
+    finalChapter: text('final_chapter'),
     createdAt: text('created_at'),
     updatedAt: text('updated_at'),
   },

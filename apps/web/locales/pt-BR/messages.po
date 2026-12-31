@@ -2027,6 +2027,26 @@ msgstr "Capa personalizada"
 msgid "detail.dbNotReady"
 msgstr "O banco de dados local não está pronto."
 
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.demographic.josei"
+msgstr "Josei"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.demographic.seinen"
+msgstr "Seinen"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.demographic.shoujo"
+msgstr "Shoujo"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.demographic.shounen"
+msgstr "Shounen"
+
 #. Accessible name of a button that cancels a chapter download; chapter number follows.
 #. Accessible name of the sticky download action that cancels a chapter download; chapter number follows.
 #. js-lingui-explicit-id
@@ -2091,6 +2111,11 @@ msgstr "Artista"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.audience"
+msgstr "Público"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.author"
 msgstr "Autor"
@@ -2099,6 +2124,16 @@ msgstr "Autor"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.fact.contentRating"
 msgstr "Classificação de conteúdo"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.finalChapter"
+msgstr "Último capítulo"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.followers"
+msgstr "Seguidores"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2117,11 +2152,26 @@ msgid "detail.fact.otherTitles"
 msgstr "Outros títulos"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.score"
+msgstr "Nota"
+
+#. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
 msgstr "Loja"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.started"
+msgstr "Início"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.timeLeft"
+msgstr "Tempo restante"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2139,6 +2189,12 @@ msgstr "Não lido"
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.factsLabel"
 msgstr "Fatos sobre mangá"
+
+#. The number of a finished title’s last chapter, which its shop has.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.finalChapterHere"
+msgstr "{finalChapter}, e está aqui"
 
 #. Button over a shortened description that shows all of it.
 #. js-lingui-explicit-id
@@ -2394,10 +2450,28 @@ msgstr "Este título não tem nenhuma loja vinculada para migrar."
 msgid "detail.moreActions"
 msgstr "Mais ações para {title}"
 
+#. A genre button on a title page; it opens that genre in the same shop.
+#. js-lingui-explicit-id
+#. placeholder {0}: tag.label
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.moreOfTag"
+msgstr "Mais de {0}"
+
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.notStarted"
 msgstr "Não iniciado"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.numbersLabel"
+msgstr "O título em números"
+
+#. How often a new chapter comes out, after the title’s status. Short.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.pace"
+msgstr "{pace, plural, one {novo todo dia} other {novo a cada # dias}}"
 
 #. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
@@ -2562,28 +2636,28 @@ msgid "detail.startSticky"
 msgstr "Comece a ler · Cap. {0}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
+#: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.cancelled"
 msgstr "Cancelado"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
+#: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.completed"
 msgstr "Concluído"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
+#: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.hiatus"
 msgstr "Hiato"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaDetailPage.tsx
+#: app/components/manga/title-status.ts
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.ongoing"
-msgstr "Em andamento"
+msgstr "Em curso"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2599,6 +2673,18 @@ msgstr "Relacionado"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.tab.sources"
 msgstr "Lojas"
+
+#. How long the unread chapters take this reader.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.timeLeft.hours"
+msgstr "{hours, plural, one {Cerca de # hora} other {Cerca de # horas}}"
+
+#. How long the unread chapters take this reader, always 5 or more.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.timeLeft.minutes"
+msgstr "{rounded, plural, one {Cerca de # minuto} other {Cerca de # minutos}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -13254,6 +13340,17 @@ msgstr "Título"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
+msgid "search.statusAll"
+msgstr "Todos"
+
+#. Names the chips that filter search results by publication status.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "search.statusFilter"
+msgstr "Status de publicação"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
 msgid "search.title"
 msgstr "Pesquisar"
 
@@ -14359,6 +14456,12 @@ msgstr "Nenhuma correspondência para “{queryText}”"
 #: app/features/search/components/SearchPage.tsx
 msgid "state.empty.noResults.spelling"
 msgstr "Verifique a ortografia ou tente uma pesquisa diferente."
+
+#. Search found nothing with the chosen publication status. All is the chip.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.status"
+msgstr "Nem toda loja diz se um título foi concluído. Escolha Todos para ver o resto."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx

@@ -1,7 +1,20 @@
 import type { SearchHistoryEntry } from '@/data/search-repository';
-import type { ContentRating, ContentSelectionResolution, MangaIdentity } from '@app/shared';
+import type {
+  ContentRating,
+  ContentSelectionResolution,
+  MangaIdentity,
+  MangaStatus,
+} from '@app/shared';
 
 export type SearchSort = 'relevance' | 'title' | 'latest';
+
+/** The statuses Search can ask for; the rest are too rare to be worth a chip. */
+export const SEARCH_STATUSES = [
+  'ongoing',
+  'completed',
+  'hiatus',
+] as const satisfies readonly MangaStatus[];
+export type SearchStatus = (typeof SEARCH_STATUSES)[number];
 
 /**
  * Filters applied to identities the app already stores. `providerId` narrows
@@ -13,6 +26,7 @@ export interface SearchFilters {
   readonly includedTags?: readonly string[] | undefined;
   readonly excludedTags?: readonly string[] | undefined;
   readonly contentRating?: ContentRating | undefined;
+  readonly status?: SearchStatus | undefined;
   readonly sort?: SearchSort | undefined;
 }
 

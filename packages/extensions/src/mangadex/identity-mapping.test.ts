@@ -6,6 +6,7 @@ import {
   providerDetailsToMangaIdentity,
   providerItemToMangaIdentity,
 } from './identity-mapping.js';
+import { toDetails, toSearchItem } from './mapping.js';
 
 const MANGA_UUID = 'dc332d04-d3b0-413c-a767-70f5e451b031';
 const CHAPTER_UUID = 'c7649b69-6d7a-466c-a428-ab9b086ebe35';
@@ -41,6 +42,38 @@ describe('MangaDex identity mapping', () => {
     expect(identity.canonicalTitle).toBe('Canonical');
     expect(identity.alternativeTitles).toEqual([{ value: 'Alt', locale: 'ja' }]);
     expect(identity.tags).toEqual([{ id: 'tag-1', label: 'Action' }]);
+  });
+
+  it('Given what MangaDex says about a series, When mapped, Then the title keeps all of it', () => {
+    const entity = {
+      id: MANGA_UUID,
+      attributes: {
+        title: { en: 'Facts' },
+        status: 'hiatus',
+        year: 2018,
+        publicationDemographic: 'seinen',
+        lastChapter: '88',
+        tags: [{ attributes: { name: { en: 'Slice of Life' } } }],
+      },
+      relationships: [
+        { type: 'author', id: 'p1', attributes: { name: 'R. Aoba' } },
+        { type: 'artist', id: 'p1', attributes: { name: 'R. Aoba' } },
+        { type: 'artist', id: 'p2', attributes: { name: 'S. Mori' } },
+      ],
+    };
+    const series = {
+      status: 'hiatus',
+      releaseYear: 2018,
+      demographic: 'seinen',
+      tags: [{ id: 'slice of life', label: 'Slice of Life' }],
+    };
+    expect(providerItemToMangaIdentity(toSearchItem(entity))).toMatchObject(series);
+    expect(providerDetailsToMangaIdentity(MANGA_UUID, toDetails(entity))).toMatchObject({
+      ...series,
+      finalChapter: '88',
+      authors: [{ name: 'R. Aoba' }],
+      artists: [{ name: 'R. Aoba' }, { name: 'S. Mori' }],
+    });
   });
 
   it('Given a chapter, When mapped, Then it points at the app manga id and the provider chapter id', () => {

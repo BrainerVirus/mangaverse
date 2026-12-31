@@ -44,6 +44,8 @@ async function serveTitles(page: Page, cover = 0xff): Promise<void> {
       ...first.attributes,
       altTitles: [],
       contentRating: 'safe',
+      // This one says nothing about itself, so only the line kept for its score holds its place.
+      ...(index === 3 ? { status: undefined } : {}),
       title: { en: index === 0 ? 'The Clockwork Academy’s Laziest Alchemist' : `Number ${index}` },
     },
   }));
@@ -104,7 +106,11 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: join(SHOTS, `${name}.png`) });
 }
 
-for (const path of ['/discover', '/discover?provider=mangadex&section=popular']) {
+for (const path of [
+  '/discover',
+  '/discover?provider=mangadex&section=popular',
+  '/search?q=number',
+]) {
   test(`Given scores that land late on ${path}, Then one request brings them all and nothing moves`, async ({
     page,
     quickOnboarding,
@@ -153,7 +159,7 @@ test('Given a title without a score, Then its card shows none, and a screen read
   // The name is the same with the cover: the art must not say the title a second time.
   await expect(cards(page).nth(2).locator('img[data-cover-url]')).toBeVisible({ timeout: 30_000 });
   await expect(
-    page.getByRole('button', { name: 'Number 2 Rated 8.7 out of 10', exact: true }),
+    page.getByRole('button', { name: /^Number 2 (Ongoing )?Rated 8\.7 out of 10$/ }),
   ).toBeVisible();
   await shot(page, 'grid-390');
 });

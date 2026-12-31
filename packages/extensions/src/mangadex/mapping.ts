@@ -4,6 +4,9 @@ import {
   LOCATOR_EXPIRY_MAX_TTL_MS,
   LOCATOR_EXPIRY_MIN_TTL_MS,
   normalizeDeclaredLanguages,
+  parseMangaDemographic,
+  parseMangaStatus,
+  parseReleaseYear,
   toProviderMangaId,
 } from '@app/shared';
 import type {
@@ -11,6 +14,7 @@ import type {
   ProviderDetails,
   ProviderPage,
   ProviderSearchResultItem,
+  ProviderSeriesFacts,
   ProviderTag,
 } from '@app/extensions-sdk';
 
@@ -103,6 +107,29 @@ function mapContentRating(raw: string | undefined): ContentRating {
   }
 }
 
+/** What MangaDex says about the series itself; its lists and its title page say the same. */
+function toSeriesFacts(manga: MdMangaEntity): ProviderSeriesFacts {
+  const status = parseMangaStatus(manga.attributes.status ?? '');
+  const releaseYear = parseReleaseYear(manga.attributes.year);
+  const demographic = parseMangaDemographic(manga.attributes.publicationDemographic);
+  const tags = toProviderTags(manga);
+  return {
+    ...(status !== undefined ? { status } : {}),
+    ...(releaseYear !== undefined ? { releaseYear } : {}),
+    ...(demographic !== undefined ? { demographic } : {}),
+    ...(tags.length > 0 ? { tags } : {}),
+  };
+}
+
+function peopleOf(manga: MdMangaEntity, type: 'author' | 'artist'): readonly string[] {
+  const names = (manga.relationships ?? []).flatMap((relation) =>
+    relation.type === type && relation.attributes?.name !== undefined
+      ? [relation.attributes.name]
+      : [],
+  );
+  return [...new Set(names)];
+}
+
 export function toSearchItem(
   manga: MdMangaEntity,
   languages: readonly string[] = [],
@@ -115,6 +142,7 @@ export function toSearchItem(
       preferredTitle(manga, languages)?.value ?? (pickFirst(manga.attributes.title) || 'Untitled'),
     ...(description !== undefined ? { description } : {}),
     ...(coverUrl !== undefined ? { coverUrl } : {}),
+    ...toSeriesFacts(manga),
   };
 }
 
@@ -159,7 +187,8 @@ export function toDetails(
 ): ProviderDetails {
   const description = pickLocalizedOptional(manga.attributes.description, languages);
   const coverUrl = resolveCoverUrl(manga);
-  const tags = toProviderTags(manga);
+  const authors = peopleOf(manga, 'author');
+  const artists = peopleOf(manga, 'artist');
   const available = manga.attributes.availableTranslatedLanguages;
   return {
     providerMangaId: toProviderMangaId(manga.id),
@@ -167,7 +196,12 @@ export function toDetails(
     ...(description !== undefined ? { description } : {}),
     ...(coverUrl !== undefined ? { coverUrl } : {}),
     contentRating: mapContentRating(manga.attributes.contentRating),
-    ...(tags.length > 0 ? { tags } : {}),
+    ...toSeriesFacts(manga),
+    ...(authors.length > 0 ? { authors } : {}),
+    ...(artists.length > 0 ? { artists } : {}),
+    ...(manga.attributes.lastChapter !== undefined
+      ? { finalChapter: manga.attributes.lastChapter }
+      : {}),
     ...(available !== undefined && available.length > 0
       ? { availableLanguages: normalizeDeclaredLanguages(available.map(mangadexCanonicalLanguage)) }
       : {}),

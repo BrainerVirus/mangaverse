@@ -53,6 +53,8 @@ const MAPPING_AVAILABLE_LANGUAGES_MIGRATION_HASH =
   'a661af028f04b9ea67c94ba1c58f42d43bd9fd2b1716107cb12b47ff0e398218';
 const READING_HISTORY_INDEXES_MIGRATION_HASH =
   '9b2dec8249d778668379df0e2e1cb2220e35d1490093354d3ade9be6f5218af4';
+const MANGA_SERIES_FACTS_MIGRATION_HASH =
+  '6d847cc2194fad85d72dd0830e5dd695e6d85b4d7036615388cf6ae6f4bacc21';
 
 function loadBundledMigrationFixtures() {
   const testDir = dirname(fileURLToPath(import.meta.url));
@@ -123,6 +125,7 @@ function loadBundledMigrationFixtures() {
       join(migrationsRoot, '0022_reading_history_indexes.sql'),
       'utf8',
     ),
+    mangaSeriesFactsSql: readFileSync(join(migrationsRoot, '0023_manga_series_facts.sql'), 'utf8'),
     journal: JSON.parse(readFileSync(join(migrationsRoot, 'meta/_journal.json'), 'utf8')),
   };
 }
@@ -196,6 +199,7 @@ describe('local-db bundled migration path', () => {
       mangaChapterSelectionSql,
       mappingAvailableLanguagesSql,
       readingHistoryIndexesSql,
+      mangaSeriesFactsSql,
       journal,
     } = loadBundledMigrationFixtures();
     const SQL = await initSqlJs();
@@ -316,6 +320,11 @@ describe('local-db bundled migration path', () => {
         tag: '0022_reading_history_indexes',
         sql: readingHistoryIndexesSql,
         hash: READING_HISTORY_INDEXES_MIGRATION_HASH,
+      },
+      {
+        tag: '0023_manga_series_facts',
+        sql: mangaSeriesFactsSql,
+        hash: MANGA_SERIES_FACTS_MIGRATION_HASH,
       },
     ]);
 

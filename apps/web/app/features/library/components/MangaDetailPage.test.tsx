@@ -172,7 +172,7 @@ describe('MangaDetailPage', () => {
       <MangaDetailPage {...props} providerLabels={{}} onOpenChapter={() => {}} />,
     );
 
-    const reserved = container.querySelector<HTMLElement>('[data-detail-source]');
+    const reserved = container.querySelector<HTMLElement>('[data-detail-byline]');
     expect(reserved).not.toBeNull();
     expect(reserved?.textContent).toBe('');
     expect(reserved?.className).toContain('min-h-lh');
@@ -185,7 +185,7 @@ describe('MangaDetailPage', () => {
       />,
     );
     // The same line, now filled in: nothing was inserted above the title.
-    expect(container.querySelector('[data-detail-source]')).toBe(reserved);
+    expect(container.querySelector('[data-detail-byline]')).toBe(reserved);
     expect(reserved?.textContent).toBe('MangaDex');
   });
 
@@ -781,7 +781,7 @@ describe('MangaDetailPage', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Related' }));
     expect(screen.getByRole('region', { name: 'Recommendations' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Related Title' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Related Title/ }));
     expect(onOpenRelatedManga).toHaveBeenCalledWith(toMangaId('related-1'));
 
     view.rerender(
@@ -1042,14 +1042,14 @@ describe('MangaDetailPage', () => {
     expect(container.querySelector('[data-detail-title-toggle]')).toBeNull();
   });
 
-  it('Given a title, Then the score and chapter count lead the source line, only when known', () => {
-    const page = (
-      numbers: { communityScore?: number; chapterCount?: number },
-      chapters: Chapter[] = [],
-    ) => (
+  it('Given what a shop says, Then the first line answers who, whether it is finished and how often, and numbers follow', () => {
+    const page = (manga: Partial<MangaDetailData['manga']>, chapters: Chapter[] = []) => (
       <MangaDetailPage
         mangaId={MANGA_ID}
-        data={makeDetail({ manga: { ...makeDetail().manga, ...numbers }, chapters })}
+        data={makeDetail({
+          manga: { ...makeDetail().manga, status: 'unknown', authors: [], ...manga },
+          chapters,
+        })}
         isLoading={false}
         isError={false}
         onOpenChapter={() => {}}
@@ -1057,14 +1057,54 @@ describe('MangaDetailPage', () => {
     );
     const { container, rerender } = render(page({}));
     const line = () => container.querySelector('[data-detail-summary] > p')!;
-    expect(line().querySelector('[data-poster-numbers]')).toBeNull();
-    // A source that gives no count: the chapters the page lists.
-    rerender(page({}, [chapter('c-1', 1, 'map-1'), chapter('c-2', 2, 'map-1')]));
-    expect(line()).toHaveTextContent('Chapters: 2');
-    rerender(page({ communityScore: 8.71, chapterCount: 142 }));
-    expect(line()).toHaveTextContent('Rated 8.7 out of 10');
-    expect(line()).toHaveTextContent('Chapters: 142');
-    expect(line().lastElementChild).toHaveAttribute('data-detail-source');
+    expect(line().querySelector('[data-title-status]')).toBeNull();
+    expect(container.querySelector('[data-detail-numbers]')).toBeNull();
+
+    const weekly = [2, 9, 16, 23].map((daysAgo, index) => ({
+      ...chapter(`c-${index}`, 50 - index, 'map-1'),
+      title: `Chapter ${50 - index}`,
+      publishedAt: new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString(),
+    }));
+    const known = { authors: [{ name: 'Aki Mori' }], releaseYear: 2019, communityScore: 8.71 };
+    rerender(page({ ...known, status: 'ongoing' }, weekly));
+    expect(line()).toHaveTextContent('Aki MoriOngoingnew every 7 days');
+    expect(container.querySelector('[data-detail-numbers]')).toHaveTextContent(
+      'Started2019Score8.7',
+    );
+    // A finished title has no next chapter to wait for.
+    rerender(page({ ...known, status: 'completed' }, weekly));
+    expect(line()).toHaveTextContent('Aki MoriCompleted');
+    expect(line()).not.toHaveTextContent('new every');
+  });
+
+  it('Given a finished title, Then About says its audience and that the last chapter is here, and a genre opens', () => {
+    const onOpenTag = vi.fn<(tag: { label: string }) => void>();
+    render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({
+          manga: {
+            ...makeDetail().manga,
+            status: 'completed',
+            demographic: 'seinen',
+            finalChapter: '12',
+            tags: [{ label: 'Horror' }, { label: 'Ghosts' }],
+          },
+          chapters: [{ ...chapter('c-12', 12, 'map-1'), title: 'Chapter 12' }],
+        })}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+        onOpenTag={onOpenTag}
+        canOpenTag={(tag) => tag.label === 'Horror'}
+      />,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    expect(screen.getByText('Seinen')).toBeVisible();
+    expect(screen.getByText('12, and it is here')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Ghosts/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More Horror' }));
+    expect(onOpenTag).toHaveBeenCalledWith({ label: 'Horror' });
   });
 
   it('Given a saved title, Then Share and the menu are on the bar and the filled heart takes a saved title out', () => {
@@ -2053,7 +2093,8 @@ describe('MangaDetailPage status branches', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     expect(screen.getByText('Alt One · Alt Two')).toBeInTheDocument();
     expect(screen.getByText('Explicit')).toBeInTheDocument();
-    expect(screen.getByText('Author One')).toBeInTheDocument();
+    // Under the title and in the facts.
+    expect(screen.getAllByText('Author One')).toHaveLength(2);
     expect(screen.getByText('Artist One')).toBeInTheDocument();
     expect(screen.getByText('Action')).toBeInTheDocument();
     expect(screen.getByText('No Id')).toBeInTheDocument();
