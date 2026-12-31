@@ -1213,10 +1213,12 @@ test("resource cover and page plans accept bare numeric cache-buster timestamps 
     true,
   );
 
-  // Refuse non-numeric bare queries, valued numeric params, overly long stamps, and metadata ops
+  // Refuse non-numeric bare queries, valued numeric params, multiple cache busters, overly long stamps, and metadata ops
   for (const bad of [
     "https://cdn.example.test/covers/a.jpg?token",
     "https://cdn.example.test/covers/a.jpg?1359562508=1",
+    "https://cdn.example.test/covers/a.jpg?1359562508&1359562509",
+    "https://cdn.example.test/covers/a.jpg?v=1&1359562508",
     "https://cdn.example.test/covers/a.jpg?12345678901234567",
   ]) {
     const res = validatePlanIntent(doc, cover, intent(bad));

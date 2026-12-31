@@ -1696,7 +1696,7 @@ function extractJsonPayload(
   const selected = selectElements(parsedHtml.value, parsedSelector.groups, false, 1, {
     extended: true,
   });
-  if (selected.truncated || selected.budgetExceeded) {
+  if (selected.budgetExceeded) {
     return err(
       recipeError(
         RECIPE_ERROR_CODES.selectorLimit,
@@ -1722,10 +1722,14 @@ function selectJsonItems(
   op: JsonOperation | JsonOperationV2,
   root: unknown,
   maxItems: number = RECIPE_LIMITS.items,
+  now?: () => number,
+  deadline?: number,
 ): AppResult<readonly unknown[]> {
   const filter = 'itemFilter' in op ? op.itemFilter : undefined;
   const rawLimit =
-    filter !== undefined ? Math.max(maxItems * 4, RECIPE_LIMITS.catalogItems) : maxItems;
+    filter !== undefined
+      ? Math.min(Math.max(maxItems * 4, RECIPE_LIMITS.items * 4), RECIPE_LIMITS.catalogItems)
+      : maxItems;
   let selected: AppResult<readonly unknown[]> = ok([]);
   for (const path of typeof op.items === 'string' ? [op.items] : op.items) {
     selected = selectJsonPath(path, root, rawLimit);
@@ -1734,7 +1738,8 @@ function selectJsonItems(
   if (!selected.ok || filter === undefined) return selected;
   const filtered: unknown[] = [];
   for (const item of selected.value) {
-    const candidate = evaluateItemPath(item, filter.field, 4);
+    if (now !== undefined && deadline !== undefined && now() > deadline) return timeLimited();
+    const candidate = evaluateItemPath(item, filter.field, RECIPE_LIMITS.items * 4);
     if (!candidate.ok) return candidate;
     const matched =
       'equals' in filter
@@ -1966,7 +1971,7 @@ async function runJsonOperation(
   const root = parsed.value;
   const contextValues = resolveContextValues(op, root);
   if (!contextValues.ok) return contextValues;
-  const selection = selectJsonItems(op, root, itemLimitForOperation(operation));
+  const selection = selectJsonItems(op, root, itemLimitForOperation(operation), now, deadline);
   if (!selection.ok) return selection;
   const items = selection.value;
   const context: JsonMapperContext = {
@@ -2356,7 +2361,7 @@ function parseJsonCatalogEntries(
   const root = parsed.value;
   const contextValues = resolveContextValues(op, root);
   if (!contextValues.ok) return contextValues;
-  const selection = selectJsonItems(op, root, RECIPE_LIMITS.catalogItems);
+  const selection = selectJsonItems(op, root, RECIPE_LIMITS.catalogItems, now, deadline);
   if (!selection.ok) return selection;
   const items = selection.value;
   const context: JsonMapperContext = {
@@ -3211,7 +3216,7 @@ function mapJsonChapterPage(
   const root = parsed.value;
   const contextValues = resolveContextValues(op, root);
   if (!contextValues.ok) return contextValues;
-  const selection = selectJsonItems(op, root, RECIPE_LIMITS.chaptersItems);
+  const selection = selectJsonItems(op, root, RECIPE_LIMITS.chaptersItems, now, deadline);
   if (!selection.ok) return selection;
   const context: JsonMapperContext = {
     domains: recipe.domains,

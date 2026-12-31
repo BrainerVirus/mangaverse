@@ -233,6 +233,40 @@ describe('v2 jsonScript, template values, and itemFilter', () => {
     ]);
   });
 
+  it('picks the first matching element when jsonScript matches multiple scripts', async () => {
+    const doc = baseRecipe();
+    (doc.operations.browseLatest as Record<string, unknown>).jsonScript =
+      'script[type="application/json"]';
+    const validated = validateRecipeDocument(doc);
+    expect(validated.ok).toBe(true);
+    if (!validated.ok) return;
+
+    const html = `<html><body>
+      <script type="application/json">${JSON.stringify({
+        props: { pageProps: { latest: [{ series_id: 7, title: 'First', cover: 'a.png' }] } },
+      })}</script>
+      <script type="application/json">${JSON.stringify({
+        props: { pageProps: { latest: [{ series_id: 8, title: 'Second', cover: 'b.png' }] } },
+      })}</script>
+    </body></html>`;
+
+    const res = await runRecipeOperation(
+      validated.value,
+      'browseLatest',
+      {},
+      { request: fakeRequest(html) },
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.value.items).toEqual([
+      {
+        providerMangaId: '7',
+        title: 'First',
+        coverUrl: 'https://cdn.example.test/series/7/a.png',
+      },
+    ]);
+  });
+
   it('returns parseMissing when jsonScript selector matches no element', async () => {
     const validated = validateRecipeDocument(baseRecipe());
     expect(validated.ok).toBe(true);

@@ -1847,9 +1847,17 @@ function validateSinglePlanIntent(
     return denied('path', 'The request path is outside the reviewed plan.');
   }
   const names = [...url.searchParams.keys()];
+  let undeclaredCacheBusters = 0;
   for (const name of names) {
     const grant = plan.query.get(name);
-    if (grant === undefined && isCacheBuster(plan.name, name, queryValues(url, name))) continue;
+    if (
+      grant === undefined &&
+      undeclaredCacheBusters === 0 &&
+      isCacheBuster(plan.name, name, queryValues(url, name))
+    ) {
+      undeclaredCacheBusters += 1;
+      continue;
+    }
     if (grant === undefined) return denied('query', 'A query parameter is not declared.');
     const values = queryValues(url, name);
     if (
