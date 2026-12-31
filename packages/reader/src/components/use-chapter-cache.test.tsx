@@ -556,14 +556,20 @@ describe('useChapterPrefetch page-turn plans', () => {
     act(() => root.unmount());
   });
 
-  it('Given a chapter that is all here, When its first page is still open, Then the next one warms, except with missing pages, a rate limit, a spent budget or low memory', async () => {
+  it('Given a chapter that is all here, When its first page is still open, Then the next one warms, except with missing pages, an uncached open page, a rate limit, a spent budget or low memory', async () => {
     const nextChapterId = 'chapter-2' as ReaderPageData['chapterId'];
     /** How often the next chapter warmed, when each sweep brings all its pages but `missing`. */
     const warmed = async (
-      { missing = 0, pages = 9, bytes = 10, ...outcome },
+      { missing = 0, pages = 9, bytes = 10, openCached = true, ...outcome },
       settings: Parameters<typeof buildData>[1] = {},
     ) => {
       mocks.prefetchChapterPages.mockReset();
+      mocks.listCachedChapterPageIndexes.mockReset();
+      mocks.listCachedChapterPageIndexes.mockResolvedValue(
+        openCached
+          ? Array.from({ length: pages }, (_value, index) => index)
+          : [1, 2, 3, 4, 5, 6, 7, 8],
+      );
       mocks.prefetchChapterPages.mockImplementation((async (input: {
         pages: readonly unknown[];
       }) => ({
@@ -587,6 +593,7 @@ describe('useChapterPrefetch page-turn plans', () => {
     };
     expect(await warmed({})).toBe(1);
     expect(await warmed({ missing: 1 })).toBe(0);
+    expect(await warmed({ openCached: false })).toBe(0);
     expect(await warmed({ rateLimited: true })).toBe(0);
     expect(await warmed({ bytes: 100 }, { prefetchBudgetBytes: 100 })).toBe(0);
     expect(await warmed({}, { lowMemoryMode: true })).toBe(0);
@@ -598,9 +605,13 @@ describe('useChapterPrefetch page-turn plans', () => {
     ['next to the open one', 1],
     ['further on', 7],
   ])(
-    'Given a page %s that the site does not have, When the reader turns, Then the next chapter waits for the last 25%%',
+    'Given a page %s that the site does not have, When the reader turns onto and past it, Then the next chapter waits for the last 25%%',
     async (_where, broken) => {
       mocks.prefetchChapterPages.mockReset();
+      mocks.listCachedChapterPageIndexes.mockReset();
+      mocks.listCachedChapterPageIndexes.mockResolvedValue(
+        Array.from({ length: 12 }, (_value, index) => index).filter((index) => index !== broken),
+      );
       mocks.prefetchChapterPages.mockImplementation((async (input: {
         pages: { pageIndex: number }[];
         onPage: (page: { pageIndex: number }, outcome: unknown) => void;
@@ -624,7 +635,7 @@ describe('useChapterPrefetch page-turn plans', () => {
         act(async () =>
           root.render(<Probe {...{ data, context, activePageIndex, onWarmNextChapter }} />),
         );
-      for (const page of [0, 2, 4]) await open(page);
+      for (const page of [0, broken, 2, 4]) await open(page);
       expect(onWarmNextChapter).not.toHaveBeenCalled();
       await open(8);
       expect(onWarmNextChapter).toHaveBeenCalledTimes(1);

@@ -160,7 +160,9 @@ export function useChapterPrefetch(
       : plan(pages.length, pages.length).filter((page) => !near.has(page.pageIndex));
     const restPages = restPlanned.filter((page) => memory.mayAsk(page.pageIndex));
     // A page that failed is not asked again for a while, and is still missing.
-    const allAsked = nearPages.length + restPages.length === planned.length + restPlanned.length;
+    const allAsked =
+      memory.mayAsk(activePageIndex) &&
+      nearPages.length + restPages.length === planned.length + restPlanned.length;
 
     const sweep = (sweepPages: typeof nearPages, budget: number, concurrency?: number) =>
       prefetchChapterPages({
@@ -244,8 +246,18 @@ export function useChapterPrefetch(
           cameWhole(rest, restPages.length) &&
           !isSpent(budgetAfter(downloadedBytes + (rest?.downloadedBytes ?? 0)));
       }
-      // Nothing of this chapter is left to load, so the line is free for the next one.
-      if (whole) warmNextChapter();
+      // Nothing of this chapter is left to load, so the line is free for the next one. The active
+      // page loads on its own (includeActive: false), so confirm every page is in the cache first.
+      if (whole && nextChapterId !== undefined) {
+        const cached = await listCachedChapterPageIndexes(cacheContext.db, {
+          providerId,
+          mangaId,
+          chapterId,
+        }).catch((): number[] => []);
+        if (controller.signal.aborted) return;
+        const cachedSet = new Set(cached);
+        if (pages.every((page) => cachedSet.has(page.index))) warmNextChapter();
+      }
     });
 
     return () => {
