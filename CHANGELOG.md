@@ -45,6 +45,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Non-MangaDex image hosts can now fetch up to 12 covers or pages at once (stepping down to 6 on a rate limit), and simultaneous cover cache reads share one database scan per tick.
 - The app has its own icons, drawn for MangaVerse as one set, and each one makes a small move when you point at its button or press it: the bin opens its lid, the arrow leans its way. They follow the theme's pen and stay still with reduced motion.
 - On the store street, the sign with a language hangs over its first shop and stays in view while you walk past its shops, so it is never cut on a phone. Without a connection, a line on the pavement says so and covers no shop.
 - Settings are a quiet list now: only names and their answers, and a short line only where a choice has a cost. On phones the choices open from the bottom of the screen, here and in every other list of choices. On a computer the groups stand on soft panels in two columns, thin lines part the rows, and the list beside an open page is a small sidebar. Updates shows only in the desktop app, where it does something.

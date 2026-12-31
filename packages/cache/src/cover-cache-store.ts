@@ -1,6 +1,7 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { AppDrizzleDb, CacheEntryRecord } from '@app/db';
 import {
   getCacheEntryByKey,
+  listCacheEntriesByKind,
   listInstalledExtensions,
   summarizeCacheStorage,
   upsertCacheEntry,
@@ -255,17 +256,75 @@ async function createObjectUrlFromBlob(
   return result.ok ? result.value : undefined;
 }
 
+interface PendingCoverRead {
+  readonly providerId: string;
+  readonly mangaId: string;
+  readonly resolve: (entry: CacheEntryRecord | undefined) => void;
+  readonly reject: (error: unknown) => void;
+}
+
+const pendingCoverReads = new WeakMap<AppDrizzleDb, PendingCoverRead[]>();
+
+function flushCoverReads(db: AppDrizzleDb): void {
+  const batch = pendingCoverReads.get(db);
+  pendingCoverReads.delete(db);
+  if (batch === undefined || batch.length === 0) return;
+
+  if (batch.length === 1) {
+    const single = batch[0]!;
+    void getCacheEntryByKey(db, {
+      providerId: single.providerId,
+      mangaId: single.mangaId,
+      cacheKind: COVER_CACHE_KIND,
+    }).then(single.resolve, single.reject);
+    return;
+  }
+
+  // Coalesce a grid's simultaneous cover lookups into one cover-kind scan; rows arrive ordered by
+  // lastAccessAt ascending, so later entries overwrite earlier ones to match getCacheEntryByKey.
+  void listCacheEntriesByKind(db, COVER_CACHE_KIND).then(
+    (entries) => {
+      const byKey = new Map<string, CacheEntryRecord>();
+      for (const entry of entries) {
+        byKey.set(`${entry.providerId}\u0000${entry.mangaId}`, entry);
+      }
+      for (const waiter of batch) {
+        waiter.resolve(byKey.get(`${waiter.providerId}\u0000${waiter.mangaId}`));
+      }
+    },
+    (error: unknown) => {
+      for (const waiter of batch) waiter.reject(error);
+    },
+  );
+}
+
+/**
+ * Reads one cover's cache metadata row, coalescing concurrent lookups from the same microtask
+ * (a freshly mounted grid or rail) into a single DB call without caching across ticks.
+ */
+function readCoverCacheEntry(
+  db: AppDrizzleDb,
+  providerId: string,
+  mangaId: string,
+): Promise<CacheEntryRecord | undefined> {
+  return new Promise<CacheEntryRecord | undefined>((resolve, reject) => {
+    let batch = pendingCoverReads.get(db);
+    if (batch === undefined) {
+      batch = [];
+      pendingCoverReads.set(db, batch);
+      queueMicrotask(() => flushCoverReads(db));
+    }
+    batch.push({ providerId, mangaId, resolve, reject });
+  });
+}
+
 export async function getCachedCoverObjectUrlOutcome(
   input: CoverCacheLookupInput,
 ): Promise<CoverCacheLookupOutcome> {
   const providerId = String(input.providerId);
   const mangaId = String(input.mangaId);
   const [entry, capabilities] = await Promise.all([
-    getCacheEntryByKey(input.db, {
-      providerId,
-      mangaId,
-      cacheKind: COVER_CACHE_KIND,
-    }),
+    readCoverCacheEntry(input.db, providerId, mangaId),
     imageDecodeCapabilities(input.imageCapabilities),
   ]);
 
