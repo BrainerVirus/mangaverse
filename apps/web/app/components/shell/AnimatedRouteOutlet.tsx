@@ -3,6 +3,7 @@ import { useMatches } from '@tanstack/react-router';
 import { useGSAP } from '@gsap/react';
 import type { ReactNode } from 'react';
 import {
+  consumeUaRouteTransition,
   routeEnter,
   useReducedMotion,
   type RouteTransitionVariant,
@@ -43,6 +44,12 @@ export function AnimatedRouteOutlet({
       // never replay the 0.85 -> 1 fade on the page already on screen.
       if (pathname === previousPathname.current) {
         if (reducedMotion) routeEnter(ref.current, { reducedMotion: true, variant });
+        return;
+      }
+      // Mobile edge-swipe back already animated the page change visually; replaying a
+      // route enter after the swipe settles makes the screen jump twice.
+      if (consumeUaRouteTransition()) {
+        previousPathname.current = pathname;
         return;
       }
       const direction =

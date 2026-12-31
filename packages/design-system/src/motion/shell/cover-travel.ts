@@ -36,11 +36,34 @@ const HANDOVER = 2 / 3;
 const LANDING_WAIT_MS = 200;
 /** A press that opened nothing must not lift its cover on a later, unrelated navigation. */
 const PRESS_LIFE_MS = 5_000;
+/** Horizontal zone along each screen edge where iOS/Android swipe-back gestures begin. */
+const EDGE_SWIPE_ZONE_PX = 44;
+/** Horizontal travel past which an edge touch counts as a swipe rather than a tap. */
+const EDGE_SWIPE_MIN_DX_PX = 24;
+/** How long an edge swipe / touchcancel remains attributable to an ensuing `popstate`. */
+const EDGE_SWIPE_LIFE_MS = 2_500;
+/** How long a UA visual transition suppresses both view transitions and outlet enter tweens. */
+const UA_TRANSITION_LIFE_MS = 1_500;
 
 interface Press {
   readonly element: HTMLElement;
   readonly id: string;
   readonly at: number;
+}
+
+interface EdgeTouch {
+  readonly x: number;
+  readonly y: number;
+  at: number;
+  active: boolean;
+  cancelled: boolean;
+  swiped: boolean;
+}
+
+interface UaVisualTransition {
+  readonly at: number;
+  coverChecked: boolean;
+  outletChecked: boolean;
 }
 
 interface Origin {
@@ -63,6 +86,167 @@ const openedFrom = new Map<string, string>();
 let flight = 0;
 /** What the running flight animates on the browser's own layers. */
 let layers: readonly Animation[] = [];
+/** Active or recently ended touch near the left/right screen edge, for browsers without `hasUAVisualTransition`. */
+let edgeTouch: EdgeTouch | null = null;
+/** Set when the browser itself visually transitioned a history navigation (mobile swipe-back). */
+let uaVisualTransition: UaVisualTransition | null = null;
+let installedCount = 0;
+let uninstallListeners: (() => void) | null = null;
+
+function markUaVisualTransition(now = performance.now()): void {
+  uaVisualTransition = { at: now, coverChecked: false, outletChecked: false };
+}
+
+function isRecentEdgeSwipe(now: number): boolean {
+  return (
+    edgeTouch !== null &&
+    (edgeTouch.cancelled || edgeTouch.swiped) &&
+    now - edgeTouch.at < EDGE_SWIPE_LIFE_MS
+  );
+}
+
+function consumeUaCoverTransition(): boolean {
+  if (uaVisualTransition === null) return false;
+  if (
+    uaVisualTransition.coverChecked ||
+    performance.now() - uaVisualTransition.at >= UA_TRANSITION_LIFE_MS
+  ) {
+    uaVisualTransition = null;
+    return false;
+  }
+  uaVisualTransition.coverChecked = true;
+  if (uaVisualTransition.outletChecked) uaVisualTransition = null;
+  return true;
+}
+
+/**
+ * Returns `true` once when the current route change was already animated visually by the browser
+ * (such as an iOS Safari or Android edge-swipe back), so route-enter tweens do not replay after
+ * the swipe settles.
+ */
+export function consumeUaRouteTransition(): boolean {
+  if (uaVisualTransition === null) return false;
+  if (
+    uaVisualTransition.outletChecked ||
+    performance.now() - uaVisualTransition.at >= UA_TRANSITION_LIFE_MS
+  ) {
+    uaVisualTransition = null;
+    return false;
+  }
+  uaVisualTransition.outletChecked = true;
+  if (uaVisualTransition.coverChecked) uaVisualTransition = null;
+  return true;
+}
+
+/**
+ * Watches browser-driven visual history transitions (`hasUAVisualTransition` on `popstate` /
+ * Navigation API, plus edge-swipe `touchcancel` / horizontal drag fallback on mobile WebKit)
+ * so neither View Transitions nor route-enter GSAP tweens replay after a native swipe-back.
+ */
+export function installCoverTravel(): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+  installedCount += 1;
+  if (uninstallListeners === null) {
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) {
+        edgeTouch = null;
+        return;
+      }
+      const touch = event.touches[0];
+      if (touch === undefined) return;
+      const nearEdge =
+        touch.clientX <= EDGE_SWIPE_ZONE_PX ||
+        touch.clientX >= window.innerWidth - EDGE_SWIPE_ZONE_PX;
+      edgeTouch = nearEdge
+        ? {
+            x: touch.clientX,
+            y: touch.clientY,
+            at: performance.now(),
+            active: true,
+            cancelled: false,
+            swiped: false,
+          }
+        : null;
+    };
+
+    const onTouchMove = (event: TouchEvent) => {
+      if (edgeTouch === null || !edgeTouch.active) return;
+      const touch = event.touches[0];
+      if (touch === undefined) return;
+      const dx = Math.abs(touch.clientX - edgeTouch.x);
+      const dy = Math.abs(touch.clientY - edgeTouch.y);
+      if (dx > EDGE_SWIPE_MIN_DX_PX && dx > dy) {
+        edgeTouch.swiped = true;
+        edgeTouch.at = performance.now();
+      }
+    };
+
+    const onTouchCancel = () => {
+      if (edgeTouch === null || !edgeTouch.active) return;
+      edgeTouch.active = false;
+      edgeTouch.cancelled = true;
+      edgeTouch.at = performance.now();
+    };
+
+    const onTouchEnd = () => {
+      if (edgeTouch === null || !edgeTouch.active) return;
+      edgeTouch.active = false;
+      if (edgeTouch.swiped) edgeTouch.at = performance.now();
+      else edgeTouch = null;
+    };
+
+    const onPopState = (event: PopStateEvent) => {
+      const now = performance.now();
+      const hasUa = event.hasUAVisualTransition === true;
+      if (hasUa || isRecentEdgeSwipe(now)) {
+        markUaVisualTransition(now);
+        edgeTouch = null;
+        return;
+      }
+      edgeTouch = null;
+      // Preserve a Navigation API UA flag set milliseconds earlier for the same popstate.
+      if (uaVisualTransition !== null && now - uaVisualTransition.at >= 100) {
+        uaVisualTransition = null;
+      }
+    };
+
+    const onNavigate = (event: Event) => {
+      if ('hasUAVisualTransition' in event && event.hasUAVisualTransition === true) {
+        markUaVisualTransition();
+      }
+    };
+
+    const nav = window.navigation as EventTarget | undefined;
+    window.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+    window.addEventListener('touchmove', onTouchMove, { capture: true, passive: true });
+    window.addEventListener('touchcancel', onTouchCancel, { capture: true, passive: true });
+    window.addEventListener('touchend', onTouchEnd, { capture: true, passive: true });
+    window.addEventListener('popstate', onPopState, { capture: true });
+    nav?.addEventListener('navigate', onNavigate);
+
+    uninstallListeners = () => {
+      window.removeEventListener('touchstart', onTouchStart, { capture: true });
+      window.removeEventListener('touchmove', onTouchMove, { capture: true });
+      window.removeEventListener('touchcancel', onTouchCancel, { capture: true });
+      window.removeEventListener('touchend', onTouchEnd, { capture: true });
+      window.removeEventListener('popstate', onPopState, { capture: true });
+      nav?.removeEventListener('navigate', onNavigate);
+      edgeTouch = null;
+      uaVisualTransition = null;
+    };
+  }
+
+  let active = true;
+  return () => {
+    if (!active) return;
+    active = false;
+    installedCount = Math.max(0, installedCount - 1);
+    if (installedCount === 0) {
+      uninstallListeners?.();
+      uninstallListeners = null;
+    }
+  };
+}
 
 /** An ended animation keeps its last frame, and would hide the next flight's cover at once. */
 function clearLayers(): void {
@@ -75,13 +259,16 @@ export function pressCover(pressed: Element | null): void {
   const element = pressed?.matches(CARD) === true ? pressed : pressed?.querySelector(CARD);
   const id = element?.getAttribute('data-flip-id') ?? '';
   if (id === '' || !(element instanceof HTMLElement)) return;
+  uaVisualTransition = null;
   press = { element, id, at: performance.now() };
 }
 
 /** A cover still loading or failed is a grey box; nothing worth moving. */
 function hasPicture(element: Element): boolean {
-  const image = element.querySelector('img');
-  return image !== null && image.complete && image.naturalWidth > 0;
+  for (const image of element.querySelectorAll('img')) {
+    if (image.complete && image.naturalWidth > 0) return true;
+  }
+  return false;
 }
 
 /** Enough of it on screen to be followed by eye. */
@@ -91,7 +278,7 @@ function onScreen(rect: DOMRect): boolean {
   return width > 0 && height > 0 && width * height >= (rect.width * rect.height) / 2;
 }
 
-function findOrigin(title: string | null): Origin | null {
+function findOrigin(title: string | null, toReader: boolean): Origin | null {
   const pressed = press;
   press = null;
   const make = (element: HTMLElement, kind: Origin['kind'], id: string | null): Origin | null => {
@@ -106,14 +293,18 @@ function findOrigin(title: string | null): Origin | null {
       look: lookOf(element),
     };
   };
-  if (pressed?.element.isConnected === true && performance.now() - pressed.at < PRESS_LIFE_MS) {
+  if (
+    pressed?.element.isConnected === true &&
+    performance.now() - pressed.at < PRESS_LIFE_MS &&
+    (toReader || (title !== null && pressed.id === title))
+  ) {
     return make(pressed.element, 'card', pressed.id);
   }
   const reader = document.querySelector<HTMLElement>(READER);
   if (reader !== null) return make(reader, 'reader', reading);
   const hero = document.querySelector<HTMLElement>(`${HERO}${CARD}`);
   if (hero !== null) return make(hero, 'hero', hero.getAttribute('data-flip-id'));
-  // Opened without a press on it, as Forward does.
+  // Opened without a press on it, as Forward or keyboard navigation does.
   const card = title === null ? null : nearestCard(title, new DOMRect(0, 0, 0, 0));
   return card === null ? null : make(card, 'card', title);
 }
@@ -343,16 +534,25 @@ export function withCoverTravel(
   commit: () => Promise<void>,
   { from, to, title, toReader }: CoverTravelRoute,
 ): Promise<void> {
+  if (consumeUaCoverTransition()) {
+    ++flight;
+    clearLayers();
+    if (typeof document !== 'undefined') document.documentElement.removeAttribute(WAITING);
+    press = null;
+    if (!toReader) reading = null;
+    return commit();
+  }
   if (
     typeof document === 'undefined' ||
     typeof document.startViewTransition !== 'function' ||
-    getReducedMotionPreference()
+    getReducedMotionPreference() ||
+    document.documentElement.dataset.motion === 'reduce'
   ) {
     press = null;
     reading = null;
     return commit();
   }
-  const origin = findOrigin(title);
+  const origin = findOrigin(title, toReader);
   if (origin?.kind !== 'reader') reading = toReader ? (origin?.id ?? null) : null;
   if (origin?.kind === 'card' && origin.id !== null) {
     openedFrom.set(origin.id, from);

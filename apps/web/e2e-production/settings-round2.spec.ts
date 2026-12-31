@@ -105,7 +105,6 @@ const settingsRows = [
   ['Store', '/extensions', 'Store'],
   ['Backup & restore', '/backup', 'Backup & Restore'],
   ['Storage', '/storage', 'Storage'],
-  ['Advanced', '/advanced', 'Advanced'],
   ['Theme editor', '/advanced/theme', 'Theme editor'],
   ['Diagnostics', '/advanced/diagnostics', 'Diagnostics'],
   ['Migration', '/advanced/migration', 'Migration'],
@@ -188,8 +187,10 @@ test('Given Advanced on a phone, when each public tool opens and Back is used, t
   page,
   durableOnboarding,
 }, info) => {
-  await openSettings(page);
-  await page.getByRole('button', { name: 'Advanced', exact: true }).tap();
+  await page.goto('/advanced');
+  await expect(
+    page.getByRole('heading', { name: 'Advanced', level: 1, exact: true }),
+  ).toBeVisible();
   await auditRows(page, info, 'Advanced', '/advanced', 'link', settingsRows.slice(-3));
 });
 
@@ -271,7 +272,9 @@ async function expectUnavailable(page: Page) {
   const panel = page.getByRole('region', { name: 'Invites', exact: true });
   await expect(panel.getByText('This page isn’t available.', { exact: true })).toBeVisible();
   await expect(
-    panel.locator('button, input, textarea, select, [role="button"], [role="combobox"], a[href]'),
+    panel.locator(
+      'button:not([data-page-back]), input, textarea, select, [role="button"], [role="combobox"], a[href]',
+    ),
   ).toHaveCount(0);
 }
 

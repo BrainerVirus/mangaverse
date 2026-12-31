@@ -21,6 +21,7 @@ vi.mock('@tanstack/react-router', () => ({
 const motion = vi.hoisted(() => ({
   enters: 0,
   reducedMotion: false,
+  uaRouteTransition: false,
   directions: [] as Array<unknown>,
   reducedFlags: [] as Array<boolean | undefined>,
 }));
@@ -30,6 +31,11 @@ vi.mock('@app/design-system/motion', async (importOriginal) => {
   return {
     ...actual,
     useReducedMotion: () => motion.reducedMotion,
+    consumeUaRouteTransition: () => {
+      const value = motion.uaRouteTransition;
+      motion.uaRouteTransition = false;
+      return value;
+    },
     routeEnter: (...args: Parameters<typeof actual.routeEnter>) => {
       motion.enters += 1;
       motion.directions.push(args[1]?.direction);
@@ -47,6 +53,7 @@ afterEach(() => {
   router.shown = '/library';
   motion.enters = 0;
   motion.reducedMotion = false;
+  motion.uaRouteTransition = false;
   motion.directions = [];
   motion.reducedFlags = [];
 });
@@ -129,5 +136,24 @@ describe('AnimatedRouteOutlet', () => {
     rerender(<AnimatedRouteOutlet>App settings</AnimatedRouteOutlet>);
     expect(motion.enters).toBe(1);
     expect(paint(outletOf(container)).opacity).toBe(1);
+  });
+
+  it('Given a browser swipe-back transition, Then routeEnter is skipped so no post-swipe animation plays', () => {
+    router.pathname = '/manga/m-1';
+    router.shown = '/manga/m-1';
+    const { rerender } = render(<AnimatedRouteOutlet>Detail</AnimatedRouteOutlet>);
+    expect(motion.enters).toBe(0);
+
+    motion.uaRouteTransition = true;
+    router.pathname = '/library';
+    router.shown = '/library';
+    rerender(<AnimatedRouteOutlet>Library</AnimatedRouteOutlet>);
+    expect(motion.enters).toBe(0);
+
+    // A regular navigation afterward animates as usual.
+    router.pathname = '/discover';
+    router.shown = '/discover';
+    rerender(<AnimatedRouteOutlet>Discover</AnimatedRouteOutlet>);
+    expect(motion.enters).toBe(1);
   });
 });

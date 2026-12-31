@@ -333,6 +333,23 @@ test('Given Settings sub-pages, Then phone shows the round chevron back on the t
   await expect(back).toBeVisible();
   await back.click();
   await expect(page).toHaveURL(/\/settings$/);
+
+  // Standalone Settings/Data/Advanced sub-pages outside /settings/* also provide Back to Settings.
+  for (const [path, headingName] of [
+    ['/backup', 'Backup & Restore'],
+    ['/storage', 'Storage'],
+    ['/theme', 'Theme'],
+    ['/advanced/diagnostics', 'Diagnostics'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1, name: headingName })).toBeVisible({
+      timeout: 20_000,
+    });
+    const subpageBack = page.getByRole('button', { name: 'All settings' });
+    await expect(subpageBack).toBeVisible();
+    await subpageBack.click();
+    await expect(page).toHaveURL(/\/settings$/);
+  }
 });
 
 test('Given a second Discover source is installed, Then the one-time guide runs once, skipping keeps home, and Discover pill house changes home (#903)', async ({

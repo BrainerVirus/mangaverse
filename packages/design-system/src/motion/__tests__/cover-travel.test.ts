@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pressCover, withCoverTravel } from '../shell/cover-travel.js';
+import {
+  consumeUaRouteTransition,
+  installCoverTravel,
+  pressCover,
+  withCoverTravel,
+} from '../shell/cover-travel.js';
 import { setInAppReducedMotionPreference } from '../utils/reduced-motion-preference.js';
 
 const PAGE = { from: '/library', to: '/manga/m-1', title: 'm-1', toReader: false };
@@ -235,5 +240,114 @@ describe('cover travel', () => {
     const commit = vi.fn<() => Promise<void>>(async () => {});
     await withCoverTravel(commit, PAGE);
     expect(commit).toHaveBeenCalledOnce();
+  });
+
+  it('skips view transitions and outlet enter after a browser UA visual transition (swipe-back)', async () => {
+    const uninstall = installCoverTravel();
+    try {
+      const hero = cover('m-1', { x: 0, y: 0 }, 'data-detail-cover');
+      const pop = new PopStateEvent('popstate');
+      Object.defineProperty(pop, 'hasUAVisualTransition', { value: true });
+      window.dispatchEvent(pop);
+
+      const commit = vi.fn<() => Promise<void>>(async () => {
+        hero.remove();
+        cover('m-1', { x: 20, y: 30 });
+      });
+      await withCoverTravel(commit, BACK);
+      expect(commit).toHaveBeenCalledOnce();
+      expect(startViewTransition).not.toHaveBeenCalled();
+      expect(consumeUaRouteTransition()).toBe(true);
+      expect(consumeUaRouteTransition()).toBe(false);
+
+      // A normal navigation afterward animates again.
+      const card = document.querySelector<HTMLElement>('[data-flip-id="m-1"]')!;
+      pressCover(card);
+      await withCoverTravel(async () => {
+        card.remove();
+        cover('m-1', { x: 40, y: 60 }, 'data-detail-cover');
+      }, PAGE);
+      expect(startViewTransition).toHaveBeenCalledOnce();
+    } finally {
+      uninstall();
+    }
+  });
+
+  it('skips view transitions after an iOS-style edge touchcancel before popstate, but keeps normal Back button taps', async () => {
+    const uninstall = installCoverTravel();
+    try {
+      // 1. Edge swipe: touchstart near left edge -> touchcancel -> popstate (without hasUAVisualTransition).
+      const hero1 = cover('m-1', { x: 0, y: 0 }, 'data-detail-cover');
+      const startSwipe = new Event('touchstart');
+      Object.defineProperty(startSwipe, 'touches', { value: [{ clientX: 8, clientY: 200 }] });
+      window.dispatchEvent(startSwipe);
+      window.dispatchEvent(new Event('touchcancel'));
+      window.dispatchEvent(new PopStateEvent('popstate'));
+
+      await withCoverTravel(async () => {
+        hero1.remove();
+        cover('m-1', { x: 20, y: 30 });
+      }, BACK);
+      expect(startViewTransition).not.toHaveBeenCalled();
+      expect(consumeUaRouteTransition()).toBe(true);
+
+      // 2. Tap on a left-edge Back button: touchstart at x=20 -> touchend (no swipe, no cancel) -> popstate.
+      document.body.replaceChildren();
+      const hero2 = cover('m-1', { x: 0, y: 0 }, 'data-detail-cover');
+      const startTap = new Event('touchstart');
+      Object.defineProperty(startTap, 'touches', { value: [{ clientX: 20, clientY: 40 }] });
+      window.dispatchEvent(startTap);
+      window.dispatchEvent(new Event('touchend'));
+      window.dispatchEvent(new PopStateEvent('popstate'));
+
+      await withCoverTravel(async () => {
+        hero2.remove();
+        cover('m-1', { x: 20, y: 30 });
+      }, BACK);
+      await Promise.resolve();
+      expect(startViewTransition).toHaveBeenCalledOnce();
+      expect(consumeUaRouteTransition()).toBe(false);
+    } finally {
+      uninstall();
+    }
+  });
+
+  it('ignores a stale press when navigating to another title or another route', async () => {
+    const card1 = cover('m-1', { x: 0, y: 0 });
+    const card2 = cover('m-2', { x: 100, y: 0 });
+    pressCover(card1);
+    await withCoverTravel(
+      async () => {
+        card1.remove();
+        card2.remove();
+        cover('m-2', { x: 40, y: 60 }, 'data-detail-cover');
+      },
+      { from: '/library', to: '/manga/m-2', title: 'm-2', toReader: false },
+    );
+    await Promise.resolve();
+    // Lifted card2 (at x=100) rather than the stale pressed card1 (at x=0).
+    expect(flights()[0]?.[0][1]).toMatchObject({ transform: 'translate(-60px, 60px)' });
+  });
+
+  it('detects a loaded picture when a cover holds multiple images and the first is still pending', async () => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div data-flip-id="m-1"><img alt=""><img alt="" src="large.jpg"></div>',
+    );
+    const card = document.body.lastElementChild as HTMLElement;
+    const [small, large] = card.querySelectorAll('img');
+    Object.defineProperty(small!, 'complete', { value: false });
+    Object.defineProperty(small!, 'naturalWidth', { value: 0 });
+    Object.defineProperty(large!, 'complete', { value: true });
+    Object.defineProperty(large!, 'naturalWidth', { value: 400 });
+    card.getBoundingClientRect = () => new DOMRect(10, 20, 100, 150);
+
+    await withCoverTravel(async () => {
+      card.remove();
+      cover('m-1', { x: 40, y: 60 }, 'data-detail-cover');
+    }, PAGE);
+    await Promise.resolve();
+    expect(startViewTransition).toHaveBeenCalledOnce();
+    expect(flights()[0]?.[0][1]).toMatchObject({ transform: 'translate(30px, 40px)' });
   });
 });

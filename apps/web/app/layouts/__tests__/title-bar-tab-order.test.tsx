@@ -43,6 +43,7 @@ vi.mock('../../features/diagnostics/create-app-platform-adapter.js', () => ({
   createAppPlatformAdapter: () => ({ updates: undefined }),
 }));
 
+import { PageHeader } from '@app/design-system';
 import { AppLayout } from '../AppLayout.js';
 
 const ready: PlatformUpdateState = {
@@ -199,5 +200,35 @@ describe('moving between the shell and the reader', () => {
     const page = container.querySelector('button')!;
     expect(page.closest('[data-app-shell]')).not.toBeNull();
     expect(container.querySelector('main.below-title-bar')).toBeNull();
+  });
+});
+
+describe('Settings sub-page back control', () => {
+  it('Given standalone Settings sub-pages, Then PageHeader gets the All settings back button, and Library does not', () => {
+    router.routeIds = ['__root__', '/library'];
+    const { container, rerender } = render(
+      <AppLayout>
+        <PageHeader title="Library" />
+      </AppLayout>,
+    );
+    expect(container.querySelector('[data-page-back]')).toBeNull();
+
+    router.routeIds = ['__root__', '/backup'];
+    rerender(
+      <AppLayout>
+        <PageHeader title="Backup & Restore" />
+      </AppLayout>,
+    );
+    const back = container.querySelector('[data-page-back]');
+    expect(back).not.toBeNull();
+    expect(back?.textContent).toBe('All settings');
+
+    router.routeIds = ['__root__', '/advanced', '/advanced/diagnostics'];
+    rerender(
+      <AppLayout>
+        <PageHeader title="Diagnostics" />
+      </AppLayout>,
+    );
+    expect(container.querySelector('[data-page-back]')?.textContent).toBe('All settings');
   });
 });

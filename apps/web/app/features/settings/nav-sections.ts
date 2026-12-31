@@ -9,7 +9,6 @@ import {
   Palette,
   RefreshCw,
   Settings2,
-  SlidersHorizontal,
   Store,
 } from '@app/design-system/icons';
 import { msg } from '@lingui/core/macro';
@@ -92,11 +91,6 @@ export const SETTINGS_NAV_SECTIONS: readonly {
     key: 'advanced',
     title: msg({ id: 'settings.nav.advanced', message: `Advanced` }),
     items: [
-      {
-        label: msg({ id: 'settings.nav.advanced', message: `Advanced` }),
-        to: '/advanced',
-        icon: SlidersHorizontal,
-      },
       {
         label: msg({ id: 'settings.nav.themeEditor', message: `Theme editor` }),
         to: '/advanced/theme',
