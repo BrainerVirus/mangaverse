@@ -39,10 +39,10 @@ test('Given a scrolled phone page, When the More sheet opens and closes, Then th
   // flow (it is covered by the mobile projects and existing shell specs).
   if (!testInfo.project.name.includes('mobile')) return;
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/settings');
+  await page.goto('/theme');
   const menu = page.getByRole('button', { name: 'Open navigation menu' });
   await expect(menu).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: 'Settings' }).first()).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Theme' }).first()).toBeVisible({
     timeout: 30_000,
   });
 

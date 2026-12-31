@@ -22,7 +22,12 @@ export {
   stickyHeaderHide,
   type StickyHeaderMotionOptions,
 } from './shell/sticky-header.js';
-export { pressCover, withCoverTravel } from './shell/cover-travel.js';
+export {
+  consumeUaRouteTransition,
+  installCoverTravel,
+  pressCover,
+  withCoverTravel,
+} from './shell/cover-travel.js';
 export {
   captureFlipReflow,
   flipReflowChangeCount,

@@ -39,6 +39,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 vi.mock('@app/design-system/motion', () => ({
   useReducedMotion: () => false,
+  consumeUaRouteTransition: () => false,
   routeEnter: vi.fn<(...args: unknown[]) => unknown>(),
   pillGlide: vi.fn<(...args: unknown[]) => unknown>(),
   withThemeSwitchGuard: (_root: HTMLElement, apply: () => void) => apply(),

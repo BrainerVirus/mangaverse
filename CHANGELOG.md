@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - Expanded Discover sections no longer snap scroll back when page 2 loads, Most read cards now have the library heart button, Discover poster cover fades stay above arriving cover art during swipes, and app error states render the crafted themed status scene instead of a raw red alert box.
+- Nested Settings pages (Backup, Storage, Theme, and Advanced tools) now show the Back button to Settings, Settings no longer repeats an Advanced row under the Advanced section, and mobile edge-swipe back no longer replays cover or route-enter animations after the swipe completes.
 
 ## [0.2.3] - 2026-12-31
 

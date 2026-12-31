@@ -1,4 +1,6 @@
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useMemo } from 'react';
+import { useMatches, useNavigate } from '@tanstack/react-router';
+import { useLingui } from '@lingui/react/macro';
 import { useLayoutStore, detectDeviceLayout } from '../stores/useLayoutStore.js';
 import { useSidebarToggleHotkey } from '../components/shell/use-sidebar-toggle-hotkey.js';
 import { DesktopSidebar } from '../components/shell/DesktopSidebar.js';
@@ -6,16 +8,59 @@ import { TabletRail } from '../components/shell/TabletRail.js';
 import { MobileBottomNav } from '../components/shell/MobileBottomNav.js';
 import { AnimatedRouteOutlet } from '../components/shell/AnimatedRouteOutlet.js';
 import { AppNotices } from '../components/AppNotices.js';
-import { AmbientBackdrop, PageHeaderAccessoryProvider } from '@app/design-system';
+import {
+  AmbientBackdrop,
+  PageHeaderAccessoryProvider,
+  PageHeaderBackProvider,
+} from '@app/design-system';
 import {
   ConnectivityAnnouncer,
   ConnectivityChip,
 } from '../components/connectivity/ConnectivityChip.js';
+import { LocaleScope } from '../i18n/LocaleScope.js';
 import { lazyExtra } from '../lib/lazy-extra.js';
 import { useLocalDbStatus } from '../providers/local-db-provider.js';
 
 // One stable element: the chip subscribes to connectivity itself, so the provider value never changes.
 const CONNECTIVITY_CHIP = <ConnectivityChip />;
+
+/** Standalone routes linked from Settings that live outside `/settings/*` and still need a Back control. */
+const SETTINGS_SUBPAGE_PREFIXES = ['/backup', '/storage', '/theme', '/advanced'] as const;
+
+function isSettingsSubpage(routeId: string | undefined): boolean {
+  if (routeId === undefined) return false;
+  return SETTINGS_SUBPAGE_PREFIXES.some(
+    (prefix) => routeId === prefix || routeId.startsWith(`${prefix}/`),
+  );
+}
+
+function LocalizedSettingsSubpageBackProvider({ children }: { children: React.ReactNode }) {
+  const { t } = useLingui();
+  const navigate = useNavigate();
+  const inSettingsSubpage = useMatches({
+    select: (matches) => isSettingsSubpage(matches.at(-1)?.routeId),
+  });
+  const allSettingsLabel = t({ id: 'settings.all', message: 'All settings' });
+  const backValue = useMemo(
+    () =>
+      inSettingsSubpage
+        ? {
+            label: allSettingsLabel,
+            onClick: () => void navigate({ to: '/settings' }),
+          }
+        : undefined,
+    [allSettingsLabel, inSettingsSubpage, navigate],
+  );
+  return <PageHeaderBackProvider value={backValue}>{children}</PageHeaderBackProvider>;
+}
+
+function SettingsSubpageBackProvider({ children }: { children: React.ReactNode }) {
+  return (
+    <LocaleScope>
+      <LocalizedSettingsSubpageBackProvider>{children}</LocalizedSettingsSubpageBackProvider>
+    </LocaleScope>
+  );
+}
 
 /**
  * The one-time Discover home-source sheet loads only after the local database
@@ -77,7 +122,9 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
       >
         <AppNotices />
         <PageHeaderAccessoryProvider value={CONNECTIVITY_CHIP}>
-          <AnimatedRouteOutlet>{children}</AnimatedRouteOutlet>
+          <SettingsSubpageBackProvider>
+            <AnimatedRouteOutlet>{children}</AnimatedRouteOutlet>
+          </SettingsSubpageBackProvider>
         </PageHeaderAccessoryProvider>
       </main>
       <ConnectivityAnnouncer />
