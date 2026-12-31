@@ -174,7 +174,6 @@ function PosterSlide({
         type="button"
         tabIndex={-1}
         aria-hidden="true"
-        data-flip-id={manga.id}
         className="touch-manipulation absolute inset-0 -z-10 cursor-pointer"
         {...artTapGuard.handlers}
         onClick={(event) => {
