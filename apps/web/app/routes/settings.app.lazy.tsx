@@ -158,11 +158,6 @@ function LocalizedSettingsAppRoute() {
         if (latestEdit.current !== null) saveMutation.mutate(latestEdit.current);
       }}
       dnsSaveError={saveMutation.isError && saveMutation.variables?.field === 'dns'}
-      onRetryCacheSave={(settings) => {
-        const edit = { settings, field: 'cache' as const, contentLanguagesChanged: false };
-        latestEdit.current = edit;
-        saveMutation.mutate(edit);
-      }}
       dnsEnabled={desktopDns() !== undefined}
       dnsState={dnsState}
       dnsSaving={saveMutation.isPending && saveMutation.variables.field === 'dns'}

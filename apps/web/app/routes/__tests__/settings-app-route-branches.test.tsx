@@ -273,7 +273,7 @@ describe('/settings/app route branches', () => {
     await waitFor(() => expect(invalidate).toHaveBeenCalled());
   });
 
-  it('maps save failures to cache and DNS errors and supports both retry paths', async () => {
+  it('maps save failures to cache and DNS errors and sends the failed edit again', async () => {
     const { invalidate } = renderRoute();
     await waitFor(() => expect(mocks.captured?.settings).toEqual(getDefaultAppSettings()));
     const base = getDefaultAppSettings();
@@ -282,7 +282,8 @@ describe('/settings/app route branches', () => {
     mocks.saveAppSettings.mockResolvedValueOnce(
       err({ code: 'storage.error', message: 'cache write failed' }),
     );
-    onChange(base, 'cache');
+    const bigger = { ...base, imageCacheLimitBytes: 200 * 1024 * 1024 };
+    onChange(bigger, 'cache');
     await act(async () => {
       mocks.writes.at(-1)!.write(mocks.writes.at(-1)!.entry);
     });
@@ -298,12 +299,10 @@ describe('/settings/app route branches', () => {
 
     mocks.saveAppSettings.mockResolvedValueOnce(ok(undefined));
     await act(async () => {
-      (mocks.captured!.onRetryCacheSave as (settings: AppSettings) => void)({
-        ...base,
-        imageCacheLimitBytes: 200 * 1024 * 1024,
-      });
+      (mocks.captured!.onRetrySave as () => void)();
     });
     await waitFor(() => expect(mocks.saveAppSettings).toHaveBeenCalledTimes(3));
+    expect(mocks.saveAppSettings.mock.calls.at(-1)?.[1]).toEqual(bigger);
 
     mocks.saveAppSettings.mockRejectedValueOnce(new Error('dns write failed'));
     onChange(base, 'dns');

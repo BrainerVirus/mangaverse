@@ -12,7 +12,8 @@ export interface SliderFollowOptions {
 /** How to stop what still moves a slider: a finger on it, or its thumb settling. */
 const moving = new WeakMap<
   HTMLElement,
-  { readonly held: () => boolean; readonly stop: () => void }
+  /** What holds it (`touch`, `mouse`, `pen`), or null while it settles. */
+  { readonly heldBy: string | null; readonly stop: () => void }
 >();
 
 /** Where the thumb's centre is painted for `share` of a track, its edges kept inside. */
@@ -29,7 +30,13 @@ export function sliderFollow(
     pointerId,
     clientX,
     isPrimary = false,
-  }: { readonly pointerId: number; readonly clientX: number; readonly isPrimary?: boolean },
+    pointerType = '',
+  }: {
+    readonly pointerId: number;
+    readonly clientX: number;
+    readonly isPrimary?: boolean;
+    readonly pointerType?: string;
+  },
   { reducedMotion = false }: SliderFollowOptions = {},
 ): void {
   const thumb = control.querySelector<HTMLElement>('[data-slot="slider-thumb"]');
@@ -38,9 +45,11 @@ export function sliderFollow(
   const input = control.querySelector<HTMLInputElement>('input[type="range"]');
   if (reducedMotion || thumb === null || fill === null || track === null || input === null) return;
   // A second finger leaves the slider to the first; a new press ends the last one's settling. A
-  // press of a first finger says that the one before has left, also when nothing told so.
+  // press of a first finger says that the one before has left, also when nothing told so. Each kind
+  // of pointer has a first one, so a mouse press says nothing about a finger.
   const before = moving.get(thumb);
-  if (before?.held() === true && !isPrimary) return;
+  const heldBy = before?.heldBy ?? null;
+  if (heldBy !== null && !(isPrimary && heldBy === pointerType)) return;
   before?.stop();
 
   // Read once: the track does not move while a finger holds it.
@@ -114,7 +123,7 @@ export function sliderFollow(
       },
     });
     moving.set(thumb, {
-      held: () => false,
+      heldBy: null,
       stop: () => {
         settling.kill();
         clear();
@@ -131,7 +140,7 @@ export function sliderFollow(
     ['pointercancel', onEnd],
   ] as const;
   moving.set(thumb, {
-    held: () => true,
+    heldBy: pointerType,
     stop: () => {
       release();
       clear();

@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import { getBuiltInThemeDefinition } from './built-in-themes.js';
@@ -203,17 +205,26 @@ describe('manga theme contrast (WCAG 2.2 AA)', () => {
 });
 
 describe('sidebar section lines', () => {
+  const sidebar = readFileSync(
+    new URL('../../components/shell/DesktopSidebar.tsx', import.meta.url),
+    'utf8',
+  );
+  const lines = [...sidebar.matchAll(/\bh-px\b[^"]*/g)].map(([classes]) => classes);
+  const strengths = lines.map((classes) =>
+    Number(/\bbg-sidebar-foreground\/(\d+)/.exec(classes)?.[1] ?? 0),
+  );
+
   it.each(
     MANGA_THEME_IDS.flatMap((id) =>
       (['light', 'dark'] as const).map((mode) => [id, mode] as const),
     ),
-  )(
-    'Given %s in %s, Then the line at a quarter of the text colour shows on the rail',
-    (id, mode) => {
-      const v = buildThemeCssVariablesForDefinition(getBuiltInThemeDefinition(id), mode);
-      const rail = rgb(v['--sidebar']!);
-      const line = composite(rgb(v['--sidebar-foreground']!), 0.25, rail);
+  )('Given %s in %s, Then every section line shows on the rail', (id, mode) => {
+    const v = buildThemeCssVariablesForDefinition(getBuiltInThemeDefinition(id), mode);
+    const rail = rgb(v['--sidebar']!);
+    expect(strengths).toHaveLength(2);
+    for (const strength of strengths) {
+      const line = composite(rgb(v['--sidebar-foreground']!), strength / 100, rail);
       expect(contrast(line, rail)).toBeGreaterThan(1.5);
-    },
-  );
+    }
+  });
 });
