@@ -11,6 +11,7 @@ import { useQuickLookStore } from '@/stores/useQuickLookStore';
 import { HotkeyManager } from '../../lib/hotkeys/index.js';
 
 const installIconPlay = vi.hoisted(() => vi.fn<() => () => void>(() => () => {}));
+const installCoverTravel = vi.hoisted(() => vi.fn<() => () => void>(() => () => {}));
 
 const routerMock = vi.hoisted(() => ({
   pathname: '/library',
@@ -57,6 +58,8 @@ vi.mock('../../providers/local-db-provider.js', () => ({
 vi.mock('@app/design-system/motion', () => ({
   registerGsapPlugins: vi.fn<() => void>(),
   installIconPlay,
+  installCoverTravel,
+  consumeUaRouteTransition: () => false,
   useReducedMotion: () => false,
   getReducedMotionPreference: () => false,
   setInAppReducedMotionPreference: vi.fn<(reduced: boolean) => void>(),
@@ -125,6 +128,7 @@ describe('ShellProviders', () => {
       );
     });
     expect(installIconPlay).toHaveBeenCalled();
+    expect(installCoverTravel).toHaveBeenCalled();
   });
 
   it('routes cold and warm desktop handoffs to review without dropping the pin', async () => {
