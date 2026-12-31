@@ -287,7 +287,7 @@ Each animated property on an element has one owner: CSS, GSAP or the UI SDK pres
 
 Reuse the shipped [durations](packages/design-system/src/motion/tokens/duration.ts):
 instant 0ms, micro 90ms, quick 140ms, standard 220ms, expressive 360ms and cinematic 520ms, plus
-`press` 60ms for press-in _(additive, not yet shipped)_. Micro covers press release and toggles;
+`press` 60ms for press-in _(additive, not yet shipped)_. Micro covers press release and toggles, except the switch, which slides over standard;
 quick covers hover, tooltip and menu entry, route settle and number swaps; standard covers dialog,
 sheet and popover entry, indicators, reflow and step changes; expressive covers the cover
 travel and a drawer settling after a throw; cinematic is for once-per-lifetime moments only. Exits
@@ -330,6 +330,12 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   no travel, stagger, overshoot, parallax, scrub, drag inertia or looping decoration. Reduced
   transparency is independently respected; the in-app setting covers browsers without the media
   query. Full in-app settings cannot override OS reduction. Do not flash more than three times per second.
+- **Small touches**, each answering something the person did, never playing on arrival. A heart is
+  squeezed by the tap and fills from its middle (`HeartMark` with `togglePop`). A button whose words
+  change with the tap raises the new ones (`labelArrive`). A number that changes in place rolls only
+  the digits that differ (`RollingText`). A slider's thumb stays under the finger between two steps and
+  settles on its step when let go (`sliderFollow`, inside `Slider`); its value moves by steps all along.
+  A switch's thumb passes its end by a pixel and comes back (`ease-stamp`).
 - The reader stage never moves except through its page-layer turn; reader chrome follows §7.6.
 
 ## 6. Access, layout and platform

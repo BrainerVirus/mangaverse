@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { Plus } from '@app/design-system/icons';
 import { Button, useStateReducer } from '@app/design-system';
@@ -78,20 +78,26 @@ export function ContentLanguagesField({
   const current = () => (edited.current?.base === savedKey ? edited.current.tags : tags);
   // The list commits on close, tag blur and input blur in one gesture: send a value once.
   const sent = useRef<string | null>(null);
+  /** Saves an edit nothing has saved yet, for when the page goes away under the open list. */
+  const unsaved = useRef<(() => void) | null>(null);
+  const saveOnLeave = useCallback(() => () => unsaved.current?.(), []);
 
-  const edit = (next: readonly string[]) => {
-    const draft = normalizeContentLanguages(next, { max: MAX_CONTENT_LANGUAGES });
-    edited.current = { base: savedKey, tags: draft };
-    sent.current = null;
-    setState({ base: savedKey, draft, unknown: null });
-  };
-  const commit = () => {
-    const next = current();
+  const save = (next: readonly string[]) => {
+    unsaved.current = null;
     const key = next.join(',');
     if (key === savedKey || key === sent.current) return;
     sent.current = key;
     onChange(next.length === 0 ? { kind: 'all' } : { kind: 'only', tags: next });
     onInteractionEnd?.();
+  };
+  const commit = () => save(current());
+
+  const edit = (next: readonly string[]) => {
+    const draft = normalizeContentLanguages(next, { max: MAX_CONTENT_LANGUAGES });
+    edited.current = { base: savedKey, tags: draft };
+    sent.current = null;
+    unsaved.current = () => save(draft);
+    setState({ base: savedKey, draft, unknown: null });
   };
 
   const options = languageOptionsWithExtras(
@@ -103,7 +109,7 @@ export function ContentLanguagesField({
   const { unknown } = state;
   const hint = 'content-languages-hint';
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={saveOnLeave} className="flex flex-col gap-3">
       <Combobox
         multiple
         items={options}

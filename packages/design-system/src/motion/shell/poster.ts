@@ -7,22 +7,40 @@ export interface PosterMotionOptions {
   readonly reducedMotion?: boolean;
 }
 
-/** A small toggle (the 30px heart disc) answers a tap. Only ever after a tap, never on mount. */
+/** A small toggle (the 30px heart disc) is squeezed by a tap, then springs back. Never on mount. */
 export function togglePop(
   target: gsap.TweenTarget,
   { reducedMotion = false }: PosterMotionOptions = {},
 ): void {
   if (reducedMotion) return;
   registerGsapPlugins();
-  gsap.fromTo(
-    target,
-    { scale: 0.7 },
-    {
+  gsap
+    .timeline({ defaults: { overwrite: 'auto' } })
+    .to(target, { scale: 0.78, duration: DURATION.press / 1000, ease: 'none' })
+    .to(target, {
       scale: 1,
       duration: DURATION.standard / 1000,
       ease: EASING.stamp,
-      overwrite: 'auto',
       clearProps: 'transform',
+    });
+}
+
+/** A button whose words changed with the tap: the new ones rise into place. */
+export function labelArrive(
+  target: gsap.TweenTarget,
+  { reducedMotion = false }: PosterMotionOptions = {},
+): void {
+  if (reducedMotion) return;
+  gsap.fromTo(
+    target,
+    { y: 8, autoAlpha: 0 },
+    {
+      y: 0,
+      autoAlpha: 1,
+      duration: DURATION.standard / 1000,
+      ease: EASING.settle,
+      overwrite: 'auto',
+      clearProps: 'transform,opacity,visibility',
     },
   );
 }

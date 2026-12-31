@@ -1,5 +1,6 @@
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
+import { RollingText } from '@app/design-system';
 import { activeLocale } from '@/i18n/runtime';
 import type { ReadingHistoryWeekDay } from '../reading-history.js';
 
@@ -65,10 +66,12 @@ export function HistoryWeek({ days }: { readonly days: readonly ReadingHistoryWe
         })}
       </ul>
       <p className="type-meta tabular-nums text-muted-foreground">
-        {t({
-          id: 'activity.recap.countChapters',
-          message: plural(chaptersRead, { one: '# chapter read', other: '# chapters read' }),
-        })}
+        <RollingText
+          text={t({
+            id: 'activity.recap.countChapters',
+            message: plural(chaptersRead, { one: '# chapter read', other: '# chapters read' }),
+          })}
+        />
       </p>
     </aside>
   );

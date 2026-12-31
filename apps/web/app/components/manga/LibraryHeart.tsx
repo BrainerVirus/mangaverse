@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
 import { useLingui } from '@lingui/react/macro';
-import { cn } from '@app/design-system';
+import { cn, HeartMark } from '@app/design-system';
 import { getReducedMotionPreference, togglePop } from '@app/design-system/motion';
 import type { MangaId } from '@app/shared';
-import { Heart } from '@app/design-system/icons';
 import { createLongPress } from '@/lib/long-press.js';
 import { createTouchTapGuard } from '@/lib/touch-tap-guard.js';
 import { useLibraryMembership } from '@/stores/useLibraryMembershipStore.js';
@@ -97,10 +96,7 @@ export function LibraryHeart({
           !row && (inLibrary ? 'bg-primary text-primary-foreground' : 'poster-disc'),
         )}
       >
-        <Heart
-          aria-hidden="true"
-          className={cn(row ? 'size-5' : 'size-4', inLibrary && 'fill-current')}
-        />
+        <HeartMark filled={inLibrary} className={row ? 'size-5' : 'size-4'} />
       </span>
     </button>
   );

@@ -10,6 +10,8 @@ import {
   type SliderOptions,
 } from '@ui-sdk/react/slider';
 import { useRef, type Ref } from 'react';
+import { sliderFollow } from '../../motion/shell/slider-follow.js';
+import { getReducedMotionPreference } from '../../motion/utils/reduced-motion-preference.js';
 
 /**
  * The only place the design system imports UI SDK's slider entries. This
@@ -50,6 +52,13 @@ interface SliderProps {
   readonly onValueChange?: (value: number) => void;
   /** A pointer or assistive-technology edit ended; keyboard steps save through the caller's debounce. */
   readonly onValueCommit?: ((value: number) => void) | undefined;
+  /**
+   * The browser took the touch to scroll the page, so the edit never happened. By default the value
+   * at the press comes back through `onValueChange`; a caller whose value cannot be put back that way
+   * (a colour channel that changed the others) restores it here instead. The handler that runs is
+   * the one the slider had at the press, so it can put back what it closed over.
+   */
+  readonly onValueCancel?: (() => void) | undefined;
   /** Letting go of an arrow key commits too, for a caller with no debounce of its own. */
   readonly commitKeys?: boolean;
 }
@@ -170,13 +179,14 @@ export function Slider({
   tone = 'default',
   onValueChange,
   onValueCommit,
+  onValueCancel,
   commitKeys = false,
 }: SliderProps) {
-  const pressedAt = useRef(value);
+  const pressedAt = useRef({ value, onValueCancel });
   return (
     <Field
       onPointerDownCapture={() => {
-        pressedAt.current = value;
+        pressedAt.current = { value, onValueCancel };
       }}
       className={cn('w-full', className)}
       {...(id === undefined ? {} : { id })}
@@ -204,7 +214,9 @@ export function Slider({
         onValueCommit={(next, details) => {
           // The browser took the touch to scroll the page: the finger was only passing over.
           if (details.event?.type === 'pointercancel') {
-            if (pressedAt.current !== undefined) onValueChange?.(pressedAt.current);
+            const pressed = pressedAt.current;
+            if (pressed.onValueCancel !== undefined) pressed.onValueCancel();
+            else if (pressed.value !== undefined) onValueChange?.(pressed.value);
             return;
           }
           // A stepped key commits on key-up, but the old native slider saved a
@@ -220,7 +232,15 @@ export function Slider({
           valueTone={valueTone}
           hidden={hideLabel}
         />
-        <SliderControl className="flex min-h-6 cursor-pointer items-center data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50">
+        <SliderControl
+          onPointerDown={(event) => {
+            if (event.button !== 0 || disabled === true || readOnly === true) return;
+            sliderFollow(event.currentTarget, event, {
+              reducedMotion: getReducedMotionPreference(),
+            });
+          }}
+          className="flex min-h-6 cursor-pointer items-center data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+        >
           <SliderTrack className={cn('slider-track', tone === 'stage' && 'slider-track-stage')}>
             {/* Ink, not the ring colour: on themes whose ring is a mid-tone edge the ring fill
                 sat at 1.9:1 on the trough, ink clears 7.3:1 in all seven themes. */}

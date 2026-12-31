@@ -16,6 +16,7 @@ import {
   SegmentedControl,
   Separator,
   Skeleton,
+  RollingText,
 } from '@app/design-system';
 import { ErrorState } from '@/components/LocalizedStates';
 import { formatters } from '@/i18n/formatters';
@@ -107,7 +108,9 @@ function RecapStat({ label, value }: { readonly label: string; readonly value: s
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <dt className="type-label text-muted-foreground">{label}</dt>
-      <dd className="type-display-lg tabular-nums text-foreground">{value}</dd>
+      <dd className="type-display-lg tabular-nums text-foreground">
+        <RollingText text={value} />
+      </dd>
     </div>
   );
 }

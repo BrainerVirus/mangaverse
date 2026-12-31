@@ -35,7 +35,8 @@ export function CoverSpaceField({
   readonly onRetry: (() => void) | undefined;
 }) {
   const { t, i18n } = useLingui();
-  // The place under the finger, until it is let go.
+  // The place under the finger. Let go, it stays until the saved size arrives, so the thumb never
+  // shows the old place in between.
   const [held, setHeld] = useStateReducer(
     (_: number | null, next: number | null) => next,
     null as number | null,
@@ -47,6 +48,11 @@ export function CoverSpaceField({
       Math.abs(size - megabytes) < Math.abs(STEPS[best]! - megabytes) ? index : best,
     0,
   );
+  const [savedStep, setSavedStep] = useStateReducer((_: number, next: number) => next, step);
+  if (savedStep !== step) {
+    setSavedStep(step);
+    setHeld(null);
+  }
   const shown = held === null || held === step ? megabytes : STEPS[held]!;
   const used =
     usedBytes === undefined ? undefined : sizeLabel(bytesToMegabytes(usedBytes), i18n.locale);
@@ -65,7 +71,7 @@ export function CoverSpaceField({
         commitKeys
         onValueChange={setHeld}
         onValueCommit={(index) => {
-          setHeld(null);
+          setHeld(index === step ? null : index);
           if (index !== step) onChange(megabytesToBytes(STEPS[index]!));
           onInteractionEnd?.();
         }}
