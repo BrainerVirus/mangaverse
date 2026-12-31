@@ -1247,8 +1247,7 @@
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
-      },
-      "dependencies": ["lucide-react"]
+      }
     },
     {
       "name": "rolling-text",
