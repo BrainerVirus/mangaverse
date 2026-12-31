@@ -110,6 +110,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Nested Settings pages (Backup, Storage, Theme, and Advanced tools) now show the Back button to Settings, Settings no longer repeats an Advanced row under the Advanced section, and mobile edge-swipe back no longer replays cover or route-enter animations after the swipe completes.
 - The update card at the bottom of the screen no longer hides the top scroll fade on tablets and computers, retrying a failed cover-cache size save resends the requested size, and slider holds stay isolated per pointer type.
 - A shop that gives only the day of a chapter, without the hour, shows it under that day for every reader. It could land one day early west of Greenwich. A chapter called "Chapter 12 #3" counts as chapter 12.
 - The Motion and Transparency switches read as off while both were fully on.
