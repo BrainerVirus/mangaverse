@@ -250,6 +250,7 @@ describe('DiscoverExpandedSectionHeader', () => {
     });
 
     expect(sticky).toHaveAttribute('data-state', 'open');
+    expect(sticky).toHaveAttribute('data-no-top-fade');
     expect(motionSpies.enter).toHaveBeenCalledWith(animatedBar, { reducedMotion: true });
     expect(animatedBar.style.opacity).toBe('1');
     expect(animatedBar.style.transform).not.toContain('-8px');
@@ -262,6 +263,7 @@ describe('DiscoverExpandedSectionHeader', () => {
     });
 
     expect(sticky).toHaveAttribute('data-state', 'closed');
+    expect(sticky).not.toHaveAttribute('data-no-top-fade');
     expect(motionSpies.exit).toHaveBeenCalledWith(animatedBar, { reducedMotion: true });
     expect(animatedBar.style.opacity).toBe('0');
     expect(animatedBar.style.visibility).toBe('hidden');

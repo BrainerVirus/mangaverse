@@ -180,7 +180,9 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
           const outcome = await acquirePageObjectUrlOutcome(pageInput);
           if (outcome.kind !== 'resolved') {
             const reply = outcome.kind === 'failed' ? outcome.failure : undefined;
-            // A site that says a page is gone is answering, and need not be asked again.
+            // A site that says a page is gone is answering, and need not be asked again, nor when
+            // the page scrolls back into view.
+            if (reply?.gone === true) rememberPageFailure(requestKey, reply);
             return { answered: reply?.gone === true, retryAfterMs: reply?.retryAfterMs };
           }
           if (cancelled) void releasePageObjectUrl(pageInput);

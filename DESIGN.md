@@ -395,7 +395,8 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   Browse group on tablet/desktop); Manage holds Store and Settings on tablet/desktop, while on
   phones Store opens from the More sheet alongside Settings and secondary tools. The
   expanded desktop sidebar carries the logo and wordmark (§7.7), a `Jump to…` command field (Ctrl/⌘K), small
-  caps section labels with a hairline rule, a theme row with name-over-mode taking the 7-theme
+  caps section labels with a hairline rule (`sidebar-foreground` at 25%: the border token is lost on most
+  light rails), a theme row with name-over-mode taking the 7-theme
   menu plus appearance control, a Collapse control with the Ctrl/⌘\\ hint, and the local-library
   line. The sidebar and the rail are always as tall as the window: a page never stretches them, and
   in a short window only their destinations scroll. Collapsed and tablet rails keep the logo, seal and icon treatment with tooltips; the phone More
@@ -906,7 +907,9 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   `data-app-nav-offset` padding-bottom clears the phone bottom bar, so the sticky bottom overlay
   clamps above the bar without reserving its height again; both opacity ramps stay scroll-linked
   and vanish at their edges. `data-no-bottom-fade` hides the bottom overlay on sticky-footer pages
-  such as onboarding. Every fading list in a popup, sheet or dialog (Select, Combobox, Command, the
+  such as onboarding, and `data-no-top-fade` the top one, at every width, where a bar is pinned
+  there: Search, a title, an opened Discover list while its pill shows, and a notice from the tablet
+  class up. Every fading list in a popup, sheet or dialog (Select, Combobox, Command, the
   reader's diagnostics) uses the same utility; a list with padding adds `scroll-fade-inset-N` so
   the shadow reaches its edges. A vertical scroller is never faded with a mask: its content would
   dissolve into the surface, a white smear on a light popup. `ui-conventions/no-vertical-fade-mask`

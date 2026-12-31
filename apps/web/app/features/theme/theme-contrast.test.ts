@@ -201,3 +201,19 @@ describe('manga theme contrast (WCAG 2.2 AA)', () => {
     }
   });
 });
+
+describe('sidebar section lines', () => {
+  it.each(
+    MANGA_THEME_IDS.flatMap((id) =>
+      (['light', 'dark'] as const).map((mode) => [id, mode] as const),
+    ),
+  )(
+    'Given %s in %s, Then the line at a quarter of the text colour shows on the rail',
+    (id, mode) => {
+      const v = buildThemeCssVariablesForDefinition(getBuiltInThemeDefinition(id), mode);
+      const rail = rgb(v['--sidebar']!);
+      const line = composite(rgb(v['--sidebar-foreground']!), 0.25, rail);
+      expect(contrast(line, rail)).toBeGreaterThan(1.5);
+    },
+  );
+});
