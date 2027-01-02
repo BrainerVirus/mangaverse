@@ -4413,3 +4413,70 @@
 [data-chapter-wheel][data-dragging] {
   scroll-snap-type: none;
 }
+
+/* DESIGN.md §5 — morphing line-tab indicator on GPU transform (translate3d + scaleX) with
+   progressive fallback so width and position glide together without layout thrashing. */
+@utility tab-line-indicator {
+  width: var(--active-tab-width);
+  translate: var(--active-tab-left) 0;
+  transition-property: translate;
+
+  @supports (transform: scaleX(calc(10px / 1px))) {
+    width: 1px;
+    translate: none;
+    transform-origin: left center;
+    transform: translate3d(var(--active-tab-left, 0px), 0, 0)
+      scaleX(calc(var(--active-tab-width, 0px) / 1px));
+    transition-property: transform;
+  }
+}
+
+/* DESIGN.md §5 — subtle compositor-only arrival for incoming tab panels and internal iOS sheet
+   stack transitions. Outgoing panels leave immediately so scroll height never collapses (#890). */
+@keyframes tab-panel-in {
+  from {
+    opacity: 0.88;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@utility animate-tab-panel-in {
+  animation: tab-panel-in var(--duration-quick, 140ms)
+    var(--ease-ink-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@keyframes sheet-page-push {
+  from {
+    opacity: 0.88;
+    transform: translate3d(12px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheet-page-pop {
+  from {
+    opacity: 0.88;
+    transform: translate3d(-12px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@utility animate-sheet-page-push {
+  animation: sheet-page-push var(--duration-standard, 220ms)
+    var(--ease-settle, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+@utility animate-sheet-page-pop {
+  animation: sheet-page-pop var(--duration-quick, 140ms)
+    var(--ease-ink-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}

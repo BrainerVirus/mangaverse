@@ -63,7 +63,7 @@ describe('Tabs variant="line"', () => {
     const trigger = screen.getByRole('tab', { name: 'Chapters' });
     expect(trigger).toHaveClass('px-3', 'py-3', 'data-[selected]:text-foreground');
     const indicator = list.querySelector('[aria-hidden="true"]');
-    expect(indicator).toHaveClass('bottom-0', 'h-0.5', 'rounded-badge', 'bg-primary');
+    expect(indicator).toHaveClass('bottom-0', 'h-0.5', 'tab-line-indicator', 'bg-primary');
     // Long translations scroll inside the row instead of widening the page.
     expect(list).toHaveClass('w-max', 'min-w-full');
     expect(list.parentElement).toHaveAttribute('data-slot', 'scroll-tabs-scroller');
