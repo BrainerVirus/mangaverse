@@ -127,6 +127,8 @@ describe('routeTransitionDirection', () => {
   it('uses push/pop for hierarchical drill-in and return, tab order across tabs, and none for reader', () => {
     expect(routeTransitionDirection('/settings', '/backup')).toBe('push');
     expect(routeTransitionDirection('/backup', '/settings')).toBe('pop');
+    expect(routeTransitionDirection('/settings', '/profile')).toBe('push');
+    expect(routeTransitionDirection('/profile', '/settings')).toBe('pop');
     expect(routeTransitionDirection('/extensions', '/extensions/mangadex')).toBe('push');
     expect(routeTransitionDirection('/extensions/mangadex', '/extensions')).toBe('pop');
     expect(routeTransitionDirection('/library', '/manga/m-1')).toBe('push');

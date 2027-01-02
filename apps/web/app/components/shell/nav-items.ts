@@ -161,6 +161,7 @@ function routeDepth(pathname: string): number {
   if (
     pathname.startsWith('/settings/') ||
     pathname === '/backup' ||
+    pathname === '/profile' ||
     pathname === '/storage' ||
     pathname === '/theme' ||
     pathname.startsWith('/theme/') ||

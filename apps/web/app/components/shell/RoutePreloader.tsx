@@ -33,10 +33,10 @@ export function RoutePreloader() {
   const router = useRouter();
 
   useGSAP(() => {
-    if (shouldSkipPreload()) return undefined;
+    if (shouldSkipPreload() || typeof router.preloadRoute !== 'function') return undefined;
     let cancelled = false;
     const warm = () => {
-      if (cancelled || shouldSkipPreload()) return;
+      if (cancelled || shouldSkipPreload() || typeof router.preloadRoute !== 'function') return;
       void PRIMARY_PRELOAD_ROUTES.reduce<Promise<void>>(
         (chain, to) =>
           chain.then(async () => {
