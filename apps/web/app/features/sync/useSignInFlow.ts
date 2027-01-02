@@ -105,6 +105,7 @@ export function useSignInFlow(db: LocalDataHandle | null, dbReady: boolean) {
     editEmail: () => {
       requestMutation.reset();
       startMutation.reset();
+      completeMutation.reset();
       setCodeSent(false);
     },
     cancelPreview: () => {

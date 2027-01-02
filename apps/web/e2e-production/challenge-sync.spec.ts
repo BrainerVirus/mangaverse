@@ -174,13 +174,9 @@ test('Given a signed-out device, When a wrong OTP is entered and then the right 
   await expect(page.getByLabel('One-time code')).toBeVisible();
   await page.screenshot({ path: artifactPath(testInfo, 'sync-wrong-code-390.png') });
 
-  // Correct code: the upload preview, then the synced account.
+  // Correct code: hosted web auto-completes without a local-only upload prompt.
   await page.getByLabel('One-time code').fill('123456');
-  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
-  await expect(preview).toBeVisible({ timeout: 20_000 });
-  await expect(preview.getByText('Titles')).toBeVisible();
-  await preview.getByRole('button', { name: 'Upload library', exact: true }).click();
-  await expect(preview).toBeHidden({ timeout: 20_000 });
+  await expect(page.getByRole('dialog', { name: /Upload this device’s library/ })).toHaveCount(0);
 
   const section = page.getByRole('region', { name: 'App settings' });
   await expect(section.getByText(EMAIL)).toBeVisible({ timeout: 30_000 });

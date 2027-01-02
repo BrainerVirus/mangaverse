@@ -276,10 +276,7 @@ async function signIn(page: Page): Promise<void> {
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
-  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
-  await expect(preview).toBeVisible({ timeout: 20_000 });
-  await preview.getByRole('button', { name: 'Keep local only' }).click();
-  await expect(preview).toBeHidden({ timeout: 20_000 });
+  await expect(page.getByLabel('One-time code')).toBeHidden({ timeout: 20_000 });
   await waitForPingQuiet(page);
 }
 

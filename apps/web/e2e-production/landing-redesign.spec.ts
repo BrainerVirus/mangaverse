@@ -74,26 +74,9 @@ async function settledBox(locator: ReturnType<Page['locator']>) {
   return locator.boundingBox();
 }
 
-/** Waits until a drawer's entry motion has settled at the bottom edge. */
-async function expectDrawerSettled(page: Page, dialog: ReturnType<Page['getByRole']>) {
-  const height = page.viewportSize()!.height;
-  await expect
-    .poll(
-      async () => {
-        const box = await dialog.boundingBox();
-        return box === null ? Number.POSITIVE_INFINITY : Math.round(box.y + box.height);
-      },
-      { timeout: 5_000 },
-    )
-    .toBeLessThanOrEqual(height);
-  const box = await dialog.boundingBox();
-  expect(box!.y).toBeGreaterThanOrEqual(0);
-  return box!;
-}
-
 /**
  * Drives the email step through invalid format, server failure and success, then
- * the code step through rejected code and the upload preview, capturing the
+ * the code step through rejected code and hosted-web auto-completed sign-in, capturing
  * geometry invariants at each step.
  */
 async function driveLandingStates(
@@ -262,36 +245,12 @@ async function driveLandingStates(
   expect((await heading.boundingBox())!.y).toBeCloseTo(heroBox!.y, 0);
   await shot(page, testInfo, `${themeName}-${width}-5-code-invalid`);
 
-  // The right code opens the upload preview; the long email wraps in the description
-  // and the short Upload library action stays inset and unbroken.
+  // The right code auto-completes on hosted web without any local-only upload dialog.
   await code.fill('123456');
-  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
-  await expect(preview).toBeVisible({ timeout: 20_000 });
-  const description = preview.getByText(/These rows will be added to/);
-  await expect(description).toContainText(E2E_ACCOUNT_EMAIL);
-  await expect(description).toHaveClass(/wrap-anywhere/);
-  const previewBox = await expectDrawerSettled(page, preview);
-  expect(previewBox.x).toBeGreaterThanOrEqual(0);
-  expect(previewBox.x + previewBox.width).toBeLessThanOrEqual(width);
-  const buttons = preview.locator('[data-slot="dialog-footer"]').getByRole('button');
-  await expect(buttons).toHaveCount(3);
-  const buttonBoxes = await buttons.evaluateAll((elements) =>
-    elements.map((element) => {
-      const rect = element.getBoundingClientRect();
-      return { top: rect.top, left: rect.left, right: rect.right };
-    }),
-  );
-  for (const box of buttonBoxes) {
-    expect(box.left).toBeGreaterThanOrEqual(previewBox!.x + 23);
-    expect(box.right).toBeLessThanOrEqual(previewBox!.x + previewBox!.width - 23);
-  }
-  if (width < 600) {
-    // Phone drawer col-reverse: Upload library, Keep local only, Cancel.
-    expect(buttonBoxes[2]!.top).toBeLessThan(buttonBoxes[1]!.top);
-    expect(buttonBoxes[1]!.top).toBeLessThan(buttonBoxes[0]!.top);
-  }
-  await expectNoOverflow(page, `${themeName} ${width} upload dialog`);
-  await shot(page, testInfo, `${themeName}-${width}-6-upload-dialog`);
+  await expect(page.getByRole('dialog', { name: /Upload this device’s library/ })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/(onboarding|library|discover)/, { timeout: 20_000 });
+  await expectNoOverflow(page, `${themeName} ${width} signed-in`);
+  await shot(page, testInfo, `${themeName}-${width}-6-signed-in`);
   expect(errors).toEqual([]);
 }
 
@@ -407,7 +366,7 @@ for (const mode of THEME_MODES) {
   });
 }
 
-test("Given the landing's email step at 390px, Then a very long account address wraps in the upload preview without escaping the drawer", async ({
+test("Given the landing's email step at 390px, Then a very long account address signs in directly without a local-only dialog or overflow", async ({
   page,
 }, testInfo) => {
   await stubCapableHardware(page);
@@ -418,23 +377,10 @@ test("Given the landing's email step at 390px, Then a very long account address 
   await page.getByLabel('Email').fill(LONG_EMAIL);
   await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
-  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
-  await expect(preview).toBeVisible({ timeout: 20_000 });
-  const description = preview.getByText(/These rows will be added to/);
-  await expect(description).toContainText(LONG_EMAIL);
-  expect(
-    await description.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
-  ).toBe(true);
-  const box = await expectDrawerSettled(page, preview);
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(390);
-  await expect(preview.getByRole('button', { name: 'Upload library', exact: true })).toBeVisible();
-  const lastButton = preview.getByRole('button', { name: 'Cancel', exact: true });
-  const lastBox = await lastButton.boundingBox();
-  expect(lastBox).not.toBeNull();
-  expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(844);
-  await shot(page, testInfo, 'long-email-390-upload-dialog');
-  await expectNoOverflow(page, 'long email upload dialog');
+  await expect(page.getByRole('dialog', { name: /Upload this device’s library/ })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/(onboarding|library|discover)/, { timeout: 20_000 });
+  await shot(page, testInfo, 'long-email-390-signed-in');
+  await expectNoOverflow(page, 'long email signed-in');
 });
 
 test('Given 320px and 360px phones, Then the six OTP slots stay in one row inside the card', async ({

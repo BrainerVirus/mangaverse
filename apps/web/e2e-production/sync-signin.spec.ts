@@ -430,56 +430,12 @@ test('Given an account with a long address on a phone, When the upload preview o
   await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
 
-  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
-  await expect(preview).toBeVisible({ timeout: 20_000 });
-  // The full address wraps inside the description; the action keeps its short label.
-  const description = preview.getByText(/These rows will be added to/);
-  await expect(description).toContainText(longEmail);
-  await expect(description).toHaveClass(/wrap-anywhere/);
-  const descriptionFits = await description.evaluate(
-    (element) => element.scrollWidth <= element.clientWidth + 1,
-  );
-  expect(descriptionFits).toBe(true);
-  const box = await preview.boundingBox();
-  expect(box).not.toBeNull();
-  expect(box!.x).toBeGreaterThanOrEqual(0);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
-  const upload = preview.getByRole('button', { name: 'Upload library', exact: true });
-  await expect(upload).toBeVisible();
-  const footer = preview.locator('[data-slot="dialog-footer"]');
-  const buttons = footer.getByRole('button');
-  await expect(buttons).toHaveCount(3);
-  const footerBoxes = await buttons.evaluateAll((elements) =>
-    elements.map((element) => {
-      const rect = element.getBoundingClientRect();
-      return { top: rect.top, left: rect.left, right: rect.right, width: rect.width };
-    }),
-  );
-  const overflow = await preview
-    .getByRole('button')
-    .evaluateAll((buttons) =>
-      buttons
-        .filter((button) => button.getBoundingClientRect().right > window.innerWidth)
-        .map((button) => button.textContent),
-    );
-  expect(overflow).toEqual([]);
-  // Footer buttons stay inset 24px from the dialog panel on every width.
-  for (const rect of footerBoxes) {
-    expect(rect.left).toBeGreaterThanOrEqual(box!.x + 23);
-    expect(rect.right).toBeLessThanOrEqual(box!.x + box!.width - 23);
-  }
-  // Phone column-reverse puts the primary action on top: Upload, Keep local only, Cancel.
-  const [cancelBox, keepBox, uploadBox] = footerBoxes;
-  expect(uploadBox!.top).toBeLessThan(keepBox!.top);
-  expect(keepBox!.top).toBeLessThan(cancelBox!.top);
+  // Hosted web with an empty device completes sign-in directly without any local-only prompt.
+  await expect(page.getByLabel('One-time code')).toBeHidden({ timeout: 20_000 });
+  await expect(page.getByRole('dialog', { name: /Upload this device’s library/ })).toHaveCount(0);
   const refreshCookies = async () =>
     (await page.context().cookies()).filter((cookie) => cookie.name.startsWith('__Host-mv-'));
-  expect(await refreshCookies()).toHaveLength(1);
-  const logout = page.waitForResponse('**/api/auth/logout');
-  await preview.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(preview).toBeHidden();
-  expect(await (await logout).json()).toMatchObject({ ok: true });
-  await expect.poll(refreshCookies).toHaveLength(0);
+  await expect.poll(refreshCookies).toHaveLength(1);
 });
 
 /* ------------------------------------------------------------------ *
@@ -511,14 +467,18 @@ async function expectLanding(page: Page): Promise<void> {
  * `dialog` names the confirmation: a first sign-in and a second account word it
  * differently.
  */
-async function signInOnLanding(page: Page, dialog = /Upload this device’s library/): Promise<void> {
+async function signInOnLanding(page: Page, dialog?: RegExp): Promise<void> {
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
-  const preview = page.getByRole('dialog', { name: dialog });
-  await expect(preview).toBeVisible({ timeout: 20_000 });
-  await preview.getByRole('button', { name: 'Upload library', exact: true }).click();
-  await expect(preview).toBeHidden({ timeout: 20_000 });
+  if (dialog !== undefined) {
+    const preview = page.getByRole('dialog', { name: dialog });
+    await expect(preview).toBeVisible({ timeout: 20_000 });
+    await preview.getByRole('button', { name: 'Upload library', exact: true }).click();
+    await expect(preview).toBeHidden({ timeout: 20_000 });
+    return;
+  }
+  await expect(page.getByLabel('One-time code')).toBeHidden({ timeout: 20_000 });
 }
 
 /** Signs in through the spec's fake, ending any fixture session first. */
