@@ -622,7 +622,6 @@ async function markFirstSyncPromptsSettled(page: Page): Promise<void> {
     const accountId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
     window.localStorage.setItem(`mangaverse.first-sync-done.${accountId}`, '1');
     window.localStorage.setItem(`mangaverse.sync-prompt-seen.account-${accountId}`, '1');
-    window.localStorage.setItem('mangaverse.sync-prompt-seen.desktop-device', '1');
   });
 }
 

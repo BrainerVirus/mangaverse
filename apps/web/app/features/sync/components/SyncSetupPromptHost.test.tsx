@@ -130,4 +130,21 @@ describe('SyncSetupPromptHost', () => {
     });
     expect(window.localStorage.getItem('mangaverse.sync-prompt-seen.account-acc-2')).toBe('1');
   });
+
+  it('closes immediately when navigating away from home routes even with warm query data', async () => {
+    window.localStorage.setItem('mangaverse.first-sync-done.acc-2', '1');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = renderPromptHost(client);
+
+    expect(await screen.findByText('Finish setting up sync')).toBeInTheDocument();
+
+    mockState.pathname = '/search';
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <SyncSetupPromptHost />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.queryByTestId('sync-setup-prompt')).toBeNull();
+  });
 });

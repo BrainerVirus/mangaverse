@@ -106,6 +106,38 @@ function SyncSetupPromptSheet({
   );
 }
 
+function isSyncSetupPromptEligible(params: {
+  readonly dbReady: boolean;
+  readonly hasDb: boolean;
+  readonly hasConfig: boolean;
+  readonly pathname: string;
+}): boolean {
+  const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+  return (
+    isOnline &&
+    params.dbReady &&
+    params.hasDb &&
+    params.hasConfig &&
+    PROMPT_PATHS.has(params.pathname)
+  );
+}
+
+function isSyncSetupPromptReady(params: {
+  readonly enabled: boolean;
+  readonly scopeKey: string | null;
+  readonly dismissedScopeKey: string | null;
+  readonly promptSeen: boolean | undefined;
+  readonly firstSyncSeen: boolean | undefined;
+}): boolean {
+  return (
+    params.enabled &&
+    params.scopeKey !== null &&
+    params.dismissedScopeKey !== params.scopeKey &&
+    params.promptSeen === false &&
+    params.firstSyncSeen === true
+  );
+}
+
 function LocalizedSyncSetupPromptHost() {
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -113,13 +145,12 @@ function LocalizedSyncSetupPromptHost() {
   const dbStatus = useLocalDbStatus();
   const queryClient = useQueryClient();
   const config = readSyncConfig();
-  const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
-  const enabled =
-    isOnline &&
-    dbStatus === 'ready' &&
-    db !== null &&
-    config !== null &&
-    PROMPT_PATHS.has(pathname);
+  const enabled = isSyncSetupPromptEligible({
+    dbReady: dbStatus === 'ready',
+    hasDb: db !== null,
+    hasConfig: config !== null,
+    pathname,
+  });
 
   const overviewQuery = useQuery({
     queryKey: syncQueryKeys.overview(),
@@ -149,11 +180,13 @@ function LocalizedSyncSetupPromptHost() {
     null,
   );
 
-  const ready =
-    scopeKey !== null &&
-    dismissedScopeKey !== scopeKey &&
-    promptSeenQuery.data === false &&
-    firstSyncSeenQuery.data === true;
+  const ready = isSyncSetupPromptReady({
+    enabled,
+    scopeKey,
+    dismissedScopeKey,
+    promptSeen: promptSeenQuery.data,
+    firstSyncSeen: firstSyncSeenQuery.data,
+  });
 
   if (!ready || scopeKey === null) return null;
 

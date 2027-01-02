@@ -70,57 +70,61 @@ function ProfileIdentityCard({
   return (
     <Card>
       <CardContent>
-        <div className="flex flex-wrap items-center gap-4">
-          <div
-            aria-hidden="true"
-            className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-box edge bg-muted [&_svg]:size-14"
-          >
-            <ThemePet scene="pet" size={280} decorative {...(pet === undefined ? {} : { pet })} />
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <h2 className="type-title text-foreground wrap-anywhere">{displayName}</h2>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant={signedIn ? 'secondary' : 'outline'}>
-                {signedIn
-                  ? t({ id: 'profile.badge.autoSync', message: 'Auto-sync active' })
-                  : t({ id: 'profile.badge.localOnly', message: 'Local only' })}
-              </Badge>
-              {overview?.encrypted === true ? (
-                <Badge variant="outline">
-                  <ShieldCheck aria-hidden="true" className="size-3.5 text-success" />
-                  {t({ id: 'profile.badge.encrypted', message: 'Encrypted' })}
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center gap-4">
+            <div
+              aria-hidden="true"
+              className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-box edge bg-muted [&_svg]:size-14"
+            >
+              <ThemePet scene="pet" size={280} decorative {...(pet === undefined ? {} : { pet })} />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <h2 className="type-heading text-foreground break-all">{displayName}</h2>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant={signedIn ? 'secondary' : 'outline'}>
+                  {signedIn
+                    ? t({ id: 'profile.badge.autoSync', message: 'Auto-sync active' })
+                    : t({ id: 'profile.badge.localOnly', message: 'Local only' })}
                 </Badge>
-              ) : null}
-              {isOwner ? (
-                <Badge variant="default">
-                  <Shield aria-hidden="true" className="size-3.5" />
-                  {t({ id: 'profile.badge.admin', message: 'Admin' })}
-                </Badge>
+                {overview?.encrypted === true ? (
+                  <Badge variant="outline">
+                    <ShieldCheck aria-hidden="true" className="size-3.5 text-success" />
+                    {t({ id: 'profile.badge.encrypted', message: 'Encrypted' })}
+                  </Badge>
+                ) : null}
+                {isOwner ? (
+                  <Badge variant="default">
+                    <Shield aria-hidden="true" className="size-3.5" />
+                    {t({ id: 'profile.badge.admin', message: 'Admin' })}
+                  </Badge>
+                ) : null}
+              </div>
+              {signedIn ? (
+                <p className="type-meta text-muted-foreground">
+                  {t({ id: 'sync.last', message: 'Last synced' })}:{' '}
+                  {formatLastSync(overview.lastSyncedAt, undefined, {
+                    never: t({ id: 'sync.never', message: 'Never' }),
+                    justNow: t({ id: 'sync.justNow', message: 'Just now' }),
+                  })}
+                </p>
               ) : null}
             </div>
-            {signedIn ? (
-              <p className="type-meta text-muted-foreground">
-                {t({ id: 'sync.last', message: 'Last synced' })}:{' '}
-                {formatLastSync(overview.lastSyncedAt, undefined, {
-                  never: t({ id: 'sync.never', message: 'Never' }),
-                  justNow: t({ id: 'sync.justNow', message: 'Just now' }),
-                })}
-              </p>
-            ) : null}
           </div>
           {signedIn && !overview.generationStopped ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isSyncing}
-              onClick={onSyncNow}
-            >
-              <RefreshCw aria-hidden="true" className={isSyncing ? 'animate-spin' : undefined} />
-              {isSyncing
-                ? t({ id: 'sync.syncing', message: 'Syncing…' })
-                : t({ id: 'sync.now', message: 'Sync now' })}
-            </Button>
+            <div className="flex">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isSyncing}
+                onClick={onSyncNow}
+              >
+                <RefreshCw aria-hidden="true" className={isSyncing ? 'animate-spin' : undefined} />
+                {isSyncing
+                  ? t({ id: 'sync.syncing', message: 'Syncing…' })
+                  : t({ id: 'sync.now', message: 'Sync now' })}
+              </Button>
+            </div>
           ) : null}
         </div>
       </CardContent>
