@@ -92,8 +92,9 @@ function reduceCover(state: CoverState, event: CoverEvent): CoverState {
         failure: undefined,
       };
     case 'resolved':
-      // Another card brought this cover back first: its own retry must not fade it in twice.
-      if (state.recovered && state.src === event.src) return state;
+      // Another card brought this cover back first: its own retry must not fade it in twice,
+      // and a redundant resolve for the same URL is a no-op.
+      if (state.src === event.src && !state.failed) return state;
       return {
         ...state,
         src: event.src,
@@ -173,6 +174,10 @@ export function useCoverObjectUrl({
     if (held !== undefined) {
       const entry = held;
       entry.refs += 1;
+      // Another card can populate the memory cache between render and this effect;
+      // dispatch so this card does not stay stuck on its placeholder. reduceCover
+      // is a no-op when state.src already equals entry.url.
+      dispatch({ type: 'resolved', src: entry.url, arrived: false });
       return () => releaseCoverMemoryEntry(adapter, memoryKey, entry);
     }
 

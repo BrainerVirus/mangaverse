@@ -22,7 +22,9 @@ import {
   clearCoverMemoryCache,
   COVER_MEMORY_CACHE_LIMIT,
   COVER_MEMORY_LOW_MEMORY_LIMIT,
+  coverMemoryKey,
   evictCoverMemoryByPrefix,
+  retainCoverMemoryUrl,
 } from '../cover-memory-cache.js';
 import { CoverCacheProvider } from './CoverCacheProvider.js';
 import { useCoverObjectUrl } from './use-cover-object-url.js';
@@ -857,6 +859,34 @@ describe('useCoverObjectUrl', () => {
     );
     expect(revoked).toHaveLength(10);
     expect(revoked).not.toContain(`blob:lm-${total - 1}`);
+    await view.unmount();
+  });
+
+  it('Given a sibling populates the memory cache between render and effect, Then the card still resolves instead of staying on a placeholder', async () => {
+    mocks.resolve.mockReset();
+    const { adapter } = createAdapter();
+    const key = coverMemoryKey('prov', 'race-manga', 'https://example.test/race.jpg');
+
+    function PopulateAfterProbeRender() {
+      // Runs during commit/render after <Probe> already read memorySrc === undefined,
+      // mirroring a sibling card resolving into the memory cache before <Probe>'s effect runs.
+      retainCoverMemoryUrl(adapter, key, 'blob:race-cover');
+      return null;
+    }
+
+    const view = mount(
+      wrap(
+        adapter,
+        <>
+          <Probe mangaId="race-manga" remoteUrl="https://example.test/race.jpg" />
+          <PopulateAfterProbeRender />
+        </>,
+      ),
+    );
+    await view.mountInitial();
+
+    expect(sources(view)).toEqual(['blob:race-cover']);
+    expect(mocks.resolve).not.toHaveBeenCalled();
     await view.unmount();
   });
 });

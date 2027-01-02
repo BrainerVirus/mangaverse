@@ -57,6 +57,31 @@ async function expectSettledErrors(page: Page): Promise<void> {
   await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
 }
 
+/**
+ * Waits until no new provider API request arrives for `quietMs`, so slow CI runners
+ * finish all initial Discover capability section requests before the idle window starts.
+ */
+async function waitForProviderRequestsQuiet(
+  page: Page,
+  requests: { count: () => number },
+  quietMs = 1_500,
+  timeoutMs = 20_000,
+): Promise<void> {
+  const started = Date.now();
+  let lastCount = requests.count();
+  let lastChange = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    await page.waitForTimeout(150);
+    const current = requests.count();
+    if (current !== lastCount) {
+      lastCount = current;
+      lastChange = Date.now();
+    } else if (Date.now() - lastChange >= quietMs) {
+      return;
+    }
+  }
+}
+
 test('Given two Discover tabs and a refusing source, When idle, Then provider requests and durable writes stop', async ({
   page,
   context,
@@ -69,8 +94,11 @@ test('Given two Discover tabs and a refusing source, When idle, Then provider re
   const tabB = await context.newPage();
   await tabB.goto('/discover');
   await expectWorkerHost(page, tabB);
-  // Let the feed's first calls land before measuring the idle window.
-  await page.waitForTimeout(3_000);
+  await expectSettledErrors(page);
+  await expectSettledErrors(tabB);
+  // Let every initial section request settle before measuring the idle window.
+  await waitForProviderRequestsQuiet(page, requests);
+  await waitForPingQuiet(page);
 
   let navigations = 0;
   page.on('framenavigated', (frame) => {
@@ -101,7 +129,8 @@ test('Given a settled Discover tab and a second tab that writes, When idle, Then
   await page.goto('/discover');
   await expect.poll(() => hostMode(page), { timeout: 20_000 }).toBe('owner');
   await expectSettledErrors(page);
-  await page.waitForTimeout(1_500);
+  await waitForProviderRequestsQuiet(page, requests);
+  await waitForPingQuiet(page);
 
   const requestsBefore = requests.count();
   const pingBefore = await currentPing(page);
@@ -152,7 +181,8 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
 
     await page.goto('/discover');
     await expectSettledErrors(page);
-    await page.waitForTimeout(1_500);
+    await waitForProviderRequestsQuiet(page, requests);
+    await waitForPingQuiet(page);
     // Any frame where the settled error rows leave the page counts, however brief.
     await page.evaluate(() => {
       const state = { lostError: 0, lostHeading: 0 };

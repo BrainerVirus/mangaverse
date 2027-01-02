@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Covers that share a memory-cache key with another card on the same page (such as Discover hero and section rails) no longer get stuck as placeholders when the sibling populates the memory cache between render and effect.
 - Web gateway resource plans (`cover` and `page`) now accept bare numeric asset cache-buster timestamps (such as `?1359562508`), fixing cover loading on sites like Dynasty Scans.
 - Expanded Discover sections no longer snap scroll back when page 2 loads, Most read cards now have the library heart button, Discover poster cover fades stay above arriving cover art during swipes, and app error states render the crafted themed status scene instead of a raw red alert box.
 - Nested Settings pages (Backup, Storage, Theme, and Advanced tools) now show the Back button to Settings, Settings no longer repeats an Advanced row under the Advanced section, and mobile edge-swipe back no longer replays cover or route-enter animations after the swipe completes.
