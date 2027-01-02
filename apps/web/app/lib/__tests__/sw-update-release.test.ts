@@ -49,11 +49,16 @@ function loadWorker(clients: readonly FakeClient[]) {
     skipWaiting,
   };
   const cache = { match: async () => undefined, put: async () => undefined };
+  const signals = new Map<string, AbortSignal | undefined>();
   runInNewContext(source, {
     self,
     caches: { open: async () => cache },
     // The network never answers.
-    fetch: () => new Promise<Response>(() => {}),
+    fetch: (request: Request, init?: RequestInit) => {
+      signals.set(new URL(request.url).pathname, init?.signal ?? undefined);
+      return new Promise<Response>(() => {});
+    },
+    AbortController,
     URL,
     Request,
     Response,
@@ -103,7 +108,7 @@ function loadWorker(clients: readonly FakeClient[]) {
       respondWith: () => undefined,
     });
   };
-  return { active, load, message, skipWaiting, startWorker };
+  return { active, load, message, signals, skipWaiting, startWorker };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -143,6 +148,9 @@ describe('an accepted update', () => {
     expect(own.failed).toBe(true);
     expect(gone.failed).toBe(true);
     expect(other.failed).toBe(false);
+    expect(worker.signals.get('/assets/accepting.js')?.aborted).toBe(true);
+    expect(worker.signals.get('/assets/closed.js')?.aborted).toBe(true);
+    expect(worker.signals.get('/assets/other.js')?.aborted).toBe(false);
     // A tab on its way in is not a client yet, and must still open.
     expect(opening.failed).toBe(false);
   });

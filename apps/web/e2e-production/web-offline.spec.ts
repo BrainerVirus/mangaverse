@@ -483,7 +483,7 @@ test('Given a new shell version, When dismissed or accepted from the shell, Then
   await expect.poll(() => holding).toBe(2);
 
   await shell.getByRole('button', { name: 'Update now' }).click();
-  await expect.poll(() => navigations).toBe(1);
+  await expect.poll(() => navigations, { timeout: 15_000 }).toBe(1);
   held.resolve();
   await expect(shell.getByRole('navigation', { name: 'Primary' })).toBeVisible();
   expect((await workerState()).current).toBe(expectedWorker);

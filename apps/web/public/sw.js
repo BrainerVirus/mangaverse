@@ -94,7 +94,7 @@ function belongsTo(clientId, pageId) {
   return false;
 }
 
-function respond(event, response) {
+function respond(event, response, controller) {
   // A navigation is left alone: a tab on its way in is not a client yet, so it would look gone.
   if (event.request.mode === "navigate") {
     event.respondWith(response);
@@ -102,7 +102,10 @@ function respond(event, response) {
   }
   const open = { clientId: event.clientId };
   const released = new Promise((resolve) => {
-    open.release = () => resolve(Response.error());
+    open.release = () => {
+      controller?.abort();
+      resolve(Response.error());
+    };
   });
   openRequests.add(open);
   event.respondWith(
@@ -192,9 +195,9 @@ async function networkFirst(request) {
  * fall back to the copy installed with the worker; never fall back to "/" for a
  * script or icon.
  */
-async function networkFirstUnhashed(request) {
+async function networkFirstUnhashed(request, signal) {
   const cache = await caches.open(SHELL_CACHE);
-  return fetch(request)
+  return fetch(request, signal ? { signal } : undefined)
     .then(async (response) => {
       if (response.ok) {
         await cache.put(request, response.clone());
@@ -202,17 +205,18 @@ async function networkFirstUnhashed(request) {
       return response;
     })
     .catch(async (error) => {
+      if (signal?.aborted) throw error;
       const cached = await cache.match(request);
       if (cached !== undefined) return cached;
       throw error;
     });
 }
 
-async function cacheFirst(request) {
+async function cacheFirst(request, signal) {
   const cache = await caches.open(ASSET_CACHE);
   const cached = await cache.match(request);
   if (cached !== undefined) return cached;
-  const response = await fetch(request);
+  const response = await fetch(request, signal ? { signal } : undefined);
   if (response.ok) {
     await cache.put(request, response.clone());
   }
@@ -231,11 +235,12 @@ self.addEventListener("fetch", (event) => {
     respond(event, networkFirst(request));
     return;
   }
+  const controller = typeof AbortController === "function" ? new AbortController() : undefined;
   if (UNHASHED_FILES.includes(url.pathname)) {
-    respond(event, networkFirstUnhashed(request));
+    respond(event, networkFirstUnhashed(request, controller?.signal), controller);
     return;
   }
   if (isCacheableAsset(request)) {
-    respond(event, cacheFirst(request));
+    respond(event, cacheFirst(request, controller?.signal), controller);
   }
 });
