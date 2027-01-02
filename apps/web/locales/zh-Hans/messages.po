@@ -7929,6 +7929,26 @@ msgstr "服务器无法完成该操作。此页面未发生任何更改；请重
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.filter.all"
+msgstr "全部"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.filter.empty"
+msgstr "没有符合此筛选条件的用户。"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.filter.invited"
+msgstr "已邀请"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.filter.label"
+msgstr "按状态筛选用户"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
 msgid "invites.invitedAccounts"
 msgstr "已邀请的账户"
 
@@ -7944,8 +7964,8 @@ msgstr "他们会收到包含登录验证码的邮件。账户只能通过邀请
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
-msgid "invites.loadFailed"
-msgstr "无法加载邀请列表。{reason}"
+msgid "invites.loadFailedTitle"
+msgstr "无法加载邀请列表"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
@@ -8030,6 +8050,16 @@ msgstr "正在移除…"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.search.label"
+msgstr "按邮箱筛选用户"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.search.placeholder"
+msgstr "按邮箱筛选…"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
 msgid "invites.sendingInvite"
 msgstr "正在发送邀请…"
 
@@ -8077,6 +8107,12 @@ msgstr "已邀请"
 #: app/features/invites/model.ts
 msgid "invites.status.noSync"
 msgstr "无同步访问权限"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.summary.other"
+msgstr "其他"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
@@ -11446,6 +11482,122 @@ msgid "palette.updatesRunning"
 msgstr "正在检查更新…"
 
 #. js-lingui-explicit-id
+#: app/routes/settings.lazy.tsx
+msgid "profile.accountAndSync"
+msgstr "账号与同步"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "profile.admin.activeUsers"
+msgstr "活跃"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.admin.description"
+msgstr "管理受邀读者、发送新邀请或撤销访问权限。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "profile.admin.disabledUsers"
+msgstr "已停用"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.admin.openPanel"
+msgstr "管理用户与邀请"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "profile.admin.pendingInvites"
+msgstr "待接受邀请"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.admin.title"
+msgstr "管理面板"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "profile.admin.totalUsers"
+msgstr "用户总数"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.badge.admin"
+msgstr "管理员"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.badge.autoSync"
+msgstr "自动同步已开启"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.badge.encrypted"
+msgstr "已加密"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.badge.localOnly"
+msgstr "仅本地"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.description"
+msgstr "查看您的账号、自动同步、已连接设备和阅读概览。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.guestAccount"
+msgstr "未登录"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.localAccount"
+msgstr "本地设备"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.categories"
+msgstr "分类"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.description"
+msgstr "您书架中已保存内容的实时概览。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.shops"
+msgstr "已安装书源"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.theme"
+msgstr "当前主题"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.title"
+msgstr "阅读概览"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.titles"
+msgstr "书架作品"
+
+#. js-lingui-explicit-id
+#: app/components/shell/nav-items.ts
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/settings/nav-sections.ts
+msgid "profile.title"
+msgstr "个人资料"
+
+#. js-lingui-explicit-id
 #: app/lib/provider-failure-report.ts
 msgid "providerFailure.details"
 msgstr "详情"
@@ -14615,7 +14767,6 @@ msgstr "无法复制"
 #: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
-#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "state.error.retry"
 msgstr "重试"
 
@@ -16143,6 +16294,68 @@ msgid "sync.devices.unnamed"
 msgstr "未命名设备"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.continue"
+msgstr "继续进入应用"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.doneBody"
+msgstr "您的书架、阅读进度和偏好设置已在此设备上就绪。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.doneTitle"
+msgstr "同步完成！"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.errorBody"
+msgstr "目前无法连接到您的账号。您可以立即重试，或先进入应用让自动同步在后台完成。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.errorTitle"
+msgstr "未能完成首次同步"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.paused"
+msgstr "此账号的同步已暂停。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.progressLabel"
+msgstr "同步进度"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.retry"
+msgstr "重试同步"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.startReading"
+msgstr "开始阅读"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.syncingBody"
+msgstr "正在将您的书架、阅读进度和设置同步到此设备，只需片刻。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.syncingTitle"
+msgstr "正在同步您的书架…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.unreachable"
+msgstr "当前无法连接到同步服务。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
@@ -16150,6 +16363,7 @@ msgid "sync.justNow"
 msgstr "刚刚"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.last"
@@ -16172,6 +16386,7 @@ msgid "sync.local"
 msgstr "此设备的现有书库已排除在账户之外。登录期间所做的更改仍会同步。"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
@@ -16186,6 +16401,7 @@ msgid "sync.notConfigured"
 msgstr "此版本未配置同步。MangaVerse 在没有账户的情况下完全离线运行。"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.now"
 msgstr "立即同步"
@@ -16277,6 +16493,31 @@ msgstr "页面图片和阅读历史保留在此设备上。项目所有者可以
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy.encrypted"
 msgstr "页面图片和阅读历史保留在此设备上。同步的内容已加密，只能在你的设备上读取。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.configure"
+msgstr "配置同步"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.later"
+msgstr "暂不"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.oneTimeNote"
+msgstr "此提醒仅显示一次，您可以随时在“个人资料”中调整同步设置。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.protectDescription"
+msgstr "自动同步已开启。前往“个人资料”查看已连接设备并使用端到端加密保护您的同步书架。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.protectTitle"
+msgstr "完成同步设置"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx
@@ -16388,6 +16629,7 @@ msgid "sync.synced"
 msgstr "已同步：上传 {pushed} 个，下载 {pulled} 个。"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.syncing"
 msgstr "正在同步…"

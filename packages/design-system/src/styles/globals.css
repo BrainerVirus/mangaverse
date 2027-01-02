@@ -4414,6 +4414,123 @@
   scroll-snap-type: none;
 }
 
+/* First-session sync overlay progress bar & celebration confetti (GPU transform/opacity only). */
+@keyframes sync-progress-indeterminate {
+  0% {
+    transform: translate3d(-100%, 0, 0) scaleX(0.35);
+  }
+  50% {
+    transform: translate3d(35%, 0, 0) scaleX(0.65);
+  }
+  100% {
+    transform: translate3d(200%, 0, 0) scaleX(0.35);
+  }
+}
+
+@utility animate-sync-progress {
+  transform-origin: left center;
+  animation: sync-progress-indeterminate 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes sync-confetti-burst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.5);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(var(--confetti-x, 0px), var(--confetti-y, -48px), 0)
+      rotate(var(--confetti-rot, 120deg)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(
+        calc(var(--confetti-x, 0px) * 1.35),
+        calc(var(--confetti-y, -48px) + 92px),
+        0
+      )
+      rotate(calc(var(--confetti-rot, 120deg) * 2.2)) scale(0.75);
+  }
+}
+
+@utility animate-sync-confetti {
+  animation: sync-confetti-burst 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* 12 deterministic GPU confetti trajectories so no inline styles are needed in JSX (DESIGN.md §5 cap). */
+@utility confetti-piece-0 {
+  --confetti-x: -96px;
+  --confetti-y: -68px;
+  --confetti-rot: -140deg;
+  animation-delay: 0ms;
+}
+@utility confetti-piece-1 {
+  --confetti-x: -72px;
+  --confetti-y: -92px;
+  --confetti-rot: 110deg;
+  animation-delay: 30ms;
+}
+@utility confetti-piece-2 {
+  --confetti-x: -44px;
+  --confetti-y: -108px;
+  --confetti-rot: -95deg;
+  animation-delay: 15ms;
+}
+@utility confetti-piece-3 {
+  --confetti-x: -18px;
+  --confetti-y: -116px;
+  --confetti-rot: 165deg;
+  animation-delay: 45ms;
+}
+@utility confetti-piece-4 {
+  --confetti-x: 16px;
+  --confetti-y: -114px;
+  --confetti-rot: -120deg;
+  animation-delay: 20ms;
+}
+@utility confetti-piece-5 {
+  --confetti-x: 46px;
+  --confetti-y: -104px;
+  --confetti-rot: 145deg;
+  animation-delay: 55ms;
+}
+@utility confetti-piece-6 {
+  --confetti-x: 74px;
+  --confetti-y: -88px;
+  --confetti-rot: -160deg;
+  animation-delay: 10ms;
+}
+@utility confetti-piece-7 {
+  --confetti-x: 98px;
+  --confetti-y: -64px;
+  --confetti-rot: 130deg;
+  animation-delay: 40ms;
+}
+@utility confetti-piece-8 {
+  --confetti-x: -84px;
+  --confetti-y: -34px;
+  --confetti-rot: 190deg;
+  animation-delay: 60ms;
+}
+@utility confetti-piece-9 {
+  --confetti-x: -44px;
+  --confetti-y: -64px;
+  --confetti-rot: -180deg;
+  animation-delay: 75ms;
+}
+@utility confetti-piece-10 {
+  --confetti-x: 44px;
+  --confetti-y: -64px;
+  --confetti-rot: 175deg;
+  animation-delay: 25ms;
+}
+@utility confetti-piece-11 {
+  --confetti-x: 86px;
+  --confetti-y: -32px;
+  --confetti-rot: -150deg;
+  animation-delay: 50ms;
+}
+
 /* DESIGN.md §5 — morphing line-tab indicator on GPU transform (translate3d + scaleX) with
    progressive fallback so width and position glide together without layout thrashing. */
 @utility tab-line-indicator {
