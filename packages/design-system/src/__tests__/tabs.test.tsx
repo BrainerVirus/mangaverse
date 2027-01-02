@@ -77,8 +77,29 @@ describe('Tabs roles and selection', () => {
     expect(panels[0]).toHaveAttribute('aria-labelledby', reading.id);
     expect(panels[0]).toHaveTextContent('Chapter 14 is ready to continue.');
     // Outgoing panels leave layout immediately so descendant transitions cannot hold them open
-    // and collapse scroll height under a subsequent tap (#890).
-    expect(panels[0]).toHaveClass('data-ending-style:hidden');
+    // and collapse scroll height under a subsequent tap (#890), while incoming panels settle smoothly.
+    expect(panels[0]).toHaveClass(
+      'data-ending-style:hidden',
+      'animate-tab-panel-in',
+      'motion-reduce:animate-none',
+    );
+  });
+
+  it('Given line tabs, Then the indicator uses the GPU-composited morph utility', () => {
+    render(
+      <Tabs variant="line" defaultValue="chapters">
+        <TabsList aria-label="Detail sections">
+          <TabsTrigger value="chapters">Chapters</TabsTrigger>
+          <TabsTrigger value="about">About</TabsTrigger>
+        </TabsList>
+        <TabsContent value="chapters">Chapters panel</TabsContent>
+        <TabsContent value="about">About panel</TabsContent>
+      </Tabs>,
+    );
+    const indicator = screen
+      .getByRole('tablist')
+      .querySelector<HTMLElement>('[data-slot="tabs-indicator"]');
+    expect(indicator).toHaveClass('tab-line-indicator', 'motion-reduce:transition-none');
   });
 
   it('Given tabs, When a tab is clicked, Then it is selected, styled as active and only its panel shows', async () => {

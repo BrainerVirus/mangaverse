@@ -2,7 +2,6 @@ import { lazy, Suspense, useState, type CSSProperties } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import {
   Alert,
-  AlertDescription,
   AlertTitle,
   Button,
   Input,
@@ -18,6 +17,7 @@ import {
   PageHeader,
 } from '@app/design-system';
 import { TabsList } from '@/components/LocalizedChrome';
+import { ErrorState } from '@/components/LocalizedStates';
 import type { ThemeDefinition } from '@app/shared';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
@@ -295,14 +295,14 @@ function LocalizedThemeEditorPage({
         ) : null}
 
         {error === null ? null : (
-          <Alert variant="destructive" role="alert">
-            <AlertTitle>
-              {error.action === 'save'
+          <ErrorState
+            title={
+              error.action === 'save'
                 ? t({ id: 'theme.editor.saveFailed', message: 'Could not save the theme' })
-                : t({ id: 'theme.editor.deleteFailed', message: 'Could not delete the theme' })}
-            </AlertTitle>
-            <AlertDescription>{error.message}</AlertDescription>
-          </Alert>
+                : t({ id: 'theme.editor.deleteFailed', message: 'Could not delete the theme' })
+            }
+            message={error.message}
+          />
         )}
 
         <PageColumns>

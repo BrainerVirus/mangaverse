@@ -363,8 +363,85 @@ export function findFadeMaskViolations(root = ROOT) {
   return findings;
 }
 
+/**
+ * DESIGN.md §5 — animating layout geometry (`width`, `height`, `top`, `left`, `right`, `bottom`,
+ * `margin`, `padding`, `min-*`, `max-*`) triggers layout/paint every frame and drops 120Hz mobile
+ * frame rates. Only the two documented shared primitives below are permitted.
+ */
+const LAYOUT_TRANSITION_PROPERTIES = new Set([
+  "width",
+  "height",
+  "min-width",
+  "max-width",
+  "min-height",
+  "max-height",
+  "top",
+  "right",
+  "bottom",
+  "left",
+  "inset",
+  "inset-block",
+  "inset-inline",
+  "margin",
+  "margin-top",
+  "margin-right",
+  "margin-bottom",
+  "margin-left",
+  "padding",
+  "padding-top",
+  "padding-right",
+  "padding-bottom",
+  "padding-left",
+]);
+const LAYOUT_TRANSITION_RULES = [/^@utility width-transition$/, /^@utility expandable-box$/];
+
+/** Every CSS `transition` / `transition-property` animating layout geometry outside allowed rules. */
+export function findLayoutTransitionViolations(root = ROOT) {
+  const findings = [];
+  for (const path of stylesheets(root)) {
+    const raw = readFileSync(path, "utf8");
+    const content = stripCommentsAndStrings(raw);
+    const relativePath = toPosixPath(relative(root, path));
+    for (const match of content.matchAll(DECLARATION)) {
+      const property = match[1].toLowerCase().replace(/^-[a-z]+-/, "");
+      const value = match[2];
+      const at = match.index + match[0].indexOf(match[1]);
+      const rule = enclosingRule(
+        raw.replace(/\/\*[\s\S]*?\*\//g, (text) => text.replace(/[^\n]/g, " ")),
+        at,
+      );
+      if (LAYOUT_TRANSITION_RULES.some((allowed) => allowed.test(rule))) continue;
+
+      const offending = [];
+      for (const part of splitTopLevel(value)) {
+        const trimmed = part.trim().replace(/\s*!important\s*$/i, "");
+        if (trimmed === "" || GLOBAL.test(trimmed.toLowerCase())) continue;
+        if (property === "transition-property") {
+          const prop = trimmed.toLowerCase();
+          if (LAYOUT_TRANSITION_PROPERTIES.has(prop)) offending.push(prop);
+        } else {
+          for (const word of splitWords(trimmed)) {
+            if (LAYOUT_TRANSITION_PROPERTIES.has(word)) offending.push(word);
+          }
+        }
+      }
+      if (offending.length > 0) {
+        findings.push({
+          location: `${relativePath}:${lineAt(content, at)}`,
+          message: `"${rule}" transitions layout property (${offending.join(", ")}). Animate transform/opacity instead (DESIGN.md §5).`,
+        });
+      }
+    }
+  }
+  return findings;
+}
+
 function main() {
-  const findings = [...findTransitionAllViolations(ROOT), ...findFadeMaskViolations(ROOT)];
+  const findings = [
+    ...findTransitionAllViolations(ROOT),
+    ...findLayoutTransitionViolations(ROOT),
+    ...findFadeMaskViolations(ROOT),
+  ];
   if (findings.length === 0) {
     console.log("css conventions: ok");
     return;

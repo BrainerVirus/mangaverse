@@ -336,6 +336,21 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   the digits that differ (`RollingText`). A slider's thumb stays under the finger between two steps and
   settles on its step when let go (`sliderFollow`, inside `Slider`); its value moves by steps all along.
   A switch's thumb passes its end by a pixel and comes back (`ease-stamp`).
+- **Transition craft (60–120fps):**
+  - Never animate layout geometry (`width`, `height`, `top`, `left`, `right`, `bottom`, `margin`,
+    `padding`) in CSS transitions; `lint/css-conventions.mjs` rejects layout-property transitions
+    outside the documented `width-transition` and `expandable-box` primitives.
+  - Morph shared indicators (line tabs, nav pills) smoothly across both position and width using
+    GPU-composited `transform` (`translate3d` + `scaleX`) rather than snapping width abruptly.
+  - Incoming tab panels, route outlets, and internal mobile sheet pages settle softly from near-full
+    opacity (`>= 0.85`) with subtle GPU travel (`4–12px`) over `quick`–`standard` (`140–220ms`),
+    while outgoing panels leave layout immediately so scroll position never collapses or blocks input.
+  - Never poll `getBoundingClientRect()` or `getComputedStyle()` inside a per-frame
+    `requestAnimationFrame` loop; measure once before writes or observe via `ResizeObserver` and
+    passive scroll listeners.
+  - On phones (`< 600px`), detail overlays and multi-step modals present as iOS-style bottom sheets
+    (`side="auto"` / `presentation="auto"`) with interactive swipe-down dismissal and internal
+    push/pop navigation where stacked, never as full-screen side drawers sliding from the right.
 - The reader stage never moves except through its page-layer turn; reader chrome follows §7.6.
 
 ## 6. Access, layout and platform

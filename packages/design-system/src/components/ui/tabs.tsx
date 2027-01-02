@@ -285,8 +285,7 @@ const LINE_LIST =
   'relative h-11 items-center gap-1 rounded-none border-b border-border bg-transparent p-0 text-muted-foreground';
 
 const LINE_INDICATOR =
-  // oxlint-disable-next-line shadcn/no-arbitrary-values -- The indicator slides by transform only; there is no token for that property list.
-  'pointer-events-none absolute bottom-0 left-0 h-0.5 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-badge bg-primary transition-[translate] duration-standard ease-ink-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
+  'pointer-events-none absolute bottom-0 left-0 h-0.5 bg-primary tab-line-indicator duration-standard ease-ink-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
 
 const OVERFLOW_BUTTON = cn(buttonVariants.ghost, buttonSizes.sm, 'shrink-0');
 
@@ -530,8 +529,8 @@ const TabsContent = React.forwardRef<HTMLDivElement, Omit<BehaviorTabsPanelProps
         // Tabs panels swap without an exit animation: hiding `data-ending-style` immediately
         // cancels unrelated child transitions (e.g. ExpandableText) and removes the outgoing panel
         // from layout in the same frame so switching tabs never stacks panels or collapses scroll
-        // under a subsequent tap (#890).
-        'mt-2 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-ending-style:hidden',
+        // under a subsequent tap (#890), while the incoming panel settles softly on GPU layers.
+        'mt-2 animate-tab-panel-in motion-reduce:animate-none ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-ending-style:hidden',
         className,
       )}
       {...props}

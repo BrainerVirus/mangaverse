@@ -1529,7 +1529,7 @@ function LocalizedMangaChapterList({
     <section
       ref={regionRef}
       aria-label={t({ id: 'chapters.title', message: 'Chapters' })}
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-3"
     >
       {/* The filter shows the unread count and the list shows the rest; this says both aloud. */}
       <p aria-live="polite" className="sr-only" data-testid="chapter-summary">
@@ -1637,7 +1637,7 @@ function ChapterListControls({
     { value: 'read', label: t({ id: 'chapters.filter.read', message: 'Read' }) },
   ];
   return (
-    <div data-chapter-controls="" className="@container py-2">
+    <div data-chapter-controls="" className="@container pt-1 pb-0.5">
       <div className="flex flex-col gap-2 @min-[36em]:flex-row @min-[36em]:items-center">
         <div
           data-chapter-tools=""
