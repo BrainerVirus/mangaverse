@@ -33,6 +33,13 @@ export {
   SyncSettingsSection,
   type SyncSettingsSectionProps,
 } from './components/SyncSettingsSection.js';
+export {
+  FirstSessionSyncHost,
+  FirstSessionSyncScreen,
+  type FirstSessionSyncScreenProps,
+  type FirstSyncPhase,
+} from './components/FirstSessionSyncScreen.js';
+export { SyncSetupPromptHost } from './components/SyncSetupPromptHost.js';
 export { formatLastSync, uploadRows, type UploadRow } from './format.js';
 export { syncQueryKeys } from './query-keys.js';
 export { EMPTY_SYNC_OVERVIEW, loadSyncOverview, type SyncOverview } from './status.js';

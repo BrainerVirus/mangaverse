@@ -671,3 +671,9 @@ export const Code = /* @__PURE__ */ createIcon(
   ['a', 'm16.5 7 5 5-5 5'],
   'M13.5 5l-3 14',
 );
+export const User = /* @__PURE__ */ createIcon(
+  'user',
+  'grow',
+  ['a', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z'],
+  'M5 20a7 7 0 0 1 14 0',
+);

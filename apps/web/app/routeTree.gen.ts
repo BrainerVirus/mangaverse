@@ -33,6 +33,7 @@ const AdvancedLazyRouteImport = createFileRoute('/advanced')()
 const BackupLazyRouteImport = createFileRoute('/backup')()
 const DesignSystemLazyRouteImport = createFileRoute('/design-system')()
 const OnboardingLazyRouteImport = createFileRoute('/onboarding')()
+const ProfileLazyRouteImport = createFileRoute('/profile')()
 const SettingsLazyRouteImport = createFileRoute('/settings')()
 const StorageLazyRouteImport = createFileRoute('/storage')()
 const ThemeLazyRouteImport = createFileRoute('/theme')()
@@ -106,6 +107,11 @@ const OnboardingLazyRoute = OnboardingLazyRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/onboarding.lazy').then((d) => d.Route))
+const ProfileLazyRoute = ProfileLazyRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/profile.lazy').then((d) => d.Route))
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
@@ -252,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/backup': typeof BackupLazyRoute
   '/design-system': typeof DesignSystemLazyRoute
   '/onboarding': typeof OnboardingLazyRoute
+  '/profile': typeof ProfileLazyRoute
   '/settings': typeof SettingsLazyRouteWithChildren
   '/storage': typeof StorageLazyRoute
   '/theme': typeof ThemeLazyRouteWithChildren
@@ -286,6 +293,7 @@ export interface FileRoutesByTo {
   '/backup': typeof BackupLazyRoute
   '/design-system': typeof DesignSystemLazyRoute
   '/onboarding': typeof OnboardingLazyRoute
+  '/profile': typeof ProfileLazyRoute
   '/settings': typeof SettingsLazyRouteWithChildren
   '/storage': typeof StorageLazyRoute
   '/theme': typeof ThemeLazyRouteWithChildren
@@ -321,6 +329,7 @@ export interface FileRoutesById {
   '/backup': typeof BackupLazyRoute
   '/design-system': typeof DesignSystemLazyRoute
   '/onboarding': typeof OnboardingLazyRoute
+  '/profile': typeof ProfileLazyRoute
   '/settings': typeof SettingsLazyRouteWithChildren
   '/storage': typeof StorageLazyRoute
   '/theme': typeof ThemeLazyRouteWithChildren
@@ -357,6 +366,7 @@ export interface FileRouteTypes {
     | '/backup'
     | '/design-system'
     | '/onboarding'
+    | '/profile'
     | '/settings'
     | '/storage'
     | '/theme'
@@ -391,6 +401,7 @@ export interface FileRouteTypes {
     | '/backup'
     | '/design-system'
     | '/onboarding'
+    | '/profile'
     | '/settings'
     | '/storage'
     | '/theme'
@@ -425,6 +436,7 @@ export interface FileRouteTypes {
     | '/backup'
     | '/design-system'
     | '/onboarding'
+    | '/profile'
     | '/settings'
     | '/storage'
     | '/theme'
@@ -460,6 +472,7 @@ export interface RootRouteChildren {
   BackupLazyRoute: typeof BackupLazyRoute
   DesignSystemLazyRoute: typeof DesignSystemLazyRoute
   OnboardingLazyRoute: typeof OnboardingLazyRoute
+  ProfileLazyRoute: typeof ProfileLazyRoute
   SettingsLazyRoute: typeof SettingsLazyRouteWithChildren
   StorageLazyRoute: typeof StorageLazyRoute
   ThemeLazyRoute: typeof ThemeLazyRouteWithChildren
@@ -548,6 +561,13 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof OnboardingLazyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileLazyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/search': {
@@ -775,6 +795,7 @@ const rootRouteChildren: RootRouteChildren = {
   BackupLazyRoute: BackupLazyRoute,
   DesignSystemLazyRoute: DesignSystemLazyRoute,
   OnboardingLazyRoute: OnboardingLazyRoute,
+  ProfileLazyRoute: ProfileLazyRoute,
   SettingsLazyRoute: SettingsLazyRouteWithChildren,
   StorageLazyRoute: StorageLazyRoute,
   ThemeLazyRoute: ThemeLazyRouteWithChildren,

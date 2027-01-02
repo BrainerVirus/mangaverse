@@ -7924,6 +7924,26 @@ msgstr "サーバーがその処理を完了できませんでした。このペ
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.filter.all"
+msgstr "すべて"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.filter.empty"
+msgstr "この条件に一致するユーザーはいません。"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.filter.invited"
+msgstr "招待済み"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.filter.label"
+msgstr "ステータスでユーザーを絞り込む"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
 msgid "invites.invitedAccounts"
 msgstr "招待されたアカウント"
 
@@ -7939,8 +7959,8 @@ msgstr "サインインコードを含むメールが届きます。アカウン
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
-msgid "invites.loadFailed"
-msgstr "招待一覧を読み込めませんでした。{reason}"
+msgid "invites.loadFailedTitle"
+msgstr "招待リストを読み込めませんでした"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
@@ -8025,6 +8045,16 @@ msgstr "削除中…"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.search.label"
+msgstr "メールアドレスでユーザーを絞り込む"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.search.placeholder"
+msgstr "メールアドレスで絞り込み…"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
 msgid "invites.sendingInvite"
 msgstr "招待を送信中…"
 
@@ -8072,6 +8102,12 @@ msgstr "招待済み"
 #: app/features/invites/model.ts
 msgid "invites.status.noSync"
 msgstr "同期アクセスなし"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.summary.other"
+msgstr "その他"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
@@ -11416,6 +11452,122 @@ msgid "palette.updatesRunning"
 msgstr "更新を確認中…"
 
 #. js-lingui-explicit-id
+#: app/routes/settings.lazy.tsx
+msgid "profile.accountAndSync"
+msgstr "アカウントと同期"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "profile.admin.activeUsers"
+msgstr "アクティブ"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.admin.description"
+msgstr "招待したユーザーの管理、新規招待の送信、アクセスの取り消しを行えます。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "profile.admin.disabledUsers"
+msgstr "無効"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.admin.openPanel"
+msgstr "ユーザーと招待を管理"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "profile.admin.pendingInvites"
+msgstr "保留中の招待"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.admin.title"
+msgstr "管理パネル"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "profile.admin.totalUsers"
+msgstr "合計ユーザー数"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.badge.admin"
+msgstr "管理者"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.badge.autoSync"
+msgstr "自動同期オン"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.badge.encrypted"
+msgstr "暗号化済み"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.badge.localOnly"
+msgstr "ローカルのみ"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.description"
+msgstr "アカウント、自動同期、接続デバイス、読書サマリーを管理します。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.guestAccount"
+msgstr "未サインイン"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.localAccount"
+msgstr "ローカルデバイス"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.categories"
+msgstr "カテゴリ"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.description"
+msgstr "ライブラリに保存されているデータの概要です。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.shops"
+msgstr "インストール済みショップ"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.theme"
+msgstr "使用中のテーマ"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.title"
+msgstr "読書サマリー"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.titles"
+msgstr "ライブラリの作品数"
+
+#. js-lingui-explicit-id
+#: app/components/shell/nav-items.ts
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/settings/nav-sections.ts
+msgid "profile.title"
+msgstr "プロフィール"
+
+#. js-lingui-explicit-id
 #: app/lib/provider-failure-report.ts
 msgid "providerFailure.details"
 msgstr "詳細"
@@ -14585,7 +14737,6 @@ msgstr "コピーできませんでした"
 #: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
-#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "state.error.retry"
 msgstr "再試行"
 
@@ -16113,6 +16264,68 @@ msgid "sync.devices.unnamed"
 msgstr "名前のないデバイス"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.continue"
+msgstr "アプリへ進む"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.doneBody"
+msgstr "本棚、読書履歴、設定がこのデバイスで使えるようになりました。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.doneTitle"
+msgstr "同期が完了しました！"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.errorBody"
+msgstr "現在アカウントに接続できませんでした。再試行するか、そのまま進んでバックグラウンドでの自動同期を待つことができます。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.errorTitle"
+msgstr "初回同期を完了できませんでした"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.paused"
+msgstr "このアカウントの同期は一時停止しています。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.progressLabel"
+msgstr "同期の進行状況"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.retry"
+msgstr "同期を再試行"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.startReading"
+msgstr "読み始める"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.syncingBody"
+msgstr "ライブラリ、読書進捗、設定をこのデバイスへ同期しています。もうすぐ完了します。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.syncingTitle"
+msgstr "ライブラリを同期しています…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.unreachable"
+msgstr "現在同期に接続できません。"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
@@ -16120,6 +16333,7 @@ msgid "sync.justNow"
 msgstr "たった今"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.last"
@@ -16142,6 +16356,7 @@ msgid "sync.local"
 msgstr "このデバイスの既存ライブラリはアカウントから除外されました。サインイン中の変更は引き続き同期されます。"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
@@ -16156,6 +16371,7 @@ msgid "sync.notConfigured"
 msgstr "このビルドでは同期が設定されていません。MangaVerse は完全にオフラインでアカウントなしで動作します。"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.now"
 msgstr "今すぐ同期"
@@ -16247,6 +16463,31 @@ msgstr "ページ画像と閲覧履歴はこのデバイスに残ります。プ
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy.encrypted"
 msgstr "ページ画像と閲覧履歴はこのデバイスに残ります。同期される内容は暗号化され、あなたのデバイスでのみ読めます。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.configure"
+msgstr "同期を設定"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.later"
+msgstr "今はしない"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.oneTimeNote"
+msgstr "この案内は一度だけ表示されます。同期設定はいつでもプロフィールから変更できます。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.protectDescription"
+msgstr "自動同期は有効です。プロフィールから接続済みデバイスを確認し、エンドツーエンド暗号化でライブラリを保護しましょう。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.protectTitle"
+msgstr "同期の設定を完了する"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx
@@ -16358,6 +16599,7 @@ msgid "sync.synced"
 msgstr "同期済み: {pushed} 件アップロード、{pulled} 件ダウンロード。"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.syncing"
 msgstr "同期中…"

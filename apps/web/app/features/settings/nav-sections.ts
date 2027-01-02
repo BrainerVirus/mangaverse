@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Settings2,
   Store,
+  User,
 } from '@app/design-system/icons';
 import { msg } from '@lingui/core/macro';
 import type { MessageDescriptor } from '@lingui/core';
@@ -63,6 +64,11 @@ export const SETTINGS_NAV_SECTIONS: readonly {
         label: msg({ id: 'settings.nav.shelves', message: `Smart shelves` }),
         to: '/settings/shelves',
         icon: Bookmark,
+      },
+      {
+        label: msg({ id: 'profile.title', message: `Profile` }),
+        to: '/profile',
+        icon: User,
       },
     ],
   },
