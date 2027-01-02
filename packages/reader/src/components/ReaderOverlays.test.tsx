@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { defaultKeyboardShortcuts, getDefaultReaderSettings } from '@app/shared';
@@ -250,6 +250,64 @@ describe('ReaderOverlays (Split Plates)', () => {
     expect(within(dialog).getByText('You’re caught up')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Read next chapter' })).toBeNull();
     expect(within(dialog).queryByTestId('reader-next-chapter-cover')).toBeNull();
+  });
+
+  it('Given the end-of-chapter dialog, When Mark read & close is pressed, Then it awaits mark-read before closing both the dialog and the reader', async () => {
+    let resolveMarkRead!: (value: boolean) => void;
+    const onMarkRead = vi.fn<(completed: boolean) => Promise<boolean>>(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveMarkRead = resolve;
+        }),
+    );
+    const onClose = vi.fn<() => void>();
+    const onChapterEndOpenChange = vi.fn<(open: boolean) => void>();
+
+    render(
+      overlays({
+        chapterEndOpen: true,
+        onMarkRead,
+        onClose,
+        onChapterEndOpenChange,
+      }),
+    );
+
+    const button = screen.getByRole('button', { name: 'Mark read & close' });
+    fireEvent.click(button);
+
+    expect(onMarkRead).toHaveBeenCalledWith(true);
+    expect(button).toBeDisabled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onChapterEndOpenChange).not.toHaveBeenCalled();
+
+    resolveMarkRead(true);
+    await vi.waitFor(() => {
+      expect(onChapterEndOpenChange).toHaveBeenCalledWith(false);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('Given Mark read & close fails to save, Then the reader stays open so the error remains visible', async () => {
+    const onMarkRead = vi.fn<(completed: boolean) => Promise<boolean>>(async () => false);
+    const onClose = vi.fn<() => void>();
+    const onChapterEndOpenChange = vi.fn<(open: boolean) => void>();
+
+    render(
+      overlays({
+        chapterEndOpen: true,
+        onMarkRead,
+        onClose,
+        onChapterEndOpenChange,
+      }),
+    );
+
+    const button = screen.getByRole('button', { name: 'Mark read & close' });
+    fireEvent.click(button);
+
+    await vi.waitFor(() => expect(button).not.toBeDisabled());
+    expect(onMarkRead).toHaveBeenCalledWith(true);
+    expect(onChapterEndOpenChange).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('Given the desktop chapter actions, Then nothing the bars already hold is repeated, progress rows are 48px, and diagnostics is collapsible', () => {

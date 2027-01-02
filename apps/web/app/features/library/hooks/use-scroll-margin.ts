@@ -15,18 +15,21 @@ function marginReducer(state: number, action: MarginAction): number {
  * The container's offset inside its scroll parent, which a virtualizer needs
  * before it can map a scroll position to a row index. The offset does not change
  * when scrolling, but the layout above the container can change without either
- * box resizing (a bulk bar appearing, a shelf filling in), so a passive scroll
- * listener re-measures on the next scroll. Equal values keep the identity.
+ * box resizing (a bulk bar appearing, a shelf filling in), so a rAF-coalesced
+ * passive scroll listener re-measures without per-frame layout thrashing.
+ * Rounding eliminates 3x DPR subpixel float drift on mobile Safari.
  */
 export function useScrollMargin(
   containerRef: RefObject<HTMLElement | null>,
   scrollParent: HTMLElement | null,
+  /** Re-run measurement when the list element mounts after an empty or loading state. */
+  active = true,
 ): number {
   const [margin, setMargin] = useReducer(marginReducer, 0);
 
   useLayoutEffect(() => {
     const element = containerRef.current;
-    if (!element || scrollParent === null) {
+    if (!active || !element || scrollParent === null) {
       setMargin({ type: 'set', value: 0 });
       return;
     }
@@ -36,7 +39,20 @@ export function useScrollMargin(
       const scrollRect = scrollParent.getBoundingClientRect();
       setMargin({
         type: 'set',
-        value: containerRect.top - scrollRect.top + scrollParent.scrollTop,
+        value: Math.round(containerRect.top - scrollRect.top + scrollParent.scrollTop),
+      });
+    };
+
+    let rafId: number | null = null;
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      if (typeof requestAnimationFrame === 'undefined') {
+        updateMargin();
+        return;
+      }
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        updateMargin();
       });
     };
 
@@ -45,15 +61,18 @@ export function useScrollMargin(
     const observer = new ResizeObserver(updateMargin);
     observer.observe(element);
     observer.observe(scrollParent);
-    scrollParent.addEventListener('scroll', updateMargin, { passive: true });
+    scrollParent.addEventListener('scroll', scheduleUpdate, { passive: true });
     window.addEventListener('resize', updateMargin);
 
     return () => {
+      if (rafId !== null && typeof cancelAnimationFrame !== 'undefined') {
+        cancelAnimationFrame(rafId);
+      }
       observer.disconnect();
-      scrollParent.removeEventListener('scroll', updateMargin);
+      scrollParent.removeEventListener('scroll', scheduleUpdate);
       window.removeEventListener('resize', updateMargin);
     };
-  }, [containerRef, scrollParent]);
+  }, [active, containerRef, scrollParent]);
 
   return margin;
 }

@@ -631,7 +631,11 @@ async function markFirstSyncPromptsSettled(page: Page): Promise<void> {
  * session is durable. `redirect` mirrors what the gate puts in the URL when it turns
  * a signed-out deep link away, so a spec can return to that path after signing in.
  */
-export async function signInOnLanding(page: Page, redirect?: string): Promise<void> {
+export async function signInOnLanding(
+  page: Page,
+  redirect?: string,
+  options?: { readonly expectUploadDialog?: boolean },
+): Promise<void> {
   await mockSupabaseSignIn(page);
   const search =
     redirect === undefined
@@ -641,12 +645,15 @@ export async function signInOnLanding(page: Page, redirect?: string): Promise<vo
   await markFirstSyncPromptsSettled(page);
   await page.getByLabel('Email').fill(E2E_ACCOUNT_EMAIL);
   await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
-  // Filling the last slot commits the full code, which submits the verify step.
+  // Filling the last slot commits the full code, which submits and auto-completes on empty web devices.
   await page.getByLabel('One-time code').fill('123456');
-  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
-  await expect(preview).toBeVisible({ timeout: 20_000 });
-  await preview.getByRole('button', { name: 'Keep local only' }).click();
-  await expect(preview).toBeHidden({ timeout: 20_000 });
+  if (options?.expectUploadDialog === true) {
+    const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
+    await expect(preview).toBeVisible({ timeout: 20_000 });
+    await expect(preview.getByRole('button', { name: 'Keep local only' })).toHaveCount(0);
+    await preview.getByRole('button', { name: 'Upload library', exact: true }).click();
+    await expect(preview).toBeHidden({ timeout: 20_000 });
+  }
   // The session row must be durable before the fixture walks to setup (and later
   // reloads), exactly like any other local write in this suite. The hand-off wait
   // is the observable proof the gate accepted that session: without it a caller

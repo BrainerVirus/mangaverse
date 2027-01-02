@@ -649,6 +649,11 @@ msgstr "閉じる"
 
 #. js-lingui-explicit-id
 #: app/routes/backup.lazy.tsx
+msgid "backup.error.dbUnavailable"
+msgstr "ローカルデータベースの準備ができていません。"
+
+#. js-lingui-explicit-id
+#: app/routes/backup.lazy.tsx
 msgid "backup.error.export"
 msgstr "バックアップを作成できませんでした。"
 
@@ -8152,6 +8157,16 @@ msgstr "ローカル優先"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.highlightOnlineSyncBody"
+msgstr "本棚と読書進捗がデバイス間で常に同期されます。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightOnlineSyncTitle"
+msgstr "同期されたライブラリ"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateBody"
 msgstr "広告なし、追跡なし。選ぶのはあなたのお店だけ。"
 
@@ -8159,6 +8174,16 @@ msgstr "広告なし、追跡なし。選ぶのはあなたのお店だけ。"
 #: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateTitle"
 msgstr "プライベート"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightReaderBody"
+msgstr "マンガ・コミック・ウェブトゥーンを落ち着いて読めるリーダー。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightReaderTitle"
+msgstr "快適なリーダー"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
@@ -8200,6 +8225,11 @@ msgstr "または"
 #: app/features/landing/LandingPage.tsx
 msgid "landing.promise"
 msgstr "マンガ、コミック、ウェブトゥーンを楽しむための、落ち着いたローカルファーストのリーダー。同期するにはサインインし、そのまま読むこともできます。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.promiseOnline"
+msgstr "マンガ・コミック・ウェブトゥーンのための静かなリーダー。招待アカウントでログインして本棚を同期できます。"
 
 #. js-lingui-explicit-id
 #: app/features/invite-link/InvitePage.tsx
@@ -18071,6 +18101,11 @@ msgstr "マンガ・コミック・ウェブトゥーンのためのローカル
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.leadOnline"
+msgstr "マンガ・コミック・ウェブトゥーンのための静かなリーダー。ライブラリと読書進捗はアカウントと同期されます。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.offline"
 msgstr "ダウンロードと進捗は端末内に保存されます。"
 
@@ -18086,6 +18121,11 @@ msgstr "アカウント不要、追跡なし。同期は任意です。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.privateOnline"
+msgstr "広告なし・トラッキングなし、招待制アクセス。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.privateTitle"
 msgstr "既定でプライベート"
 
@@ -18098,6 +18138,16 @@ msgstr "MangaDex は組み込み済み。必要になったら他のソースを
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.sourcesTitle"
 msgstr "選べるお店"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.sync"
+msgstr "ライブラリと読書進捗がどのデバイスでもアカウントに追従します。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.syncTitle"
+msgstr "同期されたライブラリ"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

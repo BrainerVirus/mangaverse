@@ -279,13 +279,13 @@ describe('SyncSettingsSection sign-in flow', () => {
     await verifyCode(user);
     await screen.findByRole('dialog');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Keep local only' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Upload library' }));
     expect(await screen.findByText('Server refused the upload.')).toBeVisible();
     expect(screen.getByRole('dialog')).toBeVisible();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Keep local only' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Upload library' }));
     await waitFor(() =>
-      expect(mocks.completeSignIn).toHaveBeenLastCalledWith(DB, CONFIG, PENDING, 'keep'),
+      expect(mocks.completeSignIn).toHaveBeenLastCalledWith(DB, CONFIG, PENDING, 'upload'),
     );
     expect(await screen.findByRole('button', { name: 'Sync now' })).toBeVisible();
   });

@@ -50,7 +50,14 @@ function BackupRoute() {
 
   const exportMutation = useMutation({
     mutationFn: async () => {
-      const doc = await createBackupExport(db!);
+      if (db === null) {
+        throw new Error(
+          i18n._(
+            msg({ id: 'backup.error.dbUnavailable', message: 'Local database is not ready.' }),
+          ),
+        );
+      }
+      const doc = await createBackupExport(db);
       downloadBackupDocument(doc);
       return doc;
     },

@@ -210,14 +210,16 @@ async function runReaderAction(
   failure: string,
   showStatus: (message: string, options?: ReaderStatusShowOptions) => void,
   onSuccess?: () => void,
-): Promise<void> {
-  if (action === undefined) return;
+): Promise<boolean> {
+  if (action === undefined) return false;
   try {
     await action();
     onSuccess?.();
     showStatus(success);
+    return true;
   } catch {
     showStatus(failure, { tone: 'error' });
+    return false;
   }
 }
 function readerGateView({

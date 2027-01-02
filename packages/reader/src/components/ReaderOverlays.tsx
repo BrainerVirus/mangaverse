@@ -13,6 +13,7 @@ import {
   PopoverContent,
   PopoverTitle,
   SheetSection,
+  useStateReducer,
 } from '@app/design-system';
 import {
   BookOpen,
@@ -179,8 +180,8 @@ export interface ReaderOverlaysProps {
         readonly pageCount: number;
       }
     | undefined;
-  readonly onMarkRead: ((completed: boolean) => void | Promise<void>) | undefined;
-  readonly onMarkPreviousRead: (() => void | Promise<void>) | undefined;
+  readonly onMarkRead: ((completed: boolean) => void | Promise<void | boolean>) | undefined;
+  readonly onMarkPreviousRead: (() => void | Promise<void | boolean>) | undefined;
   /** Session-only private reading mode (pauses progress and history writes). */
   readonly incognito?: boolean | undefined;
   readonly onToggleIncognito?: (() => void) | undefined;
@@ -585,8 +586,8 @@ const STAGE_ROW =
   'flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-start text-sm font-medium text-stage-foreground outline-none transition-transform hover:bg-stage-foreground/10 focus-visible:ring-2 focus-visible:ring-stage-foreground active:scale-96 motion-reduce:active:scale-100 [&_svg]:size-5 [&_svg]:shrink-0';
 
 interface ChapterActionRowsProps {
-  readonly onMarkRead: ((completed: boolean) => void | Promise<void>) | undefined;
-  readonly onMarkPreviousRead: (() => void | Promise<void>) | undefined;
+  readonly onMarkRead: ((completed: boolean) => void | Promise<void | boolean>) | undefined;
+  readonly onMarkPreviousRead: (() => void | Promise<void | boolean>) | undefined;
   readonly incognito: boolean;
   readonly onToggleIncognito: (() => void) | undefined;
   readonly diagnostics: ReaderMetricsSnapshot | undefined;
@@ -610,7 +611,7 @@ function ChapterActionRows({
   readonly titled?: boolean;
   readonly onDone: () => void;
 }) {
-  const done = (action: () => void | Promise<void>) => () => {
+  const done = (action: () => void | Promise<void | boolean>) => () => {
     void action();
     onDone();
   };
@@ -733,9 +734,10 @@ function ChapterTransition({
   onOpenChange: (open: boolean) => void;
   onNextChapter: (() => void) | undefined;
   onClose: (() => void) | undefined;
-  onMarkRead: ((completed: boolean) => void | Promise<void>) | undefined;
+  onMarkRead: ((completed: boolean) => void | Promise<void | boolean>) | undefined;
   labels: ReaderOverlaysLabels;
 }) {
+  const [markingRead, setMarkingRead] = useStateReducer<boolean, boolean>((_, next) => next, false);
   const currentNumber = chapterNumberValue(chapterTitle);
   const nextNumber = chapterNumberValue(nextChapter?.title);
   const eyebrow =
@@ -820,9 +822,20 @@ function ChapterTransition({
               <button
                 type="button"
                 className={cn(READER_STAGE_OUTLINE_BUTTON_CLASS, 'w-full')}
+                disabled={markingRead}
                 onClick={() => {
-                  void onMarkRead(true);
-                  onOpenChange(false);
+                  if (markingRead) return;
+                  setMarkingRead(true);
+                  void Promise.resolve(onMarkRead(true))
+                    .then((saved) => {
+                      setMarkingRead(false);
+                      if (saved === false) return;
+                      onOpenChange(false);
+                      onClose?.();
+                    })
+                    .catch(() => {
+                      setMarkingRead(false);
+                    });
                 }}
               >
                 {copy.markReadAndClose}

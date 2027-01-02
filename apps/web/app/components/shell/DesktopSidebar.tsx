@@ -6,6 +6,7 @@ import { Kbd, Tooltip, cn } from '@app/design-system';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import { accountGateRequired } from '@/lib/account-gate.js';
 import { useConnectivity } from '@/lib/use-connectivity.js';
 import { useUnseenReleaseCount } from '@/queries/use-unseen-release-count.js';
 import { isNavActive, sidebarNavGroups, type NavItem } from './nav-items.js';
@@ -121,6 +122,19 @@ function SidebarNavLink({
     <Tooltip content={tooltipContent(accessibleLabel, item.shortcut)} side="right">
       {link}
     </Tooltip>
+  );
+}
+
+function LocalLibraryFooter({ visible }: { readonly visible: boolean }) {
+  const { t } = useLingui();
+  if (!visible) return null;
+  return (
+    <p className="mt-2 flex shrink-0 items-center gap-2 px-2.5 type-meta text-muted-foreground">
+      <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
+      <span className="min-w-0 truncate">
+        {t({ id: 'nav.localLibrary', message: 'Local library · works offline' })}
+      </span>
+    </p>
   );
 }
 
@@ -375,14 +389,9 @@ function LocalizedDesktopSidebar() {
           )}
         </div>
 
-        {expanded && connectivity.status === 'online' ? (
-          <p className="mt-2 flex shrink-0 items-center gap-2 px-2.5 type-meta text-muted-foreground">
-            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
-            <span className="min-w-0 truncate">
-              {t({ id: 'nav.localLibrary', message: 'Local library · works offline' })}
-            </span>
-          </p>
-        ) : null}
+        <LocalLibraryFooter
+          visible={expanded && connectivity.status === 'online' && !accountGateRequired()}
+        />
       </nav>
     </aside>
   );

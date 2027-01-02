@@ -356,8 +356,12 @@ test('Given a signed-in non-owner, when Invites is opened directly, then the ser
   await page.getByRole('button', { name: 'Email me a code', exact: true }).tap();
   await page.getByLabel('One-time code').fill('123456');
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
+  await expect(preview).toBeVisible({ timeout: 20_000 });
+  await expect(preview.getByRole('button', { name: 'Keep local only' })).toHaveCount(0);
   await preview.getByRole('button', { name: 'Upload library', exact: true }).tap();
-  await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
 
   const denial = page.waitForResponse(
     (response) =>

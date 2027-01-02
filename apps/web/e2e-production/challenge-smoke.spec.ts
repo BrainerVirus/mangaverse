@@ -134,6 +134,7 @@ async function signIn(page: Page): Promise<void> {
   await page.getByLabel('One-time code').fill('123456');
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
+  await expect(preview.getByRole('button', { name: 'Keep local only' })).toHaveCount(0);
   await preview.getByRole('button', { name: 'Upload library', exact: true }).click();
   await expect(preview).toBeHidden({ timeout: 20_000 });
 }

@@ -83,13 +83,14 @@ describe('SyncSettingsSection', () => {
 });
 
 describe('UploadPreviewDialog', () => {
-  it('lists the rows that will upload and offers Upload library or Keep local only', () => {
+  it('on desktop, lists the rows that will upload and offers Upload library or Keep local only', () => {
     const onChoose = vi.fn<(choice: SignInChoice) => void>();
     render(
       <UploadPreviewDialog
         pending={PENDING}
         isSubmitting={false}
         error={null}
+        isDesktop
         onCancel={() => {}}
         onChoose={onChoose}
       />,
@@ -99,7 +100,7 @@ describe('UploadPreviewDialog', () => {
     expect(screen.getByText(/These rows will be added to reader@example\.test/)).toBeVisible();
     expect(screen.getByText('Reading progress')).toBeVisible();
     expect(screen.getByText('5')).toBeVisible();
-    expect(screen.queryByText(/The project owner can read what syncs/)).toBeNull();
+    expect(screen.getByText(/The project owner can read what syncs/)).toBeVisible();
 
     const footer = document.querySelector('[data-slot="dialog-footer"]')!;
     const buttons = within(footer as HTMLElement).getAllByRole('button');
@@ -116,6 +117,29 @@ describe('UploadPreviewDialog', () => {
     expect(onChoose).toHaveBeenCalledWith('keep');
     fireEvent.click(screen.getByRole('button', { name: 'Upload library' }));
     expect(onChoose).toHaveBeenCalledWith('upload');
+  });
+
+  it('on web, omits Keep local only and desktop privacy notices', () => {
+    const onChoose = vi.fn<(choice: SignInChoice) => void>();
+    render(
+      <UploadPreviewDialog
+        pending={PENDING}
+        isSubmitting={false}
+        error={null}
+        isDesktop={false}
+        onCancel={() => {}}
+        onChoose={onChoose}
+      />,
+    );
+
+    expect(screen.queryByText(/The project owner can read what syncs/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Keep local only' })).toBeNull();
+    const footer = document.querySelector('[data-slot="dialog-footer"]')!;
+    expect(
+      within(footer as HTMLElement)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Cancel', 'Upload library']);
   });
 
   it('shows the desktop privacy notice when isDesktop is true and hides it when false', () => {
@@ -220,6 +244,7 @@ describe('UploadPreviewDialog', () => {
         pending={PENDING}
         isSubmitting
         error={null}
+        isDesktop
         onCancel={() => {}}
         onChoose={() => {}}
       />,
