@@ -7924,6 +7924,26 @@ msgstr "The server could not finish that. Nothing was changed on this page; try 
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.filter.all"
+msgstr "All"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.filter.empty"
+msgstr "No users match this filter."
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.filter.invited"
+msgstr "Invited"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.filter.label"
+msgstr "Filter users by status"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
 msgid "invites.invitedAccounts"
 msgstr "Invited accounts"
 
@@ -7939,8 +7959,8 @@ msgstr "They get an email with a sign-in code. Accounts exist only by invitation
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
-msgid "invites.loadFailed"
-msgstr "Couldn’t load the invite list. {reason}"
+msgid "invites.loadFailedTitle"
+msgstr "Couldn’t load the invite list"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
@@ -8022,6 +8042,16 @@ msgstr "Remove this account?"
 #: app/features/invites/components/RevokeDialog.tsx
 msgid "invites.revoke.remove.working"
 msgstr "Removing…"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.search.label"
+msgstr "Filter users by email"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.search.placeholder"
+msgstr "Filter by email…"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
@@ -11414,6 +11444,122 @@ msgstr "Update check complete."
 #: app/features/library/components/LibraryUpdates.tsx
 msgid "palette.updatesRunning"
 msgstr "Checking for updates…"
+
+#. js-lingui-explicit-id
+#: app/routes/settings.lazy.tsx
+msgid "profile.accountAndSync"
+msgstr "Account & sync"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "profile.admin.activeUsers"
+msgstr "Active"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.admin.description"
+msgstr "Manage invited readers, send new invitations, or revoke access."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "profile.admin.disabledUsers"
+msgstr "Disabled"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.admin.openPanel"
+msgstr "Manage users & invites"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "profile.admin.pendingInvites"
+msgstr "Pending invites"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.admin.title"
+msgstr "Admin panel"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "profile.admin.totalUsers"
+msgstr "Total users"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.badge.admin"
+msgstr "Admin"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.badge.autoSync"
+msgstr "Auto-sync active"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.badge.encrypted"
+msgstr "Encrypted"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.badge.localOnly"
+msgstr "Local only"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.description"
+msgstr "Your account, automatic sync, connected devices, and reading overview."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.guestAccount"
+msgstr "Not signed in"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.localAccount"
+msgstr "Local device"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.description"
+msgstr "A live snapshot of what is saved in your library."
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.history"
+msgstr "Chapters in history"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.shops"
+msgstr "Installed shops"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.theme"
+msgstr "Active theme"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.title"
+msgstr "Reading overview"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+msgid "profile.overview.titles"
+msgstr "Library titles"
+
+#. js-lingui-explicit-id
+#: app/components/shell/nav-items.ts
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/settings/nav-sections.ts
+msgid "profile.title"
+msgstr "Profile"
 
 #. js-lingui-explicit-id
 #: app/lib/provider-failure-report.ts
@@ -16113,6 +16259,57 @@ msgid "sync.devices.unnamed"
 msgstr "Unnamed device"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.continue"
+msgstr "Continue to app"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.doneBody"
+msgstr "Your shelf, reading progress, and preferences are ready on this device."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.doneTitle"
+msgstr "All synced!"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.errorBody"
+msgstr "We couldn’t reach your account right now. You can retry now or continue and let automatic sync finish in the background."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.errorTitle"
+msgstr "Couldn’t finish first sync"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.progressLabel"
+msgstr "Sync progress"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.retry"
+msgstr "Retry sync"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.startReading"
+msgstr "Start reading"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.syncingBody"
+msgstr "Bringing your library, reading progress, and settings onto this device. This only takes a moment."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.syncingTitle"
+msgstr "Syncing your library…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
@@ -16120,6 +16317,7 @@ msgid "sync.justNow"
 msgstr "Just now"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.last"
@@ -16142,6 +16340,7 @@ msgid "sync.local"
 msgstr "This device’s existing library was kept out of the account. Changes made while signed in still sync."
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
@@ -16156,6 +16355,7 @@ msgid "sync.notConfigured"
 msgstr "Sync isn’t configured in this build. MangaVerse works fully offline and without an account."
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.now"
 msgstr "Sync now"
@@ -16247,6 +16447,46 @@ msgstr "Page images and reading history stay on this device. The project owner c
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.privacy.encrypted"
 msgstr "Page images and reading history stay on this device. What syncs is encrypted and can only be read on your devices."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.configure"
+msgstr "Configure sync"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.connectDescription"
+msgstr "Sign in once to keep your library, chapters read, and settings synced automatically between desktop and web."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.connectTitle"
+msgstr "Sync your shelf across devices?"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.later"
+msgstr "Not now"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.oneTimeNote"
+msgstr "You’ll only see this reminder once. You can change sync settings anytime from Profile."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.protectDescription"
+msgstr "Automatic sync is active. Visit your Profile to review connected devices and protect your synced library with end-to-end encryption."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.protectTitle"
+msgstr "Finish setting up sync"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSetupPromptHost.tsx
+msgid "sync.prompt.setUp"
+msgstr "Set up sync"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx
@@ -16358,6 +16598,7 @@ msgid "sync.synced"
 msgstr "Synced: {pushed} uploaded, {pulled} downloaded."
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.syncing"
 msgstr "Syncing…"

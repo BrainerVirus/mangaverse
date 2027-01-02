@@ -25,7 +25,13 @@ import { useLocalDbStatus } from '../providers/local-db-provider.js';
 const CONNECTIVITY_CHIP = <ConnectivityChip />;
 
 /** Standalone routes linked from Settings that live outside `/settings/*` and still need a Back control. */
-const SETTINGS_SUBPAGE_PREFIXES = ['/backup', '/storage', '/theme', '/advanced'] as const;
+const SETTINGS_SUBPAGE_PREFIXES = [
+  '/profile',
+  '/backup',
+  '/storage',
+  '/theme',
+  '/advanced',
+] as const;
 
 function isSettingsSubpage(routeId: string | undefined): boolean {
   if (routeId === undefined) return false;
@@ -76,6 +82,18 @@ const LazyHomeSourcePromptHost = lazyExtra(() =>
 const LazyDefaultCatalogShopsHost = lazyExtra(() =>
   import('../components/DefaultCatalogShopsHost.js').then((module) => ({
     default: module.DefaultCatalogShopsHost,
+  })),
+);
+
+const LazyFirstSessionSyncHost = lazyExtra(() =>
+  import('../features/sync/components/FirstSessionSyncScreen.js').then((module) => ({
+    default: module.FirstSessionSyncHost,
+  })),
+);
+
+const LazySyncSetupPromptHost = lazyExtra(() =>
+  import('../features/sync/components/SyncSetupPromptHost.js').then((module) => ({
+    default: module.SyncSetupPromptHost,
   })),
 );
 
@@ -136,6 +154,12 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
           </Suspense>
           <Suspense fallback={null}>
             <LazyHomeSourcePromptHost />
+          </Suspense>
+          <Suspense fallback={null}>
+            <LazyFirstSessionSyncHost />
+          </Suspense>
+          <Suspense fallback={null}>
+            <LazySyncSetupPromptHost />
           </Suspense>
         </>
       ) : null}

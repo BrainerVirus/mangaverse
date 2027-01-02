@@ -14,15 +14,19 @@ import {
   DividedList,
   DividedRow,
   EmptyNote,
+  Fact,
+  FactList,
   Input,
   Label,
   PageColumn,
   PageColumns,
   PageHeader,
+  SegmentedControl,
   Skeleton,
   StateFrame,
   useStateReducer,
 } from '@app/design-system';
+import { ErrorState } from '@/components/LocalizedStates';
 import {
   inviteErrorMessage,
   inviteSentMessage,
@@ -193,27 +197,18 @@ function LocalizedInvitesPanel({ transport }: InvitesPanelProps) {
     return (
       <section aria-label={title} className="flex flex-col gap-6">
         {header}
-        <StateFrame padding="compact">
-          <div className="flex flex-col items-center gap-3">
-            <p className="text-sm text-muted-foreground" role="alert">
-              {t({
-                id: 'invites.loadFailed',
-                message: `Couldn’t load the invite list. ${reason}`,
-              })}
-            </p>
-            <Button
-              variant="outline"
-              disabled={list.isFetching}
-              onClick={() => {
-                void list.refetch();
-              }}
-            >
-              {list.isFetching
-                ? t({ id: 'invites.retrying', message: 'Retrying…' })
-                : t({ id: 'state.error.retry', message: 'Retry' })}
-            </Button>
-          </div>
-        </StateFrame>
+        <ErrorState
+          title={t({ id: 'invites.loadFailedTitle', message: 'Couldn’t load the invite list' })}
+          message={reason}
+          onRetry={() => {
+            void list.refetch();
+          }}
+          labels={{
+            retry: list.isFetching
+              ? t({ id: 'invites.retrying', message: 'Retrying…' })
+              : t({ id: 'state.error.retry', message: 'Retry' }),
+          }}
+        />
       </section>
     );
   }
@@ -484,6 +479,16 @@ function InviteCreateCard({
   );
 }
 
+type InviteeFilter = 'all' | 'active' | 'invited' | 'disabled';
+
+function matchesInviteeFilter(row: Invitee, filter: InviteeFilter, query: string): boolean {
+  if (filter === 'active' && row.status !== 'active') return false;
+  if (filter === 'invited' && row.status !== 'invited') return false;
+  if (filter === 'disabled' && row.status !== 'disabled') return false;
+  const trimmed = query.trim().toLowerCase();
+  return trimmed === '' || row.email.toLowerCase().includes(trimmed);
+}
+
 function InvitedAccountsCard({
   invitees,
   selfId,
@@ -504,6 +509,16 @@ function InvitedAccountsCard({
   onRemove: (row: Invitee) => void;
 }) {
   const { t } = useLingui();
+  const [filter, setFilter] = useStateReducer<InviteeFilter, InviteeFilter>(
+    (_, next) => next,
+    'all',
+  );
+  const [search, setSearch] = useStateReducer<string, string>((_, next) => next, '');
+  const activeCount = invitees.filter((row) => row.status === 'active').length;
+  const invitedCount = invitees.filter((row) => row.status === 'invited').length;
+  const disabledCount = invitees.filter((row) => row.status === 'disabled').length;
+  const filtered = invitees.filter((row) => matchesInviteeFilter(row, filter, search));
+
   return (
     <Card>
       <CardHeader>
@@ -511,16 +526,73 @@ function InvitedAccountsCard({
           {t({ id: 'invites.invitedAccounts', message: 'Invited accounts' })}
         </CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-4">
+        {invitees.length > 0 ? (
+          <div className="flex flex-col gap-3">
+            <FactList>
+              <Fact term={t({ id: 'profile.admin.totalUsers', message: 'Total users' })}>
+                {invitees.length}
+              </Fact>
+              <Fact term={t({ id: 'profile.admin.activeUsers', message: 'Active' })}>
+                {activeCount}
+              </Fact>
+              <Fact term={t({ id: 'profile.admin.pendingInvites', message: 'Pending invites' })}>
+                {invitedCount}
+              </Fact>
+              <Fact term={t({ id: 'profile.admin.disabledUsers', message: 'Disabled' })}>
+                {disabledCount}
+              </Fact>
+            </FactList>
+            <div className="flex flex-col gap-2">
+              <SegmentedControl<InviteeFilter>
+                label={t({ id: 'invites.filter.label', message: 'Filter users by status' })}
+                value={filter}
+                onChange={setFilter}
+                size="sm"
+                options={[
+                  { value: 'all', label: t({ id: 'invites.filter.all', message: 'All' }) },
+                  {
+                    value: 'active',
+                    label: t({ id: 'profile.admin.activeUsers', message: 'Active' }),
+                    ...(activeCount > 0 ? { count: activeCount } : {}),
+                  },
+                  {
+                    value: 'invited',
+                    label: t({ id: 'invites.filter.invited', message: 'Invited' }),
+                    ...(invitedCount > 0 ? { count: invitedCount } : {}),
+                  },
+                  {
+                    value: 'disabled',
+                    label: t({ id: 'profile.admin.disabledUsers', message: 'Disabled' }),
+                    ...(disabledCount > 0 ? { count: disabledCount } : {}),
+                  },
+                ]}
+              />
+              {invitees.length > 3 ? (
+                <Input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  aria-label={t({ id: 'invites.search.label', message: 'Filter users by email' })}
+                  placeholder={t({ id: 'invites.search.placeholder', message: 'Filter by email…' })}
+                />
+              ) : null}
+            </div>
+          </div>
+        ) : null}
         {invitees.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t({ id: 'invites.empty', message: 'No one has been invited yet.' })}
+          </p>
+        ) : filtered.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t({ id: 'invites.filter.empty', message: 'No users match this filter.' })}
           </p>
         ) : (
           <DividedList
             aria-label={t({ id: 'invites.invitedAccounts', message: 'Invited accounts' })}
           >
-            {invitees.map((row) => (
+            {filtered.map((row) => (
               <InviteeRow
                 key={row.userId}
                 row={row}

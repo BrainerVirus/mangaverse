@@ -13,6 +13,7 @@ describe('SETTINGS_NAV_SECTIONS', () => {
       '/theme',
       '/settings/updates',
       '/settings/shelves',
+      '/profile',
       '/extensions',
       '/backup',
       '/storage',

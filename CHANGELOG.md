@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- First-session blocking sync screen featuring the active theme mascot, live progress bar, GPU confetti celebration on completion (respecting reduced motion), and graceful offline retry/continue recovery, paired with a one-time sync configuration prompt sheet when sync has not yet been set up.
+- Dedicated User Profile view (`/profile`, accessible from Settings and the mobile More sheet) showing the reader's active mascot identity, sync/encryption status, live library snapshot, connected devices, and an owner-only Admin Panel entry, alongside enhanced user summary metrics and status/email filters on the Admin Panel (`/advanced/invites`).
 - `/backup` now contrasts manual on-demand backup snapshots with live account sync status (automatic cadence, last-synced time, pending changes, and a direct link to Sync settings, or device-only storage guidance when signed out) (#1000).
 - Promoted MangaDex 0.1.3 (revision 2), Flame Comics 1.1.0, and Dynasty Scans 1.1.0 to the production gateway policy.
 - v2 recipes can now extract embedded JSON payloads from HTML pages (`jsonScript`), substitute per-item fields in JSON templates (`values`), and filter JSON item lists (`itemFilter`), unlocking direct CDN covers and full Discover sections on Next.js sources such as Flame Comics.

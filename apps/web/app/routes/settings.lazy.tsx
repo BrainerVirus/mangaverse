@@ -27,6 +27,7 @@ import { formatReaderSetting, localizeSettingsNav } from '@/features/settings';
 import { SettingsIndexPage } from '@/features/settings/components/SettingsIndexPage.js';
 import { getThemePreset, isThemePresetId } from '@/features/theme/presets.js';
 import { resolveThemeAppearance } from '@/features/theme/resolve-theme.js';
+import { loadSyncOverview, readSyncConfig, syncQueryKeys } from '@/features/sync';
 
 export const Route = createLazyFileRoute('/settings')({
   component: SettingsRoute,
@@ -86,8 +87,14 @@ function LocalizedSettingsRoute() {
     queryFn: () => fetchStorageSummary({ db: db!, adapter, capabilities }),
     enabled: dbReady,
   });
+  const syncOverviewQuery = useQuery({
+    queryKey: syncQueryKeys.overview(),
+    queryFn: () => loadSyncOverview(db, readSyncConfig() !== null),
+    enabled: dbReady,
+  });
   const readerMode = readerQuery.data?.settings.readingMode;
   const storageSummary = storageQuery.data;
+  const syncOverview = syncOverviewQuery.data;
   const desktop = useSyncExternalStore(
     subscribeUpdateBridge,
     hasUpdateBridgeSnapshot,
@@ -97,6 +104,13 @@ function LocalizedSettingsRoute() {
     (section) => ({
       ...section,
       items: section.items.map((item) => {
+        if (item.to === '/profile' && syncOverview !== undefined) {
+          return {
+            ...item,
+            value:
+              syncOverview.email ?? t({ id: 'profile.accountAndSync', message: 'Account & sync' }),
+          };
+        }
         if (item.to === '/theme') {
           const theme = isThemePresetId(themeSettings.themeId)
             ? getThemePreset(themeSettings.themeId).name
