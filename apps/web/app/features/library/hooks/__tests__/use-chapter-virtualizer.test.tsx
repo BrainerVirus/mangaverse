@@ -139,7 +139,7 @@ describe('useChapterVirtualizer', () => {
     expect(list).toHaveAttribute('data-virtualized', 'true');
     // Subpixel 640.3333333 rounds to integer 640 to stop 3x DPR scroll jitter.
     expect(list).toHaveAttribute('data-margin', '640');
-    expect(virtualizerMocks.lastOptions?.overscan).toBeGreaterThanOrEqual(20);
+    expect(virtualizerMocks.lastOptions?.overscan).toBe(16);
     expect(virtualizerMocks.lastOptions?.useFlushSync).toBe(false);
   });
 

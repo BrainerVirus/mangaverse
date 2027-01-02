@@ -15,11 +15,22 @@ const CHAPTER_VIRTUALIZE_MIN_ROWS = 40;
 const CHAPTER_ROW_ESTIMATE_PX = 64;
 
 /**
- * Overscan rows above and below the viewport. Fast 120Hz mobile Safari momentum scrolls can
- * advance over 1,000px on the compositor before the main thread commits, so 20 rows (~1,280px)
- * prevents blank dark gaps while still capping mounted DOM rows.
+ * Overscan lines above and below the viewport. Fast 120Hz mobile Safari momentum scrolls can
+ * advance over 1,000px on the compositor before the main thread commits, so 1-column mobile lists
+ * keep 16 overscan lines (~1,024px) while multi-column desktop lists scale down per column
+ * (8 lines at 2 columns = 16 chapter rows) to keep mounted DOM rows bounded (< 40).
  */
-const CHAPTER_VIRTUALIZE_OVERSCAN = 20;
+const CHAPTER_VIRTUALIZE_OVERSCAN_SINGLE = 16;
+const CHAPTER_VIRTUALIZE_OVERSCAN_MIN = 8;
+
+function chapterOverscan(columns: number): number {
+  return columns <= 1
+    ? CHAPTER_VIRTUALIZE_OVERSCAN_SINGLE
+    : Math.max(
+        CHAPTER_VIRTUALIZE_OVERSCAN_MIN,
+        Math.floor(CHAPTER_VIRTUALIZE_OVERSCAN_SINGLE / columns),
+      );
+}
 
 function shouldVirtualizeChapters(rowCount: number): boolean {
   return rowCount >= CHAPTER_VIRTUALIZE_MIN_ROWS;
@@ -35,12 +46,13 @@ function fallbackVirtualRows(
   lineCount: number,
   scrollTop: number,
   scrollMargin: number,
+  overscan: number,
 ): readonly VirtualItem[] {
   if (lineCount <= 0) return [];
   const relativeOffset = Math.max(0, scrollTop - scrollMargin);
   const anchor = Math.min(lineCount - 1, Math.floor(relativeOffset / CHAPTER_ROW_ESTIMATE_PX));
-  const start = Math.max(0, anchor - CHAPTER_VIRTUALIZE_OVERSCAN);
-  const end = Math.min(lineCount - 1, anchor + CHAPTER_VIRTUALIZE_OVERSCAN + 12);
+  const start = Math.max(0, anchor - overscan);
+  const end = Math.min(lineCount - 1, anchor + overscan + 12);
   const items: VirtualItem[] = [];
   for (let index = start; index <= end; index += 1) {
     const rowStart = scrollMargin + index * CHAPTER_ROW_ESTIMATE_PX;
@@ -101,6 +113,7 @@ export function useChapterVirtualizer(rowCount: number): ChapterVirtualizer {
   const { scrollParent } = useScrollParent(regionRef);
   const scrollMargin = useScrollMargin(containerRef, scrollParent, rowCount > 0);
   const isVirtualized = scrollParent !== null && shouldVirtualizeChapters(rowCount);
+  const overscan = chapterOverscan(columns);
 
   // oxlint-disable-next-line react/incompatible-library, react-hooks-js/incompatible-library -- TanStack Virtual returns imperative measure/getVirtualItems closures; skipping compiler memoization of this list is the intended, documented behaviour (ruling recorded)
   const virtualizer = useVirtualizer({
@@ -108,7 +121,7 @@ export function useChapterVirtualizer(rowCount: number): ChapterVirtualizer {
     getScrollElement: () => scrollParent,
     initialOffset: () => scrollParent?.scrollTop ?? 0,
     estimateSize: () => CHAPTER_ROW_ESTIMATE_PX,
-    overscan: CHAPTER_VIRTUALIZE_OVERSCAN,
+    overscan,
     scrollMargin,
     // Keep passive scroll events off synchronous `flushSync` commits so iOS Safari 120Hz
     // momentum scrolling never stalls the main thread and leaves blank gaps.
@@ -119,7 +132,7 @@ export function useChapterVirtualizer(rowCount: number): ChapterVirtualizer {
   const virtualRows = isVirtualized ? virtualizer.getVirtualItems() : [];
   const rows =
     isVirtualized && virtualRows.length === 0 && lineCount > 0
-      ? fallbackVirtualRows(lineCount, scrollParent?.scrollTop ?? 0, scrollMargin)
+      ? fallbackVirtualRows(lineCount, scrollParent?.scrollTop ?? 0, scrollMargin, overscan)
       : virtualRows;
   const totalSize =
     virtualizer.getTotalSize() || (isVirtualized ? lineCount * CHAPTER_ROW_ESTIMATE_PX : 0);
