@@ -218,6 +218,8 @@ test('Given a verified preview, When reloaded without consent, Then startup clea
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
+  // Clear requests from the pre-sign-out session setup so the assertion below covers only the preview + reload.
+  upstream.requests.length = 0;
   await openPreview(page);
   const cookies = async () =>
     (await page.context().cookies()).filter((cookie) => cookie.name.startsWith('__Host-mv-'));
