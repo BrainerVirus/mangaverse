@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Profile hero card now keeps email addresses and sync status badges readable on single lines across phones and desktop, and the one-time sync setup prompt closes immediately when navigating away from home routes.
 - Mobile edge-swipe back and forward gestures now suppress competing View Transitions reliably, History row swipes no longer trigger clipped or duplicate `view-transition-name` errors, and aborted View Transitions recover cleanly without failing navigation.
 - Primary shell routes now warm gently on idle and on touch/pointer-down, eliminating cold-start lazy-chunk delays and blank jumps on first mobile tab visits, and hierarchical routes settle with GPU-composited `push`/`pop` transitions (without double-animating over active cover flights).
 - Cover-travel transitions stop polling layout/computed styles on every animation frame, and first Reader open defers initial filmstrip thumbnail hydration while serializing thumbnail downscales behind full-page decodes to keep 60–120fps smooth.
