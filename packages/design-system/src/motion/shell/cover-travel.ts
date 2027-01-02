@@ -99,8 +99,8 @@ let activeNamedElement: HTMLElement | null = null;
 let installedCount = 0;
 let uninstallListeners: (() => void) | null = null;
 
-function clearNamedElement(): void {
-  if (activeNamedElement !== null) {
+function clearNamedElement(expected?: HTMLElement): void {
+  if (activeNamedElement !== null && (expected === undefined || activeNamedElement === expected)) {
     activeNamedElement.style.removeProperty('view-transition-name');
     activeNamedElement = null;
   }
@@ -507,8 +507,10 @@ function fly(origin: Origin, landing: HTMLElement, start: Keyframe, place: Place
     if (!target.isConnected) {
       const next = findLanding(origin);
       if (next !== null) {
+        observer?.disconnect();
         target = next;
         targetLook = lookOf(target);
+        observer?.observe(target);
       }
     }
     if (!target.isConnected) return;
@@ -637,6 +639,9 @@ export function withCoverTravel(
   const { style } = origin.element;
   style.setProperty('view-transition-name', NAME);
   activeNamedElement = origin.element;
+  // Arm before `startViewTransition` runs `commit()` so `AnimatedRouteOutlet` sees the active
+  // cover-travel flight during the commit render instead of after `transition.ready`.
+  coverTransitionAt = performance.now();
   let landing: HTMLElement | null = null;
   let committed = false;
   const runCommitOnce = () => {
@@ -646,7 +651,7 @@ export function withCoverTravel(
   };
   const transition = document.startViewTransition(async () => {
     // The browser has its picture of the cover; clear the name even if `commit` throws.
-    clearNamedElement();
+    clearNamedElement(origin.element);
     await runCommitOnce();
     landing = current === flight ? findLanding(origin) : null;
   });
@@ -654,21 +659,27 @@ export function withCoverTravel(
     () => {
       const awaited = origin.id !== null && openedFrom.get(origin.id) === to;
       if (current !== flight || (landing === null && !awaited)) {
+        if (current === flight) coverTransitionAt = null;
         transition.skipTransition();
         return;
       }
-      coverTransitionAt = performance.now();
       const place = placer(origin);
       const start = place(origin.rect, origin.look);
       if (landing === null) holdFor(origin, start, place);
       else fly(origin, landing, start, place);
     },
     // Skipped: a newer navigation, a hidden tab, or Safari duplicate/abort. Clean up cleanly.
-    () => clearNamedElement(),
+    () => {
+      clearNamedElement(origin.element);
+      if (current === flight) coverTransitionAt = null;
+    },
   );
-  transition.finished.then(clearNamedElement, clearNamedElement);
-  return transition.updateCallbackDone.catch(() => {
-    clearNamedElement();
+  const cleanupOwnName = () => clearNamedElement(origin.element);
+  transition.finished.then(cleanupOwnName, cleanupOwnName);
+  return transition.updateCallbackDone.catch((error: unknown) => {
+    clearNamedElement(origin.element);
+    if (current === flight) coverTransitionAt = null;
+    if (committed) throw error;
     return runCommitOnce();
   });
 }

@@ -267,6 +267,11 @@ describe('downscaleForDisplay', () => {
     gates[2]?.();
     const results = await Promise.all([thumb1, thumb2, page1]);
     expect(results.every((blob) => blob !== undefined)).toBe(true);
+    expect(
+      createImageBitmapStub.mock.calls
+        .map(([, options]) => options?.resizeQuality)
+        .filter((quality): quality is string => quality !== undefined),
+    ).toEqual(['medium', 'high', 'medium']);
     expect(encodeCalls).toEqual(
       expect.arrayContaining([
         { type: 'image/jpeg', quality: 0.8 },

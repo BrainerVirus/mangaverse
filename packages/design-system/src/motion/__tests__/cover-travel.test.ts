@@ -453,15 +453,76 @@ describe('cover travel', () => {
     expect(card.style.getPropertyValue('view-transition-name')).toBe('');
   });
 
-  it('marks cover travel active once per flight so the route outlet does not double-animate', async () => {
+  it('marks cover travel active during commit so the route outlet does not double-animate', async () => {
     const card = cover('m-1', { x: 0, y: 0 });
     pressCover(card);
+    let activeDuringCommit = false;
     await withCoverTravel(async () => {
+      activeDuringCommit = consumeCoverTravelTransition();
       card.remove();
       cover('m-1', { x: 40, y: 60 }, 'data-detail-cover');
     }, PAGE);
-    await Promise.resolve();
-    expect(consumeCoverTravelTransition()).toBe(true);
+    expect(activeDuringCommit).toBe(true);
     expect(consumeCoverTravelTransition()).toBe(false);
+  });
+
+  it('propagates real commit rejections instead of swallowing navigation errors', async () => {
+    const card = cover('m-1', { x: 0, y: 0 });
+    pressCover(card);
+    const boom = new Error('navigation failed');
+    await expect(
+      withCoverTravel(async () => {
+        throw boom;
+      }, PAGE),
+    ).rejects.toThrow('navigation failed');
+    expect(card.style.getPropertyValue('view-transition-name')).toBe('');
+  });
+
+  it('overlapping transitions never strip view-transition-name from the newer cover', async () => {
+    const first = cover('m-1', { x: 0, y: 0 });
+    const second = cover('m-2', { x: 100, y: 0 });
+
+    let rejectFirstReady!: (reason?: unknown) => void;
+    let resolveSecondUpdate!: () => void;
+    const firstReady = new Promise<void>((_, reject) => {
+      rejectFirstReady = reject;
+    });
+    const secondUpdate = new Promise<void>((resolve) => {
+      resolveSecondUpdate = resolve;
+    });
+
+    startViewTransition.mockImplementationOnce(() => ({
+      updateCallbackDone: Promise.resolve(),
+      ready: firstReady,
+      finished: firstReady.catch(() => undefined),
+      skipTransition,
+    }));
+    startViewTransition.mockImplementationOnce((update: () => Promise<void>) => ({
+      updateCallbackDone: secondUpdate.then(update),
+      ready: secondUpdate,
+      finished: secondUpdate,
+      skipTransition,
+    }));
+
+    pressCover(first);
+    const p1 = withCoverTravel(async () => {}, PAGE);
+    pressCover(second);
+    const p2 = withCoverTravel(
+      async () => {
+        second.remove();
+        cover('m-2', { x: 40, y: 60 }, 'data-detail-cover');
+      },
+      { ...PAGE, to: '/manga/m-2', title: 'm-2' },
+    );
+
+    // First transition is aborted while second is still capturing its old snapshot.
+    rejectFirstReady(new DOMException('Skipped', 'AbortError'));
+    await p1;
+    await Promise.resolve();
+    expect(second.style.getPropertyValue('view-transition-name')).toBe('cover-travel');
+
+    resolveSecondUpdate();
+    await p2;
+    expect(second.style.getPropertyValue('view-transition-name')).toBe('');
   });
 });

@@ -16,6 +16,7 @@ const router = vi.hoisted(() => ({
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn<(options: unknown) => Promise<void>>(),
+  useRouter: () => ({ preloadRoute: vi.fn<() => Promise<void>>(async () => undefined) }),
   useLocation: () => ({ pathname: router.pathname }),
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
     select({ location: { pathname: router.pathname }, resolvedLocation: undefined }),

@@ -329,6 +329,8 @@ export function useCachedPageIndexes({
         cancelled = true;
       };
     }
+    // Drop the prior chapter's cached badges right away before the settle timer runs.
+    setCached(new Set());
     const timer = setTimeout(runLookup, INITIAL_THUMBNAIL_SETTLE_MS);
     return () => {
       cancelled = true;
