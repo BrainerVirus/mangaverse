@@ -5,6 +5,7 @@ import {
   mobileMoreItems,
   mobileTabs,
   navDirection,
+  routeTransitionDirection,
   sidebarNavGroups,
 } from '../nav-items.js';
 
@@ -119,5 +120,20 @@ describe('navDirection', () => {
   it('reads hub pages through their tab, so a Settings hub page still travels', () => {
     expect(navDirection('/search', '/backup')).toBe('forward');
     expect(navDirection('/backup', '/library')).toBe('back');
+  });
+});
+
+describe('routeTransitionDirection', () => {
+  it('uses push/pop for hierarchical drill-in and return, tab order across tabs, and none for reader', () => {
+    expect(routeTransitionDirection('/settings', '/backup')).toBe('push');
+    expect(routeTransitionDirection('/backup', '/settings')).toBe('pop');
+    expect(routeTransitionDirection('/extensions', '/extensions/mangadex')).toBe('push');
+    expect(routeTransitionDirection('/extensions/mangadex', '/extensions')).toBe('pop');
+    expect(routeTransitionDirection('/library', '/manga/m-1')).toBe('push');
+    expect(routeTransitionDirection('/manga/m-1', '/library')).toBe('pop');
+    expect(routeTransitionDirection('/discover', '/search')).toBe('forward');
+    expect(routeTransitionDirection('/search', '/discover')).toBe('back');
+    expect(routeTransitionDirection('/manga/m-1', '/reader/c-1')).toBe('none');
+    expect(routeTransitionDirection('/reader/c-1', '/manga/m-1')).toBe('none');
   });
 });

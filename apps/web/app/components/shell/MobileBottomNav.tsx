@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useLingui } from '@lingui/react/macro';
-import { Link, useBlocker, useRouterState } from '@tanstack/react-router';
+import { Link, useBlocker, useRouter, useRouterState } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, Menu, SparkIcon } from '@app/design-system/icons';
 import {
   Sheet,
@@ -65,7 +65,11 @@ function LocalizedMobileBottomNav() {
     setSheet((current) => (open ? { open, page: 'more' } : { ...current, open }));
   const releaseCount = useUnseenReleaseCount();
   const { themeName, themeLabel } = useThemeSummary();
+  const router = useRouter();
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
+  const preloadTo = (to: string) => {
+    void router.preloadRoute({ to }).catch(() => undefined);
+  };
   const { changeOpen, onOpenChangeComplete, closeThenNavigate, cancelPending, dropPickOnUnmount } =
     useSheetNavigation(setSheetOpen, 'mobile-nav.more-sheet');
 
@@ -244,6 +248,7 @@ function LocalizedMobileBottomNav() {
                   key={to}
                   to={to}
                   activeOptions={{ exact: true }}
+                  onPointerDown={() => preloadTo(to)}
                   onClick={cancelPending}
                   aria-label={navItemLabel(item, itemCount, i18n)}
                   aria-current={isActive ? 'page' : undefined}

@@ -16,6 +16,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Mobile edge-swipe back and forward gestures now suppress competing View Transitions reliably, History row swipes no longer trigger clipped or duplicate `view-transition-name` errors, and aborted View Transitions recover cleanly without failing navigation.
+- Primary shell routes now warm gently on idle and on touch/pointer-down, eliminating cold-start lazy-chunk delays and blank jumps on first mobile tab visits, and hierarchical routes settle with GPU-composited `push`/`pop` transitions (without double-animating over active cover flights).
+- Cover-travel transitions stop polling layout/computed styles on every animation frame, and first Reader open defers initial filmstrip thumbnail hydration while serializing thumbnail downscales behind full-page decodes to keep 60–120fps smooth.
 - Covers that share a memory-cache key with another card on the same page (such as Discover hero and section rails) no longer get stuck as placeholders when the sibling populates the memory cache between render and effect.
 - Web gateway resource plans (`cover` and `page`) now accept bare numeric asset cache-buster timestamps (such as `?1359562508`), fixing cover loading on sites like Dynasty Scans.
 - Expanded Discover sections no longer snap scroll back when page 2 loads, Most read cards now have the library heart button, Discover poster cover fades stay above arriving cover art during swipes, and app error states render the crafted themed status scene instead of a raw red alert box.

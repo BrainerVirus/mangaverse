@@ -127,6 +127,7 @@ function matchesPrefix(currentPath: string, prefix: string): boolean {
 const NAV_ORDER: readonly NavItem[] = sidebarNavGroups.flatMap((group) => group.items);
 
 export type TabDirection = 'forward' | 'back' | 'none';
+export type RouteNavDirection = TabDirection | 'push' | 'pop';
 
 /**
  * Which way a navigation moves through the tab order: deeper into the order is forward, back
@@ -138,6 +139,50 @@ export function navDirection(fromPath: string, toPath: string): TabDirection {
   const toIndex = NAV_ORDER.findIndex((item) => isNavActive(toPath, item));
   if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return 'none';
   return toIndex > fromIndex ? 'forward' : 'back';
+}
+
+const TOP_LEVEL_ROUTES = new Set([
+  '/discover',
+  '/library',
+  '/search',
+  '/library/history',
+  '/extensions',
+  '/settings',
+]);
+
+function routeDepth(pathname: string): number {
+  if (pathname === '/' || TOP_LEVEL_ROUTES.has(pathname)) return 0;
+  if (pathname.startsWith('/reader/')) return -1;
+  if (pathname.startsWith('/manga/')) return 1;
+  if (pathname === '/advanced') return 1;
+  if (pathname.startsWith('/advanced/')) return 2;
+  if (
+    pathname.startsWith('/settings/') ||
+    pathname === '/backup' ||
+    pathname === '/storage' ||
+    pathname === '/theme' ||
+    pathname.startsWith('/theme/') ||
+    pathname.startsWith('/extensions/') ||
+    pathname.startsWith('/library/')
+  ) {
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * Full navigation direction for the shell outlet: cross-tab switches travel along the nav order
+ * (`forward`/`back`), while hierarchical drill-ins and returns within a hub or into a title detail
+ * travel with a calm `push`/`pop`. Reader transitions stay directionless (`none`).
+ */
+export function routeTransitionDirection(fromPath: string, toPath: string): RouteNavDirection {
+  if (fromPath.startsWith('/reader/') || toPath.startsWith('/reader/')) return 'none';
+  const tab = navDirection(fromPath, toPath);
+  if (tab !== 'none') return tab;
+  const fromDepth = routeDepth(fromPath);
+  const toDepth = routeDepth(toPath);
+  if (fromDepth < 0 || toDepth < 0 || fromDepth === toDepth) return 'none';
+  return toDepth > fromDepth ? 'push' : 'pop';
 }
 
 /**

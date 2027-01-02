@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  consumeCoverTravelTransition,
   consumeUaRouteTransition,
   installCoverTravel,
   pressCover,
@@ -387,5 +388,80 @@ describe('cover travel', () => {
       window.removeEventListener('popstate', routerPopState);
       uninstall();
     }
+  });
+
+  it('suppresses view transitions on right-edge swipe-forward gestures', async () => {
+    const uninstall = installCoverTravel();
+    try {
+      const card = cover('m-1', { x: 0, y: 0 });
+      const start = new Event('touchstart');
+      Object.defineProperty(start, 'touches', {
+        value: [{ clientX: window.innerWidth - 10, clientY: 300 }],
+      });
+      window.dispatchEvent(start);
+      const move = new Event('touchmove');
+      Object.defineProperty(move, 'touches', {
+        value: [{ clientX: window.innerWidth - 60, clientY: 302 }],
+      });
+      window.dispatchEvent(move);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+
+      await withCoverTravel(async () => {
+        card.remove();
+        cover('m-1', { x: 40, y: 60 }, 'data-detail-cover');
+      }, PAGE);
+      expect(startViewTransition).not.toHaveBeenCalled();
+      expect(consumeUaRouteTransition()).toBe(true);
+    } finally {
+      uninstall();
+    }
+  });
+
+  it('skips lifting a cover inside an actively swiped history row', async () => {
+    const row = document.createElement('li');
+    row.setAttribute('data-swipe-row', '');
+    row.setAttribute('data-swipe-start', '');
+    row.append(cover('m-1', { x: 5, y: 6 }));
+    document.body.append(row);
+    pressCover(row);
+
+    const commit = vi.fn<() => Promise<void>>(async () => {
+      row.remove();
+      cover('m-1', { x: 40, y: 60 }, 'data-detail-cover');
+    });
+    await withCoverTravel(commit, PAGE);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(startViewTransition).not.toHaveBeenCalled();
+  });
+
+  it('recovers cleanly and runs commit when startViewTransition aborts or rejects', async () => {
+    const card = cover('m-1', { x: 0, y: 0 });
+    pressCover(card);
+    startViewTransition.mockImplementationOnce(() => ({
+      updateCallbackDone: Promise.reject(new DOMException('Transition aborted', 'AbortError')),
+      ready: Promise.reject(new DOMException('Transition aborted', 'AbortError')),
+      finished: Promise.reject(new DOMException('Transition aborted', 'AbortError')),
+      skipTransition,
+    }));
+
+    const commit = vi.fn<() => Promise<void>>(async () => {
+      card.remove();
+      cover('m-1', { x: 40, y: 60 }, 'data-detail-cover');
+    });
+    await expect(withCoverTravel(commit, PAGE)).resolves.toBeUndefined();
+    expect(commit).toHaveBeenCalledOnce();
+    expect(card.style.getPropertyValue('view-transition-name')).toBe('');
+  });
+
+  it('marks cover travel active once per flight so the route outlet does not double-animate', async () => {
+    const card = cover('m-1', { x: 0, y: 0 });
+    pressCover(card);
+    await withCoverTravel(async () => {
+      card.remove();
+      cover('m-1', { x: 40, y: 60 }, 'data-detail-cover');
+    }, PAGE);
+    await Promise.resolve();
+    expect(consumeCoverTravelTransition()).toBe(true);
+    expect(consumeCoverTravelTransition()).toBe(false);
   });
 });
