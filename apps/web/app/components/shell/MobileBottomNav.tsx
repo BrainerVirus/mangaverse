@@ -43,6 +43,7 @@ const TAB_INDICATOR_CLASS = 'flex h-7 w-12 shrink-0 items-center justify-center 
 interface MoreSheet {
   readonly open: boolean;
   readonly page: 'more' | 'theme';
+  readonly returned: boolean;
 }
 
 /** The phone's bottom tab bar and its "More" sheet; below the tablet class only (DESIGN.md §6). */
@@ -56,13 +57,13 @@ export function MobileBottomNav() {
 
 function LocalizedMobileBottomNav() {
   const { t, i18n } = useLingui();
-  const [sheet, setSheet] = useState<MoreSheet>({ open: false, page: 'more' });
+  const [sheet, setSheet] = useState<MoreSheet>({ open: false, page: 'more', returned: false });
   const themePage = sheet.page === 'theme';
   const backRef = useRef<HTMLButtonElement>(null);
   const themeRowRef = useRef<HTMLButtonElement>(null);
   // Every opening starts on More.
   const setSheetOpen = (open: boolean) =>
-    setSheet((current) => (open ? { open, page: 'more' } : { ...current, open }));
+    setSheet((current) => (open ? { open, page: 'more', returned: false } : { ...current, open }));
   const releaseCount = useUnseenReleaseCount();
   const { themeName, themeLabel } = useThemeSummary();
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
@@ -72,11 +73,11 @@ function LocalizedMobileBottomNav() {
   // The pressed control leaves with its page, so focus moves to the new page's counterpart; the
   // synchronous render is what lets the handler reach it.
   const openThemePage = () => {
-    flushSync(() => setSheet({ open: true, page: 'theme' }));
+    flushSync(() => setSheet({ open: true, page: 'theme', returned: false }));
     backRef.current?.focus();
   };
   const showMorePage = useCallback(() => {
-    flushSync(() => setSheet({ open: true, page: 'more' }));
+    flushSync(() => setSheet({ open: true, page: 'more', returned: true }));
     themeRowRef.current?.focus();
   }, []);
   // A ref callback: the open Theme page takes Android's Back for as long as it is mounted, above
@@ -144,7 +145,7 @@ function LocalizedMobileBottomNav() {
                 <div
                   // Not while the sheet slides out: a Back then must not reopen it.
                   ref={sheet.open ? takeAndroidBack : undefined}
-                  className="flex flex-col gap-3.5"
+                  className="animate-sheet-page-push motion-reduce:animate-none flex flex-col gap-3.5"
                 >
                   <ThemeOptions layout="sheet" />
                   <button
@@ -159,7 +160,12 @@ function LocalizedMobileBottomNav() {
               </SheetBody>
             </>
           ) : (
-            <>
+            <div
+              className={cn(
+                'flex flex-col gap-4',
+                sheet.returned && 'animate-sheet-page-pop motion-reduce:animate-none',
+              )}
+            >
               <SheetHeader>
                 <SheetTitle>{t({ id: 'library.more', message: 'More' })}</SheetTitle>
                 <SheetDescription className="sr-only">
@@ -198,7 +204,7 @@ function LocalizedMobileBottomNav() {
                   </button>
                 }
               />
-            </>
+            </div>
           )}
         </SheetContent>
       </Sheet>

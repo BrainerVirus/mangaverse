@@ -331,7 +331,7 @@ function ActionMenuSheetHeading({
   }
   return (
     <div data-slot="action-menu-peek" className="flex flex-col gap-2">
-      <div className="-mx-4 -mt-2 overflow-hidden rounded-t-glass">
+      <div className="-mx-4 overflow-hidden rounded-t-glass">
         <div aria-hidden="true" className="peek-art">
           {peek.art}
         </div>

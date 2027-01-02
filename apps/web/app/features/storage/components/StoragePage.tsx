@@ -120,17 +120,15 @@ function ActionStatus({
       ) : null}
 
       {lastActionError ? (
-        <Alert variant="destructive">
-          <AlertTitle>
-            {t({ id: 'storage.actionFailedTitle', message: `Action failed` })}
-          </AlertTitle>
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-            <span>{lastActionError}</span>
-            <Button variant="ghost" size="sm" onClick={onDismissActionStatus}>
+        <ErrorState
+          title={t({ id: 'storage.actionFailedTitle', message: `Action failed` })}
+          message={lastActionError}
+          extraActions={
+            <Button variant="outline" size="sm" onClick={onDismissActionStatus}>
               {t({ id: 'storage.dismiss', message: `Dismiss` })}
             </Button>
-          </AlertDescription>
-        </Alert>
+          }
+        />
       ) : null}
     </>
   );
