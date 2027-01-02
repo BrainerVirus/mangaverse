@@ -85,6 +85,7 @@ async function driveLandingStates(
   width: number,
   themeName: string,
   theme?: { readonly themeId: keyof typeof THEMES; readonly dark: boolean },
+  options?: { readonly expectUploadDialog?: boolean },
 ): Promise<void> {
   const errors = collectErrors(page);
   await stubCapableHardware(page);
@@ -245,9 +246,19 @@ async function driveLandingStates(
   expect((await heading.boundingBox())!.y).toBeCloseTo(heroBox!.y, 0);
   await shot(page, testInfo, `${themeName}-${width}-5-code-invalid`);
 
-  // The right code auto-completes on hosted web without any local-only upload dialog.
+  // Empty devices auto-complete on hosted web; devices with saved local settings or library data
+  // show the upload dialog (without "Keep local only") before entering the app.
   await code.fill('123456');
-  await expect(page.getByRole('dialog', { name: /Upload this device’s library/ })).toHaveCount(0);
+  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
+  if (options?.expectUploadDialog) {
+    await expect(preview).toBeVisible({ timeout: 20_000 });
+    await expect(preview.getByRole('button', { name: 'Keep local only' })).toHaveCount(0);
+    await expectNoOverflow(page, `${themeName} ${width} upload-preview`);
+    await preview.getByRole('button', { name: 'Upload library' }).click();
+    await expect(preview).toBeHidden({ timeout: 20_000 });
+  } else {
+    await expect(preview).toHaveCount(0);
+  }
   await expect(page).toHaveURL(/\/(onboarding|library|discover)/, { timeout: 20_000 });
   await expectNoOverflow(page, `${themeName} ${width} signed-in`);
   await shot(page, testInfo, `${themeName}-${width}-6-signed-in`);
@@ -359,10 +370,17 @@ for (const mode of THEME_MODES) {
     await page.getByRole('button', { name: 'Sign out' }).click({ timeout: 20_000 });
     await expect(page).toHaveURL(/[?&]signIn=true/, { timeout: 30_000 });
     await expect(page.locator('html')).toHaveAttribute('data-display-font', THEMES[mode.themeId]);
-    await driveLandingStates(page, testInfo, 390, mode.name, {
-      themeId: mode.themeId,
-      dark: mode.dark,
-    });
+    await driveLandingStates(
+      page,
+      testInfo,
+      390,
+      mode.name,
+      {
+        themeId: mode.themeId,
+        dark: mode.dark,
+      },
+      { expectUploadDialog: true },
+    );
   });
 }
 
