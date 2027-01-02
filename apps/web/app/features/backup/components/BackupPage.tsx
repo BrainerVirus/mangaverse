@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import type { I18n } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
-import { useLingui } from '@lingui/react/macro';
+import { Plural, useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { RestorePreviewReport } from '@/data/backup-repository';
 import type { BackupDocumentV1 } from '@app/shared';
+import { formatLastSync, type SyncOverview } from '@/features/sync';
 import {
   ActionBar,
   ActionBarButton,
@@ -52,6 +53,9 @@ export interface BackupPageProps {
   readonly preview?: RestorePreviewReport | null;
   readonly restoreError?: string | null;
   readonly restoreSuccess?: boolean;
+  /** Current account sync state so `/backup` can contrast manual files with live sync (#1000). */
+  readonly syncOverview?: SyncOverview | null;
+  readonly onOpenSyncSettings?: () => void;
   onExport: () => void;
   onSelectFile: (content: string) => void;
   /**
@@ -284,9 +288,119 @@ function useBackupHeader() {
     description: t({
       id: 'backup.description',
       message:
-        'Export your library, categories, reading progress, shops, and settings to a local file. Import a backup to replace current local data.',
+        'Create manual backup snapshots on demand, or import a file to replace local data. Local backup files are not scheduled automatically.',
     }),
   };
+}
+
+function SyncClarificationSection({
+  syncOverview,
+  onOpenSyncSettings,
+}: {
+  readonly syncOverview: SyncOverview | null;
+  readonly onOpenSyncSettings: (() => void) | undefined;
+}) {
+  const { t } = useLingui();
+  if (syncOverview === null) return null;
+
+  if (syncOverview.signedIn) {
+    const statusLabel = syncOverview.generationStopped
+      ? t({
+          id: 'backup.sync.statusStopped',
+          message: 'Paused — sync data was deleted from another device',
+        })
+      : syncOverview.keyNeeded
+        ? t({
+            id: 'backup.sync.statusKeyNeeded',
+            message: 'Encryption key needed',
+          })
+        : t({
+            id: 'backup.sync.statusAutomatic',
+            message: 'Automatic',
+          });
+
+    return (
+      <SettingsSection
+        title={t({ id: 'backup.sync.title', message: 'Account sync' })}
+        description={t({
+          id: 'backup.sync.signedInDescription',
+          message:
+            'Automatic cloud sync sends changes to your library, reading progress, and settings within seconds and pulls updates when you return. Page images and reading history stay on this device.',
+        })}
+      >
+        <div className="flex flex-col gap-4">
+          <DividedList
+            as="dl"
+            aria-label={t({ id: 'backup.sync.statusAria', message: 'Account sync status' })}
+          >
+            <DividedRow as="div">
+              <dt className="text-muted-foreground">
+                {t({ id: 'backup.sync.status', message: 'Status' })}
+              </dt>
+              <dd className="text-foreground">{statusLabel}</dd>
+            </DividedRow>
+            {syncOverview.email !== null && syncOverview.email !== '' ? (
+              <DividedRow as="div">
+                <dt className="text-muted-foreground">
+                  {t({ id: 'sync.account', message: `Account` })}
+                </dt>
+                <dd className="min-w-0 text-foreground wrap-anywhere">{syncOverview.email}</dd>
+              </DividedRow>
+            ) : null}
+            <DividedRow as="div">
+              <dt className="text-muted-foreground">
+                {t({ id: 'sync.last', message: `Last synced` })}
+              </dt>
+              <dd className="text-foreground">
+                {formatLastSync(syncOverview.lastSyncedAt, undefined, {
+                  never: t({ id: 'sync.never', message: 'Never' }),
+                  justNow: t({ id: 'sync.justNow', message: 'Just now' }),
+                })}
+              </dd>
+            </DividedRow>
+            <DividedRow as="div">
+              <dt className="text-muted-foreground">
+                {t({ id: 'sync.waiting', message: `Waiting to upload` })}
+              </dt>
+              <dd className="text-foreground">
+                <Plural
+                  id="sync.pending"
+                  value={syncOverview.pending}
+                  _0="Nothing waiting"
+                  one="# change waiting"
+                  other="# changes waiting"
+                />
+              </dd>
+            </DividedRow>
+          </DividedList>
+          {onOpenSyncSettings !== undefined ? (
+            <Button variant="outline" className="self-start" onClick={onOpenSyncSettings}>
+              {t({ id: 'backup.sync.manage', message: 'Manage sync settings' })}
+            </Button>
+          ) : null}
+        </div>
+      </SettingsSection>
+    );
+  }
+
+  return (
+    <SettingsSection
+      title={t({ id: 'backup.sync.localOnlyTitle', message: 'Device-only storage' })}
+      description={t({
+        id: 'backup.sync.signedOutDescription',
+        message:
+          'Your library, reading progress, and settings live on this device only unless you sign in to sync or export a manual backup file.',
+      })}
+    >
+      {syncOverview.configured && syncOverview.available && onOpenSyncSettings !== undefined ? (
+        <div className="flex flex-col gap-4">
+          <Button variant="outline" className="self-start" onClick={onOpenSyncSettings}>
+            {t({ id: 'backup.sync.signIn', message: 'Sign in to sync' })}
+          </Button>
+        </div>
+      ) : null}
+    </SettingsSection>
+  );
 }
 
 function ExportFailureAlert({
@@ -410,6 +524,8 @@ function LocalizedBackupPage({
   preview = null,
   restoreError = null,
   restoreSuccess = false,
+  syncOverview = null,
+  onOpenSyncSettings,
   onExport,
   onSelectFile,
   onRestore,
@@ -467,7 +583,17 @@ function LocalizedBackupPage({
 
         <PageColumns>
           <PageColumn>
-            <SettingsSection title={t({ id: 'backup.export.title', message: 'Export backup' })}>
+            <SyncClarificationSection
+              syncOverview={syncOverview}
+              onOpenSyncSettings={onOpenSyncSettings}
+            />
+            <SettingsSection
+              title={t({ id: 'backup.export.title', message: 'Export backup' })}
+              description={t({
+                id: 'backup.export.description',
+                message: 'Manual on-demand snapshot. Backups are not created on a schedule.',
+              })}
+            >
               <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center gap-3">
                   <Button onClick={onExport} disabled={isExporting}>

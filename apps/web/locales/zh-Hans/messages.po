@@ -640,7 +640,7 @@ msgstr "已保存视图"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.description"
-msgstr "将你的书架、分类、阅读进度、店铺和设置导出到本地文件。导入备份可替换当前本地数据。"
+msgstr "按需手动创建备份快照，或导入文件替换本地数据。本地备份文件不会自动定时创建。"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -676,6 +676,11 @@ msgstr "创建备份"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.export.creating"
 msgstr "正在创建备份…"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.export.description"
+msgstr "按需手动快照，不会自动定时备份。"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -1102,6 +1107,61 @@ msgstr "信息"
 #: app/features/backup/restore-issue-copy.ts
 msgid "backup.severity.warning"
 msgstr "警告"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.localOnlyTitle"
+msgstr "仅保存在此设备"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.manage"
+msgstr "管理同步设置"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.signedInDescription"
+msgstr "自动云同步会在数秒内上传书架、阅读进度和设置的更改，并在你返回时拉取更新。页面图片和阅读历史仅保存在此设备。"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.signedOutDescription"
+msgstr "除非登录同步或导出手动备份文件，否则你的书架、阅读进度和设置仅保存在此设备。"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.signIn"
+msgstr "登录以同步"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.status"
+msgstr "状态"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.statusAria"
+msgstr "账号同步状态"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.statusAutomatic"
+msgstr "自动"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.statusKeyNeeded"
+msgstr "需要加密密钥"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.statusStopped"
+msgstr "已暂停 — 同步数据已在另一台设备上删除"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.title"
+msgstr "账号同步"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -13360,6 +13420,7 @@ msgid "searchGrid.label"
 msgstr "搜索结果"
 
 #. js-lingui-explicit-id
+#: app/layouts/AppShellLayout.tsx
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr "所有设置"
@@ -15897,6 +15958,7 @@ msgid "store.view.street"
 msgstr "街道"
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.account"
 msgstr "账户"
@@ -16051,12 +16113,14 @@ msgid "sync.devices.unnamed"
 msgstr "未命名设备"
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
 msgstr "刚刚"
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.last"
 msgstr "上次同步"
@@ -16078,6 +16142,7 @@ msgid "sync.local"
 msgstr "此设备的现有书库已排除在账户之外。登录期间所做的更改仍会同步。"
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -16102,6 +16167,8 @@ msgstr "退出登录"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: overview.pending
+#. placeholder {0}: syncOverview.pending
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.pending"
 msgstr "{0, plural, =0 {没有等待的更改} one {# 个更改等待中} other {# 个更改等待中}}"
@@ -16326,6 +16393,7 @@ msgid "sync.upToDate"
 msgstr "已是最新。"
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.waiting"
 msgstr "等待上传"

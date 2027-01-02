@@ -640,7 +640,7 @@ msgstr "Gespeicherte Ansichten"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.description"
-msgstr "Exportiere deine Bibliothek, Kategorien, deinen Lesefortschritt, deine Läden und deine Einstellungen in eine lokale Datei. Importiere ein Backup, um aktuelle lokale Daten zu ersetzen."
+msgstr "Erstelle bei Bedarf manuelle Sicherungen oder importiere eine Datei, um lokale Daten zu ersetzen. Lokale Sicherungsdateien werden nicht automatisch geplant."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -676,6 +676,11 @@ msgstr "Backup erstellen"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.export.creating"
 msgstr "Backup erstellen…"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.export.description"
+msgstr "Manuelle Sicherung auf Abruf. Sicherungen werden nicht zeitgesteuert erstellt."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -1102,6 +1107,61 @@ msgstr "Infos"
 #: app/features/backup/restore-issue-copy.ts
 msgid "backup.severity.warning"
 msgstr "Warnung"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.localOnlyTitle"
+msgstr "Speicherung nur auf diesem Gerät"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.manage"
+msgstr "Synchronisierungseinstellungen verwalten"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.signedInDescription"
+msgstr "Die automatische Cloud-Synchronisierung sendet Änderungen an Bibliothek, Lesefortschritt und Einstellungen innerhalb von Sekunden und ruft Aktualisierungen beim Zurückkehren ab. Seitenbilder und der Leseverlauf bleiben auf diesem Gerät."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.signedOutDescription"
+msgstr "Deine Bibliothek, dein Lesefortschritt und deine Einstellungen bleiben nur auf diesem Gerät, bis du dich zur Synchronisierung anmeldest oder eine manuelle Sicherungsdatei exportierst."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.signIn"
+msgstr "Zur Synchronisierung anmelden"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.status"
+msgstr "Status"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.statusAria"
+msgstr "Status der Kontosynchronisierung"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.statusAutomatic"
+msgstr "Automatisch"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.statusKeyNeeded"
+msgstr "Verschlüsselungsschlüssel erforderlich"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.statusStopped"
+msgstr "Pausiert – Synchronisierungsdaten wurden auf einem anderen Gerät gelöscht"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.title"
+msgstr "Kontosynchronisierung"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -13360,6 +13420,7 @@ msgid "searchGrid.label"
 msgstr "Suchergebnisse"
 
 #. js-lingui-explicit-id
+#: app/layouts/AppShellLayout.tsx
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr "Alle Einstellungen"
@@ -15897,6 +15958,7 @@ msgid "store.view.street"
 msgstr "Straße"
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.account"
 msgstr "Konto"
@@ -16051,12 +16113,14 @@ msgid "sync.devices.unnamed"
 msgstr "Unbenanntes Gerät"
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
 msgstr "Gerade eben"
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.last"
 msgstr "Zuletzt synchronisiert"
@@ -16078,6 +16142,7 @@ msgid "sync.local"
 msgstr "Die vorhandene Bibliothek dieses Geräts wurde aus dem Konto ausgeschlossen. Während der Anmeldung vorgenommene Änderungen werden weiterhin synchronisiert."
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -16102,6 +16167,8 @@ msgstr "Abmelden"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: overview.pending
+#. placeholder {0}: syncOverview.pending
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.pending"
 msgstr "{0, plural, =0 {Nichts wartet} one {# Änderung wartet} other {# Änderungen warten}}"
@@ -16326,6 +16393,7 @@ msgid "sync.upToDate"
 msgstr "Schon aktuell."
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.waiting"
 msgstr "Warten auf den Upload"

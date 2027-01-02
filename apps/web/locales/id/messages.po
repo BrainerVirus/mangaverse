@@ -640,7 +640,7 @@ msgstr "Tampilan tersimpan"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.description"
-msgstr "Ekspor pustaka, kategori, progres bacaan, toko, dan pengaturan Anda ke berkas lokal. Impor cadangan untuk mengganti data lokal saat ini."
+msgstr "Buat cadangan manual sesuai kebutuhan, atau impor file untuk mengganti data lokal. File cadangan lokal tidak dijadwalkan secara otomatis."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -676,6 +676,11 @@ msgstr "Buat cadangan"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.export.creating"
 msgstr "Membuat cadangan…"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.export.description"
+msgstr "Cuplikan manual sesuai permintaan. Cadangan tidak dibuat secara terjadwal."
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -1102,6 +1107,61 @@ msgstr "info"
 #: app/features/backup/restore-issue-copy.ts
 msgid "backup.severity.warning"
 msgstr "peringatan"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.localOnlyTitle"
+msgstr "Penyimpanan khusus perangkat ini"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.manage"
+msgstr "Kelola pengaturan sinkronisasi"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.signedInDescription"
+msgstr "Sinkronisasi cloud otomatis mengirim perubahan perpustakaan, progres baca, dan pengaturan dalam hitungan detik serta mengambil pembaruan saat kamu kembali. Gambar halaman dan riwayat baca tetap di perangkat ini."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.signedOutDescription"
+msgstr "Perpustakaan, progres baca, dan pengaturan kamu hanya tersimpan di perangkat ini kecuali kamu masuk untuk menyinkronkan atau mengekspor file cadangan manual."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.signIn"
+msgstr "Masuk untuk menyinkronkan"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.status"
+msgstr "Status"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.statusAria"
+msgstr "Status sinkronisasi akun"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.statusAutomatic"
+msgstr "Otomatis"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.statusKeyNeeded"
+msgstr "Kunci enkripsi diperlukan"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.statusStopped"
+msgstr "Dijeda — data sinkronisasi dihapus dari perangkat lain"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.sync.title"
+msgstr "Sinkronisasi akun"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -13360,6 +13420,7 @@ msgid "searchGrid.label"
 msgstr "Hasil pencarian"
 
 #. js-lingui-explicit-id
+#: app/layouts/AppShellLayout.tsx
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr "Semua pengaturan"
@@ -15897,6 +15958,7 @@ msgid "store.view.street"
 msgstr "Jalan"
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.account"
 msgstr "Akun"
@@ -16051,12 +16113,14 @@ msgid "sync.devices.unnamed"
 msgstr "Perangkat tanpa nama"
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.justNow"
 msgstr "Baru saja"
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.last"
 msgstr "Terakhir disinkronkan"
@@ -16078,6 +16142,7 @@ msgid "sync.local"
 msgstr "Perpustakaan yang ada di perangkat ini dipertahankan di luar akun. Perubahan saat masuk tetap disinkronkan."
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 #: app/features/sync/format.ts
 msgid "sync.never"
@@ -16102,6 +16167,8 @@ msgstr "Keluar"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: overview.pending
+#. placeholder {0}: syncOverview.pending
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.pending"
 msgstr "{0, plural, =0 {Tidak ada yang menunggu} one {# perubahan menunggu} other {# perubahan menunggu}}"
@@ -16326,6 +16393,7 @@ msgid "sync.upToDate"
 msgstr "Sudah terbaru."
 
 #. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.waiting"
 msgstr "Menunggu diunggah"

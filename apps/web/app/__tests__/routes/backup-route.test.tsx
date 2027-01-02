@@ -5,16 +5,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import type * as RouterModule from '@tanstack/react-router';
 import type * as BackupModule from '@/features/backup/index.js';
 import type * as CacheModule from '@app/cache';
 import type * as ExtensionsModule from '@app/extensions';
 import type { ExtensionsPageData } from '@app/extensions';
 import type * as SettingsModule from '@/features/settings';
+import type * as SyncModule from '@/features/sync';
 import { extensionsQueryKeys } from '@app/extensions';
 import { DEFAULT_SEARCH_VIEW_STATE, discoverQueryKeys, searchQueryKeys } from '@/features/search';
 import { getDefaultAppSettings, type AppSettings } from '@app/shared';
 
 const mocks = vi.hoisted(() => ({
+  navigate: vi.fn<(opts: unknown) => Promise<void>>(),
+  loadSyncOverview: vi.fn<(...args: never[]) => Promise<unknown>>(),
   applyBackupImport: vi.fn<(db: unknown, doc: unknown) => Promise<unknown>>(),
   createBackupExport: vi.fn<() => Promise<unknown>>(),
   downloadBackupDocument: vi.fn<() => void>(),
@@ -27,6 +31,22 @@ const mocks = vi.hoisted(() => ({
   fetchDiscoverProbe: vi.fn<() => Promise<{ providers: readonly unknown[] }>>(),
   getCoverCacheUsage: vi.fn<() => Promise<{ totalBytes: number }>>(),
 }));
+
+vi.mock('@tanstack/react-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof RouterModule>();
+  return {
+    ...actual,
+    useNavigate: () => mocks.navigate,
+  };
+});
+
+vi.mock('@/features/sync', async (importOriginal) => {
+  const actual = await importOriginal<typeof SyncModule>();
+  return {
+    ...actual,
+    loadSyncOverview: mocks.loadSyncOverview,
+  };
+});
 
 vi.mock('@/features/backup/index.js', async (importOriginal) => {
   const actual = await importOriginal<typeof BackupModule>();
@@ -182,6 +202,25 @@ function settingsSwitch(label: string): HTMLButtonElement {
 describe('/backup restore and /settings/app freshness', () => {
   beforeEach(() => {
     storedSettings = getDefaultAppSettings();
+    mocks.navigate.mockReset();
+    mocks.navigate.mockResolvedValue(undefined);
+    mocks.loadSyncOverview.mockReset();
+    mocks.loadSyncOverview.mockResolvedValue({
+      configured: true,
+      available: true,
+      signedIn: true,
+      accountId: 'acc-1',
+      lastAccountId: 'acc-1',
+      email: 'reader@mangaverse.moe',
+      lastSyncedAt: '2026-12-31T00:00:00Z',
+      pending: 0,
+      hasUnsentEdits: false,
+      generationStopped: false,
+      keyNeeded: false,
+      keySetupNeeded: false,
+      encrypted: true,
+      uploadLocalData: true,
+    });
     mocks.fetchAppSettings.mockReset();
     mocks.fetchAppSettings.mockImplementation(async () => ({ settings: storedSettings }));
     mocks.saveAppSettings.mockReset();
@@ -336,6 +375,19 @@ describe('/backup restore and /settings/app freshness', () => {
     // Saved searches and provider result grids do not read restored rows.
     expect(invalidate).not.toHaveBeenCalledWith({ queryKey: searchQueryKeys.all });
     expect(invalidate).not.toHaveBeenCalledWith({ queryKey: searchQueryKeys.savedSearches() });
+
+    act(() => root.unmount());
+    container.remove();
+    client.clear();
+  });
+
+  it('Given a signed-in session on /backup, When Manage sync settings is clicked, Then it navigates to /settings/app', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { root, container } = await renderRoutes(client);
+
+    const manageButton = await vi.waitFor(() => getButton('Manage sync settings'));
+    await click(manageButton);
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/settings/app' });
 
     act(() => root.unmount());
     container.remove();

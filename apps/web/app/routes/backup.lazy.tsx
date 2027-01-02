@@ -1,5 +1,5 @@
-import { createLazyFileRoute } from '@tanstack/react-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { createLazyFileRoute, useNavigate } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { msg } from '@lingui/core/macro';
 import { i18n } from '@/i18n/runtime';
@@ -19,6 +19,7 @@ import { migrationQueryKeys } from '@/features/migration/index.js';
 import { readerQueryKeys } from '@app/reader/core';
 import { discoverQueryKeys, searchQueryKeys } from '@/features/search';
 import { loadDesktopDns, settingsQueryKeys } from '@/features/settings';
+import { loadSyncOverview, readSyncConfig, syncQueryKeys } from '@/features/sync';
 import { themeQueryKeys } from '@/features/theme';
 
 import { failureMessage } from '../lib/app-feedback.js';
@@ -30,10 +31,17 @@ export const Route = createLazyFileRoute('/backup')({
 });
 
 function BackupRoute() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
   const retryLocalDb = useLocalDbRetry();
+  const syncConfig = readSyncConfig();
+  const syncOverviewQuery = useQuery({
+    queryKey: syncQueryKeys.overview(),
+    queryFn: () => loadSyncOverview(db, syncConfig !== null),
+    enabled: dbStatus === 'ready' && db !== null,
+  });
   const [lastExport, setLastExport] = useState<BackupDocumentV1 | null>(null);
   const [pendingDocument, setPendingDocument] = useState<unknown>(null);
   const [preview, setPreview] = useState<RestorePreviewReport | null>(null);
@@ -150,6 +158,8 @@ function BackupRoute() {
       preview={preview}
       restoreError={restoreError}
       restoreSuccess={restoreSuccess}
+      syncOverview={syncOverviewQuery.data ?? null}
+      onOpenSyncSettings={() => void navigate({ to: '/settings/app' })}
       onExport={() => exportMutation.mutate()}
       onSelectFile={(content) => previewMutation.mutate(content)}
       onRestore={(handlers) => restoreMutation.mutate(undefined, handlers)}
