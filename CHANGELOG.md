@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Idle route preloading now pauses whenever a web app update is waiting or applying, and retiring Service Workers abort released upstream fetches cleanly so accepting an update reloads reliably.
 - Profile hero card now keeps email addresses and sync status badges readable on single lines across phones and desktop, and the one-time sync setup prompt closes immediately when navigating away from home routes.
 - Mobile edge-swipe back and forward gestures now suppress competing View Transitions reliably, History row swipes no longer trigger clipped or duplicate `view-transition-name` errors, and aborted View Transitions recover cleanly without failing navigation.
 - Primary shell routes now warm gently on idle and on touch/pointer-down, eliminating cold-start lazy-chunk delays and blank jumps on first mobile tab visits, and hierarchical routes settle with GPU-composited `push`/`pop` transitions (without double-animating over active cover flights).
