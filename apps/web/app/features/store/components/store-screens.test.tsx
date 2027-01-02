@@ -201,6 +201,27 @@ describe('SourceDetails', () => {
   it('explains a link to a source the store does not have', () => {
     expect(details(null).panel).toHaveTextContent('This shop is not in the store');
   });
+
+  it('presents as an iOS-style bottom sheet with drag handle on phone viewports', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn<(query: string) => MediaQueryList>((query) => ({
+      matches: query === '(max-width: 599.98px)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn<() => void>(),
+      removeListener: vi.fn<() => void>(),
+      addEventListener: vi.fn<() => void>(),
+      removeEventListener: vi.fn<() => void>(),
+      dispatchEvent: vi.fn<() => boolean>(() => false),
+    }));
+    try {
+      const { panel } = details(SHOP_STATES.available);
+      expect(panel.querySelector('[data-sheet-surface="solid"]')).not.toBeNull();
+      expect(panel.querySelector('[data-slot="sheet-handle"]')).not.toBeNull();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
 });
 
 describe('SourceReviewDialog', () => {

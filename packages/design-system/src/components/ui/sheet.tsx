@@ -6,6 +6,7 @@ import { GlassPanel } from '../glass-panel.js';
 import { OverlayTexture } from './dialog.js';
 import { buttonSizes, buttonVariants } from './button-variants.js';
 import {
+  createDialogController,
   Dialog as UiSdkDialog,
   DialogBackdrop as UiSdkDialogBackdrop,
   DialogClose as UiSdkDialogClose,
@@ -13,6 +14,8 @@ import {
   DialogDescription as UiSdkDialogDescription,
   DialogTitle as UiSdkDialogTitle,
 } from '@ui-sdk/react/dialog';
+import { getReducedMotionPreference } from '../../motion/utils/reduced-motion-preference.js';
+import { createDrawerDrag } from '../../motion/shell/drawer-drag.js';
 
 /**
  * The behavior layer of the Sheet family, on UI SDK's dialog entry. The
@@ -52,6 +55,8 @@ interface BehaviorSheetProps {
 
 /** Whether the sheet keeps the page inert, for the parts that say or show it. */
 const SheetModalContext = React.createContext(true);
+/** Dismisses the sheet from inside (used by interactive bottom-sheet drag). */
+const SheetCloseContext = React.createContext<(() => void) | undefined>(undefined);
 
 function BehaviorSheet({
   open,
@@ -61,8 +66,11 @@ function BehaviorSheet({
   modal = true,
   children,
 }: BehaviorSheetProps) {
+  const controller = React.useMemo(() => createDialogController(), []);
+  const close = React.useCallback(() => controller.close(), [controller]);
   return (
     <UiSdkDialog
+      controller={controller}
       {...(open !== undefined ? { open } : {})}
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
       modal={modal}
@@ -77,7 +85,9 @@ function BehaviorSheet({
         ? { onOpenChangeComplete: (next: boolean) => onOpenChangeComplete(next) }
         : {})}
     >
-      <SheetModalContext value={modal}>{children}</SheetModalContext>
+      <SheetModalContext value={modal}>
+        <SheetCloseContext value={close}>{children}</SheetCloseContext>
+      </SheetModalContext>
     </UiSdkDialog>
   );
 }
@@ -408,6 +418,72 @@ function SheetClose({ label = 'Close', className }: { label?: string; className?
   );
 }
 
+/**
+ * Interactive drag handle for solid iOS-style bottom sheets (DESIGN.md §7.4). Attaches GSAP
+ * Draggable only after the opening slide finishes so Chromium's compositor never stalls (#791).
+ */
+function SheetDragHandle({ overArt }: { readonly overArt: boolean }) {
+  const close = React.use(SheetCloseContext);
+  const modal = React.use(SheetModalContext);
+  const attach = React.useCallback(
+    (handle: HTMLDivElement | null) => {
+      if (handle === null || !modal || close === undefined) return undefined;
+      const panel = handle.closest<HTMLElement>('[data-sheet-surface="solid"]');
+      if (panel === null) return undefined;
+      const state: { drag: { kill(): void } | null; disposed: boolean } = {
+        drag: null,
+        disposed: false,
+      };
+      const animations = panel.parentElement?.getAnimations?.() ?? [];
+      const settled =
+        animations.length === 0
+          ? Promise.resolve()
+          : Promise.allSettled(animations.map((animation) => animation.finished));
+      void settled
+        .then(() =>
+          state.disposed || !panel.isConnected || panel.parentElement?.hasAttribute('data-closed')
+            ? null
+            : createDrawerDrag(panel, handle, {
+                reducedMotion: getReducedMotionPreference,
+                onDismiss: close,
+              }),
+        )
+        .then(
+          (drag) => {
+            if (drag === null) return;
+            if (state.disposed) drag.kill();
+            else state.drag = drag;
+          },
+          () => undefined,
+        );
+      return () => {
+        state.disposed = true;
+        state.drag?.kill();
+      };
+    },
+    [close, modal],
+  );
+  return overArt ? (
+    <div
+      ref={attach}
+      aria-hidden="true"
+      data-slot="sheet-handle"
+      className="absolute top-0 left-1/2 z-20 flex h-8 w-20 -translate-x-1/2 cursor-grab touch-none items-start justify-center pt-2.5 active:cursor-grabbing"
+    >
+      <span className="h-1 w-9 rounded-badge bg-stage-foreground/55 shadow-sm" />
+    </div>
+  ) : (
+    <div
+      ref={attach}
+      aria-hidden="true"
+      data-slot="sheet-handle"
+      className="mx-auto -mt-2 -mb-4 flex h-5 w-20 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
+    >
+      <span className="h-1 w-9 rounded-badge bg-edge/60" />
+    </div>
+  );
+}
+
 const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
   // react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- one sheet panel supports scroll/fixed layout, stage/glass/default surfaces and the close button; the branch count is presentational, not logic to split.
   (
@@ -499,18 +575,13 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
             <div
               data-sheet-surface="solid"
               className={cn(
-                'flex w-full shrink-0 flex-col gap-4 bg-surface-raised px-4 pt-2 pb-5 text-popover-foreground',
+                'relative flex w-full shrink-0 flex-col gap-4 bg-surface-raised px-4 pt-2 pb-5 text-popover-foreground',
+                closeOnArt !== false && 'overflow-hidden pt-0',
                 fixed ? 'min-h-0 flex-1' : 'min-h-full',
                 sideGlassRadii.bottom,
               )}
             >
-              {closeOnArt ? null : (
-                <div
-                  aria-hidden="true"
-                  data-slot="sheet-handle"
-                  className="mx-auto -mb-2.5 h-1 w-9 shrink-0 rounded-badge bg-edge/60"
-                />
-              )}
+              <SheetDragHandle overArt={closeOnArt !== false} />
               <SheetBottomContext value={closeOnArt === false}>{children}</SheetBottomContext>
               <div aria-hidden="true" className="safe-area-bottom -mt-4" />
             </div>
@@ -532,7 +603,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
             </GlassPanel>
           )}
           {surface === 'reader' ? null : (
-            <div className="sticky top-0 z-10 order-first h-0 w-full shrink-0">
+            <div className="sticky top-0 z-30 order-first h-0 w-full shrink-0">
               <BehaviorSheetClose
                 className={cn(
                   buttonVariants.ghost,
@@ -543,6 +614,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
                   bottomSheet && !closeOnArt && 'top-4.5 size-11 text-foreground [&_svg]:size-6',
                   closeOnArt !== false &&
                     'poster-disc text-stage-foreground hover:poster-disc hover:text-stage-foreground',
+                  closeOnArt === true && bottomSheet && 'top-3 right-3 size-11 rounded-full',
                   closeOnArt === 'start' && 'top-3 right-auto left-3 size-11 rounded-full',
                 )}
                 aria-label={closeLabel}

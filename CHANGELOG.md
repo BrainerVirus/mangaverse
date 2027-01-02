@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Mobile Shop details now open as an iOS-style bottom sheet with interactive swipe-down dismissal instead of a full-screen side drawer, solid bottom sheets across the app support interactive drag dismissal and smooth internal stack transitions, Title Detail chapter controls use tighter vertical rhythm, line tabs morph smoothly across width and position on GPU transforms with gentle panel arrival, `lint/css-conventions.mjs` guards against layout-property CSS transitions, and remaining page/section failure states across Storage, Diagnostics, Theme, and Migration render crafted illustrated error scenes.
 - Covers that share a memory-cache key with another card on the same page (such as Discover hero and section rails) no longer get stuck as placeholders when the sibling populates the memory cache between render and effect.
 - Web gateway resource plans (`cover` and `page`) now accept bare numeric asset cache-buster timestamps (such as `?1359562508`), fixing cover loading on sites like Dynasty Scans.
 - Expanded Discover sections no longer snap scroll back when page 2 loads, Most read cards now have the library heart button, Discover poster cover fades stay above arriving cover art during swipes, and app error states render the crafted themed status scene instead of a raw red alert box.

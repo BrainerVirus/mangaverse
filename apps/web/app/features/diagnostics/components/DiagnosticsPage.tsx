@@ -1,7 +1,4 @@
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
   Badge,
   Button,
   DividedList,
@@ -166,17 +163,16 @@ function LocalDatabaseSection({ report }: { report: DiagnosticsReport }) {
   if (!report.localDatabaseReady || report.localData === null) {
     return (
       <SettingsSection title={title}>
-        <Alert variant="destructive">
-          <AlertTitle>
-            {t({ id: 'diagnostics.database.unavailableTitle', message: 'Database unavailable' })}
-          </AlertTitle>
-          <AlertDescription>
-            {t({
-              id: 'diagnostics.database.unavailable',
-              message: 'Local SQLite is not ready. Library counts cannot be collected.',
-            })}
-          </AlertDescription>
-        </Alert>
+        <ErrorState
+          title={t({
+            id: 'diagnostics.database.unavailableTitle',
+            message: 'Database unavailable',
+          })}
+          message={t({
+            id: 'diagnostics.database.unavailable',
+            message: 'Local SQLite is not ready. Library counts cannot be collected.',
+          })}
+        />
       </SettingsSection>
     );
   }
