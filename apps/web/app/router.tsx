@@ -49,7 +49,8 @@ export function getRouter(options: { platformDetectFn?: () => PlatformCapabiliti
     } as RouterContext,
     defaultPreload: 'intent',
     defaultPreloadDelay: 30,
-    defaultPendingMs: 200,
+    // Keep the default 1000ms pending threshold so a slow phone navigating off a scrolled list
+    // does not swap in the empty pending shell and clamp `<main>.scrollTop` to 0 before leaving.
     defaultPendingMinMs: 0,
     defaultPendingComponent: RoutePending,
     defaultErrorComponent: RouteErrorPage,
