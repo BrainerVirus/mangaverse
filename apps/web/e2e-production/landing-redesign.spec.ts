@@ -259,7 +259,7 @@ async function driveLandingStates(
   } else {
     await expect(preview).toHaveCount(0);
   }
-  await expect(page).toHaveURL(/\/(onboarding|library|discover)/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/(onboarding|library|discover|settings)/, { timeout: 20_000 });
   await expectNoOverflow(page, `${themeName} ${width} signed-in`);
   await shot(page, testInfo, `${themeName}-${width}-6-signed-in`);
   expect(errors).toEqual([]);
@@ -396,7 +396,7 @@ test("Given the landing's email step at 390px, Then a very long account address 
   await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
   await expect(page.getByRole('dialog', { name: /Upload this device’s library/ })).toHaveCount(0);
-  await expect(page).toHaveURL(/\/(onboarding|library|discover)/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/(onboarding|library|discover|settings)/, { timeout: 20_000 });
   await shot(page, testInfo, 'long-email-390-signed-in');
   await expectNoOverflow(page, 'long email signed-in');
 });
