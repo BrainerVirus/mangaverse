@@ -24,6 +24,12 @@ export function buildBackupFilename(doc: BackupDocumentV1): string {
   return `mangaverse-backup-${date}.json`;
 }
 
+/**
+ * Grace period before releasing the temporary blob URL. iOS Safari starts blob downloads
+ * asynchronously after `anchor.click()`, so revoking synchronously cancels the download.
+ */
+const BLOB_REVOKE_DELAY_MS = 60_000;
+
 export function downloadBackupDocument(doc: BackupDocumentV1): void {
   if (typeof document === 'undefined') {
     return;
@@ -34,6 +40,11 @@ export function downloadBackupDocument(doc: BackupDocumentV1): void {
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = buildBackupFilename(doc);
+  anchor.rel = 'noopener';
+  anchor.hidden = true;
+  const host = document.body ?? document.documentElement;
+  host?.append(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), BLOB_REVOKE_DELAY_MS);
 }

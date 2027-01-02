@@ -2,7 +2,7 @@ import { lazy, Suspense, useRef } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { useGSAP } from '@gsap/react';
 import { Link, useSearch } from '@tanstack/react-router';
-import { Cloud, CloudOff, Lock } from '@app/design-system/icons';
+import { BookOpen, Cloud, CloudOff, Lock } from '@app/design-system/icons';
 import { landingRise, useReducedMotion } from '@app/design-system/motion';
 import { AmbientBackdrop, Badge, Card, buttonSizes, buttonVariants, cn } from '@app/design-system';
 import { BrandLogo } from '../../components/BrandLogo.js';
@@ -23,37 +23,67 @@ const SignInGate = lazy(() =>
   })),
 );
 
-function Highlights() {
+function Highlights({ onlineOnly }: { readonly onlineOnly: boolean }) {
   const { t } = useLingui();
-  const items = [
-    {
-      key: 'local',
-      icon: CloudOff,
-      title: t({ id: 'landing.highlightLocalTitle', message: `Local-first` }),
-      body: t({
-        id: 'landing.highlightLocalBody',
-        message: `Your shelf lives on your device and works offline.`,
-      }),
-    },
-    {
-      key: 'sync',
-      icon: Cloud,
-      title: t({ id: 'landing.highlightSyncTitle', message: `Optional sync` }),
-      body: t({
-        id: 'landing.highlightSyncBody',
-        message: `Progress and library across devices.`,
-      }),
-    },
-    {
-      key: 'private',
-      icon: Lock,
-      title: t({ id: 'landing.highlightPrivateTitle', message: `Private` }),
-      body: t({
-        id: 'landing.highlightPrivateBody',
-        message: `No ads, no tracking, shops you choose.`,
-      }),
-    },
-  ] as const;
+  const items = onlineOnly
+    ? ([
+        {
+          key: 'sync',
+          icon: Cloud,
+          title: t({ id: 'landing.highlightOnlineSyncTitle', message: `Synced library` }),
+          body: t({
+            id: 'landing.highlightOnlineSyncBody',
+            message: `Your shelf and reading progress stay in sync across devices.`,
+          }),
+        },
+        {
+          key: 'reader',
+          icon: BookOpen,
+          title: t({ id: 'landing.highlightReaderTitle', message: `Calm reader` }),
+          body: t({
+            id: 'landing.highlightReaderBody',
+            message: `Distraction-free reading for manga, comics and webtoons.`,
+          }),
+        },
+        {
+          key: 'private',
+          icon: Lock,
+          title: t({ id: 'landing.highlightPrivateTitle', message: `Private` }),
+          body: t({
+            id: 'landing.highlightPrivateBody',
+            message: `No ads, no tracking, shops you choose.`,
+          }),
+        },
+      ] as const)
+    : ([
+        {
+          key: 'local',
+          icon: CloudOff,
+          title: t({ id: 'landing.highlightLocalTitle', message: `Local-first` }),
+          body: t({
+            id: 'landing.highlightLocalBody',
+            message: `Your shelf lives on your device and works offline.`,
+          }),
+        },
+        {
+          key: 'sync',
+          icon: Cloud,
+          title: t({ id: 'landing.highlightSyncTitle', message: `Optional sync` }),
+          body: t({
+            id: 'landing.highlightSyncBody',
+            message: `Progress and library across devices.`,
+          }),
+        },
+        {
+          key: 'private',
+          icon: Lock,
+          title: t({ id: 'landing.highlightPrivateTitle', message: `Private` }),
+          body: t({
+            id: 'landing.highlightPrivateBody',
+            message: `No ads, no tracking, shops you choose.`,
+          }),
+        },
+      ] as const);
   return (
     <ul
       aria-label={t({ id: 'landing.highlights', message: `MangaVerse highlights` })}
@@ -169,13 +199,18 @@ function LocalizedLandingPage() {
             </h1>
             {/* oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes. */}
             <p className="type-body-lg max-w-md text-muted-foreground">
-              {t({
-                id: 'landing.promise',
-                message: `A calm, local-first reader for manga, comics and webtoons. Sign in to sync, or just start reading.`,
-              })}
+              {gateRequired
+                ? t({
+                    id: 'landing.promiseOnline',
+                    message: `A calm reader for manga, comics and webtoons. Sign in with your invite to keep your shelf in sync.`,
+                  })
+                : t({
+                    id: 'landing.promise',
+                    message: `A calm, local-first reader for manga, comics and webtoons. Sign in to sync, or just start reading.`,
+                  })}
             </p>
             <LandingCoverStrip />
-            <Highlights />
+            <Highlights onlineOnly={gateRequired} />
           </section>
 
           <div className="landing-panel desktop:shrink-0">

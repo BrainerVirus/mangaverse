@@ -143,11 +143,17 @@ function LocalizedUploadPreviewDialog({
               {t({ id: 'sync.cancel', message: `Cancel` })}
             </Button>
             <div className="flex min-w-0 flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
-              <Button variant="secondary" disabled={isSubmitting} onClick={() => onChoose('keep')}>
-                {secondAccount
-                  ? t({ id: 'sync.preview.keepUnsynced', message: `Keep unsynced` })
-                  : t({ id: 'sync.preview.keepLocal', message: `Keep local only` })}
-              </Button>
+              {isDesktop || secondAccount ? (
+                <Button
+                  variant="secondary"
+                  disabled={isSubmitting}
+                  onClick={() => onChoose('keep')}
+                >
+                  {secondAccount
+                    ? t({ id: 'sync.preview.keepUnsynced', message: `Keep unsynced` })
+                    : t({ id: 'sync.preview.keepLocal', message: `Keep local only` })}
+                </Button>
+              ) : null}
               {secondAccount ? (
                 <Button
                   variant="destructive"

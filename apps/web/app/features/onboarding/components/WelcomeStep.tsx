@@ -1,7 +1,8 @@
 import { useLingui } from '@lingui/react/macro';
-import { CloudOff, Lock, Shapes } from '@app/design-system/icons';
+import { Cloud, CloudOff, Lock, Shapes } from '@app/design-system/icons';
 import { ThemePet } from '@app/design-system';
 import { resolveThemePet } from '@/features/theme';
+import { accountGateRequired } from '@/lib/account-gate.js';
 import type { ThemeSettings } from '@app/shared';
 import { LandingCover } from '@/features/landing/LandingCovers.js';
 
@@ -57,35 +58,66 @@ function WelcomeArt({ themeSettings }: { readonly themeSettings: ThemeSettings |
  */
 export function WelcomeStep({ themeSettings, headingRef }: WelcomeStepProps) {
   const { t } = useLingui();
-  const facts = [
-    {
-      key: 'offline',
-      icon: CloudOff,
-      title: t({ id: 'welcome.offlineTitle', message: `Works offline` }),
-      description: t({
-        id: 'welcome.offline',
-        message: `Downloads and progress stay on your device.`,
-      }),
-    },
-    {
-      key: 'private',
-      icon: Lock,
-      title: t({ id: 'welcome.privateTitle', message: `Private by default` }),
-      description: t({
-        id: 'welcome.private',
-        message: `No account, no tracking. Sync is optional.`,
-      }),
-    },
-    {
-      key: 'sources',
-      icon: Shapes,
-      title: t({ id: 'welcome.sourcesTitle', message: `Shops you choose` }),
-      description: t({
-        id: 'welcome.sources',
-        message: `MangaDex is built in; add others when you're ready.`,
-      }),
-    },
-  ];
+  const onlineOnly = accountGateRequired();
+  const facts = onlineOnly
+    ? [
+        {
+          key: 'sync',
+          icon: Cloud,
+          title: t({ id: 'welcome.syncTitle', message: `Synced library` }),
+          description: t({
+            id: 'welcome.sync',
+            message: `Your library and reading progress follow your account across devices.`,
+          }),
+        },
+        {
+          key: 'private',
+          icon: Lock,
+          title: t({ id: 'welcome.privateTitle', message: `Private by default` }),
+          description: t({
+            id: 'welcome.privateOnline',
+            message: `No ads, no tracking — invite-only access.`,
+          }),
+        },
+        {
+          key: 'sources',
+          icon: Shapes,
+          title: t({ id: 'welcome.sourcesTitle', message: `Shops you choose` }),
+          description: t({
+            id: 'welcome.sources',
+            message: `MangaDex is built in; add others when you're ready.`,
+          }),
+        },
+      ]
+    : [
+        {
+          key: 'offline',
+          icon: CloudOff,
+          title: t({ id: 'welcome.offlineTitle', message: `Works offline` }),
+          description: t({
+            id: 'welcome.offline',
+            message: `Downloads and progress stay on your device.`,
+          }),
+        },
+        {
+          key: 'private',
+          icon: Lock,
+          title: t({ id: 'welcome.privateTitle', message: `Private by default` }),
+          description: t({
+            id: 'welcome.private',
+            message: `No account, no tracking. Sync is optional.`,
+          }),
+        },
+        {
+          key: 'sources',
+          icon: Shapes,
+          title: t({ id: 'welcome.sourcesTitle', message: `Shops you choose` }),
+          description: t({
+            id: 'welcome.sources',
+            message: `MangaDex is built in; add others when you're ready.`,
+          }),
+        },
+      ];
   return (
     <>
       <WelcomeArt themeSettings={themeSettings} />
@@ -95,10 +127,15 @@ export function WelcomeStep({ themeSettings, headingRef }: WelcomeStepProps) {
           {t({ id: 'welcome.title', message: `Welcome to MangaVerse` })}
         </h1>
         <p className="text-base text-muted-foreground">
-          {t({
-            id: 'welcome.lead',
-            message: `A local-first reader for manga, comics and webtoons. Your library lives on this device, and no account is needed.`,
-          })}
+          {onlineOnly
+            ? t({
+                id: 'welcome.leadOnline',
+                message: `A calm reader for manga, comics and webtoons. Your library and reading progress stay synced with your account.`,
+              })
+            : t({
+                id: 'welcome.lead',
+                message: `A local-first reader for manga, comics and webtoons. Your library lives on this device, and no account is needed.`,
+              })}
         </p>
       </header>
 

@@ -649,6 +649,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/routes/backup.lazy.tsx
+msgid "backup.error.dbUnavailable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/backup.lazy.tsx
 msgid "backup.error.export"
 msgstr ""
 
@@ -8152,12 +8157,32 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.highlightOnlineSyncBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightOnlineSyncTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateBody"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightReaderBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightReaderTitle"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -8199,6 +8224,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.promise"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.promiseOnline"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -18071,6 +18101,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.leadOnline"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.offline"
 msgstr ""
 
@@ -18086,6 +18121,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.privateOnline"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.privateTitle"
 msgstr ""
 
@@ -18097,6 +18137,16 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.sourcesTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.sync"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.syncTitle"
 msgstr ""
 
 #. js-lingui-explicit-id

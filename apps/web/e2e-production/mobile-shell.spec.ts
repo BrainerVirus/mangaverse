@@ -350,7 +350,8 @@ test('Given an iPhone install banner, Then it is a flush compact strip and its H
   for (const term of ['SQLite', 'OPFS', 'WASM', 'service worker', 'Worker']) {
     expect(visibleText.toLowerCase()).not.toContain(term.toLowerCase());
   }
-  expect(visibleText).toContain('stay on your device');
+  // Hosted web welcomes readers with synced-account copy rather than local-only device wording.
+  expect(visibleText).toContain('stay synced with your account');
 });
 
 test.describe('desktop notice control', () => {

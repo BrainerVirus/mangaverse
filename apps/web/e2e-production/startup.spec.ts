@@ -125,10 +125,7 @@ async function signIn(page: Page): Promise<void> {
   await page.getByLabel('Email').fill(E2E_ACCOUNT_EMAIL);
   await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
-  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
-  await expect(preview).toBeVisible({ timeout: 20_000 });
-  await preview.getByRole('button', { name: 'Keep local only' }).click();
-  await expect(preview).toBeHidden({ timeout: 20_000 });
+  await expect(page.getByLabel('One-time code')).toBeHidden({ timeout: 20_000 });
 }
 
 async function expectReturningStartup(page: Page, info: TestInfo, dark: boolean, canvas: string) {
@@ -288,11 +285,7 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
   await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await expect(page.getByText(/If that email has an account/)).toBeVisible();
   await page.getByLabel('One-time code').fill('123456');
-  await expect(page.getByRole('dialog', { name: /Upload this device’s library/ })).toBeVisible({
-    timeout: 20_000,
-  });
-  await page.getByRole('button', { name: 'Keep local only' }).click();
-  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page).toHaveURL(/\/onboarding$/, { timeout: 20_000 });
   await finishOnboarding(page);
   await expect(page).toHaveURL(/\/library$/);
   await goToSettings(page);

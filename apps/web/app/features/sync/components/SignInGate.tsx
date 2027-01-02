@@ -4,10 +4,20 @@ import { CircleAlert } from '@app/design-system/icons';
 import { Alert, AlertDescription, Button } from '@app/design-system';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import { accountGateRequired } from '@/lib/account-gate.js';
+import type { PendingSignIn } from '../actions.js';
+import { uploadRows } from '../format.js';
 import { useSignInFlow } from '../useSignInFlow.js';
 import { SignInSkeleton } from './SignInSkeleton.js';
 import { SignInForm } from './SignInForm.js';
 import { UploadPreviewDialog } from './UploadPreviewDialog.js';
+
+/** Whether signing in on the online web app needs the user's choice about existing local data. */
+function needsUploadChoice(pending: PendingSignIn): boolean {
+  return (
+    pending.mode === 'second-account' || uploadRows(pending.counts).some((row) => row.count > 0)
+  );
+}
 
 const LazyOpenAccountDataPanel = lazy(() =>
   import('../../account/components/OpenAccountDataPanel.js').then((module) => ({
@@ -37,6 +47,48 @@ export function SignInGate(props: SignInGateProps) {
     <LocaleScope>
       <LocalizedSignInGate {...props} />
     </LocaleScope>
+  );
+}
+
+function SignInGateForm({
+  flow,
+  autoFocusEmail,
+}: {
+  readonly flow: ReturnType<typeof useSignInFlow>;
+  readonly autoFocusEmail: boolean;
+}) {
+  const webAccountOnly = accountGateRequired();
+  const showPreview = flow.pending !== null && (!webAccountOnly || needsUploadChoice(flow.pending));
+  const formError = flow.error ?? (!showPreview ? flow.completeError : null);
+
+  return (
+    <>
+      <SignInForm
+        variant="gate"
+        autoFocusEmail={autoFocusEmail}
+        isRequesting={flow.isRequesting}
+        isSubmitting={flow.isSubmitting || (!showPreview && flow.isCompleting)}
+        codeSent={flow.codeSent}
+        error={formError}
+        onRequestCode={flow.requestCode}
+        onSubmit={async (input) => {
+          const started = await flow.submitCode(input);
+          if (started.kind === 'ready' && webAccountOnly && !needsUploadChoice(started.pending)) {
+            await flow.complete(started.pending, 'upload');
+          }
+        }}
+        onEditEmail={flow.editEmail}
+      />
+      {showPreview && flow.pending !== null ? (
+        <UploadPreviewDialog
+          pending={flow.pending}
+          isSubmitting={flow.isCompleting}
+          error={flow.completeError}
+          onCancel={flow.cancelPreview}
+          onChoose={flow.choose}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -121,28 +173,5 @@ function LocalizedSignInGate({
     );
   }
 
-  return (
-    <>
-      <SignInForm
-        variant="gate"
-        autoFocusEmail={autoFocusEmail}
-        isRequesting={flow.isRequesting}
-        isSubmitting={flow.isSubmitting}
-        codeSent={flow.codeSent}
-        error={flow.error}
-        onRequestCode={flow.requestCode}
-        onSubmit={flow.submitCode}
-        onEditEmail={flow.editEmail}
-      />
-      {flow.pending !== null ? (
-        <UploadPreviewDialog
-          pending={flow.pending}
-          isSubmitting={flow.isCompleting}
-          error={flow.completeError}
-          onCancel={flow.cancelPreview}
-          onChoose={flow.choose}
-        />
-      ) : null}
-    </>
-  );
+  return <SignInGateForm flow={flow} autoFocusEmail={autoFocusEmail} />;
 }

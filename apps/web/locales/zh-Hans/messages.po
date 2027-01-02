@@ -649,6 +649,11 @@ msgstr "关闭"
 
 #. js-lingui-explicit-id
 #: app/routes/backup.lazy.tsx
+msgid "backup.error.dbUnavailable"
+msgstr "本地数据库尚未就绪。"
+
+#. js-lingui-explicit-id
+#: app/routes/backup.lazy.tsx
 msgid "backup.error.export"
 msgstr "无法创建备份。"
 
@@ -8152,6 +8157,16 @@ msgstr "本地优先"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.highlightOnlineSyncBody"
+msgstr "你的书架与阅读进度会在各设备间保持同步。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightOnlineSyncTitle"
+msgstr "云端同步书架"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateBody"
 msgstr "无广告、无追踪，店铺由你选择。"
 
@@ -8159,6 +8174,16 @@ msgstr "无广告、无追踪，店铺由你选择。"
 #: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateTitle"
 msgstr "私密"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightReaderBody"
+msgstr "安静无打扰地阅读漫画、连环画与条漫。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightReaderTitle"
+msgstr "专注阅读器"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
@@ -8200,6 +8225,11 @@ msgstr "或"
 #: app/features/landing/LandingPage.tsx
 msgid "landing.promise"
 msgstr "一款安静、本地优先的漫画、美漫和条漫阅读器。登录即可同步，或者直接开始阅读。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.promiseOnline"
+msgstr "一款安静的漫画、连环画与条漫阅读器。使用邀请登录，让你的书架随时同步。"
 
 #. js-lingui-explicit-id
 #: app/features/invite-link/InvitePage.tsx
@@ -18071,6 +18101,11 @@ msgstr "本地优先的漫画、美漫和条漫阅读器。你的书库保存在
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.leadOnline"
+msgstr "一款安静的漫画、连环画与条漫阅读器。你的书架和阅读进度会与账号保持同步。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.offline"
 msgstr "下载和进度保存在你的设备上。"
 
@@ -18086,6 +18121,11 @@ msgstr "无需账户，不追踪。同步为可选项。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.privateOnline"
+msgstr "无广告、无追踪，仅限受邀访问。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.privateTitle"
 msgstr "默认私密"
 
@@ -18098,6 +18138,16 @@ msgstr "MangaDex 已内置；准备好后可添加其他来源。"
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.sourcesTitle"
 msgstr "由你选择的店铺"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.sync"
+msgstr "你的书架和阅读进度会随账号同步至每台设备。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.syncTitle"
+msgstr "云端同步书架"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

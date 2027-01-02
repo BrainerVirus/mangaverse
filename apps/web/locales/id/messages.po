@@ -649,6 +649,11 @@ msgstr "Tutup"
 
 #. js-lingui-explicit-id
 #: app/routes/backup.lazy.tsx
+msgid "backup.error.dbUnavailable"
+msgstr "Basis data lokal belum siap."
+
+#. js-lingui-explicit-id
+#: app/routes/backup.lazy.tsx
 msgid "backup.error.export"
 msgstr "Tidak dapat membuat cadangan."
 
@@ -8152,6 +8157,16 @@ msgstr "Utamakan lokal"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.highlightOnlineSyncBody"
+msgstr "Rak dan progres bacaanmu tetap tersinkronisasi di semua perangkat."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightOnlineSyncTitle"
+msgstr "Pustaka tersinkronisasi"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateBody"
 msgstr "Tanpa iklan, tanpa pelacakan, toko pilihan Anda."
 
@@ -8159,6 +8174,16 @@ msgstr "Tanpa iklan, tanpa pelacakan, toko pilihan Anda."
 #: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateTitle"
 msgstr "Privat"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightReaderBody"
+msgstr "Pengalaman membaca tenang tanpa gangguan untuk manga, komik, dan webtoon."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightReaderTitle"
+msgstr "Pembaca tenang"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
@@ -8200,6 +8225,11 @@ msgstr "atau"
 #: app/features/landing/LandingPage.tsx
 msgid "landing.promise"
 msgstr "Pembaca yang tenang dan mengutamakan lokal untuk manga, komik, dan webtoon. Masuk untuk menyinkronkan, atau langsung mulai membaca."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.promiseOnline"
+msgstr "Pembaca tenang untuk manga, komik, dan webtoon. Masuk dengan undanganmu agar rak tetap tersinkronisasi."
 
 #. js-lingui-explicit-id
 #: app/features/invite-link/InvitePage.tsx
@@ -18071,6 +18101,11 @@ msgstr "Pembaca local-first untuk manga, komik, dan webtoon. Pustaka Anda hidup 
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.leadOnline"
+msgstr "Pembaca tenang untuk manga, komik, dan webtoon. Pustaka dan progres bacaanmu tetap tersinkronisasi dengan akunmu."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.offline"
 msgstr "Unduhan dan progres tetap di perangkat Anda."
 
@@ -18086,6 +18121,11 @@ msgstr "Tanpa akun, tanpa pelacakan. Sinkronisasi bersifat opsional."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.privateOnline"
+msgstr "Tanpa iklan, tanpa pelacakan — akses khusus undangan."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.privateTitle"
 msgstr "Privat secara bawaan"
 
@@ -18098,6 +18138,16 @@ msgstr "MangaDex sudah tersedia; tambahkan yang lain saat siap."
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.sourcesTitle"
 msgstr "Toko pilihan Anda"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.sync"
+msgstr "Pustaka dan progres bacaanmu mengikuti akunmu di semua perangkat."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.syncTitle"
+msgstr "Pustaka tersinkronisasi"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

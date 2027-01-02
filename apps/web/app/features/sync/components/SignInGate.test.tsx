@@ -268,16 +268,62 @@ describe('SignInGate focused sign-in flow', () => {
     expect(preview).toHaveTextContent('reader@example.test');
     const upload = screen.getByRole('button', { name: 'Upload library' });
     expect(upload).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Keep local only' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Keep local only' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeVisible();
 
-    await user.click(screen.getByRole('button', { name: 'Keep local only' }));
+    await user.click(upload);
     await waitFor(() =>
-      expect(mocks.completeSignIn).toHaveBeenCalledWith(DB, CONFIG, PENDING, 'keep'),
+      expect(mocks.completeSignIn).toHaveBeenCalledWith(DB, CONFIG, PENDING, 'upload'),
     );
     expect(await screen.findByText('Signed in. Opening MangaVerse…')).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Signed in. Opening MangaVerse…');
     expect(screen.queryByText('Sync status')).toBeNull();
+  });
+
+  it('on hosted web with an empty device, completes sign-in automatically without showing the upload-local prompt', async () => {
+    const user = userEvent.setup();
+    let signedIn = false;
+    const emptyPending: PendingSignIn = {
+      ...PENDING,
+      counts: {
+        identities: 0,
+        mappings: 0,
+        libraryEntries: 0,
+        categories: 0,
+        memberships: 0,
+        chapterReadStates: 0,
+        readerPreferences: 0,
+        themePreferences: 0,
+        themes: 0,
+        appSettings: 0,
+        providerSettings: 0,
+      },
+    };
+    mocks.loadSyncOverview.mockImplementation(async () => ({
+      ...EMPTY_OVERVIEW,
+      signedIn,
+      email: signedIn ? 'reader@example.test' : null,
+    }));
+    mocks.startSignIn.mockImplementation(async () =>
+      settle({ kind: 'ready', pending: emptyPending }),
+    );
+    mocks.completeSignIn.mockImplementation(async () => {
+      signedIn = true;
+      return { kind: 'signed-in', sync: { kind: 'synced', pushed: 0, pulled: 0, pending: 0 } };
+    });
+    renderGate();
+
+    await user.type(await screen.findByLabelText('Email'), 'reader@example.test');
+    await user.click(screen.getByRole('button', { name: 'Email me a code' }));
+    const code = await screen.findByLabelText('One-time code');
+    await user.click(code);
+    await user.paste('123456');
+
+    await waitFor(() =>
+      expect(mocks.completeSignIn).toHaveBeenCalledWith(DB, CONFIG, emptyPending, 'upload'),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await screen.findByText('Signed in. Opening MangaVerse…')).toBeVisible();
   });
 
   it('shows the code error with an invalid OTP and can go back to the email step', async () => {

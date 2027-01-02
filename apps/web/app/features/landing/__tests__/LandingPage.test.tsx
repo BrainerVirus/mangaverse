@@ -214,7 +214,7 @@ describe('LandingPage hosted account gate', () => {
     mocks.gateRequired = true;
   });
 
-  it('opens straight into the focused sign-in gate with no dead local-reading button', async () => {
+  it('opens straight into the focused sign-in gate with online copy and no local-only prompts', async () => {
     renderLanding('/?redirect=/settings/app');
 
     expect(await screen.findByTestId('sign-in-gate')).toHaveAttribute('data-ready', 'true');
@@ -223,6 +223,10 @@ describe('LandingPage hosted account gate', () => {
     expect(screen.queryByRole('link', { name: 'Sign in if invited' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Continue without an account' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Back to welcome' })).toBeNull();
+    expect(screen.queryByText('Local-first')).toBeNull();
+    expect(screen.queryByText('Optional sync')).toBeNull();
+    expect(screen.queryByText(/works offline/i)).toBeNull();
+    expect(screen.getByText('Synced library')).toBeInTheDocument();
   });
 
   it('while the database is loading, shows the skeleton status and never the Sync panel text', async () => {

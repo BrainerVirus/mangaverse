@@ -8,6 +8,14 @@ import { DesktopSidebar } from '../shell/DesktopSidebar.js';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
+const mocks = vi.hoisted(() => ({
+  accountGateRequired: false,
+}));
+
+vi.mock('@/lib/account-gate.js', () => ({
+  accountGateRequired: () => mocks.accountGateRequired,
+}));
+
 let currentPath = '/library';
 
 Object.defineProperty(globalThis, 'localStorage', {
@@ -51,6 +59,7 @@ function renderWithProviders(ui: React.ReactElement) {
 describe('DesktopSidebar', () => {
   beforeEach(() => {
     currentPath = '/library';
+    mocks.accountGateRequired = false;
     useLayoutStore.setState({
       sidebarOpen: true,
       sidebarExpanded: true,
@@ -187,5 +196,11 @@ describe('DesktopSidebar', () => {
     const html = renderWithProviders(<DesktopSidebar />);
     expect(html).toContain('aria-label="Collapse sidebar"');
     expect(html).toContain('aria-expanded="true"');
+  });
+
+  it('hides the Local library · works offline footer on hosted online web', async () => {
+    mocks.accountGateRequired = true;
+    const html = renderWithProviders(<DesktopSidebar />);
+    expect(html).not.toContain('Local library · works offline');
   });
 });
