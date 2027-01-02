@@ -16471,16 +16471,6 @@ msgstr "Configure sync"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.connectDescription"
-msgstr "Sign in once to keep your library, chapters read, and settings synced automatically between desktop and web."
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.connectTitle"
-msgstr "Sync your shelf across devices?"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
 msgid "sync.prompt.later"
 msgstr "Not now"
 
@@ -16498,11 +16488,6 @@ msgstr "Automatic sync is active. Visit your Profile to review connected devices
 #: app/features/sync/components/SyncSetupPromptHost.tsx
 msgid "sync.prompt.protectTitle"
 msgstr "Finish setting up sync"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.setUp"
-msgstr "Set up sync"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

@@ -16471,16 +16471,6 @@ msgstr "配置同步"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.connectDescription"
-msgstr "登录一次即可在桌面端和网页端自动同步您的书架、已读章节和设置。"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.connectTitle"
-msgstr "在设备间同步您的书架？"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
 msgid "sync.prompt.later"
 msgstr "暂不"
 
@@ -16498,11 +16488,6 @@ msgstr "自动同步已开启。前往“个人资料”查看已连接设备并
 #: app/features/sync/components/SyncSetupPromptHost.tsx
 msgid "sync.prompt.protectTitle"
 msgstr "完成同步设置"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.setUp"
-msgstr "设置同步"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

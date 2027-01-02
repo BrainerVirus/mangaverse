@@ -16471,16 +16471,6 @@ msgstr "同期を設定"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.connectDescription"
-msgstr "一度サインインすると、デスクトップとウェブ間でライブラリ、既読話数、設定が自動的に同期されます。"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.connectTitle"
-msgstr "デバイス間で本棚を同期しますか？"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
 msgid "sync.prompt.later"
 msgstr "今はしない"
 
@@ -16498,11 +16488,6 @@ msgstr "自動同期は有効です。プロフィールから接続済みデバ
 #: app/features/sync/components/SyncSetupPromptHost.tsx
 msgid "sync.prompt.protectTitle"
 msgstr "同期の設定を完了する"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.setUp"
-msgstr "同期をセットアップ"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

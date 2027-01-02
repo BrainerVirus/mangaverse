@@ -16471,16 +16471,6 @@ msgstr "동기화 구성"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.connectDescription"
-msgstr "한 번 로그인하면 데스크톱과 웹 간에 라이브러리, 읽은 챕터 및 설정이 자동으로 동기화됩니다."
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.connectTitle"
-msgstr "기기 간에 서재를 동기화할까요?"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
 msgid "sync.prompt.later"
 msgstr "나중에"
 
@@ -16498,11 +16488,6 @@ msgstr "자동 동기화가 활성화되어 있습니다. 프로필에서 연결
 #: app/features/sync/components/SyncSetupPromptHost.tsx
 msgid "sync.prompt.protectTitle"
 msgstr "동기화 설정 마무리"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.setUp"
-msgstr "동기화 설정"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

@@ -16471,16 +16471,6 @@ msgstr "Atur sinkronisasi"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.connectDescription"
-msgstr "Masuk sekali agar perpustakaan, bab yang dibaca, dan pengaturan selalu sinkron otomatis antara desktop dan web."
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.connectTitle"
-msgstr "Sinkronkan rak Anda di semua perangkat?"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
 msgid "sync.prompt.later"
 msgstr "Nanti saja"
 
@@ -16498,11 +16488,6 @@ msgstr "Sinkronisasi otomatis sudah aktif. Buka Profil untuk meninjau perangkat 
 #: app/features/sync/components/SyncSetupPromptHost.tsx
 msgid "sync.prompt.protectTitle"
 msgstr "Selesaikan pengaturan sinkronisasi"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.setUp"
-msgstr "Siapkan sinkronisasi"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

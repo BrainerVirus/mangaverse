@@ -16471,16 +16471,6 @@ msgstr "Configurer la synchronisation"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.connectDescription"
-msgstr "Connectez-vous une fois pour garder votre bibliothèque, vos chapitres lus et vos paramètres synchronisés automatiquement entre ordinateur et web."
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.connectTitle"
-msgstr "Synchroniser votre bibliothèque entre appareils ?"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
 msgid "sync.prompt.later"
 msgstr "Pas maintenant"
 
@@ -16498,11 +16488,6 @@ msgstr "La synchronisation automatique est active. Ouvrez votre Profil pour vér
 #: app/features/sync/components/SyncSetupPromptHost.tsx
 msgid "sync.prompt.protectTitle"
 msgstr "Finaliser la configuration de la synchronisation"
-
-#. js-lingui-explicit-id
-#: app/features/sync/components/SyncSetupPromptHost.tsx
-msgid "sync.prompt.setUp"
-msgstr "Configurer la synchronisation"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncConfirmDialogs.tsx

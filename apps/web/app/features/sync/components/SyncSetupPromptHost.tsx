@@ -11,10 +11,9 @@ import {
   SheetTitle,
   useStateReducer,
 } from '@app/design-system';
-import { Cloud, ShieldCheck } from '@app/design-system/icons';
+import { ShieldCheck } from '@app/design-system/icons';
 import { SheetContent } from '@/components/LocalizedChrome';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-adapter.js';
 import { useLocalDb, useLocalDbStatus } from '@/providers/local-db-provider.js';
 import { readSyncConfig } from '../config.js';
 import {
@@ -25,19 +24,13 @@ import {
 import { syncQueryKeys } from '../query-keys.js';
 import { loadSyncOverview } from '../status.js';
 
-const SKIP_PATHS = new Set([
-  '/',
-  '/invite',
-  '/onboarding',
-  '/profile',
-  '/settings',
-  '/design-system',
-]);
+/** Only prompt on top-level home routes so deep links, search, reader, and settings stay calm. */
+const PROMPT_PATHS = new Set(['/library', '/discover']);
 
 /**
- * One-time sync configuration prompt shown once per device (desktop signed-out) or once per
- * signed-in account when end-to-end sync protection has never been configured. Never repeats
- * once answered or dismissed.
+ * One-time sync configuration prompt shown once per signed-in account when end-to-end sync
+ * protection has never been configured. Never repeats once answered or dismissed, and never
+ * interrupts signed-out local-only desktop sessions, offline reading, or utility pages.
  */
 export function SyncSetupPromptHost() {
   return (
@@ -47,50 +40,24 @@ export function SyncSetupPromptHost() {
   );
 }
 
-type PromptMode = 'desktop-connect' | 'protect-account';
-
-function resolvePromptState(
+function resolvePromptScopeKey(
   overview: Awaited<ReturnType<typeof loadSyncOverview>> | undefined,
-  isDesktop: boolean,
-): { readonly mode: PromptMode; readonly scopeKey: string } | null {
+): string | null {
   if (overview === undefined || !overview.available) return null;
-  if (isDesktop && !overview.signedIn) {
-    return { mode: 'desktop-connect', scopeKey: 'desktop-device' };
-  }
   if (overview.signedIn && overview.keySetupNeeded && overview.accountId !== null) {
-    return { mode: 'protect-account', scopeKey: `account-${overview.accountId}` };
+    return `account-${overview.accountId}`;
   }
   return null;
 }
 
 function SyncSetupPromptSheet({
-  mode,
   onDismiss,
   onConfigure,
 }: {
-  readonly mode: PromptMode;
   readonly onDismiss: () => void;
   readonly onConfigure: () => void;
 }) {
   const { t } = useLingui();
-  const isProtect = mode === 'protect-account';
-  const title = isProtect
-    ? t({ id: 'sync.prompt.protectTitle', message: 'Finish setting up sync' })
-    : t({ id: 'sync.prompt.connectTitle', message: 'Sync your shelf across devices?' });
-  const description = isProtect
-    ? t({
-        id: 'sync.prompt.protectDescription',
-        message:
-          'Automatic sync is active. Visit your Profile to review connected devices and protect your synced library with end-to-end encryption.',
-      })
-    : t({
-        id: 'sync.prompt.connectDescription',
-        message:
-          'Sign in once to keep your library, chapters read, and settings synced automatically between desktop and web.',
-      });
-  const ctaLabel = isProtect
-    ? t({ id: 'sync.prompt.configure', message: 'Configure sync' })
-    : t({ id: 'sync.prompt.setUp', message: 'Set up sync' });
 
   return (
     <Sheet
@@ -103,15 +70,19 @@ function SyncSetupPromptSheet({
         <SheetHeader>
           <SheetTitle>
             <span className="flex items-center gap-2">
-              {isProtect ? (
-                <ShieldCheck aria-hidden="true" className="size-5 shrink-0 text-foreground" />
-              ) : (
-                <Cloud aria-hidden="true" className="size-5 shrink-0 text-foreground" />
-              )}
-              <span>{title}</span>
+              <ShieldCheck aria-hidden="true" className="size-5 shrink-0 text-foreground" />
+              <span>
+                {t({ id: 'sync.prompt.protectTitle', message: 'Finish setting up sync' })}
+              </span>
             </span>
           </SheetTitle>
-          <SheetDescription>{description}</SheetDescription>
+          <SheetDescription>
+            {t({
+              id: 'sync.prompt.protectDescription',
+              message:
+                'Automatic sync is active. Visit your Profile to review connected devices and protect your synced library with end-to-end encryption.',
+            })}
+          </SheetDescription>
         </SheetHeader>
         <SheetBody>
           <p className="type-meta text-muted-foreground">
@@ -127,7 +98,7 @@ function SyncSetupPromptSheet({
             {t({ id: 'sync.prompt.later', message: 'Not now' })}
           </Button>
           <Button type="button" onClick={onConfigure}>
-            {ctaLabel}
+            {t({ id: 'sync.prompt.configure', message: 'Configure sync' })}
           </Button>
         </SheetFooter>
       </SheetContent>
@@ -142,9 +113,13 @@ function LocalizedSyncSetupPromptHost() {
   const dbStatus = useLocalDbStatus();
   const queryClient = useQueryClient();
   const config = readSyncConfig();
-  const isDesktop = hasDesktopBridge();
+  const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
   const enabled =
-    dbStatus === 'ready' && db !== null && config !== null && !SKIP_PATHS.has(pathname);
+    isOnline &&
+    dbStatus === 'ready' &&
+    db !== null &&
+    config !== null &&
+    PROMPT_PATHS.has(pathname);
 
   const overviewQuery = useQuery({
     queryKey: syncQueryKeys.overview(),
@@ -152,20 +127,20 @@ function LocalizedSyncSetupPromptHost() {
     enabled,
   });
 
-  const resolved = resolvePromptState(overviewQuery.data, isDesktop);
+  const scopeKey = resolvePromptScopeKey(overviewQuery.data);
   const accountId = overviewQuery.data?.accountId ?? null;
 
   const firstSyncSeenQuery = useQuery({
     queryKey: ['sync', 'first-session-completed', accountId] as const,
     queryFn: () => readFirstSyncCompleted(accountId!),
-    enabled: enabled && resolved?.mode === 'protect-account' && accountId !== null,
+    enabled: enabled && scopeKey !== null && accountId !== null,
     staleTime: Infinity,
   });
 
   const promptSeenQuery = useQuery({
-    queryKey: ['sync', 'setup-prompt-seen', resolved?.scopeKey ?? null] as const,
-    queryFn: () => readSyncPromptSeen(resolved!.scopeKey),
-    enabled: enabled && resolved !== null,
+    queryKey: ['sync', 'setup-prompt-seen', scopeKey] as const,
+    queryFn: () => readSyncPromptSeen(scopeKey!),
+    enabled: enabled && scopeKey !== null,
     staleTime: Infinity,
   });
 
@@ -175,17 +150,17 @@ function LocalizedSyncSetupPromptHost() {
   );
 
   const ready =
-    resolved !== null &&
-    dismissedScopeKey !== resolved.scopeKey &&
+    scopeKey !== null &&
+    dismissedScopeKey !== scopeKey &&
     promptSeenQuery.data === false &&
-    (resolved.mode === 'desktop-connect' || firstSyncSeenQuery.data === true);
+    firstSyncSeenQuery.data === true;
 
-  if (!ready || resolved === null) return null;
+  if (!ready || scopeKey === null) return null;
 
   const markSeen = () => {
-    setDismissedScopeKey(resolved.scopeKey);
-    void writeSyncPromptSeen(resolved.scopeKey);
-    queryClient.setQueryData(['sync', 'setup-prompt-seen', resolved.scopeKey], true);
+    setDismissedScopeKey(scopeKey);
+    void writeSyncPromptSeen(scopeKey);
+    queryClient.setQueryData(['sync', 'setup-prompt-seen', scopeKey], true);
   };
 
   const openProfile = () => {
@@ -193,7 +168,5 @@ function LocalizedSyncSetupPromptHost() {
     void navigate({ to: '/profile' });
   };
 
-  return (
-    <SyncSetupPromptSheet mode={resolved.mode} onDismiss={markSeen} onConfigure={openProfile} />
-  );
+  return <SyncSetupPromptSheet onDismiss={markSeen} onConfigure={openProfile} />;
 }
