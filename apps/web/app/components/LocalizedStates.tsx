@@ -14,6 +14,8 @@ import { LocaleScope } from '@/i18n/LocaleScope';
 import { ThemedStatusPage } from './StatusPage.js';
 
 export interface AppErrorStateProps extends ErrorStateProps {
+  /** Disables the Retry action while a retry is already in flight without shifting layout. */
+  readonly retryDisabled?: boolean;
   /** Companion recovery action (e.g. Check connection) placed beside Retry inside the status scene. */
   readonly extraActions?: ReactNode;
 }
@@ -69,6 +71,7 @@ function LocalizedErrorState({
   message,
   providerName,
   onRetry,
+  retryDisabled = false,
   onBack,
   detailsAction,
   extraActions,
@@ -105,7 +108,7 @@ function LocalizedErrorState({
         hasActions ? (
           <>
             {onRetry !== undefined ? (
-              <Button size="lg" onClick={onRetry}>
+              <Button size="lg" disabled={retryDisabled} onClick={onRetry}>
                 <RefreshCw aria-hidden />
                 {copy.retry}
               </Button>

@@ -44,7 +44,7 @@ export interface SourceDetailsProps {
   readonly onSettled: (open: boolean) => void;
 }
 
-/** The details of one source: full screen on a phone, a side panel from 600px. */
+/** The details of one source: an iOS-style bottom sheet on a phone, a side panel from 600px. */
 export function SourceDetails({
   open,
   docked,

@@ -305,14 +305,11 @@ function VerifyErrorAlert({
         message: 'The migration was applied, but the local verification could not run.',
       })}
       extraActions={<p className="type-meta text-muted-foreground">{verifyError}</p>}
-      {...(isVerifying
-        ? {}
-        : {
-            onRetry: onRetryVerify,
-            labels: {
-              retry: t({ id: 'migration.verify.retry', message: 'Retry verification' }),
-            },
-          })}
+      onRetry={onRetryVerify}
+      retryDisabled={isVerifying}
+      labels={{
+        retry: t({ id: 'migration.verify.retry', message: 'Retry verification' }),
+      }}
     />
   );
 }

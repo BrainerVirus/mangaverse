@@ -468,7 +468,7 @@ function SheetDragHandle({ overArt }: { readonly overArt: boolean }) {
       ref={attach}
       aria-hidden="true"
       data-slot="sheet-handle"
-      className="absolute top-0 inset-x-0 z-20 flex h-8 cursor-grab touch-none items-start justify-center pt-2.5 active:cursor-grabbing"
+      className="absolute top-0 left-1/2 z-20 flex h-8 w-20 -translate-x-1/2 cursor-grab touch-none items-start justify-center pt-2.5 active:cursor-grabbing"
     >
       <span className="h-1 w-9 rounded-badge bg-stage-foreground/55 shadow-sm" />
     </div>
@@ -477,7 +477,7 @@ function SheetDragHandle({ overArt }: { readonly overArt: boolean }) {
       ref={attach}
       aria-hidden="true"
       data-slot="sheet-handle"
-      className="mx-auto -mt-1 -mb-2.5 flex h-5 w-20 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
+      className="mx-auto -mt-2 -mb-4 flex h-5 w-20 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
     >
       <span className="h-1 w-9 rounded-badge bg-edge/60" />
     </div>
@@ -603,7 +603,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
             </GlassPanel>
           )}
           {surface === 'reader' ? null : (
-            <div className="sticky top-0 z-10 order-first h-0 w-full shrink-0">
+            <div className="sticky top-0 z-30 order-first h-0 w-full shrink-0">
               <BehaviorSheetClose
                 className={cn(
                   buttonVariants.ghost,

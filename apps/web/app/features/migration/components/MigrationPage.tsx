@@ -1403,12 +1403,9 @@ function TitlesStep({
         <ErrorState
           title={t({ id: 'migration.preview.errorTitle', message: 'Could not preview migration' })}
           message={applyError}
-          {...(canPreview && !isPreviewing
-            ? {
-                onRetry: onPreview,
-                labels: { retry: t({ id: 'migration.retry', message: 'Retry' }) },
-              }
-            : {})}
+          onRetry={onPreview}
+          retryDisabled={!canPreview || isPreviewing}
+          labels={{ retry: t({ id: 'migration.retry', message: 'Retry' }) }}
         />
       ) : null}
     </>
