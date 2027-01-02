@@ -581,13 +581,12 @@ function LocalizedBackupPage({
           onDismissRestoreStatus={onDismissRestoreStatus}
         />
 
-        <SyncClarificationSection
-          syncOverview={syncOverview}
-          onOpenSyncSettings={onOpenSyncSettings}
-        />
-
         <PageColumns>
           <PageColumn>
+            <SyncClarificationSection
+              syncOverview={syncOverview}
+              onOpenSyncSettings={onOpenSyncSettings}
+            />
             <SettingsSection
               title={t({ id: 'backup.export.title', message: 'Export backup' })}
               description={t({
