@@ -1,5 +1,4 @@
-import { useRef } from 'react';
-import { useGSAP } from '@gsap/react';
+import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { useLingui } from '@lingui/react/macro';
@@ -27,6 +26,7 @@ export interface FirstSessionSyncScreenProps {
 const SKIP_PATHS = new Set(['/', '/invite', '/onboarding', '/design-system']);
 const AUTO_ADVANCE_MS = 1_500;
 
+/** 12 deterministic GPU confetti pieces (matches DESIGN.md §5's ≤12 simultaneous element cap). */
 const CONFETTI_PIECES = [
   'confetti-piece-0 bg-primary',
   'confetti-piece-1 bg-accent',
@@ -40,9 +40,25 @@ const CONFETTI_PIECES = [
   'confetti-piece-9 bg-success',
   'confetti-piece-10 bg-accent',
   'confetti-piece-11 bg-warning',
-  'confetti-piece-12 bg-primary',
-  'confetti-piece-13 bg-success',
 ] as const;
+
+function waitForDelay(ms: number, signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 function SyncConfetti() {
   return (
@@ -171,15 +187,34 @@ function LocalizedFirstSessionSyncScreen({
 }: FirstSessionSyncScreenProps) {
   const pet = useActivePet();
   const { heading, body } = useFirstSyncCopy(phase, summary, errorMessage);
+  const attachModal = useCallback((node: HTMLDialogElement | null) => {
+    if (node === null) return;
+    if (typeof node.showModal === 'function') {
+      if (!node.open) node.showModal();
+    } else {
+      node.setAttribute('open', '');
+    }
+    return () => {
+      if (typeof node.close === 'function' && node.open) {
+        node.close();
+      } else {
+        node.removeAttribute('open');
+      }
+    };
+  }, []);
 
   return (
     <dialog
-      open
+      ref={attachModal}
       aria-modal="true"
       aria-label={heading}
       data-testid="first-session-sync"
       data-phase={phase}
-      className="fixed inset-0 z-50 m-0 flex size-full max-h-none max-w-none items-center justify-center border-0 bg-background px-6 py-10 text-foreground"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (phase !== 'syncing') onContinue();
+      }}
+      className="fixed inset-0 z-50 m-0 flex size-full max-h-none max-w-none items-center justify-center border-0 bg-background px-6 py-10 text-foreground backdrop:bg-background"
     >
       <div className="relative flex w-full max-w-md flex-col items-center gap-6 text-center">
         {phase === 'done' ? <SyncConfetti /> : null}
@@ -209,61 +244,70 @@ function LocalizedFirstSessionSyncScreen({
   );
 }
 
-interface HostState {
-  readonly accountId: string | null;
-  readonly phase: FirstSyncPhase | 'idle' | 'dismissed';
-  readonly summary: string | undefined;
-  readonly errorMessage: string | undefined;
+interface HostControlState {
   readonly attempt: number;
+  readonly dismissedAccountId: string | null;
 }
 
-type HostEvent =
-  | { readonly type: 'start'; readonly accountId: string }
+type HostControlEvent =
   | { readonly type: 'retry' }
-  | { readonly type: 'done'; readonly summary?: string | undefined }
-  | { readonly type: 'error'; readonly message: string }
-  | { readonly type: 'dismiss' };
+  | { readonly type: 'dismiss'; readonly accountId: string };
 
-const INITIAL_HOST: HostState = {
-  accountId: null,
-  phase: 'idle',
-  summary: undefined,
-  errorMessage: undefined,
-  attempt: 0,
-};
-
-function hostReducer(state: HostState, event: HostEvent): HostState {
+function hostControlReducer(state: HostControlState, event: HostControlEvent): HostControlState {
   switch (event.type) {
-    case 'start':
-      return {
-        accountId: event.accountId,
-        phase: 'syncing',
-        summary: undefined,
-        errorMessage: undefined,
-        attempt: state.attempt + 1,
-      };
     case 'retry':
-      return {
-        ...state,
-        phase: 'syncing',
-        errorMessage: undefined,
-        attempt: state.attempt + 1,
-      };
-    case 'done':
-      return { ...state, phase: 'done', summary: event.summary, errorMessage: undefined };
-    case 'error':
-      return { ...state, phase: 'error', errorMessage: event.message };
+      return { ...state, attempt: state.attempt + 1 };
     case 'dismiss':
-      return { ...state, phase: 'dismissed' };
+      return { ...state, dismissedAccountId: event.accountId };
   }
+}
+
+function resolveFirstSyncOutcome(
+  outcome: Awaited<ReturnType<typeof runSyncNow>> | undefined,
+  isError: boolean,
+  messages: { readonly paused: string; readonly unreachable: string },
+): { readonly phase: FirstSyncPhase | 'signed-out'; readonly errorMessage?: string } {
+  if (isError) return { phase: 'error', errorMessage: messages.unreachable };
+  if (outcome === undefined) return { phase: 'syncing' };
+  if (outcome.kind === 'synced') return { phase: 'done' };
+  if (outcome.kind === 'signed-out') return { phase: 'signed-out' };
+  return {
+    phase: 'error',
+    errorMessage: outcome.kind === 'failed' ? outcome.message : messages.paused,
+  };
 }
 
 /**
  * Shell host that blocks once per signed-in account on a device until the first sync pass finishes,
- * celebrates with the mascot + confetti, and records completion in localStorage so later visits
- * enter the app immediately.
+ * celebrates with the mascot + confetti, and records completion in localStorage only upon dismissal
+ * so follow-up prompts never overlap the celebration.
  */
 export function FirstSessionSyncHost() {
+  return (
+    <LocaleScope>
+      <LocalizedFirstSessionSyncHost />
+    </LocaleScope>
+  );
+}
+
+function isFirstSyncNeeded(params: {
+  readonly enabled: boolean;
+  readonly accountId: string | null;
+  readonly seen: boolean | undefined;
+  readonly dismissedAccountId: string | null;
+  readonly keyNeeded: boolean | undefined;
+}): boolean {
+  return (
+    params.enabled &&
+    params.accountId !== null &&
+    params.seen === false &&
+    params.dismissedAccountId !== params.accountId &&
+    params.keyNeeded !== true
+  );
+}
+
+function LocalizedFirstSessionSyncHost() {
+  const { t } = useLingui();
   const pathname = useLocation({ select: (location) => location.pathname });
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
@@ -286,86 +330,71 @@ export function FirstSessionSyncHost() {
     staleTime: Infinity,
   });
 
-  const [state, dispatch] = useStateReducer(hostReducer, INITIAL_HOST);
-  const runningAttemptRef = useRef(0);
+  const [control, dispatch] = useStateReducer(hostControlReducer, {
+    attempt: 0,
+    dismissedAccountId: null,
+  });
 
-  const needsFirstSync =
-    enabled &&
-    accountId !== null &&
-    seenQuery.data === false &&
-    state.phase !== 'dismissed' &&
-    overviewQuery.data?.keyNeeded !== true;
+  const needsFirstSync = isFirstSyncNeeded({
+    enabled,
+    accountId,
+    seen: seenQuery.data,
+    dismissedAccountId: control.dismissedAccountId,
+    keyNeeded: overviewQuery.data?.keyNeeded,
+  });
 
-  useGSAP(
-    () => {
-      if (!needsFirstSync || accountId === null || config === null || db === null) return;
-      if (state.accountId !== accountId || state.phase === 'idle') {
-        dispatch({ type: 'start', accountId });
-        return;
+  const syncRunQuery = useQuery({
+    queryKey: ['sync', 'first-session-run', accountId, control.attempt] as const,
+    queryFn: () => runSyncNow(db!, config!),
+    enabled: needsFirstSync,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+
+  const resolved = resolveFirstSyncOutcome(syncRunQuery.data, syncRunQuery.isError, {
+    paused: t({ id: 'sync.firstSession.paused', message: 'Sync is paused for this account.' }),
+    unreachable: t({
+      id: 'sync.firstSession.unreachable',
+      message: 'Could not reach sync right now.',
+    }),
+  });
+
+  const completeAndDismiss = useCallback(
+    (targetAccountId: string) => {
+      void writeFirstSyncCompleted(targetAccountId);
+      queryClient.setQueryData(['sync', 'first-session-completed', targetAccountId], true);
+      void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
+      dispatch({ type: 'dismiss', accountId: targetAccountId });
+    },
+    [dispatch, queryClient],
+  );
+
+  // Auto-advance after celebrating so the reader lands in the app smoothly; the storage flag and
+  // query cache are marked only once the celebration finishes so follow-up sheets never overlap.
+  useQuery({
+    queryKey: ['sync', 'first-session-auto-advance', accountId, control.attempt] as const,
+    queryFn: async ({ signal }) => {
+      const elapsed = await waitForDelay(AUTO_ADVANCE_MS, signal);
+      if (elapsed && accountId !== null) {
+        completeAndDismiss(accountId);
       }
-      if (state.phase !== 'syncing' || runningAttemptRef.current === state.attempt) return;
-      runningAttemptRef.current = state.attempt;
-
-      let cancelled = false;
-      void runSyncNow(db, config).then(
-        (outcome) => {
-          if (cancelled) return;
-          void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
-          if (outcome.kind === 'synced' || outcome.kind === 'signed-out') {
-            void writeFirstSyncCompleted(accountId);
-            queryClient.setQueryData(['sync', 'first-session-completed', accountId], true);
-            dispatch({ type: 'done' });
-            return;
-          }
-          dispatch({
-            type: 'error',
-            message:
-              outcome.kind === 'failed' ? outcome.message : 'Sync is paused for this account.',
-          });
-        },
-        () => {
-          if (!cancelled) {
-            dispatch({
-              type: 'error',
-              message: 'Could not reach sync right now.',
-            });
-          }
-        },
-      );
-      return () => {
-        cancelled = true;
-      };
+      return elapsed;
     },
-    { dependencies: [needsFirstSync, accountId, state.accountId, state.phase, state.attempt] },
-  );
+    enabled: needsFirstSync && resolved.phase === 'done',
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
 
-  useGSAP(
-    () => {
-      if (state.phase !== 'done') return;
-      const timer = setTimeout(() => dispatch({ type: 'dismiss' }), AUTO_ADVANCE_MS);
-      return () => clearTimeout(timer);
-    },
-    { dependencies: [state.phase] },
-  );
-
-  if (state.phase === 'idle' || state.phase === 'dismissed') return null;
-  if (!needsFirstSync && state.phase !== 'done') return null;
-
-  const finishAndDismiss = () => {
-    if (accountId !== null) {
-      void writeFirstSyncCompleted(accountId);
-      queryClient.setQueryData(['sync', 'first-session-completed', accountId], true);
-    }
-    dispatch({ type: 'dismiss' });
-  };
+  if (!needsFirstSync || accountId === null || resolved.phase === 'signed-out') return null;
 
   return (
     <FirstSessionSyncScreen
-      phase={state.phase}
-      summary={state.summary}
-      errorMessage={state.errorMessage}
+      phase={resolved.phase}
+      errorMessage={resolved.errorMessage}
       onRetry={() => dispatch({ type: 'retry' })}
-      onContinue={finishAndDismiss}
+      onContinue={() => completeAndDismiss(accountId)}
     />
   );
 }

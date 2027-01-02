@@ -8104,6 +8104,12 @@ msgid "invites.status.noSync"
 msgstr "Tidak ada akses sinkronisasi"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.summary.other"
+msgstr "Lainnya"
+
+#. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/routes/advanced.lazy.tsx
 msgid "invites.title"
@@ -11526,13 +11532,13 @@ msgstr "Perangkat lokal"
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
-msgid "profile.overview.description"
-msgstr "Ringkasan langsung dari isi perpustakaan Anda."
+msgid "profile.overview.categories"
+msgstr "Kategori"
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
-msgid "profile.overview.history"
-msgstr "Bab dalam riwayat"
+msgid "profile.overview.description"
+msgstr "Ringkasan langsung dari isi perpustakaan Anda."
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
@@ -14731,7 +14737,6 @@ msgstr "Gagal menyalin"
 #: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
-#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "state.error.retry"
 msgstr "Coba lagi"
 
@@ -16285,6 +16290,11 @@ msgstr "Sinkronisasi pertama belum selesai"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.paused"
+msgstr "Sinkronisasi dijeda untuk akun ini."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
 msgid "sync.firstSession.progressLabel"
 msgstr "Progres sinkronisasi"
 
@@ -16307,6 +16317,12 @@ msgstr "Menyiapkan perpustakaan, progres bacaan, dan pengaturan Anda ke perangka
 #: app/features/sync/components/FirstSessionSyncScreen.tsx
 msgid "sync.firstSession.syncingTitle"
 msgstr "Menyinkronkan perpustakaan Anda…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.unreachable"
+msgstr "Tidak dapat menghubungi sinkronisasi saat ini."
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx

@@ -104,9 +104,9 @@ function SyncSetupPromptSheet({
           <SheetTitle>
             <span className="flex items-center gap-2">
               {isProtect ? (
-                <ShieldCheck aria-hidden="true" className="size-5 shrink-0 text-primary" />
+                <ShieldCheck aria-hidden="true" className="size-5 shrink-0 text-foreground" />
               ) : (
-                <Cloud aria-hidden="true" className="size-5 shrink-0 text-primary" />
+                <Cloud aria-hidden="true" className="size-5 shrink-0 text-foreground" />
               )}
               <span>{title}</span>
             </span>
@@ -169,18 +169,21 @@ function LocalizedSyncSetupPromptHost() {
     staleTime: Infinity,
   });
 
-  const [dismissed, setDismissed] = useStateReducer((_: boolean, next: boolean) => next, false);
+  const [dismissedScopeKey, setDismissedScopeKey] = useStateReducer<string | null, string | null>(
+    (_, next) => next,
+    null,
+  );
 
   const ready =
-    !dismissed &&
     resolved !== null &&
+    dismissedScopeKey !== resolved.scopeKey &&
     promptSeenQuery.data === false &&
     (resolved.mode === 'desktop-connect' || firstSyncSeenQuery.data === true);
 
   if (!ready || resolved === null) return null;
 
   const markSeen = () => {
-    setDismissed(true);
+    setDismissedScopeKey(resolved.scopeKey);
     void writeSyncPromptSeen(resolved.scopeKey);
     queryClient.setQueryData(['sync', 'setup-prompt-seen', resolved.scopeKey], true);
   };

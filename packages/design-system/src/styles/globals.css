@@ -4457,7 +4457,7 @@
   animation: sync-confetti-burst 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* 14 deterministic GPU confetti trajectories so no inline styles are needed in JSX. */
+/* 12 deterministic GPU confetti trajectories so no inline styles are needed in JSX (DESIGN.md §5 cap). */
 @utility confetti-piece-0 {
   --confetti-x: -96px;
   --confetti-y: -68px;
@@ -4513,30 +4513,18 @@
   animation-delay: 60ms;
 }
 @utility confetti-piece-9 {
-  --confetti-x: -54px;
+  --confetti-x: -44px;
   --confetti-y: -64px;
   --confetti-rot: -180deg;
   animation-delay: 75ms;
 }
 @utility confetti-piece-10 {
-  --confetti-x: -24px;
-  --confetti-y: -78px;
-  --confetti-rot: 85deg;
-  animation-delay: 35ms;
-}
-@utility confetti-piece-11 {
-  --confetti-x: 26px;
-  --confetti-y: -76px;
-  --confetti-rot: -90deg;
-  animation-delay: 65ms;
-}
-@utility confetti-piece-12 {
-  --confetti-x: 58px;
-  --confetti-y: -60px;
+  --confetti-x: 44px;
+  --confetti-y: -64px;
   --confetti-rot: 175deg;
   animation-delay: 25ms;
 }
-@utility confetti-piece-13 {
+@utility confetti-piece-11 {
   --confetti-x: 86px;
   --confetti-y: -32px;
   --confetti-rot: -150deg;

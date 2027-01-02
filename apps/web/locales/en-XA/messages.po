@@ -8104,6 +8104,12 @@ msgid "invites.status.noSync"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.summary.other"
+msgstr ""
+
+#. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/routes/advanced.lazy.tsx
 msgid "invites.title"
@@ -11526,12 +11532,12 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
-msgid "profile.overview.description"
+msgid "profile.overview.categories"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
-msgid "profile.overview.history"
+msgid "profile.overview.description"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -14731,7 +14737,6 @@ msgstr ""
 #: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
-#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "state.error.retry"
 msgstr ""
 
@@ -16285,6 +16290,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.paused"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
 msgid "sync.firstSession.progressLabel"
 msgstr ""
 
@@ -16306,6 +16316,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/sync/components/FirstSessionSyncScreen.tsx
 msgid "sync.firstSession.syncingTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.unreachable"
 msgstr ""
 
 #. js-lingui-explicit-id

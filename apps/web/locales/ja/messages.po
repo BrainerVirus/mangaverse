@@ -8104,6 +8104,12 @@ msgid "invites.status.noSync"
 msgstr "同期アクセスなし"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.summary.other"
+msgstr "その他"
+
+#. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/routes/advanced.lazy.tsx
 msgid "invites.title"
@@ -11526,13 +11532,13 @@ msgstr "ローカルデバイス"
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
-msgid "profile.overview.description"
-msgstr "ライブラリに保存されているデータの概要です。"
+msgid "profile.overview.categories"
+msgstr "カテゴリ"
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
-msgid "profile.overview.history"
-msgstr "履歴のチャプター数"
+msgid "profile.overview.description"
+msgstr "ライブラリに保存されているデータの概要です。"
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
@@ -14731,7 +14737,6 @@ msgstr "コピーできませんでした"
 #: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
-#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "state.error.retry"
 msgstr "再試行"
 
@@ -16285,6 +16290,11 @@ msgstr "初回同期を完了できませんでした"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.paused"
+msgstr "このアカウントの同期は一時停止しています。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
 msgid "sync.firstSession.progressLabel"
 msgstr "同期の進行状況"
 
@@ -16307,6 +16317,12 @@ msgstr "ライブラリ、読書進捗、設定をこのデバイスへ同期し
 #: app/features/sync/components/FirstSessionSyncScreen.tsx
 msgid "sync.firstSession.syncingTitle"
 msgstr "ライブラリを同期しています…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.unreachable"
+msgstr "現在同期に接続できません。"
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx

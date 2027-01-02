@@ -34,6 +34,7 @@ import {
 } from '@/features/sync';
 import { getThemePreset, isThemePresetId } from '@/features/theme/presets.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import { actionFailureMessage, feedback } from '@/lib/app-feedback.js';
 import { useActivePet } from '@/lib/use-active-pet.js';
 import { useTheme } from '@/providers/theme-provider';
 
@@ -68,7 +69,7 @@ function ProfileIdentityCard({
 
   return (
     <Card>
-      <CardContent className="pt-6">
+      <CardContent>
         <div className="flex flex-wrap items-center gap-4">
           <div
             aria-hidden="true"
@@ -147,7 +148,7 @@ function ReadingOverviewSection({
         <Fact term={t({ id: 'profile.overview.titles', message: 'Library titles' })}>
           {summary === undefined ? '—' : summary.libraryEntryCount}
         </Fact>
-        <Fact term={t({ id: 'profile.overview.history', message: 'Chapters in history' })}>
+        <Fact term={t({ id: 'profile.overview.categories', message: 'Categories' })}>
           {summary === undefined ? '—' : summary.categoryCount}
         </Fact>
         <Fact term={t({ id: 'profile.overview.shops', message: 'Installed shops' })}>
@@ -164,6 +165,7 @@ function OwnerAdminSection({ invitees }: { readonly invitees: readonly Invitee[]
   const activeCount = invitees.filter((row) => row.status === 'active').length;
   const pendingCount = invitees.filter((row) => row.status === 'invited').length;
   const disabledCount = invitees.filter((row) => row.status === 'disabled').length;
+  const otherCount = invitees.length - activeCount - pendingCount - disabledCount;
 
   return (
     <SettingsSection
@@ -187,6 +189,9 @@ function OwnerAdminSection({ invitees }: { readonly invitees: readonly Invitee[]
           <Fact term={t({ id: 'profile.admin.disabledUsers', message: 'Disabled' })}>
             {disabledCount}
           </Fact>
+          {otherCount > 0 ? (
+            <Fact term={t({ id: 'invites.summary.other', message: 'Other' })}>{otherCount}</Fact>
+          ) : null}
         </FactList>
         <div>
           <Link to="/advanced/invites" className={cn(buttonVariants.default, buttonSizes.default)}>
@@ -242,6 +247,26 @@ function LocalizedProfilePage({
 
   const syncMutation = useMutation({
     mutationFn: () => runSyncNow(db!, config!),
+    onSuccess: (outcome) => {
+      if (outcome.kind === 'failed') {
+        feedback.onFailure(new Error(outcome.message), {
+          source: 'profile-sync',
+          feedback: { surface: 'toast', message: outcome.message },
+        });
+      }
+    },
+    onError: (error) => {
+      feedback.onFailure(error, {
+        source: 'profile-sync',
+        feedback: {
+          surface: 'toast',
+          message: actionFailureMessage(
+            error,
+            t({ id: 'sync.firstSession.unreachable', message: 'Could not reach sync right now.' }),
+          ),
+        },
+      });
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: ['profile', 'local-summary'] });

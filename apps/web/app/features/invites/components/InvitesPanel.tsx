@@ -203,6 +203,7 @@ function LocalizedInvitesPanel({ transport }: InvitesPanelProps) {
           onRetry={() => {
             void list.refetch();
           }}
+          retryDisabled={list.isFetching}
           labels={{
             retry: list.isFetching
               ? t({ id: 'invites.retrying', message: 'Retrying…' })
@@ -517,6 +518,7 @@ function InvitedAccountsCard({
   const activeCount = invitees.filter((row) => row.status === 'active').length;
   const invitedCount = invitees.filter((row) => row.status === 'invited').length;
   const disabledCount = invitees.filter((row) => row.status === 'disabled').length;
+  const otherCount = invitees.length - activeCount - invitedCount - disabledCount;
   const filtered = invitees.filter((row) => matchesInviteeFilter(row, filter, search));
 
   return (
@@ -542,6 +544,11 @@ function InvitedAccountsCard({
               <Fact term={t({ id: 'profile.admin.disabledUsers', message: 'Disabled' })}>
                 {disabledCount}
               </Fact>
+              {otherCount > 0 ? (
+                <Fact term={t({ id: 'invites.summary.other', message: 'Other' })}>
+                  {otherCount}
+                </Fact>
+              ) : null}
             </FactList>
             <div className="flex flex-col gap-2">
               <SegmentedControl<InviteeFilter>
@@ -549,6 +556,7 @@ function InvitedAccountsCard({
                 value={filter}
                 onChange={setFilter}
                 size="sm"
+                scroll
                 options={[
                   { value: 'all', label: t({ id: 'invites.filter.all', message: 'All' }) },
                   {
@@ -568,7 +576,7 @@ function InvitedAccountsCard({
                   },
                 ]}
               />
-              {invitees.length > 3 ? (
+              {invitees.length > 3 || search.trim() !== '' ? (
                 <Input
                   type="search"
                   value={search}

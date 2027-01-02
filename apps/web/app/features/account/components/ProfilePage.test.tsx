@@ -119,7 +119,9 @@ describe('ProfilePage', () => {
     expect(await screen.findByText('reader@example.com')).toBeInTheDocument();
     expect(screen.getByText('Encrypted')).toBeInTheDocument();
     expect(screen.getByText('Auto-sync active')).toBeInTheDocument();
+    expect(screen.getByText('Library titles')).toBeInTheDocument();
     expect(screen.getByText('12')).toBeInTheDocument();
+    expect(screen.getByText('Categories')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
     expect(screen.getByTestId('sync-settings-section')).toBeInTheDocument();
     expect(screen.queryByText('Admin panel')).toBeNull();

@@ -8104,6 +8104,12 @@ msgid "invites.status.noSync"
 msgstr "동기화 접근 권한 없음"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.summary.other"
+msgstr "기타"
+
+#. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/routes/advanced.lazy.tsx
 msgid "invites.title"
@@ -11526,13 +11532,13 @@ msgstr "로컬 기기"
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
-msgid "profile.overview.description"
-msgstr "라이브러리에 저장된 항목의 실시간 요약입니다."
+msgid "profile.overview.categories"
+msgstr "카테고리"
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
-msgid "profile.overview.history"
-msgstr "기록된 챕터"
+msgid "profile.overview.description"
+msgstr "라이브러리에 저장된 항목의 실시간 요약입니다."
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
@@ -14731,7 +14737,6 @@ msgstr "복사하지 못했습니다"
 #: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
-#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "state.error.retry"
 msgstr "다시 시도"
 
@@ -16285,6 +16290,11 @@ msgstr "첫 동기화를 완료할 수 없습니다"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.paused"
+msgstr "이 계정의 동기화가 일시 중지되었습니다."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
 msgid "sync.firstSession.progressLabel"
 msgstr "동기화 진행률"
 
@@ -16307,6 +16317,12 @@ msgstr "라이브러리, 읽기 진행률 및 설정을 이 기기로 가져오�
 #: app/features/sync/components/FirstSessionSyncScreen.tsx
 msgid "sync.firstSession.syncingTitle"
 msgstr "라이브러리 동기화 중…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.unreachable"
+msgstr "지금 동기화에 연결할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx

@@ -8104,6 +8104,12 @@ msgid "invites.status.noSync"
 msgstr "Nessun accesso alla sincronizzazione"
 
 #. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/invites/components/InvitesPanel.tsx
+msgid "invites.summary.other"
+msgstr "Altri"
+
+#. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/routes/advanced.lazy.tsx
 msgid "invites.title"
@@ -11526,13 +11532,13 @@ msgstr "Dispositivo locale"
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
-msgid "profile.overview.description"
-msgstr "Una panoramica aggiornata di ciò che è salvato nella tua libreria."
+msgid "profile.overview.categories"
+msgstr "Categorie"
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
-msgid "profile.overview.history"
-msgstr "Capitoli in cronologia"
+msgid "profile.overview.description"
+msgstr "Una panoramica aggiornata di ciò che è salvato nella tua libreria."
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
@@ -14731,7 +14737,6 @@ msgstr "Impossibile copiare"
 #: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 #: app/features/search/components/SearchPage.tsx
-#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "state.error.retry"
 msgstr "Riprova"
 
@@ -16285,6 +16290,11 @@ msgstr "Prima sincronizzazione non completata"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.paused"
+msgstr "La sincronizzazione è in pausa per questo account."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
 msgid "sync.firstSession.progressLabel"
 msgstr "Avanzamento sincronizzazione"
 
@@ -16307,6 +16317,12 @@ msgstr "Stiamo portando libreria, avanzamento e impostazioni su questo dispositi
 #: app/features/sync/components/FirstSessionSyncScreen.tsx
 msgid "sync.firstSession.syncingTitle"
 msgstr "Sincronizzazione libreria…"
+
+#. js-lingui-explicit-id
+#: app/features/account/components/ProfilePage.tsx
+#: app/features/sync/components/FirstSessionSyncScreen.tsx
+msgid "sync.firstSession.unreachable"
+msgstr "Impossibile raggiungere la sincronizzazione in questo momento."
 
 #. js-lingui-explicit-id
 #: app/features/account/components/ProfilePage.tsx
