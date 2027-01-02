@@ -15,6 +15,7 @@ import {
   DividedRow,
   SettingsSection,
 } from '@app/design-system';
+import { ErrorState } from '@/components/LocalizedStates';
 
 import type { MigrationApplyReportView, MigrationUndoResultView } from '../types.js';
 import {
@@ -182,33 +183,25 @@ export function MigrationUndoOutcome({
     <section aria-label={t({ id: 'migration.undo.resultAria', message: 'Undo result' })}>
       <div className="flex flex-col gap-3">
         {undo.error !== null ? (
-          <Alert variant="destructive">
-            <AlertTitle>
-              {t({ id: 'migration.undo.unavailable', message: 'Undo unavailable' })}
-            </AlertTitle>
-            <AlertDescription>{undo.error}</AlertDescription>
-          </Alert>
+          <ErrorState
+            title={t({ id: 'migration.undo.unavailable', message: 'Undo unavailable' })}
+            message={undo.error}
+          />
         ) : (
           <UndoSummary undo={undo} />
         )}
         {undo.summary !== null && undo.verifyError !== null ? (
-          <Alert variant="destructive">
-            <AlertTitle>
-              {t({
-                id: 'migration.undo.verifyErrorTitle',
-                message: 'Undo verification could not run',
-              })}
-            </AlertTitle>
-            <AlertDescription>
-              <p>
-                {t({
-                  id: 'migration.undo.verifyErrorBody',
-                  message: 'The undo was applied, but verification could not run.',
-                })}
-              </p>
-              <p className="mt-1">{undo.verifyError}</p>
-            </AlertDescription>
-          </Alert>
+          <ErrorState
+            title={t({
+              id: 'migration.undo.verifyErrorTitle',
+              message: 'Undo verification could not run',
+            })}
+            message={t({
+              id: 'migration.undo.verifyErrorBody',
+              message: 'The undo was applied, but verification could not run.',
+            })}
+            extraActions={<p className="type-meta text-muted-foreground">{undo.verifyError}</p>}
+          />
         ) : null}
         {undo.verifyReport !== null ? (
           <>
@@ -305,29 +298,22 @@ function VerifyErrorAlert({
 }) {
   const { t } = useLingui();
   return (
-    <Alert variant="destructive">
-      <AlertTitle>
-        {t({ id: 'migration.verify.couldNotRunTitle', message: 'Verification could not run' })}
-      </AlertTitle>
-      <AlertDescription>
-        <p>
-          {t({
-            id: 'migration.verify.couldNotRunBody',
-            message: 'The migration was applied, but the local verification could not run.',
+    <ErrorState
+      title={t({ id: 'migration.verify.couldNotRunTitle', message: 'Verification could not run' })}
+      message={t({
+        id: 'migration.verify.couldNotRunBody',
+        message: 'The migration was applied, but the local verification could not run.',
+      })}
+      extraActions={<p className="type-meta text-muted-foreground">{verifyError}</p>}
+      {...(isVerifying
+        ? {}
+        : {
+            onRetry: onRetryVerify,
+            labels: {
+              retry: t({ id: 'migration.verify.retry', message: 'Retry verification' }),
+            },
           })}
-        </p>
-        <p className="mt-1">{verifyError}</p>
-        <Button
-          className="mt-2"
-          variant="outline"
-          size="sm"
-          onClick={onRetryVerify}
-          disabled={isVerifying}
-        >
-          {t({ id: 'migration.verify.retry', message: 'Retry verification' })}
-        </Button>
-      </AlertDescription>
-    </Alert>
+    />
   );
 }
 

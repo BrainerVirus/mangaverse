@@ -144,7 +144,7 @@ function LocalizedMobileBottomNav() {
                 <div
                   // Not while the sheet slides out: a Back then must not reopen it.
                   ref={sheet.open ? takeAndroidBack : undefined}
-                  className="flex flex-col gap-3.5"
+                  className="animate-sheet-page-push motion-reduce:animate-none flex flex-col gap-3.5"
                 >
                   <ThemeOptions layout="sheet" />
                   <button

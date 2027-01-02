@@ -1074,17 +1074,17 @@ function HandoffErrorNotice({
   const limit = MIGRATION_BATCH_LIMIT;
 
   return (
-    <Alert variant="destructive">
-      <AlertTitle>
-        {tooMany
+    <ErrorState
+      title={
+        tooMany
           ? t({
               id: 'migration.handoff.tooManyTitle',
               message: 'Too many titles for one migration batch',
             })
-          : t({ id: 'migration.handoff.invalidTitle', message: 'Invalid migration link' })}
-      </AlertTitle>
-      <AlertDescription>
-        {tooMany
+          : t({ id: 'migration.handoff.invalidTitle', message: 'Invalid migration link' })
+      }
+      message={
+        tooMany
           ? idCount === undefined
             ? t({
                 id: 'migration.handoff.tooManyUnknown',
@@ -1098,14 +1098,18 @@ function HandoffErrorNotice({
               id: 'migration.handoff.invalidBody',
               message:
                 'The title list in this link could not be read, so no batch was loaded. Return to the library and choose Migrate selected again.',
-            })}
-      </AlertDescription>
-      {onClearHandoff !== undefined ? (
-        <Button className="mt-3" variant="outline" size="sm" onClick={onClearHandoff}>
-          {t({ id: 'migration.handoff.clear', message: 'Clear this link' })}
-        </Button>
-      ) : null}
-    </Alert>
+            })
+      }
+      {...(onClearHandoff === undefined
+        ? {}
+        : {
+            extraActions: (
+              <Button variant="outline" size="sm" onClick={onClearHandoff}>
+                {t({ id: 'migration.handoff.clear', message: 'Clear this link' })}
+              </Button>
+            ),
+          })}
+    />
   );
 }
 
@@ -1136,22 +1140,16 @@ function ApplyingStep({
     >
       <div className="flex flex-col gap-4">
         {applyError !== null && !isApplying ? (
-          <Alert variant="destructive">
-            <AlertTitle>
-              {t({ id: 'migration.report.failed', message: 'Migration failed' })}
-            </AlertTitle>
-            <AlertDescription>
-              <p>{applyError}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button variant="outline" onClick={onBack}>
-                  {t({ id: 'migration.back', message: 'Back' })}
-                </Button>
-                <Button onClick={onRetryApply}>
-                  {t({ id: 'migration.retry', message: 'Retry' })}
-                </Button>
-              </div>
-            </AlertDescription>
-          </Alert>
+          <ErrorState
+            title={t({ id: 'migration.report.failed', message: 'Migration failed' })}
+            message={applyError}
+            onRetry={onRetryApply}
+            onBack={onBack}
+            labels={{
+              retry: t({ id: 'migration.retry', message: 'Retry' }),
+              back: t({ id: 'migration.back', message: 'Back' }),
+            }}
+          />
         ) : (
           <>
             {applyReport !== null ? (
@@ -1402,23 +1400,16 @@ function TitlesStep({
         onBack={onBack}
       />
       {applyError !== null ? (
-        <Alert variant="destructive">
-          <AlertTitle>
-            {t({ id: 'migration.preview.errorTitle', message: 'Could not preview migration' })}
-          </AlertTitle>
-          <AlertDescription>
-            <p>{applyError}</p>
-            <Button
-              className="mt-2"
-              variant="outline"
-              size="sm"
-              onClick={onPreview}
-              disabled={!canPreview || isPreviewing}
-            >
-              {t({ id: 'migration.retry', message: 'Retry' })}
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <ErrorState
+          title={t({ id: 'migration.preview.errorTitle', message: 'Could not preview migration' })}
+          message={applyError}
+          {...(canPreview && !isPreviewing
+            ? {
+                onRetry: onPreview,
+                labels: { retry: t({ id: 'migration.retry', message: 'Retry' }) },
+              }
+            : {})}
+        />
       ) : null}
     </>
   );

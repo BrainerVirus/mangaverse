@@ -64,10 +64,14 @@ export function SourceDetails({
       onOpenChangeComplete={onSettled}
     >
       <SheetContent
-        side="right"
+        side={docked ? 'right' : 'auto'}
         layout="fixed"
-        closeOnArt={source === null ? false : 'start'}
-        className="w-full max-w-full tablet:max-w-107.5 desktop:max-w-115"
+        closeOnArt={source === null ? false : docked ? 'start' : true}
+        className={cn(
+          docked
+            ? 'w-full max-w-full tablet:max-w-107.5 desktop:max-w-115'
+            : 'tablet:max-w-107.5 desktop:max-w-115',
+        )}
         data-testid="source-details"
       >
         {source === null ? (
@@ -107,58 +111,66 @@ function Loaded({
   const hasFooter = hasActions(source, offline) || others !== undefined;
   return (
     <>
-      <SheetBody tabIndex={0} className={cn('-mx-6 -mt-6', !hasFooter && '-mb-6')}>
-        <Stage source={source} />
-        <div className="flex flex-col gap-5 px-6 pt-5 pb-2">
-          <SheetHeader>
-            {/* From the street another shop takes its place while the focus stays there. */}
-            <SheetTitle {...(docked ? { 'aria-live': 'polite' } : {})}>{source.name}</SheetTitle>
-            <SheetDescription>
-              {[copy.languages, copy.kind].filter((part) => part !== null).join(' · ')}
-            </SheetDescription>
-          </SheetHeader>
-          <div className="-mt-2 flex flex-wrap gap-1.5 empty:hidden">
-            <SourceBadges source={source} verified={facts?.verified === true} />
+      <SheetBody
+        tabIndex={0}
+        className={cn(
+          docked ? '-mx-6 -mt-6' : '-mx-4 tablet:-mx-6 tablet:-mt-6',
+          !hasFooter && (docked ? '-mb-6' : '-mb-5 tablet:-mb-6'),
+        )}
+      >
+        <div key={source.id} className="animate-tab-panel-in motion-reduce:animate-none">
+          <Stage source={source} />
+          <div className="flex flex-col gap-5 px-6 pt-5 pb-2">
+            <SheetHeader>
+              {/* From the street another shop takes its place while the focus stays there. */}
+              <SheetTitle {...(docked ? { 'aria-live': 'polite' } : {})}>{source.name}</SheetTitle>
+              <SheetDescription>
+                {[copy.languages, copy.kind].filter((part) => part !== null).join(' · ')}
+              </SheetDescription>
+            </SheetHeader>
+            <div className="-mt-2 flex flex-wrap gap-1.5 empty:hidden">
+              <SourceBadges source={source} verified={facts?.verified === true} />
+            </div>
+            <SourceNotice source={source} />
+            {(source.description ?? source.pitch) === null ? null : (
+              <p className="type-body">{source.description ?? source.pitch}</p>
+            )}
+            {facts === null ? null : <SourceContentFlags facts={facts} />}
+            {source.releaseNotes === null ? null : (
+              <section className="flex flex-col gap-1">
+                <h3 className="type-label font-semibold">
+                  {t({
+                    id: 'store.details.news',
+                    comment: 'Heading over the notes of a source version, for example "1.2.0".',
+                    message: `What is new · v${source.version}`,
+                  })}
+                </h3>
+                <p className="type-body text-muted-foreground">{source.releaseNotes}</p>
+              </section>
+            )}
+            {onShowOnStreet === undefined ? null : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="self-start"
+                onClick={onShowOnStreet}
+              >
+                <Store aria-hidden="true" />
+                {t({ id: 'store.details.onStreet', message: 'See it on the street' })}
+              </Button>
+            )}
+            {facts === null ? null : (
+              <section className="flex flex-col gap-3">
+                <h3 className="type-label font-semibold">
+                  {t({ id: 'store.facts.title', message: 'About the shop' })}
+                </h3>
+                <SourceFactsList source={source} facts={facts}>
+                  <CatalogueFacts source={source} facts={facts} />
+                </SourceFactsList>
+              </section>
+            )}
           </div>
-          <SourceNotice source={source} />
-          {(source.description ?? source.pitch) === null ? null : (
-            <p className="type-body">{source.description ?? source.pitch}</p>
-          )}
-          {facts === null ? null : <SourceContentFlags facts={facts} />}
-          {source.releaseNotes === null ? null : (
-            <section className="flex flex-col gap-1">
-              <h3 className="type-label font-semibold">
-                {t({
-                  id: 'store.details.news',
-                  comment: 'Heading over the notes of a source version, for example "1.2.0".',
-                  message: `What is new · v${source.version}`,
-                })}
-              </h3>
-              <p className="type-body text-muted-foreground">{source.releaseNotes}</p>
-            </section>
-          )}
-          {onShowOnStreet === undefined ? null : (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="self-start"
-              onClick={onShowOnStreet}
-            >
-              <Store aria-hidden="true" />
-              {t({ id: 'store.details.onStreet', message: 'See it on the street' })}
-            </Button>
-          )}
-          {facts === null ? null : (
-            <section className="flex flex-col gap-3">
-              <h3 className="type-label font-semibold">
-                {t({ id: 'store.facts.title', message: 'About the shop' })}
-              </h3>
-              <SourceFactsList source={source} facts={facts}>
-                <CatalogueFacts source={source} facts={facts} />
-              </SourceFactsList>
-            </section>
-          )}
         </div>
       </SheetBody>
       {hasFooter ? (
