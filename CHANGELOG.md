@@ -16,6 +16,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Hosted web no longer prompts signed-in or signing-in users with local-only/offline choices (`Keep local only`, `Local library · works offline`, and local-first landing/onboarding copy stay desktop-only), and empty-device web sign-ins complete directly without an unnecessary upload prompt.
+- End-of-chapter "Mark read & close" now awaits durable read-state persistence before closing both the completion dialog and the reader (keeping the reader open if saving fails).
+- Manual backup export now attaches the download link and defers `URL.revokeObjectURL` so iOS Safari does not cancel blob downloads, and `/backup` export/restore page errors render the crafted themed `ErrorState` instead of raw destructive alerts.
+- Long virtualized chapter lists (e.g. 295+ chapters) now bind their scroll parent and rounded scroll margin reliably even after async loads, use higher overscan without blocking `flushSync` scroll commits, and recover with fallback rows instead of rendering blank gaps on fast mobile scrolls.
 - Covers that share a memory-cache key with another card on the same page (such as Discover hero and section rails) no longer get stuck as placeholders when the sibling populates the memory cache between render and effect.
 - Web gateway resource plans (`cover` and `page`) now accept bare numeric asset cache-buster timestamps (such as `?1359562508`), fixing cover loading on sites like Dynasty Scans.
 - Expanded Discover sections no longer snap scroll back when page 2 loads, Most read cards now have the library heart button, Discover poster cover fades stay above arriving cover art during swipes, and app error states render the crafted themed status scene instead of a raw red alert box.

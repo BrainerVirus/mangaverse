@@ -649,6 +649,11 @@ msgstr "닫기"
 
 #. js-lingui-explicit-id
 #: app/routes/backup.lazy.tsx
+msgid "backup.error.dbUnavailable"
+msgstr "로컬 데이터베이스가 아직 준비되지 않았습니다."
+
+#. js-lingui-explicit-id
+#: app/routes/backup.lazy.tsx
 msgid "backup.error.export"
 msgstr "백업을 만들 수 없습니다."
 
@@ -8116,6 +8121,16 @@ msgstr "로컬 우선"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.highlightOnlineSyncBody"
+msgstr "서재와 읽기 진행 상황이 모든 기기에서 동기화됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightOnlineSyncTitle"
+msgstr "동기화된 라이브러리"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateBody"
 msgstr "광고 없음, 추적 없음, 내가 고른 가게만."
 
@@ -8123,6 +8138,16 @@ msgstr "광고 없음, 추적 없음, 내가 고른 가게만."
 #: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateTitle"
 msgstr "개인 정보 보호"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightReaderBody"
+msgstr "만화, 코믹, 웹툰에 집중할 수 있는 차분한 리더."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightReaderTitle"
+msgstr "차분한 리더"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
@@ -8164,6 +8189,11 @@ msgstr "또는"
 #: app/features/landing/LandingPage.tsx
 msgid "landing.promise"
 msgstr "만화, 코믹스, 웹툰을 위한 차분한 로컬 우선 리더. 동기화하려면 로그인하고, 그냥 읽기 시작해도 됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.promiseOnline"
+msgstr "만화, 코믹, 웹툰을 위한 차분한 리더. 초대로 로그인해 서재를 동기화하세요."
 
 #. js-lingui-explicit-id
 #: app/features/invite-link/InvitePage.tsx
@@ -17829,6 +17859,11 @@ msgstr "만화, 코믹스, 웹툰을 위한 로컬 우선 리더입니다. 라�
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.leadOnline"
+msgstr "만화, 코믹, 웹툰을 위한 차분한 리더. 라이브러리와 읽기 진행 상황이 계정에 동기화됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.offline"
 msgstr "다운로드와 진행률은 기기에 저장됩니다."
 
@@ -17844,6 +17879,11 @@ msgstr "계정 없이, 추적 없이. 동기화는 선택 사항입니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.privateOnline"
+msgstr "광고 없음, 추적 없음 — 초대 전용 접근."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.privateTitle"
 msgstr "기본적으로 비공개"
 
@@ -17856,6 +17896,16 @@ msgstr "MangaDex는 기본 제공되며 준비되면 다른 소스를 추가할 
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.sourcesTitle"
 msgstr "내가 고르는 가게"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.sync"
+msgstr "라이브러리와 읽기 진행 상황이 모든 기기에서 계정을 따라갑니다."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.syncTitle"
+msgstr "동기화된 라이브러리"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

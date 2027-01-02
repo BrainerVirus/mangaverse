@@ -84,26 +84,40 @@ describe('createBackupExport', () => {
 });
 
 describe('downloadBackupDocument', () => {
-  it('downloads the serialized document under the dated filename and revokes the URL', async () => {
-    const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:backup-url');
-    const revokeObjectURL = vi.fn<(...args: never[]) => unknown>();
-    vi.stubGlobal('URL', Object.assign(Object.create(URL), { createObjectURL, revokeObjectURL }));
-    const click = vi
-      .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => undefined);
-    const value = doc();
+  it('attaches the anchor, triggers download under the dated filename, and defers URL revocation for iOS Safari', async () => {
+    vi.useFakeTimers();
+    try {
+      const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:backup-url');
+      const revokeObjectURL = vi.fn<(...args: never[]) => unknown>();
+      vi.stubGlobal('URL', Object.assign(Object.create(URL), { createObjectURL, revokeObjectURL }));
+      let connectedDuringClick = false;
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        connectedDuringClick = this.isConnected;
+      });
+      const value = doc();
 
-    downloadBackupDocument(value);
+      downloadBackupDocument(value);
 
-    expect(createObjectURL).toHaveBeenCalledTimes(1);
-    const blob = createObjectURL.mock.calls[0]![0];
-    expect(blob.type).toBe('application/json');
-    await expect(blob.text()).resolves.toBe(serializeBackupDocument(value));
-    expect(click).toHaveBeenCalledTimes(1);
-    const anchor = click.mock.instances[0] as HTMLAnchorElement;
-    expect(anchor.download).toBe('mangaverse-backup-2026-12-13.json');
-    expect(anchor.href).toContain('blob:backup-url');
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:backup-url');
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      const blob = createObjectURL.mock.calls[0]![0];
+      expect(blob.type).toBe('application/json');
+      await expect(blob.text()).resolves.toBe(serializeBackupDocument(value));
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(connectedDuringClick).toBe(true);
+      const anchor = click.mock.instances[0] as HTMLAnchorElement;
+      expect(anchor.isConnected).toBe(false);
+      expect(anchor.download).toBe('mangaverse-backup-2026-12-13.json');
+      expect(anchor.href).toContain('blob:backup-url');
+      // Must not revoke synchronously before iOS Safari starts the blob download.
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(60_000);
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:backup-url');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('without a document it returns silently', () => {

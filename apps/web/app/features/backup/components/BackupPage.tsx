@@ -143,10 +143,10 @@ function RestoreStatus({
       ) : null}
 
       {restoreError !== null && restoreError !== '' ? (
-        <Alert variant="destructive">
-          <AlertTitle>{t({ id: 'backup.restoreFailed', message: 'Restore failed' })}</AlertTitle>
-          <AlertDescription>{restoreError}</AlertDescription>
-        </Alert>
+        <ErrorState
+          title={t({ id: 'backup.restoreFailed', message: 'Restore failed' })}
+          message={restoreError}
+        />
       ) : null}
     </>
   );
@@ -415,15 +415,12 @@ function ExportFailureAlert({
   const { t } = useLingui();
   if (exportError === null || exportError === '') return null;
   return (
-    <Alert variant="destructive">
-      <AlertTitle>{t({ id: 'backup.exportFailed', message: 'Couldn’t create backup' })}</AlertTitle>
-      <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-        <span>{exportError}</span>
-        <Button variant="outline" size="sm" onClick={onExport} disabled={isExporting}>
-          {t({ id: 'backup.retry', message: 'Retry' })}
-        </Button>
-      </AlertDescription>
-    </Alert>
+    <ErrorState
+      title={t({ id: 'backup.exportFailed', message: 'Couldn’t create backup' })}
+      message={exportError}
+      labels={{ retry: t({ id: 'backup.retry', message: 'Retry' }) }}
+      {...(isExporting ? {} : { onRetry: onExport })}
+    />
   );
 }
 

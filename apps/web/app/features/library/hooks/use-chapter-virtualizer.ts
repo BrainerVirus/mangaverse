@@ -14,8 +14,46 @@ const CHAPTER_VIRTUALIZE_MIN_ROWS = 40;
 /** First-paint estimate for one row; `measureElement` corrects each mounted row. */
 const CHAPTER_ROW_ESTIMATE_PX = 64;
 
+/**
+ * Overscan rows above and below the viewport. Fast 120Hz mobile Safari momentum scrolls can
+ * advance over 1,000px on the compositor before the main thread commits, so 20 rows (~1,280px)
+ * prevents blank dark gaps while still capping mounted DOM rows.
+ */
+const CHAPTER_VIRTUALIZE_OVERSCAN = 20;
+
 function shouldVirtualizeChapters(rowCount: number): boolean {
   return rowCount >= CHAPTER_VIRTUALIZE_MIN_ROWS;
+}
+
+/**
+ * Recovery window when `virtualizer.getVirtualItems()` transiently returns empty while rows
+ * exist (for example, when the scroll container briefly reports zero height during a route
+ * transition or Safari viewport chrome resize). Computes a bounded slice around the current
+ * scroll offset so the bordered list container never renders as an empty dark box.
+ */
+function fallbackVirtualRows(
+  lineCount: number,
+  scrollTop: number,
+  scrollMargin: number,
+): readonly VirtualItem[] {
+  if (lineCount <= 0) return [];
+  const relativeOffset = Math.max(0, scrollTop - scrollMargin);
+  const anchor = Math.min(lineCount - 1, Math.floor(relativeOffset / CHAPTER_ROW_ESTIMATE_PX));
+  const start = Math.max(0, anchor - CHAPTER_VIRTUALIZE_OVERSCAN);
+  const end = Math.min(lineCount - 1, anchor + CHAPTER_VIRTUALIZE_OVERSCAN + 12);
+  const items: VirtualItem[] = [];
+  for (let index = start; index <= end; index += 1) {
+    const rowStart = scrollMargin + index * CHAPTER_ROW_ESTIMATE_PX;
+    items.push({
+      key: index,
+      index,
+      start: rowStart,
+      end: rowStart + CHAPTER_ROW_ESTIMATE_PX,
+      size: CHAPTER_ROW_ESTIMATE_PX,
+      lane: 0,
+    });
+  }
+  return items;
 }
 
 export interface ChapterVirtualizer {
@@ -58,8 +96,10 @@ export function useChapterVirtualizer(rowCount: number): ChapterVirtualizer {
   const containerRef = useRef<HTMLOListElement>(null);
   const columns = chapterColumns(useContainerWidth(regionRef));
   const lineCount = Math.ceil(rowCount / columns);
-  const { scrollParent } = useScrollParent(containerRef);
-  const scrollMargin = useScrollMargin(containerRef, scrollParent);
+  // Observe `regionRef` (always mounted) instead of `containerRef` (`<ol>` unmounts while loading
+  // or filtered empty), so chapters arriving asynchronously still attach to the scroll parent.
+  const { scrollParent } = useScrollParent(regionRef);
+  const scrollMargin = useScrollMargin(containerRef, scrollParent, rowCount > 0);
   const isVirtualized = scrollParent !== null && shouldVirtualizeChapters(rowCount);
 
   // oxlint-disable-next-line react/incompatible-library, react-hooks-js/incompatible-library -- TanStack Virtual returns imperative measure/getVirtualItems closures; skipping compiler memoization of this list is the intended, documented behaviour (ruling recorded)
@@ -68,10 +108,21 @@ export function useChapterVirtualizer(rowCount: number): ChapterVirtualizer {
     getScrollElement: () => scrollParent,
     initialOffset: () => scrollParent?.scrollTop ?? 0,
     estimateSize: () => CHAPTER_ROW_ESTIMATE_PX,
-    overscan: 8,
+    overscan: CHAPTER_VIRTUALIZE_OVERSCAN,
     scrollMargin,
+    // Keep passive scroll events off synchronous `flushSync` commits so iOS Safari 120Hz
+    // momentum scrolling never stalls the main thread and leaves blank gaps.
+    useFlushSync: false,
     enabled: isVirtualized,
   });
+
+  const virtualRows = isVirtualized ? virtualizer.getVirtualItems() : [];
+  const rows =
+    isVirtualized && virtualRows.length === 0 && lineCount > 0
+      ? fallbackVirtualRows(lineCount, scrollParent?.scrollTop ?? 0, scrollMargin)
+      : virtualRows;
+  const totalSize =
+    virtualizer.getTotalSize() || (isVirtualized ? lineCount * CHAPTER_ROW_ESTIMATE_PX : 0);
 
   return {
     regionRef,
@@ -79,14 +130,14 @@ export function useChapterVirtualizer(rowCount: number): ChapterVirtualizer {
     containerRef,
     isVirtualized,
     scrollMargin,
-    totalSize: virtualizer.getTotalSize(),
-    rows: isVirtualized ? virtualizer.getVirtualItems() : [],
+    totalSize,
+    rows,
     measureRow: virtualizer.measureElement,
     scrollToRow: (index) => {
       // `scrollToIndex` measures in list-local coordinates here, so a row
       // outside the window lands one list-offset short. Scroll the absolute
       // position instead; chapter rows are uniform, so the average is exact.
-      const size = virtualizer.getTotalSize();
+      const size = totalSize;
       const lineHeight = lineCount > 0 ? size / lineCount : CHAPTER_ROW_ESTIMATE_PX;
       virtualizer.scrollToOffset(scrollMargin + Math.floor(index / columns) * lineHeight);
     },

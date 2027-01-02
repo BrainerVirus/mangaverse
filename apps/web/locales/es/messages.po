@@ -649,6 +649,11 @@ msgstr "Descartar"
 
 #. js-lingui-explicit-id
 #: app/routes/backup.lazy.tsx
+msgid "backup.error.dbUnavailable"
+msgstr "La base de datos local no está lista."
+
+#. js-lingui-explicit-id
+#: app/routes/backup.lazy.tsx
 msgid "backup.error.export"
 msgstr "No se pudo crear la copia de seguridad."
 
@@ -8116,6 +8121,16 @@ msgstr "Local ante todo"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.highlightOnlineSyncBody"
+msgstr "Tu biblioteca y progreso de lectura se mantienen sincronizados entre dispositivos."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightOnlineSyncTitle"
+msgstr "Biblioteca sincronizada"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateBody"
 msgstr "Sin anuncios, sin rastreo, con las tiendas que elijas."
 
@@ -8123,6 +8138,16 @@ msgstr "Sin anuncios, sin rastreo, con las tiendas que elijas."
 #: app/features/landing/LandingPage.tsx
 msgid "landing.highlightPrivateTitle"
 msgstr "Privado"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightReaderBody"
+msgstr "Lectura tranquila y sin distracciones para manga, cómics y webtoons."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightReaderTitle"
+msgstr "Lector sereno"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
@@ -8164,6 +8189,11 @@ msgstr "o"
 #: app/features/landing/LandingPage.tsx
 msgid "landing.promise"
 msgstr "Un lector tranquilo y local-first para manga, cómics y webtoons. Inicia sesión para sincronizar o empieza a leer sin más."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.promiseOnline"
+msgstr "Un lector sereno para manga, cómics y webtoons. Inicia sesión con tu invitación para mantener tu biblioteca sincronizada."
 
 #. js-lingui-explicit-id
 #: app/features/invite-link/InvitePage.tsx
@@ -17829,6 +17859,11 @@ msgstr "Un lector local-first de manga, cómics y webtoons. Tu biblioteca vive e
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.leadOnline"
+msgstr "Un lector sereno para manga, cómics y webtoons. Tu biblioteca y progreso de lectura se mantienen sincronizados con tu cuenta."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.offline"
 msgstr "Las descargas y el progreso se quedan en tu dispositivo."
 
@@ -17844,6 +17879,11 @@ msgstr "Sin cuenta ni rastreo. La sincronización es opcional."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.privateOnline"
+msgstr "Sin anuncios ni rastreo: acceso solo por invitación."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.privateTitle"
 msgstr "Privado por defecto"
 
@@ -17856,6 +17896,16 @@ msgstr "MangaDex está integrada; añade otras cuando quieras."
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.sourcesTitle"
 msgstr "Tiendas que eliges"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.sync"
+msgstr "Tu biblioteca y progreso de lectura siguen a tu cuenta en todos tus dispositivos."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.syncTitle"
+msgstr "Biblioteca sincronizada"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
