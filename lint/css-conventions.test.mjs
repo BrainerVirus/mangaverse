@@ -5,7 +5,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, it } from "node:test";
 
-import { findFadeMaskViolations, findTransitionAllViolations } from "./css-conventions.mjs";
+import {
+  findFadeMaskViolations,
+  findLayoutTransitionViolations,
+  findTransitionAllViolations,
+} from "./css-conventions.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const roots = [];
@@ -197,5 +201,47 @@ describe("fades made with a mask", () => {
 
   it("passes the real tree", () => {
     assert.deepEqual(findFadeMaskViolations(ROOT), []);
+  });
+});
+
+describe("layout-property transitions (DESIGN.md §5)", () => {
+  it("fails CSS transitions animating width, height, position, margin or padding", () => {
+    const root = fixture({
+      "apps/web/app/layout-red.css": [
+        ".card { transition-property: width, opacity; }",
+        ".panel { transition: height 200ms ease-out; }",
+        ".drawer { transition: left 180ms ease, transform 180ms ease; }",
+        ".box { transition-property: padding-top; }",
+      ].join("\n"),
+    });
+
+    const findings = findLayoutTransitionViolations(root);
+    assert.deepEqual(
+      findings.map((finding) => finding.location),
+      [
+        "apps/web/app/layout-red.css:1",
+        "apps/web/app/layout-red.css:2",
+        "apps/web/app/layout-red.css:3",
+        "apps/web/app/layout-red.css:4",
+      ],
+    );
+    assert.match(findings[0].message, /width/);
+  });
+
+  it("passes compositor-only transitions and the documented primitive exceptions", () => {
+    const root = fixture({
+      "packages/design-system/src/styles/layout-ok.css": [
+        "@utility tab-line-indicator { transition-property: transform; }",
+        "@utility width-transition { transition-property: width; }",
+        "@utility expandable-box { transition: height 300ms ease-out; }",
+        ".pill { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease; }",
+      ].join("\n"),
+    });
+
+    assert.deepEqual(findLayoutTransitionViolations(root), []);
+  });
+
+  it("passes the real tree", () => {
+    assert.deepEqual(findLayoutTransitionViolations(ROOT), []);
   });
 });

@@ -1,9 +1,6 @@
 import { useState } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
   Badge,
   Button,
   LoadingState,
@@ -255,22 +252,14 @@ function CustomThemesSection({
   return (
     <ThemeSection title={t({ id: 'theme.gallery.yourThemes', message: 'Your themes' })}>
       {areCustomThemesError ? (
-        <Alert variant="destructive">
-          <AlertTitle>
-            {t({ id: 'theme.gallery.loadCustomFailed', message: 'Could not load your themes' })}
-          </AlertTitle>
-          <AlertDescription>
-            {t({
-              id: 'theme.gallery.loadCustomFailed.description',
-              message: 'Your custom themes may be unavailable. Retry to load them again.',
-            })}
-          </AlertDescription>
-          {onRetry === undefined ? null : (
-            <Button size="sm" variant="outline" className="mt-3 text-foreground" onClick={onRetry}>
-              {t({ id: 'state.error.retry', message: 'Retry' })}
-            </Button>
-          )}
-        </Alert>
+        <ErrorState
+          title={t({ id: 'theme.gallery.loadCustomFailed', message: 'Could not load your themes' })}
+          message={t({
+            id: 'theme.gallery.loadCustomFailed.description',
+            message: 'Your custom themes may be unavailable. Retry to load them again.',
+          })}
+          {...(onRetry === undefined ? {} : { onRetry })}
+        />
       ) : areCustomThemesLoading ? (
         <p className="type-body text-muted-foreground">
           {t({ id: 'theme.gallery.loadingCustom', message: 'Loading custom themes…' })}
@@ -505,21 +494,20 @@ function LocalizedThemeCustomizationPage({
         <ThemeHeading />
 
         {themeNotice === null ? null : (
-          <Alert variant="destructive">
-            <AlertTitle>
-              {t({ id: 'theme.gallery.unavailableTitle', message: 'Theme unavailable' })}
-            </AlertTitle>
-            <p className="type-body">{themeNotice}</p>
-          </Alert>
+          <ErrorState
+            title={t({ id: 'theme.gallery.unavailableTitle', message: 'Theme unavailable' })}
+            message={themeNotice}
+          />
         )}
 
         {actionError === null ? null : (
-          <Alert variant="destructive">
-            <AlertTitle>
-              {t({ id: 'theme.gallery.updateFailed.title', message: 'Could not update themes' })}
-            </AlertTitle>
-            <p className="type-body">{actionError}</p>
-          </Alert>
+          <ErrorState
+            title={t({
+              id: 'theme.gallery.updateFailed.title',
+              message: 'Could not update themes',
+            })}
+            message={actionError}
+          />
         )}
 
         <PageColumns>
