@@ -1326,6 +1326,7 @@ const CachedThumbnail = memo(function CachedThumbnail({
       draggable={false}
       loading="lazy"
       decoding="async"
+      fetchPriority="low"
       className="size-full object-cover"
     />
   );

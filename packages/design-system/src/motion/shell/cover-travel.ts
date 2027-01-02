@@ -36,14 +36,16 @@ const HANDOVER = 2 / 3;
 const LANDING_WAIT_MS = 200;
 /** A press that opened nothing must not lift its cover on a later, unrelated navigation. */
 const PRESS_LIFE_MS = 5_000;
-/** Horizontal zone along each screen edge where iOS/Android swipe-back gestures begin. */
-const EDGE_SWIPE_ZONE_PX = 32;
+/** Horizontal zone along each screen edge where iOS/Android swipe-back or swipe-forward gestures begin. */
+const EDGE_SWIPE_ZONE_PX = 44;
 /** Horizontal travel past which an edge touch counts as a swipe rather than a tap. */
 const EDGE_SWIPE_MIN_DX_PX = 24;
 /** How long an edge swipe / touchcancel remains attributable to an ensuing `popstate`. */
-const EDGE_SWIPE_LIFE_MS = 1_200;
+const EDGE_SWIPE_LIFE_MS = 3_000;
 /** How long a UA visual transition suppresses both view transitions and outlet enter tweens. */
 const UA_TRANSITION_LIFE_MS = 1_500;
+/** How long an active cover-travel view transition suppresses redundant outlet enter tweens. */
+const COVER_TRANSITION_LIFE_MS = 1_000;
 
 interface Press {
   readonly element: HTMLElement;
@@ -88,10 +90,21 @@ let flight = 0;
 let layers: readonly Animation[] = [];
 /** Active or recently ended touch near the left/right screen edge, for browsers without `hasUAVisualTransition`. */
 let edgeTouch: EdgeTouch | null = null;
-/** Set when the browser itself visually transitioned a history navigation (mobile swipe-back). */
+/** Set when the browser itself visually transitioned a history navigation (mobile swipe-back/forward). */
 let uaVisualTransition: UaVisualTransition | null = null;
+/** Timestamp when a cover-travel view transition started, so the outlet does not double-animate. */
+let coverTransitionAt: number | null = null;
+/** Element currently carrying `view-transition-name: cover-travel`, always cleared before reuse. */
+let activeNamedElement: HTMLElement | null = null;
 let installedCount = 0;
 let uninstallListeners: (() => void) | null = null;
+
+function clearNamedElement(expected?: HTMLElement): void {
+  if (activeNamedElement !== null && (expected === undefined || activeNamedElement === expected)) {
+    activeNamedElement.style.removeProperty('view-transition-name');
+    activeNamedElement = null;
+  }
+}
 
 function markUaVisualTransition(now = performance.now()): void {
   uaVisualTransition = { at: now, coverChecked: false, outletChecked: false };
@@ -100,9 +113,20 @@ function markUaVisualTransition(now = performance.now()): void {
 function isRecentEdgeSwipe(now: number): boolean {
   return (
     edgeTouch !== null &&
-    (edgeTouch.cancelled || edgeTouch.swiped) &&
+    (edgeTouch.cancelled || edgeTouch.swiped || edgeTouch.active) &&
     now - edgeTouch.at < EDGE_SWIPE_LIFE_MS
   );
+}
+
+/**
+ * Returns `true` once when the current route change is already animated by a cover-travel
+ * View Transition, so `AnimatedRouteOutlet` does not run a competing GSAP enter tween over it.
+ */
+export function consumeCoverTravelTransition(): boolean {
+  if (coverTransitionAt === null) return false;
+  const fresh = performance.now() - coverTransitionAt < COVER_TRANSITION_LIFE_MS;
+  coverTransitionAt = null;
+  return fresh;
 }
 
 function consumeUaCoverTransition(): boolean {
@@ -182,9 +206,9 @@ export function installCoverTravel(): () => void {
       if (touch === undefined) return;
       const dx = Math.abs(touch.clientX - edgeTouch.x);
       const dy = Math.abs(touch.clientY - edgeTouch.y);
+      edgeTouch.at = performance.now();
       if (dx > EDGE_SWIPE_MIN_DX_PX && dx > dy) {
         edgeTouch.swiped = true;
-        edgeTouch.at = performance.now();
       }
     };
 
@@ -240,6 +264,8 @@ export function installCoverTravel(): () => void {
       nav?.removeEventListener('navigate', onNavigate);
       edgeTouch = null;
       uaVisualTransition = null;
+      coverTransitionAt = null;
+      clearNamedElement();
     };
   }
 
@@ -263,6 +289,10 @@ function clearLayers(): void {
 
 /** Remembers the cover of a pressed card or row, so the navigation it starts can lift it. */
 export function pressCover(pressed: Element | null): void {
+  if (pressed?.closest('[data-swipe-row][data-swipe-start], [data-swipe-row][data-swipe-end]')) {
+    press = null;
+    return;
+  }
   const element = pressed?.matches(CARD) === true ? pressed : pressed?.querySelector(CARD);
   const id = element?.getAttribute('data-flip-id') ?? '';
   if (id === '' || !(element instanceof HTMLElement)) return;
@@ -289,6 +319,13 @@ function findOrigin(title: string | null, toReader: boolean): Origin | null {
   const pressed = press;
   press = null;
   const make = (element: HTMLElement, kind: Origin['kind'], id: string | null): Origin | null => {
+    if (
+      kind === 'card' &&
+      element.closest('[data-swipe-row][data-swipe-start], [data-swipe-row][data-swipe-end]') !==
+        null
+    ) {
+      return null;
+    }
     const rect = boxOf(element);
     if (kind !== 'reader' && (!hasPicture(element) || !onScreen(rect))) return null;
     return {
@@ -436,8 +473,9 @@ function fly(origin: Origin, landing: HTMLElement, start: Keyframe, place: Place
   root.style.setProperty(IMAGE_PROPERTY, image === null ? 'none' : `url("${image}")`);
   root.style.setProperty(FIT_PROPERTY, landing.matches(READER) ? 'contain' : 'cover');
   let target = landing;
+  let targetLook = lookOf(landing);
   let to = boxOf(landing);
-  const move = lift(GROUP, [start, place(to, lookOf(landing))], { easing: CSS_EASING.inkOut });
+  const move = lift(GROUP, [start, place(to, targetLook)], { easing: CSS_EASING.inkOut });
   const held = layers;
   layers = [
     move,
@@ -459,27 +497,50 @@ function fly(origin: Origin, landing: HTMLElement, start: Keyframe, place: Place
       if (mine === flight) root.removeAttribute(WAITING);
     }, wait);
   }
-  // The page may still be settling, or be scrolled: the flight ends where the cover is by then.
-  const until = performance.now() + DURATION.expressive;
-  const follow = () => {
-    if (mine !== flight || performance.now() >= until) {
-      stopSharpening();
-      return;
+  // Track target movement only on scroll or resize rather than polling `getBoundingClientRect()`
+  // and `getComputedStyle()` every frame, keeping 60–120fps steady on mobile.
+  let trackingActive = true;
+  let rafId: number | null = null;
+  const syncTarget = () => {
+    rafId = null;
+    if (!trackingActive || mine !== flight) return;
+    if (!target.isConnected) {
+      const next = findLanding(origin);
+      if (next !== null) {
+        observer?.disconnect();
+        target = next;
+        targetLook = lookOf(target);
+        observer?.observe(target);
+      }
     }
-    if (!target.isConnected) target = findLanding(origin) ?? target;
+    if (!target.isConnected) return;
     const now = boxOf(target);
     const moved = Math.max(
       Math.abs(now.x - to.x),
       Math.abs(now.y - to.y),
       Math.abs(now.width - to.width),
     );
-    if (target.isConnected && moved > 0.5) {
+    if (moved > 0.5) {
       to = now;
-      (move.effect as KeyframeEffect | null)?.setKeyframes([start, place(to, lookOf(target))]);
+      (move.effect as KeyframeEffect | null)?.setKeyframes([start, place(to, targetLook)]);
     }
-    requestAnimationFrame(follow);
   };
-  requestAnimationFrame(follow);
+  const scheduleSync = () => {
+    if (!trackingActive || mine !== flight || rafId !== null) return;
+    rafId = requestAnimationFrame(syncTarget);
+  };
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scheduleSync);
+  observer?.observe(target);
+  window.addEventListener('scroll', scheduleSync, { capture: true, passive: true });
+  window.addEventListener('resize', scheduleSync, { passive: true });
+  setTimeout(() => {
+    trackingActive = false;
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    observer?.disconnect();
+    window.removeEventListener('scroll', scheduleSync, { capture: true });
+    window.removeEventListener('resize', scheduleSync);
+    stopSharpening();
+  }, DURATION.expressive);
   if (origin.kind !== 'card' || !landing.matches(HERO)) return;
   // The title and buttons lie under the cover on phones, so they rise as it clears.
   for (const element of document.querySelectorAll(FOLLOW)) {
@@ -573,20 +634,32 @@ export function withCoverTravel(
 
   const current = ++flight;
   clearLayers();
+  clearNamedElement();
   document.documentElement.removeAttribute(WAITING);
   const { style } = origin.element;
   style.setProperty('view-transition-name', NAME);
+  activeNamedElement = origin.element;
+  // Arm before `startViewTransition` runs `commit()` so `AnimatedRouteOutlet` sees the active
+  // cover-travel flight during the commit render instead of after `transition.ready`.
+  coverTransitionAt = performance.now();
   let landing: HTMLElement | null = null;
+  let committed = false;
+  const runCommitOnce = () => {
+    if (committed) return Promise.resolve();
+    committed = true;
+    return commit();
+  };
   const transition = document.startViewTransition(async () => {
-    // The browser has its picture of the cover; the element itself may stay on the next page.
-    style.removeProperty('view-transition-name');
-    await commit();
+    // The browser has its picture of the cover; clear the name even if `commit` throws.
+    clearNamedElement(origin.element);
+    await runCommitOnce();
     landing = current === flight ? findLanding(origin) : null;
   });
   transition.ready.then(
     () => {
       const awaited = origin.id !== null && openedFrom.get(origin.id) === to;
       if (current !== flight || (landing === null && !awaited)) {
+        if (current === flight) coverTransitionAt = null;
         transition.skipTransition();
         return;
       }
@@ -595,9 +668,18 @@ export function withCoverTravel(
       if (landing === null) holdFor(origin, start, place);
       else fly(origin, landing, start, place);
     },
-    // Skipped: a newer navigation, a hidden tab. The page is there either way.
-    () => style.removeProperty('view-transition-name'),
+    // Skipped: a newer navigation, a hidden tab, or Safari duplicate/abort. Clean up cleanly.
+    () => {
+      clearNamedElement(origin.element);
+      if (current === flight) coverTransitionAt = null;
+    },
   );
-  transition.finished.catch(() => undefined);
-  return transition.updateCallbackDone;
+  const cleanupOwnName = () => clearNamedElement(origin.element);
+  transition.finished.then(cleanupOwnName, cleanupOwnName);
+  return transition.updateCallbackDone.catch((error: unknown) => {
+    clearNamedElement(origin.element);
+    if (current === flight) coverTransitionAt = null;
+    if (committed) throw error;
+    return runCommitOnce();
+  });
 }

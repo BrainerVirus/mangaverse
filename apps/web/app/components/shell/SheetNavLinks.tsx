@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { useLingui } from '@lingui/react/macro';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { cn, sheetRowClass } from '@app/design-system';
 import { isNavActive, type NavItem } from './nav-items.js';
 import { ReleaseCountBadge } from './ReleaseCountBadge.js';
@@ -37,6 +37,10 @@ export function SheetNavLinks({
   leading?: ReactNode;
 }) {
   const { i18n } = useLingui();
+  const router = useRouter();
+  const preloadTo = (to: string) => {
+    void router.preloadRoute({ to }).catch(() => undefined);
+  };
   return (
     // `-mx-3` pulls the rows' own 12px inset back out, so each icon lines up with the
     // sheet title while the hover and active fills still reach past the text.
@@ -56,6 +60,7 @@ export function SheetNavLinks({
             activeOptions={{ exact: true }}
             aria-label={navItemLabel(item, itemCount, i18n)}
             aria-current={isActive ? 'page' : undefined}
+            onPointerDown={() => preloadTo(to)}
             onClick={(event) => {
               if (!isPlainClick(event)) return;
               // The router Link skips a prevented click; the sheet routes once it has closed.

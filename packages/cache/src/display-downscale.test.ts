@@ -53,9 +53,10 @@ interface ResizeOptions {
   resizeQuality?: string;
 }
 
-const createImageBitmapStub = vi.fn<
-  (source: Blob | FakeBitmap, options?: ResizeOptions) => Promise<FakeBitmap>
->(async (source, options) => {
+const defaultCreateImageBitmap = async (
+  source: Blob | FakeBitmap,
+  options?: ResizeOptions,
+): Promise<FakeBitmap> => {
   const bitmap =
     source instanceof Blob
       ? new FakeBitmap(sourceSize.width, sourceSize.height)
@@ -65,7 +66,12 @@ const createImageBitmapStub = vi.fn<
         );
   bitmaps.push(bitmap);
   return bitmap;
-});
+};
+
+const createImageBitmapStub =
+  vi.fn<(source: Blob | FakeBitmap, options?: ResizeOptions) => Promise<FakeBitmap>>(
+    defaultCreateImageBitmap,
+  );
 
 beforeEach(() => {
   resetByteFetchScheduler();
@@ -76,7 +82,8 @@ beforeEach(() => {
   canvases = [];
   encodeCalls = [];
   bitmaps = [];
-  createImageBitmapStub.mockClear();
+  createImageBitmapStub.mockReset();
+  createImageBitmapStub.mockImplementation(defaultCreateImageBitmap);
   vi.stubGlobal('createImageBitmap', createImageBitmapStub);
   vi.stubGlobal('OffscreenCanvas', FakeCanvas);
 });
@@ -212,6 +219,65 @@ describe('downscaleForDisplay', () => {
     expect(canvases).toHaveLength(1);
     expect(bitmaps).toHaveLength(2);
     expect(bitmaps.every((bitmap) => bitmap.closed)).toBe(true);
+  });
+
+  it('Given queued thumbnails and an incoming full page, When scheduled, Then thumbnails serialize 1-at-a-time and the full page preempts queued thumbnails', async () => {
+    sourceSize = { width: 4000, height: 6000 };
+    const started: string[] = [];
+    const gates: (() => void)[] = [];
+
+    createImageBitmapStub.mockImplementation(async (source, options) => {
+      if (source instanceof Blob) {
+        const bitmap = new FakeBitmap(sourceSize.width, sourceSize.height);
+        bitmaps.push(bitmap);
+        return bitmap;
+      }
+      const label = (options?.resizeHeight ?? 0) <= 512 ? 'thumb' : 'page';
+      started.push(label);
+      await new Promise<void>((resolve) => {
+        gates.push(resolve);
+      });
+      const bitmap = new FakeBitmap(
+        options?.resizeWidth ?? source.width,
+        options?.resizeHeight ?? source.height,
+      );
+      bitmaps.push(bitmap);
+      return bitmap;
+    });
+
+    const thumb1 = downscaleForDisplay(opaque(), 'image/jpeg', 256);
+    const thumb2 = downscaleForDisplay(opaque(), 'image/jpeg', 256);
+    const page1 = downscaleForDisplay(opaque(), 'image/jpeg', 2048);
+
+    await vi.waitFor(() => {
+      expect(gates).toHaveLength(2);
+    });
+    // First thumbnail started immediately, second thumbnail stayed queued behind the full page,
+    // while the full page preempted and ran concurrently with the in-flight thumbnail.
+    expect(started).toEqual(['thumb', 'page']);
+
+    // Release in-flight thumbnail and page so the queued second thumbnail can run.
+    gates[0]?.();
+    gates[1]?.();
+    await vi.waitFor(() => {
+      expect(gates).toHaveLength(3);
+    });
+    expect(started).toEqual(['thumb', 'page', 'thumb']);
+
+    gates[2]?.();
+    const results = await Promise.all([thumb1, thumb2, page1]);
+    expect(results.every((blob) => blob !== undefined)).toBe(true);
+    expect(
+      createImageBitmapStub.mock.calls
+        .map(([, options]) => options?.resizeQuality)
+        .filter((quality): quality is string => quality !== undefined),
+    ).toEqual(['medium', 'high', 'medium']);
+    expect(encodeCalls).toEqual(
+      expect.arrayContaining([
+        { type: 'image/jpeg', quality: 0.8 },
+        { type: 'image/jpeg', quality: 0.92 },
+      ]),
+    );
   });
 });
 

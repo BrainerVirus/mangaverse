@@ -279,6 +279,12 @@ export function useChapterPrefetch(
 }
 
 /**
+ * Brief settle window on first chapter open so filmstrip thumbnail reads never compete with
+ * the opening transition or the active page decode on mobile Safari.
+ */
+const INITIAL_THUMBNAIL_SETTLE_MS = 180;
+
+/**
  * The pages already on this device, for pictures that must never start a download (the phone
  * filmstrip). Read when `enabled` turns on and after each turn, which is when more arrive.
  */
@@ -298,22 +304,37 @@ export function useCachedPageIndexes({
       current.size === next.size && [...next].every((index) => current.has(index)) ? current : next,
     () => new Set<number>(),
   );
+  const settledChapterRef = useRef<string | null>(null);
   const { providerId, mangaId, chapterId } = data;
 
   // react-doctor-disable-next-line team-conventions/no-use-effect -- external boundary: the cached-page lookup is a DB read
   useEffect(() => {
     if (!enabled || cacheContext === null) return;
     let cancelled = false;
-    // Metadata only: verifying every blob on each turn would read whole pages back.
-    void listCachedChapterPageIndexes(cacheContext.db, { providerId, mangaId, chapterId }).then(
-      (indexes) => {
-        if (!cancelled) setCached(new Set(indexes));
-      },
-      // The filmstrip keeps its numbered frames; reading does not depend on it.
-      () => undefined,
-    );
+    const chapterKey = `${String(providerId)}\u0000${String(mangaId)}\u0000${String(chapterId)}`;
+    const runLookup = () => {
+      settledChapterRef.current = chapterKey;
+      // Metadata only: verifying every blob on each turn would read whole pages back.
+      void listCachedChapterPageIndexes(cacheContext.db, { providerId, mangaId, chapterId }).then(
+        (indexes) => {
+          if (!cancelled) setCached(new Set(indexes));
+        },
+        // The filmstrip keeps its numbered frames; reading does not depend on it.
+        () => undefined,
+      );
+    };
+    if (settledChapterRef.current === chapterKey) {
+      runLookup();
+      return () => {
+        cancelled = true;
+      };
+    }
+    // Drop the prior chapter's cached badges right away before the settle timer runs.
+    setCached(new Set());
+    const timer = setTimeout(runLookup, INITIAL_THUMBNAIL_SETTLE_MS);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [activePageIndex, cacheContext, chapterId, enabled, mangaId, providerId, setCached]);
 

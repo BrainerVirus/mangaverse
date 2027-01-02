@@ -106,6 +106,17 @@ describe('route transitions', () => {
     expect(enterTween().from).toEqual({ opacity: 0.85, x: -8, y: 0 });
   });
 
+  it('routeEnter supports hierarchical push (+12px) and pop (−12px) transitions with GPU compositing', () => {
+    routeEnter('.route', { reducedMotion: false, direction: 'push' });
+    const push = enterTween();
+    expect(push.from).toEqual({ opacity: 0.85, x: 12, y: 0 });
+    expect(push.to).toMatchObject({ opacity: 1, x: 0, y: 0, force3D: true, duration: 0.22 });
+
+    vi.clearAllMocks();
+    routeEnter('.route', { reducedMotion: false, direction: 'pop' });
+    expect(enterTween().from).toEqual({ opacity: 0.85, x: -12, y: 0 });
+  });
+
   it('routeEnter keeps the reader still: a short fade, no movement, whatever the direction', () => {
     routeEnter('.route', { reducedMotion: false, variant: 'reader', direction: 'forward' });
     const { from, to } = enterTween();
