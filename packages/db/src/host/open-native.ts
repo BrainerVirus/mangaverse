@@ -14,11 +14,13 @@ export interface NativeDatabase {
   close(): void;
 }
 
-/** Durability the host chooses explicitly: driver defaults differ (ADR 0001, Consequences). */
+/** Durability and safety pragmas the host chooses explicitly: driver defaults differ (ADR 0001). */
 export const NATIVE_PRAGMAS = {
   journal_mode: 'wal',
   foreign_keys: 1,
   synchronous: 1, // NORMAL: WAL keeps commits atomic; a power cut can lose only the last ones.
+  busy_timeout: 5000, // node:sqlite defaults to 0; wait briefly instead of failing on transient WAL contention.
+  secure_delete: 1, // Zero freed pages on delete/update so purged auth/sync metadata does not linger on disk.
 } as const;
 
 function drizzleOver(client: NodeSqliteClient): AppDrizzleDb {
@@ -63,6 +65,8 @@ export function openNativeDatabase(
   client.exec(`PRAGMA journal_mode = ${NATIVE_PRAGMAS.journal_mode}`);
   client.exec(`PRAGMA foreign_keys = ${NATIVE_PRAGMAS.foreign_keys}`);
   client.exec(`PRAGMA synchronous = ${NATIVE_PRAGMAS.synchronous}`);
+  client.exec(`PRAGMA busy_timeout = ${NATIVE_PRAGMAS.busy_timeout}`);
+  client.exec(`PRAGMA secure_delete = ${NATIVE_PRAGMAS.secure_delete}`);
   for (const [name, fn] of Object.entries(createSqlFunctions())) {
     client.database.function(name, { deterministic: true }, fn as never);
   }

@@ -124,10 +124,12 @@ describe('data host', () => {
     expect(pragma('journal_mode')).toBe(NATIVE_PRAGMAS.journal_mode);
     expect(pragma('foreign_keys')).toBe(NATIVE_PRAGMAS.foreign_keys);
     expect(pragma('synchronous')).toBe(NATIVE_PRAGMAS.synchronous);
+    expect(pragma('busy_timeout')).toBe(NATIVE_PRAGMAS.busy_timeout);
+    expect(pragma('secure_delete')).toBe(NATIVE_PRAGMAS.secure_delete);
     const migrations = side.client.database
       .prepare('SELECT count(*) AS n FROM __drizzle_migrations')
       .get();
-    expect(migrations?.n).toBe(24);
+    expect(migrations?.n).toBe(25);
     side.close();
   });
 

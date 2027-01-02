@@ -183,23 +183,38 @@ export async function importSnapshot(
     let report: SnapshotImportReport;
     try {
       const database = target.client.database;
-      // Rows arrive in table order, not dependency order; keys are checked once all are in.
+      // Rows arrive in table order, not dependency order; verify every foreign key before committing.
       database.exec('PRAGMA foreign_keys = OFF');
-      database.exec(`ATTACH DATABASE ${quoteLiteral(sourcePath)} AS snapshot`);
-      database.exec('BEGIN IMMEDIATE');
-      for (const table of userTables(database, 'snapshot')) {
-        const names = columns(database, 'main', table).map(quoteIdentifier).join(', ');
-        if (names.length === 0) continue;
-        database.exec(
-          `INSERT INTO main.${quoteIdentifier(table)} (${names}) SELECT ${names} FROM snapshot.${quoteIdentifier(table)}`,
-        );
-      }
-      applyPointerRewrites(database, rewrites);
-      database.exec('COMMIT');
-      database.exec('DETACH DATABASE snapshot');
-      database.exec('PRAGMA foreign_keys = ON');
-      if (database.prepare('PRAGMA foreign_key_check').all().length > 0) {
-        throw new Error('The imported rows break a foreign key.');
+      let attached = false;
+      try {
+        database.exec(`ATTACH DATABASE ${quoteLiteral(sourcePath)} AS snapshot`);
+        attached = true;
+        database.exec('BEGIN IMMEDIATE');
+        let committed = false;
+        try {
+          for (const table of userTables(database, 'snapshot')) {
+            const names = columns(database, 'main', table).map(quoteIdentifier).join(', ');
+            if (names.length === 0) continue;
+            database.exec(
+              `INSERT INTO main.${quoteIdentifier(table)} (${names}) SELECT ${names} FROM snapshot.${quoteIdentifier(table)}`,
+            );
+          }
+          applyPointerRewrites(database, rewrites);
+          if (database.prepare('PRAGMA main.foreign_key_check').all().length > 0) {
+            throw new Error('The imported rows break a foreign key.');
+          }
+          database.exec('COMMIT');
+          committed = true;
+        } finally {
+          if (!committed && database.isTransaction) {
+            database.exec('ROLLBACK');
+          }
+        }
+      } finally {
+        if (attached) {
+          database.exec('DETACH DATABASE snapshot');
+        }
+        database.exec('PRAGMA foreign_keys = ON');
       }
       const actual = digestDatabase(database);
       const mismatched = sameDigests(expected, actual);

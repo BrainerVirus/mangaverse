@@ -81,6 +81,8 @@ export default defineConfig({
     exclude: [
       'src/browser.test.ts',
       'src/bundled-migrations.test.ts',
+      // Inspects sql.js PRAGMAs, Drizzle journal files, and native node:sqlite helpers directly.
+      'src/dbdeslop-invariants.test.ts',
       'src/persistent-database.test.ts',
       'src/persistent-database-title-fold.test.ts',
       'src/persistent-database-unread.test.ts',
