@@ -432,4 +432,70 @@ describe('InvitesPanel branch coverage', () => {
     expect(within(reader).getByRole('button', { name: 'Enabling…' })).toBeDisabled();
     await act(async () => pending.resolve({ ok: true, value: { gatewayListed: false } }));
   });
+
+  it('filters invitees by status and email, reports other statuses, and shows the empty filter state', async () => {
+    const invited: Invitee = {
+      ...READER,
+      userId: 'invited-id',
+      email: 'pending@example.test',
+      status: 'invited',
+      hasSyncMarker: false,
+      lastSignInAt: null,
+    };
+    const disabled: Invitee = {
+      ...READER,
+      userId: 'disabled-id',
+      email: 'blocked@example.test',
+      status: 'disabled',
+      disabledAt: '2026-12-09T00:00:00Z',
+    };
+    const noMarker: Invitee = {
+      ...READER,
+      userId: 'no-marker-id',
+      email: 'legacy@example.test',
+      status: 'no_marker',
+      hasSyncMarker: false,
+    };
+    renderPanel(
+      fakeTransport({
+        list: vi.fn<InviteAdminTransport['list']>(async () =>
+          listOf(OWNER, READER, invited, disabled, noMarker),
+        ),
+      }),
+    );
+
+    await screen.findByRole('listitem', { name: READER.email });
+    expect(screen.getByText('Other')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('radio', { name: /Invited/ }));
+    expect(screen.getByRole('listitem', { name: invited.email })).toBeVisible();
+    expect(screen.queryByRole('listitem', { name: READER.email })).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: /All/ }));
+    const search = screen.getByLabelText('Filter users by email');
+    fireEvent.change(search, { target: { value: 'blocked@' } });
+    expect(screen.getByRole('listitem', { name: disabled.email })).toBeVisible();
+    expect(screen.queryByRole('listitem', { name: OWNER.email })).toBeNull();
+
+    fireEvent.change(search, { target: { value: 'nobody@example.test' } });
+    expect(screen.getByText('No users match this filter.')).toBeVisible();
+  });
+
+  it('disables Retry with a Retrying label while refetching after a list load failure', async () => {
+    const retryPending = deferred<InviteAdminResult<InviteeList>>();
+    const list = vi
+      .fn<InviteAdminTransport['list']>()
+      .mockResolvedValueOnce({ ok: false, code: 'upstream' })
+      .mockImplementationOnce(() => retryPending.promise);
+    renderPanel(fakeTransport({ list }));
+
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    fireEvent.click(retry);
+
+    const retrying = await screen.findByRole('button', { name: 'Retrying…' });
+    expect(retrying).toBeDisabled();
+
+    await act(async () => retryPending.resolve(listOf(OWNER, READER)));
+    expect(await screen.findByRole('listitem', { name: READER.email })).toBeVisible();
+  });
 });

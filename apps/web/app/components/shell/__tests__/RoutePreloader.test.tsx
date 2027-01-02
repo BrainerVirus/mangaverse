@@ -21,14 +21,12 @@ describe('RoutePreloader', () => {
     routerMock.current = {};
   });
 
-  it('skips idle preloading without throwing when router.preloadRoute is absent', () => {
+  it('skips idle preloading without throwing when router.preloadRoute is absent', async () => {
     vi.useFakeTimers();
     routerMock.current = {};
 
     const { unmount } = render(<RoutePreloader />);
-    expect(() => {
-      vi.advanceTimersByTime(5_000);
-    }).not.toThrow();
+    await expect(vi.advanceTimersByTimeAsync(5_000)).resolves.toBeDefined();
     unmount();
   });
 

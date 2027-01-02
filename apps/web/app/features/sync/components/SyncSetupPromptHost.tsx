@@ -150,6 +150,7 @@ function LocalizedSyncSetupPromptHost() {
   );
 
   const ready =
+    enabled &&
     scopeKey !== null &&
     dismissedScopeKey !== scopeKey &&
     promptSeenQuery.data === false &&
