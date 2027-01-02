@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
 import { artifactPath, dataHostMode, test } from './challenge-helpers.js';
-import { reloadDurable, waitForPingQuiet } from './helpers.js';
+import { EDIT_SENT_QUIET_MS, reloadDurable, waitForPingQuiet } from './helpers.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 /**
@@ -99,7 +99,10 @@ test('Given a returning signed-in profile whose session is refused, When focus/v
   }
   await tabB.close();
 
-  await stability.settle(2_000);
+  // Churn can exceed SYNC_TRIGGER_COOLDOWN_MS (15s) on slower runners, allowing one
+  // coalesced visibilitychange sync pass (up to SYNC_MIN_GAP_MS = 5s). Settle past that
+  // window so the idle watch still catches any repeated sync or provider request loop.
+  await stability.settle(EDIT_SENT_QUIET_MS);
   const settledCalls = calls.count;
   const idle = await stability.watch(20_000);
   const promptSurvived = await prompt.isVisible();
