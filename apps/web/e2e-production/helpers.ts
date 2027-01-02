@@ -613,6 +613,20 @@ async function waitForGateHandOff(page: Page): Promise<void> {
 }
 
 /**
+ * Marks first-session sync and one-time sync setup prompts as already seen for the mock E2E
+ * account so non-sync specs using `signInOnLanding` / `quickOnboarding` start on settled app
+ * routes without the first-visit sync overlay or setup sheet intercepting unrelated interactions.
+ */
+async function markFirstSyncPromptsSettled(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const accountId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+    window.localStorage.setItem(`mangaverse.first-sync-done.${accountId}`, '1');
+    window.localStorage.setItem(`mangaverse.sync-prompt-seen.account-${accountId}`, '1');
+    window.localStorage.setItem('mangaverse.sync-prompt-seen.desktop-device', '1');
+  });
+}
+
+/**
  * Signs in through the real landing form against the fake host and waits until the
  * session is durable. `redirect` mirrors what the gate puts in the URL when it turns
  * a signed-out deep link away, so a spec can return to that path after signing in.
@@ -624,6 +638,7 @@ export async function signInOnLanding(page: Page, redirect?: string): Promise<vo
       ? '?signIn=true'
       : `?signIn=true&redirect=${encodeURIComponent(redirect)}`;
   await page.goto(`/${search}`);
+  await markFirstSyncPromptsSettled(page);
   await page.getByLabel('Email').fill(E2E_ACCOUNT_EMAIL);
   await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   // Filling the last slot commits the full code, which submits the verify step.

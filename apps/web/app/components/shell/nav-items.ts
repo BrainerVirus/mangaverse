@@ -11,6 +11,7 @@ import {
   Settings,
   SparkIcon,
   Store,
+  User,
   Zap,
   type IconComponent,
 } from '@app/design-system/icons';
@@ -68,7 +69,7 @@ const settings = {
   to: '/settings',
   icon: Settings,
   shortcut: ['g', 's'],
-  activeFor: ['/backup', '/storage', '/theme', '/advanced'],
+  activeFor: ['/profile', '/backup', '/storage', '/theme', '/advanced'],
 } as const;
 
 /**
@@ -99,6 +100,7 @@ export const themeEditorItem: NavItem = {
 /** Mobile "More" sheet: Store and every route the bottom bar does not list. */
 export const mobileMoreItems: readonly NavItem[] = [
   extensions,
+  { label: msg({ id: 'profile.title', message: 'Profile' }), to: '/profile', icon: User },
   { ...settings, activeFor: ['/storage', '/theme'] },
   { label: msg({ id: 'nav.backup', message: 'Backup' }), to: '/backup', icon: Cloud },
   {

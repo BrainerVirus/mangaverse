@@ -112,6 +112,7 @@ describe('MobileBottomNav', () => {
     ]);
     expect(mobileMoreItems.map((i) => i.to)).toEqual([
       '/extensions',
+      '/profile',
       '/settings',
       '/backup',
       '/advanced',

@@ -6,3 +6,5 @@
 export { InvitesPanel } from './components/InvitesPanel.js';
 export { useInviteList } from './invitee-list.js';
 export { createAppInviteAdminTransport } from './web-transport.js';
+export type { Invitee } from './model.js';
+export type { InviteAdminTransport } from './transport.js';

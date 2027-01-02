@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- First-session blocking sync screen featuring the active theme mascot, live progress bar, GPU confetti celebration on completion (respecting reduced motion), and graceful offline retry/continue recovery, paired with a one-time sync configuration prompt sheet when sync has not yet been set up.
+- Dedicated User Profile view (`/profile`, accessible from Settings and the mobile More sheet) showing the reader's active mascot identity, sync/encryption status, live library snapshot, connected devices, and an owner-only Admin Panel entry, alongside enhanced user summary metrics and status/email filters on the Admin Panel (`/advanced/invites`).
 - `/backup` now contrasts manual on-demand backup snapshots with live account sync status (automatic cadence, last-synced time, pending changes, and a direct link to Sync settings, or device-only storage guidance when signed out) (#1000).
 - Promoted MangaDex 0.1.3 (revision 2), Flame Comics 1.1.0, and Dynasty Scans 1.1.0 to the production gateway policy.
 - v2 recipes can now extract embedded JSON payloads from HTML pages (`jsonScript`), substitute per-item fields in JSON templates (`values`), and filter JSON item lists (`itemFilter`), unlocking direct CDN covers and full Discover sections on Next.js sources such as Flame Comics.
@@ -16,12 +18,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- Hardened local SQLite and Drizzle usage against database edge cases: added `busy_timeout = 5000` and `secure_delete = ON` on native connections, upgraded `withTransaction` to `BEGIN IMMEDIATE`, fixed outer-`db` leakage in `saveSyncAccount`, made `upsertMangaIdentity` atomic in one transaction, enforced `PRAGMA foreign_key_check` before `COMMIT` with guaranteed `DETACH` during snapshot imports, and added migration `0024_fk_indexes` so every foreign-key column across all tables is indexed.
 - Covers that share a memory-cache key with another card on the same page (such as Discover hero and section rails) no longer get stuck as placeholders when the sibling populates the memory cache between render and effect.
 - Web gateway resource plans (`cover` and `page`) now accept bare numeric asset cache-buster timestamps (such as `?1359562508`), fixing cover loading on sites like Dynasty Scans.
 - Expanded Discover sections no longer snap scroll back when page 2 loads, Most read cards now have the library heart button, Discover poster cover fades stay above arriving cover art during swipes, and app error states render the crafted themed status scene instead of a raw red alert box.
 - Nested Settings pages (Backup, Storage, Theme, and Advanced tools) now show the Back button to Settings, Settings no longer repeats an Advanced row under the Advanced section, and mobile edge-swipe back no longer replays cover or route-enter animations after the swipe completes.
 - Mobile Shop details now open as an iOS-style bottom sheet with interactive swipe-down dismissal instead of a full-screen side drawer, solid bottom sheets across the app support interactive drag dismissal and smooth internal stack transitions, Title Detail chapter controls use tighter vertical rhythm, line tabs morph smoothly across width and position on GPU transforms with gentle panel arrival, `lint/css-conventions.mjs` guards against layout-property CSS transitions, and remaining page/section failure states across Storage, Diagnostics, Theme, and Migration render crafted illustrated error scenes.
+- Hardened local SQLite and Drizzle usage against database edge cases: added `busy_timeout = 5000` and `secure_delete = ON` on native connections, upgraded `withTransaction` to `BEGIN IMMEDIATE`, fixed outer-`db` leakage in `saveSyncAccount`, made `upsertMangaIdentity` atomic in one transaction, enforced `PRAGMA foreign_key_check` before `COMMIT` with guaranteed `DETACH` during snapshot imports, and added migration `0024_fk_indexes` so every foreign-key column across all tables is indexed.
 
 ## [0.2.3] - 2026-12-31
 
