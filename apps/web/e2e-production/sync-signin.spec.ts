@@ -211,9 +211,13 @@ async function signIn(page: Page): Promise<void> {
 
 test('Given a verified preview, When reloaded without consent, Then startup clears the cookie and stays signed out', async ({
   page,
+  localQuickOnboarding,
 }) => {
   const upstream = await fakeSupabase(page);
-  await page.goto('/?signIn=true');
+  await page.goto('/settings/app');
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
   await openPreview(page);
   const cookies = async () =>
     (await page.context().cookies()).filter((cookie) => cookie.name.startsWith('__Host-mv-'));
@@ -399,7 +403,7 @@ test('Given an encrypted account, When a device that holds the key syncs, Then o
   expect(sent.filter((request) => /^(?:push|pull) /.test(request))).toEqual([]);
 });
 
-test('Given an account with a long address on a phone, When the upload preview opens, Then the dialog and its actions stay inside the screen', async ({
+test('Given an account with a long address on a phone, When signing in on an empty web device, Then sign-in completes directly without a local-only prompt', async ({
   page,
 }) => {
   const longEmail = 'a.very.long.reader.address@example-library.test';
@@ -467,18 +471,17 @@ async function expectLanding(page: Page): Promise<void> {
  * `dialog` names the confirmation: a first sign-in and a second account word it
  * differently.
  */
-async function signInOnLanding(page: Page, dialog?: RegExp): Promise<void> {
+async function signInOnLanding(
+  page: Page,
+  dialog: RegExp = /Upload this device’s library/,
+): Promise<void> {
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
-  if (dialog !== undefined) {
-    const preview = page.getByRole('dialog', { name: dialog });
-    await expect(preview).toBeVisible({ timeout: 20_000 });
-    await preview.getByRole('button', { name: 'Upload library', exact: true }).click();
-    await expect(preview).toBeHidden({ timeout: 20_000 });
-    return;
-  }
-  await expect(page.getByLabel('One-time code')).toBeHidden({ timeout: 20_000 });
+  const preview = page.getByRole('dialog', { name: dialog });
+  await expect(preview).toBeVisible({ timeout: 20_000 });
+  await preview.getByRole('button', { name: 'Upload library', exact: true }).click();
+  await expect(preview).toBeHidden({ timeout: 20_000 });
 }
 
 /** Signs in through the spec's fake, ending any fixture session first. */

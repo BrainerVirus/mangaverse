@@ -826,8 +826,7 @@ function ChapterTransition({
                 onClick={() => {
                   if (markingRead) return;
                   setMarkingRead(true);
-                  void Promise.resolve()
-                    .then(() => onMarkRead(true))
+                  void Promise.resolve(onMarkRead(true))
                     .then((saved) => {
                       setMarkingRead(false);
                       if (saved === false) return;
