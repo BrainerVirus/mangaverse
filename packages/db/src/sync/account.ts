@@ -1,6 +1,7 @@
 import { eq, max } from 'drizzle-orm';
 import type { AppDrizzleDb } from '../adapter.js';
 import { syncAcked, syncOutbox, syncPending, syncSettingState, syncState } from '../schema.js';
+import { withTransaction } from '../transactions.js';
 import type { AuthResult, SignedInAuth, SignInProof, SyncAuthSession } from './auth.js';
 import { clearSyncSession, getSyncSession, resetSyncState } from './local-state.js';
 import type { AccountKeyStore } from './sealed/key-store.js';
@@ -56,13 +57,13 @@ export async function initializeAuth(db: AppDrizzleDb, store: AuthSessionStore):
       typeof legacy?.refreshToken === 'string';
     const id = 'legacy';
     const sealed = migrate && (await store.save(legacy.userId, id, legacy.refreshToken));
-    db.transaction(() => {
-      deleteValue(db, AUTH_KEY);
-      writeValue(db, MIGRATED, true, Date.now());
-      if (sealed) writeValue(db, ACTIVE, metadata(legacy, id), Date.now());
+    withTransaction(db, (tx) => {
+      deleteValue(tx, AUTH_KEY);
+      writeValue(tx, MIGRATED, true, Date.now());
+      if (sealed) writeValue(tx, ACTIVE, metadata(legacy, id), Date.now());
       else {
-        deleteValue(db, ACTIVE);
-        clearSyncSession(db);
+        deleteValue(tx, ACTIVE);
+        clearSyncSession(tx);
       }
     });
     if (sealed) live.set(db.query, { ...legacy, refreshToken: '', slot: id });

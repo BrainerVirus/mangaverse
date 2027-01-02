@@ -158,7 +158,10 @@ export const mangaTagMemberships = sqliteTable(
       .notNull()
       .references(() => mangaTags.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
   },
-  (t) => [primaryKey({ columns: [t.mangaId, t.tagId] })],
+  (t) => [
+    primaryKey({ columns: [t.mangaId, t.tagId] }),
+    index('manga_tag_memberships_tag_idx').on(t.tagId),
+  ],
 );
 
 export const categories = sqliteTable('categories', {
@@ -448,6 +451,7 @@ export const migrationHistory = sqliteTable(
       t.targetProviderMangaId,
     ),
     index('migration_history_batch_idx').on(t.batchId),
+    index('migration_history_manga_idx').on(t.mangaId),
   ],
 );
 
