@@ -240,3 +240,130 @@ describe('BackupPage release events section in Spanish', () => {
     await activateLocale('en');
   });
 });
+
+describe('BackupPage manual backup vs. account sync clarity (#1000)', () => {
+  const signedInOverview = {
+    configured: true,
+    available: true,
+    signedIn: true,
+    accountId: 'acc-1',
+    lastAccountId: 'acc-1',
+    email: 'reader@mangaverse.moe',
+    lastSyncedAt: new Date(Date.now() - 10_000).toISOString(),
+    pending: 2,
+    hasUnsentEdits: true,
+    generationStopped: false,
+    keyNeeded: false,
+    keySetupNeeded: false,
+    encrypted: true,
+    uploadLocalData: true,
+  };
+
+  it('Given a signed-in user, When /backup renders, Then it contrasts manual snapshots with live automatic sync and links to Sync settings', () => {
+    const onOpenSyncSettings = vi.fn<() => void>();
+    render(
+      <BackupPage
+        {...baseProps()}
+        preview={null}
+        syncOverview={signedInOverview}
+        onOpenSyncSettings={onOpenSyncSettings}
+      />,
+    );
+
+    expect(screen.getByText(/Local backup files are not scheduled automatically/i)).toBeVisible();
+    expect(screen.getByText(/Manual on-demand snapshot/i)).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Account sync' })).toBeVisible();
+    const statusList = screen.getByLabelText('Account sync status');
+    expect(statusList).toHaveTextContent('Automatic');
+    expect(statusList).toHaveTextContent('reader@mangaverse.moe');
+    expect(statusList).toHaveTextContent('Just now');
+    expect(statusList).toHaveTextContent('2 changes waiting');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Manage sync settings' }));
+    expect(onOpenSyncSettings).toHaveBeenCalledOnce();
+  });
+
+  it('Given a signed-in user whose sync is paused or needs an encryption key, Then the status reflects that state', () => {
+    const { rerender } = render(
+      <BackupPage
+        {...baseProps()}
+        preview={null}
+        syncOverview={{ ...signedInOverview, generationStopped: true, pending: 0 }}
+      />,
+    );
+    expect(screen.getByLabelText('Account sync status')).toHaveTextContent(
+      'Paused — sync data was deleted from another device',
+    );
+    expect(screen.getByLabelText('Account sync status')).toHaveTextContent('Nothing waiting');
+
+    rerender(
+      <BackupPage
+        {...baseProps()}
+        preview={null}
+        syncOverview={{ ...signedInOverview, keyNeeded: true }}
+      />,
+    );
+    expect(screen.getByLabelText('Account sync status')).toHaveTextContent('Encryption key needed');
+  });
+
+  it('Given a signed-out user, When /backup renders, Then it explains device-only storage and offers sign-in when sync is available', () => {
+    const onOpenSyncSettings = vi.fn<() => void>();
+    const { rerender } = render(
+      <BackupPage
+        {...baseProps()}
+        preview={null}
+        syncOverview={{
+          ...signedInOverview,
+          signedIn: false,
+          email: null,
+          lastSyncedAt: null,
+          pending: 0,
+        }}
+        onOpenSyncSettings={onOpenSyncSettings}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Device-only storage' })).toBeVisible();
+    expect(screen.getByText(/live on this device only/i)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to sync' }));
+    expect(onOpenSyncSettings).toHaveBeenCalledOnce();
+
+    rerender(
+      <BackupPage
+        {...baseProps()}
+        preview={null}
+        syncOverview={{
+          ...signedInOverview,
+          configured: false,
+          available: false,
+          signedIn: false,
+          email: null,
+        }}
+        onOpenSyncSettings={onOpenSyncSettings}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Sign in to sync' })).toBeNull();
+  });
+
+  it('Given Spanish locale, When /backup renders signed in, Then the sync clarity copy is localized', async () => {
+    await activateLocale('es');
+    render(
+      <BackupPage
+        {...baseProps()}
+        preview={null}
+        syncOverview={signedInOverview}
+        onOpenSyncSettings={vi.fn<() => void>()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Sincronización de la cuenta' })).toBeVisible();
+    expect(screen.getByText(/Copia manual bajo demanda/i)).toBeVisible();
+    expect(screen.getByLabelText('Estado de sincronización de la cuenta')).toHaveTextContent(
+      'Automática',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Gestionar ajustes de sincronización' }),
+    ).toBeVisible();
+    await activateLocale('en');
+  });
+});
