@@ -202,19 +202,20 @@ test('Given a route chunk is slow, When the router shows its pending component, 
   // WebKit serves this code-split route chunk from its module cache, so page.route cannot hold
   // it and the router never enters its pending state: the frame is Chromium-verified.
   test.skip(browserName === 'webkit', 'WebKit caches the route module; the chunk hold is inert');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/discover');
-  await expect(page.getByRole('heading', { level: 1, name: 'Discover' })).toBeVisible();
-
-  // Hold the library's code (route and lazy chunks), not its data: no Library content can paint.
+  // Hold the library's code (route and lazy chunks) before landing on /discover so idle
+  // route preloading cannot warm the chunk before the route interceptor is active.
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route('**/assets/library*.js', async (route) => {
+  await page.route('**/assets/library.lazy-*.js', async (route) => {
     await held;
     await route.continue();
   });
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/discover');
+  await expect(page.getByRole('heading', { level: 1, name: 'Discover' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Library' }).click();
   // Past the router's pending threshold, so the pending component is on screen.
@@ -517,11 +518,8 @@ test.describe('mobile navigation paint', () => {
       page,
       localQuickOnboarding,
     }) => {
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await startFrames(page);
-      await page.goto(leave.from);
-      const from = await settle(page, leave.from);
-
+      // Hold the destination chunk before navigating to leave.from so idle route preloading
+      // cannot warm the destination chunk before the route interceptor is active.
       let release: () => void = () => {};
       const held = new Promise<void>((resolve) => {
         release = resolve;
@@ -530,6 +528,11 @@ test.describe('mobile navigation paint', () => {
         await held;
         await route.continue();
       });
+
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await startFrames(page);
+      await page.goto(leave.from);
+      const from = await settle(page, leave.from);
       await takeFrames(page);
       await leave.go(page);
       await expect(page).toHaveURL(new RegExp(`${leave.to}$`));
