@@ -73,6 +73,7 @@ const readingHistoryIndexesSql = readFileSync(
   'utf8',
 );
 const mangaSeriesFactsSql = readFileSync(`${migrationsRoot}/0023_manga_series_facts.sql`, 'utf8');
+const fkIndexesSql = readFileSync(`${migrationsRoot}/0024_fk_indexes.sql`, 'utf8');
 const journal = JSON.parse(readFileSync(`${migrationsRoot}/meta/_journal.json`, 'utf8'));
 
 const migrationFiles = [
@@ -195,6 +196,11 @@ const migrationFiles = [
     tag: '0023_manga_series_facts',
     sql: mangaSeriesFactsSql,
     hash: '6d847cc2194fad85d72dd0830e5dd695e6d85b4d7036615388cf6ae6f4bacc21',
+  },
+  {
+    tag: '0024_fk_indexes',
+    sql: fkIndexesSql,
+    hash: '22d5ec2d6916e05ab9bb81a4478c83ac759c8065979c55ca0785db7e87691e79',
   },
 ];
 
@@ -536,7 +542,7 @@ describe('S20 rollback: a pre-S8 web bundle on a database this build migrated', 
         migrationFiles.slice(0, 13),
       ),
     ).not.toThrow();
-    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(24);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(25);
     expect(raw.exec('SELECT name, sql FROM sqlite_master ORDER BY type, name')[0]?.values).toEqual(
       schema,
     );
@@ -772,7 +778,7 @@ describe('0016 release events', () => {
 
     // Running the migration again applies nothing.
     migrateDatabaseFromBundled(raw, journal, migrationFiles);
-    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(24);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(25);
     expect(singleValue(raw, 'PRAGMA integrity_check')).toBe('ok');
     expect(raw.exec('PRAGMA foreign_key_check')[0]?.values ?? []).toEqual([]);
     raw.close();

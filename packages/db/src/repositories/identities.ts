@@ -712,72 +712,81 @@ export async function upsertMangaIdentity(
   identity: MangaIdentity,
 ): Promise<void> {
   const now = new Date().toISOString();
-  const existing = db
-    .select({ merged: mangaIdentities.merged })
-    .from(mangaIdentities)
-    .where(eq(mangaIdentities.id, identity.id))
-    .get();
+  withTransaction(db, (tx) => {
+    const existing = tx
+      .select({ merged: mangaIdentities.merged })
+      .from(mangaIdentities)
+      .where(eq(mangaIdentities.id, identity.id))
+      .get();
 
-  if (existing === undefined) {
-    await db.insert(mangaIdentities).values({
-      id: identity.id,
-      canonicalTitle: identity.canonicalTitle,
-      status: identity.status,
-      contentRating: identity.contentRating,
-      merged: identity.merged,
-      defaultProviderMappingId: identity.defaultProviderMappingId,
-      ...(identity.language !== undefined ? { language: identity.language } : {}),
-      ...(identity.description !== undefined ? { description: identity.description } : {}),
-      ...(identity.coverImageUrl !== undefined ? { coverImageUrl: identity.coverImageUrl } : {}),
-      ...(identity.releaseYear !== undefined ? { releaseYear: identity.releaseYear } : {}),
-      ...(identity.demographic !== undefined ? { demographic: identity.demographic } : {}),
-      ...(identity.finalChapter !== undefined ? { finalChapter: identity.finalChapter } : {}),
-      createdAt: identity.createdAt ?? now,
-      updatedAt: now,
-    });
-  } else {
-    await db
-      .update(mangaIdentities)
-      .set({
-        canonicalTitle: identity.canonicalTitle,
-        // A source that stopped saying does not take back what it said before.
-        ...(identity.status === 'unknown' ? {} : { status: identity.status }),
-        contentRating: identity.contentRating,
-        ...(identity.description !== undefined ? { description: identity.description } : {}),
-        ...(identity.coverImageUrl !== undefined ? { coverImageUrl: identity.coverImageUrl } : {}),
-        ...(identity.releaseYear !== undefined ? { releaseYear: identity.releaseYear } : {}),
-        ...(identity.demographic !== undefined ? { demographic: identity.demographic } : {}),
-        ...(identity.finalChapter !== undefined ? { finalChapter: identity.finalChapter } : {}),
-        updatedAt: now,
-      })
-      .where(eq(mangaIdentities.id, identity.id));
-  }
-  withTransaction(db, (tx) => saveSourceRelations(tx, identity, existing?.merged === true));
+    if (existing === undefined) {
+      tx.insert(mangaIdentities)
+        .values({
+          id: identity.id,
+          canonicalTitle: identity.canonicalTitle,
+          status: identity.status,
+          contentRating: identity.contentRating,
+          merged: identity.merged,
+          defaultProviderMappingId: identity.defaultProviderMappingId,
+          ...(identity.language !== undefined ? { language: identity.language } : {}),
+          ...(identity.description !== undefined ? { description: identity.description } : {}),
+          ...(identity.coverImageUrl !== undefined
+            ? { coverImageUrl: identity.coverImageUrl }
+            : {}),
+          ...(identity.releaseYear !== undefined ? { releaseYear: identity.releaseYear } : {}),
+          ...(identity.demographic !== undefined ? { demographic: identity.demographic } : {}),
+          ...(identity.finalChapter !== undefined ? { finalChapter: identity.finalChapter } : {}),
+          createdAt: identity.createdAt ?? now,
+          updatedAt: now,
+        })
+        .run();
+    } else {
+      tx.update(mangaIdentities)
+        .set({
+          canonicalTitle: identity.canonicalTitle,
+          // A source that stopped saying does not take back what it said before.
+          ...(identity.status === 'unknown' ? {} : { status: identity.status }),
+          contentRating: identity.contentRating,
+          ...(identity.description !== undefined ? { description: identity.description } : {}),
+          ...(identity.coverImageUrl !== undefined
+            ? { coverImageUrl: identity.coverImageUrl }
+            : {}),
+          ...(identity.releaseYear !== undefined ? { releaseYear: identity.releaseYear } : {}),
+          ...(identity.demographic !== undefined ? { demographic: identity.demographic } : {}),
+          ...(identity.finalChapter !== undefined ? { finalChapter: identity.finalChapter } : {}),
+          updatedAt: now,
+        })
+        .where(eq(mangaIdentities.id, identity.id))
+        .run();
+    }
+    saveSourceRelations(tx, identity, existing?.merged === true);
 
-  await Promise.all(
-    identity.providerMappings.map(async (mapping) => {
-      const mappingRow = db
+    for (const mapping of identity.providerMappings) {
+      const mappingRow = tx
         .select({ id: mangaProviderMappings.id })
         .from(mangaProviderMappings)
         .where(eq(mangaProviderMappings.id, mapping.id))
         .get();
 
       if (mappingRow === undefined) {
-        await db.insert(mangaProviderMappings).values({
-          id: mapping.id,
-          mangaId: identity.id,
-          providerId: mapping.providerId,
-          providerMangaId: mapping.providerMangaId,
-          ...(mapping.providerTitle !== undefined ? { providerTitle: mapping.providerTitle } : {}),
-          ...(mapping.providerUrl !== undefined ? { providerUrl: mapping.providerUrl } : {}),
-          ...(mapping.availableLanguages !== undefined
-            ? { availableLanguagesJson: mapping.availableLanguages }
-            : {}),
-          lastSyncedAt: now,
-        });
+        tx.insert(mangaProviderMappings)
+          .values({
+            id: mapping.id,
+            mangaId: identity.id,
+            providerId: mapping.providerId,
+            providerMangaId: mapping.providerMangaId,
+            ...(mapping.providerTitle !== undefined
+              ? { providerTitle: mapping.providerTitle }
+              : {}),
+            ...(mapping.providerUrl !== undefined ? { providerUrl: mapping.providerUrl } : {}),
+            ...(mapping.availableLanguages !== undefined
+              ? { availableLanguagesJson: mapping.availableLanguages }
+              : {}),
+            lastSyncedAt: now,
+          })
+          .run();
       } else {
-        await db
-          .update(mangaProviderMappings)
+        tx.update(mangaProviderMappings)
           .set({
             ...(mapping.providerTitle !== undefined
               ? { providerTitle: mapping.providerTitle }
@@ -788,8 +797,9 @@ export async function upsertMangaIdentity(
               : {}),
             lastSyncedAt: now,
           })
-          .where(eq(mangaProviderMappings.id, mapping.id));
+          .where(eq(mangaProviderMappings.id, mapping.id))
+          .run();
       }
-    }),
-  );
+    }
+  });
 }

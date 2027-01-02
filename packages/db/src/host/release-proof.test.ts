@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 const PRE_S8_LAST_IDX = 12;
-const LATEST_MIGRATIONS = 24;
+const LATEST_MIGRATIONS = 25;
 
 function scratch(prefix: string): string {
   const directory = mkdtempSync(join(tmpdir(), prefix));
