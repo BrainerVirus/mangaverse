@@ -229,12 +229,12 @@ function LocalizedFirstSessionSyncScreen({
         </div>
 
         <div className="flex flex-col items-center gap-2">
-          <h1 className="type-display-lg flex items-center gap-2 text-foreground">
+          <h2 className="type-display-lg flex items-center gap-2 text-foreground">
             {phase === 'done' ? (
               <CircleCheck aria-hidden="true" className="size-6 shrink-0 text-success" />
             ) : null}
             <span>{heading}</span>
-          </h1>
+          </h2>
           <p className="type-body max-w-prose text-muted-foreground">{body}</p>
         </div>
 
@@ -296,13 +296,15 @@ function isFirstSyncNeeded(params: {
   readonly seen: boolean | undefined;
   readonly dismissedAccountId: string | null;
   readonly keyNeeded: boolean | undefined;
+  readonly lastSyncedAt: string | null | undefined;
 }): boolean {
   return (
     params.enabled &&
     params.accountId !== null &&
     params.seen === false &&
     params.dismissedAccountId !== params.accountId &&
-    params.keyNeeded !== true
+    params.keyNeeded !== true &&
+    params.lastSyncedAt === null
   );
 }
 
@@ -341,6 +343,7 @@ function LocalizedFirstSessionSyncHost() {
     seen: seenQuery.data,
     dismissedAccountId: control.dismissedAccountId,
     keyNeeded: overviewQuery.data?.keyNeeded,
+    lastSyncedAt: overviewQuery.data?.lastSyncedAt,
   });
 
   const syncRunQuery = useQuery({
