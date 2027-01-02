@@ -9,7 +9,7 @@ export type RouteTransitionVariant = 'default' | 'reader';
  * inline-end (+8px), back from the inline-start (−8px), and anything outside the tab order is a
  * directionless settle. Placement belongs to the shell, which owns the nav order.
  */
-export type RouteDirection = 'forward' | 'back' | 'none';
+export type RouteDirection = 'forward' | 'back' | 'push' | 'pop' | 'none';
 
 export interface RouteTransitionOptions extends gsap.TimelineVars {
   reducedMotion?: boolean;
@@ -25,18 +25,33 @@ export interface RouteTransitionOptions extends gsap.TimelineVars {
 const ENTER_FROM_OPACITY = 0.85;
 /** Inline styles the enter leaves behind; a leftover transform would trap fixed descendants. */
 const ENTER_PROPS = 'opacity,visibility,transform';
-/** Route travel (DESIGN.md §5): a directional settle moves 8px, nothing beyond it. */
+/** Route travel (DESIGN.md §5): a tab settle moves 8px, a hierarchical push/pop 12px (<= 24px cap). */
 const ROUTE_TRAVEL = 8;
+const HIERARCHY_TRAVEL = 12;
 
 function getRouteMotion(variant: RouteTransitionVariant, direction: RouteDirection) {
   if (variant === 'reader') {
     return {
       enterDuration: DURATION.quick,
       exitDuration: DURATION.micro,
+      enterEase: EASING.inkOut,
       enterX: 0,
       exitX: 0,
       enterY: 0,
       exitY: -4,
+    };
+  }
+
+  if (direction === 'push' || direction === 'pop') {
+    const enterX = direction === 'push' ? HIERARCHY_TRAVEL : -HIERARCHY_TRAVEL;
+    return {
+      enterDuration: DURATION.standard,
+      exitDuration: DURATION.quick,
+      enterEase: EASING.settle,
+      enterX,
+      exitX: -enterX,
+      enterY: 0,
+      exitY: 0,
     };
   }
 
@@ -45,6 +60,7 @@ function getRouteMotion(variant: RouteTransitionVariant, direction: RouteDirecti
     enterDuration: DURATION.quick,
     // Exits run about 0.65× their entry (micro 90 against quick 140) and decisively.
     exitDuration: DURATION.micro,
+    enterEase: EASING.inkOut,
     enterX,
     exitX: -enterX,
     enterY: 0,
@@ -77,8 +93,9 @@ export function routeEnter(
       opacity: 1,
       x: 0,
       y: 0,
+      force3D: true,
       duration: motion.enterDuration / 1000,
-      ease: EASING.inkOut,
+      ease: motion.enterEase,
       // A rapid second navigation wins at once; the two enters never fight over the outlet.
       overwrite: 'auto',
       clearProps: ENTER_PROPS,

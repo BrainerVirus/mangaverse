@@ -275,11 +275,13 @@ function ReaderSettingsHeader({
   titleScoped,
   onReset,
   isResetting,
+  isDisabled,
   returnLink,
 }: {
   readonly titleScoped: boolean;
   readonly onReset: (() => void) | undefined;
   readonly isResetting: boolean;
+  readonly isDisabled: boolean;
   readonly returnLink: ReactNode;
 }) {
   const { t } = useLingui();
@@ -302,7 +304,7 @@ function ReaderSettingsHeader({
               type="button"
               variant="outline"
               size="sm"
-              disabled={isResetting}
+              disabled={isResetting || isDisabled}
               onClick={onReset}
             >
               {isResetting
@@ -635,6 +637,7 @@ function LocalizedReaderSettingsPage({
       titleScoped={titleScoped}
       onReset={titleScoped ? titleScope.onReset : onResetGlobal}
       isResetting={titleScoped ? titleScope.isResetting === true : isResettingGlobal}
+      isDisabled={isLoading}
       returnLink={returnLink}
     />
   );

@@ -3,12 +3,13 @@ import { useMatches } from '@tanstack/react-router';
 import { useGSAP } from '@gsap/react';
 import type { ReactNode } from 'react';
 import {
+  consumeCoverTravelTransition,
   consumeUaRouteTransition,
   routeEnter,
   useReducedMotion,
   type RouteTransitionVariant,
 } from '@app/design-system/motion';
-import { navDirection } from './nav-items.js';
+import { routeTransitionDirection } from './nav-items.js';
 
 interface AnimatedRouteOutletProps {
   children: ReactNode;
@@ -46,16 +47,18 @@ export function AnimatedRouteOutlet({
         if (reducedMotion) routeEnter(ref.current, { reducedMotion: true, variant });
         return;
       }
-      // Mobile edge-swipe back already animated the page change visually; replaying a
-      // route enter after the swipe settles makes the screen jump twice.
-      if (consumeUaRouteTransition()) {
+      // Mobile edge-swipe back/forward or an active cover-travel view transition already animated
+      // the route change visually; replaying a route enter makes the screen jump or drop frames.
+      const uaHandled = consumeUaRouteTransition();
+      const coverHandled = consumeCoverTravelTransition();
+      if (uaHandled || coverHandled) {
         previousPathname.current = pathname;
         return;
       }
       const direction =
         previousPathname.current === undefined
           ? 'none'
-          : navDirection(previousPathname.current, pathname);
+          : routeTransitionDirection(previousPathname.current, pathname);
       previousPathname.current = pathname;
       routeEnter(ref.current, { reducedMotion, variant, direction });
     },

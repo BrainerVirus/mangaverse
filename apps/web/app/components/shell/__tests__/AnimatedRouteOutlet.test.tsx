@@ -22,6 +22,7 @@ const motion = vi.hoisted(() => ({
   enters: 0,
   reducedMotion: false,
   uaRouteTransition: false,
+  coverTravelTransition: false,
   directions: [] as Array<unknown>,
   reducedFlags: [] as Array<boolean | undefined>,
 }));
@@ -34,6 +35,11 @@ vi.mock('@app/design-system/motion', async (importOriginal) => {
     consumeUaRouteTransition: () => {
       const value = motion.uaRouteTransition;
       motion.uaRouteTransition = false;
+      return value;
+    },
+    consumeCoverTravelTransition: () => {
+      const value = motion.coverTravelTransition;
+      motion.coverTravelTransition = false;
       return value;
     },
     routeEnter: (...args: Parameters<typeof actual.routeEnter>) => {
@@ -54,6 +60,7 @@ afterEach(() => {
   motion.enters = 0;
   motion.reducedMotion = false;
   motion.uaRouteTransition = false;
+  motion.coverTravelTransition = false;
   motion.directions = [];
   motion.reducedFlags = [];
 });
@@ -155,5 +162,30 @@ describe('AnimatedRouteOutlet', () => {
     router.shown = '/discover';
     rerender(<AnimatedRouteOutlet>Discover</AnimatedRouteOutlet>);
     expect(motion.enters).toBe(1);
+  });
+
+  it('Given an active cover-travel view transition, Then routeEnter is skipped to avoid double compositing', () => {
+    const { rerender } = render(<AnimatedRouteOutlet>Library</AnimatedRouteOutlet>);
+    motion.coverTravelTransition = true;
+    router.pathname = '/manga/m-1';
+    router.shown = '/manga/m-1';
+    rerender(<AnimatedRouteOutlet>Detail</AnimatedRouteOutlet>);
+    expect(motion.enters).toBe(0);
+  });
+
+  it('Given hierarchical drill-in and back, Then routeEnter uses push and pop directions', () => {
+    router.pathname = '/settings';
+    router.shown = '/settings';
+    const { rerender } = render(<AnimatedRouteOutlet>Settings</AnimatedRouteOutlet>);
+
+    router.pathname = '/backup';
+    router.shown = '/backup';
+    rerender(<AnimatedRouteOutlet>Backup</AnimatedRouteOutlet>);
+
+    router.pathname = '/settings';
+    router.shown = '/settings';
+    rerender(<AnimatedRouteOutlet>Settings</AnimatedRouteOutlet>);
+
+    expect(motion.directions).toEqual(['push', 'pop']);
   });
 });

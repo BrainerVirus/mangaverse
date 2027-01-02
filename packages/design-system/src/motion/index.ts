@@ -23,6 +23,7 @@ export {
   type StickyHeaderMotionOptions,
 } from './shell/sticky-header.js';
 export {
+  consumeCoverTravelTransition,
   consumeUaRouteTransition,
   installCoverTravel,
   pressCover,

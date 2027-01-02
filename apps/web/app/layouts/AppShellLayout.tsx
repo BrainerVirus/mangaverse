@@ -6,6 +6,7 @@ import { useSidebarToggleHotkey } from '../components/shell/use-sidebar-toggle-h
 import { DesktopSidebar } from '../components/shell/DesktopSidebar.js';
 import { TabletRail } from '../components/shell/TabletRail.js';
 import { MobileBottomNav } from '../components/shell/MobileBottomNav.js';
+import { RoutePreloader } from '../components/shell/RoutePreloader.js';
 import { AnimatedRouteOutlet } from '../components/shell/AnimatedRouteOutlet.js';
 import { AppNotices } from '../components/AppNotices.js';
 import {
@@ -146,6 +147,7 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
         </PageHeaderAccessoryProvider>
       </main>
       <ConnectivityAnnouncer />
+      <RoutePreloader />
       {dbStatus === 'ready' ? (
         // One boundary each: a part whose file is late must not hide the other.
         <>
